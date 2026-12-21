@@ -186,6 +186,16 @@ Converts a position from one unit to another. A position of UTF-16 inside a pair
 
 Returns a new `TextDocument` with the range from `from` to `to` replaced by `text`. The document itself stays as it was.
 
+### document:compareLines(other)
+
+Returns the hunks that turn this document into the `TextDocument` `other`, the fewest lines removed and added, in the order of the documents. Each hunk is `{beforeFirst = integer, beforeCount = integer, afterFirst = integer, afterCount = integer}`: the `beforeCount` lines from line `beforeFirst` of this document give way to the `afterCount` lines from line `afterFirst` of `other`, where either count may be 0 and lines count from 1. Equal documents return an empty list. When the lines between what both documents share at their start and at their end differ in more than 1000 lines, those lines come back as one hunk, so the comparison stays quick.
+
+```lua
+local before = text.newDocument('a\nb\nc')
+local hunk = before:compareLines(text.newDocument('a\nB\nc'))[1]
+print(hunk.beforeFirst, hunk.beforeCount, hunk.afterFirst, hunk.afterCount) -- 2 1 2 1
+```
+
 ### document:find(query, options)
 
 Returns the offsets where the next match of `query` starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, `wholeWord`, `false` by default, and `regex`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores. With `regex`, `query` is a regular expression in the syntax of Perl, which matches inside one line and finds no match of no characters. It knows the properties of Unicode, so without `matchCase` every letter compares by its case folding, and `\w`, `\d` and `\b` know the letters and digits of every script. A query that is no valid regular expression raises `The search "<query>" is not a valid regular expression.`. Each match of a line runs within a bound of steps, depth and memory, so a pattern that backtracks without end, such as `(a|aa)+$` over a long run of `a`, raises `The search "<query>" is a regular expression that needs more work than a search allows on line <line> of the text.` instead of holding the app.

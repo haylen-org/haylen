@@ -31,6 +31,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.property<&CodeEditor::folding>("folding", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&CodeEditor::minimap>("minimap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.custom<&CodeEditor::readDecorations, &CodeEditor::writeDecorations>("decorations", {.invalidation = Invalidation::kPaint});
+    builder.custom<&CodeEditor::readCompare, &CodeEditor::writeCompare>("compare", {.invalidation = Invalidation::kLayout});
 }
 
 CodeEditor::CodeEditor() : TextEditor(Defaults{.wrap = false, .lineNumbers = true, .font = Theme::Font::Monospace}) {}
@@ -191,6 +192,52 @@ core::Json CodeEditor::writeDecorations(std::string_view) const {
     return list;
 }
 
+// A comparison is a table with the text of the other document and how it shows, and `false` ends it.
+void CodeEditor::readCompare(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    const std::string_view example = "must be a table such as {text = 'the text before', view = 'sideBySide'}, with the view \"inline\" or \"sideBySide\", or false";
+    std::optional<Comparison> next;
+    const bool ended = value->is_null() || (value->is_boolean() && !value->get<bool>());
+    if (!ended) {
+        const auto text = value->is_object() ? value->find("text") : value->end();
+        const auto view = value->is_object() ? value->find("view") : value->end();
+        const bool hasView = value->is_object() && view != value->end();
+        const std::optional<CompareView> read = !hasView ? std::optional(CompareView::Inline) : view->is_string() ? core::EnumNames<CompareView>::fromName(view->get_ref<const std::string&>()) : std::nullopt;
+        if (!value->is_object() || text == value->end() || !text->is_string() || !read) {
+            reader.fail(name, example);
+        }
+
+        core::JsonValidator::requireKnownKeys(*value, {"text", "view"}, "\"" + std::string(getKind()) + ".compare\"");
+        next = Comparison{.text = text->get<std::string>(), .view = *read};
+    }
+
+    if (next == comparison) {
+        return;
+    }
+
+    const bool sameText = next && comparison && next->text == comparison->text;
+    comparison = std::move(next);
+    if (comparison && !sameText) {
+        compared = text::Document(comparison->text);
+        diff.setBefore(compared);
+        startHighlighter();
+    }
+
+    compare();
+}
+
+core::Json CodeEditor::writeCompare(std::string_view) const {
+    if (!comparison) {
+        return nullptr;
+    }
+
+    return core::Json{{"text", comparison->text}, {"view", core::EnumNames<CompareView>::name(comparison->view)}};
+}
+
 CodeTyping::Options CodeEditor::getTypingOptions() const noexcept {
     return {.indentWidth = static_cast<std::size_t>(indent), .pairs = pairs};
 }
@@ -273,6 +320,7 @@ void CodeEditor::noteEdit(const text::ChangeSet& changes) {
 
     matchStale = true;
     miniStale = true;
+    compare();
     if (folds.empty()) {
         return;
     }
@@ -302,6 +350,7 @@ void CodeEditor::noteReplaced() {
     folds.clear();
     applyFolds(nullptr);
     startHighlighter();
+    compare();
 }
 
 // A caret that lands on a line that a fold hides, as a search or a jump to a line puts it, shows the lines of that fold again.
@@ -324,10 +373,15 @@ void CodeEditor::startHighlighter() {
     matchStale = true;
     miniStale = true;
     const std::shared_ptr<const text::HighlightRules> rules = findRules();
+    comparedHighlighter.reset();
     if (!rules) {
         highlighter.reset();
         tokenLooks.clear();
         return;
+    }
+
+    if (comparison) {
+        comparedHighlighter.emplace(rules, compared);
     }
 
     const text::Document& document = getEditing().getDocument();
@@ -374,27 +428,39 @@ std::shared_ptr<const text::HighlightRules> CodeEditor::findRules() {
 
 // A long document highlights over several frames, from the lines that an edit touched, and asks for the frames it needs.
 void CodeEditor::prepareLines(Context& context) {
-    if (!highlighter || highlighter->isDone()) {
+    matchLines();
+    if (comparison) {
+        beforeStyle = Typography::getStyle(context, getFont());
+        beforeStyle.color = context.getColor(Theme::Color::Text);
+        beforeStyle.balance = text::Balance::None;
+    }
+
+    if (highlighter && !highlighter->isDone()) {
+        if (!highlighter->update(kHighlightBudget)) {
+            context.requestFrame();
+        }
+
+        matchStale = true;
+        miniStale = true;
         return;
     }
 
-    if (!highlighter->update(kHighlightBudget)) {
+    if (comparedHighlighter && !comparedHighlighter->isDone() && !comparedHighlighter->update(kHighlightBudget)) {
         context.requestFrame();
     }
+}
 
-    matchStale = true;
-    miniStale = true;
+void CodeEditor::colorLine(Context& context, const TextEditorView::Line& line, std::vector<text::ColorRun>& colors) {
+    if (highlighter) {
+        colorTokens(context, *highlighter, line.index, line.begin, line.text, colors);
+    }
 }
 
 // The tokens of the line count bytes of the document, and the colors count the code points of the line.
-void CodeEditor::colorLine(Context& context, const TextEditorView::Line& line, std::vector<text::ColorRun>& colors) {
-    if (!highlighter) {
-        return;
-    }
-
+void CodeEditor::colorTokens(Context& context, const text::RuleHighlighter& rules, std::size_t line, std::size_t begin, std::string_view text, std::vector<text::ColorRun>& colors) {
     lineTokens.clear();
-    highlighter->findTokens(line.index, lineTokens);
-    const std::string_view text = line.text;
+    rules.findTokens(line, lineTokens);
+    const std::size_t end = begin + text.size();
     std::size_t byte = 0;
     std::size_t codePoint = 0;
     for (const text::RangeSet::Range& token : lineTokens) {
@@ -402,8 +468,8 @@ void CodeEditor::colorLine(Context& context, const TextEditorView::Line& line, s
             continue;
         }
 
-        const std::size_t from = std::max(std::clamp(token.from, line.begin, line.end) - line.begin, byte);
-        const std::size_t to = std::clamp(token.to, line.begin, line.end) - line.begin;
+        const std::size_t from = std::max(std::clamp(token.from, begin, end) - begin, byte);
+        const std::size_t to = std::clamp(token.to, begin, end) - begin;
         if (to <= from) {
             continue;
         }
@@ -726,7 +792,7 @@ void CodeEditor::applyFolds(Context* context) {
 }
 
 // The pair is found again only after an edit, a move of the caret or more highlighting, and its boxes follow the scroll in every frame.
-bool CodeEditor::keepUnderlay(Context&, math::Vec2 offset) {
+bool CodeEditor::keepUnderlay(Context& context, math::Vec2 offset) {
     const text::Selection::Range& main = getEditing().getSelection().getMain();
     if (matchStale || main.head != matchCaret) {
         match.reset();
@@ -744,10 +810,12 @@ bool CodeEditor::keepUnderlay(Context&, math::Vec2 offset) {
         appendBoxes((*match)[1], (*match)[1] + 1, offset, matchBoxes);
     }
 
-    return keepBoxes(matchBoxes, shownMatch);
+    const bool comparedChanged = keepComparedUnder(context, offset);
+    return keepBoxes(matchBoxes, shownMatch) || comparedChanged;
 }
 
 void CodeEditor::paintUnderlay(Painter& painter, Context& context) const {
+    paintComparison(painter, context, comparedUnder);
     const math::Color color = context.getColor(Theme::Color::BorderStrong);
     const float width = std::max(1.0F, context.getMetric(Theme::Metric::BorderWidth));
     for (const math::Rect2D& box : shownMatch) {
@@ -871,13 +939,231 @@ Theme::Color CodeEditor::getSeverityColor(Severity severity, bool text) noexcept
     return Theme::Color::TextMuted;
 }
 
-// The minimap is a lane as wide as five lines of text are high.
-float CodeEditor::getSideWidth(Context& context) const {
+// Inline, the lines that a hunk removes show in a gap above the lines it adds, and side by side the lines of a hunk face each other and the side with fewer lines leaves a gap below them. The shift of a hunk is how many lines the document compared holds more than the text before the hunk.
+void CodeEditor::compare() {
+    gaps.clear();
+    shifts.clear();
+    hunks = {};
+    if (comparison) {
+        hunks = diff.compare(getEditing().getDocument());
+    }
+
+    const bool beside = comparison && comparison->view == CompareView::SideBySide;
+    std::ptrdiff_t shift = 0;
+    for (const text::LineDiff::Hunk& hunk : hunks) {
+        shifts.push_back(shift);
+        shift += static_cast<std::ptrdiff_t>(hunk.beforeCount) - static_cast<std::ptrdiff_t>(hunk.afterCount);
+        if (beside && hunk.beforeCount > hunk.afterCount) {
+            gaps.push_back({.line = hunk.afterFirst + hunk.afterCount, .rows = hunk.beforeCount - hunk.afterCount});
+        } else if (!beside && hunk.beforeCount > 0) {
+            gaps.push_back({.line = hunk.afterFirst, .rows = hunk.beforeCount});
+        }
+    }
+
+    shifts.push_back(shift);
+    leaveGaps(gaps);
+}
+
+void CodeEditor::matchLines() {
+    lineMatches.clear();
+    if (!comparison) {
+        return;
+    }
+
+    const std::size_t lineCount = getEditing().getDocument().getLineCount();
+    for (const TextEditorView::Line& line : getView().getLines()) {
+        LineMatch& place = lineMatches.emplace_back();
+        const auto next = std::ranges::partition_point(hunks, [&](const text::LineDiff::Hunk& hunk) { return hunk.afterFirst + hunk.afterCount <= line.index; });
+        const auto index = static_cast<std::size_t>(next - hunks.begin());
+        if (next != hunks.end() && next->afterFirst <= line.index) {
+            const std::size_t row = line.index - next->afterFirst;
+            place.changed = true;
+            place.before = row < next->beforeCount ? std::optional(next->beforeFirst + row) : std::nullopt;
+        } else {
+            place.before = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(line.index) + shifts[index]);
+        }
+
+        std::tie(place.aboveFirst, place.aboveCount) = findGapLines(line.index);
+        if (line.index + 1 == lineCount) {
+            std::tie(place.belowFirst, place.belowCount) = findGapLines(lineCount);
+        }
+    }
+}
+
+// The lines of the document compared that show in the gap above a line, as the first one and their count.
+std::pair<std::size_t, std::size_t> CodeEditor::findGapLines(std::size_t line) const {
+    if (comparison->view == CompareView::SideBySide) {
+        const auto found = std::ranges::partition_point(hunks, [&](const text::LineDiff::Hunk& hunk) { return hunk.afterFirst + hunk.afterCount < line; });
+        const bool gap = found != hunks.end() && found->afterFirst + found->afterCount == line && found->beforeCount > found->afterCount;
+        return gap ? std::pair(found->beforeFirst + found->afterCount, found->beforeCount - found->afterCount) : std::pair<std::size_t, std::size_t>(0, 0);
+    }
+
+    const auto found = std::ranges::partition_point(hunks, [&](const text::LineDiff::Hunk& hunk) { return hunk.afterFirst < line; });
+    const bool gap = found != hunks.end() && found->afterFirst == line && found->beforeCount > 0;
+    return gap ? std::pair(found->beforeFirst, found->beforeCount) : std::pair<std::size_t, std::size_t>(0, 0);
+}
+
+// Side by side, the lane shows the line of the document compared that matches each line that shows and the lines of its gaps, at the height of the lines and across as far as the lines scroll, on a band where they changed.
+bool CodeEditor::keepCompared(Context& context, const math::Rect2D& lane, math::Vec2 origin) {
+    std::size_t used = 0;
+    nextBands.clear();
+    comparedLane.clip = lane;
+    if (lane.width <= 0.0F || lineMatches.empty()) {
+        return finishShown(comparedLane, used);
+    }
+
+    const float row = getView().getRowHeight();
+    const float x = lane.x + origin.x - getTextBox().x;
+    bool changed = false;
+    const std::span<const TextEditorView::Line> lines = getView().getLines();
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        const TextEditorView::Line& line = lines[index];
+        const LineMatch& place = lineMatches[index];
+        const float top = origin.y + static_cast<float>(line.top);
+        if (place.before) {
+            changed = putBefore(context, comparedLane, used, *place.before, {x, top}) || changed;
+        }
+
+        if (place.before && place.changed) {
+            nextBands.push_back({.box = {lane.x, top, lane.width, row}, .removed = true});
+        }
+
+        for (std::size_t gapRow = 0; gapRow < place.aboveCount; ++gapRow) {
+            const float y = top - static_cast<float>(place.aboveCount - gapRow) * row;
+            changed = putBefore(context, comparedLane, used, place.aboveFirst + gapRow, {x, y}) || changed;
+            nextBands.push_back({.box = {lane.x, y, lane.width, row}, .removed = true});
+        }
+
+        for (std::size_t gapRow = 0; gapRow < place.belowCount; ++gapRow) {
+            const float y = top + line.height + static_cast<float>(gapRow) * row;
+            changed = putBefore(context, comparedLane, used, place.belowFirst + gapRow, {x, y}) || changed;
+            nextBands.push_back({.box = {lane.x, y, lane.width, row}, .removed = true});
+        }
+    }
+
+    return finishShown(comparedLane, used) || changed;
+}
+
+// Under the lines, a line that the comparison added or changed shows on a band, and inline the lines that it removed show in the gaps above the lines, on bands of their own.
+bool CodeEditor::keepComparedUnder(Context& context, math::Vec2 offset) {
+    std::size_t used = 0;
+    nextBands.clear();
+    if (lineMatches.empty()) {
+        return finishShown(comparedUnder, used);
+    }
+
+    const math::Vec2 origin = getOrigin() - offset;
+    const math::Rect2D& box = getTextBox();
+    const float row = getView().getRowHeight();
+    const bool beside = comparison->view == CompareView::SideBySide;
+    bool changed = false;
+    const std::span<const TextEditorView::Line> lines = getView().getLines();
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        const TextEditorView::Line& line = lines[index];
+        const LineMatch& place = lineMatches[index];
+        const float top = origin.y + static_cast<float>(line.top);
+        if (place.changed) {
+            nextBands.push_back({.box = {box.x, top, box.width, line.height}, .removed = false});
+        }
+
+        if (beside) {
+            continue;
+        }
+
+        for (std::size_t gapRow = 0; gapRow < place.aboveCount; ++gapRow) {
+            const float y = top - static_cast<float>(place.aboveCount - gapRow) * row;
+            changed = putBefore(context, comparedUnder, used, place.aboveFirst + gapRow, {origin.x, y}) || changed;
+            nextBands.push_back({.box = {box.x, y, box.width, row}, .removed = true});
+        }
+
+        for (std::size_t gapRow = 0; gapRow < place.belowCount; ++gapRow) {
+            const float y = top + line.height + static_cast<float>(gapRow) * row;
+            changed = putBefore(context, comparedUnder, used, place.belowFirst + gapRow, {origin.x, y}) || changed;
+            nextBands.push_back({.box = {box.x, y, box.width, row}, .removed = true});
+        }
+    }
+
+    return finishShown(comparedUnder, used) || changed;
+}
+
+// A line of the document compared takes the place of the next shown line, which keeps its storage and changes only when its text, its place or its colors do.
+bool CodeEditor::putBefore(Context& context, ShownComparison& shown, std::size_t& used, std::size_t line, math::Vec2 at) {
+    const std::size_t begin = compared.getLineStart(line);
+    beforeText.clear();
+    compared.appendText(begin, compared.getLineEnd(line), beforeText);
+    beforeColors.clear();
+    if (comparedHighlighter) {
+        colorTokens(context, *comparedHighlighter, line, begin, beforeText, beforeColors);
+    }
+
+    if (used == shown.lines.size()) {
+        shown.lines.emplace_back();
+    }
+
+    ShownBefore& item = shown.lines[used++];
+    if (item.text == beforeText && item.at == at && item.colors == beforeColors) {
+        return false;
+    }
+
+    item.text.assign(beforeText);
+    item.at = at;
+    item.colors.assign(beforeColors.begin(), beforeColors.end());
+    return true;
+}
+
+// The bands of this frame replace the ones shown only when they changed, and the lines past the ones that this frame used stop showing.
+bool CodeEditor::finishShown(ShownComparison& shown, std::size_t used) {
+    bool changed = used != shown.lineCount;
+    shown.lineCount = used;
+    if (nextBands != shown.bands) {
+        std::swap(nextBands, shown.bands);
+        changed = true;
+    }
+
+    return changed;
+}
+
+void CodeEditor::paintComparison(Painter& painter, Context& context, const ShownComparison& shown) const {
+    for (const ShownBand& band : shown.bands) {
+        Surfaces::fill(painter, band.box, context.getColor(band.removed ? Theme::Color::DangerBackground : Theme::Color::SuccessBackground), 0.0F);
+    }
+
+    for (std::size_t index = 0; index < shown.lineCount; ++index) {
+        const ShownBefore& line = shown.lines[index];
+        Typography::drawLayout(painter, context, getFont(), line.text, beforeStyle, line.at, line.colors);
+    }
+}
+
+void CodeEditor::paintCompared(Painter& painter, Context& context) const {
+    if (comparedLane.bands.empty() && comparedLane.lineCount == 0) {
+        return;
+    }
+
+    painter.pushClip(comparedLane.clip);
+    paintComparison(painter, context, comparedLane);
+    painter.popClip();
+}
+
+// The minimap is a lane at the end as wide as five lines of text are high, and the document compared side by side takes half of the room before the gutter.
+float CodeEditor::getLaneWidth(Context& context, Lane lane, float room) const {
+    if (lane == Lane::Start) {
+        return comparison && comparison->view == CompareView::SideBySide ? room * 0.5F : 0.0F;
+    }
+
     return minimap ? Typography::getLineHeight(context, getFont()) * 5.0F : 0.0F;
 }
 
+bool CodeEditor::keepLane(Context& context, Lane lane, const math::Rect2D& box, math::Vec2 origin, double scroll, float height) {
+    return lane == Lane::Start ? keepCompared(context, box, origin) : keepMinimap(context, box, scroll, height);
+}
+
+void CodeEditor::paintLanes(Painter& painter, Context& context) const {
+    paintCompared(painter, context);
+    paintMinimap(painter, context);
+}
+
 // Each line of the document is a row of a few points, whose runs of characters take the colors of their tokens, and a document taller than the lane shows the rows around the scroll in proportion, with a box over the lines that show.
-bool CodeEditor::keepSide(Context& context, const math::Rect2D& side, double scroll, float height) {
+bool CodeEditor::keepMinimap(Context& context, const math::Rect2D& side, double scroll, float height) {
     if (!minimap || side.width <= 0.0F) {
         const bool had = !miniBlocks.empty() || miniShown.height > 0.0F;
         miniBlocks.clear();
@@ -945,7 +1231,7 @@ bool CodeEditor::keepSide(Context& context, const math::Rect2D& side, double scr
     return changed;
 }
 
-void CodeEditor::paintSide(Painter& painter, Context& context) const {
+void CodeEditor::paintMinimap(Painter& painter, Context& context) const {
     if (miniBlocks.empty() && miniShown.height <= 0.0F) {
         return;
     }
@@ -959,7 +1245,7 @@ void CodeEditor::paintSide(Painter& painter, Context& context) const {
     Surfaces::fill(painter, miniShown, shade.withAlpha(shade.a * 0.18F), 0.0F);
 }
 
-std::optional<std::size_t> CodeEditor::findSideLine(math::Vec2 point) const {
+std::optional<std::size_t> CodeEditor::findLaneLine(math::Vec2 point) const {
     if (!minimap || miniRow <= 0.0F) {
         return std::nullopt;
     }

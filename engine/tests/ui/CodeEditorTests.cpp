@@ -233,7 +233,47 @@ TEST_F(CodeEditorTest, ShowsAMinimapThatScrolls) {
     EXPECT_THROW((void)findDrawnText(getUi(), "local v1 = 1"), std::exception);
 }
 
-// The language, the marks, the decorations and the folds refuse what they cannot read with a sentence that names the property or the command.
+// Inline, the lines that only the document compared holds show in a gap above the lines that replace them on bands of the danger color, and the lines that the text adds or changes show on bands of the success color.
+TEST_F(CodeEditorTest, ComparesInline) {
+    auto gui = mountEditor({{"value", "a\nB\nc\nd"}, {"compare", {{"text", "a\nb\nc"}}}});
+    frames(3);
+    const DrawListPlayer::DrawnText removed = findDrawnText(getUi(), "b");
+    const DrawListPlayer::DrawnText added = findDrawnText(getUi(), "B");
+    EXPECT_FLOAT_EQ(removed.origin.x, added.origin.x);
+    EXPECT_LT(removed.origin.y, added.origin.y);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::DangerBackground), false), 1U);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 2U);
+    EXPECT_EQ(gui->getProperties("editor")->at("compare"), (core::Json{{"text", "a\nb\nc"}, {"view", "inline"}}));
+
+    gui->set("editor", {{"compare", false}});
+    frames(2);
+    EXPECT_THROW((void)findDrawnText(getUi(), "b"), std::exception);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 0U);
+}
+
+// Side by side, the document compared shows in a lane before the gutter, each line beside the line it matches, and the lines it holds past a hunk of the text show in a gap of the text.
+TEST_F(CodeEditorTest, ComparesSideBySide) {
+    auto gui = mountEditor({{"value", "a\nB\nc"}, {"compare", {{"text", "a\nb\nx\nc"}, {"view", "sideBySide"}}}});
+    frames(3);
+    const DrawListPlayer::DrawnText before = findDrawnText(getUi(), "b");
+    const DrawListPlayer::DrawnText after = findDrawnText(getUi(), "B");
+    const DrawListPlayer::DrawnText extra = findDrawnText(getUi(), "x");
+    EXPECT_LT(before.origin.x, after.origin.x);
+    EXPECT_FLOAT_EQ(before.origin.y, after.origin.y);
+    EXPECT_FLOAT_EQ(extra.origin.x, before.origin.x);
+    EXPECT_GT(extra.origin.y, after.origin.y);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::DangerBackground), false), 2U);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 1U);
+
+    run(*gui, "focus");
+    key(input::Key::End);
+    type(U"!");
+    frames(2);
+    EXPECT_FLOAT_EQ(findDrawnText(getUi(), "a!").origin.y, findDrawnText(getUi(), "a").origin.y);
+    EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 2U);
+}
+
+// The language, the marks, the decorations, the comparison and the folds refuse what they cannot read with a sentence that names the property or the command.
 TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
     auto gui = mountEditor({});
     EXPECT_THROW(gui->set("editor", {{"language", "cobol"}}), std::invalid_argument);
@@ -241,6 +281,8 @@ TEST_F(CodeEditorTest, RefusesWhatItCannotRead) {
     EXPECT_THROW(gui->set("editor", {{"markers", core::Json::array({{{"line", 1}, {"kind", "note"}}})}}), std::invalid_argument);
     EXPECT_THROW(gui->set("editor", {{"decorations", core::Json::array({{{"line", 1}, {"from", 3}}})}}), std::invalid_argument);
     EXPECT_THROW(run(*gui, "fold", {{"line", 0}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("editor", {{"compare", {{"text", "a"}, {"view", "split"}}}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("editor", {{"compare", {{"view", "inline"}}}}), std::invalid_argument);
 }
 
 // A frame that draws the colored lines, the marks, the brackets and the minimap that the frame before drew allocates nothing.

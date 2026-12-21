@@ -1472,7 +1472,7 @@ TEST_F(ComponentTest, EditsADocumentOfAScriptThroughTheCommandsOfTheEditor) {
 }
 
 // A script gives a code editor rules of its own, marks and decorates its lines and folds its blocks.
-TEST_F(ComponentTest, DecoratesFoldsAndMapsACodeEditorOfAScript) {
+TEST_F(ComponentTest, DecoratesFoldsMapsAndComparesACodeEditorOfAScript) {
     test::LuaFixture& script = getLuaFixture();
     // clang-format off
     script.runLua(R"(
@@ -1486,6 +1486,8 @@ TEST_F(ComponentTest, DecoratesFoldsAndMapsACodeEditorOfAScript) {
     script.runLua("doc:set('code', {minimap = true, decorations = {{line = 1, from = 1, to = 3, severity = 'warning', message = 'Unknown.'}}}) doc:command('code', 'foldAll')");
     script.frames(1);
     EXPECT_EQ(script.lua("local code = doc:get('code') local item = code.decorations[1] return tostring(code.minimap) .. ' ' .. item.severity .. ' ' .. item.from .. ' ' .. item.to .. ' ' .. item.message"), "true warning 1 3 Unknown.");
+    EXPECT_EQ(script.lua("doc:set('code', {compare = {text = 'let y', view = 'sideBySide'}}) local compare = doc:get('code').compare return compare.text .. ' ' .. compare.view"), "let y sideBySide");
+    EXPECT_NE(script.lua("doc:set('code', {compare = {text = 'let y', view = 'split'}})").find("The property \"compare\" of a \"codeEditor\" must be a table such as"), std::string::npos);
     EXPECT_NE(script.lua("doc:command('code', 'unfold', {line = 'one'})").find("The \"unfold\" command of a \"codeEditor\" takes a table with \"line\", the number of a line from 1."), std::string::npos);
     EXPECT_NE(script.lua("doc:set('code', {markers = {{line = 0}}})").find("The property \"markers\" of a \"codeEditor\" takes the number of a line from 1 in \"line\" of every mark."), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);

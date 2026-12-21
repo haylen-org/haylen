@@ -1001,6 +1001,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/KeyframeEffect.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
+  src/text/LineDiff.cpp
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
   src/text/Pattern.cpp

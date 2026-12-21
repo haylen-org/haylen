@@ -45,6 +45,17 @@ void TextEditorView::applyHidden(float estimate) {
     applied.assign(hidden.begin(), hidden.end());
 }
 
+void TextEditorView::setGaps(std::span<const Gap> value) {
+    if (!std::ranges::equal(value, gaps)) {
+        gaps.assign(value.begin(), value.end());
+    }
+}
+
+std::size_t TextEditorView::findGap(std::size_t line) const noexcept {
+    const auto found = std::ranges::lower_bound(gaps, line, {}, &Gap::line);
+    return found != gaps.end() && found->line == line ? found->rows : 0;
+}
+
 const TextEditorView::Hidden* TextEditorView::findHidden(std::size_t line) const noexcept {
     const auto found = std::ranges::upper_bound(hidden, line, {}, &Hidden::first);
     if (found == hidden.begin() || std::prev(found)->last < line) {
@@ -145,7 +156,8 @@ void TextEditorView::update(Context& context, const text::Document& shown, Theme
         laid.begin = document.getLineStart(line);
         laid.end = document.getLineEnd(line);
         laid.first = document.convert(laid.begin, text::Document::Unit::Byte, text::Document::Unit::CodePoint);
-        laid.top = lineTop;
+        const float above = static_cast<float>(findGap(line)) * estimate;
+        laid.top = lineTop + above;
         laid.text.clear();
         document.appendText(laid.begin, laid.end, laid.text);
         core::Utf8::decode(laid.text, laid.codePoints);
@@ -155,9 +167,11 @@ void TextEditorView::update(Context& context, const text::Document& shown, Theme
         const text::Layout& shaped = *laid.shaped;
         laid.height = shaped.lines.empty() ? std::max(shaped.size.y, estimate) : std::max(shaped.size.y, shaped.lines.back().box.getBottom());
         widest = std::max(widest, shaped.size.x);
-        heights.set(line, laid.height);
+        const float below = line + 1 == lineCount ? static_cast<float>(findGap(lineCount)) * estimate : 0.0F;
+        const float band = above + laid.height + below;
+        heights.set(line, band);
 
-        lineTop += laid.height;
+        lineTop += band;
         past += lineTop > bottom ? 1 : 0;
         ++line;
         ++count;

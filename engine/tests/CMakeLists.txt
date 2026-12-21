@@ -429,6 +429,7 @@ set(HAYLEN_TEST_SOURCES
   text/FontTests.cpp
   text/GlyphTablesTests.cpp
   text/HighlightRulesTests.cpp
+  text/LineDiffTests.cpp
   text/LineHeightTests.cpp
   text/LineHeightsTests.cpp
   text/RangeSetTests.cpp

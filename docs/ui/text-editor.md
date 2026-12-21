@@ -160,6 +160,13 @@ The property `minimap` shows a lane at the end of the lines with the whole docum
 local editor = ui.codeEditor{id = 'code', document = 'main.lua', minimap = true}
 ```
 
+The property `compare` compares the text with another document, such as the version of a file before the person changed it. The editor finds the fewest lines removed and added that turn one into the other, and compares again after every edit. Inline, the lines that only the other document holds show in a gap above the lines that replace them, on a band in the danger background color, and the lines that the text adds or changes show on a band in the success background color. Side by side, the other document shows in a lane before the gutter that takes half of the width, each line beside the line it matches, and the side with fewer lines in a change leaves a gap, so the lines after it stay level. Both sides take the colors of the language. The comparison of the lines is also a function of documents, `document:compareLines`, which the [text reference](../lua-api/text.md) describes.
+
+```lua
+gui:set('code', {compare = {text = savedText, view = 'sideBySide'}})
+gui:set('code', {compare = false})
+```
+
 The gutter draws the marks of `markers` in a lane before the arrows and the numbers: a breakpoint as a red dot, a bookmark as a square in the accent color, and the diagnostics `error`, `warning` and `information` as small dots in their colors. A press on the gutter outside an arrow reports the event `gutter` with the line, so a debugger toggles a breakpoint there, and it neither moves the carets nor selects.
 
 ## Parts

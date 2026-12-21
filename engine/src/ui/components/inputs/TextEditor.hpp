@@ -170,21 +170,32 @@ class TextEditor : public Component, public LoupeSource {
     }
     virtual void paintOverlay(Painter&, Context&) const {}
 
-    // The width of a lane at the end of the lines, such as a minimap, how the editor keeps what it shows from the scroll and the height of the area of the lines and whether it changed, how it paints it, and the line of the document that a point in the lane, in the coordinates the node paints in, scrolls to the middle of the area.
-    [[nodiscard]] virtual float getSideWidth(Context&) const {
+    // A lane before the lines, such as the other document of a comparison, or after them, such as a minimap.
+    enum class Lane : std::uint8_t {
+        Start,
+        End,
+    };
+
+    // The width of a lane out of the room that the lines leave it, how the editor keeps what it shows from where the top-left of the document lies, the scroll along the lines and the height of their area, and whether it changed, how it paints both lanes, and the line of the document that a point of the lane at the end, in the coordinates the node paints in, scrolls to the middle of the area. A press on a lane neither moves the carets nor starts a selection.
+    [[nodiscard]] virtual float getLaneWidth(Context&, Lane, float) const {
         return 0.0F;
     }
-    [[nodiscard]] virtual bool keepSide(Context&, const math::Rect2D&, double, float) {
+    [[nodiscard]] virtual bool keepLane(Context&, Lane, const math::Rect2D&, math::Vec2, double, float) {
         return false;
     }
-    virtual void paintSide(Painter&, Context&) const {}
-    [[nodiscard]] virtual std::optional<std::size_t> findSideLine(math::Vec2) const {
+    virtual void paintLanes(Painter&, Context&) const {}
+    [[nodiscard]] virtual std::optional<std::size_t> findLaneLine(math::Vec2) const {
         return std::nullopt;
     }
 
     // Hides ranges of lines of the document as it is now, as folds do, from the next frame.
     void hideLines(std::span<const TextEditorView::Hidden> ranges) {
         view.setHidden(ranges);
+    }
+
+    // Leaves gaps above lines of the document as it is now, as a comparison does, from the next frame.
+    void leaveGaps(std::span<const TextEditorView::Gap> gaps) {
+        view.setGaps(gaps);
     }
 
     [[nodiscard]] TextEditing& getEditing() noexcept {
@@ -195,6 +206,10 @@ class TextEditor : public Component, public LoupeSource {
     }
     [[nodiscard]] const TextEditorView& getView() const noexcept {
         return view;
+    }
+    // The box that clips the lines, in the coordinates the node paints in.
+    [[nodiscard]] const math::Rect2D& getTextBox() const noexcept {
+        return look.text;
     }
     [[nodiscard]] const std::string& getDocumentName() const noexcept {
         return documentName;
@@ -295,7 +310,7 @@ class TextEditor : public Component, public LoupeSource {
         math::Vec2 offset;
     };
 
-    // Where the parts of the editor lie inside its bounds: the frame of its surface and the area of its scroll bar, the inner box that leaves the lane of the bar, the gutter, the box of the lines beside it, the area its lines lay out in and the lane of a kind over the editor at the end of the lines.
+    // Where the parts of the editor lie inside its bounds: the frame of its surface and the area of its scroll bar, the inner box that leaves the lane of the bar, the gutter, the box of the lines beside it, the area its lines lay out in and the lanes of a kind over the editor before and after the lines.
     struct Geometry {
         math::Insets frame;
         math::Rect2D barArea;
@@ -303,7 +318,8 @@ class TextEditor : public Component, public LoupeSource {
         math::Rect2D gutter;
         math::Rect2D text;
         math::Rect2D area;
-        math::Rect2D side;
+        math::Rect2D startLane;
+        math::Rect2D endLane;
     };
 
     [[nodiscard]] Geometry place(Context& context, const math::Rect2D& bounds, Theme::Surface surface, bool barShown) const;
@@ -316,7 +332,7 @@ class TextEditor : public Component, public LoupeSource {
     void refresh(Context& context);
 
     // Scrolls the line that a point of the lane at the end of the lines names to the middle of the area.
-    void scrollSide(Context& context, math::Vec2 point);
+    void scrollToLane(Context& context, math::Vec2 point);
 
     // Shows a document that replaced the one shown without changes, as another document or a value from the GUI does.
     void replaceShown();
@@ -414,12 +430,13 @@ class TextEditor : public Component, public LoupeSource {
     bool following = false;
     bool overflowed = false;
 
-    // Where the lines, the gutter and the lane at their end lie in this frame in UI coordinates, whether a kind over the editor took the last press on the gutter, which then drags nothing, whether the last press fell on the lane at the end, whose drag scrolls, and how far the lines scroll across and along.
+    // Where the lines, the gutter and the lanes around them lie in this frame in UI coordinates, whether a kind over the editor took the last press on the gutter, which then drags nothing, the lane that the last press fell on, where a drag on the lane at the end scrolls, and how far the lines scroll across and along.
     math::Rect2D area;
     math::Rect2D gutterArea;
     bool gutterHeld = false;
-    math::Rect2D sideArea;
-    bool sideHeld = false;
+    math::Rect2D startArea;
+    math::Rect2D endArea;
+    std::optional<Lane> laneHeld;
     text::Style style;
     double scrollX = 0.0;
     double scrollY = 0.0;

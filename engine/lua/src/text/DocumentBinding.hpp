@@ -57,6 +57,7 @@ class DocumentBinding final {
     static int count(lua_State* L);
     static int convert(lua_State* L);
     static int replace(lua_State* L);
+    static int compareLines(lua_State* L);
     static int find(lua_State* L);
     static int findAll(lua_State* L);
     static int expand(lua_State* L);

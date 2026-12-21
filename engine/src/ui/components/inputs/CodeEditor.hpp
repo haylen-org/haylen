@@ -6,23 +6,29 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/text/ColorRun.hpp"
+#include "haylen/text/Document.hpp"
 #include "haylen/text/HighlightRules.hpp"
+#include "haylen/text/LineDiff.hpp"
 #include "haylen/text/RangeSet.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
+#include "haylen/text/Style.hpp"
 #include "ui/components/inputs/TextEditor.hpp"
 #include "ui/editing/CodeTyping.hpp"
 
 namespace haylen::ui {
 
-// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret, folds blocks by their indentation and the regions of the rules, shows the marks of the lines, such as breakpoints, in a lane of its gutter, and underlines diagnostics with their messages after their lines.
+// An editor of code over the text editor: it colors the tokens of a language in the colors of the theme, keeps the indentation as the person types, closes brackets and quotes, marks the bracket that matches the one at the caret, folds blocks by their indentation and the regions of the rules, shows the marks of the lines, such as breakpoints, in a lane of its gutter, underlines diagnostics with their messages after their lines, shows a minimap and compares its text with another document, inline or side by side.
 class CodeEditor final : public TextEditor {
   public:
     // What a mark of a line stands for, which sets how the gutter draws it.
@@ -61,6 +67,20 @@ class CodeEditor final : public TextEditor {
         friend bool operator==(const Decoration&, const Decoration&) = default;
     };
 
+    // How a comparison shows the document that the editor compares its text with: the lines that only that document holds between the lines of the editor, or the whole document in a lane before the gutter, each line beside the line it matches.
+    enum class CompareView : std::uint8_t {
+        Inline,
+        SideBySide,
+    };
+
+    // The document that the editor compares its text with, such as the text that a file had before the person changed it.
+    struct Comparison {
+        std::string text;
+        CompareView view = CompareView::Inline;
+
+        friend bool operator==(const Comparison&, const Comparison&) = default;
+    };
+
     // The person pressed the gutter beside a line, counted from one, as a press that sets a breakpoint does.
     struct GutterPressed {
         static constexpr std::string_view kName = "gutter";
@@ -95,6 +115,8 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] core::Json writeMarkers(std::string_view name) const;
     void readDecorations(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeDecorations(std::string_view name) const;
+    void readCompare(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeCompare(std::string_view name) const;
 
   protected:
     [[nodiscard]] TextEditing::Result type(Context& context, std::string_view typed) override;
@@ -113,10 +135,10 @@ class CodeEditor final : public TextEditor {
     void paintUnderlay(Painter& painter, Context& context) const override;
     [[nodiscard]] bool keepOverlay(Context& context, math::Vec2 offset) override;
     void paintOverlay(Painter& painter, Context& context) const override;
-    [[nodiscard]] float getSideWidth(Context& context) const override;
-    [[nodiscard]] bool keepSide(Context& context, const math::Rect2D& side, double scroll, float height) override;
-    void paintSide(Painter& painter, Context& context) const override;
-    [[nodiscard]] std::optional<std::size_t> findSideLine(math::Vec2 point) const override;
+    [[nodiscard]] float getLaneWidth(Context& context, Lane lane, float room) const override;
+    [[nodiscard]] bool keepLane(Context& context, Lane lane, const math::Rect2D& box, math::Vec2 origin, double scroll, float height) override;
+    void paintLanes(Painter& painter, Context& context) const override;
+    [[nodiscard]] std::optional<std::size_t> findLaneLine(math::Vec2 point) const override;
 
   private:
     // How the rules of a token show: the color of the theme that paints it, or the color of the text, and whether it is quiet, a string, an escape or a comment, whose brackets match nothing.
@@ -164,6 +186,39 @@ class CodeEditor final : public TextEditor {
         friend bool operator==(const MiniBlock&, const MiniBlock&) = default;
     };
 
+    // Where a line of the editor stands in the comparison: the line of the document compared that matches it, whether the comparison changed it, and the lines of the document compared that show in the gap above it and, after the last line, in the gap below it.
+    struct LineMatch {
+        std::optional<std::size_t> before;
+        bool changed = false;
+        std::size_t aboveFirst = 0;
+        std::size_t aboveCount = 0;
+        std::size_t belowFirst = 0;
+        std::size_t belowCount = 0;
+    };
+
+    // A band behind a line that the comparison marks as added or as removed.
+    struct ShownBand {
+        math::Rect2D box;
+        bool removed = false;
+
+        friend bool operator==(const ShownBand&, const ShownBand&) = default;
+    };
+
+    // A line of the document compared as it shows, with the colors of its tokens.
+    struct ShownBefore {
+        std::string text;
+        math::Vec2 at;
+        std::vector<text::ColorRun> colors;
+    };
+
+    // What the comparison shows in one place, under the lines or in the lane before the gutter, in the coordinates the node paints in.
+    struct ShownComparison {
+        std::vector<ShownBand> bands;
+        std::vector<ShownBefore> lines;
+        std::size_t lineCount = 0;
+        math::Rect2D clip;
+    };
+
     // A message after a line, or the mark of the lines that a fold hides after its first line.
     struct ShownNote {
         std::string text;
@@ -186,6 +241,22 @@ class CodeEditor final : public TextEditor {
     void loadLine(std::size_t line);
     [[nodiscard]] bool isQuiet(std::size_t offset) const noexcept;
     [[nodiscard]] std::optional<Theme::Color> findTokenColor(std::size_t offset) const noexcept;
+    void colorTokens(Context& context, const text::RuleHighlighter& rules, std::size_t line, std::size_t begin, std::string_view lineText, std::vector<text::ColorRun>& colors);
+
+    // Compares the text with the document compared and leaves the gaps where the lines that only that document holds show, matches the lines that show with its lines, and keeps and paints what the comparison shows under the lines and in its lane.
+    void compare();
+    void matchLines();
+    [[nodiscard]] std::pair<std::size_t, std::size_t> findGapLines(std::size_t line) const;
+    [[nodiscard]] bool keepCompared(Context& context, const math::Rect2D& lane, math::Vec2 origin);
+    [[nodiscard]] bool keepComparedUnder(Context& context, math::Vec2 offset);
+    [[nodiscard]] bool putBefore(Context& context, ShownComparison& shown, std::size_t& used, std::size_t line, math::Vec2 at);
+    [[nodiscard]] bool finishShown(ShownComparison& shown, std::size_t used);
+    void paintComparison(Painter& painter, Context& context, const ShownComparison& shown) const;
+    void paintCompared(Painter& painter, Context& context) const;
+
+    // Keeps and paints the minimap.
+    [[nodiscard]] bool keepMinimap(Context& context, const math::Rect2D& side, double scroll, float height);
+    void paintMinimap(Painter& painter, Context& context) const;
 
     // Folds the block that starts at a line, counted from zero, shows the lines that the folds over a line hide, and folds every block.
     void fold(Context& context, std::size_t line);
@@ -256,6 +327,22 @@ class CodeEditor final : public TextEditor {
     std::size_t nextNoteCount = 0;
     std::vector<math::Rect2D> columnBoxes;
 
+    // The comparison: the document compared and its highlighting, the hunks that turn it into the text with the shift of the lines after each hunk, the gaps of the lines it holds alone, the matches of the lines that show, and what it shows under the lines and in its lane.
+    std::optional<Comparison> comparison;
+    text::Document compared;
+    std::optional<text::RuleHighlighter> comparedHighlighter;
+    text::LineDiff diff;
+    std::span<const text::LineDiff::Hunk> hunks;
+    std::vector<std::ptrdiff_t> shifts;
+    std::vector<TextEditorView::Gap> gaps;
+    std::vector<LineMatch> lineMatches;
+    ShownComparison comparedUnder;
+    ShownComparison comparedLane;
+    std::vector<ShownBand> nextBands;
+    std::string beforeText;
+    std::vector<text::ColorRun> beforeColors;
+    text::Style beforeStyle;
+
     // The minimap: its blocks, the box of the lines that show, where it lies in the coordinates the node paints in, its first line and the height of each of its rows, and whether its blocks must be found again.
     std::vector<MiniBlock> miniBlocks;
     std::vector<MiniBlock> nextBlocks;
@@ -277,6 +364,13 @@ template <> struct EnumNames<haylen::ui::CodeEditor::Marker> : EnumTable<haylen:
         {"error", Value::Error},
         {"warning", Value::Warning},
         {"information", Value::Information},
+    }};
+};
+
+template <> struct EnumNames<haylen::ui::CodeEditor::CompareView> : EnumTable<haylen::ui::CodeEditor::CompareView> {
+    static constexpr std::array<Entry, 2> kNames{{
+        {"inline", Value::Inline},
+        {"sideBySide", Value::SideBySide},
     }};
 };
 

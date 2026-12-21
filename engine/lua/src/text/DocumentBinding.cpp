@@ -5,6 +5,7 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/text/LineDiff.hpp"
 
 namespace haylen::lua::text {
 
@@ -154,6 +156,31 @@ int DocumentBinding::convert(lua_State* L) {
     const auto from = lua::Stack::read<haylen::text::Document::Unit>(L, 3);
     const auto to = lua::Stack::read<haylen::text::Document::Unit>(L, 4);
     lua::Stack::push(L, document.convert(position, from, to));
+    return 1;
+}
+
+// Lists the hunks that turn this document into the other one, as `{beforeFirst, beforeCount, afterFirst, afterCount}` with lines from 1.
+int DocumentBinding::compareLines(lua_State* L) {
+    const haylen::text::Document& document = lua::Userdata::check<haylen::text::Document>(L, 1);
+    const haylen::text::Document& other = lua::Userdata::check<haylen::text::Document>(L, 2);
+    haylen::text::LineDiff diff;
+    diff.setBefore(document);
+    const std::span<const haylen::text::LineDiff::Hunk> hunks = diff.compare(other);
+    lua_createtable(L, static_cast<int>(hunks.size()), 0);
+    lua_Integer item = 1;
+    for (const haylen::text::LineDiff::Hunk& hunk : hunks) {
+        lua_createtable(L, 0, 4);
+        lua::Stack::push(L, hunk.beforeFirst + 1);
+        lua_setfield(L, -2, "beforeFirst");
+        lua::Stack::push(L, hunk.beforeCount);
+        lua_setfield(L, -2, "beforeCount");
+        lua::Stack::push(L, hunk.afterFirst + 1);
+        lua_setfield(L, -2, "afterFirst");
+        lua::Stack::push(L, hunk.afterCount);
+        lua_setfield(L, -2, "afterCount");
+        lua_rawseti(L, -2, item++);
+    }
+
     return 1;
 }
 
@@ -303,6 +330,7 @@ void DocumentBinding::install(lua_State* L) {
         .function("count", &lua::Binding::native<&count>)
         .function("convert", &lua::Binding::native<&convert>)
         .function("replace", &lua::Binding::native<&replace>)
+        .function("compareLines", &lua::Binding::native<&compareLines>)
         .function("find", &lua::Binding::native<&find>)
         .function("findAll", &lua::Binding::native<&findAll>)
         .function("expand", &lua::Binding::native<&expand>)

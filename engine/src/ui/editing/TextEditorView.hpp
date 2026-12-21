@@ -47,6 +47,14 @@ class TextEditorView final : public ShownText {
         friend bool operator==(const Hidden&, const Hidden&) = default;
     };
 
+    // Rows of space above a line that the view leaves empty, such as the room where a comparison shows the lines that only the other document holds. A gap of the line after the last one is room below the last line.
+    struct Gap {
+        std::size_t line = 0;
+        std::size_t rows = 0;
+
+        friend bool operator==(const Gap&, const Gap&) = default;
+    };
+
     TextEditorView() = default;
     TextEditorView(const TextEditorView&) = delete;
     TextEditorView& operator=(const TextEditorView&) = delete;
@@ -62,6 +70,14 @@ class TextEditorView final : public ShownText {
 
     // Hides the ranges of lines, sorted and apart, from the next update, which takes them no height and lays none of them out. The ranges count the lines of the document after the changes that `edit` took.
     void setHidden(std::span<const Hidden> ranges);
+
+    // Leaves the gaps, sorted by their lines, from the next update, whose lines take the space of their rows above their text. The gaps count the lines of the document that the next update shows.
+    void setGaps(std::span<const Gap> value);
+
+    // The height of one row of a gap, which is the height of a line of the font.
+    [[nodiscard]] float getRowHeight() const noexcept {
+        return heights.getEstimate();
+    }
 
     // The line itself when it shows, or the nearest line after it or before it that shows.
     [[nodiscard]] std::size_t findShown(std::size_t line, bool down) const noexcept;
@@ -97,6 +113,7 @@ class TextEditorView final : public ShownText {
 
     [[nodiscard]] const Line* findLaid(std::size_t line) const noexcept;
     [[nodiscard]] const Hidden* findHidden(std::size_t line) const noexcept;
+    [[nodiscard]] std::size_t findGap(std::size_t line) const noexcept;
 
     // Gives the hidden lines that the heights hold their estimated height and the lines to hide no height.
     void applyHidden(float estimate);
@@ -114,9 +131,10 @@ class TextEditorView final : public ShownText {
     std::size_t count = 0;
     float widest = 0.0F;
 
-    // The lines to hide, and the lines that the heights hide now.
+    // The lines to hide, the lines that the heights hide now and the gaps above the lines.
     std::vector<Hidden> hidden;
     std::vector<Hidden> applied;
+    std::vector<Gap> gaps;
 
     // What the heights were measured with, which another font, size or width estimates again.
     Theme::Font measuredFont = Theme::Font::Body;
