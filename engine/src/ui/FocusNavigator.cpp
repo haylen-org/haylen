@@ -30,7 +30,7 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
 }
 
 // Focus that moves into a draggable window brings it to the front, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`.
-void FocusNavigator::setFocus(ImGuiID item, ImGuiWindow* window) {
+void FocusNavigator::setFocus(TargetId item, ImGuiWindow* window) {
     const ImGuiWindow* current = GImGui->NavWindow;
     if ((window->RootWindow->Flags & ImGuiWindowFlags_Popup) == 0 && (current == nullptr || current->RootWindow != window->RootWindow)) {
         ImGui::FocusWindow(window);
@@ -61,7 +61,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const std::bitset
         heldId = 0;
     }
 
-    const ImGuiID active = g.ActiveId != 0 ? g.ActiveId : heldId;
+    const TargetId active = g.ActiveId != 0 ? g.ActiveId : heldId;
     const Target* current = find(drawn, focusId);
     cancelPressed = false;
     menuPressed = false;
@@ -192,7 +192,7 @@ void FocusNavigator::beginGui(const Gui& gui) {
     building.guis.push_back({.gui = &gui, .window = ImGui::GetCurrentWindow()->RootWindow, .root = 0});
 }
 
-void FocusNavigator::enter(const Component& component, ImGuiID node, const math::Rect& bounds) {
+void FocusNavigator::enter(const Component& component, TargetId node, const math::Rect& bounds) {
     const Component::CommonProperties& common = component.getCommon();
     Level level{.component = &component, .id = node};
     if (!levels.empty()) {
@@ -219,21 +219,21 @@ void FocusNavigator::leave() {
     levels.pop_back();
 }
 
-void FocusNavigator::addTarget(ImGuiID item, const math::Rect& bounds) {
+void FocusNavigator::addTarget(TargetId item, const math::Rect& bounds) {
     const ImRect& clip = ImGui::GetCurrentWindow()->ClipRect;
     const bool shown = bounds.x < clip.Max.x && bounds.getRight() > clip.Min.x && bounds.y < clip.Max.y && bounds.getBottom() > clip.Min.y;
     addItem(item, bounds, false, shown);
 }
 
-void FocusNavigator::addPlayArea(ImGuiID item, const math::Rect& bounds) {
+void FocusNavigator::addPlayArea(TargetId item, const math::Rect& bounds) {
     addItem(item, bounds, true, true);
 }
 
-void FocusNavigator::addProxyTarget(ImGuiID item, const math::Rect& bounds) {
+void FocusNavigator::addProxyTarget(TargetId item, const math::Rect& bounds) {
     addItem(item, bounds, false, false);
 }
 
-void FocusNavigator::addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown) {
+void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play, bool shown) {
     if (suspended || levels.empty() || !levels.back().focusable || (GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
         return;
     }
@@ -276,7 +276,7 @@ std::size_t FocusNavigator::addNode(const Level& level) {
 }
 
 // The collection reuses the scope a focus wrap of its own opened, so its wraps along the axis reach it.
-void FocusNavigator::beginCollection(const math::Rect& bounds, bool horizontal, ImGuiID preferred) {
+void FocusNavigator::beginCollection(const math::Rect& bounds, bool horizontal, TargetId preferred) {
     Level& level = levels.back();
     if (!level.scope || building.scopes[*level.scope].id != level.id) {
         building.scopes.push_back({.id = level.id, .bounds = bounds, .trap = false, .wrap = FocusWrap::None, .parent = level.scope});
@@ -308,7 +308,7 @@ void FocusNavigator::leaveCell() noexcept {
     cellItem = {};
 }
 
-std::optional<ImGuiID> FocusNavigator::findFocusedSince(std::size_t first) const {
+std::optional<TargetId> FocusNavigator::findFocusedSince(std::size_t first) const {
     if (focusId == 0 || !hasTargetSince(first, focusId)) {
         return std::nullopt;
     }
@@ -336,7 +336,7 @@ std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Re
     return offset;
 }
 
-bool FocusNavigator::hasTargetSince(std::size_t first, ImGuiID item) const {
+bool FocusNavigator::hasTargetSince(std::size_t first, TargetId item) const {
     const auto begin = building.targets.begin() + static_cast<std::ptrdiff_t>(std::min(first, building.targets.size()));
     return item != 0 && std::any_of(begin, building.targets.end(), [item](const Target& target) { return target.id == item; });
 }
@@ -388,7 +388,7 @@ void FocusNavigator::endDraw() {
 
     const Target* focused = find(drawn, focusId);
     const Node* node = focused != nullptr ? &drawn.nodes[focused->node] : nullptr;
-    const ImGuiID owner = node != nullptr ? node->id : 0;
+    const TargetId owner = node != nullptr ? node->id : 0;
     if (owner != focusedNode) {
         if (focusedNode != 0) {
             notify(focusedNode, Notice::Blur);
@@ -428,7 +428,7 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
     return focusedPlay ? Owner::PlayArea : Owner::Control;
 }
 
-void FocusNavigator::focus(ImGuiID item, const math::Rect& bounds) {
+void FocusNavigator::focus(TargetId item, const math::Rect& bounds) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     reveal = item;
     revealMoved = {};
@@ -445,7 +445,7 @@ void FocusNavigator::focus(ImGuiID item, const math::Rect& bounds) {
     focusedBounds = bounds;
 }
 
-void FocusNavigator::focusPressed(ImGuiID item, const math::Rect& bounds) {
+void FocusNavigator::focusPressed(TargetId item, const math::Rect& bounds) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     if (const Target* target = find(building, item)) {
         remember(building, *target);
@@ -528,11 +528,11 @@ std::optional<math::Rect> FocusNavigator::findFocusIn(const math::Rect& area) co
     return focusedBounds;
 }
 
-bool FocusNavigator::isRingShown(ImGuiID item) const {
+bool FocusNavigator::isRingShown(TargetId item) const {
     return ringVisible && item == focusId && (levels.empty() || levels.back().ring);
 }
 
-std::optional<FocusDirection> FocusNavigator::takeDirection(ImGuiID node) {
+std::optional<FocusDirection> FocusNavigator::takeDirection(TargetId node) {
     if (!pendingDirection || pendingDirection->first != node) {
         return std::nullopt;
     }
@@ -540,7 +540,7 @@ std::optional<FocusDirection> FocusNavigator::takeDirection(ImGuiID node) {
     return std::exchange(pendingDirection, std::nullopt)->second;
 }
 
-bool FocusNavigator::takeArrival(ImGuiID node) noexcept {
+bool FocusNavigator::takeArrival(TargetId node) noexcept {
     if (node != arrival) {
         return false;
     }
@@ -549,8 +549,8 @@ bool FocusNavigator::takeArrival(ImGuiID node) noexcept {
     return true;
 }
 
-std::optional<FocusNavigator::Notice> FocusNavigator::takeNotice(ImGuiID node) noexcept {
-    const auto found = std::ranges::find(notices, node, &std::pair<ImGuiID, Notice>::first);
+std::optional<FocusNavigator::Notice> FocusNavigator::takeNotice(TargetId node) noexcept {
+    const auto found = std::ranges::find(notices, node, &std::pair<TargetId, Notice>::first);
     if (found == notices.end()) {
         return std::nullopt;
     }
@@ -580,7 +580,7 @@ std::string_view FocusNavigator::getFocusedPart() const noexcept {
     return focusedPart;
 }
 
-const FocusNavigator::Target* FocusNavigator::find(const Frame& frame, ImGuiID item) const noexcept {
+const FocusNavigator::Target* FocusNavigator::find(const Frame& frame, TargetId item) const noexcept {
     if (item == 0) {
         return nullptr;
     }
@@ -738,7 +738,7 @@ const FocusNavigator::Target* FocusNavigator::findControl(const Target& playArea
     return first != drawn.targets.end() ? &*first : nullptr;
 }
 
-ImGuiID FocusNavigator::getTrapId(const Frame& frame, const Target& target) const noexcept {
+TargetId FocusNavigator::getTrapId(const Frame& frame, const Target& target) const noexcept {
     for (std::optional<std::size_t> scope = frame.nodes[target.node].scope; scope; scope = frame.scopes[*scope].parent) {
         if (frame.scopes[*scope].trap) {
             return frame.scopes[*scope].id;
@@ -854,7 +854,7 @@ void FocusNavigator::apply(const Target& target) {
     focusedBounds = target.bounds;
 }
 
-bool FocusNavigator::focusTarget(ImGuiID item) {
+bool FocusNavigator::focusTarget(TargetId item) {
     const Target* target = find(drawn, item);
     if (target == nullptr) {
         return false;
@@ -865,7 +865,7 @@ bool FocusNavigator::focusTarget(ImGuiID item) {
     return true;
 }
 
-bool FocusNavigator::pressTarget(ImGuiID item) {
+bool FocusNavigator::pressTarget(TargetId item) {
     const Target* target = find(drawn, item);
     if (target == nullptr) {
         return false;
@@ -877,7 +877,7 @@ bool FocusNavigator::pressTarget(ImGuiID item) {
     return true;
 }
 
-bool FocusNavigator::stepTarget(ImGuiID item, FocusDirection direction) {
+bool FocusNavigator::stepTarget(TargetId item, FocusDirection direction) {
     const Target* target = find(drawn, item);
     if (target == nullptr) {
         return false;
@@ -895,7 +895,7 @@ bool FocusNavigator::stepTarget(ImGuiID item, FocusDirection direction) {
 }
 
 // An item that takes the press of accept holds it until accept goes up.
-FocusNavigator::Activation FocusNavigator::takeActivation(ImGuiID item, bool takesFocus) {
+FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool takesFocus) {
     if ((GImGui->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0) {
         return {};
     }
@@ -984,7 +984,7 @@ void FocusNavigator::keepControl(const Target& next) {
 // Lost focus goes back to where it was before it entered the scope that closed, for players who navigate. A pointer player simply loses it, so a key that also plays the game never presses a control nobody chose.
 void FocusNavigator::restore() {
     while (ringVisible && !history.empty()) {
-        const ImGuiID item = history.back();
+        const TargetId item = history.back();
         history.pop_back();
 
         if (const Target* target = find(drawn, item)) {
@@ -1039,7 +1039,7 @@ void FocusNavigator::focusPopup() {
     }
 }
 
-void FocusNavigator::notify(ImGuiID node, Notice notice) {
+void FocusNavigator::notify(TargetId node, Notice notice) {
     notices.emplace_back(node, notice);
 }
 
