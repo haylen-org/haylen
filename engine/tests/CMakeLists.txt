@@ -307,6 +307,7 @@ set(HAYLEN_TEST_SOURCES
   net/WebSocketProtocolTests.cpp
   net/WebSocketServerTests.cpp
   net/WebSocketTests.cpp
+  net/quic/Http3WireTests.cpp
   net/quic/QpackTests.cpp
   net/quic/WebTransportWireTests.cpp
   nodes/NodeSerializerTests.cpp
@@ -705,6 +706,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-webtransport-wire-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-webtransport-wire-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-webtransport-wire-fuzzer)
+
+  add_executable(haylen-http3-wire-fuzzer fuzz/Http3WireFuzzer.cpp)
+  set_target_properties(haylen-http3-wire-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-http3-wire-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-http3-wire-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-http3-wire-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-http3-wire-fuzzer)
 
   add_executable(haylen-qpack-fuzzer fuzz/QpackFuzzer.cpp)
   set_target_properties(haylen-qpack-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
