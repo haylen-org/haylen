@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "audio/MemoryDecoder.hpp"
-#include "audio/ReaderDecoder.hpp"
+#include "audio/MiniaudioStream.hpp"
 #include "audio/SoundData.hpp"
 
 namespace haylen::audio {
@@ -75,7 +75,7 @@ Sound Sound::stream(std::shared_ptr<io::PackageReader> reader) {
 
     SoundData::Content streamed;
     {
-        ReaderDecoder decoder(reader);
+        MiniaudioStream decoder(reader);
         streamed.channels = decoder.getChannels();
         streamed.sampleRate = decoder.getSampleRate();
 

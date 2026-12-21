@@ -18,17 +18,17 @@ class PackageReader;
 namespace haylen::audio {
 
 // Decodes an Ogg Vorbis file that it reads through a package reader into 32-bit floats in the file's own channel count and sample rate. It reads the file in windows and records its pages in an index, so a seek starts decoding at a page just before the frame and decodes forward only from there, exact to the frame. Only one thread at a time uses a decoder.
-class VorbisDecoder final {
+class VorbisStream final {
   public:
     // Tells whether the first page of a file holds the identification header of Vorbis.
     [[nodiscard]] static bool isVorbis(io::PackageReader& reader);
 
     // Reads the headers of the file, and throws `std::runtime_error` when they are not valid Vorbis headers.
-    explicit VorbisDecoder(io::PackageReader& value);
-    ~VorbisDecoder();
+    explicit VorbisStream(io::PackageReader& value);
+    ~VorbisStream();
 
-    VorbisDecoder(const VorbisDecoder&) = delete;
-    VorbisDecoder& operator=(const VorbisDecoder&) = delete;
+    VorbisStream(const VorbisStream&) = delete;
+    VorbisStream& operator=(const VorbisStream&) = delete;
 
     [[nodiscard]] std::uint32_t getChannels() const noexcept {
         return channels;

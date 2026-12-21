@@ -1,41 +1,41 @@
-#include "audio/ReaderDecoder.hpp"
+#include "audio/MiniaudioStream.hpp"
 
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
-#include "audio/VorbisDecoder.hpp"
+#include "audio/VorbisStream.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
 
-ReaderDecoder::ReaderDecoder(std::shared_ptr<io::PackageReader> value) : reader(std::move(value)) {
-    if (VorbisDecoder::isVorbis(*reader)) {
-        vorbis = std::make_unique<VorbisDecoder>(*reader);
+MiniaudioStream::MiniaudioStream(std::shared_ptr<io::PackageReader> value) : reader(std::move(value)) {
+    if (VorbisStream::isVorbis(*reader)) {
+        vorbis = std::make_unique<VorbisStream>(*reader);
         return;
     }
 
     window.resize(kWindowSize);
     const ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
-    if (ma_decoder_init(&ReaderDecoder::onRead, &ReaderDecoder::onSeek, this, &config, &decoder) != MA_SUCCESS) {
+    if (ma_decoder_init(&MiniaudioStream::onRead, &MiniaudioStream::onSeek, this, &config, &decoder) != MA_SUCCESS) {
         rethrowFailure();
         throw std::runtime_error("Audio data is not a supported WAV, FLAC, MP3 or Ogg Vorbis file.");
     }
 }
 
-ReaderDecoder::~ReaderDecoder() {
+MiniaudioStream::~MiniaudioStream() {
     if (!vorbis) {
         ma_decoder_uninit(&decoder);
     }
 }
 
 // The callbacks never let an exception into the decoder, which is C code, and a reader that failed once is not read again.
-ma_result ReaderDecoder::onRead(ma_decoder* source, void* buffer, std::size_t bytesToRead, std::size_t* bytesRead) {
+ma_result MiniaudioStream::onRead(ma_decoder* source, void* buffer, std::size_t bytesToRead, std::size_t* bytesRead) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
-        auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
+        auto& self = *static_cast<MiniaudioStream*>(source->pUserData);
         *bytesRead = 0;
         if (self.failure) {
             return MA_IO_ERROR;
@@ -54,10 +54,10 @@ ma_result ReaderDecoder::onRead(ma_decoder* source, void* buffer, std::size_t by
 }
 
 // Positions outside the file move to its nearest end, as they do for a file in memory.
-ma_result ReaderDecoder::onSeek(ma_decoder* source, ma_int64 offset, ma_seek_origin origin) {
+ma_result MiniaudioStream::onSeek(ma_decoder* source, ma_int64 offset, ma_seek_origin origin) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
-        auto& self = *static_cast<ReaderDecoder*>(source->pUserData);
+        auto& self = *static_cast<MiniaudioStream*>(source->pUserData);
         const auto size = static_cast<ma_int64>(std::min<std::uint64_t>(self.reader->getSize(), std::numeric_limits<ma_int64>::max()));
         ma_int64 base = 0;
         if (origin == ma_seek_origin_current) {
@@ -72,7 +72,7 @@ ma_result ReaderDecoder::onSeek(ma_decoder* source, ma_int64 offset, ma_seek_ori
     // clang-format on
 }
 
-std::size_t ReaderDecoder::fetch(std::span<std::uint8_t> target) {
+std::size_t MiniaudioStream::fetch(std::span<std::uint8_t> target) {
     std::size_t filled = 0;
     while (filled < target.size()) {
         const std::span<std::uint8_t> rest = target.subspan(filled);
@@ -106,15 +106,15 @@ std::size_t ReaderDecoder::fetch(std::span<std::uint8_t> target) {
     return filled;
 }
 
-std::uint32_t ReaderDecoder::getChannels() const noexcept {
+std::uint32_t MiniaudioStream::getChannels() const noexcept {
     return vorbis ? vorbis->getChannels() : decoder.outputChannels;
 }
 
-std::uint32_t ReaderDecoder::getSampleRate() const noexcept {
+std::uint32_t MiniaudioStream::getSampleRate() const noexcept {
     return vorbis ? vorbis->getSampleRate() : decoder.outputSampleRate;
 }
 
-std::uint64_t ReaderDecoder::getLength() {
+std::uint64_t MiniaudioStream::getLength() {
     if (vorbis) {
         return vorbis->getLength();
     }
@@ -125,7 +125,7 @@ std::uint64_t ReaderDecoder::getLength() {
     return frames;
 }
 
-std::uint64_t ReaderDecoder::read(std::span<float> target) {
+std::uint64_t MiniaudioStream::read(std::span<float> target) {
     if (vorbis) {
         return vorbis->read(target);
     }
@@ -136,7 +136,7 @@ std::uint64_t ReaderDecoder::read(std::span<float> target) {
     return decoded;
 }
 
-bool ReaderDecoder::seek(std::uint64_t frame) {
+bool MiniaudioStream::seek(std::uint64_t frame) {
     if (vorbis) {
         return vorbis->seek(frame);
     }
@@ -146,7 +146,7 @@ bool ReaderDecoder::seek(std::uint64_t frame) {
     return result == MA_SUCCESS;
 }
 
-void ReaderDecoder::rethrowFailure() {
+void MiniaudioStream::rethrowFailure() {
     if (failure) {
         std::rethrow_exception(failure);
     }

@@ -15,8 +15,8 @@
 #include <utility>
 #include <vector>
 
+#include "audio/MiniaudioStream.hpp"
 #include "audio/MixerFixture.hpp"
-#include "audio/ReaderDecoder.hpp"
 #include "audio/ReaderSource.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Handle.hpp"
@@ -174,7 +174,7 @@ TEST_F(StreamedSoundTest, PlaysSeeksAndLoopsAFileOfSeveralMegabytesInBoundedMemo
     EXPECT_LT(mixer.getCursor(voice), 1.0F);
 
     EXPECT_LT(tracker.getLargest(), file.size() / 8) << "No allocation comes near the size of the file.";
-    EXPECT_LE(package->getLargestRead(), ReaderDecoder::kWindowSize);
+    EXPECT_LE(package->getLargestRead(), MiniaudioStream::kWindowSize);
     EXPECT_LT(package->getReadBytes(), file.size() / 4);
     EXPECT_GT(package->getReadBytes(), 0U);
     EXPECT_EQ(package->getWatchedReads(), 0U) << "The thread that mixes never reads the package.";
@@ -302,13 +302,13 @@ TEST_F(StreamedSoundTest, DecodesThroughAWindowOfTheFile) {
     // clang-format off
     const std::size_t windowAllocation = [] {
         const test::AllocationTracker probe;
-        const std::vector<std::uint8_t> window(ReaderDecoder::kWindowSize);
+        const std::vector<std::uint8_t> window(MiniaudioStream::kWindowSize);
         test::AllocationTracker::keep(window.data());
         return probe.getLargest();
     }();
     // clang-format on
     const test::AllocationTracker tracker;
-    ReaderDecoder decoder(reader);
+    MiniaudioStream decoder(reader);
     EXPECT_EQ(decoder.getLength(), kLongFrames);
 
     std::vector<float> block(4096 * 2);
@@ -324,10 +324,10 @@ TEST_F(StreamedSoundTest, DecodesThroughAWindowOfTheFile) {
     EXPECT_TRUE(decoder.seek(kLongFrames / 2));
     ASSERT_EQ(decoder.read(std::span(block).first(2)), 1U);
     EXPECT_EQ(std::lround(block[0] * 32768.0F) - 1, static_cast<long>((kLongFrames / 2) % kPositionPeriod));
-    EXPECT_LE(package->getReadBytes(), ReaderDecoder::kWindowSize);
+    EXPECT_LE(package->getReadBytes(), MiniaudioStream::kWindowSize);
 
     EXPECT_LE(tracker.getLargest(), windowAllocation);
-    EXPECT_LE(package->getLargestRead(), ReaderDecoder::kWindowSize);
+    EXPECT_LE(package->getLargestRead(), MiniaudioStream::kWindowSize);
 }
 
 TEST_F(StreamedSoundTest, StreamsEveryCompressedFormatLikeItsDecodedSound) {
@@ -341,7 +341,7 @@ TEST_F(StreamedSoundTest, StreamsEveryCompressedFormatLikeItsDecodedSound) {
         EXPECT_EQ(streamed.getChannels(), decoded.getChannels());
         EXPECT_EQ(streamed.getSampleRate(), decoded.getSampleRate());
 
-        ReaderDecoder decoder(makeReader(file));
+        MiniaudioStream decoder(makeReader(file));
         std::vector<float> samples(decoded.getData()->getContent()->samples.size() + 1024);
         const std::uint64_t frames = decoder.read(samples);
         samples.resize(frames * decoder.getChannels());
@@ -358,7 +358,7 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileToTheExactFrame) {
         const std::uint64_t length = decoded.getFrameCount();
         const std::uint32_t channels = decoded.getChannels();
         const auto reader = std::make_shared<LowestReadReader>(file);
-        ReaderDecoder decoder(reader);
+        MiniaudioStream decoder(reader);
 
         // Seeks go back and forth, near the start, where the first packets only prime the decoder, near the end, and to scattered frames of the whole file.
         std::vector<std::uint64_t> frames{length / 2, length / 3, 0, 1, 1023, 1024, 2047, 2048, 4097, length - 1, length - 9, length - 2048, length / 2 + 1, 600, length / 2 - 1};
@@ -400,7 +400,7 @@ TEST_F(StreamedSoundTest, LoopsAnOggVorbisFileBetweenLoopPointsExactly) {
     const std::uint64_t loopEnd = decoded.getFrameCount() * 3 / 4 + 5;
 
     // The decoder plays to the end of the loop and goes on from its start, as the fill of a looping voice does, three times over.
-    ReaderDecoder decoder(makeReader(file));
+    MiniaudioStream decoder(makeReader(file));
     std::vector<float> block(std::size_t{4096} * channels);
     std::uint64_t position = 0;
     for (int pass = 0; pass < 3; ++pass) {
@@ -426,14 +426,14 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileByReadingOnlyThePagesAroundTheFram
     std::vector<float> block(std::size_t{256} * decoded.getChannels());
 
     // A decoder that never read the end of the file finds the page before the frame by bisecting the file.
-    ReaderDecoder fresh(package->openAssetReader("music/notes.ogg"));
+    MiniaudioStream fresh(package->openAssetReader("music/notes.ogg"));
     package->reset();
     ASSERT_TRUE(fresh.seek(length - 5000));
     ASSERT_EQ(fresh.read(block), 256U);
     EXPECT_LT(package->getReadBytes(), file.size() / 2);
 
     // A decoder that played the file seeks back near its end through the pages it recorded.
-    ReaderDecoder played(package->openAssetReader("music/notes.ogg"));
+    MiniaudioStream played(package->openAssetReader("music/notes.ogg"));
     std::uint64_t reads = 0;
     while (played.read(block) > 0) {
         ++reads;
@@ -444,7 +444,7 @@ TEST_F(StreamedSoundTest, SeeksAnOggVorbisFileByReadingOnlyThePagesAroundTheFram
     ASSERT_TRUE(played.seek(length - 5000));
     ASSERT_EQ(played.read(block), 256U);
     EXPECT_LT(package->getReadBytes(), file.size() / 8);
-    EXPECT_LE(package->getLargestRead(), ReaderDecoder::kWindowSize);
+    EXPECT_LE(package->getLargestRead(), MiniaudioStream::kWindowSize);
 }
 
 TEST_F(StreamedSoundTest, ReadsTheLengthOfAnOggFileFromItsLastWholePage) {

@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "audio/ReaderDecoder.hpp"
+#include "audio/MiniaudioStream.hpp"
 #include "audio/SoundData.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -32,7 +32,7 @@ struct ReaderSource::Feed {
 
     void decode(std::uint64_t served) {
         if (!decoder) {
-            decoder = std::make_unique<ReaderDecoder>(reader);
+            decoder = std::make_unique<MiniaudioStream>(reader);
         }
 
         if (ready.load(std::memory_order_relaxed) != served) {
@@ -117,7 +117,7 @@ struct ReaderSource::Feed {
     }
 
     std::shared_ptr<io::PackageReader> reader;
-    std::unique_ptr<ReaderDecoder> decoder;
+    std::unique_ptr<MiniaudioStream> decoder;
     std::uint32_t channels;
     std::uint32_t sampleRate;
     std::uint64_t length;

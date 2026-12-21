@@ -15,19 +15,19 @@ class PackageReader;
 
 namespace haylen::audio {
 
-class VorbisDecoder;
+class VorbisStream;
 
-// Owns a decoder that reads an encoded file through a package reader, one window of bytes at a time, and outputs 32-bit floats in the file's own channel count and sample rate. Ogg Vorbis decodes through `VorbisDecoder`, which seeks through an index of the pages of the file, and the other formats through miniaudio. A read of the package that fails ends the decoding, and the call that needed the bytes throws its failure. Only one thread at a time uses a decoder.
-class ReaderDecoder final {
+// Owns a decoder that reads an encoded file through a package reader, one window of bytes at a time, and outputs 32-bit floats in the file's own channel count and sample rate. Ogg Vorbis decodes through `VorbisStream`, which seeks through an index of the pages of the file, and the other formats through miniaudio. A read of the package that fails ends the decoding, and the call that needed the bytes throws its failure. Only one thread at a time uses a decoder.
+class MiniaudioStream final {
   public:
     static constexpr std::size_t kWindowSize = std::size_t{64} * 1024;
 
     // Reads the header of the file, and throws `std::runtime_error` when it is not a supported WAV, FLAC, MP3 or Ogg Vorbis file.
-    explicit ReaderDecoder(std::shared_ptr<io::PackageReader> value);
-    ~ReaderDecoder();
+    explicit MiniaudioStream(std::shared_ptr<io::PackageReader> value);
+    ~MiniaudioStream();
 
-    ReaderDecoder(const ReaderDecoder&) = delete;
-    ReaderDecoder& operator=(const ReaderDecoder&) = delete;
+    MiniaudioStream(const MiniaudioStream&) = delete;
+    MiniaudioStream& operator=(const MiniaudioStream&) = delete;
 
     [[nodiscard]] std::uint32_t getChannels() const noexcept;
     [[nodiscard]] std::uint32_t getSampleRate() const noexcept;
@@ -50,7 +50,7 @@ class ReaderDecoder final {
     void rethrowFailure();
 
     std::shared_ptr<io::PackageReader> reader;
-    std::unique_ptr<VorbisDecoder> vorbis;
+    std::unique_ptr<VorbisStream> vorbis;
     std::vector<std::uint8_t> window;
     std::uint64_t windowOffset = 0;
     std::size_t windowSize = 0;

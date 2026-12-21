@@ -453,12 +453,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/HostedOutput.cpp
   src/audio/Limiter.cpp
   src/audio/MemoryDecoder.cpp
+  src/audio/MiniaudioStream.cpp
   src/audio/OutputSettings.cpp
   src/audio/Mixer.cpp
   src/audio/MixerState.cpp
   src/audio/OggPageIndex.cpp
   src/audio/PanSpatializer.cpp
-  src/audio/ReaderDecoder.cpp
   src/audio/ReaderSource.cpp
   src/audio/Reverb.cpp
   src/audio/Session.cpp
@@ -469,7 +469,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/StreamSource.cpp
   src/audio/Tap.cpp
   src/audio/TapSet.cpp
-  src/audio/VorbisDecoder.cpp
+  src/audio/VorbisStream.cpp
   src/content/Bootstrap.cpp
   src/content/Compatibility.cpp
   src/content/CompositeKeyProvider.cpp

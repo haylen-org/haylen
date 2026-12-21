@@ -1,10 +1,10 @@
-#include "audio/VorbisDecoder.hpp"
+#include "audio/VorbisStream.hpp"
 
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
 
-#include "audio/ReaderDecoder.hpp"
+#include "audio/MiniaudioStream.hpp"
 #include "haylen/io/PackageReader.hpp"
 
 // The declarations of the Vorbis decoder that miniaudio compiles in `MiniaudioImpl.c`.
@@ -13,11 +13,11 @@
 
 namespace haylen::audio {
 
-bool VorbisDecoder::isVorbis(io::PackageReader& reader) {
+bool VorbisStream::isVorbis(io::PackageReader& reader) {
     return OggPageIndex::startsWith(reader, kIdentification);
 }
 
-VorbisDecoder::VorbisDecoder(io::PackageReader& value) : reader(value), index(value), buffer(ReaderDecoder::kWindowSize) {
+VorbisStream::VorbisStream(io::PackageReader& value) : reader(value), index(value), buffer(MiniaudioStream::kWindowSize) {
     open();
     const stb_vorbis_info info = stb_vorbis_get_info(vorbis.get());
     channels = static_cast<std::uint32_t>(info.channels);
@@ -25,17 +25,17 @@ VorbisDecoder::VorbisDecoder(io::PackageReader& value) : reader(value), index(va
     preroll = static_cast<std::uint64_t>(info.max_frame_size);
 }
 
-VorbisDecoder::~VorbisDecoder() = default;
+VorbisStream::~VorbisStream() = default;
 
-void VorbisDecoder::Closer::operator()(stb_vorbis* value) const noexcept {
+void VorbisStream::Closer::operator()(stb_vorbis* value) const noexcept {
     stb_vorbis_close(value);
 }
 
-std::uint64_t VorbisDecoder::getLength() {
+std::uint64_t VorbisStream::getLength() {
     return index.readLength();
 }
 
-std::uint64_t VorbisDecoder::read(std::span<float> target) {
+std::uint64_t VorbisStream::read(std::span<float> target) {
     const std::size_t frames = target.size() / channels;
     std::size_t done = 0;
     while (done < frames) {
@@ -58,7 +58,7 @@ std::uint64_t VorbisDecoder::read(std::span<float> target) {
     return done;
 }
 
-bool VorbisDecoder::seek(std::uint64_t frame) {
+bool VorbisStream::seek(std::uint64_t frame) {
     // The first packet after a page only primes the decoder, so decoding starts after a page that ends at least that packet before the frame.
     const std::optional<OggPageIndex::Page> start = frame >= preroll ? index.find(frame - preroll) : std::nullopt;
     const bool ahead = frame >= cursor && (!start || start->frames <= cursor);
@@ -71,7 +71,7 @@ bool VorbisDecoder::seek(std::uint64_t frame) {
     return skip(frame - cursor);
 }
 
-void VorbisDecoder::open() {
+void VorbisStream::open() {
     vorbis.reset();
     index.restart(0);
     bufferOffset = 0;
@@ -101,7 +101,7 @@ void VorbisDecoder::open() {
 }
 
 // Starts decoding after a page, and tells whether the decoder placed the first frame it decoded from there.
-bool VorbisDecoder::resume(const OggPageIndex::Page& start) {
+bool VorbisStream::resume(const OggPageIndex::Page& start) {
     stb_vorbis_flush_pushdata(vorbis.get());
     index.restart(start.offset);
     bufferOffset = start.offset;
@@ -119,7 +119,7 @@ bool VorbisDecoder::resume(const OggPageIndex::Page& start) {
 }
 
 // Decodes packets until one gives frames, and tells whether one did before the file ended or its data stopped decoding. After a flush the decoder finds the page it starts on, takes its granule position and decodes one packet without frames, and from then on it counts the frame where each packet starts.
-bool VorbisDecoder::decode() {
+bool VorbisStream::decode() {
     while (true) {
         const int position = stb_vorbis_get_sample_offset(vorbis.get());
         int frames = 0;
@@ -147,7 +147,7 @@ bool VorbisDecoder::decode() {
 }
 
 // Decodes and drops frames, and tells whether the file held them all.
-bool VorbisDecoder::skip(std::uint64_t frames) {
+bool VorbisStream::skip(std::uint64_t frames) {
     while (frames > 0) {
         if (packetTaken == packetFrames && !decode()) {
             return false;
@@ -163,7 +163,7 @@ bool VorbisDecoder::skip(std::uint64_t frames) {
 }
 
 // Moves the bytes the decoder has not used to the front of the buffer and reads more of the file after them, and tells whether the file had more.
-bool VorbisDecoder::fill() {
+bool VorbisStream::fill() {
     if (bufferStart > 0) {
         std::copy(buffer.begin() + static_cast<std::ptrdiff_t>(bufferStart), buffer.begin() + static_cast<std::ptrdiff_t>(bufferEnd), buffer.begin());
         bufferOffset += bufferStart;
