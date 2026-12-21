@@ -593,25 +593,20 @@ The body of a function with C linkage is one call of its class through the guard
 ```cpp
 extern "C" {
 
-    EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
-        haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
-    }
+EMSCRIPTEN_KEEPALIVE void haylen_web_theme(int dark) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::WebPage::setTheme(dark != 0); });
+}
 
-    JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass) {
-        haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
-    }
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
+}
 }
 ```
 
-    A callback is a static member function of its class,
-    never a lambda, and its whole body runs through the guard, so every way out of it is guarded.The callbacks of a realtime thread, such as those of the audio device and of the sounds and effects it mixes, run through `BoundaryGuard::runRealtime`, which neither allocates nor locks : it keeps the first failure in a fixed record and counts the ones that follow,
-                                                                                                                                                                                                                                                                                             and the engine logs them at the start of the next frame with `BoundaryGuard::reportRealtime`.A handler of a fatal signal is the one callback without the guard,
-                                                                                                                                                                                                                                                                                             since it runs only what a signal handler may run,
-                                                                                                                                                                                                                                                                                             and so are the hooks that libraries of C++ call,
-                                                                                                                                                                                                                                                                                             such as Dear ImGui and Jolt Physics,
-                                                                                                                                                                                                                                                                                             which carry exceptions themselves.
+A callback is a static member function of its class, never a lambda, and its whole body runs through the guard, so every way out of it is guarded. The callbacks of a realtime thread, such as those of the audio device and of the sounds and effects it mixes, run through `BoundaryGuard::runRealtime`, which neither allocates nor locks: it keeps the first failure in a fixed record and counts the ones that follow, and the engine logs them at the start of the next frame with `BoundaryGuard::reportRealtime`. A handler of a fatal signal is the one callback without the guard, since it runs only what a signal handler may run, and so are the hooks that libraries of C++ call, such as Dear ImGui and Jolt Physics, which carry exceptions themselves.
 
-```cpp ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
+```cpp
+ma_result StreamSource::getCursor(ma_data_source* source, ma_uint64* cursor) {
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         *cursor = static_cast<StreamSource*>(source)->framesRead.load(std::memory_order_relaxed);
         return MA_SUCCESS;
@@ -689,20 +684,16 @@ void buildLevel(haylen::core::Engine& engine, std::vector<float>& heights, std::
 }
 ```
 
-    An exception never escapes a task.The job system hands it to the frame thread,
-    where it becomes an engine error,
-    and the task ends as failed.
+An exception never escapes a task. The job system hands it to the frame thread, where it becomes an engine error, and the task ends as failed.
 
-        A `core::SerialQueue` runs work on one pool one at a time,
-    in the order it was posted, from any thread, so operations on the same files never overlap and reach the disk in order.Each work it posts is a task that runs after the one posted before it.A work that fails does not stop the ones after it, and its failure reaches the frame thread as an engine error.Its `drain` returns once everything posted finished, running on the calling thread the work that no worker started, and hands back a failure that the frame thread did not report yet.The user storage runs every asynchronous operation of the storage, of C++ and of `haylen.storage` alike, on a serial queue of the I / O pool, and the storage plugin drains it when it stops,
-    so a save started just before the app quits still reaches the disk.
+A `core::SerialQueue` runs work on one pool one at a time, in the order it was posted, from any thread, so operations on the same files never overlap and reach the disk in order. Each work it posts is a task that runs after the one posted before it. A work that fails does not stop the ones after it, and its failure reaches the frame thread as an engine error. Its `drain` returns once everything posted finished, running on the calling thread the work that no worker started, and hands back a failure that the frame thread did not report yet. The user storage runs every asynchronous operation of the storage, of C++ and of `haylen.storage` alike, on a serial queue of the I/O pool, and the storage plugin drains it when it stops, so a save started just before the app quits still reaches the disk.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
-    void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
+void saveTwice(haylen::core::Engine& engine, haylen::core::SerialQueue& saves) {
     haylen::storage::UserStorage& storage = engine.getStorage();
     saves.post([&storage] { storage.writeText("progress.txt", "Level 1"); });
 
