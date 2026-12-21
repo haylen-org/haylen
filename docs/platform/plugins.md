@@ -1236,7 +1236,7 @@ A URL scheme of `CFBundleURLTypes` opens the app. Its plugins receive the link i
 
 ### Swift helpers
 
-The file `engine/platform/apple/HaylenBridgeAsync.swift` adds Swift helpers on top of the Objective-C API. The Apple SDK carries it, and the Apple backend writes it into the generated project of every app, Lua or C++, whose app target compiles it with the bridging header `HaylenBridging.h` of the project.
+The folder `engine/platform/apple/swift/` adds Swift helpers on top of the Objective-C API, with `HaylenFailure.swift` and one file for each class that it extends, such as `HaylenBridge+Async.swift`. The Apple SDK carries the folder, and the Apple backend writes it into the generated project of every app, Lua or C++, whose app target compiles it with the bridging header `HaylenBridging.h` of the project.
 
 | Helper | Meaning |
 | --- | --- |

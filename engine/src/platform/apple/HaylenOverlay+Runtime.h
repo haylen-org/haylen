@@ -1,6 +1,6 @@
 #pragma once
 
-#import "haylen/platform/apple/HaylenPlugin.h"
+#import "haylen/platform/apple/HaylenOverlay.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

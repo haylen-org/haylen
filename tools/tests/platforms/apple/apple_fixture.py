@@ -72,7 +72,7 @@ class AppleFixture:
             (folder / name).mkdir(parents=True)
         engine = Repository.ENGINE / "platform" / "apple"
         shutil.copy(engine / AppleSdkFiles.PRIVACY_NAME, folder / AppleSdkFiles.PRIVACY_NAME)
-        shutil.copy(engine / AppleSdkFiles.SWIFT_HELPERS_NAME, folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
+        shutil.copytree(engine / AppleSdkFiles.SWIFT_HELPERS_NAME, folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
         settings = {"frameworks": AppleFixture.FRAMEWORKS, "definitions": AppleFixture.DEFINITIONS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
         (folder / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps(settings), encoding="utf-8")
         slices = []

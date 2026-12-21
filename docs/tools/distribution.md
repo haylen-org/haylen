@@ -355,7 +355,7 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 | `LaunchScreen.storyboard`, `Splash.xcassets` | On iOS, iPadOS, Mac Catalyst and tvOS, the launch screen and its image `splash-logo` and color `splash-background`, as [splash screens](#splash-screens) describe. |
 | `app/` | The package, which the bundle carries as its resource `app`, or in the Release configuration the part of the protected release that ships with the app. |
 | `HaylenBootstrap.cpp` | The bootstrap of the app. In the Release configuration the content tool writes it from the key folder of the app, with its sealed content keys. In the Debug configuration it holds only a check that stops a release build of the development package. |
-| `HaylenBridgeAsync.swift` | The [Swift helpers](../platform/plugins.md#swift-helpers) of the bridge and of plugin contexts, from the Apple SDK. |
+| `swift/` | The [Swift helpers](../platform/plugins.md#swift-helpers) of the bridge, of plugin contexts and of screens, from the Apple SDK. |
 | `HaylenNativeSymbols.mm` | The table of the symbols of the static [native libraries](#native-libraries), when the app links any. |
 | `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins, which the app links in. |
 | `extensions/<name>/` | The `Info.plist` and entitlements of each app extension of the plugins. |

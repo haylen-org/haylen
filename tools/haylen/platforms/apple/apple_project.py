@@ -99,7 +99,7 @@ class AppleProject:
         self.tree.write_bytes(PluginList.FILE, self.plugin_list())
         if self.target.launch_screen:
             SplashCatalog.write(self.tree, self.product.app, AppleProject.TEMPLATE / AppleProject.SPLASH_LOGO)
-        self.tree.copy(AppleSdkFiles.SWIFT_HELPERS_NAME, self.sdk.file(AppleSdkFiles.SWIFT_HELPERS))
+        self.tree.copy_folder(AppleSdkFiles.SWIFT_HELPERS_NAME, self.sdk.file(AppleSdkFiles.SWIFT_HELPERS))
 
         native = AppleNativeLibraries(self.context, self.product, self.target, self.folders.build, PrefixMaps.of(self.product, self.folders)).place()
         if native.registry is not None:
