@@ -135,6 +135,7 @@ void AppleServices::provide(RuntimePlugin& runtime) {
 #if TARGET_OS_OSX
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});
+    runtime.addCapability(window);
     runtime.provide(port::Provision::of(window));
     const auto appleDesktop = std::make_shared<AppleDesktop>();
     // clang-format off
@@ -160,7 +161,9 @@ void AppleServices::provide(RuntimePlugin& runtime) {
 #else
     sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
 #endif
-    runtime.provide(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
+    const auto window = std::make_shared<sdl::WindowService>(std::move(parts));
+    runtime.addCapability(window);
+    runtime.provide(port::Provision::of(window));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     const auto gamepads = std::make_shared<AppleGamepads>();
     // clang-format off

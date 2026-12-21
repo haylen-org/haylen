@@ -59,6 +59,7 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &WindowsDesktop::setStyle});
+    runtime.addCapability(window);
     const auto accessibility = std::make_shared<WindowsAccessibility>();
     const auto windowsDesktop = std::make_shared<WindowsDesktop>(accessibility);
     // clang-format off

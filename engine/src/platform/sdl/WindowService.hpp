@@ -51,15 +51,9 @@ class WindowService final : public WindowProvider {
     };
 
     explicit WindowService(Parts value);
-    ~WindowService() override;
 
     WindowService(const WindowService&) = delete;
     WindowService& operator=(const WindowService&) = delete;
-
-    // The window service of the process, which the runtime tells when the window entered or left fullscreen.
-    [[nodiscard]] static WindowService* find() noexcept {
-        return current;
-    }
 
     // Gives the window the style the app asked for, or keeps it for the moment the window leaves fullscreen.
     void setStyle(const WindowStyle& value);
@@ -105,8 +99,6 @@ class WindowService final : public WindowProvider {
     [[nodiscard]] std::optional<std::string> refuseMouseMode(platform::Window::MouseMode value) const;
     [[nodiscard]] bool applySdlMouseMode(platform::Window::MouseMode value);
     void awaitMouseLock(Answer answer) const;
-
-    static WindowService* current;
 
     Parts parts;
     std::optional<WindowStyle> style;

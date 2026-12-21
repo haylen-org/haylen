@@ -56,6 +56,7 @@ void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxA
     const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &sdl::LinuxDesktop::getFrame);
     // clang-format off
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = [desktop](const WindowStyle& value) { desktop->applyStyle(value); }});
+    runtime.addCapability(window);
     const auto desktopService = std::make_shared<DesktopService>(DesktopService::Functions{
         .style = [window](const WindowStyle& value) {
             sdl::LinuxDesktop::checkStyle(value);

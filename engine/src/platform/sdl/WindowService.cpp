@@ -26,15 +26,7 @@
 
 namespace haylen::platform::sdl {
 
-WindowService* WindowService::current = nullptr;
-
-WindowService::WindowService(Parts value) : parts(std::move(value)) {
-    current = this;
-}
-
-WindowService::~WindowService() {
-    current = nullptr;
-}
+WindowService::WindowService(Parts value) : parts(std::move(value)) {}
 
 // A fullscreen window keeps the style of the platform until it leaves fullscreen.
 void WindowService::setStyle(const WindowStyle& value) {

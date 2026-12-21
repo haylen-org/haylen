@@ -147,7 +147,9 @@ namespace haylen::platform {
 // The page puts the element that holds the canvas in fullscreen, locks the pointer during an input of the person, keeps the screen on through a wake lock and shows a splash of its own, and its app never ends itself.
 void WebServices::provideOnPage(RuntimePlugin& runtime) {
     sdl::WindowService::Parts parts{.isFullscreen = &WebPage::isFullscreen, .setFullscreen = &WebPage::setFullscreen, .refuseMouseMode = &WebPage::refuseMouseMode, .awaitMouseLock = &WebServices::awaitPointerLock, .endSplashScreen = &WebPage::endSplashScreen, .keepScreenOn = &WebPage::setScreenKeptOn, .canQuit = false};
-    provide(runtime, port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
+    const auto window = std::make_shared<sdl::WindowService>(std::move(parts));
+    runtime.addCapability(window);
+    provide(runtime, port::Provision::of(window));
 }
 
 void WebServices::awaitPointerLock(std::function<void(SystemAnswer answer)> answer) {

@@ -552,7 +552,7 @@ void Runtime::followWindow(const SDL_Event& event) {
     }
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        WindowService::find()->followFullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+        platform::Process::getCurrent().getCapabilities().get<WindowService>().followFullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
         return;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
         followScreen();
