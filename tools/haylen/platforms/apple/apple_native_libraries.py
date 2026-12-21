@@ -9,6 +9,7 @@ from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.native_library import NativeLibrary
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
@@ -19,7 +20,7 @@ from haylen.toolchains.apple_sdk import AppleSdk
 
 
 class AppleNativeLibraries:
-    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK, with the folders of the machine mapped in its compiles, and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked. The engine parts of the plugins build the same way as static libraries that the app links, since the list of `HaylenAppPlugins.cpp` names their entries."""
+    """Brings the native libraries of an app and its plugins to an Apple target: a prebuilt file, or the slice of a prebuilt xcframework, or a CMake project that it builds for every architecture of the product against the CMake package of the Apple SDK, with the folders of the machine mapped in its compiles, and joins with `lipo`. The app embeds a dynamic library, as a framework bundle on iOS, iPadOS, tvOS and visionOS, and links a static one, whose symbols that Lua reaches the registry of `HaylenNativeSymbols.mm` keeps and registers for `haylen.native` and `ffi.C`. Which libraries link statically follows the rule of `StaticLinking`, which the resolution already checked. The engine parts of the plugins build the same way as static libraries that the app links, or link the prebuilt static library of the slice of the target, which holds every architecture of the product, since the list of `HaylenAppPlugins.cpp` names their entries."""
 
     REGISTRY = "HaylenNativeSymbols.mm"
     # The platform that the bundle of a framework names for each SDK of the systems that load frameworks.
@@ -61,6 +62,9 @@ class AppleNativeLibraries:
             else:
                 embedded.append(built)
         for part in self.product.primary.engine_parts:
+            if part.cmake is None:
+                linked.append(part.path(part.library(PrebuiltEnginePart.Kind.STATIC).file))
+                continue
             linked.append(self.joined(part.cmake, part.target, f'the engine part of the plugin "{part.id}"', True, self.build / "engine-parts" / part.id))
         registry = AppleNativeLibraries.registry(statics) if statics else None
         return AppleNativeLibraries.Placement(tuple(embedded), tuple(linked), registry)

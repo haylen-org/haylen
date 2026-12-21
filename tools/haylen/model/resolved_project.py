@@ -63,6 +63,6 @@ class ResolvedProject:
             "contributions": [contribution.describe() for contribution in self.contributions],
             "settings": self.setting_origins(),
             "nativeLibraries": [{"name": library.name, "owner": library.owner, "static": library.static} for library in self.native_libraries],
-            "engineParts": [{"plugin": part.id, "entry": part.entry} for part in self.engine_parts],
+            "engineParts": [{"plugin": part.id, "entry": part.entry, "prebuilt": [library.text for library in part.slices]} for part in self.engine_parts],
             "permissions": dict(self.permissions),
         }

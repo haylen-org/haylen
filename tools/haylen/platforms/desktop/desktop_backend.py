@@ -21,6 +21,7 @@ from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -123,6 +124,11 @@ class DesktopBackend(PlatformBackend):
 
         project = product.primary
         HostNativeLibraries(self.context).place(project, project.sdk.file("cmake"), folders.build / "libraries", native, PrefixMaps.of(product, folders))
+        if DesktopProject.prebuilt_kind(platform) is PrebuiltEnginePart.Kind.SHARED:
+            # The DLL of a prebuilt engine part lies beside the executable, as the native libraries do, while the app links its import library.
+            for part in project.engine_parts:
+                if part.prebuilt is not None:
+                    HostNativeLibraries.copy_into(part.path(part.library(PrebuiltEnginePart.Kind.SHARED).file), native)
         tree = GeneratedTree(folders.project)
         for warning in DesktopProject(product, content, native, bootstrap).write(tree):
             self.context.terminal.warning(warning)

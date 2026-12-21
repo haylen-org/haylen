@@ -863,6 +863,26 @@ The engine part of a plugin is a plugin of the [plugin contract](../core/plugins
 }
 ```
 
+### Prebuilt engine parts
+
+A plugin that ships without its source names the folder of its prebuilt binaries in `prebuilt` instead of `cmake`. The command `haylen plugin package` writes that folder with `haylen-engine-part.json`, which records the version of the plugin contract that built the binaries, the id, version and entry of the plugin and one slice for each target, kind and set of architectures, with the SHA-256 of every file.
+
+```json
+"parts": {
+    "lua": {},
+    "engine": {"prebuilt": "engine", "entry": "haylen_plugin_camera_scanner"}
+}
+```
+
+The preparation reads the slices of the target of every architecture and stops with a sentence that names the plugin when a slice is missing, when a slice runs only on a newer system than the app, when a file holds other bytes than its record, and when the binaries were built for another version of the plugin contract, with both versions. The entry of a binary reaches only the tables of the version it was built for, so a new engine needs binaries packaged with its SDK.
+
+| Target | Kind | How the app takes the prebuilt part |
+| --- | --- | --- |
+| The player | Shared | The backend copies the shared library into `build/plugins/` of the product and lists it in `haylen-plugins.json`. |
+| Apple platforms | Static | The app links the static library of the slice of its target, which holds every architecture of the slice. |
+| Android, the web and Linux | Static | The CMake project of the app imports the static library of each architecture as the target `haylen-plugin-<id>`, which Android picks by `ANDROID_ABI`. |
+| Windows | Shared | The app links the import library of the DLL, and the DLL lies beside the executable with the native libraries. |
+
 ## Engine SDKs of each platform
 
 Apps build against the engine SDK of their target, which `haylen sdk build` installs, and the [build guide](build.md#engine-sdks) describes what the SDK of each platform carries for apps.

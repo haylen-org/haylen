@@ -6,7 +6,7 @@ from haylen.native.engine_part_list import EnginePartList
 
 class EnginePartListTest:
     def test_lists_the_entries_of_the_engine_parts_in_load_order(self):
-        parts = (EnginePart("camera-kit", Path("/plugins/camera-kit/engine"), "haylen_plugin_camera_kit"), EnginePart("maps", Path("/plugins/maps/engine"), "haylen_plugin_maps"))
+        parts = (EnginePart("camera-kit", "haylen_plugin_camera_kit", Path("/plugins/camera-kit/engine"), None, ()), EnginePart("maps", "haylen_plugin_maps", Path("/plugins/maps/engine"), None, ()))
 
         source = EnginePartList.source(parts)
 
@@ -15,7 +15,7 @@ class EnginePartListTest:
         assert "std::span<const AppPlugins::Entry> AppPlugins::getEntries() {" in source
 
     def test_declares_every_entry_with_the_export_macro_of_the_contract(self):
-        parts = (EnginePart("camera-kit", Path("/plugins/camera-kit/engine"), "haylen_plugin_camera_kit"), EnginePart("maps", Path("/plugins/maps/engine"), "haylen_plugin_maps"))
+        parts = (EnginePart("camera-kit", "haylen_plugin_camera_kit", Path("/plugins/camera-kit/engine"), None, ()), EnginePart("maps", "haylen_plugin_maps", Path("/plugins/maps/engine"), None, ()))
 
         declarations = [line for line in EnginePartList.source(parts).splitlines() if line.startswith('extern "C"')]
 

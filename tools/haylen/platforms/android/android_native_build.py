@@ -55,7 +55,8 @@ class AndroidNativeBuild:
         content = f'"${{CMAKE_CURRENT_LIST_DIR}}/../{AndroidNativeBuild.PACKAGE}"'
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if release else None
         plugins = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}"'
-        lines = CMakeApp.lines(self.product.app, AndroidNativeBuild.APP_LIBRARY, content, bootstrap, plugins, self.product.primary.engine_parts)
+        parts = {project.target.abi: project.engine_parts for project in self.product.projects}
+        lines = CMakeApp.lines(self.product.app, AndroidNativeBuild.APP_LIBRARY, content, bootstrap, plugins, parts, architecture="${ANDROID_ABI}")
         return "\n".join(["", *lines]) + "\n"
 
     def library_lines(self) -> str:

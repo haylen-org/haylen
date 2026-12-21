@@ -3,11 +3,16 @@ import re
 import pytest
 
 from haylen.contract.contract_description import ContractDescription
+from haylen.core.errors.damaged_file_error import DamagedFileError
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
+from haylen.core.version import Version
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
+from haylen.model.target import Target
+from haylen.model.target_environment import TargetEnvironment
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -177,7 +182,53 @@ class ProjectResolverTest:
             ("camera-kit", camera.resolve() / "engine", "haylen_plugin_camera_kit", "haylen-plugin-camera-kit")
         ]
         assert [(library.name, library.owner) for library in project.native_libraries] == [("camera-kit", "camera-kit")]
-        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit"}]
+        assert project.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "prebuilt": []}]
+
+    def test_takes_the_prebuilt_slices_of_each_architecture_and_refuses_another_contract_and_other_bytes(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"camera-kit": {}}})
+        camera = fixture.plugin(app, "camera-kit", {"parts": {"lua": {}, "engine": {"prebuilt": "engine", "entry": "haylen_plugin_camera_kit"}}})
+        engine = ContractDescription.recorded_version(Repository.ENGINE / "contract")
+        ProjectResolverTest.prebuilt(camera / "engine", engine, {"arm64": b"arm", "x86_64": b"intel"})
+
+        both = fixture.resolve(app, architectures=("arm64", "x86_64"))
+
+        files = [[part.path(library.file).read_bytes() for part in project.engine_parts for library in part.slices] for project in both.projects]
+        assert files == [[b"arm"], [b"intel"]]
+        assert both.primary.engine_parts[0].cmake is None
+        assert both.primary.describe()["engineParts"] == [{"plugin": "camera-kit", "entry": "haylen_plugin_camera_kit", "prebuilt": ["fakeos-arm64-device static"]}]
+
+        (camera / "engine" / "arm64.a").write_bytes(b"changed")
+        with pytest.raises(DamagedFileError, match=re.escape("holds other bytes than")):
+            fixture.resolve(app)
+
+        ProjectResolverTest.prebuilt(camera / "engine", engine + 1, {"arm64": b"arm"})
+        with pytest.raises(InvalidManifestError) as raised:
+            fixture.resolve(app)
+        assert f'The prebuilt engine part of the plugin "camera-kit" was built for version {engine + 1} of the plugin contract, and this Haylen has version {engine}.' in raised.value.message
+
+    def test_a_prebuilt_engine_part_without_the_architecture_of_the_build_fails(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk()
+        app = fixture.app({"plugins": {"camera-kit": {}}})
+        camera = fixture.plugin(app, "camera-kit", {"parts": {"lua": {}, "engine": {"prebuilt": "engine", "entry": "haylen_plugin_camera_kit"}}})
+        ProjectResolverTest.prebuilt(camera / "engine", ContractDescription.recorded_version(Repository.ENGINE / "contract"), {"x86_64": b"intel"})
+
+        with pytest.raises(UnsupportedTargetError, match=re.escape('has no binary for "fakeos-arm64-device", and it holds "fakeos-x86_64-device static".')):
+            fixture.resolve(app)
+
+    @staticmethod
+    def prebuilt(folder, contract, files):
+        folder.mkdir(exist_ok=True)
+        slices = []
+        for architecture, content in files.items():
+            (folder / f"{architecture}.a").write_bytes(content)
+            target = Target(name="fake", system="fakeos", environment=TargetEnvironment.DEVICE, architectures={architecture: f"fake-{architecture}"}, toolchain="fakecc", minimum_system_version="1.0")
+            slices.append(PrebuiltEnginePart.Slice.of(target, PrebuiltEnginePart.Kind.STATIC, folder, folder / f"{architecture}.a"))
+        binaries = PrebuiltEnginePart(folder=folder, contract=contract, id="camera-kit", version=Version.parse("1.0.0"), entry="haylen_plugin_camera_kit", slices=tuple(slices))
+        binaries.write()
+        return binaries
 
     def test_two_native_libraries_of_one_name_fail(self, tmp_path):
         fixture = ToolingFixture(tmp_path)

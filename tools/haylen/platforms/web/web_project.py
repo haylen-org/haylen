@@ -125,7 +125,7 @@ class WebProject:
             "",
             f"set(haylen_DIR {CMakeApp.text(sdk.as_posix())})",
             "find_package(haylen CONFIG REQUIRED)",
-            *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap, plugins, self.product.primary.engine_parts),
+            *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap, plugins, {self.product.primary.target.architecture: self.product.primary.engine_parts}),
         ]
         return "\n".join([*lines, ""])
 

@@ -1,8 +1,11 @@
+from collections.abc import Mapping
+
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
 from haylen.model.engine_part import EnginePart
+from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 
 
 class CMakeApp:
@@ -20,21 +23,60 @@ class CMakeApp:
         return f"[{'=' * level}[{value}]{'=' * level}]"
 
     @staticmethod
-    def lines(app: AppManifest, target: str, content: str, bootstrap: str | None, plugins: str, parts: tuple[EnginePart, ...], *, console: bool = False) -> list[str]:
-        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the list `plugins` of the engine parts as CMake expressions, the console subsystem of Windows when `console` asks for it, the include folders and definitions of a C++ app, and the engine parts that link statically."""
+    def lines(
+        app: AppManifest,
+        target: str,
+        content: str,
+        bootstrap: str | None,
+        plugins: str,
+        parts: Mapping[str, tuple[EnginePart, ...]],
+        *,
+        architecture: str | None = None,
+        kind: PrebuiltEnginePart.Kind = PrebuiltEnginePart.Kind.STATIC,
+        console: bool = False,
+    ) -> list[str]:
+        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the list `plugins` of the engine parts as CMake expressions, the console subsystem of Windows when `console` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
         app_lines = CMakeApp.app_lines(app, target, content, bootstrap, console)
-        engine_lines = [f"target_sources({target} PRIVATE {plugins})", *CMakeApp.engine_parts(parts, shared=False)]
-        engine_lines += [f"target_link_libraries({target} PRIVATE {part.target})" for part in parts]
+        primary = next(iter(parts.values()))
+        engine_lines = [f"target_sources({target} PRIVATE {plugins})", *CMakeApp.engine_parts(primary, shared=False)]
+        engine_lines += CMakeApp.prebuilt_parts(parts, architecture, kind)
+        engine_lines += [f"target_link_libraries({target} PRIVATE {part.target})" for part in primary]
         return [*app_lines, *engine_lines]
 
     @staticmethod
     def engine_parts(parts: tuple[EnginePart, ...], *, shared: bool) -> list[str]:
-        """Adds the CMake project of every engine part, whose target `haylen-plugin-<id>` builds as a static library that the app links in, or as a shared library that the players load, in a block that keeps `BUILD_SHARED_LIBS` from the rest of the project."""
-        if not parts:
+        """Adds the CMake project of every engine part that builds from source, whose target `haylen-plugin-<id>` builds as a static library that the app links in, or as a shared library that the players load, in a block that keeps `BUILD_SHARED_LIBS` from the rest of the project."""
+        built = [part for part in parts if part.cmake is not None]
+        if not built:
             return []
         lines = ["block()", f"  set(BUILD_SHARED_LIBS {'ON' if shared else 'OFF'})"]
-        lines += [f"  add_subdirectory({CMakeApp.text(part.cmake.as_posix())} {CMakeApp.text('haylen-plugins/' + part.id)})" for part in parts]
+        lines += [f"  add_subdirectory({CMakeApp.text(part.cmake.as_posix())} {CMakeApp.text('haylen-plugins/' + part.id)})" for part in built if part.cmake is not None]
         return [*lines, "endblock()"]
+
+    @staticmethod
+    def prebuilt_parts(parts: Mapping[str, tuple[EnginePart, ...]], architecture: str | None, kind: PrebuiltEnginePart.Kind) -> list[str]:
+        """Imports the library of `kind` of every prebuilt engine part as the target `haylen-plugin-<id>`, with the import library of a DLL, by the architecture of the tree when it builds several."""
+        lines = []
+        primary = next(iter(parts.values()))
+        for index, part in enumerate(primary):
+            if part.prebuilt is None:
+                continue
+            libraries = {selector: architecture_parts[index].library(kind) for selector, architecture_parts in parts.items()}
+            lines.append(f"add_library({part.target} {'SHARED' if kind is PrebuiltEnginePart.Kind.SHARED else 'STATIC'} IMPORTED)")
+            if len(parts) == 1:
+                (library,) = libraries.values()
+                location = CMakeApp.text(part.path(library.file).as_posix())
+                implib = None if library.import_library is None else CMakeApp.text(part.path(library.import_library).as_posix())
+            else:
+                assert architecture is not None
+                variable = f"HAYLEN_ENGINE_PART_{part.id}"
+                for selector, library in libraries.items():
+                    lines.append(f"set({variable}_{selector} {CMakeApp.text(part.path(library.file).as_posix())})")
+                location = f'"${{{variable}_{architecture}}}"'
+                implib = None
+            properties = f"IMPORTED_LOCATION {location}" + ("" if implib is None else f" IMPORTED_IMPLIB {implib}")
+            lines.append(f"set_target_properties({part.target} PROPERTIES {properties})")
+        return lines
 
     @staticmethod
     def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, console: bool) -> list[str]:
