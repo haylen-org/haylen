@@ -1,13 +1,18 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "3d/graphics/MeshData3DBinding.hpp"
+#include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 struct lua_State;
@@ -31,8 +36,12 @@ class Mesh3DBinding final {
     // Creates a mesh with `newMesh(options)`, or with `newMesh(meshData[, options])` from the data of a `MeshData3D`.
     static int create(lua_State* L);
 
+    // Creates a mesh with `newMeshAsync(options)` or `newMeshAsync(meshData[, options])`, whose promise resolves with the mesh once the steps of the data ran on the task pool.
+    static int createAsync(lua_State* L);
+
     // Reads the attributes, the indices, the submeshes and the levels of detail of the table at the index, and runs the steps it asks for.
     [[nodiscard]] static haylen::graphics3d::MeshData3D readData(lua_State* L, int index);
+    [[nodiscard]] static haylen::graphics3d::MeshData3D readSource(lua_State* L, int index);
     static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
 
     // The keys of the attributes, in the order of `kSemantics`, and of the rest of the data of a mesh.
@@ -43,12 +52,38 @@ class Mesh3DBinding final {
     static constexpr std::array<std::string_view, 2> kSkinFields{"joints", "weights"};
 
   private:
+    // The steps that the table of a mesh asks to run on its data before the data is checked.
+    struct Steps {
+        bool removeDegenerate = false;
+        std::optional<float> smoothingAngle{};
+        bool tangents = false;
+    };
+
+    // What `newMeshAsync` keeps while the task pool prepares the data, without a value of the Lua state.
+    struct Request {
+        haylen::graphics3d::MeshData3D data;
+        std::optional<Steps> steps{};
+        haylen::graphics3d::Mesh3D::Options settings{};
+        std::string label;
+        std::optional<haylen::animation3d::SkinWeights3D> skinWeights{};
+        std::optional<haylen::animation3d::MorphTargets3D> morphTargets{};
+        std::optional<haylen::graphics3d::Mesh3D::DrawRange> drawRange{};
+    };
+
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
     static constexpr std::array<std::string_view, 8> kOptionFields{"dynamic", "pickable", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options);
+    static void finish(haylen::core::Engine& engine, const lua::Promise& promise, Request& request);
+
+    [[nodiscard]] static Steps readSteps(lua_State* L, int index);
+    static void prepare(haylen::graphics3d::MeshData3D& data, const Steps& steps);
+
+    // Reads the options of the mesh that hold no userdata, whose label the string keeps.
+    [[nodiscard]] static haylen::graphics3d::Mesh3D::Options readSettings(lua_State* L, int options, std::string& label);
+    [[nodiscard]] static std::optional<haylen::graphics3d::Mesh3D::DrawRange> readDrawRangeOption(lua_State* L, int options);
 
     // Reads an option that holds a userdata of `T` of `haylen.animation3d`, or nothing for an option the table leaves out, which raises a sentence that names the kind of value it takes for any other value.
     template <typename T> [[nodiscard]] static const T* readOption(lua_State* L, int options, const char* field, std::string_view kind);

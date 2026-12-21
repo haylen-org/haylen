@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -72,6 +73,11 @@ class Skeleton3DBinding final {
     static int findBone(lua_State* L);
     static int poseSkeleton(lua_State* L);
     static int setRest(lua_State* L);
+    static int writeTransforms(lua_State* L);
+    static int readTransforms(lua_State* L);
+
+    // Reads the float buffer at the index and the optional position counted from one after it, and returns the floats from that position.
+    [[nodiscard]] static std::span<float> readBuffer(lua_State* L, int index);
     static int sample(lua_State* L);
     static int sampleBlend(lua_State* L);
     static int sampleAdditive(lua_State* L);

@@ -164,6 +164,8 @@ local hand = pose:modelMatrix('RightHand'):apply({0, 0, 0})
 print(skeleton.boneCount, hand)
 ```
 
+A pose that code of the app computes for every bone at once, such as the answer of a solver or a pose that arrives from the network, moves through a `FloatBuffer` of ten floats for each bone, the position, the rotation and the scale, with `pose:writeTransforms(buffer)` and `pose:readTransforms(buffer)`, so it crosses into the engine in one call instead of one `setTransform` for each bone.
+
 ## Additive layers
 
 An additive layer adds the motion of one clip over the pose that another clip gave, such as a wave of the arm over a walk, a breath over any idle or a flinch over a run. The clip of the layer is an additive clip, which `clip:toAdditive(reference)` makes from a clip and the pose of a reference, so it holds only what changes from that pose.

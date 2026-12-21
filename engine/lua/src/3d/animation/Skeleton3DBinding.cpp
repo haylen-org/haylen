@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -11,6 +12,8 @@
 
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/gltf/GltfBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -153,6 +156,28 @@ int Skeleton3DBinding::setRest(lua_State* L) {
     return 0;
 }
 
+// Sets every bone of the pose from a float buffer with `pose:writeTransforms(buffer[, first])`, ten floats for each bone from the position `first`.
+int Skeleton3DBinding::writeTransforms(lua_State* L) {
+    ScriptedPose3D& self = checkPose(L, 1);
+    const std::span<float> values = readBuffer(L, 2);
+    self.pose.writeTransforms(values);
+    return 0;
+}
+
+int Skeleton3DBinding::readTransforms(lua_State* L) {
+    const ScriptedPose3D& self = checkPose(L, 1);
+    const std::span<float> values = readBuffer(L, 2);
+    self.pose.readTransforms(values);
+    return 0;
+}
+
+std::span<float> Skeleton3DBinding::readBuffer(lua_State* L, int index) {
+    const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, index).getValues();
+    const lua_Integer first = luaL_optinteger(L, index + 1, 1);
+    luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, index + 1, "the first position is outside the buffer");
+    return values.subspan(static_cast<std::size_t>(first - 1));
+}
+
 // A pose binds each clip it samples once, so sampling clips frame after frame allocates nothing.
 ScriptedPose3D::Bound& Skeleton3DBinding::bind(ScriptedPose3D& self, const std::shared_ptr<haylen::animation3d::Clip3D>& clip) {
     const auto found = std::ranges::find_if(self.bound, [&clip](const ScriptedPose3D::Bound& bound) { return bound.sampler->getClipPointer() == clip; });
@@ -260,7 +285,7 @@ int Skeleton3DBinding::modelMatrix(lua_State* L) {
 
 void Skeleton3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Skeleton3D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("bones", &lua::Binding::native<&bones>).function("findBone", &lua::Binding::native<&findBone>).meta("__eq", &lua::Userdata::equal<Skeleton3D>).install();
-    lua::ClassBuilder<ScriptedPose3D>(L).property("skeleton", &lua::Binding::native<&poseSkeleton>).function("setRest", &lua::Binding::native<&setRest>).function("sample", &lua::Binding::native<&sample>).function("sampleBlend", &lua::Binding::native<&sampleBlend>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("computeModelMatrices", &lua::Binding::native<&computeModelMatrices>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).install();
+    lua::ClassBuilder<ScriptedPose3D>(L).property("skeleton", &lua::Binding::native<&poseSkeleton>).function("setRest", &lua::Binding::native<&setRest>).function("sample", &lua::Binding::native<&sample>).function("sampleBlend", &lua::Binding::native<&sampleBlend>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("computeModelMatrices", &lua::Binding::native<&computeModelMatrices>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).install();
 }
 
 } // namespace haylen::lua::animation3d

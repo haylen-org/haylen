@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/PoseBatch3D.hpp"
 #include "haylen/3d/animation/PoseSampler3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
@@ -395,6 +396,30 @@ TEST_F(Skeleton3DTest, PosesCrowdsInOneBuffer) {
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A pose moves through a float buffer ten floats for each bone, and a buffer with a bad value changes no bone.
+TEST_F(Skeleton3DTest, ReadsAndWritesThePoseThroughFloats) {
+    Pose3D pose(twist());
+    const float half = std::sqrt(0.5F);
+    const std::vector<float> values{1.0F, 2.0F, 3.0F, 0.0F, 0.0F, 0.0F, 2.0F, 1.0F, 1.0F, 1.0F, 0.0F, 0.5F, 0.0F, half, 0.0F, 0.0F, half, 2.0F, 2.0F, 2.0F};
+    pose.writeTransforms(values);
+    const math::Transform3D& wrist = pose.getLocalTransforms()[1];
+    EXPECT_TRUE(math::Vec3::approximately(wrist.position, {0.0F, 0.5F, 0.0F}));
+    EXPECT_TRUE(math::Quat::approximately(wrist.rotation, math::Quat{half, 0.0F, 0.0F, half}));
+    EXPECT_TRUE(math::Quat::approximately(pose.getLocalTransforms()[0].rotation, math::Quat::identity()));
+
+    std::vector<float> copy(Pose3D::kTransformFloats * 2);
+    pose.readTransforms(copy);
+    EXPECT_EQ(copy[0], 1.0F);
+    EXPECT_EQ(copy[6], 1.0F);
+    EXPECT_EQ(copy[19], 2.0F);
+
+    std::vector<float> broken = copy;
+    broken[2] = std::nanf("");
+    EXPECT_THROW(pose.writeTransforms(broken), std::invalid_argument);
+    EXPECT_THROW(pose.writeTransforms(std::span<const float>(copy).first(12)), std::invalid_argument);
+    EXPECT_EQ(pose.getLocalTransforms()[0].position.z, 3.0F);
 }
 
 } // namespace haylen::animation3d

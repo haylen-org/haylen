@@ -532,6 +532,24 @@ pose:computeModelMatrices()
 print(pose:modelMatrix('Head'):apply({0, 0, 0}))
 ```
 
+### pose:writeTransforms(buffer, first)
+
+Sets the local transform of every bone from the [`FloatBuffer`](collections.md#floatbuffer) `buffer`, ten floats for each bone in the order of the skeleton, `x`, `y` and `z` of its position, `x`, `y`, `z` and `w` of its rotation and `x`, `y` and `z` of its scale, from the position `first`, 1 unless the call names another. A rotation is normalized. A buffer too short for the bones raises `A pose takes ten floats for each bone of its skeleton.`, and a value that is not finite raises `The transforms of a pose hold a value that is not finite.` before any bone changes, so a pose that code of the app or a solver computes in bulk reaches the pose in one call.
+
+### pose:readTransforms(buffer, first)
+
+Copies the local transform of every bone into the buffer, in the layout of [`pose:writeTransforms`](#posewritetransformsbuffer-first), with its errors.
+
+```lua
+local collections = require('haylen.collections')
+
+local values = collections.newFloatBuffer(pose.skeleton.boneCount * 10)
+pose:readTransforms(values)
+values[2] = values[2] + 0.1 -- Lifts the first bone by ten centimeters.
+pose:writeTransforms(values)
+pose:computeModelMatrices()
+```
+
 ## Skin3D
 
 A `Skin3D` holds the joints that bend a mesh, bones of a skeleton with their inverse bind matrices.

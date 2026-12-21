@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -12,6 +13,7 @@ class Mesh3DLuaTest : public ::testing::Test {
     void SetUp() override {
         // clang-format off
         fixture.runLua(R"(
+            async = require('async')
             m = require('haylen.math')
             graphics3d = require('haylen.graphics3d')
             square = {
@@ -93,6 +95,44 @@ TEST_F(Mesh3DLuaTest, MakesASkinnedAndMorphedMeshFromLists) {
     EXPECT_NE(lua("square.joints[2] = {0, -1, 0, 0} graphics3d.newMesh(square)").find("The joints of vertex 2 of a mesh are four whole numbers from 0 to 65535, the joints of its skin counted from 0."), std::string::npos);
     EXPECT_NE(lua("square.joints[2] = {0, 0, 0, 0} square.weights[2] = m.vec4(0, 0, 0, 0) graphics3d.newMesh(square)").find("The weights of vertex 2 of the mesh add up to 0"), std::string::npos);
     EXPECT_NE(lua("square.weights[2] = m.vec4(1, 0, 0, 0) square.dynamic = true graphics3d.newMesh(square)").find("A dynamic mesh takes no skin and no morph targets"), std::string::npos);
+}
+
+// The steps of the data run on the workers and the mesh reaches the GPU on the frame thread, while data that breaks the rules rejects the promise with the sentence of `newMesh`.
+TEST_F(Mesh3DLuaTest, MakesAMeshOnTheWorkers) {
+    // clang-format off
+    fixture.runLua(R"(
+        done = false
+        async.spawn(function()
+            square.generateNormals = math.pi
+            square.label = 'Square'
+            local mesh = graphics3d.newMeshAsync(square):await()
+            local fromData = graphics3d.newMeshAsync(graphics3d.primitives.box(), {pickable = true}):await()
+            local _, message = graphics3d.newMeshAsync({positions = square.positions, indices = {1, 2, 5}}):await()
+            result = mesh.vertexCount .. ' ' .. table.concat(mesh.attributes, ' ') .. ' ' .. tostring(fromData.pickable) .. ' ' .. message
+            done = true
+        end)
+    )");
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") == "true"; }));
+    EXPECT_EQ(lua("return result"), "4 position normal uv0 true The index at place 3 of a mesh names a vertex past the last of its 4 vertices.");
+    EXPECT_NE(lua("graphics3d.newMeshAsync(square, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+}
+
+TEST_F(Mesh3DLuaTest, GivesUpAMeshWhenTheOwnerOrTheCancellationEndsFirst) {
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        giveUp('graphics3d.newMeshAsync', 'owner', graphics3d.newMeshAsync({positions = square.positions, owner = owner}))
+        giveUp('graphics3d.newMeshAsync', 'cancel', graphics3d.newMeshAsync(graphics3d.primitives.box(), {cancel = cancellation}))
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 } // namespace haylen::lua::graphics3d

@@ -118,4 +118,19 @@ TEST_F(Skeleton3DLuaTest, PoseBatchesPoseCrowds) {
     EXPECT_NE(lua("crowd:add(wave, {pace = 2})").find("Unknown option \"pace\"."), std::string::npos);
 }
 
+// A pose moves through a float buffer ten floats for each bone, the position, the rotation and the scale, from the position the call names.
+TEST_F(Skeleton3DLuaTest, PosesMoveThroughFloatBuffers) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local values = collections.newFloatBuffer(51)
+        pose:readTransforms(values, 2)
+        values[42] = 3
+        pose:writeTransforms(values, 2)
+        local moved = pose:transform(5)
+        local ok, message = pcall(pose.writeTransforms, pose, collections.newFloatBuffer(49))
+        return moved.position.x .. ' ' .. values[49] .. ' ' .. message:match('A pose.*')
+    )"), "3.0 1.0 A pose takes ten floats for each bone of its skeleton.");
+    // clang-format on
+}
+
 } // namespace haylen::lua::animation3d

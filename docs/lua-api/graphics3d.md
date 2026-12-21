@@ -25,6 +25,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newCameraShake(options)`](#graphics3dnewcamerashakeoptions) | A new camera shake | [CameraShake3D](#camerashake3d) |
 | [`graphics3d.newCameraTransition(camera, options)`](#graphics3dnewcameratransitioncamera-options) | A new camera transition | [CameraTransition3D](#cameratransition3d) |
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
+| [`graphics3d.newMeshAsync(options)`](#graphics3dnewmeshasyncoptions) | A promise of a new mesh on the GPU | [Mesh3D](#mesh3d) |
 | [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
@@ -819,6 +820,25 @@ local quad = graphics3d.newMesh({
     generateTangents = true,
 })
 print(quad.indexType) -- uint16
+```
+
+### graphics3d.newMeshAsync(options)
+
+Returns a promise of a new [`Mesh3D`](#mesh3d), made from the same arguments as [`graphics3d.newMesh`](#graphics3dnewmeshoptions). The steps that clean and complete the data of a table, `removeDegenerateTriangles`, `generateNormals` and `generateTangents`, and the checks of the data run on the workers, and only the buffers reach the GPU on the frame thread, so a large mesh that generates its normals and tangents holds no frame. The call copies what it takes, so the app may change its tables and its `MeshData3D` while the work runs. Data that a check refuses rejects the promise with the sentence that `newMesh` raises. The table of the mesh, or the table of options after a `MeshData3D`, also takes the two keys of the call, and the call gives up when the one it names ends first. Its promise then rejects with the code `cancelled` and the message `The call "graphics3d.newMeshAsync" was cancelled.`, which never stops the app.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local rock = graphics3d.newMeshAsync(graphics3d.primitives.sphere({radius = 2}), {pickable = true}):await()
+    print(rock.vertexCount)
+end)
 ```
 
 ### mesh:updateVertices(options)

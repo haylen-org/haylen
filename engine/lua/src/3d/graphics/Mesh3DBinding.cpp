@@ -4,8 +4,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <format>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -14,9 +16,11 @@
 #include "3d/animation/MorphTargets3DBinding.hpp"
 #include "3d/animation/Skin3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -46,6 +50,22 @@ int Mesh3DBinding::create(lua_State* L) {
 }
 
 int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
+    std::string label;
+    Mesh3D::Options settings = readSettings(L, options, label);
+    settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
+    settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
+
+    Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
+    const std::optional<Mesh3D::DrawRange> drawRange = readDrawRangeOption(L, options);
+    if (drawRange) {
+        mesh.setDrawRange(*drawRange);
+    }
+
+    lua::Userdata::emplace<Mesh3D>(L, std::move(mesh));
+    return 1;
+}
+
+Mesh3D::Options Mesh3DBinding::readSettings(lua_State* L, int options, std::string& label) {
     Mesh3D::Options settings;
     lua::Table::readField(L, options, "dynamic", settings.dynamic);
     lua::Table::readField(L, options, "pickable", settings.pickable);
@@ -53,21 +73,98 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
     std::optional<gpu::Device::IndexType> indexType;
     lua::Table::readField(L, options, "indexType", indexType);
     settings.indexType = indexType;
-    std::string label;
     lua::Table::readField(L, options, "label", label);
     settings.label = label;
-    settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
-    settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
+    return settings;
+}
 
-    Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
+std::optional<Mesh3D::DrawRange> Mesh3DBinding::readDrawRangeOption(lua_State* L, int options) {
     lua_getfield(L, options, "drawRange");
+    std::optional<Mesh3D::DrawRange> drawRange;
     if (!lua_isnil(L, -1)) {
-        mesh.setDrawRange(readDrawRange(L, lua_gettop(L)));
+        drawRange = readDrawRange(L, lua_gettop(L));
     }
 
     lua_pop(L, 1);
-    lua::Userdata::emplace<Mesh3D>(L, std::move(mesh));
+    return drawRange;
+}
+
+// The values of the call may be gone once the data is ready, so the request keeps its own copies of the data, the skin, the morph targets and the label. The steps that clean and complete the data of a table run on the task pool, and only the buffers reach the device on the frame thread.
+int Mesh3DBinding::createAsync(lua_State* L) {
+    auto request = std::make_shared<Request>();
+    int options = 1;
+    if (const MeshData3D* data = lua::Userdata::test<MeshData3D>(L, 1)) {
+        if (lua_isnoneornil(L, 2)) {
+            lua_settop(L, 1);
+            lua_newtable(L);
+        }
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kOptionFields, lua::Promise::kTieOptions});
+        request->data = *data;
+        options = 2;
+    } else {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        lua::Table::checkFields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields, lua::Promise::kTieOptions});
+        request->data = readSource(L, 1);
+        request->steps = readSteps(L, 1);
+    }
+
+    request->settings = readSettings(L, options, request->label);
+    if (const auto* skin = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights")) {
+        request->skinWeights = *skin;
+    }
+
+    if (const auto* targets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets")) {
+        request->morphTargets = *targets;
+    }
+
+    request->drawRange = readDrawRangeOption(L, options);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    const lua::Promise promise(engine);
+    // clang-format off
+    engine.getJobs().run([request] {
+        if (request->steps) {
+            prepare(request->data, *request->steps);
+        }
+        return request;
+    }, [promise, &engine](haylen::core::JobSystem::Result<std::shared_ptr<Request>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        finish(engine, promise, **result.value);
+    });
+    // clang-format on
+    promise.tie(L, options, "graphics3d.newMeshAsync");
+    promise.push(L);
     return 1;
+}
+
+// A call given up before its data was ready makes no mesh, and a mesh that the device refuses rejects the promise with the sentence of the refusal, as `newMesh` raises it.
+void Mesh3DBinding::finish(haylen::core::Engine& engine, const lua::Promise& promise, Request& request) {
+    if (promise.isSettled()) {
+        return;
+    }
+
+    request.settings.label = request.label;
+    request.settings.skinWeights = request.skinWeights ? &*request.skinWeights : nullptr;
+    request.settings.morphTargets = request.morphTargets ? &*request.morphTargets : nullptr;
+    try {
+        Mesh3D mesh = Mesh3D::create(engine.getGraphics(), request.data, request.settings);
+        if (request.drawRange) {
+            mesh.setDrawRange(*request.drawRange);
+        }
+
+        // clang-format off
+        promise.resolveWith([mesh](lua_State* L) {
+            lua::Userdata::emplace<Mesh3D>(L, mesh);
+        });
+        // clang-format on
+    } catch (const std::exception& failure) {
+        promise.reject(failure.what());
+    }
 }
 
 // The options table keeps the userdata alive while the mesh reads it.
@@ -83,6 +180,12 @@ template <typename T> const T* Mesh3DBinding::readOption(lua_State* L, int optio
 }
 
 MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
+    MeshData3D data = readSource(L, index);
+    prepare(data, readSteps(L, index));
+    return data;
+}
+
+MeshData3D Mesh3DBinding::readSource(lua_State* L, int index) {
     MeshData3D data;
     readVertices(L, index, data);
     std::optional<gpu::Device::IndexType> indexType;
@@ -116,28 +219,32 @@ MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
     }
 
     lua_pop(L, 3);
+    return data;
+}
 
-    bool removeDegenerate = false;
-    lua::Table::readField(L, index, "removeDegenerateTriangles", removeDegenerate);
-    if (removeDegenerate) {
+Mesh3DBinding::Steps Mesh3DBinding::readSteps(lua_State* L, int index) {
+    Steps steps;
+    lua::Table::readField(L, index, "removeDegenerateTriangles", steps.removeDegenerate);
+    lua::Table::readField(L, index, "generateNormals", steps.smoothingAngle);
+    lua::Table::readField(L, index, "generateTangents", steps.tangents);
+    return steps;
+}
+
+void Mesh3DBinding::prepare(MeshData3D& data, const Steps& steps) {
+    if (steps.removeDegenerate) {
         data.removeDegenerateTriangles();
     }
 
-    std::optional<float> smoothingAngle;
-    lua::Table::readField(L, index, "generateNormals", smoothingAngle);
-    if (smoothingAngle) {
-        data.generateNormals(*smoothingAngle);
+    if (steps.smoothingAngle) {
+        data.generateNormals(*steps.smoothingAngle);
     }
 
-    bool tangents = false;
-    lua::Table::readField(L, index, "generateTangents", tangents);
-    if (tangents) {
+    if (steps.tangents) {
         data.generateTangents();
     }
 
     data.validate();
     data.recomputeBounds();
-    return data;
 }
 
 void Mesh3DBinding::readVertices(lua_State* L, int index, MeshData3D& data) {
