@@ -6,10 +6,10 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/Explosion.hpp"
-#include "haylen/2d/physics/Fracture.hpp"
-#include "haylen/2d/physics/Terrain.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/Explosion2D.hpp"
+#include "haylen/2d/physics/Fracture2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/Terrain2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon.hpp"
 
@@ -23,18 +23,18 @@ class DestructionTest : public ::testing::Test {
         }
     }
 
-    Body crate(math::Vec2 position, float size = 20.0F) {
-        Body body = world.createBody({.position = position});
+    Body2D crate(math::Vec2 position, float size = 20.0F) {
+        Body2D body = world.createBody({.position = position});
         body.addBox({size, size});
         return body;
     }
 
-    World world;
+    PhysicsWorld2D world;
 };
 
 TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
     // A 512 by 256 area of 4 unit cells in chunks of 32 cells, filled below y = 102, between two rows of samples.
-    Terrain terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F});
+    Terrain2D terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F});
     EXPECT_EQ(terrain.getChunkCount(), 8U);
     const std::vector<math::Vec2> floor{{0.0F, 102.0F}, {512.0F, 102.0F}, {512.0F, 256.0F}, {0.0F, 256.0F}};
     terrain.fill(floor);
@@ -65,19 +65,19 @@ TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
     EXPECT_NEAR(area, 512.0F * 154.0F, 96.0F);
 
     // A ball dropped onto the ground comes to rest on its surface.
-    Body ball = world.createBody({.position = {100.0F, 50.0F}});
+    Body2D ball = world.createBody({.position = {100.0F, 50.0F}});
     ball.addCircle(8.0F);
     simulate(2.0F);
     EXPECT_NEAR(ball.getPosition().y, 94.0F, 1.5F);
 }
 
 TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
-    Terrain terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F, .chunkSize = 32});
+    Terrain2D terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F, .chunkSize = 32});
     std::vector<std::uint8_t> solid(129U * 65U, 0);
     std::fill(solid.begin() + 129 * 20, solid.end(), std::uint8_t{255});
     terrain.setSamples(solid);
     EXPECT_EQ(terrain.update(), 8U);
-    const Body untouched = terrain.getBodies().back();
+    const Body2D untouched = terrain.getBodies().back();
 
     // A crater inside the first chunk column.
     terrain.carve(math::Circle{{40.0F, 80.0F}, 20.0F});
@@ -99,7 +99,7 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_NEAR(area, 512.0F * (256.0F - 78.0F) - craters, craters * 0.1F);
 
     // A ball dropped into the crater falls below the untouched ground level.
-    Body ball = world.createBody({.position = {128.0F, 20.0F}});
+    Body2D ball = world.createBody({.position = {128.0F, 20.0F}});
     ball.addCircle(6.0F);
     simulate(2.0F);
     EXPECT_GT(ball.getPosition().y, 85.0F);
@@ -110,8 +110,8 @@ TEST_F(DestructionTest, CarvingRebuildsOnlyTheChunksItTouches) {
     EXPECT_TRUE(terrain.isSolid({128.0F, 90.0F}));
     EXPECT_THROW(terrain.setSamples(std::vector<std::uint8_t>(3)), std::invalid_argument);
     EXPECT_THROW((void)terrain.getSample(200, 0), std::out_of_range);
-    EXPECT_THROW(Terrain(world, {.columns = 1}), std::invalid_argument);
-    EXPECT_THROW(Terrain(world, {.shape = {.friction = -1.0F}}), std::invalid_argument);
+    EXPECT_THROW(Terrain2D(world, {.columns = 1}), std::invalid_argument);
+    EXPECT_THROW(Terrain2D(world, {.shape = {.friction = -1.0F}}), std::invalid_argument);
 }
 
 // Hard samples put every point of an outline in the middle of the edge of a cell, so a gentle slope of them would trace as stairs half a cell high, and the outline relaxes into the slope instead, in its drawing and its collision alike.
@@ -119,7 +119,7 @@ TEST_F(DestructionTest, TerrainSmoothsTheStairsOfHardSamples) {
     constexpr int kColumns = 129;
     constexpr int kRows = 65;
     constexpr float kCell = 4.0F;
-    Terrain terrain(world, {.columns = kColumns, .rows = kRows, .cellSize = kCell, .simplifyTolerance = 0.0F});
+    Terrain2D terrain(world, {.columns = kColumns, .rows = kRows, .cellSize = kCell, .simplifyTolerance = 0.0F});
     std::vector<std::uint8_t> samples(static_cast<std::size_t>(kColumns * kRows));
     for (int row = 0; row < kRows; ++row) {
         for (int column = 0; column < kColumns; ++column) {
@@ -147,13 +147,13 @@ TEST_F(DestructionTest, TerrainSmoothsTheStairsOfHardSamples) {
 }
 
 TEST_F(DestructionTest, TerrainExplosionsCarveAndPush) {
-    Terrain terrain(world, {.columns = 65, .rows = 33, .cellSize = 8.0F});
+    Terrain2D terrain(world, {.columns = 65, .rows = 33, .cellSize = 8.0F});
     terrain.fill(std::vector<math::Vec2>{{0.0F, 128.0F}, {512.0F, 128.0F}, {512.0F, 256.0F}, {0.0F, 256.0F}});
     terrain.update();
-    Body near = crate({200.0F, 110.0F});
+    Body2D near = crate({200.0F, 110.0F});
     simulate(0.5F);
 
-    const std::vector<Explosion::Hit> hits = terrain.explode({{180.0F, 140.0F}, 30.0F}, {.center = {180.0F, 140.0F}, .radius = 80.0F, .impulse = 800.0F});
+    const std::vector<Explosion2D::Hit> hits = terrain.explode({{180.0F, 140.0F}, 30.0F}, {.center = {180.0F, 140.0F}, .radius = 80.0F, .impulse = 800.0F});
     ASSERT_EQ(hits.size(), 1U);
     EXPECT_EQ(hits.front().body, near);
     EXPECT_FALSE(terrain.isSolid({180.0F, 150.0F}));
@@ -163,47 +163,47 @@ TEST_F(DestructionTest, TerrainExplosionsCarveAndPush) {
 
 TEST_F(DestructionTest, ExplosionsFadeWithDistanceAndHideBehindWalls) {
     world.setGravity({});
-    Body close = crate({40.0F, 0.0F});
-    Body far = crate({100.0F, -60.0F});
-    Body behind = crate({0.0F, 80.0F});
-    Body wall = world.createBody({.type = Body::Type::Static, .position = {0.0F, 40.0F}});
+    Body2D close = crate({40.0F, 0.0F});
+    Body2D far = crate({100.0F, -60.0F});
+    Body2D behind = crate({0.0F, 80.0F});
+    Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
     wall.addBox({100.0F, 10.0F});
 
-    const std::vector<Explosion::Hit> hits = Explosion::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true});
+    const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true});
     ASSERT_EQ(hits.size(), 2U);
     EXPECT_GT(close.getVelocity().x, far.getVelocity().x);
     EXPECT_GT(far.getVelocity().x, 0.0F);
     EXPECT_TRUE(behind.getVelocity().isZero());
 
-    for (const Explosion::Hit& hit : hits) {
+    for (const Explosion2D::Hit& hit : hits) {
         EXPECT_LE(hit.impulse.getLength(), 100.0F);
     }
 
     // Without occlusion the crate behind the wall moves too, and without falloff every crate takes the full impulse.
-    const std::vector<Explosion::Hit> open = Explosion::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .falloff = Explosion::Falloff::None});
+    const std::vector<Explosion2D::Hit> open = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .falloff = Explosion2D::Falloff::None});
     EXPECT_EQ(open.size(), 3U);
 
-    for (const Explosion::Hit& hit : open) {
+    for (const Explosion2D::Hit& hit : open) {
         EXPECT_NEAR(hit.impulse.getLength(), 100.0F, 1e-3F);
     }
 
     EXPECT_GT(behind.getVelocity().y, 0.0F);
 
-    EXPECT_EQ(core::EnumNames<Explosion::Falloff>::fromName("quadratic"), Explosion::Falloff::Quadratic);
-    EXPECT_EQ(core::EnumNames<Explosion::Falloff>::name(Explosion::Falloff::None), "none");
-    EXPECT_THROW((void)Explosion::apply(world, {.radius = 0.0F}), std::invalid_argument);
+    EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::fromName("quadratic"), Explosion2D::Falloff::Quadratic);
+    EXPECT_EQ(core::EnumNames<Explosion2D::Falloff>::name(Explosion2D::Falloff::None), "none");
+    EXPECT_THROW((void)Explosion2D::apply(world, {.radius = 0.0F}), std::invalid_argument);
 }
 
 TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndShapesTheirFilterSkips) {
     world.setGravity({});
-    Body belowSensor = crate({0.0F, 80.0F});
-    Body aboveGlass = crate({0.0F, -80.0F});
-    Body zone = world.createBody({.type = Body::Type::Static, .position = {0.0F, 40.0F}});
+    Body2D belowSensor = crate({0.0F, 80.0F});
+    Body2D aboveGlass = crate({0.0F, -80.0F});
+    Body2D zone = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 40.0F}});
     zone.addBox({100.0F, 10.0F}, {.sensor = true});
-    Body glass = world.createBody({.type = Body::Type::Static, .position = {0.0F, -40.0F}});
+    Body2D glass = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, -40.0F}});
     glass.addBox({100.0F, 10.0F}, {.filter = {.category = 2}});
 
-    const std::vector<Explosion::Hit> hits = Explosion::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .filter = {.mask = 1}});
+    const std::vector<Explosion2D::Hit> hits = Explosion2D::apply(world, {.center = {0.0F, 0.0F}, .radius = 200.0F, .impulse = 100.0F, .occlusion = true, .filter = {.mask = 1}});
     EXPECT_EQ(hits.size(), 2U);
     EXPECT_GT(belowSensor.getVelocity().y, 0.0F);
     EXPECT_LT(aboveGlass.getVelocity().y, 0.0F);
@@ -211,7 +211,7 @@ TEST_F(DestructionTest, ExplosionsSeeThroughSensorsAndShapesTheirFilterSkips) {
 
 TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
     const std::vector<std::vector<math::Vec2>> square{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}};
-    const auto pieces = Fracture::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minimumArea = 0.0F});
+    const auto pieces = Fracture2D::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minimumArea = 0.0F});
     ASSERT_GE(pieces.size(), 10U);
     float area = 0.0F;
     for (const auto& piece : pieces) {
@@ -219,21 +219,21 @@ TEST_F(DestructionTest, FracturesSplitShapesIntoCoveringPieces) {
     }
 
     EXPECT_NEAR(area, 10000.0F, 1.0F);
-    EXPECT_THROW((void)Fracture::split(square, {.pieces = 0}), std::invalid_argument);
+    EXPECT_THROW((void)Fracture2D::split(square, {.pieces = 0}), std::invalid_argument);
 }
 
 TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     world.setGravity({});
-    Body box = world.createBody({.position = {50.0F, 50.0F}, .rotation = 0.3F, .velocity = {30.0F, 0.0F}});
+    Body2D box = world.createBody({.position = {50.0F, 50.0F}, .rotation = 0.3F, .velocity = {30.0F, 0.0F}});
     box.addBox({60.0F, 40.0F}, {.density = 2.0F, .friction = 0.2F});
     const float mass = box.getMass();
     const float rotation = box.getRotation();
 
-    const std::vector<Body> fragments = Fracture::shatter(box, {.pieces = 6, .impact = math::Vec2{60.0F, 50.0F}, .seed = 9});
+    const std::vector<Body2D> fragments = Fracture2D::shatter(box, {.pieces = 6, .impact = math::Vec2{60.0F, 50.0F}, .seed = 9});
     EXPECT_FALSE(box.isValid());
     ASSERT_GE(fragments.size(), 4U);
     float total = 0.0F;
-    for (const Body& fragment : fragments) {
+    for (const Body2D& fragment : fragments) {
         total += fragment.getMass();
         EXPECT_NEAR(fragment.getVelocity().x, 30.0F, 1e-3F);
         EXPECT_NEAR(fragment.getRotation(), rotation, 5e-3F);
@@ -241,17 +241,17 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
 
     EXPECT_NEAR(total, mass, mass * 0.01F);
 
-    Body round = world.createBody({});
+    Body2D round = world.createBody({});
     round.addCircle(10.0F);
-    EXPECT_TRUE(Fracture::shatter(round, {}).empty());
+    EXPECT_TRUE(Fracture2D::shatter(round, {}).empty());
     EXPECT_TRUE(round.isValid());
-    EXPECT_THROW((void)Fracture::shatter(box, {}), std::logic_error);
+    EXPECT_THROW((void)Fracture2D::shatter(box, {}), std::logic_error);
 
     // Pieces of a sliver are thinner than the tolerance of Box2D, so the fracture gives none and leaves the sliver whole.
-    Body sliver = world.createBody({.position = {0.0F, 300.0F}});
+    Body2D sliver = world.createBody({.position = {0.0F, 300.0F}});
     sliver.addBox({100.0F, 0.5F});
     const std::size_t bodies = world.getBodyCount();
-    EXPECT_TRUE(Fracture::shatter(sliver, {.pieces = 4}).empty());
+    EXPECT_TRUE(Fracture2D::shatter(sliver, {.pieces = 4}).empty());
     EXPECT_TRUE(sliver.isValid());
     EXPECT_EQ(world.getBodyCount(), bodies);
 }
@@ -259,16 +259,16 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
 TEST_F(DestructionTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
     // Thirty cells gathered around the impact meet in slivers thinner than the tolerance of Box2D, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
-        Body crate = world.createBody({.position = {0.0F, 0.0F}});
+        Body2D crate = world.createBody({.position = {0.0F, 0.0F}});
         crate.addBox({80.0F, 80.0F});
         const float mass = crate.getMass();
         const math::Vec2 impact{static_cast<float>(seed % 7) * 3.0F - 9.0F, static_cast<float>(seed % 5) * 4.0F - 8.0F};
-        std::vector<Body> pieces;
-        ASSERT_NO_THROW(pieces = Fracture::shatter(crate, {.pieces = 30, .impact = impact, .seed = seed})) << "Seed " << seed;
+        std::vector<Body2D> pieces;
+        ASSERT_NO_THROW(pieces = Fracture2D::shatter(crate, {.pieces = 30, .impact = impact, .seed = seed})) << "Seed " << seed;
         EXPECT_FALSE(crate.isValid());
         EXPECT_GE(pieces.size(), 20U);
         float total = 0.0F;
-        for (Body& piece : pieces) {
+        for (Body2D& piece : pieces) {
             total += piece.getMass();
             piece.destroy();
         }

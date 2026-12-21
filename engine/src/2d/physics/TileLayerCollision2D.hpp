@@ -7,8 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/math/Polygon.hpp"
 #include "haylen/math/Rect.hpp"
@@ -27,18 +27,18 @@ class TileLayerCollision2D final {
     };
 
     // Cell `(column, row)` covers the rectangle from `corner + (column, row) * size`, and the merged outlines collide with `shapeFilter`.
-    TileLayerCollision2D(Body owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter& shapeFilter);
+    TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter2D& shapeFilter);
 
     [[nodiscard]] std::uint32_t getLayerId() const noexcept {
         return layer;
     }
-    [[nodiscard]] const Body& getBody() const noexcept {
+    [[nodiscard]] const Body2D& getBody() const noexcept {
         return body;
     }
     [[nodiscard]] math::Vec2 getOrigin() const noexcept {
         return origin;
     }
-    [[nodiscard]] const CollisionFilter& getFilter() const noexcept {
+    [[nodiscard]] const CollisionFilter2D& getFilter() const noexcept {
         return filter;
     }
     [[nodiscard]] std::size_t getRegionCount() const noexcept {
@@ -93,13 +93,13 @@ class TileLayerCollision2D final {
     [[nodiscard]] std::vector<math::Polygon::Outline> traceFullCells(std::span<const std::int64_t> full) const;
     void build(Region& region);
 
-    Body body;
+    Body2D body;
     std::uint32_t layer = 0;
     math::Vec2 origin{};
     math::Vec2 cellSize{};
     // The most whole cells any solid shape stands out of its own cell.
     int extent = 0;
-    CollisionFilter filter{};
+    CollisionFilter2D filter{};
     std::unordered_map<std::int64_t, Stored> cells;
     std::unordered_map<std::int64_t, std::size_t> regionOf;
     std::vector<Region> regions;

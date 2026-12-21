@@ -10,10 +10,10 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
-#include "haylen/2d/physics/RayBatch.hpp"
-#include "haylen/2d/physics/RayDebugDraw.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/RayBatch2D.hpp"
+#include "haylen/2d/physics/RayDebugDraw2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -25,19 +25,19 @@ class RaycasterTest : public ::testing::Test {
   protected:
     // Builds three thin posts along x at 100, 200 and 300 and two mirrors at x = -400 and x = 400, with the given categories and groups.
     struct Range {
-        World world{{.gravity = {}}};
+        PhysicsWorld2D world{{.gravity = {}}};
         std::vector<Shape> posts;
         Shape leftMirror;
         Shape rightMirror;
 
         Range() {
             for (int index = 0; index < 3; ++index) {
-                Body post = world.createBody({.type = Body::Type::Static, .position = {100.0F * static_cast<float>(index + 1), 0.0F}});
+                Body2D post = world.createBody({.type = Body2D::Type::Static, .position = {100.0F * static_cast<float>(index + 1), 0.0F}});
                 posts.push_back(post.addBox({10.0F, 100.0F}, {.filter = {.category = index == 1 ? 2U : 1U, .group = index == 2 ? -3 : 0}}));
             }
 
-            leftMirror = world.createBody({.type = Body::Type::Static, .position = {-400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
-            rightMirror = world.createBody({.type = Body::Type::Static, .position = {400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
+            leftMirror = world.createBody({.type = Body2D::Type::Static, .position = {-400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
+            rightMirror = world.createBody({.type = Body2D::Type::Static, .position = {400.0F, 0.0F}}).addBox({10.0F, 1000.0F}, {.filter = {.category = 4}});
         }
     };
 };
@@ -46,7 +46,7 @@ TEST_F(RaycasterTest, FindsTheClosestHitEveryHitAndFilteredHits) {
     Range range;
     const Raycaster caster(range.world);
 
-    const std::optional<RaycastHit> closest = caster.castRay({0.0F, 0.0F}, {1000.0F, 0.0F});
+    const std::optional<RaycastHit2D> closest = caster.castRay({0.0F, 0.0F}, {1000.0F, 0.0F});
     ASSERT_TRUE(closest.has_value());
     EXPECT_EQ(closest->shape, range.posts[0]);
     EXPECT_NEAR(closest->point.x, 95.0F, 0.1F);
@@ -55,7 +55,7 @@ TEST_F(RaycasterTest, FindsTheClosestHitEveryHitAndFilteredHits) {
     EXPECT_NEAR(closest->distance, 95.0F, 0.1F);
     EXPECT_EQ(closest->shape.getBody().getPosition(), (haylen::math::Vec2{100.0F, 0.0F}));
 
-    std::vector<RaycastHit> hits;
+    std::vector<RaycastHit2D> hits;
     caster.castRayAll({0.0F, 0.0F}, {1000.0F, 0.0F}, {}, 0, hits);
     ASSERT_EQ(hits.size(), 4U);
     EXPECT_EQ(hits[1].shape, range.posts[1]);
@@ -79,7 +79,7 @@ TEST_F(RaycasterTest, FindsTheClosestHitEveryHitAndFilteredHits) {
 
     std::vector<float> offered;
     // clang-format off
-    const Raycaster::Filter picky{.accept = [&offered](const RaycastHit& hit) {
+    const Raycaster::Filter picky{.accept = [&offered](const RaycastHit2D& hit) {
         offered.push_back(hit.point.x);
         return hit.shape.getFilter().category == 4;
     }};
@@ -99,7 +99,7 @@ TEST_F(RaycasterTest, SweepsShapesUntilTheyTouch) {
     Range range;
     const Raycaster caster(range.world);
 
-    const std::optional<RaycastHit> circle = caster.castCircle({0.0F, 0.0F}, 10.0F, {500.0F, 0.0F});
+    const std::optional<RaycastHit2D> circle = caster.castCircle({0.0F, 0.0F}, 10.0F, {500.0F, 0.0F});
     ASSERT_TRUE(circle.has_value());
     EXPECT_EQ(circle->shape, range.posts[0]);
     EXPECT_NEAR(circle->distance, 85.0F, 0.5F);
@@ -113,7 +113,7 @@ TEST_F(RaycasterTest, SweepsShapesUntilTheyTouch) {
 
     // Shapes that pass over or start inside behave as expected.
     EXPECT_FALSE(caster.castCircle({0.0F, 200.0F}, 10.0F, {300.0F, 0.0F}).has_value());
-    const std::optional<RaycastHit> inside = caster.castCircle({100.0F, 0.0F}, 2.0F, {10.0F, 0.0F});
+    const std::optional<RaycastHit2D> inside = caster.castCircle({100.0F, 0.0F}, 2.0F, {10.0F, 0.0F});
     ASSERT_TRUE(inside.has_value());
     EXPECT_EQ(inside->fraction, 0.0F);
     EXPECT_TRUE(inside->normal.isZero());
@@ -131,7 +131,7 @@ TEST_F(RaycasterTest, BouncesPiercesAndFansRays) {
     const Raycaster::Filter mirrors{.collision = {.mask = 4}};
 
     // A laser between the mirrors bounces until it runs out of bounces or of length.
-    std::vector<RaycastHit> hits;
+    std::vector<RaycastHit2D> hits;
     const haylen::math::Ray2D last = caster.bounce({{0.0F, 50.0F}, {1.0F, 0.0F}, 5000.0F}, 3, mirrors, hits);
     ASSERT_EQ(hits.size(), 4U);
     EXPECT_EQ(hits[0].shape, range.rightMirror);
@@ -143,7 +143,7 @@ TEST_F(RaycasterTest, BouncesPiercesAndFansRays) {
     EXPECT_NEAR(open.getEnd().x, -210.0F, 0.5F);
     EXPECT_THROW((void)caster.bounce({{0.0F, 0.0F}, {1.0F, 0.0F}}, 1, mirrors, hits), std::invalid_argument);
 
-    std::vector<std::optional<RaycastHit>> fan;
+    std::vector<std::optional<RaycastHit2D>> fan;
     caster.fan({0.0F, 0.0F}, 0.0F, std::numbers::pi_v<float>, 5, 1000.0F, mirrors, fan);
     ASSERT_EQ(fan.size(), 5U);
     EXPECT_FALSE(fan[0].has_value());
@@ -156,7 +156,7 @@ TEST_F(RaycasterTest, CastsBatchesInParallelLikeOneByOne) {
     test::EngineFixture fixture;
     Range range;
     const Raycaster caster(range.world);
-    RayBatch batch;
+    RayBatch2D batch;
     batch.resize(500);
     EXPECT_EQ(batch.size(), 500U);
 
@@ -169,7 +169,7 @@ TEST_F(RaycasterTest, CastsBatchesInParallelLikeOneByOne) {
     std::size_t hits = 0;
     for (std::size_t index = 0; index < batch.size(); ++index) {
         const haylen::math::Segment2D& ray = batch.getRay(index);
-        const std::optional<RaycastHit> expected = caster.castRay(ray.start, ray.end);
+        const std::optional<RaycastHit2D> expected = caster.castRay(ray.start, ray.end);
         ASSERT_EQ(batch.getHit(index).has_value(), expected.has_value());
 
         if (expected) {
@@ -189,23 +189,23 @@ TEST_F(RaycasterTest, CastsBatchesInParallelLikeOneByOne) {
 
 TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
     test::EngineFixture fixture;
-    RayDebugDraw rays;
+    RayDebugDraw2D rays;
 
     // The first ray of a frame drops the rays of earlier frames that were never drawn.
     rays.add(1, {0.0F, 0.0F}, {100.0F, 0.0F}, std::nullopt);
     rays.add(1, {0.0F, 0.0F}, {100.0F, 0.0F}, std::nullopt);
     rays.add(2, {0.0F, 0.0F}, {100.0F, 0.0F}, std::nullopt);
-    rays.add(2, {0.0F, 10.0F}, {100.0F, 10.0F}, RayDebugDraw::Hit{.point = {50.0F, 10.0F}, .normal = {-1.0F, 0.0F}});
+    rays.add(2, {0.0F, 10.0F}, {100.0F, 10.0F}, RayDebugDraw2D::Hit{.point = {50.0F, 10.0F}, .normal = {-1.0F, 0.0F}});
     EXPECT_EQ(rays.size(), 2U);
 
-    std::optional<RayDebugDraw::Hit> mark;
+    std::optional<RayDebugDraw2D::Hit> mark;
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&rays, &mark](haylen::core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
         rays.draw(drawing.getClient());
-        RayDebugDraw::drawRay(drawing.getClient(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
+        RayDebugDraw2D::drawRay(drawing.getClient(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
     }));
     // clang-format on
 
@@ -215,7 +215,7 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
     EXPECT_EQ(rays.size(), 0U);
     fixture.frames(1);
     const auto missOnly = fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances;
-    mark = RayDebugDraw::Hit{.point = {60.0F, 20.0F}, .normal = {-1.0F, 0.0F}};
+    mark = RayDebugDraw2D::Hit{.point = {60.0F, 20.0F}, .normal = {-1.0F, 0.0F}};
     fixture.frames(1);
     EXPECT_GT(withCollected, missOnly);
     EXPECT_GT(fixture.engine().getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().getStats().instances, missOnly);

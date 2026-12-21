@@ -10,9 +10,9 @@
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -27,20 +27,20 @@ class Senses2DTest : public ::testing::Test {
     static constexpr std::uint64_t kPlayers = 2;
 
     // A guard of 20 units, which looks along positive x by default.
-    [[nodiscard]] static Body addGuard(World& world, math::Vec2 position = {}) {
-        Body guard = world.createBody({.type = Body::Type::Kinematic, .position = position});
+    [[nodiscard]] static Body2D addGuard(PhysicsWorld2D& world, math::Vec2 position = {}) {
+        Body2D guard = world.createBody({.type = Body2D::Type::Kinematic, .position = position});
         static_cast<void>(guard.addBox({20.0F, 20.0F}));
         return guard;
     }
 
-    [[nodiscard]] static Body addPlayer(World& world, math::Vec2 position) {
-        Body player = world.createBody({.type = Body::Type::Kinematic, .position = position});
+    [[nodiscard]] static Body2D addPlayer(PhysicsWorld2D& world, math::Vec2 position) {
+        Body2D player = world.createBody({.type = Body2D::Type::Kinematic, .position = position});
         static_cast<void>(player.addBox({20.0F, 40.0F}, {.filter = {.category = kPlayers}}));
         return player;
     }
 
-    [[nodiscard]] static Body addWall(World& world, math::Vec2 position) {
-        Body wall = world.createBody({.type = Body::Type::Static, .position = position});
+    [[nodiscard]] static Body2D addWall(PhysicsWorld2D& world, math::Vec2 position) {
+        Body2D wall = world.createBody({.type = Body2D::Type::Static, .position = position});
         static_cast<void>(wall.addBox({10.0F, 200.0F}));
         return wall;
     }
@@ -66,10 +66,10 @@ class Senses2DTest : public ::testing::Test {
 };
 
 TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
-    World world({.gravity = {}});
+    PhysicsWorld2D world({.gravity = {}});
     Senses2D senses(world);
-    const Body guard = addGuard(world);
-    Body player = addPlayer(world, {200.0F, 0.0F});
+    const Body2D guard = addGuard(world);
+    Body2D player = addPlayer(world, {200.0F, 0.0F});
     Sight2D sight(senses, {.body = guard, .angle = std::numbers::pi_v<float> * 0.5F, .range = 300.0F, .mask = kPlayers});
 
     world.step(kStep);
@@ -100,10 +100,10 @@ TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
 }
 
 TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
-    World world({.gravity = {}});
+    PhysicsWorld2D world({.gravity = {}});
     Senses2D senses(world);
-    const Body guard = addGuard(world);
-    const Body player = addPlayer(world, {200.0F, 0.0F});
+    const Body2D guard = addGuard(world);
+    const Body2D player = addPlayer(world, {200.0F, 0.0F});
     Hearing2D hearing(senses, {.body = guard, .range = 500.0F});
     const ai::Perception& perception = *hearing.getPerception();
 
@@ -128,10 +128,10 @@ TEST_F(Senses2DTest, HearsMufflesAndBlocksNoises) {
 
 TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     test::EngineFixture fixture;
-    World world({.gravity = {}});
+    PhysicsWorld2D world({.gravity = {}});
     Senses2D senses(world);
-    const Body guard = addGuard(world);
-    Body player = addPlayer(world, {200.0F, 0.0F});
+    const Body2D guard = addGuard(world);
+    Body2D player = addPlayer(world, {200.0F, 0.0F});
     Sight2D sight(senses, {.body = guard, .range = 300.0F});
     world.step(kStep);
 
@@ -162,12 +162,12 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
 
 TEST_F(Senses2DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
     test::EngineFixture fixture;
-    World world({.gravity = {}}, &fixture.engine().getJobs());
+    PhysicsWorld2D world({.gravity = {}}, &fixture.engine().getJobs());
     Senses2D senses(world);
     std::vector<std::unique_ptr<Sight2D>> sights;
     for (int row = 0; row < 25; ++row) {
         for (int column = 0; column < 40; ++column) {
-            const Body body = addGuard(world, {static_cast<float>(column) * 60.0F, static_cast<float>(row) * 60.0F});
+            const Body2D body = addGuard(world, {static_cast<float>(column) * 60.0F, static_cast<float>(row) * 60.0F});
             sights.push_back(std::make_unique<Sight2D>(senses, Sight2D::Options{.body = body, .range = 200.0F}));
         }
     }
@@ -181,15 +181,15 @@ TEST_F(Senses2DTest, LooksWithAThousandSightsInEveryStepWithoutAllocating) {
 }
 
 TEST_F(Senses2DTest, RefusesOptionsOutOfTheirRange) {
-    World world({.gravity = {}});
+    PhysicsWorld2D world({.gravity = {}});
     Senses2D senses(world);
-    const Body guard = addGuard(world);
+    const Body2D guard = addGuard(world);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = guard, .range = 0.0F}); }), "The range of a 2D sight must be a finite number of world units above zero.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Hearing2D hearing(senses, {.body = guard, .occlusion = 2.0F}); }), "The occlusion of a 2D hearing must be a number from 0 to 1.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { senses.reportNoise({.position = {}, .range = 10.0F, .loudness = -1.0F, .source = std::nullopt, .team = std::nullopt}); }), "The loudness of a noise must be a number from 0 to 1.");
 
-    World other({.gravity = {}});
-    const Body stranger = addGuard(other);
+    PhysicsWorld2D other({.gravity = {}});
+    const Body2D stranger = addGuard(other);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Sight2D sight(senses, {.body = stranger}); }), "The body of a 2D sight must be a live body of the world of its senses.");
 }
 

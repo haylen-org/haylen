@@ -6,7 +6,7 @@
 struct lua_State;
 
 namespace haylen::physics2d {
-class ForceField;
+class ForceField2D;
 }
 
 namespace haylen::lua::physics2d {
@@ -21,7 +21,7 @@ class ForceFieldBinding final {
   private:
     static constexpr std::array<std::string_view, 22> kFieldFields{"kind", "x", "y", "radius", "width", "height", "points", "strength", "direction", "falloff", "minDistance", "acceleration", "density", "linearDrag", "angularDrag", "airDrag", "lift", "flow", "category", "mask", "group", "enabled"};
 
-    [[nodiscard]] static haylen::physics2d::ForceField& check(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::ForceField2D& check(lua_State* L);
 
     static int newForceField(lua_State* L);
     static int destroy(lua_State* L);

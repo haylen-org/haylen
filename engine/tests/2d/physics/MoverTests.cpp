@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Mover.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -22,13 +22,13 @@ class MoverTest : public ::testing::Test {
         }
     }
 
-    Body floor(math::Vec2 center, math::Vec2 size, float rotation = 0.0F) {
-        Body body = world.createBody({.type = Body::Type::Static, .position = center, .rotation = rotation});
+    Body2D floor(math::Vec2 center, math::Vec2 size, float rotation = 0.0F) {
+        Body2D body = world.createBody({.type = Body2D::Type::Static, .position = center, .rotation = rotation});
         body.addBox(size);
         return body;
     }
 
-    World world;
+    PhysicsWorld2D world;
     math::Vec2 velocity{};
 };
 
@@ -93,7 +93,7 @@ TEST_F(MoverTest, StandsOnSlopesUnderItsLimit) {
 TEST_F(MoverTest, SnapsToTheGroundOverCrests) {
     // Running over a crest and down a 30 degree slope keeps the mover on the ground at every step.
     const float slope = std::numbers::pi_v<float> / 6.0F;
-    Body hill = world.createBody({.type = Body::Type::Static});
+    Body2D hill = world.createBody({.type = Body2D::Type::Static});
     hill.addChain(std::vector<math::Vec2>{{-600.0F, 0.0F}, {0.0F, 0.0F}, {600.0F * std::cos(slope), 600.0F * std::sin(slope)}}, false);
     Mover mover(world, {.position = {-300.0F, -24.0F}, .snapDistance = 12.0F});
     walk(mover, 0.0F, 0.3F);
@@ -109,7 +109,7 @@ TEST_F(MoverTest, SnapsToTheGroundOverCrests) {
 
 TEST_F(MoverTest, RidesMovingPlatforms) {
     // A mover standing on a kinematic platform keeps its place on it while the platform moves.
-    Body platform = world.createBody({.type = Body::Type::Kinematic, .position = {0.0F, 100.0F}, .velocity = {100.0F, -40.0F}});
+    Body2D platform = world.createBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 100.0F}, .velocity = {100.0F, -40.0F}});
     platform.addBox({300.0F, 20.0F});
     Mover mover(world, {.position = {0.0F, 60.0F}});
     walk(mover, 0.0F, 0.2F);
@@ -122,7 +122,7 @@ TEST_F(MoverTest, RidesMovingPlatforms) {
 
 TEST_F(MoverTest, PushesCratesAndStopsAtCeilings) {
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
-    Body crate = world.createBody({.position = {80.0F, 74.0F}});
+    Body2D crate = world.createBody({.position = {80.0F, 74.0F}});
     crate.addBox({32.0F, 32.0F}, {.friction = 0.3F});
     Mover mover(world, {.position = {0.0F, 60.0F}});
     walk(mover, 200.0F, 1.5F);
@@ -147,7 +147,7 @@ TEST_F(MoverTest, PushesCratesAndStopsAtCeilings) {
 TEST_F(MoverTest, JumpsUpThroughOneWayPlatformsAndDropsDown) {
     // A mover jumps up through a one-way platform from below, lands on it and drops through it back to the floor.
     floor({0.0F, 100.0F}, {2000.0F, 20.0F});
-    Body ledge = world.createBody({.type = Body::Type::Static, .position = {0.0F, 20.0F}});
+    Body2D ledge = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 20.0F}});
     ledge.addBox({200.0F, 10.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
     Mover mover(world, {.position = {0.0F, 66.0F}});
     walk(mover, 0.0F, 0.2F);

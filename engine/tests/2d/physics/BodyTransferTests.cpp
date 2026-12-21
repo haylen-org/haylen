@@ -3,30 +3,30 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
 class BodyTransferTest : public ::testing::Test {
   protected:
-    static void simulate(World& world, float seconds) {
+    static void simulate(PhysicsWorld2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             world.step(1.0F / 60.0F);
         }
     }
 
-    World ground{{.gravity = {0.0F, 980.0F}}};
-    World space{{.gravity = {0.0F, 0.0F}}};
+    PhysicsWorld2D ground{{.gravity = {0.0F, 980.0F}}};
+    PhysicsWorld2D space{{.gravity = {0.0F, 0.0F}}};
 };
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
-    Body ball = ground.createBody({.position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
+    Body2D ball = ground.createBody({.position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
     ball.addCircle(20.0F, {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F});
     const float mass = ball.getMass();
     // Box2D holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with.
     const float rotation = ball.getRotation();
 
-    Body moved = ball.moveToWorld(space);
+    Body2D moved = ball.moveToWorld(space);
     EXPECT_FALSE(ball.isValid());
     ASSERT_TRUE(moved.isValid());
     EXPECT_EQ(moved.getWorld(), &space);
@@ -58,7 +58,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
 }
 
 TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehavior) {
-    Body crate = ground.createBody({.type = Body::Type::Kinematic, .position = {0.0F, 0.0F}});
+    Body2D crate = ground.createBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 0.0F}});
     crate.addBox({80.0F, 40.0F}, {.filter = {.category = 4, .mask = 6, .group = -2}, .rotation = 0.3F, .tangentSpeed = 50.0F});
     crate.addCapsule({-30.0F, 30.0F}, {30.0F, 30.0F}, 10.0F, {.sensor = true, .sensorEvents = true});
     crate.addSegment({-40.0F, -40.0F}, {40.0F, -40.0F}, {.oneWay = math::Vec2{0.0F, -1.0F}});
@@ -68,8 +68,8 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
     const std::vector<Shape::Outline> before = crate.getOutlines();
     const std::size_t count = crate.getShapes().size();
 
-    Body moved = crate.moveToWorld(space);
-    EXPECT_EQ(moved.getType(), Body::Type::Kinematic);
+    Body2D moved = crate.moveToWorld(space);
+    EXPECT_EQ(moved.getType(), Body2D::Type::Kinematic);
     EXPECT_EQ(moved.getShapes().size(), count);
 
     // The outlines of the shapes, the chains joined as before, land where they were.
@@ -109,12 +109,12 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
 }
 
 TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
-    World fine({.gravity = {}, .pixelsPerMeter = 16.0F});
-    Body block = ground.createBody({.velocity = {200.0F, 0.0F}});
+    PhysicsWorld2D fine({.gravity = {}, .pixelsPerMeter = 16.0F});
+    Body2D block = ground.createBody({.velocity = {200.0F, 0.0F}});
     block.addBox({64.0F, 32.0F});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});
 
-    Body moved = block.moveToWorld(fine);
+    Body2D moved = block.moveToWorld(fine);
     const std::vector<math::Vec2> corners = moved.getShapes()[0].getPoints();
     EXPECT_NEAR(corners[0].x, -32.0F, 1e-3F);
     EXPECT_NEAR(corners[0].y, -16.0F, 1e-3F);
@@ -128,16 +128,16 @@ TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
 }
 
 TEST_F(BodyTransferTest, JointsEndAndTheSameWorldIsRefused) {
-    Body anchor = ground.createBody({.type = Body::Type::Static});
+    Body2D anchor = ground.createBody({.type = Body2D::Type::Static});
     anchor.addBox({10.0F, 10.0F});
-    Body swing = ground.createBody({.position = {50.0F, 0.0F}});
+    Body2D swing = ground.createBody({.position = {50.0F, 0.0F}});
     swing.addCircle(10.0F);
-    const Joint joint = ground.createJoint(Joint::Type::Revolute, anchor, swing, {.anchorA = {0.0F, 0.0F}});
+    const Joint2D joint = ground.createJoint(Joint2D::Type::Revolute, anchor, swing, {.anchorA = {0.0F, 0.0F}});
 
     EXPECT_THROW((void)swing.moveToWorld(ground), std::invalid_argument);
     EXPECT_TRUE(swing.isValid());
 
-    const Body moved = swing.moveToWorld(space);
+    const Body2D moved = swing.moveToWorld(space);
     EXPECT_FALSE(joint.isValid());
     EXPECT_TRUE(anchor.isValid());
     EXPECT_EQ(moved.getWorld(), &space);

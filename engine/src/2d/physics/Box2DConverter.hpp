@@ -5,9 +5,9 @@
 #include <span>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/CollisionFilter.hpp"
-#include "haylen/2d/physics/ContactManifold.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/ContactManifold2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -23,15 +23,15 @@ class Box2DConverter final {
     [[nodiscard]] static math::Vec2 toPixels(b2Vec2 value, float scale) noexcept;
 
     // Reads a manifold that the last step solved between the bodies of the first and the second shape of its contact, in world units, with the force of the impulses of its last sub-step.
-    [[nodiscard]] static ContactManifold toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept;
+    [[nodiscard]] static ContactManifold2D toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept;
 
     // Reads the manifold that the last step solved for a contact, which has no points once the contact is gone.
-    [[nodiscard]] static ContactManifold toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds);
-    [[nodiscard]] static b2BodyType toBodyType(Body::Type type) noexcept;
-    [[nodiscard]] static b2Filter toFilter(const CollisionFilter& filter) noexcept;
-    [[nodiscard]] static b2QueryFilter toQueryFilter(const CollisionFilter& filter) noexcept;
+    [[nodiscard]] static ContactManifold2D toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds);
+    [[nodiscard]] static b2BodyType toBodyType(Body2D::Type type) noexcept;
+    [[nodiscard]] static b2Filter toFilter(const CollisionFilter2D& filter) noexcept;
+    [[nodiscard]] static b2QueryFilter toQueryFilter(const CollisionFilter2D& filter) noexcept;
     // Applies the rule of Box2D between a filter and the filter of a shape: a shared group above zero always collides and one below zero never does, and otherwise each category must be in the mask of the other.
-    [[nodiscard]] static bool collides(const CollisionFilter& filter, b2Filter shape) noexcept;
+    [[nodiscard]] static bool collides(const CollisionFilter2D& filter, b2Filter shape) noexcept;
 
     // Throws `std::invalid_argument` for options that Box2D rejects: a density, friction, restitution or rolling resistance that is negative or not finite, or a zero one-way direction.
     static void checkShapeOptions(const Shape::Options& options);

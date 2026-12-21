@@ -7,15 +7,15 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
-class Body;
-class World;
+class Body2D;
+class PhysicsWorld2D;
 
 // Handle to one collision shape. Handles stay cheap to copy, report `false` from `isValid` once the shape or its body is destroyed, and throw `std::logic_error` when used after that.
 class Shape final {
@@ -41,7 +41,7 @@ class Shape final {
         float friction = 0.6F;
         float restitution = 0.0F;
         float rollingResistance = 0.0F;
-        CollisionFilter filter{};
+        CollisionFilter2D filter{};
         bool sensor = false;
         math::Vec2 offset{};
         float rotation = 0.0F;
@@ -54,10 +54,10 @@ class Shape final {
 
     Shape() = default;
     // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
-    Shape(World* owner, std::uint64_t handle) noexcept;
+    Shape(PhysicsWorld2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
-    [[nodiscard]] Body getBody() const;
+    [[nodiscard]] Body2D getBody() const;
     [[nodiscard]] bool isSensor() const;
     [[nodiscard]] Kind getKind() const;
 
@@ -72,8 +72,8 @@ class Shape final {
 
     // Returns the outline of the shape in world space for drawing: the corners of a polygon, a circle or a capsule traced with short straight steps, or the line of a segment.
     [[nodiscard]] Outline getOutline() const;
-    [[nodiscard]] CollisionFilter getFilter() const;
-    void setFilter(const CollisionFilter& value);
+    [[nodiscard]] CollisionFilter2D getFilter() const;
+    void setFilter(const CollisionFilter2D& value);
 
     // Returns the bounds Box2D tracks for the shape, which include its small collision margin.
     [[nodiscard]] math::Rect getBounds() const;
@@ -125,7 +125,7 @@ class Shape final {
     [[nodiscard]] std::vector<math::Vec2> readPoints(bool inWorld) const;
     [[nodiscard]] static float checkMaterial(float value);
 
-    World* world = nullptr;
+    PhysicsWorld2D* world = nullptr;
     std::uint32_t worldHandle = 0;
     std::uint64_t id = 0;
 };

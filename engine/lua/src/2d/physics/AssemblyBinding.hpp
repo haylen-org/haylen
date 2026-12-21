@@ -7,7 +7,7 @@ struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `Rope` and `Ragdoll` classes of `haylen.physics2d`, which build groups of bodies and joints in a world.
+// Installs the `Rope2D` and `Ragdoll2D` classes of `haylen.physics2d`, which build groups of bodies and joints in a world.
 class AssemblyBinding final {
   public:
     static void install(lua_State* L);

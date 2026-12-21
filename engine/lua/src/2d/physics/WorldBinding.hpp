@@ -6,13 +6,13 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/CollisionFilter.hpp"
-#include "haylen/2d/physics/ContactEvent.hpp"
-#include "haylen/2d/physics/Joint.hpp"
-#include "haylen/2d/physics/SensorEvent.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "runtime/ScriptedStepHooks.hpp"
 
 struct lua_State;
@@ -25,7 +25,7 @@ class WorldBinding final {
     static void install(lua_State* L);
 
     // Reads `{type, x, y, rotation, vx, vy, angularVelocity, linearDamping, angularDamping, gravityScale, lockX, lockY, lockRotation, bullet, continuousThreshold, fastRotation, sleepEnabled, sleepThreshold}`, where `nil` gives the defaults.
-    [[nodiscard]] static haylen::physics2d::Body::Options readBodyOptions(lua_State* L, int index);
+    [[nodiscard]] static haylen::physics2d::Body2D::Options readBodyOptions(lua_State* L, int index);
 
     // Gives the world object at `index` a new state table, without callbacks, step hooks or data of its bodies.
     static void resetState(lua_State* L, int index);
@@ -37,10 +37,10 @@ class WorldBinding final {
     static constexpr std::array<std::string_view, 6> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping", "group"};
     static constexpr std::array<std::string_view, 6> kCallbacks{"onContactBegin", "onContactEnd", "onHit", "onSensorBegin", "onSensorEnd", "onJointBreak"};
 
-    [[nodiscard]] static haylen::physics2d::World& check(lua_State* L);
-    [[nodiscard]] static haylen::physics2d::Joint::Options readJointOptions(lua_State* L, int index);
-    [[nodiscard]] static haylen::physics2d::CollisionFilter readQueryFilter(lua_State* L, int index);
-    static void pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent& event);
+    [[nodiscard]] static haylen::physics2d::PhysicsWorld2D& check(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::Joint2D::Options readJointOptions(lua_State* L, int index);
+    [[nodiscard]] static haylen::physics2d::CollisionFilter2D readQueryFilter(lua_State* L, int index);
+    static void pushContact(lua_State* L, int worldIndex, const haylen::physics2d::ContactEvent2D& event);
     static void pushBodyOf(lua_State* L, int worldIndex, const haylen::physics2d::Shape& shape);
 
     // Fetches the named callback from the world state, leaving it on the stack when it exists.
@@ -49,19 +49,19 @@ class WorldBinding final {
     static void releaseDestroyedData(lua_State* L, int worldIndex);
 
     // Returns the step hooks of Lua of the world at the index, and with `findStepHooks` null once the world was destroyed.
-    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>& getStepHooks(lua_State* L, int worldIndex);
-    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::World::StepPhase>* findStepHooks(lua_State* L, int worldIndex);
-    static void dispatchContacts(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::ContactEvent>& events);
-    static void dispatchSensors(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::SensorEvent>& events);
-    static void dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::World::JointBreak>& breaks);
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>& getStepHooks(lua_State* L, int worldIndex);
+    [[nodiscard]] static lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>* findStepHooks(lua_State* L, int worldIndex);
+    static void dispatchContacts(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::ContactEvent2D>& events);
+    static void dispatchSensors(lua_State* L, int worldIndex, const char* name, const std::vector<haylen::physics2d::SensorEvent2D>& events);
+    static void dispatchJointBreaks(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::PhysicsWorld2D::JointBreak>& breaks);
 
     // Reads a list of bodies into the bodies that every call reuses, so a call in every frame allocates nothing once the list stopped growing, and the float buffer after it, whose values start at the optional one-based position after the buffer.
-    [[nodiscard]] static std::span<const haylen::physics2d::Body> readBodies(lua_State* L, int index);
+    [[nodiscard]] static std::span<const haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
     [[nodiscard]] static std::span<float> readTransformValues(lua_State* L, int index);
 
     // Fills the list at index 2 with one table for each event of the last step, reusing the tables the list holds from earlier reads, and returns the count of events, so a step whose events fit the list allocates nothing.
-    static int readContacts(lua_State* L, const std::vector<haylen::physics2d::ContactEvent>& events);
-    static int readSensors(lua_State* L, const std::vector<haylen::physics2d::SensorEvent>& events);
+    static int readContacts(lua_State* L, const std::vector<haylen::physics2d::ContactEvent2D>& events);
+    static int readSensors(lua_State* L, const std::vector<haylen::physics2d::SensorEvent2D>& events);
 
     // Pushes the table at the place of the list at index 2, which it makes and keeps there the first time.
     static void pushListEntry(lua_State* L, lua_Integer place);
@@ -120,7 +120,7 @@ class WorldBinding final {
     template <std::size_t Index> static int setCallback(lua_State* L);
 
     // The bodies of the last list that a call read, which the frame thread reuses.
-    inline static std::vector<haylen::physics2d::Body> listedBodies;
+    inline static std::vector<haylen::physics2d::Body2D> listedBodies;
 };
 
 } // namespace haylen::lua::physics2d

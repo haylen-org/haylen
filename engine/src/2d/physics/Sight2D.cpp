@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Senses2D.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics2d {
@@ -137,7 +137,7 @@ void Sight2D::debugDraw(const debug::DebugDrawClient& target) const {
         }
     }
 
-    for (const Body& body : visible) {
+    for (const Body2D& body : visible) {
         if (body.isValid()) {
             const math::Vec2 seen = body.getWorldCenter();
             target.drawLine(center, {seen.x, seen.y, 0.0F}, width, kSeenColor);

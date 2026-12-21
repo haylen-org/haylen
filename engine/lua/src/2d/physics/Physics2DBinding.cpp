@@ -28,12 +28,12 @@
 
 namespace haylen::lua::physics2d {
 
-void Physics2DBinding::setManifold(lua_State* L, const haylen::physics2d::ContactManifold& manifold) {
+void Physics2DBinding::setManifold(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold) {
     setManifoldNumbers(L, manifold);
 
     lua_createtable(L, static_cast<int>(manifold.pointCount), 0);
     for (std::size_t index = 0; index < manifold.pointCount; ++index) {
-        const haylen::physics2d::ContactPoint& contact = manifold.points[index];
+        const haylen::physics2d::ContactPoint2D& contact = manifold.points[index];
         lua_createtable(L, 0, 6);
         setNumber(L, "x", contact.point.x);
         setNumber(L, "y", contact.point.y);
@@ -47,7 +47,7 @@ void Physics2DBinding::setManifold(lua_State* L, const haylen::physics2d::Contac
     lua_setfield(L, -2, "points");
 }
 
-void Physics2DBinding::setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold& manifold) {
+void Physics2DBinding::setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold2D& manifold) {
     const haylen::math::Vec2 point = manifold.getPoint();
     setNumber(L, "x", point.x);
     setNumber(L, "y", point.y);
@@ -67,7 +67,7 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
 // Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. The debug drawing shows the world until its owner ends.
 int Physics2DBinding::newWorld(lua_State* L) {
     haylen::core::JobSystem& jobs = lua::Runtime::getEngine(L).getJobs();
-    haylen::physics2d::World::Settings settings{.threads = std::min(static_cast<int>(jobs.getWorkerCount()), kDefaultThreads)};
+    haylen::physics2d::PhysicsWorld2D::Settings settings{.threads = std::min(static_cast<int>(jobs.getWorkerCount()), kDefaultThreads)};
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
@@ -97,14 +97,14 @@ int Physics2DBinding::newWorld(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    const std::shared_ptr<haylen::physics2d::World> world = std::make_shared<haylen::physics2d::World>(settings, &jobs);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> world = std::make_shared<haylen::physics2d::PhysicsWorld2D>(settings, &jobs);
     const std::shared_ptr<haylen::physics2d::Physics2DPlugin::TrackedWorld> tracked = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().track(world);
     if (owner != 0) {
         lua::Owners::add(L, owner, tracked);
         lua_remove(L, owner);
     }
 
-    lua::Userdata::emplace<haylen::physics2d::World>(L, world);
+    lua::Userdata::emplace<haylen::physics2d::PhysicsWorld2D>(L, world);
     WorldBinding::resetState(L, -1);
     return 1;
 }

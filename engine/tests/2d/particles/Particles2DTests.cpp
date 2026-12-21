@@ -19,7 +19,7 @@
 #include "haylen/2d/particles/Ribbon.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -471,8 +471,8 @@ TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
     EXPECT_EQ(dying.getCount(), 0U);
 
     // World collision casts each move through the shapes of a physics world.
-    auto world = std::make_shared<physics2d::World>();
-    physics2d::Body wall = world->createBody({.type = physics2d::Body::Type::Static, .position = {100.0F, 0.0F}});
+    auto world = std::make_shared<physics2d::PhysicsWorld2D>();
+    physics2d::Body2D wall = world->createBody({.type = physics2d::Body2D::Type::Static, .position = {100.0F, 0.0F}});
     wall.addBox({20.0F, 400.0F});
     Emitter hitting({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .spread = 0.0F, .collision = {.type = Collision::Type::World, .bounce = 1.0F}});
     hitting.setCollisionWorld(world);
@@ -484,7 +484,7 @@ TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
 
     EXPECT_LT(hitting.getPositions().front().x, 90.0F);
     EXPECT_LT(hitting.getParticle(0).velocity.x, 0.0F);
-    const std::weak_ptr<physics2d::World> held = world;
+    const std::weak_ptr<physics2d::PhysicsWorld2D> held = world;
     world.reset();
     EXPECT_FALSE(held.expired());
     hitting.setCollisionWorld(nullptr);
@@ -498,7 +498,7 @@ TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
 TEST_F(ParticlesTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     using Collision = EmitterConfig::Collision;
     // clang-format off
-    const auto rest = [this](Collision collision, float direction, std::shared_ptr<physics2d::World> world) {
+    const auto rest = [this](Collision collision, float direction, std::shared_ptr<physics2d::PhysicsWorld2D> world) {
         Emitter emitter({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {300.0F, 300.0F}, .direction = direction, .spread = 0.0F, .collision = collision, .startSize = {20.0F, 20.0F}, .endSize = {20.0F, 20.0F}});
         emitter.setCollisionWorld(std::move(world));
         emitter.burst(1);
@@ -518,8 +518,8 @@ TEST_F(ParticlesTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     EXPECT_FLOAT_EQ(rest({.type = Collision::Type::Floor, .y = 50.0F, .result = Collision::Result::Stick, .sizeScale = 0.0F}, down, nullptr).y, 50.0F);
     EXPECT_FLOAT_EQ(rest({.type = Collision::Type::Bounds, .area = {-50.0F, -50.0F, 100.0F, 100.0F}, .result = Collision::Result::Stick}, 0.0F, nullptr).x, 40.0F);
 
-    auto world = std::make_shared<physics2d::World>();
-    physics2d::Body wall = world->createBody({.type = physics2d::Body::Type::Static, .position = {100.0F, 0.0F}});
+    auto world = std::make_shared<physics2d::PhysicsWorld2D>();
+    physics2d::Body2D wall = world->createBody({.type = physics2d::Body2D::Type::Static, .position = {100.0F, 0.0F}});
     wall.addBox({20.0F, 400.0F});
     EXPECT_NEAR(rest({.type = Collision::Type::World, .result = Collision::Result::Stick}, 0.0F, world).x, 80.0F, 0.05F);
 }

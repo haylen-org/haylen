@@ -3,9 +3,9 @@
 #include <cmath>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/ContactEvent.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -16,13 +16,13 @@ class ContactTest : public ::testing::Test {
     static constexpr float kSpeed = 640.0F;
 
     ContactTest() {
-        Body floor = world.createBody({.type = Body::Type::Static, .position = {0.0F, 200.0F}});
+        Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 200.0F}});
         floor.addBox({400.0F, 20.0F});
         crate.addBox({32.0F, 32.0F});
     }
 
     // Steps until a contact begins, and returns the step it began in.
-    std::vector<ContactEvent> stepUntilContact() {
+    std::vector<ContactEvent2D> stepUntilContact() {
         for (int step = 0; step < 120; ++step) {
             world.step(kStep);
 
@@ -34,15 +34,15 @@ class ContactTest : public ::testing::Test {
         return {};
     }
 
-    World world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
-    Body crate = world.createBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
+    PhysicsWorld2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
+    Body2D crate = world.createBody({.position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
 };
 
 // A contact that begins reports the impact the step solved: the approach speed of its points before the solve, the impulse that stopped the crate and the force it stands for, and how the bodies move after it.
 TEST_F(ContactTest, ReportsTheImpactOfAContactThatBegins) {
-    const std::vector<ContactEvent> begins = stepUntilContact();
+    const std::vector<ContactEvent2D> begins = stepUntilContact();
     ASSERT_EQ(begins.size(), 1U);
-    const ContactManifold& impact = begins[0].manifold;
+    const ContactManifold2D& impact = begins[0].manifold;
     ASSERT_EQ(impact.pointCount, 2U);
     EXPECT_NEAR(impact.approachSpeed, kSpeed, kSpeed * 0.05F);
     EXPECT_NEAR(std::fabs(impact.normal.y), 1.0F, 1e-4F);
@@ -56,7 +56,7 @@ TEST_F(ContactTest, ReportsTheImpactOfAContactThatBegins) {
 
 // A hit reports the approach speed of Box2D and the points and impulses of the contact it hit with.
 TEST_F(ContactTest, ReportsTheContactOfAHit) {
-    std::vector<ContactEvent> hits;
+    std::vector<ContactEvent2D> hits;
     for (int step = 0; step < 120 && hits.empty(); ++step) {
         world.step(kStep);
         hits = world.getContactHits();
@@ -69,19 +69,19 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
 
 // A crate at rest on the floor pushes it with its weight, so the force of its contact is its mass times the gravity, and it closes in on nothing.
 TEST(ContactRestTest, ReportsTheWeightOfABodyAtRest) {
-    World world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
-    Body floor = world.createBody({.type = Body::Type::Static, .position = {0.0F, 100.0F}});
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
+    Body2D floor = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 100.0F}});
     floor.addBox({400.0F, 20.0F});
-    Body crate = world.createBody({.position = {0.0F, 70.0F}});
+    Body2D crate = world.createBody({.position = {0.0F, 70.0F}});
     crate.addBox({40.0F, 40.0F});
 
     for (int step = 0; step < 120; ++step) {
         world.step(1.0F / 60.0F);
     }
 
-    const std::vector<Body::Contact> contacts = crate.getContacts();
+    const std::vector<Body2D::Contact> contacts = crate.getContacts();
     ASSERT_EQ(contacts.size(), 1U);
-    const ContactManifold& resting = contacts[0].manifold;
+    const ContactManifold2D& resting = contacts[0].manifold;
     EXPECT_EQ(resting.pointCount, 2U);
     EXPECT_NEAR(resting.force, crate.getMass() * 980.0F, crate.getMass() * 980.0F * 0.02F);
     EXPECT_LT(resting.approachSpeed, 20.0F);

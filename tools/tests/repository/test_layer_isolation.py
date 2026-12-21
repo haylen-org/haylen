@@ -62,7 +62,7 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_a_dimension("engine/lua/src/core/SceneBinding.cpp", '#include "haylen/2d/graphics/SceneTransition.hpp"') == ["haylen/2d/graphics/SceneTransition.hpp"]
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/Stats.cpp", '#include "haylen/lua/2d/TypeConverter2D.hpp"') == ["haylen/lua/2d/TypeConverter2D.hpp"]
         assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/graphics/Shape.hpp"') == []
-        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/physics/World.hpp"') == ["haylen/2d/physics/World.hpp"]
+        assert LayerIsolationTest.reaches_a_dimension("engine/src/ui/Widgets.cpp", '#include "haylen/2d/physics/PhysicsWorld2D.hpp"') == ["haylen/2d/physics/PhysicsWorld2D.hpp"]
         assert LayerIsolationTest.reaches_a_dimension("engine/src/plugins/BuiltInPlugins.cpp", '#include "haylen/3d/physics/Physics3DPlugin.hpp"') == []
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPlugin.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == []
         assert LayerIsolationTest.reaches_a_dimension("engine/src/debug/DebugPluginState.cpp", '#include "haylen/2d/graphics/Renderer2D.hpp"') == ["haylen/2d/graphics/Renderer2D.hpp"]

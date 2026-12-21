@@ -10,7 +10,7 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -40,7 +40,7 @@ class Mover::Query final {
         }
 
         const b2Vec2 side = b2RotateVector(b2Body_GetRotation(b2Shape_GetBody(shape)), {local->x, local->y});
-        return !holding || mover.world.isDroppingThrough(mover.body) || math::Vec2::dot(normal, {side.x, side.y}) < World::kOneWayThreshold;
+        return !holding || mover.world.isDroppingThrough(mover.body) || math::Vec2::dot(normal, {side.x, side.y}) < PhysicsWorld2D::kOneWayThreshold;
     }
 
     [[nodiscard]] static bool movesInto(math::Vec2 motion, math::Vec2 normal) noexcept {
@@ -52,7 +52,7 @@ class Mover::Query final {
         return platform::BoundaryGuard::run(__func__, false, [&]() -> bool {
             auto& mover = *static_cast<Mover*>(context);
             const math::Vec2 normal{result->plane.normal.x, result->plane.normal.y};
-            if (mover.planeCount < kPlaneCapacity && !ignores(mover, shape) && !passesOneWay(mover, shape, normal, result->plane.offset <= World::kOneWayDepth)) {
+            if (mover.planeCount < kPlaneCapacity && !ignores(mover, shape) && !passesOneWay(mover, shape, normal, result->plane.offset <= PhysicsWorld2D::kOneWayDepth)) {
                 mover.planes[mover.planeCount++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
             }
 
@@ -87,7 +87,7 @@ class Mover::Query final {
     }
 };
 
-Mover::Mover(World& owner, const Options& settings) : world(owner), options(settings), position(settings.position), scale(owner.getPixelsPerMeter()) {
+Mover::Mover(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position), scale(owner.getPixelsPerMeter()) {
     if (!(options.radius / scale > 2.0F * Box2DConverter::kLinearSlop) || !(options.stepHeight >= 0.0F) || !(options.height - options.stepHeight >= options.radius * 2.0F)) {
         throw std::invalid_argument("A mover needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.");
     }
@@ -99,7 +99,7 @@ Mover::Mover(World& owner, const Options& settings) : world(owner), options(sett
     setMaxSlope(options.maxSlope);
     setSnapDistance(options.snapDistance);
 
-    body = world.createBody({.type = Body::Type::Kinematic, .position = position, .locks = {.rotation = true}});
+    body = world.createBody({.type = Body2D::Type::Kinematic, .position = position, .locks = {.rotation = true}});
     const float top = -options.height * 0.5F + options.radius;
     const float bottom = options.height * 0.5F - options.stepHeight - options.radius;
     body.addCapsule({0.0F, top}, {0.0F, bottom}, options.radius, {.filter = options.filter, .contactEvents = false, .hitEvents = false});
@@ -324,12 +324,12 @@ void Mover::setPosition(math::Vec2 value) {
     stand(false);
 }
 
-std::optional<Body> Mover::getGroundBody() const {
+std::optional<Body2D> Mover::getGroundBody() const {
     if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
         return std::nullopt;
     }
 
-    return Body(&world, b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(groundShape))));
+    return Body2D(&world, b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(groundShape))));
 }
 
 math::Vec2 Mover::getGroundVelocity() const {

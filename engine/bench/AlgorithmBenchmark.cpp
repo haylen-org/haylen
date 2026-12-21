@@ -16,9 +16,9 @@
 #include "haylen/2d/navigation/GridSearch.hpp"
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
 #include "haylen/2d/navigation/NavMesh.hpp"
-#include "haylen/2d/physics/RayBatch.hpp"
+#include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/spatial/AabbTree.hpp"
 #include "haylen/2d/spatial/KdTree.hpp"
 #include "haylen/2d/spatial/Neighbor.hpp"
@@ -520,14 +520,14 @@ class AlgorithmBenchmark final {
     }
 
     static void measureRaycasts(core::JobSystem& jobs) {
-        physics2d::World world({.gravity = {}});
+        physics2d::PhysicsWorld2D world({.gravity = {}});
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
-            physics2d::Body body = world.createBody({.type = physics2d::Body::Type::Static, .position = {random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)}});
+            physics2d::Body2D body = world.createBody({.type = physics2d::Body2D::Type::Static, .position = {random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)}});
             body.addBox({random.range(10.0F, 60.0F), random.range(10.0F, 60.0F)});
         }
 
-        physics2d::RayBatch batch;
+        physics2d::RayBatch2D batch;
         batch.resize(100000);
         for (std::size_t ray = 0; ray < batch.size(); ++ray) {
             const math::Vec2 start{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};

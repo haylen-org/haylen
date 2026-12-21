@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -24,7 +24,7 @@ class BodyBinding final {
     static void install(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::physics2d::Body& check(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::Body2D& check(lua_State* L);
 
     // Pushes the data table of the world that owns the body at index 1 and the key of the body.
     static void pushDataSlot(lua_State* L, std::uint64_t id);

@@ -8,13 +8,13 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-Shape::Shape(World* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
+Shape::Shape(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
 
 std::uint64_t Shape::checkedId() const {
     if (world != nullptr && !b2World_IsValid(b2LoadWorldId(worldHandle))) {
@@ -32,7 +32,7 @@ bool Shape::isValid() const noexcept {
     return world != nullptr && b2World_IsValid(b2LoadWorldId(worldHandle)) && b2Shape_IsValid(b2LoadShapeId(id));
 }
 
-Body Shape::getBody() const {
+Body2D Shape::getBody() const {
     return {world, b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(checkedId())))};
 }
 
@@ -149,12 +149,12 @@ Shape::Outline Shape::getOutline() const {
     return outline;
 }
 
-CollisionFilter Shape::getFilter() const {
+CollisionFilter2D Shape::getFilter() const {
     const b2Filter filter = b2Shape_GetFilter(b2LoadShapeId(checkedId()));
     return {.category = filter.categoryBits, .mask = filter.maskBits, .group = filter.groupIndex};
 }
 
-void Shape::setFilter(const CollisionFilter& value) {
+void Shape::setFilter(const CollisionFilter2D& value) {
     b2Shape_SetFilter(b2LoadShapeId(checkedId()), Box2DConverter::toFilter(value));
 }
 

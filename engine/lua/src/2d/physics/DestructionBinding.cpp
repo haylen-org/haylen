@@ -10,8 +10,8 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
 #include "2d/physics/ShapeBinding.hpp"
-#include "haylen/2d/physics/Fracture.hpp"
-#include "haylen/2d/physics/Terrain.hpp"
+#include "haylen/2d/physics/Fracture2D.hpp"
+#include "haylen/2d/physics/Terrain2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -21,16 +21,16 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Terrain>> {
-    static constexpr const char* kName = "haylen.Terrain";
-    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Terrain>;
+template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::Terrain2D>> {
+    static constexpr const char* kName = "haylen.Terrain2D";
+    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::Terrain2D>;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::Explosion::Options DestructionBinding::readExplosion(lua_State* L, int index, haylen::physics2d::Explosion::Options options) {
+haylen::physics2d::Explosion2D::Options DestructionBinding::readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options) {
     luaL_checktype(L, index, LUA_TTABLE);
     lua::Table::checkFields(L, index, {kExplosionFields});
     lua::Table::readField(L, index, "x", options.center.x);
@@ -43,7 +43,7 @@ haylen::physics2d::Explosion::Options DestructionBinding::readExplosion(lua_Stat
     return options;
 }
 
-void DestructionBinding::pushHits(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::Explosion::Hit>& hits) {
+void DestructionBinding::pushHits(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::Explosion2D::Hit>& hits) {
     const int world = lua_absindex(L, worldIndex);
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     for (std::size_t index = 0; index < hits.size(); ++index) {
@@ -64,8 +64,8 @@ void DestructionBinding::pushHits(lua_State* L, int worldIndex, const std::vecto
 
 // Creates a terrain with `newTerrain(world, {columns, rows, cellSize, x, y, chunkSize, simplifyTolerance, friction, restitution, category, mask, group})`. Its user value is the world object, which its bodies belong to.
 int DestructionBinding::newTerrain(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::World>& world = lua::Userdata::checkShared<haylen::physics2d::World>(L, 1);
-    haylen::physics2d::Terrain::Options options;
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    haylen::physics2d::Terrain2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         lua::Table::checkFields(L, 2, {kTerrainFields});
@@ -81,7 +81,7 @@ int DestructionBinding::newTerrain(lua_State* L) {
         options.shape.filter = ShapeBinding::readFilter(L, 2, {});
     }
 
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Terrain>>(L, world, options);
+    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     return 1;
@@ -89,7 +89,7 @@ int DestructionBinding::newTerrain(lua_State* L) {
 
 // Sets every sample with `terrain.samples = values`, from a list of values from 0 to 1 stored row by row or from a function of the column and row that returns them.
 int DestructionBinding::terrainSetSamples(lua_State* L) {
-    haylen::physics2d::Terrain& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object;
+    haylen::physics2d::Terrain2D& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object;
     const auto columns = static_cast<std::size_t>(terrain.getColumns());
     const bool computed = lua_isfunction(L, 3);
     if (!computed) {
@@ -118,13 +118,13 @@ int DestructionBinding::terrainSetSamples(lua_State* L) {
 }
 
 int DestructionBinding::terrainSample(lua_State* L) {
-    const haylen::physics2d::Terrain& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object;
+    const haylen::physics2d::Terrain2D& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object;
     lua::Stack::push(L, static_cast<float>(terrain.getSample(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3))) / 255.0F);
     return 1;
 }
 
 int DestructionBinding::terrainGetSamples(lua_State* L) {
-    const std::span<const std::uint8_t> samples = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getSamples();
+    const std::span<const std::uint8_t> samples = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getSamples();
     lua_createtable(L, static_cast<int>(samples.size()), 0);
     for (std::size_t index = 0; index < samples.size(); ++index) {
         lua_pushnumber(L, static_cast<lua_Number>(samples[index]) / 255.0);
@@ -135,103 +135,103 @@ int DestructionBinding::terrainGetSamples(lua_State* L) {
 }
 
 int DestructionBinding::terrainIsSolid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.isSolid(lua::Stack::read<haylen::math::Vec2>(L, 2)));
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.isSolid(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
 int DestructionBinding::terrainFill(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.fill(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
     return 0;
 }
 
 int DestructionBinding::terrainCarve(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.carve(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(haylen::math::Circle{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)});
     return 0;
 }
 
 int DestructionBinding::terrainFillPolygon(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.fill(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.fill(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
     return 0;
 }
 
 int DestructionBinding::terrainCarvePolygon(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.carve(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.carve(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
     return 0;
 }
 
 // Carves a crater with `explode(x, y, radius, blast)` and returns the hits of the blast, whose options default to the center of the crater and twice its radius.
 int DestructionBinding::terrainExplode(lua_State* L) {
-    haylen::physics2d::Terrain& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object;
+    haylen::physics2d::Terrain2D& terrain = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object;
     const haylen::math::Circle crater{{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, lua::Stack::read<float>(L, 4)};
-    haylen::physics2d::Explosion::Options blast{.center = crater.center, .radius = crater.radius * 2.0F};
+    haylen::physics2d::Explosion2D::Options blast{.center = crater.center, .radius = crater.radius * 2.0F};
     if (!lua_isnoneornil(L, 5)) {
         blast = readExplosion(L, 5, blast);
     }
 
-    const std::vector<haylen::physics2d::Explosion::Hit> hits = terrain.explode(crater, blast);
+    const std::vector<haylen::physics2d::Explosion2D::Hit> hits = terrain.explode(crater, blast);
     lua_getiuservalue(L, 1, 1);
     pushHits(L, -1, hits);
     return 1;
 }
 
 int DestructionBinding::terrainUpdate(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.update());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.update());
     return 1;
 }
 
 int DestructionBinding::terrainOutlines(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getOutlines());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getOutlines());
     return 1;
 }
 
 int DestructionBinding::terrainBodies(lua_State* L) {
-    const std::vector<haylen::physics2d::Body> bodies = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getBodies();
+    const std::vector<haylen::physics2d::Body2D> bodies = lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getBodies();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::pushList(L, -1, bodies);
     return 1;
 }
 
 int DestructionBinding::terrainColumns(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getColumns());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getColumns());
     return 1;
 }
 
 int DestructionBinding::terrainRows(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getRows());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getRows());
     return 1;
 }
 
 int DestructionBinding::terrainCellSize(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getCellSize());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getCellSize());
     return 1;
 }
 
 int DestructionBinding::terrainBounds(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getBounds());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getBounds());
     return 1;
 }
 
 int DestructionBinding::terrainChunkCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getChunkCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getChunkCount());
     return 1;
 }
 
 int DestructionBinding::terrainDirtyChunkCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain>>(L, 1).object.getDirtyChunkCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, 1).object.getDirtyChunkCount());
     return 1;
 }
 
 // Pushes bodies away with `explode(world, {x, y, radius, impulse, falloff, occlusion, category, mask})` and returns the hits.
 int DestructionBinding::explode(lua_State* L) {
-    haylen::physics2d::World& world = lua::Userdata::check<haylen::physics2d::World>(L, 1);
-    pushHits(L, 1, haylen::physics2d::Explosion::apply(world, readExplosion(L, 2, {})));
+    haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
+    pushHits(L, 1, haylen::physics2d::Explosion2D::apply(world, readExplosion(L, 2, {})));
     return 1;
 }
 
 // Breaks a body with `fracture(body, {pieces, impact, seed, minimumArea})` and returns its pieces.
 int DestructionBinding::fracture(lua_State* L) {
-    const haylen::physics2d::Body body = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body>>(L, 1).handle;
-    haylen::physics2d::Fracture::Options options;
+    const haylen::physics2d::Body2D body = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, 1).handle;
+    haylen::physics2d::Fracture2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         lua::Table::checkFields(L, 2, {kFractureFields});
@@ -241,14 +241,14 @@ int DestructionBinding::fracture(lua_State* L) {
         lua::Table::readField(L, 2, "minimumArea", options.minimumArea);
     }
 
-    const std::vector<haylen::physics2d::Body> pieces = haylen::physics2d::Fracture::shatter(body, options);
+    const std::vector<haylen::physics2d::Body2D> pieces = haylen::physics2d::Fracture2D::shatter(body, options);
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::pushList(L, -1, pieces);
     return 1;
 }
 
 int DestructionBinding::splitPolygon(lua_State* L) {
-    haylen::physics2d::Fracture::Options options;
+    haylen::physics2d::Fracture2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         lua::Table::checkFields(L, 2, {kFractureFields});
@@ -258,12 +258,12 @@ int DestructionBinding::splitPolygon(lua_State* L) {
         lua::Table::readField(L, 2, "minimumArea", options.minimumArea);
     }
 
-    lua::Stack::push(L, haylen::physics2d::Fracture::split(lua::math::PolygonBinding::readShape(L, 1), options));
+    lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::PolygonBinding::readShape(L, 1), options));
     return 1;
 }
 
 void DestructionBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Terrain>>(L).function("sample", &lua::Binding::native<&terrainSample>).function("isSolid", &lua::Binding::native<&terrainIsSolid>).function("fill", &lua::Binding::native<&terrainFill>).function("carve", &lua::Binding::native<&terrainCarve>).function("fillPolygon", &lua::Binding::native<&terrainFillPolygon>).function("carvePolygon", &lua::Binding::native<&terrainCarvePolygon>).function("explode", &lua::Binding::native<&terrainExplode>).function("update", &lua::Binding::native<&terrainUpdate>).function("outlines", &lua::Binding::native<&terrainOutlines>).function("bodies", &lua::Binding::native<&terrainBodies>).property("samples", &lua::Binding::native<&terrainGetSamples>, &lua::Binding::native<&terrainSetSamples>).property("columns", &terrainColumns).property("rows", &terrainRows).property("cellSize", &terrainCellSize).property("bounds", &terrainBounds).property("chunkCount", &terrainChunkCount).property("dirtyChunkCount", &terrainDirtyChunkCount).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::Terrain2D>>(L).function("sample", &lua::Binding::native<&terrainSample>).function("isSolid", &lua::Binding::native<&terrainIsSolid>).function("fill", &lua::Binding::native<&terrainFill>).function("carve", &lua::Binding::native<&terrainCarve>).function("fillPolygon", &lua::Binding::native<&terrainFillPolygon>).function("carvePolygon", &lua::Binding::native<&terrainCarvePolygon>).function("explode", &lua::Binding::native<&terrainExplode>).function("update", &lua::Binding::native<&terrainUpdate>).function("outlines", &lua::Binding::native<&terrainOutlines>).function("bodies", &lua::Binding::native<&terrainBodies>).property("samples", &lua::Binding::native<&terrainGetSamples>, &lua::Binding::native<&terrainSetSamples>).property("columns", &terrainColumns).property("rows", &terrainRows).property("cellSize", &terrainCellSize).property("bounds", &terrainBounds).property("chunkCount", &terrainChunkCount).property("dirtyChunkCount", &terrainDirtyChunkCount).install();
 }
 
 void DestructionBinding::addFunctions(lua_State* L) {

@@ -7,7 +7,7 @@
 #include <span>
 #include <vector>
 
-#include "haylen/2d/physics/Body.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
@@ -21,7 +21,7 @@ class Senses2D;
 class Sight2D final {
   public:
     struct Options {
-        Body body;
+        Body2D body;
         std::shared_ptr<ai::Perception> perception{};
         float angle = 2.0943951F;
         float range = 300.0F;
@@ -54,7 +54,7 @@ class Sight2D final {
     }
 
     // The bodies in view after the last step, in the order the broad phase found them.
-    [[nodiscard]] std::span<const Body> getVisible() const noexcept {
+    [[nodiscard]] std::span<const Body2D> getVisible() const noexcept {
         return visible;
     }
 
@@ -95,7 +95,7 @@ class Sight2D final {
 
     Senses2D* senses = nullptr;
     Options options;
-    std::vector<Body> visible;
+    std::vector<Body2D> visible;
 
     // What the sight reads in a step: its eye and the direction it looks in the world, the bodies near the eye and the handles of the bodies in view, sorted, which the step reuses.
     math::Vec2 eyePoint;

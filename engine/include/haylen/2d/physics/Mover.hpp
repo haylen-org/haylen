@@ -5,13 +5,13 @@
 #include <cstdint>
 #include <optional>
 
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
 
-class World;
+class PhysicsWorld2D;
 
 // A kinematic character: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes up to its slope limit, keeps its speed along them, steps onto ledges up to its step height, stays on the ground over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies. The capsule that collides covers the mover above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the mover, so other bodies collide with it too. The mover owns that body and must go before its world.
 class Mover final {
@@ -25,11 +25,11 @@ class Mover final {
         float stepHeight = 0.0F;
         float snapDistance = 8.0F;
         float pushForce = 20000.0F;
-        CollisionFilter filter{};
+        CollisionFilter2D filter{};
     };
 
     // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope limit that is negative or not below half pi radians, or a negative step height, snap distance or push force.
-    Mover(World& owner, const Options& settings);
+    Mover(PhysicsWorld2D& owner, const Options& settings);
     ~Mover();
 
     Mover(const Mover&) = delete;
@@ -56,7 +56,7 @@ class Mover final {
     [[nodiscard]] math::Vec2 getGroundNormal() const noexcept {
         return groundNormal;
     }
-    [[nodiscard]] std::optional<Body> getGroundBody() const;
+    [[nodiscard]] std::optional<Body2D> getGroundBody() const;
     // The velocity of the ground under the mover, which a jump from a moving platform keeps.
     [[nodiscard]] math::Vec2 getGroundVelocity() const;
     [[nodiscard]] bool isOnWall() const noexcept {
@@ -66,7 +66,7 @@ class Mover final {
         return onCeiling;
     }
 
-    [[nodiscard]] Body getBody() const noexcept {
+    [[nodiscard]] Body2D getBody() const noexcept {
         return body;
     }
     [[nodiscard]] bool isValid() const noexcept {
@@ -120,9 +120,9 @@ class Mover final {
     void push(math::Vec2 delta);
     void moveBody();
 
-    World& world;
+    PhysicsWorld2D& world;
     Options options;
-    Body body;
+    Body2D body;
     math::Vec2 position{};
     float scale = 64.0F;
     std::array<Plane, kPlaneCapacity> planes{};

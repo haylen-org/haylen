@@ -225,7 +225,7 @@ scene.push({
 
 ## Threads
 
-Box2D splits a step into tasks, such as finding contacts, or solving the constraints of one color of the graph of contacts. The engine runs those tasks on its job system through the private class `StepTasks`. Each task splits into at most one chunk per thread of the world. The workers of the task pool take chunks as they come. The thread that steps runs every chunk that no worker took yet. So a step never waits behind other work queued on the pool, such as a navigation mesh that builds in the background. A task of one chunk runs on the stepping thread alone.
+Box2D splits a step into tasks, such as finding contacts, or solving the constraints of one color of the graph of contacts. The engine runs those tasks on its job system through the private class `StepTasks2D`. Each task splits into at most one chunk per thread of the world. The workers of the task pool take chunks as they come. The thread that steps runs every chunk that no worker took yet. So a step never waits behind other work queued on the pool, such as a navigation mesh that builds in the background. A task of one chunk runs on the stepping thread alone.
 
 A world steps on the number of threads of its `threads` option. The default is the number of workers of the job system, but at most 4, because the solver gains little from more workers and slow cores hold it back. A world uses at most 32 threads, whatever it asks for. It uses its threads only while at least 1000 of its bodies are awake. Below that, waking the workers costs more than they save. So a world of a few hundred bodies steps on the frame thread at no extra cost. The web build has one thread, so every world there steps on one thread and `world.threads` reads 1.
 
@@ -340,7 +340,7 @@ local function step(dt)
 end
 ```
 
-The C++ API reads the same lists without a copy: `World::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
+The C++ API reads the same lists without a copy: `PhysicsWorld2D::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
 
 ### What a contact tells
 
@@ -352,7 +352,7 @@ Every contact tells what happened in the step that solved it. The tables of `onC
 - **The relative velocity** of the bodies at the contact after the step, such as how fast a crate slides along the floor or a wheel spins on it.
 - **The force** that presses the shapes together at the end of the step. For a body at rest it is its weight. So a pressure plate, a scale or a crate that crushes what lies under it can read it. Each point also has its impulses along the normal and along the surface.
 
-Box2D finds the manifold of a contact, its points and normal, before it solves the step. The engine reads the contact as the step left it, with its impulses and approach speeds. A hit whose contact is gone by the time the app reads it keeps the point and normal of the hit, and a new contact whose shapes are gone has no points. In C++ the class `physics2d::ContactManifold` holds the same values, in the `manifold` of a `ContactEvent` and of a `Body::Contact`. The test project shows contacts in `PHY-064`.
+Box2D finds the manifold of a contact, its points and normal, before it solves the step. The engine reads the contact as the step left it, with its impulses and approach speeds. A hit whose contact is gone by the time the app reads it keeps the point and normal of the hit, and a new contact whose shapes are gone has no points. In C++ the class `physics2d::ContactManifold2D` holds the same values, in the `manifold` of a `ContactEvent2D` and of a `Body2D::Contact`. The test project shows contacts in `PHY-064`.
 
 ### Who collides with whom
 
@@ -915,14 +915,14 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `World` takes its `World::Settings` and, for more than one thread, the job system of the engine, as in `physics2d::World world({.threads = 4}, &engine.getJobs())`. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
-- `Body`, `Shape` and `Joint` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
-- `Rope`, `Ragdoll`, `Vehicle`, `TopDownVehicle`, `Mover`, `Grabber`, `ForceField`, `Fluid`, `Terrain`, `Explosion`, `Fracture`, `PathPredictor`, `Raycaster` and `RayBatch` are the helpers that the Lua module wraps, with the same options and errors.
-- Code that acts on a world in every step adds a function with `World::addStepHook(World::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
-- `World::getInterpolatedTransform` blends one body, `World::computeStateHash` hashes a list of bodies and `World::getStats` returns the counts and times of the last step.
+- A `PhysicsWorld2D` takes its `PhysicsWorld2D::Settings` and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, &engine.getJobs())`. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- `Body2D`, `Shape` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
+- `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Mover`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D`, `Raycaster` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
+- Code that acts on a world in every step adds a function with `PhysicsWorld2D::addStepHook(PhysicsWorld2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
+- `PhysicsWorld2D::getInterpolatedTransform` blends one body, `PhysicsWorld2D::computeStateHash` hashes a list of bodies and `PhysicsWorld2D::getStats` returns the counts and times of the last step.
 
 Code that moves through a world by queries, as the mover does, follows the rules of one-way platforms with three members:
 
-- `World::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
-- `World::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.
-- `World::isDroppingThrough(body)` tells whether `Body::dropThrough` lets a body pass every platform.
+- `PhysicsWorld2D::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
+- `PhysicsWorld2D::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.
+- `PhysicsWorld2D::isDroppingThrough(body)` tells whether `Body2D::dropThrough` lets a body pass every platform.

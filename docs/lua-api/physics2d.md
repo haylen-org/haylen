@@ -2001,7 +2001,7 @@ print(batch.size) -- 8
 
 ## RayDebugDraw
 
-A `RayDebugDraw`, named `haylen.RayDebugDraw` in messages, records the casts of a world for [`world:debugDrawRays()`](#worlddebugdrawraysorder). A world creates one inside itself when `world.debugRays` becomes `true`, and drops it when it becomes `false`. The app never holds one, and the type has no members of its own. Turn recording on and off through the world.
+A `RayDebugDraw2D`, named `haylen.RayDebugDraw2D` in messages, records the casts of a world for [`world:debugDrawRays()`](#worlddebugdrawraysorder). A world creates one inside itself when `world.debugRays` becomes `true`, and drops it when it becomes `false`. The app never holds one, and the type has no members of its own. Turn recording on and off through the world.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2226,7 +2226,7 @@ Fills `list` with the visitors that left a sensor in the last step, the events o
 
 ## Rope
 
-A `Rope`, named `haylen.Rope` in messages, is a chain of segments joined by revolute joints. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
+A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by revolute joints. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
 
 ### physics2d.newRope(world, options)
 
@@ -2383,7 +2383,7 @@ print(rope.segmentLength, rope.valid) -- 20.0 true
 
 ## Ragdoll
 
-A `Ragdoll`, named `haylen.Ragdoll` in messages, is a human figure seen from the side. The function `physics2d.newRagdoll` makes one.
+A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from the side. The function `physics2d.newRagdoll` makes one.
 
 ### physics2d.newRagdoll(world, options)
 
@@ -2489,7 +2489,7 @@ print(doll.mass, doll.valid)
 
 ## Vehicle
 
-A `Vehicle`, named `haylen.Vehicle` in messages, is a car seen from the side. The function `physics2d.newVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip.
+A `Vehicle2D`, named `haylen.Vehicle2D` in messages, is a car seen from the side. The function `physics2d.newVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip.
 
 ### physics2d.newVehicle(world, options)
 
@@ -2609,7 +2609,7 @@ print(vehicle.throttle, vehicle.drive, vehicle.grounded, vehicle.chassis.mass)
 
 ## TopDownVehicle
 
-A `TopDownVehicle`, named `haylen.TopDownVehicle` in messages, is a car seen from above. The function `physics2d.newTopDownVehicle` makes one.
+A `TopDownVehicle2D`, named `haylen.TopDownVehicle2D` in messages, is a car seen from above. The function `physics2d.newTopDownVehicle` makes one.
 
 ### physics2d.newTopDownVehicle(world, options)
 
@@ -3200,7 +3200,7 @@ end
 
 ## Terrain
 
-A `Terrain`, named `haylen.Terrain` in messages, is destructible ground. The function `physics2d.newTerrain` makes one.
+A `Terrain2D`, named `haylen.Terrain2D` in messages, is destructible ground. The function `physics2d.newTerrain` makes one.
 
 ### physics2d.newTerrain(world, options)
 
@@ -3466,7 +3466,7 @@ print(#pieces)
 
 ## Fluid
 
-A `Fluid`, named `haylen.Fluid` in messages, is a liquid of particles. The function `physics2d.newFluid` makes one. The [guide](../2d/physics.md#liquids) explains how a fluid behaves and what it costs.
+A `Fluid2D`, named `haylen.Fluid2D` in messages, is a liquid of particles. The function `physics2d.newFluid` makes one. The [guide](../2d/physics.md#liquids) explains how a fluid behaves and what it costs.
 
 ### physics2d.newFluid(world, options)
 

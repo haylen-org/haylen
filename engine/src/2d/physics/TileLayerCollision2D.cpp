@@ -8,7 +8,7 @@
 
 namespace haylen::physics2d {
 
-TileLayerCollision2D::TileLayerCollision2D(Body owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter& shapeFilter) : body(owner), layer(layerId), origin(corner), cellSize(size), filter(shapeFilter) {}
+TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size, const CollisionFilter2D& shapeFilter) : body(owner), layer(layerId), origin(corner), cellSize(size), filter(shapeFilter) {}
 
 std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));

@@ -5,14 +5,14 @@
 #include <utility>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/Body.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World& world, const Body& body) {
+std::vector<lighting2d::Occluder> BodyOccluders2D::build(const PhysicsWorld2D& world, const Body2D& body) {
     const float scale = world.getPixelsPerMeter();
     const auto pixels = [scale](b2Vec2 value) { return Box2DConverter::toPixels(value, scale); };
     const lighting2d::Occluder placed{.position = body.getPosition(), .rotation = body.getRotation()};

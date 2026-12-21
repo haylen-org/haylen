@@ -4,13 +4,13 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/2d/physics/Explosion.hpp"
+#include "haylen/2d/physics/Explosion2D.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `Terrain` class of `haylen.physics2d` with explosions and fractures, which carve and break the bodies of a world.
+// Installs the `Terrain2D` class of `haylen.physics2d` with explosions and fractures, which carve and break the bodies of a world.
 class DestructionBinding final {
   public:
     static void install(lua_State* L);
@@ -24,9 +24,9 @@ class DestructionBinding final {
     static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
 
     // Reads the fields of an explosion table over the given options.
-    [[nodiscard]] static haylen::physics2d::Explosion::Options readExplosion(lua_State* L, int index, haylen::physics2d::Explosion::Options options);
+    [[nodiscard]] static haylen::physics2d::Explosion2D::Options readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options);
     // Pushes `{body, x, y, impulseX, impulseY}` for each hit, with bodies of the Lua world at `worldIndex`.
-    static void pushHits(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::Explosion::Hit>& hits);
+    static void pushHits(lua_State* L, int worldIndex, const std::vector<haylen::physics2d::Explosion2D::Hit>& hits);
 
     static int newTerrain(lua_State* L);
     static int terrainGetSamples(lua_State* L);

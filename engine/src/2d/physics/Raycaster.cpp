@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 #include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Raycast.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -20,14 +20,14 @@ const Raycaster::Filter& Raycaster::kDefaultFilter = *new const Filter();
 
 // Collects the hits of one cast from inside Box2D, either the closest one alone or all of them.
 struct Raycaster::Gather {
-    World* world = nullptr;
+    PhysicsWorld2D* world = nullptr;
     float scale = 1.0F;
-    CollisionFilter filter{};
+    CollisionFilter2D filter{};
     float length = 0.0F;
     bool closest = true;
     bool skipOverlap = true;
-    std::optional<RaycastHit> best{};
-    std::vector<RaycastHit> hits{};
+    std::optional<RaycastHit2D> best{};
+    std::vector<RaycastHit2D> hits{};
 
     // Box2D prefilters by category and mask, unless a group asks for the full rule, which `report` applies itself.
     [[nodiscard]] b2QueryFilter getQueryFilter() const noexcept {
@@ -50,7 +50,7 @@ struct Raycaster::Gather {
                 }
             }
 
-            const RaycastHit hit{.shape = {gather.world, b2StoreShapeId(shapeId)}, .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
+            const RaycastHit2D hit{.shape = {gather.world, b2StoreShapeId(shapeId)}, .point = Box2DConverter::toPixels(point, gather.scale), .normal = {normal.x, normal.y}, .fraction = fraction, .distance = fraction * gather.length};
             if (gather.closest) {
                 gather.best = hit;
                 return fraction;
@@ -63,7 +63,7 @@ struct Raycaster::Gather {
     }
 };
 
-template <typename Cast> std::optional<RaycastHit> Raycaster::firstAccepted(const Filter& filter, Cast&& cast) const {
+template <typename Cast> std::optional<RaycastHit2D> Raycaster::firstAccepted(const Filter& filter, Cast&& cast) const {
     Gather gather{.filter = filter.collision, .closest = !filter.accept};
     cast(gather);
 
@@ -72,9 +72,9 @@ template <typename Cast> std::optional<RaycastHit> Raycaster::firstAccepted(cons
     }
 
     // The `accept` function runs after Box2D finished, in order from the start of the cast, so it may even change the world.
-    std::ranges::sort(gather.hits, [](const RaycastHit& lhs, const RaycastHit& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
+    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
 
-    for (const RaycastHit& hit : gather.hits) {
+    for (const RaycastHit2D& hit : gather.hits) {
         if (filter.accept(hit)) {
             return hit;
         }
@@ -84,23 +84,23 @@ template <typename Cast> std::optional<RaycastHit> Raycaster::firstAccepted(cons
 }
 
 void Raycaster::castRayInto(math::Vec2 from, math::Vec2 to, Gather& gather) const {
-    gather.world = const_cast<World*>(&world);
+    gather.world = const_cast<PhysicsWorld2D*>(&world);
     gather.scale = world.getPixelsPerMeter();
     gather.length = math::Vec2::distance(from, to);
     b2World_CastRay(b2LoadWorldId(world.getHandle()), Box2DConverter::toMeters(from, gather.scale), Box2DConverter::toMeters(to - from, gather.scale), gather.getQueryFilter(), &Gather::report, &gather);
 }
 
-std::optional<RaycastHit> Raycaster::castRay(math::Vec2 from, math::Vec2 to, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castRay(math::Vec2 from, math::Vec2 to, const Filter& filter) const {
     return firstAccepted(filter, [&](Gather& gather) { castRayInto(from, to, gather); });
 }
 
-void Raycaster::castRayAll(math::Vec2 from, math::Vec2 to, const Filter& filter, std::size_t limit, std::vector<RaycastHit>& hits) const {
+void Raycaster::castRayAll(math::Vec2 from, math::Vec2 to, const Filter& filter, std::size_t limit, std::vector<RaycastHit2D>& hits) const {
     Gather gather{.filter = filter.collision, .closest = false};
     castRayInto(from, to, gather);
-    std::ranges::sort(gather.hits, [](const RaycastHit& lhs, const RaycastHit& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
+    std::ranges::sort(gather.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.fraction != rhs.fraction ? lhs.fraction < rhs.fraction : lhs.shape.getId() < rhs.shape.getId(); });
 
     hits.clear();
-    for (const RaycastHit& hit : gather.hits) {
+    for (const RaycastHit2D& hit : gather.hits) {
         if (limit > 0 && hits.size() == limit) {
             return;
         }
@@ -111,7 +111,7 @@ void Raycaster::castRayAll(math::Vec2 from, math::Vec2 to, const Filter& filter,
     }
 }
 
-std::optional<RaycastHit> Raycaster::castShape(std::span<const math::Vec2> points, float radius, math::Vec2 translation, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castShape(std::span<const math::Vec2> points, float radius, math::Vec2 translation, const Filter& filter) const {
     const float scale = world.getPixelsPerMeter();
     std::array<b2Vec2, B2_MAX_POLYGON_VERTICES> corners{};
     for (std::size_t index = 0; index < points.size(); ++index) {
@@ -122,7 +122,7 @@ std::optional<RaycastHit> Raycaster::castShape(std::span<const math::Vec2> point
 
     // clang-format off
     return firstAccepted(filter, [&](Gather& gather) {
-        gather.world = const_cast<World*>(&world);
+        gather.world = const_cast<PhysicsWorld2D*>(&world);
         gather.scale = scale;
         gather.length = translation.getLength();
         gather.skipOverlap = false;
@@ -131,7 +131,7 @@ std::optional<RaycastHit> Raycaster::castShape(std::span<const math::Vec2> point
     // clang-format on
 }
 
-std::optional<RaycastHit> Raycaster::castCircle(math::Vec2 center, float radius, math::Vec2 translation, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castCircle(math::Vec2 center, float radius, math::Vec2 translation, const Filter& filter) const {
     if (!(radius >= 0.0F) || !std::isfinite(radius)) {
         throw std::invalid_argument("A circle cast needs a finite radius of zero or more.");
     }
@@ -140,7 +140,7 @@ std::optional<RaycastHit> Raycaster::castCircle(math::Vec2 center, float radius,
     return castShape(points, radius, translation, filter);
 }
 
-std::optional<RaycastHit> Raycaster::castBox(math::Vec2 center, math::Vec2 size, float rotation, math::Vec2 translation, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castBox(math::Vec2 center, math::Vec2 size, float rotation, math::Vec2 translation, const Filter& filter) const {
     if (!(size.x > 0.0F) || !(size.y > 0.0F) || !std::isfinite(size.x) || !std::isfinite(size.y)) {
         throw std::invalid_argument("A box cast needs a positive size.");
     }
@@ -150,7 +150,7 @@ std::optional<RaycastHit> Raycaster::castBox(math::Vec2 center, math::Vec2 size,
     return castShape(points, 0.0F, translation, filter);
 }
 
-std::optional<RaycastHit> Raycaster::castCapsule(math::Vec2 first, math::Vec2 second, float radius, math::Vec2 translation, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castCapsule(math::Vec2 first, math::Vec2 second, float radius, math::Vec2 translation, const Filter& filter) const {
     if (!(radius > 0.0F) || !std::isfinite(radius)) {
         throw std::invalid_argument("A capsule cast needs a positive radius.");
     }
@@ -159,7 +159,7 @@ std::optional<RaycastHit> Raycaster::castCapsule(math::Vec2 first, math::Vec2 se
     return castShape(points, radius, translation, filter);
 }
 
-std::optional<RaycastHit> Raycaster::castPolygon(std::span<const math::Vec2> points, math::Vec2 translation, const Filter& filter) const {
+std::optional<RaycastHit2D> Raycaster::castPolygon(std::span<const math::Vec2> points, math::Vec2 translation, const Filter& filter) const {
     if (points.size() < 3 || points.size() > B2_MAX_POLYGON_VERTICES) {
         throw std::invalid_argument("A polygon cast needs between three and eight points.");
     }
@@ -167,7 +167,7 @@ std::optional<RaycastHit> Raycaster::castPolygon(std::span<const math::Vec2> poi
     return castShape(points, 0.0F, translation, filter);
 }
 
-math::Ray2D Raycaster::bounce(const math::Ray2D& ray, int bounces, const Filter& filter, std::vector<RaycastHit>& hits) const {
+math::Ray2D Raycaster::bounce(const math::Ray2D& ray, int bounces, const Filter& filter, std::vector<RaycastHit2D>& hits) const {
     if (!std::isfinite(ray.length)) {
         throw std::invalid_argument("A bouncing physics ray needs a finite length.");
     }
@@ -175,7 +175,7 @@ math::Ray2D Raycaster::bounce(const math::Ray2D& ray, int bounces, const Filter&
     return math::Raycast::bounce(ray, bounces, [this, &filter](const math::Ray2D& leg) { return castRay(leg.origin, leg.getEnd(), filter); }, hits);
 }
 
-void Raycaster::fan(math::Vec2 origin, float angle, float spread, std::size_t count, float length, const Filter& filter, std::vector<std::optional<RaycastHit>>& results) const {
+void Raycaster::fan(math::Vec2 origin, float angle, float spread, std::size_t count, float length, const Filter& filter, std::vector<std::optional<RaycastHit2D>>& results) const {
     if (!std::isfinite(length)) {
         throw std::invalid_argument("A fan of physics rays needs a finite length.");
     }
@@ -187,7 +187,7 @@ bool Raycaster::hasLineOfSight(math::Vec2 from, math::Vec2 to, const Filter& fil
     return !castRay(from, to, filter).has_value();
 }
 
-void Raycaster::castBatch(RayBatch& batch, const CollisionFilter& filter, core::JobSystem* jobs) const {
+void Raycaster::castBatch(RayBatch2D& batch, const CollisionFilter2D& filter, core::JobSystem* jobs) const {
     // clang-format off
     const auto castRange = [&](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {

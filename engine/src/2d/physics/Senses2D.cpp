@@ -9,18 +9,18 @@
 #include "2d/physics/Box2DConverter.hpp"
 #include "2d/physics/SenseQueries2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
-#include "haylen/2d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
 
 namespace haylen::physics2d {
 
-Senses2D::Senses2D(World& owner) : world(owner) {
+Senses2D::Senses2D(PhysicsWorld2D& owner) : world(owner) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 2D physics world was destroyed.");
     }
 
-    hook = world.addStepHook(World::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    hook = world.addStepHook(PhysicsWorld2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
 }
 
 Senses2D::~Senses2D() {

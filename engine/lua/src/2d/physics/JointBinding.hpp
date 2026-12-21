@@ -3,7 +3,7 @@
 struct lua_State;
 
 namespace haylen::physics2d {
-class Joint;
+class Joint2D;
 }
 
 namespace haylen::lua::physics2d {
@@ -13,7 +13,7 @@ class JointBinding final {
     static void install(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::physics2d::Joint& check(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::Joint2D& check(lua_State* L);
 
     static int isValid(lua_State* L);
     static int destroy(lua_State* L);

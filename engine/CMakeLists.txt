@@ -168,36 +168,36 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/Ribbon.cpp
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
-  src/2d/physics/Body.cpp
+  src/2d/physics/Body2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
   src/2d/physics/Box2DConverter.cpp
-  src/2d/physics/DebugDraw.cpp
-  src/2d/physics/Explosion.cpp
-  src/2d/physics/Fluid.cpp
-  src/2d/physics/ForceField.cpp
-  src/2d/physics/Fracture.cpp
-  src/2d/physics/Grabber.cpp
+  src/2d/physics/Explosion2D.cpp
+  src/2d/physics/Fluid2D.cpp
+  src/2d/physics/ForceField2D.cpp
+  src/2d/physics/Fracture2D.cpp
+  src/2d/physics/Grabber2D.cpp
   src/2d/physics/Hearing2D.cpp
-  src/2d/physics/Joint.cpp
+  src/2d/physics/Joint2D.cpp
   src/2d/physics/Mover.cpp
-  src/2d/physics/PathPredictor.cpp
+  src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
-  src/2d/physics/Ragdoll.cpp
-  src/2d/physics/RayBatch.cpp
-  src/2d/physics/RayDebugDraw.cpp
+  src/2d/physics/PhysicsDebugDraw2D.cpp
+  src/2d/physics/PhysicsWorld2D.cpp
+  src/2d/physics/Ragdoll2D.cpp
+  src/2d/physics/RayBatch2D.cpp
+  src/2d/physics/RayDebugDraw2D.cpp
   src/2d/physics/Raycaster.cpp
-  src/2d/physics/Rope.cpp
+  src/2d/physics/Rope2D.cpp
   src/2d/physics/SenseQueries2D.cpp
   src/2d/physics/Senses2D.cpp
   src/2d/physics/Shape.cpp
   src/2d/physics/Sight2D.cpp
-  src/2d/physics/StepTasks.cpp
-  src/2d/physics/Terrain.cpp
+  src/2d/physics/StepTasks2D.cpp
+  src/2d/physics/Terrain2D.cpp
   src/2d/physics/TileCollision2D.cpp
   src/2d/physics/TileLayerCollision2D.cpp
-  src/2d/physics/TopDownVehicle.cpp
-  src/2d/physics/Vehicle.cpp
-  src/2d/physics/World.cpp
+  src/2d/physics/TopDownVehicle2D.cpp
+  src/2d/physics/Vehicle2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp

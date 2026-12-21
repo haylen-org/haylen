@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -17,20 +17,20 @@ class BodyMotionTest : public ::testing::Test {
         }
     }
 
-    Body floor(float y) {
-        Body body = world.createBody({.type = Body::Type::Static, .position = {0.0F, y}});
+    Body2D floor(float y) {
+        Body2D body = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, y}});
         body.addBox({4000.0F, 20.0F});
         return body;
     }
 
-    World world;
+    PhysicsWorld2D world;
 };
 
 TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
     // A platform driven by targets moves by velocity, so a crate on it rides along instead of falling through.
-    Body platform = world.createBody({.type = Body::Type::Kinematic, .position = {0.0F, 0.0F}});
+    Body2D platform = world.createBody({.type = Body2D::Type::Kinematic, .position = {0.0F, 0.0F}});
     platform.addBox({200.0F, 20.0F});
-    Body crate = world.createBody({.position = {0.0F, -26.0F}});
+    Body2D crate = world.createBody({.position = {0.0F, -26.0F}});
     crate.addBox({32.0F, 32.0F});
     simulate(0.5F);
 
@@ -55,8 +55,8 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 }
 
 TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
-    World space({.gravity = {}});
-    Body wheel = space.createBody({.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
+    PhysicsWorld2D space({.gravity = {}});
+    Body2D wheel = space.createBody({.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     wheel.addCircle(50.0F);
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
     EXPECT_NEAR(rim.x, 10.0F - 100.0F, 0.01F);
@@ -66,9 +66,9 @@ TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
 TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
     // A box whose center of mass sits under its bottom rights itself from a 60 degree tilt, like a keel.
     floor(200.0F);
-    Body tumbler = world.createBody({.position = {0.0F, 150.0F}, .rotation = std::numbers::pi_v<float> / 3.0F});
+    Body2D tumbler = world.createBody({.position = {0.0F, 150.0F}, .rotation = std::numbers::pi_v<float> / 3.0F});
     tumbler.addBox({60.0F, 60.0F});
-    Body::MassData data = tumbler.getMassData();
+    Body2D::MassData data = tumbler.getMassData();
     EXPECT_NEAR(data.center.y, 0.0F, 1e-3F);
     tumbler.setCenterOfMass({0.0F, 40.0F});
     EXPECT_NEAR(tumbler.getCenterOfMass().y, 40.0F, 1e-3F);
@@ -86,9 +86,9 @@ TEST_F(BodyMotionTest, LowCentersOfMassTurnBodiesUpright) {
 
 TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
     floor(100.0F);
-    Body rolling = world.createBody({.position = {-500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
+    Body2D rolling = world.createBody({.position = {-500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
     rolling.addCircle(20.0F);
-    Body braked = world.createBody({.position = {500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
+    Body2D braked = world.createBody({.position = {500.0F, 60.0F}, .velocity = {300.0F, 0.0F}});
     Shape tire = braked.addCircle(20.0F, {.rollingResistance = 0.3F});
     EXPECT_FLOAT_EQ(tire.getRollingResistance(), 0.3F);
     simulate(4.0F);
@@ -97,10 +97,10 @@ TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
 }
 
 TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
-    World space({.gravity = {}});
-    Body slow = space.createBody({.angularVelocity = 100.0F});
+    PhysicsWorld2D space({.gravity = {}});
+    Body2D slow = space.createBody({.angularVelocity = 100.0F});
     slow.addCircle(10.0F);
-    Body fast = space.createBody({.angularVelocity = 100.0F, .fastRotation = true});
+    Body2D fast = space.createBody({.angularVelocity = 100.0F, .fastRotation = true});
     fast.addCircle(10.0F);
     space.step(1.0F / 60.0F);
     EXPECT_LT(slow.getAngularVelocity(), 50.0F);
@@ -109,10 +109,10 @@ TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
 
 TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
     // A box on a 30 degree ramp slides without friction and stays once its friction rises.
-    Body ramp = world.createBody({.type = Body::Type::Static, .rotation = std::numbers::pi_v<float> / 6.0F});
+    Body2D ramp = world.createBody({.type = Body2D::Type::Static, .rotation = std::numbers::pi_v<float> / 6.0F});
     ramp.addBox({1000.0F, 20.0F});
     const math::Vec2 start{15.25F, -26.41F};
-    Body box = world.createBody({.position = start, .rotation = std::numbers::pi_v<float> / 6.0F});
+    Body2D box = world.createBody({.position = start, .rotation = std::numbers::pi_v<float> / 6.0F});
     Shape skin = box.addBox({40.0F, 40.0F}, {.friction = 0.0F});
     simulate(0.5F);
     EXPECT_GT(math::Vec2::distance(start, box.getPosition()), 20.0F);
@@ -139,12 +139,12 @@ TEST_F(BodyMotionTest, ChangesMaterialsAndSleepWhileRunning) {
 
 TEST_F(BodyMotionTest, ListsItsContactsAndTheShapesInsideSensors) {
     floor(100.0F);
-    Body crate = world.createBody({.position = {0.0F, 70.0F}});
+    Body2D crate = world.createBody({.position = {0.0F, 70.0F}});
     crate.addBox({40.0F, 40.0F});
-    Body zone = world.createBody({.type = Body::Type::Static, .position = {0.0F, 50.0F}});
+    Body2D zone = world.createBody({.type = Body2D::Type::Static, .position = {0.0F, 50.0F}});
     Shape sensor = zone.addBox({200.0F, 40.0F}, {.sensor = true});
     simulate(1.0F);
-    const std::vector<Body::Contact> contacts = crate.getContacts();
+    const std::vector<Body2D::Contact> contacts = crate.getContacts();
     ASSERT_EQ(contacts.size(), 1U);
     EXPECT_NEAR(contacts[0].manifold.normal.y, 1.0F, 1e-3F);
     EXPECT_GT(contacts[0].manifold.force, 0.0F);
@@ -154,10 +154,10 @@ TEST_F(BodyMotionTest, ListsItsContactsAndTheShapesInsideSensors) {
 
 TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {
     // A ball thrown at the last segment of an open chain, which Box2D would leave without collision, bounces back.
-    World space({.gravity = {}});
-    Body walls = space.createBody({.type = Body::Type::Static});
+    PhysicsWorld2D space({.gravity = {}});
+    Body2D walls = space.createBody({.type = Body2D::Type::Static});
     walls.addChain(std::vector<math::Vec2>{{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}, false);
-    Body ball = space.createBody({.velocity = {400.0F, 0.0F}});
+    Body2D ball = space.createBody({.velocity = {400.0F, 0.0F}});
     ball.addCircle(8.0F, {.restitution = 1.0F});
 
     for (int step = 0; step < 60; ++step) {

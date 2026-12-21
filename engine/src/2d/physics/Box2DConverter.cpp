@@ -15,12 +15,12 @@ math::Vec2 Box2DConverter::toPixels(b2Vec2 value, float scale) noexcept {
 }
 
 // Box2D keeps the points of a solved manifold relative to the center of mass of each body, the relative normal velocity of each point from before the solve, negative while the shapes close in, and the impulses of the last sub-step.
-ContactManifold Box2DConverter::toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept {
-    ContactManifold result{.pointCount = static_cast<std::size_t>(std::clamp(manifold.pointCount, 0, static_cast<int>(ContactManifold::kMaxPoints))), .normal = {manifold.normal.x, manifold.normal.y}};
+ContactManifold2D Box2DConverter::toManifold(const b2Manifold& manifold, b2BodyId first, b2BodyId second, float scale, float subStepSeconds) noexcept {
+    ContactManifold2D result{.pointCount = static_cast<std::size_t>(std::clamp(manifold.pointCount, 0, static_cast<int>(ContactManifold2D::kMaxPoints))), .normal = {manifold.normal.x, manifold.normal.y}};
     const b2Vec2 center = b2Body_GetWorldCenter(first);
     for (std::size_t index = 0; index < result.pointCount; ++index) {
         const b2ManifoldPoint& source = manifold.points[index];
-        ContactPoint& point = result.points[index];
+        ContactPoint2D& point = result.points[index];
         point.point = toPixels(b2Add(center, source.anchorA), scale);
         point.separation = source.separation * scale;
         point.normalImpulse = source.normalImpulse * scale;
@@ -39,7 +39,7 @@ ContactManifold Box2DConverter::toManifold(const b2Manifold& manifold, b2BodyId 
     return result;
 }
 
-ContactManifold Box2DConverter::toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds) {
+ContactManifold2D Box2DConverter::toSolvedManifold(b2ContactId contact, float scale, float subStepSeconds) {
     if (!b2Contact_IsValid(contact)) {
         return {};
     }
@@ -48,20 +48,20 @@ ContactManifold Box2DConverter::toSolvedManifold(b2ContactId contact, float scal
     return toManifold(data.manifold, b2Shape_GetBody(data.shapeIdA), b2Shape_GetBody(data.shapeIdB), scale, subStepSeconds);
 }
 
-b2BodyType Box2DConverter::toBodyType(Body::Type type) noexcept {
+b2BodyType Box2DConverter::toBodyType(Body2D::Type type) noexcept {
     switch (type) {
-    case Body::Type::Static:
+    case Body2D::Type::Static:
         return b2_staticBody;
-    case Body::Type::Kinematic:
+    case Body2D::Type::Kinematic:
         return b2_kinematicBody;
-    case Body::Type::Dynamic:
+    case Body2D::Type::Dynamic:
         break;
     }
 
     return b2_dynamicBody;
 }
 
-b2Filter Box2DConverter::toFilter(const CollisionFilter& filter) noexcept {
+b2Filter Box2DConverter::toFilter(const CollisionFilter2D& filter) noexcept {
     b2Filter result = b2DefaultFilter();
     result.categoryBits = filter.category;
     result.maskBits = filter.mask;
@@ -69,11 +69,11 @@ b2Filter Box2DConverter::toFilter(const CollisionFilter& filter) noexcept {
     return result;
 }
 
-b2QueryFilter Box2DConverter::toQueryFilter(const CollisionFilter& filter) noexcept {
+b2QueryFilter Box2DConverter::toQueryFilter(const CollisionFilter2D& filter) noexcept {
     return {.categoryBits = filter.category, .maskBits = filter.mask};
 }
 
-bool Box2DConverter::collides(const CollisionFilter& filter, b2Filter shape) noexcept {
+bool Box2DConverter::collides(const CollisionFilter2D& filter, b2Filter shape) noexcept {
     if (filter.group != 0 && filter.group == shape.groupIndex) {
         return filter.group > 0;
     }

@@ -4,7 +4,7 @@
 #include <optional>
 
 #include "2d/physics/Physics2DBinding.hpp"
-#include "haylen/2d/physics/Body.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -13,7 +13,7 @@
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::CollisionFilter ShapeBinding::readFilter(lua_State* L, int index, haylen::physics2d::CollisionFilter filter) {
+haylen::physics2d::CollisionFilter2D ShapeBinding::readFilter(lua_State* L, int index, haylen::physics2d::CollisionFilter2D filter) {
     auto category = static_cast<lua_Integer>(filter.category);
     auto mask = static_cast<lua_Integer>(filter.mask);
     lua::Table::readField(L, index, "category", category);
@@ -77,7 +77,7 @@ int ShapeBinding::isValid(lua_State* L) {
 }
 
 int ShapeBinding::getBody(lua_State* L) {
-    const haylen::physics2d::Body owner = check(L).getBody();
+    const haylen::physics2d::Body2D owner = check(L).getBody();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::push(L, -1, owner);
     return 1;
@@ -125,7 +125,7 @@ int ShapeBinding::getCategory(lua_State* L) {
 
 int ShapeBinding::setCategory(lua_State* L) {
     haylen::physics2d::Shape& shape = check(L);
-    haylen::physics2d::CollisionFilter filter = shape.getFilter();
+    haylen::physics2d::CollisionFilter2D filter = shape.getFilter();
     filter.category = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
     shape.setFilter(filter);
     return 0;
@@ -138,7 +138,7 @@ int ShapeBinding::getMask(lua_State* L) {
 
 int ShapeBinding::setMask(lua_State* L) {
     haylen::physics2d::Shape& shape = check(L);
-    haylen::physics2d::CollisionFilter filter = shape.getFilter();
+    haylen::physics2d::CollisionFilter2D filter = shape.getFilter();
     filter.mask = static_cast<std::uint64_t>(luaL_checkinteger(L, 3));
     shape.setFilter(filter);
     return 0;
@@ -151,7 +151,7 @@ int ShapeBinding::getGroup(lua_State* L) {
 
 int ShapeBinding::setGroup(lua_State* L) {
     haylen::physics2d::Shape& shape = check(L);
-    haylen::physics2d::CollisionFilter filter = shape.getFilter();
+    haylen::physics2d::CollisionFilter2D filter = shape.getFilter();
     filter.group = lua::Stack::read<int>(L, 3);
     shape.setFilter(filter);
     return 0;

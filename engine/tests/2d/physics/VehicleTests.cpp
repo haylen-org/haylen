@@ -4,9 +4,9 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/2d/physics/TopDownVehicle.hpp"
-#include "haylen/2d/physics/Vehicle.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/physics/TopDownVehicle2D.hpp"
+#include "haylen/2d/physics/Vehicle2D.hpp"
 
 namespace haylen::physics2d {
 
@@ -18,13 +18,13 @@ class VehicleTest : public ::testing::Test {
         }
     }
 
-    World world;
+    PhysicsWorld2D world;
 };
 
 TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
-    Body road = world.createBody({.type = Body::Type::Static});
+    Body2D road = world.createBody({.type = Body2D::Type::Static});
     road.addBox({20000.0F, 20.0F}, {.offset = {0.0F, 200.0F}});
-    Vehicle car(world, {.position = {0.0F, 140.0F}, .drive = Vehicle::Drive::All});
+    Vehicle2D car(world, {.position = {0.0F, 140.0F}, .drive = Vehicle2D::Drive::All});
     EXPECT_TRUE(car.isValid());
     simulate(1.0F);
     EXPECT_TRUE(car.isGrounded());
@@ -43,23 +43,23 @@ TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
     simulate(1.5F);
     EXPECT_NEAR(car.getSpeed(), 0.0F, 5.0F);
 
-    EXPECT_EQ(core::EnumNames<Vehicle::Drive>::fromName("front"), Vehicle::Drive::Front);
-    EXPECT_EQ(core::EnumNames<Vehicle::Drive>::name(Vehicle::Drive::All), "all");
+    EXPECT_EQ(core::EnumNames<Vehicle2D::Drive>::fromName("front"), Vehicle2D::Drive::Front);
+    EXPECT_EQ(core::EnumNames<Vehicle2D::Drive>::name(Vehicle2D::Drive::All), "all");
     car.destroy();
     EXPECT_FALSE(car.isValid());
-    EXPECT_THROW(Vehicle(world, {.wheelRadius = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(Vehicle(world, {.suspensionTravel = -1.0F}), std::invalid_argument);
-    EXPECT_THROW(Vehicle(world, {.acceleration = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(Vehicle(world, {.antiRoll = 2.0F}), std::invalid_argument);
-    EXPECT_THROW(Vehicle(world, {.wheelFriction = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(Vehicle2D(world, {.wheelRadius = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(Vehicle2D(world, {.suspensionTravel = -1.0F}), std::invalid_argument);
+    EXPECT_THROW(Vehicle2D(world, {.acceleration = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(Vehicle2D(world, {.antiRoll = 2.0F}), std::invalid_argument);
+    EXPECT_THROW(Vehicle2D(world, {.wheelFriction = -1.0F}), std::invalid_argument);
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
 TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
     // Full throttle from rest and its release never stand the car on its wheels, and the released car rolls on.
-    Body road = world.createBody({.type = Body::Type::Static});
+    Body2D road = world.createBody({.type = Body2D::Type::Static});
     road.addBox({40000.0F, 20.0F}, {.offset = {0.0F, 200.0F}});
-    Vehicle car(world, {.position = {0.0F, 140.0F}});
+    Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     simulate(0.5F);
 
     float steepest = 0.0F;
@@ -83,10 +83,10 @@ TEST_F(VehicleTest, KeepsItsWheelsDownAndCoasts) {
 
 TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
     // The walls at both ends of an open chain collide, so a car at full throttle stays on its road.
-    Body road = world.createBody({.type = Body::Type::Static});
+    Body2D road = world.createBody({.type = Body2D::Type::Static});
     const std::vector<math::Vec2> outline{{-400.0F, -300.0F}, {-400.0F, 200.0F}, {1600.0F, 200.0F}, {1600.0F, -300.0F}};
     road.addChain(outline, false);
-    Vehicle car(world, {.position = {0.0F, 140.0F}});
+    Vehicle2D car(world, {.position = {0.0F, 140.0F}});
     car.setThrottle(1.0F);
     simulate(5.0F);
     EXPECT_LT(car.getChassis().getPosition().x, 1600.0F);
@@ -98,8 +98,8 @@ TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
 
 TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
     // Without ground under the wheels the throttle lifts the nose, which turns the chassis counter-clockwise on screen.
-    World space({.gravity = {}});
-    Vehicle car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
+    PhysicsWorld2D space({.gravity = {}});
+    Vehicle2D car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
     car.setThrottle(1.0F);
 
     for (int step = 0; step < 30; ++step) {
@@ -111,8 +111,8 @@ TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
 }
 
 TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
-    World flat({.gravity = {}});
-    TopDownVehicle car(flat, {.position = {0.0F, 0.0F}});
+    PhysicsWorld2D flat({.gravity = {}});
+    TopDownVehicle2D car(flat, {.position = {0.0F, 0.0F}});
     car.setThrottle(1.0F);
 
     for (int step = 0; step < 120; ++step) {
@@ -151,8 +151,8 @@ TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
     }
 
     EXPECT_NEAR(car.getBody().getVelocity().getLength(), 0.0F, 5.0F);
-    EXPECT_THROW(TopDownVehicle(flat, {.grip = 0.0F}), std::invalid_argument);
-    EXPECT_THROW(TopDownVehicle(flat, {.frontAxle = -40.0F}), std::invalid_argument);
+    EXPECT_THROW(TopDownVehicle2D(flat, {.grip = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(TopDownVehicle2D(flat, {.frontAxle = -40.0F}), std::invalid_argument);
 }
 
 } // namespace haylen::physics2d

@@ -24,7 +24,7 @@
 
 namespace haylen::lua::physics2d {
 
-using haylen::physics2d::Body;
+using haylen::physics2d::Body2D;
 using haylen::physics2d::Hearing2D;
 using haylen::physics2d::Sight2D;
 
@@ -50,7 +50,7 @@ std::shared_ptr<ScriptedSenses2D> Senses2DBinding::pushSenses(lua_State* L, int 
     }
 
     lua_pop(L, 1);
-    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::World>(L, world));
+    auto senses = std::make_shared<ScriptedSenses2D>(lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, world));
     lua::Userdata::emplace<ScriptedSenses2D>(L, senses);
 
     // The perceptions of the senses by their address, which the dispatch after a step reads, with weak values, so a perception goes with its last sense.
@@ -83,8 +83,8 @@ std::shared_ptr<haylen::ai::Perception> Senses2DBinding::pushPerception(lua_Stat
 
 int Senses2DBinding::resolve(lua_State* L) {
     if (lua_isinteger(L, 1)) {
-        haylen::physics2d::World& world = lua::Userdata::check<haylen::physics2d::World>(L, lua_upvalueindex(1));
-        const Body body{&world, static_cast<std::uint64_t>(lua_tointeger(L, 1))};
+        haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, lua_upvalueindex(1));
+        const Body2D body{&world, static_cast<std::uint64_t>(lua_tointeger(L, 1))};
         if (world.isDestroyed() || !body.isValid()) {
             lua_pushnil(L);
             return 1;
@@ -94,7 +94,7 @@ int Senses2DBinding::resolve(lua_State* L) {
         return 1;
     }
 
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedHandle<Body>>(L, 1).handle.getId()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle.getId()));
     return 1;
 }
 
@@ -122,7 +122,7 @@ void Senses2DBinding::bindSense(lua_State* L, int worldIndex, int sensesIndex, i
 // Makes a sight on a body with `newSight(body, {perception, angle, range, loseRange, eye, forward, mask, occluders, enabled})`.
 int Senses2DBinding::newSight(lua_State* L) {
     Sight2D::Options options;
-    options.body = lua::Userdata::check<ScriptedHandle<Body>>(L, 1).handle;
+    options.body = lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses2D> senses = pushSenses(L, world);
@@ -160,7 +160,7 @@ int Senses2DBinding::newSight(lua_State* L) {
 // Makes a hearing on a body with `newHearing(body, {perception, range, ear, mask, occlusion, occluders, enabled})`.
 int Senses2DBinding::newHearing(lua_State* L) {
     Hearing2D::Options options;
-    options.body = lua::Userdata::check<ScriptedHandle<Body>>(L, 1).handle;
+    options.body = lua::Userdata::check<ScriptedHandle<Body2D>>(L, 1).handle;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses2D> senses = pushSenses(L, world);
@@ -192,7 +192,7 @@ int Senses2DBinding::newHearing(lua_State* L) {
 
 // Reports a noise with `world:reportNoise(x, y, {range = 300, loudness = 1, source, team})`, which the hearings of the world hear in its next step.
 int Senses2DBinding::reportNoise(lua_State* L) {
-    static_cast<void>(lua::Userdata::check<haylen::physics2d::World>(L, 1));
+    static_cast<void>(lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1));
     haylen::physics2d::Senses2D::Noise noise;
     noise.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
@@ -201,7 +201,7 @@ int Senses2DBinding::reportNoise(lua_State* L) {
         lua::Table::readField(L, 4, "range", noise.range);
         lua::Table::readField(L, 4, "loudness", noise.loudness);
         if (lua_getfield(L, 4, "source") != LUA_TNIL) {
-            noise.source = lua::Userdata::check<ScriptedHandle<Body>>(L, -1).handle;
+            noise.source = lua::Userdata::check<ScriptedHandle<Body2D>>(L, -1).handle;
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 4, "team") != LUA_TNIL) {
@@ -338,7 +338,7 @@ int Senses2DBinding::setForward(lua_State* L) {
 
 // Returns the bodies in view after the last step as a list.
 int Senses2DBinding::getVisible(lua_State* L) {
-    const std::span<const Body> visible = check<Sight>(L).sense.getVisible();
+    const std::span<const Body2D> visible = check<Sight>(L).sense.getVisible();
     lua::Userdata::pushField(L, 1, "world");
     const int world = lua_gettop(L);
     lua_createtable(L, static_cast<int>(visible.size()), 0);

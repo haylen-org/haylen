@@ -3,8 +3,8 @@
 #include <functional>
 #include <vector>
 
-#include "haylen/2d/physics/Terrain.hpp"
-#include "haylen/2d/physics/World.hpp"
+#include "haylen/2d/physics/Terrain2D.hpp"
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/procedural/Region.hpp"
 #include "haylen/2d/procedural/Scatter.hpp"
 #include "haylen/2d/procedural/WaveFunctionCollapse.hpp"
@@ -111,8 +111,8 @@ class ProceduralBenchmark final {
 
     // Builds a 2048 by 1024 terrain once, then carves one crater at a time and rebuilds the chunks it touched, the way an explosion does.
     static void measureTerrain() {
-        physics2d::World world;
-        physics2d::Terrain terrain(world, {.columns = 513, .rows = 257, .cellSize = 4.0F, .chunkSize = 32});
+        physics2d::PhysicsWorld2D world;
+        physics2d::Terrain2D terrain(world, {.columns = 513, .rows = 257, .cellSize = 4.0F, .chunkSize = 32});
         const std::vector<math::Vec2> ground{{0.0F, 300.0F}, {2048.0F, 300.0F}, {2048.0F, 1024.0F}, {0.0F, 1024.0F}};
 
         const auto start = std::chrono::steady_clock::now();

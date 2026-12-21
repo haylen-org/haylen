@@ -390,7 +390,7 @@ void Emitter::setShapePoints(std::vector<math::Vec2> points) {
     prepareShape();
 }
 
-void Emitter::setCollisionWorld(std::shared_ptr<const physics2d::World> world, const physics2d::CollisionFilter& filter) {
+void Emitter::setCollisionWorld(std::shared_ptr<const physics2d::PhysicsWorld2D> world, const physics2d::CollisionFilter2D& filter) {
     collisionWorld = std::move(world);
     collisionFilter = filter;
 }
@@ -805,7 +805,7 @@ void Emitter::collideWithWorld(std::size_t begin, core::JobSystem* jobs) {
     physics2d::Raycaster(*collisionWorld).castBatch(rays, collisionFilter, jobs);
 
     for (std::size_t index = begin; index < count; ++index) {
-        if (const std::optional<physics2d::RaycastHit>& hit = rays.getHit(index - begin)) {
+        if (const std::optional<physics2d::RaycastHit2D>& hit = rays.getHit(index - begin)) {
             const float reach = getContactRadius(index, std::min(particles.ages[index] / particles.lifetimes[index], 1.0F));
             collide(index, hit->point - origin + hit->normal * (reach + 0.01F), hit->normal);
         }

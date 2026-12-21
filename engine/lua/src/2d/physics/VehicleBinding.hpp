@@ -6,15 +6,15 @@
 struct lua_State;
 
 namespace haylen::physics2d {
-class TopDownVehicle;
+class TopDownVehicle2D;
 }
 
 namespace haylen::physics2d {
-class Vehicle;
+class Vehicle2D;
 }
 
 namespace haylen::lua::physics2d {
-// Installs the `Vehicle` and `TopDownVehicle` classes of `haylen.physics2d`: a car seen from the side on springy suspension and a car seen from above with tires that grip and drift. Both own their bodies, which go with them.
+// Installs the `Vehicle2D` and `TopDownVehicle2D` classes of `haylen.physics2d`: a car seen from the side on springy suspension and a car seen from above with tires that grip and drift. Both own their bodies, which go with them.
 class VehicleBinding final {
   public:
     static void install(lua_State* L);
@@ -26,8 +26,8 @@ class VehicleBinding final {
     static constexpr std::array<std::string_view, 24> kVehicleFields{"x", "y", "chassisWidth", "chassisHeight", "wheelRadius", "rearWheel", "frontWheel", "density", "wheelDensity", "wheelFriction", "suspensionHertz", "suspensionDamping", "suspensionTravel", "acceleration", "topSpeed", "brakeAcceleration", "centerOfMass", "airControl", "antiRoll", "drive", "category", "mask", "group", "bullet"};
     static constexpr std::array<std::string_view, 27> kTopDownFields{"x", "y", "rotation", "length", "width", "density", "friction", "restitution", "frontAxle", "rearAxle", "acceleration", "reverseAcceleration", "topSpeed", "reverseSpeed", "brakeAcceleration", "grip", "handbrakeGrip", "steeringLock", "steeringSpeed", "highSpeedLock", "rollingDrag", "angularDamping", "drive", "category", "mask", "group", "bullet"};
 
-    [[nodiscard]] static haylen::physics2d::Vehicle& checkVehicle(lua_State* L);
-    [[nodiscard]] static haylen::physics2d::TopDownVehicle& checkTopDown(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::Vehicle2D& checkVehicle(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::TopDownVehicle2D& checkTopDown(lua_State* L);
 
     static int newVehicle(lua_State* L);
     static int vehicleChassis(lua_State* L);

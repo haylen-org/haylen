@@ -9,7 +9,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 #include "2d/physics/ScriptedOwner.hpp"
 #include "2d/physics/ShapeBinding.hpp"
-#include "haylen/2d/physics/ForceField.hpp"
+#include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -18,17 +18,17 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField>> {
+template <> struct Type<lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField2D>> {
     static constexpr const char* kName = "haylen.ForceField2D";
-    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField>;
+    using Storage = lua::physics2d::ScriptedOwner<haylen::physics2d::ForceField2D>;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::ForceField& ForceFieldBinding::check(lua_State* L) {
-    haylen::physics2d::ForceField& field = lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField>>(L, 1).object;
+haylen::physics2d::ForceField2D& ForceFieldBinding::check(lua_State* L) {
+    haylen::physics2d::ForceField2D& field = lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, 1).object;
     if (!field.isValid()) {
         luaL_error(L, "The force field was destroyed.");
     }
@@ -38,10 +38,10 @@ haylen::physics2d::ForceField& ForceFieldBinding::check(lua_State* L) {
 
 // Creates a field with `newForceField(world, {kind, x, y, radius, width, height, points, strength, direction, falloff, minDistance, acceleration, density, linearDrag, angularDrag, airDrag, lift, flow, category, mask, group, enabled})`. Its user value is the world object.
 int ForceFieldBinding::newForceField(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::World>& world = lua::Userdata::checkShared<haylen::physics2d::World>(L, 1);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     lua::Table::checkFields(L, 2, {kFieldFields});
-    haylen::physics2d::ForceField::Options options;
+    haylen::physics2d::ForceField2D::Options options;
     lua::Table::readField(L, 2, "kind", options.kind);
     lua::Table::readField(L, 2, "x", options.position.x);
     lua::Table::readField(L, 2, "y", options.position.y);
@@ -62,19 +62,19 @@ int ForceFieldBinding::newForceField(lua_State* L) {
     lua::Table::readField(L, 2, "flow", options.flow);
     lua::Table::readField(L, 2, "enabled", options.enabled);
     options.filter = ShapeBinding::readFilter(L, 2, {});
-    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField>>(L, world, options);
+    lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     return 1;
 }
 
 int ForceFieldBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField>>(L, 1).object.destroy();
+    lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, 1).object.destroy();
     return 0;
 }
 
 int ForceFieldBinding::isValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField>>(L, 1).object.isValid());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, 1).object.isValid());
     return 1;
 }
 
@@ -194,7 +194,7 @@ int ForceFieldBinding::getBodyCount(lua_State* L) {
 }
 
 void ForceFieldBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::ForceField>>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("kind", &lua::Binding::native<&getKind>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("direction", &lua::Binding::native<&getDirection>, &lua::Binding::native<&setDirection>).property("flow", &lua::Binding::native<&getFlow>, &lua::Binding::native<&setFlow>).property("density", &lua::Binding::native<&getDensity>, &lua::Binding::native<&setDensity>).property("linearDrag", &lua::Binding::native<&getLinearDrag>, &lua::Binding::native<&setLinearDrag>).property("angularDrag", &lua::Binding::native<&getAngularDrag>, &lua::Binding::native<&setAngularDrag>).property("airDrag", &lua::Binding::native<&getAirDrag>, &lua::Binding::native<&setAirDrag>).property("lift", &lua::Binding::native<&getLift>, &lua::Binding::native<&setLift>).property("bounds", &lua::Binding::native<&getBounds>).property("bodyCount", &lua::Binding::native<&getBodyCount>).install();
+    lua::ClassBuilder<ScriptedOwner<haylen::physics2d::ForceField2D>>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("kind", &lua::Binding::native<&getKind>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("strength", &lua::Binding::native<&getStrength>, &lua::Binding::native<&setStrength>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("direction", &lua::Binding::native<&getDirection>, &lua::Binding::native<&setDirection>).property("flow", &lua::Binding::native<&getFlow>, &lua::Binding::native<&setFlow>).property("density", &lua::Binding::native<&getDensity>, &lua::Binding::native<&setDensity>).property("linearDrag", &lua::Binding::native<&getLinearDrag>, &lua::Binding::native<&setLinearDrag>).property("angularDrag", &lua::Binding::native<&getAngularDrag>, &lua::Binding::native<&setAngularDrag>).property("airDrag", &lua::Binding::native<&getAirDrag>, &lua::Binding::native<&setAirDrag>).property("lift", &lua::Binding::native<&getLift>, &lua::Binding::native<&setLift>).property("bounds", &lua::Binding::native<&getBounds>).property("bodyCount", &lua::Binding::native<&getBodyCount>).install();
 }
 
 void ForceFieldBinding::addFunctions(lua_State* L) {

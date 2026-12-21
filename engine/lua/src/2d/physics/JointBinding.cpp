@@ -3,8 +3,8 @@
 #include <optional>
 
 #include "2d/physics/Physics2DBinding.hpp"
-#include "haylen/2d/physics/Body.hpp"
-#include "haylen/2d/physics/Joint.hpp"
+#include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -12,8 +12,8 @@
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::Joint& JointBinding::check(lua_State* L) {
-    ScriptedHandle<haylen::physics2d::Joint>& self = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint>>(L, 1);
+haylen::physics2d::Joint2D& JointBinding::check(lua_State* L) {
+    ScriptedHandle<haylen::physics2d::Joint2D>& self = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1);
 
     if (self.world->isDestroyed()) {
         luaL_error(L, "The physics world of the joint was destroyed.");
@@ -27,24 +27,24 @@ haylen::physics2d::Joint& JointBinding::check(lua_State* L) {
 }
 
 int JointBinding::isValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint>>(L, 1).handle.isValid());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1).handle.isValid());
     return 1;
 }
 
 int JointBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint>>(L, 1).handle.destroy();
+    lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1).handle.destroy();
     return 0;
 }
 
 int JointBinding::getBodyA(lua_State* L) {
-    const haylen::physics2d::Body body = check(L).getBodyA();
+    const haylen::physics2d::Body2D body = check(L).getBodyA();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::push(L, -1, body);
     return 1;
 }
 
 int JointBinding::getBodyB(lua_State* L) {
-    const haylen::physics2d::Body body = check(L).getBodyB();
+    const haylen::physics2d::Body2D body = check(L).getBodyB();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::push(L, -1, body);
     return 1;
@@ -61,7 +61,7 @@ int JointBinding::getAnchorB(lua_State* L) {
 }
 
 int JointBinding::equal(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint>>(L, 1).handle == lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint>>(L, 2).handle);
+    lua::Stack::push(L, lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 1).handle == lua::Userdata::check<ScriptedHandle<haylen::physics2d::Joint2D>>(L, 2).handle);
     return 1;
 }
 
@@ -171,7 +171,7 @@ int JointBinding::getLower(lua_State* L) {
 }
 
 int JointBinding::setLower(lua_State* L) {
-    haylen::physics2d::Joint& joint = check(L);
+    haylen::physics2d::Joint2D& joint = check(L);
     joint.setLimits(lua::Stack::read<float>(L, 3), joint.getUpper());
     return 0;
 }
@@ -182,7 +182,7 @@ int JointBinding::getUpper(lua_State* L) {
 }
 
 int JointBinding::setUpper(lua_State* L) {
-    haylen::physics2d::Joint& joint = check(L);
+    haylen::physics2d::Joint2D& joint = check(L);
     joint.setLimits(joint.getLower(), lua::Stack::read<float>(L, 3));
     return 0;
 }
@@ -318,7 +318,7 @@ int JointBinding::setAngularOffset(lua_State* L) {
 }
 
 void JointBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Joint>>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("bodyA", &lua::Binding::native<&getBodyA>).property("bodyB", &lua::Binding::native<&getBodyB>).property("anchorA", &lua::Binding::native<&getAnchorA>).property("anchorB", &lua::Binding::native<&getAnchorB>).property("type", &lua::Binding::native<&getType>).property("constraintForce", &lua::Binding::native<&getConstraintForce>).property("constraintTorque", &lua::Binding::native<&getConstraintTorque>).property("linearSeparation", &lua::Binding::native<&getLinearSeparation>).property("angularSeparation", &lua::Binding::native<&getAngularSeparation>).property("constraintHertz", &lua::Binding::native<&getConstraintHertz>, &lua::Binding::native<&setConstraintHertz>).property("constraintDampingRatio", &lua::Binding::native<&getConstraintDampingRatio>, &lua::Binding::native<&setConstraintDampingRatio>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("angle", &lua::Binding::native<&getAngle>).property("translation", &lua::Binding::native<&getTranslation>).property("currentLength", &lua::Binding::native<&getCurrentLength>).property("enableLimit", &lua::Binding::native<&isLimitEnabled>, &lua::Binding::native<&setLimitEnabled>).property("lower", &lua::Binding::native<&getLower>, &lua::Binding::native<&setLower>).property("upper", &lua::Binding::native<&getUpper>, &lua::Binding::native<&setUpper>).property("enableMotor", &lua::Binding::native<&isMotorEnabled>, &lua::Binding::native<&setMotorEnabled>).property("motorSpeed", &lua::Binding::native<&getMotorSpeed>, &lua::Binding::native<&setMotorSpeed>).property("maxMotorForce", &lua::Binding::native<&getMaxMotorForce>, &lua::Binding::native<&setMaxMotorForce>).property("maxMotorTorque", &lua::Binding::native<&getMaxMotorTorque>, &lua::Binding::native<&setMaxMotorTorque>).property("motorForce", &lua::Binding::native<&getMotorForce>).property("motorTorque", &lua::Binding::native<&getMotorTorque>).property("enableSpring", &lua::Binding::native<&isSpringEnabled>, &lua::Binding::native<&setSpringEnabled>).property("hertz", &lua::Binding::native<&getHertz>, &lua::Binding::native<&setHertz>).property("dampingRatio", &lua::Binding::native<&getDampingRatio>, &lua::Binding::native<&setDampingRatio>).property("length", &lua::Binding::native<&getLength>, &lua::Binding::native<&setLength>).property("targetAngle", &lua::Binding::native<&getTargetAngle>, &lua::Binding::native<&setTargetAngle>).property("targetTranslation", &lua::Binding::native<&getTargetTranslation>, &lua::Binding::native<&setTargetTranslation>).property("linearOffset", &lua::Binding::native<&getLinearOffset>, &lua::Binding::native<&setLinearOffset>).property("angularOffset", &lua::Binding::native<&getAngularOffset>, &lua::Binding::native<&setAngularOffset>).meta("__eq", &equal).install();
+    lua::ClassBuilder<ScriptedHandle<haylen::physics2d::Joint2D>>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("bodyA", &lua::Binding::native<&getBodyA>).property("bodyB", &lua::Binding::native<&getBodyB>).property("anchorA", &lua::Binding::native<&getAnchorA>).property("anchorB", &lua::Binding::native<&getAnchorB>).property("type", &lua::Binding::native<&getType>).property("constraintForce", &lua::Binding::native<&getConstraintForce>).property("constraintTorque", &lua::Binding::native<&getConstraintTorque>).property("linearSeparation", &lua::Binding::native<&getLinearSeparation>).property("angularSeparation", &lua::Binding::native<&getAngularSeparation>).property("constraintHertz", &lua::Binding::native<&getConstraintHertz>, &lua::Binding::native<&setConstraintHertz>).property("constraintDampingRatio", &lua::Binding::native<&getConstraintDampingRatio>, &lua::Binding::native<&setConstraintDampingRatio>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("angle", &lua::Binding::native<&getAngle>).property("translation", &lua::Binding::native<&getTranslation>).property("currentLength", &lua::Binding::native<&getCurrentLength>).property("enableLimit", &lua::Binding::native<&isLimitEnabled>, &lua::Binding::native<&setLimitEnabled>).property("lower", &lua::Binding::native<&getLower>, &lua::Binding::native<&setLower>).property("upper", &lua::Binding::native<&getUpper>, &lua::Binding::native<&setUpper>).property("enableMotor", &lua::Binding::native<&isMotorEnabled>, &lua::Binding::native<&setMotorEnabled>).property("motorSpeed", &lua::Binding::native<&getMotorSpeed>, &lua::Binding::native<&setMotorSpeed>).property("maxMotorForce", &lua::Binding::native<&getMaxMotorForce>, &lua::Binding::native<&setMaxMotorForce>).property("maxMotorTorque", &lua::Binding::native<&getMaxMotorTorque>, &lua::Binding::native<&setMaxMotorTorque>).property("motorForce", &lua::Binding::native<&getMotorForce>).property("motorTorque", &lua::Binding::native<&getMotorTorque>).property("enableSpring", &lua::Binding::native<&isSpringEnabled>, &lua::Binding::native<&setSpringEnabled>).property("hertz", &lua::Binding::native<&getHertz>, &lua::Binding::native<&setHertz>).property("dampingRatio", &lua::Binding::native<&getDampingRatio>, &lua::Binding::native<&setDampingRatio>).property("length", &lua::Binding::native<&getLength>, &lua::Binding::native<&setLength>).property("targetAngle", &lua::Binding::native<&getTargetAngle>, &lua::Binding::native<&setTargetAngle>).property("targetTranslation", &lua::Binding::native<&getTargetTranslation>, &lua::Binding::native<&setTargetTranslation>).property("linearOffset", &lua::Binding::native<&getLinearOffset>, &lua::Binding::native<&setLinearOffset>).property("angularOffset", &lua::Binding::native<&getAngularOffset>, &lua::Binding::native<&setAngularOffset>).meta("__eq", &equal).install();
 }
 
 } // namespace haylen::lua::physics2d

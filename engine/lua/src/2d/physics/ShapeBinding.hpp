@@ -3,7 +3,7 @@
 #include <array>
 #include <string_view>
 
-#include "haylen/2d/physics/CollisionFilter.hpp"
+#include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Shape.hpp"
 
 struct lua_State;
@@ -16,7 +16,7 @@ class ShapeBinding final {
     static void install(lua_State* L);
 
     // Reads the `category`, `mask` and `group` fields of the table at `index` over the given filter.
-    [[nodiscard]] static haylen::physics2d::CollisionFilter readFilter(lua_State* L, int index, haylen::physics2d::CollisionFilter filter);
+    [[nodiscard]] static haylen::physics2d::CollisionFilter2D readFilter(lua_State* L, int index, haylen::physics2d::CollisionFilter2D filter);
 
     // Reads `{density, friction, restitution, rollingResistance, category, mask, group, sensor, offsetX, offsetY, rotation, tangentSpeed, oneWay, contactEvents, hitEvents, sensorEvents}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Shape::Options readOptions(lua_State* L, int index);

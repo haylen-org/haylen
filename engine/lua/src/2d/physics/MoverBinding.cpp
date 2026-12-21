@@ -37,7 +37,7 @@ haylen::physics2d::Mover& MoverBinding::check(lua_State* L) {
 
 // Creates a mover with `newMover(world, {x, y, radius, height, maxSlope, stepHeight, snapDistance, pushForce, category, mask, group})`. Its user value is the world object.
 int MoverBinding::newMover(lua_State* L) {
-    const std::shared_ptr<haylen::physics2d::World>& world = lua::Userdata::checkShared<haylen::physics2d::World>(L, 1);
+    const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, 1);
     haylen::physics2d::Mover::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -111,7 +111,7 @@ int MoverBinding::getGroundNormal(lua_State* L) {
 }
 
 int MoverBinding::getGroundBody(lua_State* L) {
-    const std::optional<haylen::physics2d::Body> ground = check(L).getGroundBody();
+    const std::optional<haylen::physics2d::Body2D> ground = check(L).getGroundBody();
     if (!ground) {
         lua_pushnil(L);
         return 1;
@@ -138,7 +138,7 @@ int MoverBinding::isOnCeiling(lua_State* L) {
 }
 
 int MoverBinding::getBody(lua_State* L) {
-    const haylen::physics2d::Body body = check(L).getBody();
+    const haylen::physics2d::Body2D body = check(L).getBody();
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::push(L, -1, body);
     return 1;

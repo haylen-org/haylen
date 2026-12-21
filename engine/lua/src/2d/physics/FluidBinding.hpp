@@ -7,7 +7,7 @@ struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `Fluid` class of `haylen.physics2d`, whose particles come out in bulk into float buffers or lists and draw as metaballs without a call per particle.
+// Installs the `Fluid2D` class of `haylen.physics2d`, whose particles come out in bulk into float buffers or lists and draw as metaballs without a call per particle.
 class FluidBinding final {
   public:
     static void install(lua_State* L);

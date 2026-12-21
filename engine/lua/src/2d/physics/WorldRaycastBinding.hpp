@@ -6,7 +6,7 @@
 #include <optional>
 #include <string_view>
 
-#include "haylen/2d/physics/RaycastHit.hpp"
+#include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/Raycaster.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -36,7 +36,7 @@ class WorldRaycastBinding final {
     static int debugDrawRays(lua_State* L);
 
     // Pushes a hit as `{shape, body, x, y, normalX, normalY, fraction, distance}` with the handles of the world at `worldIndex`.
-    static void pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit& hit);
+    static void pushHit(lua_State* L, int worldIndex, const haylen::physics2d::RaycastHit2D& hit);
 
   private:
     static constexpr std::array<std::string_view, 4> kFilterFields{"category", "mask", "group", "accept"};
@@ -46,10 +46,10 @@ class WorldRaycastBinding final {
     // Reads the filter at `index`, whose `accept` function, when given, receives each candidate hit table of the world at index 1.
     [[nodiscard]] static haylen::physics2d::Raycaster::Filter readFilter(lua_State* L, int index, bool withLimit = false);
     [[nodiscard]] static std::size_t readLimit(lua_State* L, int index);
-    static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit>& hit);
+    static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
 
     // Records a cast of the world at index 1 for `debugDrawRays` when `debugRays` is on.
-    static void record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<haylen::physics2d::RaycastHit>& hit);
+    static void record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
 
     static int newRayBatch(lua_State* L);
     static int batchSize(lua_State* L);
