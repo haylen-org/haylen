@@ -3,7 +3,6 @@ import functools
 import json
 import plistlib
 import re
-import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
@@ -16,6 +15,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
 from haylen.model.ui_test_request import UiTestRequest
+from haylen.pipeline.apple_ui_runner import AppleUiRunner
 from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.pipeline.ui_test_folder import UiTestFolder
 from haylen.pipeline.ui_test_run import UiTestRun
@@ -27,19 +27,16 @@ from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_simulators import AppleSimulators
-from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleUiTests:
     """Runs the UI tests of an app on an iOS, tvOS or visionOS simulator or device, or on this Mac as a macOS or a Mac Catalyst app: the app builds for the target through the build that the pipeline hands the backend, and the XCUITest runner of `engine/tests/ui/apple/project.yml` builds with the Swift tests of the folder `ui-tests` of the app and drives the app, taps, clicks, keys, the remote and the system UI included. The runner of the Mac launches the app from the bundle that the run built, since a Mac installs no app for the tests. The run fails on a failed test, and on a simulator also on an error that the engine logged meanwhile, and a run that fails keeps its results through `UiTestResults`, with the diagnostics of a simulator and a sample of the app at each failure there. It uninstalls the app and the runner, and shuts down a simulator that it booted."""
 
-    PROJECT = Repository.ENGINE / "tests" / "ui" / "apple"
     # The folder of the tests of the runner inside the folder of the UI tests of an app, with their language and their files.
     RUNNER = "apple"
     LANGUAGE = "Swift"
     PATTERN = "*.swift"
     # The UI tests of an app take its identifier with ".uitests", as Xcode names the UI tests of an app, and Xcode names their runner after them with ".xctrunner", so the runners of two apps never replace each other on a device.
-    BUNDLE_SUFFIX = ".uitests"
     RUNNER_SUFFIX = ".xctrunner"
     # Each simulator platform of the UI tests with the scheme of the runner and the family of its simulators.
     PLATFORMS: ClassVar[dict[str, tuple[str, ...]]] = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
@@ -85,19 +82,9 @@ class AppleUiTests:
         return command
 
     @staticmethod
-    def bundle(identifier: str) -> str:
-        """The bundle identifier of the UI tests of the app of the identifier."""
-        return f"{identifier}{AppleUiTests.BUNDLE_SUFFIX}"
-
-    @staticmethod
     def runner(identifier: str) -> str:
         """The bundle identifier of the runner that Xcode makes from the UI tests of the app of the identifier, which a device installs next to the app."""
-        return f"{AppleUiTests.bundle(identifier)}{AppleUiTests.RUNNER_SUFFIX}"
-
-    @staticmethod
-    def signing(team: str) -> list[str]:
-        """The settings that sign the runner of a device for the development team of the app, whose profiles Xcode makes as it builds."""
-        return ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
+        return f"{AppleUiRunner.bundle(identifier)}{AppleUiTests.RUNNER_SUFFIX}"
 
     @staticmethod
     def generation(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, bundle: Path | None = None, simulator: bool = False) -> dict[str, str]:
@@ -105,17 +92,7 @@ class AppleUiTests:
         app = "" if bundle is None else str(bundle)
         input_source = "" if bundle is None else str(AppleUiTests.input_source_file(runner))
         content_size = str(AppleUiTests.content_size_file(runner)) if simulator else ""
-        return {
-            **environment,
-            "HAYLEN_UI_TESTS": str(tests),
-            "HAYLEN_UI_RUNNER": str(runner),
-            "HAYLEN_UI_BUNDLE": AppleUiTests.bundle(identifier),
-            "HAYLEN_UI_APP": identifier,
-            "HAYLEN_UI_APP_PATH": app,
-            "HAYLEN_UI_OUTPUT": output,
-            "HAYLEN_UI_INPUT_SOURCE": input_source,
-            "HAYLEN_UI_CONTENT_SIZE": content_size,
-        }
+        return AppleUiRunner.environment(environment, tests, runner, identifier, output, app, input_source, content_size)
 
     @staticmethod
     def input_source_file(runner: Path) -> Path:
@@ -171,8 +148,7 @@ class AppleUiTests:
         # A runner on a simulator writes its screenshots into the folder of the app on this Mac, a runner on a device into its own container, and the runner of the Mac into its result bundle.
         screenshots = AppleUiTests.DEVICE_OUTPUT if platform in AppleUiTests.DEVICES else str(output)
         bundle = product.path if platform in AppleUiTests.MACS else None
-        generate = [XcodeGen.path(self.context), "generate", "--quiet", "--spec", AppleUiTests.PROJECT / "project.yml", "--project", runner]
-        self.context.process.run(generate, env=AppleUiTests.generation(self.context.environment, tests, runner, identifier, screenshots, bundle, platform in AppleUiTests.PLATFORMS))
+        AppleUiRunner.generate(self.context, runner, AppleUiTests.generation(self.context.environment, tests, runner, identifier, screenshots, bundle, platform in AppleUiTests.PLATFORMS))
 
         if request.device_farm:
             return self.run_on_farm(product, runner, request.device_farm, UiTestFolder.farm_output(folder, "device-farm-ios"))
@@ -349,7 +325,7 @@ class AppleUiTests:
         signature = self.signature(product.path)
         project = (runner / "HaylenUITests.xcodeproj", AppleUiTests.DEVICES[platform], f"id={target.identifier}", runner / "derived")
         self.context.terminal.step(f'Building the UI test runner for "{target.name}"')
-        self.context.process.run([*AppleUiTests.command("build-for-testing", *project), *AppleUiTests.signing(AppleUiTests.team(signature))])
+        self.context.process.run([*AppleUiTests.command("build-for-testing", *project), *AppleUiRunner.signing(AppleUiTests.team(signature))])
         devicectl = ["xcrun", "devicectl", "device"]
         self.context.terminal.step(f'Installing the app on "{target.name}"')
         self.context.process.run([*devicectl, "install", "app", "--device", target.identifier, product.path])
@@ -370,22 +346,8 @@ class AppleUiTests:
 
     def run_on_farm(self, product: BuildProduct, runner: Path, devices: Sequence[str], output: Path) -> dict[str, object]:
         """Runs the tests on the iPhones and iPads of Device Farm: the runner builds for any iOS device with the team of the app, and the app and the runner go to Device Farm as IPA files."""
-        signature = self.signature(product.path)
-        derived = runner / "derived"
-        build = ["xcodebuild", "build-for-testing", "-project", runner / "HaylenUITests.xcodeproj", "-scheme", "iOS", "-destination", "generic/platform=iOS", "-derivedDataPath", derived]
-        self.context.terminal.step("Building the UI test runner for any iOS device")
-        self.context.process.run([*build, *AppleUiTests.signing(AppleUiTests.team(signature))])
-        packages = runner / "device-farm"
-        Folders.remove(packages)
-        packages.mkdir(parents=True)
-        app = AppleUiTests.package(product.path, packages / "app.ipa")
-        tests = AppleUiTests.package(next((derived / "Build" / "Products").glob("*-iphoneos/*-Runner.app")), packages / "runner.ipa")
+        built = AppleUiRunner.build_for_any_device(self.context, runner, AppleUiTests.team(self.signature(product.path)))
+        packages = AppleUiRunner.packages(runner)
+        app = AppleUiRunner.package(product.path, packages / "app.ipa")
+        tests = AppleUiRunner.package(built, packages / "runner.ipa")
         return DeviceFarmUiTests(self.context).run("ios", app, tests, devices, output)
-
-    @staticmethod
-    def package(bundle: Path, ipa: Path) -> Path:
-        """Packs an app into an IPA file, the app under the folder `Payload` of a zip file, as Device Farm takes it."""
-        with zipfile.ZipFile(ipa, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-            for path in sorted(bundle.rglob("*")):
-                archive.write(path, Path("Payload") / bundle.name / path.relative_to(bundle))
-        return ipa

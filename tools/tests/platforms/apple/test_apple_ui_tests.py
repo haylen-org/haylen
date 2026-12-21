@@ -19,6 +19,7 @@ from haylen.core.terminal import Terminal
 from haylen.model.configuration import Configuration
 from haylen.model.product_request import ProductRequest
 from haylen.model.ui_test_request import UiTestRequest
+from haylen.pipeline.apple_ui_runner import AppleUiRunner
 from haylen.pipeline.ui_test_run import UiTestRun
 from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
@@ -137,7 +138,7 @@ class AppleUiTestsTest:
         assert AppleUiTests.attachment_name("Screenshot at failure.png") is None
         assert AppleUiTests.attachment_name("Debug description for `Any (First Match)`_0_673AA5DB-655A-4A79-AA1E-C275192DDF41.txt") is None
         assert AppleUiTests.attachment_name("App UI hierarchy for com.haylen_0_7E4CC8AB-4832-4597-9ADE-9504291B7D70.tests") is None
-        spec = (AppleUiTests.PROJECT / "project.yml").read_text(encoding="utf-8")
+        spec = (AppleUiRunner.PROJECT / "project.yml").read_text(encoding="utf-8")
         mac = spec[spec.index("  macOS:\n    type: bundle.ui-testing") : spec.index("schemes:")]
         assert "HaylenUIOutput" not in mac
 
@@ -204,12 +205,12 @@ class AppleUiTestsTest:
     def test_the_runner_of_a_device_is_signed_for_the_team_that_signed_the_app(self):
         description = "Executable=/build/App.app/App\nAuthority=Apple Development: Someone (ABCDE12345)\nTeamIdentifier=FGHIJ67890\n"
         assert AppleUiTests.team(description) == "FGHIJ67890"
-        assert AppleUiTests.signing("FGHIJ67890") == ["-allowProvisioningUpdates", "DEVELOPMENT_TEAM=FGHIJ67890", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
+        assert AppleUiRunner.signing("FGHIJ67890") == ["-allowProvisioningUpdates", "DEVELOPMENT_TEAM=FGHIJ67890", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
         with pytest.raises(BuildError, match="carries no signature of a development team"):
             AppleUiTests.team("Executable=/build/App.app/App\nSignature=adhoc\nTeamIdentifier=not set\n")
 
     def test_the_runner_builds_for_ios_tvos_visionos_and_the_mac_with_the_tests_of_the_app(self):
-        spec = (AppleUiTests.PROJECT / "project.yml").read_text(encoding="utf-8")
+        spec = (AppleUiRunner.PROJECT / "project.yml").read_text(encoding="utf-8")
         for scheme in (*(scheme for scheme, _ in AppleUiTests.PLATFORMS.values()), AppleUiTests.MAC_SCHEME):
             assert f"  {scheme}:\n    type: bundle.ui-testing" in spec
         assert "HaylenUIAppPath: ${HAYLEN_UI_APP_PATH}" in spec
