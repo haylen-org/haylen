@@ -126,7 +126,7 @@ void AccessibilityElements::check(const AccessibilityClient::Element& element) {
 }
 
 AccessibilityElement::Role AccessibilityElements::fromContract(AccessibilityClient::Role role) {
-    if (static_cast<std::size_t>(role) >= AccessibilityElement::kRoleNames.size()) {
+    if (static_cast<std::size_t>(role) >= core::EnumNames<AccessibilityElement::Role>::kNames.size()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The role of an element of the tree of accessibility is none of the roles of the contract.");
     }
 

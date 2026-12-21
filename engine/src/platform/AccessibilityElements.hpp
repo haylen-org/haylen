@@ -85,12 +85,12 @@ class AccessibilityElements final {
     // The roles of the engine and of the contract share their names and their values, so a role crosses the contract as it is.
     [[nodiscard]] static consteval bool listsTheRolesOfTheContract() {
         const auto& contract = core::EnumNames<AccessibilityClient::Role>::kNames;
-        if (contract.size() != AccessibilityElement::kRoleNames.size()) {
+        if (contract.size() != core::EnumNames<AccessibilityElement::Role>::kNames.size()) {
             return false;
         }
 
         for (std::size_t index = 0; index < contract.size(); ++index) {
-            const auto& [name, role] = AccessibilityElement::kRoleNames[index];
+            const auto& [name, role] = core::EnumNames<AccessibilityElement::Role>::kNames[index];
             if (name != contract[index].first || static_cast<std::size_t>(role) != index || static_cast<std::size_t>(contract[index].second) != index) {
                 return false;
             }
