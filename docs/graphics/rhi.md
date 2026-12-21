@@ -27,7 +27,7 @@ platform layer                    the window, the frames, the input and gpu::Sur
 | `gpu::Device` | `engine/include/haylen/gpu/Device.hpp` | The RHI. Each graphics API has a device in `engine/src/gpu/<api>/` that implements it with the native API alone. |
 | Platform layer | `engine/src/platform/sdl/`, `engine/src/platform/worker/`, `engine/src/platform/android/` | Opens the window, hands the device a `gpu::Surface` with the native handles of the window, runs the frames and tells the device when the window changes size, goes away or comes back. |
 
-The [architecture guide](../core/architecture.md#layers) describes the platform layers, the player and the host around them.
+The [architecture guide](../core/architecture.md#layers) describes the platform layers, the player and the service window around them.
 
 ### How a frame flows
 

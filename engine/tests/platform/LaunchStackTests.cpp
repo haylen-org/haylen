@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -12,7 +11,7 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/ServiceWindow.hpp"
+#include "platform/Player.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
@@ -20,7 +19,7 @@ namespace haylen::platform {
 class LaunchStackTest : public ::testing::Test {
   protected:
     [[nodiscard]] std::unique_ptr<DevelopmentSession> makeSession() {
-        return std::make_unique<DevelopmentSession>(host, std::nullopt, std::string());
+        return std::make_unique<DevelopmentSession>(Player::getKernel(), false);
     }
 
     [[nodiscard]] static core::Engine::Launch makeLaunch(bool nativeAccess, math::Color panel) {
@@ -31,7 +30,6 @@ class LaunchStackTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
-    ServiceWindow host;
     LaunchStack stack;
 };
 

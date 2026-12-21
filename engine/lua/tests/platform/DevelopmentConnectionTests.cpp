@@ -14,7 +14,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "platform/ConsoleRelay.hpp"
-#include "platform/ServiceWindow.hpp"
+#include "platform/Player.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLoop.hpp"
@@ -189,12 +189,11 @@ TEST(DevelopmentConnectionTest, PlaysALaunchedAppInDevelopmentWithTheServerItNam
 TEST(DevelopmentConnectionTest, WithdrawsTheConsoleLinesOfASessionThatEnds) {
     PushingServer server;
     test::EngineFixture fixture;
-    haylen::platform::ServiceWindow host;
     (void)haylen::platform::ConsoleRelay::take();
     (void)haylen::platform::ConsoleRelay::takeCommandRequests();
 
     // The batch of files follows the messages of the console, so its changes tell that they arrived.
-    auto session = std::make_unique<haylen::platform::DevelopmentSession>(host, std::nullopt, server.getUrl());
+    auto session = std::make_unique<haylen::platform::DevelopmentSession>(haylen::platform::Player::getKernel(), false, std::nullopt, server.getUrl());
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     bool arrived = false;
     while (!arrived && std::chrono::steady_clock::now() < deadline) {

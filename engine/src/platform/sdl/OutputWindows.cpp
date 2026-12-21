@@ -12,7 +12,6 @@
 
 #include "platform/Player.hpp"
 #include "platform/sdl/Events.hpp"
-#include "platform/sdl/Host.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/Window.hpp"
 

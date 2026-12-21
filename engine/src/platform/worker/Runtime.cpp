@@ -19,7 +19,6 @@
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "platform/web/WebPage.hpp"
-#include "platform/worker/Host.hpp"
 
 // clang-format off
 EM_JS(int, haylen_js_has_animation_frames, (), {
@@ -172,16 +171,16 @@ bool Runtime::hasAnimationFrames() noexcept {
     return haylen_js_has_animation_frames() != 0;
 }
 
-// The page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and the worker delivers every message of the page only once the frame returns, so the debugger never halts inside a frame.
-Player::Options Runtime::getPlayerOptions() noexcept {
-    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false};
+// The page plays the mix through its own output, shows an app that cannot go on on its error screen, edits every package that it plays file by file and hears what every batch of changes of a development server did, and the worker delivers every message of the page only once the frame returns, so the debugger never halts inside a frame.
+Player::Options Runtime::getPlayerOptions() {
+    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false, .reportReloaded = &WebPage::reportReloaded};
 }
 
 // Without a player there is no window and no error screen, so a failure to create one goes to the log and the page, which would otherwise wait for an app that never starts.
 int Runtime::initialize(int argc, char* argv[]) {
     running = this;
     try {
-        Player::create(argc, argv, std::make_unique<Host>(), getPlayerOptions());
+        Player::create(argc, argv, getPlayerOptions());
     } catch (const std::exception& error) {
         core::Log::error("The player could not start: {}", error.what());
         Player::reportFailure(core::AppError(error.what()).toJson());

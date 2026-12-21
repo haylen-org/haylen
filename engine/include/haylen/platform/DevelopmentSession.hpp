@@ -14,14 +14,17 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/io/PackageWatcher.hpp"
+#include "haylen/platform/WindowClient.hpp"
+
+namespace haylen::core {
+class Kernel;
+}
 
 namespace haylen::io {
 class OverlayPackage;
 }
 
 namespace haylen::platform {
-
-class Host;
 
 class DevelopmentConnection;
 
@@ -36,7 +39,7 @@ class DevelopmentSession final {
       public:
         virtual ~Extension() = default;
 
-        // Whether the code of the app is held halted, such as at a breakpoint, while the host keeps the platform responsive.
+        // Whether the code of the app is held halted, such as at a breakpoint, while the window of the platform keeps the platform responsive.
         [[nodiscard]] virtual bool isHalted() const noexcept = 0;
 
         // Takes a message of the debugger client that the development server carried, on the frame thread.
@@ -62,8 +65,8 @@ class DevelopmentSession final {
         DevelopmentSession& session;
     };
 
-    // A session for a package folder takes the snapshot that changes count from at once, so nothing saved while the app starts is lost, and a session with the address of a development server connects to it. A server outside the device waits for the person to grant the local network where the host asks for it, and a refusal says why the app never connects.
-    explicit DevelopmentSession(Host& owner, std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {});
+    // A session reaches the window and the network through the services of the platform in the kernel, and halts the frames of the app only where the player lets the frame thread halt. A session for a package folder takes the snapshot that changes count from at once, so nothing saved while the app starts is lost, and a session with the address of a development server connects to it. A server outside the device waits for the person to grant the local network where the platform asks for it, and a refusal says why the app never connects.
+    DevelopmentSession(core::Kernel& kernel, bool framesHalt, std::optional<std::filesystem::path> folder = std::nullopt, std::string server = {});
     ~DevelopmentSession();
 
     DevelopmentSession(const DevelopmentSession&) = delete;
@@ -117,8 +120,10 @@ class DevelopmentSession final {
     // Hands a message of the debugger to its client through the development server, while one is connected.
     void sendDebug(const core::Json& message) const;
 
-    // Whether the frames of the host may halt, which a page, whose one thread delivers every message, never does.
-    [[nodiscard]] bool canHaltFrames() const;
+    // Whether the frames of the app may halt, which a page, whose one thread delivers every message, never does.
+    [[nodiscard]] bool canHaltFrames() const noexcept {
+        return haltable;
+    }
 
     // Keeps the platform responsive while the code of the app halts, and returns whether the app must let the halt go, such as when the window closes.
     [[nodiscard]] bool pumpHaltedEvents();
@@ -132,7 +137,8 @@ class DevelopmentSession final {
     }
 
   private:
-    Host& host;
+    WindowClient window;
+    bool haltable;
     std::unique_ptr<io::PackageWatcher> watcher;
     std::unique_ptr<DevelopmentConnection> connection;
     std::shared_ptr<io::OverlayPackage> overlay;

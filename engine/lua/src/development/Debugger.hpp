@@ -35,7 +35,7 @@ class Debugger final {
     // The one thread that the client sees, since the coroutines of Lua take turns on the frame thread.
     static constexpr int kThreadId = 1;
 
-    // The session tells whether the frames of the host may halt and keeps the platform responsive during a halt.
+    // The session tells whether the frames of the platform may halt and keeps the platform responsive during a halt.
     Debugger(haylen::platform::DevelopmentSession& developmentSession, Send send, Pump pump);
     ~Debugger();
 

@@ -6,7 +6,7 @@
 #include "platform/ReturnHold.hpp"
 
 namespace haylen::platform {
-class Host;
+class LaunchStack;
 }
 
 namespace haylen::plugins {
@@ -14,7 +14,8 @@ namespace haylen::plugins {
 // Leaves an app that another app launched once the person holds the way back of the device, as `platform::ReturnHold` describes, and shows the progress of the hold over the app. An app that nothing launched has no way back to take, so the plugin follows nothing there.
 class ReturnHoldPlugin final : public core::Plugin {
   public:
-    explicit ReturnHoldPlugin(platform::Host& platformHost) noexcept : host(platformHost) {}
+    // The launches tell the colors of the panel that the app that launched the one that plays named.
+    explicit ReturnHoldPlugin(const platform::LaunchStack& launchStack) noexcept : launches(launchStack) {}
 
     static constexpr std::string_view kService = "haylen.platform.ReturnHold";
 
@@ -36,7 +37,7 @@ class ReturnHoldPlugin final : public core::Plugin {
     static constexpr float kMargin = 16.0F;
     static constexpr float kTextSize = 18.0F;
 
-    platform::Host& host;
+    const platform::LaunchStack& launches;
     platform::ReturnHold hold;
     core::ConnectionScope listeners;
 };

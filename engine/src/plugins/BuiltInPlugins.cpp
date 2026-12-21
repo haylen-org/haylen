@@ -10,6 +10,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
+#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
@@ -27,7 +28,8 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
-#include "platform/Host.hpp"
+#include "platform/LaunchStack.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "plugins/GraphicsPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
@@ -39,10 +41,10 @@
 
 namespace haylen::plugins {
 
-void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
+void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& setup) {
     set.addBuiltIn(std::make_unique<viewport::ViewportPlugin>());
     set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
-    set.addBuiltIn(std::make_unique<InputPlugin>(host.getTextInput()));
+    set.addBuiltIn(std::make_unique<InputPlugin>(setup.window.getTextInput()));
     set.addBuiltIn(std::make_unique<timers::TimersPlugin>());
     set.addBuiltIn(std::make_unique<tweens::TweensPlugin>());
     set.addBuiltIn(std::make_unique<GraphicsPlugin>());
@@ -53,7 +55,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<TextPlugin>());
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<Particles2DPlugin>());
-    set.addBuiltIn(std::make_unique<audio::AudioPlugin>(host.getAudioSetup()));
+    set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<VideoPlugin>());
     set.addBuiltIn(std::make_unique<TiledPlugin>());
     set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
@@ -63,15 +65,22 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
-    set.addBuiltIn(std::make_unique<debug::DebugPlugin>(host.getDevelopmentSession()));
-    set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(host.getDevelopmentSession()));
+    set.addBuiltIn(std::make_unique<debug::DebugPlugin>(setup.launches.getDevelopmentSession()));
+    set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<UiPlugin>());
-    set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
+    set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(setup.launches));
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
     set.addBuiltIn(std::make_unique<PlatformPlugin>());
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
+}
+
+// The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.
+audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::Engine::Setup& setup) {
+    const platform::AudioOutputClient output = platform::RuntimeServices::find<platform::AudioOutputClient>(setup.kernel);
+    const bool device = output.isPresent() || setup.audioDevice;
+    return {.device = device, .keepsTime = !device, .output = output};
 }
 
 } // namespace haylen::plugins

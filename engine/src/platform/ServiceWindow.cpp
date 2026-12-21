@@ -4,16 +4,13 @@
 #include <string>
 #include <utility>
 
-#include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/FullscreenTarget.hpp"
-#include "haylen/platform/WindowSizeClient.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/ContractScreen.hpp"
 #include "platform/ContractWindow.hpp"
-#include "platform/NativeWindow.hpp"
+#include "platform/LaunchStack.hpp"
 #include "platform/Player.hpp"
-#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 
 namespace haylen::platform {
@@ -75,14 +72,6 @@ bool ServiceWindow::canBeTransparent() const noexcept {
     return window.canBeTransparent();
 }
 
-bool ServiceWindow::isTakingFrames() const noexcept {
-    return window.isTakingFrames();
-}
-
-bool ServiceWindow::pumpHaltedEvents() {
-    return window.pumpHaltedEvents();
-}
-
 void ServiceWindow::closeWindow() {
     window.close();
 }
@@ -93,14 +82,14 @@ void ServiceWindow::endSplashScreen(float fadeOutSeconds) {
 
 // A launched app quits back to the app that launched it, which takes over the same window.
 void ServiceWindow::requestQuit() {
-    if (!isLaunched()) {
+    if (!launchStack.isLaunched()) {
         window.requestClose();
     }
 }
 
 // An app that another app launched quits back to that app on every platform.
 bool ServiceWindow::canQuit() const noexcept {
-    return isLaunched() || window.canQuit();
+    return launchStack.isLaunched() || window.canQuit();
 }
 
 Orientation ServiceWindow::getOrientation() const {
@@ -143,8 +132,7 @@ void ServiceWindow::setSystemGestures(SystemGestures value) {
     deviceScreen.setSystemGestures(ContractScreen::write(value));
 }
 
-// The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-ServiceWindow::ServiceWindow() : system(RuntimeServices::require<SystemClient>(Player::getKernel())), window(RuntimeServices::require<WindowClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), desktop(RuntimeServices::find<DesktopClient>(Player::getKernel())), platformText(RuntimeServices::find<TextInputClient>(Player::getKernel())) {}
+ServiceWindow::ServiceWindow(core::Kernel& kernel, const LaunchStack& launches) : launchStack(launches), system(RuntimeServices::require<SystemClient>(kernel)), window(RuntimeServices::require<WindowClient>(kernel)), windowSize(RuntimeServices::find<WindowSizeClient>(kernel)), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(kernel)), desktop(RuntimeServices::find<DesktopClient>(kernel)), platformText(RuntimeServices::find<TextInputClient>(kernel)) {}
 
 bool ServiceWindow::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();
@@ -254,7 +242,7 @@ void ServiceWindow::setFrame(const math::Rect& value) {
         return;
     }
 
-    RuntimeServices::find<WindowSizeClient>(getKernel()).requestSize(value.getSize());
+    windowSize.requestSize(value.getSize());
 }
 
 Window::Passthrough ServiceWindow::getMousePassthrough() const noexcept {
@@ -275,61 +263,11 @@ void ServiceWindow::startDrag() {
     }
 }
 
-DesktopClient::Limits ServiceWindow::getWindowLimits() const noexcept {
-    return desktop.getWindowLimits();
-}
-
 // A window without a desktop fills its screen or the place that the system gives it, so it takes no style of its own.
 void ServiceWindow::applyStyle() {
     if (desktop.isPresent()) {
         desktop.setWindowStyle(ContractDesktop::write(style));
     }
-}
-
-bool ServiceWindow::isFrameTransparent() const noexcept {
-    return style.transparent;
-}
-
-math::Insets ServiceWindow::getSafeAreaInsets() const {
-    return ContractScreen::read(deviceScreen.getSafeAreaInsets());
-}
-
-float ServiceWindow::getStatusBarHeight() const {
-    return deviceScreen.getStatusBarHeight();
-}
-
-// Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale the window has in this frame.
-math::Insets ServiceWindow::getReservedInsets() const {
-    const math::Insets reserved = Process::getCurrent().getNativeViews().getReservedInsets();
-    if (reserved == math::Insets{}) {
-        return reserved;
-    }
-
-    const float scale = NativeWindow::getScale();
-    return {.left = reserved.left * scale, .top = reserved.top * scale, .right = reserved.right * scale, .bottom = reserved.bottom * scale};
-}
-
-// The mix plays through the audio output of the runtime, or else through the device of the system where the audio library of the engine knows it, and the mixer of a runtime with neither keeps time without sound.
-std::unique_ptr<gpu::Device> ServiceWindow::createGpuDevice() {
-    return Player::takeGpuDevice();
-}
-
-audio::Mixer::Setup ServiceWindow::getAudioSetup() const {
-    const AudioOutputClient output = RuntimeServices::find<AudioOutputClient>(Player::getKernel());
-    const bool device = output.isPresent() || Player::getOptions().audioDevice;
-    return {.device = device, .keepsTime = !device, .output = output};
-}
-
-bool ServiceWindow::canHaltFrames() const noexcept {
-    return Player::getOptions().canHaltFrames;
-}
-
-bool ServiceWindow::isAppCovered() const {
-    return Process::getCurrent().getNativeViews().isAppCovered();
-}
-
-core::Kernel& ServiceWindow::getKernel() noexcept {
-    return Player::getKernel();
 }
 
 } // namespace haylen::platform

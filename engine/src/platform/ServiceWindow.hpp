@@ -1,41 +1,38 @@
 #pragma once
 
-#include <cstdint>
-#include <filesystem>
-#include <memory>
+#include <functional>
 #include <optional>
-#include <string>
+#include <span>
 #include <string_view>
-#include <utility>
 #include <vector>
 
-#include "haylen/gpu/Device.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/platform/DesktopClient.hpp"
-#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowClient.hpp"
+#include "haylen/platform/WindowSizeClient.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "platform/ContractDesktop.hpp"
 #include "platform/ContractTextInput.hpp"
-#include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
-#include "platform/LaunchStack.hpp"
 #include "platform/SharedTextInput.hpp"
 
 namespace haylen::core {
-class Engine;
+class Kernel;
 }
 
 namespace haylen::platform {
 
-// The host of every platform layer on a real device, which reaches the system and the window through the services of the platform that the runtime provides and hands the engine the GPU device that the player started. A platform layer that does something as the player starts, plays and stops its apps derives its host from it.
-class ServiceWindow : public Host {
+class LaunchStack;
+
+// The window of the app on every platform, which reaches the window and the system through the services of the platform that the runtime of the process provides. The player owns it and hands it to every engine that it makes, so what it keeps, such as the style of a desktop window and the plain keyboard, outlives the apps that restart in it.
+class ServiceWindow final : public Window {
   public:
-    ServiceWindow();
+    // The services of the runtime exist once the plugins of the process started, before the player makes its window. An app that the launches tell was launched quits back to the app that launched it.
+    ServiceWindow(core::Kernel& kernel, const LaunchStack& launches);
 
     [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept override;
     [[nodiscard]] float getDpiScale() const noexcept override;
@@ -43,12 +40,11 @@ class ServiceWindow : public Host {
     void setTitle(std::string_view value) override;
     void setCursor(Cursor value) override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
-    [[nodiscard]] bool pumpHaltedEvents() override;
 
     [[nodiscard]] bool isResizable() const noexcept override;
     void setResizable(bool value) override;
     void setKeyboardVisible(bool value) override;
-    [[nodiscard]] TextInput& getTextInput() noexcept final {
+    [[nodiscard]] TextInput& getTextInput() noexcept override {
         return textInput;
     }
     void requestQuit() override;
@@ -83,50 +79,6 @@ class ServiceWindow : public Host {
     void setMousePassthrough(Passthrough mode, std::span<const math::Polygon::Outline> regions) override;
     void startDrag() override;
 
-    [[nodiscard]] bool isFrameTransparent() const noexcept override;
-    [[nodiscard]] DesktopClient::Limits getWindowLimits() const noexcept override;
-
-    [[nodiscard]] bool isTakingFrames() const noexcept override;
-    [[nodiscard]] math::Insets getSafeAreaInsets() const override;
-    [[nodiscard]] float getStatusBarHeight() const override;
-    [[nodiscard]] math::Insets getReservedInsets() const override;
-    [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override;
-    [[nodiscard]] audio::Mixer::Setup getAudioSetup() const override;
-    [[nodiscard]] bool isAppCovered() const override;
-    [[nodiscard]] core::Kernel& getKernel() noexcept override;
-    [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
-        return launches.getDevelopmentSession();
-    }
-    [[nodiscard]] bool canHaltFrames() const noexcept override;
-    [[nodiscard]] bool isLaunched() const noexcept override {
-        return launches.isLaunched();
-    }
-    [[nodiscard]] const ReturnOverlayStyle& getReturnOverlayStyle() const noexcept override {
-        return launches.getReturnOverlay();
-    }
-    [[nodiscard]] std::span<const std::string> getLaunchArguments() const noexcept override {
-        return launches.getArguments();
-    }
-    [[nodiscard]] std::string_view getLaunchReason() const noexcept override {
-        return launchReason;
-    }
-    void setLaunchReason(std::string value) noexcept {
-        launchReason = std::move(value);
-    }
-    [[nodiscard]] bool hasNativeAccess() const noexcept override {
-        return launches.hasNativeAccess();
-    }
-
-    // The apps that launched the one that plays, with what the app that plays started with.
-    [[nodiscard]] LaunchStack& getLaunches() noexcept {
-        return launches;
-    }
-
-    // Plays the app that plays in development, with a session that scans the package folder it is given or connects to the development server whose address the launch gave.
-    void enableDevelopment(std::optional<std::filesystem::path> folder, std::string server) {
-        launches.setDevelopmentSession(std::make_unique<DevelopmentSession>(*this, std::move(folder), std::move(server)));
-    }
-
     // Records the options the window opens with, before it exists, so the options the engine applies when the app starts find the window as it already is.
     void prepare(const WindowStyle& openingStyle, bool openingFocusable) noexcept {
         style = openingStyle;
@@ -137,9 +89,6 @@ class ServiceWindow : public Host {
     [[nodiscard]] std::vector<Event> translateKeyboard(const Event& event) {
         return keyboard.translate(event);
     }
-
-    // What the platform layer does when development starts, where its platform needs it, and nothing elsewhere. The platform layer hears the apps start and stop through the reports of `haylen.core.Embedding`.
-    virtual void developmentEnabled(DevelopmentSession&) {}
 
     // Closes the window at once, without asking the app, which ends the process of desktop apps.
     void closeWindow();
@@ -158,8 +107,10 @@ class ServiceWindow : public Host {
     // The desktop keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
     void applyStyle();
 
+    const LaunchStack& launchStack;
     SystemClient system;
     WindowClient window;
+    WindowSizeClient windowSize;
     SystemDisplaysClient systemDisplays;
     DeviceScreenClient deviceScreen;
     DesktopClient desktop;
@@ -167,8 +118,6 @@ class ServiceWindow : public Host {
     ContractTextInput platformText;
     SharedTextInput textInput{platformText};
     KeyboardTranslator keyboard;
-    LaunchStack launches;
-    std::string launchReason = std::string(kWindowLaunchReason);
     WindowStyle style;
     Passthrough passthrough = Passthrough::Off;
     StatusBar statusBar = StatusBar::Hidden;

@@ -19,8 +19,6 @@
 
 namespace haylen::platform::worker {
 
-class Host;
-
 // Plays apps in a dedicated worker of the browser, the Worker mode of the web, which a page starts with `haylen-worker.js` so it can end the worker when the app stops answering. The runtime draws into the `OffscreenCanvas` that the page handed the worker, runs its frames on the animation frames of the worker and takes the input, the size of the canvas and the controllers that the page reads and posts. It calls the player as the window opens, draws its frames, receives its events and closes, as the platform layer of SDL does on the page.
 class Runtime final {
   public:
@@ -79,7 +77,7 @@ class Runtime final {
 
     static void onFrame(void* state);
     [[nodiscard]] static bool hasAnimationFrames() noexcept;
-    [[nodiscard]] static Player::Options getPlayerOptions() noexcept;
+    [[nodiscard]] static Player::Options getPlayerOptions();
 
     [[nodiscard]] int initialize(int argc, char* argv[]);
     void frame();

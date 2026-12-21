@@ -27,7 +27,6 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
-#include "platform/ServiceWindow.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidGamepads.hpp"
@@ -303,7 +302,7 @@ void AndroidRuntime::run() {
     AndroidInputEvents::enableAxes();
 
     // The audio library of the engine plays through the audio device of Android, the activity closes after a failure that no app recovers from, and the debugger may halt the frame thread, which runs apart from the UI thread of the activity.
-    Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<ServiceWindow>(), {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
+    Player::create(static_cast<int>(argv.size()), argv.data(), {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});
     const core::AppConfig::Window& config = Player::getOpeningConfig().window;
     window.setMaxPixelDensity(config.maxPixelDensity);
     graphics.configure({.sampleCount = config.sampleCount, .vsync = config.vsync});

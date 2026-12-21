@@ -16,7 +16,6 @@
 #include "localization/LocalTime.hpp"
 #include "platform/ContractAnswers.hpp"
 #include "platform/ContractClipboard.hpp"
-#include "platform/Host.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
@@ -24,7 +23,7 @@
 namespace haylen::platform {
 
 // The app starts with what the platform reported last, so only what changes while it runs reaches it as an event.
-System::System(Host& owner, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(owner.getKernel())), clipboard(RuntimeServices::find<ClipboardClient>(owner.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(owner.getKernel())), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
+System::System(core::Kernel& kernel, core::EventBus& bus, std::string gpuName) : events(bus), reports(RuntimeServices::require<SystemStateClient>(kernel)), clipboard(RuntimeServices::find<ClipboardClient>(kernel)), gamepads(RuntimeServices::find<GamepadsClient>(kernel)), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(kernel).getInfo())), revision(reports.getRevision()), theme(SystemStateService::fromContract(reports.getTheme())), battery(SystemStateService::fromContract(reports.getBattery())), powerSaving(SystemStateService::fromContract(reports.getPowerSaving())), thermalState(SystemStateService::fromContract(reports.getThermalState())), timeZone(reports.getTimeZone()), languages(readLanguages(reports)) {
     info.gpuName = std::move(gpuName);
 }
 

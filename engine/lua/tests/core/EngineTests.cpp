@@ -43,6 +43,7 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/EmbeddingService.hpp"
+#include "platform/LaunchStack.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/Process.hpp"
@@ -644,7 +645,7 @@ TEST_F(EngineTest, HandsTheErrorThatStoppedTheAppToTheHost) {
     EXPECT_EQ(report.at("phase"), "startup");
     EXPECT_EQ(report, fixture.engine().getErrorRecord());
 
-    // Only the error that the error screen shows reaches the host.
+    // Only the error that the error screen shows reaches the platform.
     fixture.engine().reportError("a later failure");
     EXPECT_EQ(fixture.device().getErrorReports().size(), 1U);
 }
@@ -871,10 +872,12 @@ TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     haylen::platform::EmbeddingService& embedding = process.getEmbedding();
     ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Early));
     ASSERT_TRUE(embedding.launch(haylen::core::EmbeddingClient::Phase::Platform));
-    haylen::platform::ServiceWindow host;
     haylen::core::Kernel& kernel = process.getKernel();
-    EXPECT_THROW(haylen::core::Engine(host, nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
-    EXPECT_THROW(haylen::core::Engine(host, std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
+    const haylen::platform::LaunchStack launches;
+    haylen::platform::ServiceWindow window(kernel, launches);
+    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeViews = process.getNativeViews()};
+    EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
+    EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
 }
 
 } // namespace haylen::lua::core

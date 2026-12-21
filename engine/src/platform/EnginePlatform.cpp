@@ -28,16 +28,18 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ContractBuffers.hpp"
-#include "platform/Host.hpp"
+#include "platform/ContractScreen.hpp"
 #include "platform/LinkRelay.hpp"
+#include "platform/NativeViews.hpp"
+#include "platform/NativeWindow.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
 #include "viewport/ViewportPlugin.hpp"
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
-    Host& host = state.host;
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.kernel)), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.kernel)), platformWindow(RuntimeServices::require<WindowClient>(engineState.kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(engineState.kernel)), desktop(RuntimeServices::find<DesktopClient>(engineState.kernel)), options(engineState.config.lifecycle), reservedInsets(readReservedInsets(engineState.nativeViews)), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.launchReason == core::Engine::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.kernel)), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+    core::Kernel& kernel = state.kernel;
     backgroundAudioService.setEnabled(backgroundAudio);
 
     // clang-format off
@@ -50,56 +52,56 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
         });
     // clang-format on
 
-    system = std::make_unique<System>(host, state.events, state.graphics->getAdapterName());
-    displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(host.getKernel()), state.events);
+    system = std::make_unique<System>(kernel, state.events, state.graphics->getAdapterName());
+    displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
-    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(host.getKernel()), *bridge, [this] { return appState; });
+    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
 
 void EnginePlatform::readWindow() {
-    Host& host = state.host;
-    fullscreen = host.isFullscreen();
-    windowPosition = host.getFrame().getPosition();
-    orientation = host.getOrientation();
+    const Window& window = state.window;
+    fullscreen = window.isFullscreen();
+    windowPosition = window.getFrame().getPosition();
+    orientation = window.getOrientation();
     fold = getFold();
 }
 
 // Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
 void EnginePlatform::applyWindowOptions() {
-    const core::AppConfig::Window& window = state.config.window;
-    Host& host = state.host;
-    const DesktopClient::Limits limits = host.getWindowLimits();
-    reportWindowLimits(window, limits);
-    host.setTransparent(window.transparent && host.canBeTransparent());
-    host.setResizable(window.resizable);
-    host.setDecorated(window.decorated);
-    host.setAlwaysOnTop(window.alwaysOnTop && !limits.choosesLevels);
-    host.setShowInTaskbar(window.showInTaskbar || limits.listsEveryWindow);
-    host.setFocusable(window.focusable);
-    host.setStatusBar(window.statusBar);
-    host.setSystemGestures(window.systemGestures);
-    platformOutputs.setExternalDisplays(window.externalDisplays);
+    const core::AppConfig::Window& configured = state.config.window;
+    Window& window = state.window;
+    const DesktopClient::Limits limits = desktop.getWindowLimits();
+    reportWindowLimits(configured, limits);
+    window.setTransparent(configured.transparent && window.canBeTransparent());
+    window.setResizable(configured.resizable);
+    window.setDecorated(configured.decorated);
+    window.setAlwaysOnTop(configured.alwaysOnTop && !limits.choosesLevels);
+    window.setShowInTaskbar(configured.showInTaskbar || limits.listsEveryWindow);
+    window.setFocusable(configured.focusable);
+    window.setStatusBar(configured.statusBar);
+    window.setSystemGestures(configured.systemGestures);
+    platformOutputs.setExternalDisplays(configured.externalDisplays);
 
     // clang-format off
-    host.setKeepScreenOn(window.keepScreenOn, [](const SystemAnswer& answer) {
+    window.setKeepScreenOn(configured.keepScreenOn, [](const SystemAnswer& answer) {
         if (answer.state != SystemAnswer::State::Granted) {
             core::Log::warning("The screen follows the settings of the system instead of the \"window.keepScreenOn\" of \"haylen.json\". {}", answer.message);
         }
     });
     // clang-format on
 
-    host.setFrameRate(window.frameRate);
-    host.setMaxPixelDensity(window.maxPixelDensity);
-    statusBarColor = window.statusBarColor;
-    host.setMousePassthrough(window.mousePassthrough ? Window::Passthrough::Whole : Window::Passthrough::Off, {});
+    window.setFrameRate(configured.frameRate);
+    window.setMaxPixelDensity(configured.maxPixelDensity);
+    statusBarColor = configured.statusBarColor;
+    window.setMousePassthrough(configured.mousePassthrough ? Window::Passthrough::Whole : Window::Passthrough::Off, {});
 
     // Every platform grants the mode `Normal`, so the mouse goes free without an answer.
-    host.setMouseMode(Window::MouseMode::Normal, {});
-    host.setCursor(Window::Cursor::Default);
-    host.setKeyboardVisible(false);
+    window.setMouseMode(Window::MouseMode::Normal, {});
+    window.setCursor(Window::Cursor::Default);
+    window.setKeyboardVisible(false);
 }
 
 // The window opens with every other option, and the log names once at every start what the window system keeps to itself, while a call of the app for one of them raises the reason.
@@ -146,15 +148,15 @@ void EnginePlatform::beginFrame() {
 }
 
 void EnginePlatform::publishWindowChanges() {
-    Host& host = state.host;
+    const Window& window = state.window;
     core::EventBus& events = state.events;
-    const bool shown = host.isFullscreen();
+    const bool shown = window.isFullscreen();
     if (shown != fullscreen) {
         fullscreen = shown;
         events.emit(core::Engine::WindowFullscreenChanged{.fullscreen = shown});
     }
 
-    const Orientation reported = host.getOrientation();
+    const Orientation reported = window.getOrientation();
     if (reported != orientation) {
         orientation = reported;
         events.emit(core::Engine::WindowOrientationChanged{.orientation = reported});
@@ -168,9 +170,9 @@ void EnginePlatform::publishWindowChanges() {
     }
 
     if (safeAreaSimulation) {
-        safeAreaSimulation->getCutouts(host.getFramebufferSize(), readCutouts);
+        safeAreaSimulation->getCutouts(window.getFramebufferSize(), readCutouts);
     } else {
-        host.getCutouts(readCutouts);
+        window.getCutouts(readCutouts);
     }
 
     if (readCutouts != cutouts) {
@@ -204,14 +206,14 @@ void EnginePlatform::receive(const Event& event) {
         return;
     }
 
-    Host& host = state.host;
+    const Window& window = state.window;
     core::EventBus& events = state.events;
     switch (event.type) {
     case Event::Type::Resized: {
         // The frame on screen no longer fits the window, so a covered app draws it once more. A window without area keeps the size that the app knows, which hears the next size with an area.
         coveredFrameDrawn = false;
         if (hasWindowArea()) {
-            const math::Vec2 size = host.getFramebufferSize();
+            const math::Vec2 size = window.getFramebufferSize();
             events.emit(core::Engine::WindowResized{.width = size.x, .height = size.y});
         }
 
@@ -261,7 +263,7 @@ void EnginePlatform::receive(const Event& event) {
         break;
     case Event::Type::WindowMoved: {
         // Platforms report every step of a move, and the app hears each new position once.
-        const math::Vec2 position = host.getFrame().getPosition();
+        const math::Vec2 position = window.getFrame().getPosition();
         if (position != windowPosition) {
             windowPosition = position;
             events.emit(core::Engine::WindowMoved{.x = position.x, .y = position.y});
@@ -415,7 +417,7 @@ core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
 void EnginePlatform::applyCover() {
     const std::optional<ScreenRelay::Screen> screen = ScreenRelay::getShowing();
     hiddenByScreen = screen && screen->opaque;
-    const bool coveredNow = state.host.isAppCovered() || NativeApi::isAppCovered() || screen.has_value();
+    const bool coveredNow = state.nativeViews.isAppCovered() || NativeApi::isAppCovered() || screen.has_value();
     if (coveredNow == covered) {
         return;
     }
@@ -455,7 +457,7 @@ void EnginePlatform::paintStatusBar() {
     }
 
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
-    const float coveredHeight = state.host.getStatusBarHeight() - viewport.getPixelRect().y;
+    const float coveredHeight = deviceScreen.getStatusBarHeight() - viewport.getPixelRect().y;
     if (coveredHeight <= 0.0F) {
         return;
     }
@@ -480,7 +482,7 @@ void EnginePlatform::markFrameDrawn() noexcept {
 
 // The player reaches the buttons of the error screen with the mouse, also when the app hid, locked or confined it.
 void EnginePlatform::reportError(const core::Json& record) {
-    state.host.setMouseMode(Window::MouseMode::Normal, {});
+    state.window.setMouseMode(Window::MouseMode::Normal, {});
     reportToNativeParts(nativeCalls, record);
     NativeApi::reportError(record);
 }
@@ -533,12 +535,12 @@ bool EnginePlatform::canDraw() const noexcept {
 }
 
 bool EnginePlatform::hasWindowArea() const noexcept {
-    const math::Vec2 framebuffer = state.host.getFramebufferSize();
+    const math::Vec2 framebuffer = state.window.getFramebufferSize();
     return !windowAttached || (framebuffer.x >= 1.0F && framebuffer.y >= 1.0F);
 }
 
 bool EnginePlatform::isTakingFrames() const noexcept {
-    return state.host.isTakingFrames();
+    return platformWindow.isTakingFrames();
 }
 
 bool EnginePlatform::isWindowShown() const noexcept {
@@ -546,7 +548,7 @@ bool EnginePlatform::isWindowShown() const noexcept {
 }
 
 bool EnginePlatform::isFrameTransparent() const noexcept {
-    return state.host.isFrameTransparent();
+    return state.window.isTransparent();
 }
 
 bool EnginePlatform::isHalted() const noexcept {
@@ -574,7 +576,7 @@ bool EnginePlatform::isWindowAttached() const noexcept {
 }
 
 std::string_view EnginePlatform::getLaunchReason() const noexcept {
-    return state.host.getLaunchReason();
+    return state.launchReason;
 }
 
 const core::AppConfig::Lifecycle& EnginePlatform::getOptions() const noexcept {
@@ -616,12 +618,12 @@ const std::optional<SafeAreaSimulation>& EnginePlatform::getSafeAreaSimulation()
 }
 
 std::optional<Fold> EnginePlatform::getFold() const {
-    const Host& host = state.host;
+    const Window& window = state.window;
     if (foldSimulation) {
-        return foldSimulation->getFold(host.getFramebufferSize(), host.getDpiScale());
+        return foldSimulation->getFold(window.getFramebufferSize(), window.getDpiScale());
     }
 
-    return host.getFold();
+    return window.getFold();
 }
 
 void EnginePlatform::setFoldSimulation(std::optional<FoldSimulation> value) {
@@ -641,7 +643,18 @@ const math::Insets& EnginePlatform::getReservedInsets() const noexcept {
 }
 
 void EnginePlatform::refreshReservedInsets() {
-    reservedInsets = state.host.getReservedInsets();
+    reservedInsets = readReservedInsets(state.nativeViews);
+}
+
+// Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale the window has in this frame.
+math::Insets EnginePlatform::readReservedInsets(const NativeViews& views) {
+    const math::Insets reserved = views.getReservedInsets();
+    if (reserved == math::Insets{}) {
+        return reserved;
+    }
+
+    const float scale = NativeWindow::getScale();
+    return {.left = reserved.left * scale, .top = reserved.top * scale, .right = reserved.right * scale, .bottom = reserved.bottom * scale};
 }
 
 // The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.
@@ -650,8 +663,8 @@ math::Insets EnginePlatform::getSafeAreaInsets() const {
         return {};
     }
 
-    const Host& host = state.host;
-    const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(host.getFramebufferSize(), host.getDpiScale()) : host.getSafeAreaInsets();
+    const Window& window = state.window;
+    const math::Insets device = safeAreaSimulation ? safeAreaSimulation->getInsets(window.getFramebufferSize(), window.getDpiScale()) : ContractScreen::read(deviceScreen.getSafeAreaInsets());
     return {.left = std::max(device.left, reservedInsets.left), .top = std::max(device.top, reservedInsets.top), .right = std::max(device.right, reservedInsets.right), .bottom = std::max(device.bottom, reservedInsets.bottom)};
 }
 

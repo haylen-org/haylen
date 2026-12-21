@@ -18,7 +18,6 @@
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
-#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
@@ -56,8 +55,6 @@ class Runtime final {
         bool playsOnAfterReturn = false;
         // Hears what the player does with its apps, such as the frame pacer of Apple platforms and the web page.
         void (*hearPlayer)(const core::EmbeddingClient::Report& report) = nullptr;
-        // Hears what every batch of a development server did, such as the web page.
-        DevelopmentSession::Reporter reportReloaded{};
         // Follows the runtime once SDL started, before the window opens, such as the frame pacer of Apple platforms.
         std::function<void(Runtime& runtime)> initialize{};
         // Takes the options of an app before its window opens, such as the orientations of an iPhone or iPad app.

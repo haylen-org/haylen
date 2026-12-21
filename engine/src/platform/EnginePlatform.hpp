@@ -20,6 +20,7 @@
 #include "haylen/platform/AppPlugin.hpp"
 #include "haylen/platform/BackgroundAudioClient.hpp"
 #include "haylen/platform/DesktopClient.hpp"
+#include "haylen/platform/DeviceScreenClient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
@@ -27,6 +28,7 @@
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
+#include "haylen/platform/WindowClient.hpp"
 #include "platform/SafeAreaService.hpp"
 #include "varn/dataview/DataView.h"
 
@@ -43,6 +45,7 @@ namespace haylen::platform {
 class Accessibility;
 class Bridge;
 class Displays;
+class NativeViews;
 class Outputs;
 class Screens;
 class System;
@@ -141,6 +144,7 @@ class EnginePlatform final {
 
   private:
     static void reportWindowLimits(const core::AppConfig::Window& window, const DesktopClient::Limits& limits);
+    [[nodiscard]] static math::Insets readReservedInsets(const NativeViews& views);
     [[nodiscard]] static std::string joinWords(std::span<const std::string> words);
     void applyCover();
     void publishKeyboard(const math::Rect& value);
@@ -160,6 +164,9 @@ class EnginePlatform final {
 
     NativeCallsClient nativeCalls;
     OutputsClient platformOutputs;
+    WindowClient platformWindow;
+    DeviceScreenClient deviceScreen;
+    DesktopClient desktop;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;
     std::unique_ptr<Displays> displays;

@@ -40,7 +40,7 @@ The graphics API that the GPU device draws through, as a string: `'metal'`, `'di
 | Linux | `'vulkan'`, `'openGl'` |
 | Android | `'vulkan'`, `'openGlEs'` |
 | Web | `'webGpu'`, `'webGl2'` |
-| Headless host | `'none'`, since nothing draws there |
+| Headless platform | `'none'`, since nothing draws there |
 | A [port](../platform/ports.md) with a device of its own | `'port'`, then the APIs of the engine that the port compiles |
 
 The function [`graphics.apiName()`](graphics.md#graphicsapiname) returns it too.

@@ -73,9 +73,9 @@ std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
     return claimed;
 }
 
-PluginSet Engine::createPlugins(platform::Host& host, Application& application, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins) {
-    PluginSet set(host.getKernel());
-    plugins::BuiltInPlugins::addAll(set, host);
+PluginSet Engine::createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins) {
+    PluginSet set(setup.kernel);
+    plugins::BuiltInPlugins::addAll(set, setup);
     for (const AppPlugins::Entry& plugin : appPlugins) {
         set.add(plugin.id, plugin.entry);
     }
@@ -102,13 +102,13 @@ bool Engine::provides(std::string_view service) noexcept {
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
-Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins) {
+Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins) {
     if (!package || !application) {
         throw std::invalid_argument("The engine needs a package and an application.");
     }
 
     plugins.check(PluginDefinition::Scope::Engine);
-    state = std::make_unique<EngineState>(host, std::move(package), std::move(config), std::move(application));
+    state = std::make_unique<EngineState>(setup, std::move(package), std::move(config), std::move(application));
     EngineState& current = *state;
     ContractChecks::setFrameThread(std::this_thread::get_id());
     registerEvents(current.types);
@@ -121,13 +121,13 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
         reportError(message);
     });
     // clang-format on
-    current.graphics = std::make_unique<graphics::Device>(host.createGpuDevice(), *current.jobs);
+    current.graphics = std::make_unique<graphics::Device>(std::move(device), *current.jobs);
 
     // An app without an identifier, such as the screen of an app that did not load, keeps no files, so it never reaches the storage of another app.
     if (current.config.identifier.empty()) {
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
     } else {
-        const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(host.getKernel());
+        const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(current.kernel);
         const std::string_view directory = userData.getDirectory(current.config.identifier);
         const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
@@ -714,25 +714,25 @@ const std::optional<Engine::Launch>& Engine::getLaunchRequest() const noexcept {
 }
 
 bool Engine::isLaunched() const noexcept {
-    return state->host.isLaunched();
+    return state->launches.isLaunched();
 }
 
 bool Engine::hasNativeAccess() const noexcept {
-    return state->host.hasNativeAccess();
+    return state->launches.hasNativeAccess();
 }
 
 platform::DevelopmentSession* Engine::getDevelopmentSession() const noexcept {
-    return state->host.getDevelopmentSession();
+    return state->launches.getDevelopmentSession();
 }
 
 std::span<const std::string> Engine::getLaunchArguments() const noexcept {
-    return state->host.getLaunchArguments();
+    return state->launches.getArguments();
 }
 
 void Engine::quit(std::uint8_t status) {
     state->running = false;
     state->exitStatus = status;
-    state->host.requestQuit();
+    state->window.requestQuit();
 }
 
 bool Engine::isRunning() const noexcept {
@@ -748,11 +748,11 @@ const AppConfig& Engine::getConfig() const noexcept {
 }
 
 platform::Window& Engine::getWindow() noexcept {
-    return state->host;
+    return state->window;
 }
 
 std::string_view Engine::getPlatformName() const noexcept {
-    return platform::RuntimeServices::find<platform::SystemClient>(state->host.getKernel()).getName();
+    return platform::RuntimeServices::find<platform::SystemClient>(state->kernel).getName();
 }
 
 io::Package& Engine::getPackage() noexcept {

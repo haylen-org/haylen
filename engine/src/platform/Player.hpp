@@ -25,9 +25,11 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/DesktopClient.hpp"
+#include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/WindowClient.hpp"
 #include "platform/GraphicsStartup.hpp"
+#include "platform/LaunchStack.hpp"
 #include "platform/ReportedState.hpp"
 #include "platform/ServiceWindow.hpp"
 
@@ -42,8 +44,6 @@ class Package;
 
 namespace haylen::platform {
 
-class DevelopmentSession;
-
 // Plays apps on a real device for the platform layer that hosts them. It reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events of the window and the platform. The platform layer opens the window for the app that `getOpeningConfig` describes, installs its `NativeWindow` and calls `initialize`, `frame` and `cleanup` while the window lives.
 class Player final {
   public:
@@ -53,18 +53,19 @@ class Player final {
         App,
     };
 
-    // What the runtime that drives the player allows: whether the audio library of the engine plays through the device of the system while the runtime provides no audio output, whether the window stays on the error screen after a failure that no app recovers from, whether every package plays under an overlay that the embedder edits file by file, and whether the Lua debugger may halt the frame thread inside a frame.
+    // What the runtime that drives the player allows: whether the audio library of the engine plays through the device of the system while the runtime provides no audio output, whether the window stays on the error screen after a failure that no app recovers from, whether every package plays under an overlay that the embedder edits file by file, and whether the Lua debugger may halt the frame thread inside a frame, with the reporter of the platform that hears what every batch of changes of a development session did, such as the web page, or none.
     struct Options {
         bool audioDevice = false;
         bool keepsWindowAfterFailure = false;
         bool overlaysEveryPackage = false;
         bool canHaltFrames = false;
+        DevelopmentSession::Reporter reportReloaded{};
     };
 
-    Player(std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
+    explicit Player(const Options& options);
 
-    // Creates the player of the process for the command line with the host of the platform layer and what its runtime allows. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
-    static void create(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
+    // Creates the player of the process for the command line with what its runtime allows. A process that a link launched, with `--link`, hands the link to the instance of the app that runs already where the platform starts a process for every link, and then plays nothing, as `isLaunchForwarded` tells.
+    static void create(int argc, char* argv[], const Options& options);
     [[nodiscard]] static bool isLaunchForwarded() noexcept;
 
     // What the runtime of the player that plays allows.
@@ -72,6 +73,9 @@ class Player final {
 
     // The kernel of the process, which every app of the process stands on.
     [[nodiscard]] static core::Kernel& getKernel() noexcept;
+
+    // What the player hands every engine that it makes and the plugin set of each one: the kernel, the window and the launches of the player, the native views of the process, why the engine of the app that plays started and whether the mix may play through the audio device of the system.
+    [[nodiscard]] static core::Engine::Setup getEngineSetup() noexcept;
 
     // Starts the plugin of the runtime and the plugins of the process that the runtime of the process adds, those of `core::Application::configureProcess` unless it names others, and runs the launch phases up to this one, which each platform runtime calls at the point of the platform that the phase names, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status that `getExitStatus` then answers.
     static bool launchProcess(core::Kernel::Phase phase);
@@ -90,9 +94,6 @@ class Player final {
 
     // Opens the window through `haylen.platform.Window` and starts the GPU device of the next app on it, as `GraphicsStartup::open` describes, through the graphics APIs that `--graphics-api` names, or else the ones of `window.graphicsApis` of `haylen.json`, then the other APIs of the build in the order of the platform. Returns whether the device started, and `false` while an API prepares or the window has no area, so the platform layer asks again in a later frame. Throws `std::runtime_error` once no API starts. The player starts the device of every app after the first, and of the one that replaces a lost device, by itself.
     [[nodiscard]] static bool openGpuDevice();
-
-    // Hands the device that `openGpuDevice` started to the engine of the next app.
-    [[nodiscard]] static std::unique_ptr<gpu::Device> takeGpuDevice() noexcept;
 
     // Resizes the GPU device of the running app to the surface of the window, whose drawable changed size, as the player does before the app hears the event `Resized`. A window without area leaves the device with the last surface that had one, since the engine draws nothing until the window has an area again. It runs on the frame thread.
     static void followSurface();
@@ -174,7 +175,7 @@ class Player final {
     static void requestRedraw() noexcept;
 
   private:
-    static void prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options);
+    static void prepare(int argc, char* argv[], const Options& options);
 
     // Stands in for the app when its package cannot be opened or its `haylen.json` is invalid, so the window explains the problem instead of closing.
     class FailedApplication final : public core::Application {
@@ -228,10 +229,14 @@ class Player final {
     void returnToLauncher();
     void deliver(const Event& event);
 
-    std::unique_ptr<ServiceWindow> host;
     Options allowed;
     DesktopClient desktop;
     WindowClient window;
+
+    // The apps that launched the one that plays with what it started with, the window that every app of the player plays in, and why the engine of the app that plays started.
+    LaunchStack launches;
+    ServiceWindow appWindow;
+    std::string launchReason = std::string(core::Engine::kWindowLaunchReason);
     math::Vec2 openingSize;
     std::optional<GraphicsStartup> graphics;
 

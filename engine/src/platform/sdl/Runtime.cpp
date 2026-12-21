@@ -34,7 +34,6 @@
 #include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
-#include "platform/sdl/Host.hpp"
 #include "platform/sdl/WindowService.hpp"
 
 namespace haylen::platform::sdl {
@@ -229,7 +228,7 @@ void Runtime::listenToPlayer() {
 SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     running = this;
     try {
-        Player::create(argc, argv, std::make_unique<Host>(parts->reportReloaded), parts->player);
+        Player::create(argc, argv, parts->player);
         playerCreated = true;
         listenToPlayer();
     } catch (const std::exception& error) {

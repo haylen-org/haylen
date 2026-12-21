@@ -226,7 +226,7 @@ TEST_F(HotReloadPluginTest, KeepsChangesThatArriveDuringARestart) {
     test::LuaFixture fixture({}, nullptr, {.development = true});
     haylen::platform::DevelopmentSession& session = fixture.developmentSession();
 
-    // The session belongs to the host, so a change queued while the engine is replaced reaches the next engine.
+    // The session belongs to the player, so a change queued while the engine is replaced reaches the next engine.
     fixture.engine().requestRestart();
     const std::vector<std::string> changed{"haylen.json"};
     session.addChanges(changed, 1);

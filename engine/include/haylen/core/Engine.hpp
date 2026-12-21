@@ -36,8 +36,9 @@ class Accessibility;
 class Bridge;
 class DevelopmentSession;
 class Displays;
+class LaunchStack;
+class NativeViews;
 class Outputs;
-class Host;
 class Screens;
 class System;
 class Window;
@@ -397,14 +398,27 @@ class Engine final {
     // The source-only service through which the plugins of C++ find the engine that starts them.
     static constexpr std::string_view kService = "haylen.core.Engine";
 
+    // The launch reason of an engine that started for the window of the app.
+    static constexpr std::string_view kWindowLaunchReason = "window";
+
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
+    struct Setup {
+        Kernel& kernel;
+        platform::Window& window;
+        const platform::LaunchStack& launches;
+        const platform::NativeViews& nativeViews;
+        std::string_view launchReason = kWindowLaunchReason;
+        bool audioDevice = false;
+    };
+
     // Makes the plugin set of an engine of an app: the built-ins, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold, and `PluginSet::Error` for an entry that fails.
-    [[nodiscard]] static PluginSet createPlugins(platform::Host& host, Application& application, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {});
+    [[nodiscard]] static PluginSet createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {});
 
     // Whether every engine provides the service to the plugins of its set, such as `haylen.core.Types`, which no plugin of the process reaches since it starts before any engine.
     [[nodiscard]] static bool provides(std::string_view service) noexcept;
 
-    // Checks the plugin set, which fails the engine with `PluginSet::Error`, and makes the services of its plugins, which start with `start`.
-    Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins);
+    // Checks the plugin set, which fails the engine with `PluginSet::Error`, and makes the services of its plugins, which start with `start`. The GPU device draws into the window of the setup.
+    Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins);
     ~Engine();
 
     Engine(const Engine&) = delete;
@@ -498,7 +512,7 @@ class Engine final {
         }
     }
 
-    // Stops the app for good with the error, which replaces any error that shows and which only a restart clears, so no fix resumes the app and it cannot go back from the error screen. The host cancels an app this way, such as when its code ran longer than the execution budget of development.
+    // Stops the app for good with the error, which replaces any error that shows and which only a restart clears, so no fix resumes the app and it cannot go back from the error screen. The execution budget of development cancels an app this way once its code ran longer than the budget allows.
     void cancel(const core::AppError& error);
     [[nodiscard]] bool isCancelled() const noexcept;
 
@@ -555,7 +569,7 @@ class Engine final {
     // Whether the app reaches native code, which an app that another app launched without native access does not, nor any app it launches in turn.
     [[nodiscard]] bool hasNativeAccess() const noexcept;
 
-    // The development session of the host, which outlives every app that restarts under it, or null for an app outside development.
+    // The development session of the player, which outlives every app that restarts under it, or null for an app outside development.
     [[nodiscard]] platform::DevelopmentSession* getDevelopmentSession() const noexcept;
 
     // The arguments that the launch of the process gave the app, every argument after `--` of its command line, such as the test that a UI test opens. An app that another app launched has none.

@@ -8,19 +8,18 @@
 #include "haylen/core/Log.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/DevelopmentConnection.hpp"
-#include "platform/Host.hpp"
 #include "platform/RuntimeServices.hpp"
 
 namespace haylen::platform {
 
-DevelopmentSession::DevelopmentSession(Host& owner, std::optional<std::filesystem::path> folder, std::string server) : host(owner) {
+DevelopmentSession::DevelopmentSession(core::Kernel& kernel, bool framesHalt, std::optional<std::filesystem::path> folder, std::string server) : window(RuntimeServices::require<WindowClient>(kernel)), haltable(framesHalt) {
     if (folder) {
         watcher = std::make_unique<io::PackageWatcher>(*folder);
         core::Log::info("Watching \"{}\" for changes.", folder->generic_string());
     }
 
     if (!server.empty()) {
-        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, RuntimeServices::find<WebSocketsClient>(host.getKernel()));
+        connection = std::make_unique<DevelopmentConnection>(std::move(server), *this, RuntimeServices::find<WebSocketsClient>(kernel));
         addReporter([target = connection.get()](const core::Json& value) { target->report(value); });
     }
 }
@@ -41,12 +40,8 @@ void DevelopmentSession::sendDebug(const core::Json& message) const {
     }
 }
 
-bool DevelopmentSession::canHaltFrames() const {
-    return host.canHaltFrames();
-}
-
 bool DevelopmentSession::pumpHaltedEvents() {
-    return host.pumpHaltedEvents();
+    return window.pumpHaltedEvents();
 }
 
 void DevelopmentSession::pump() {

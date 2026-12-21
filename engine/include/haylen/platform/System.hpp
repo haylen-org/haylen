@@ -30,11 +30,10 @@
 
 namespace haylen::core {
 class EventBus;
-}
+class Kernel;
+} // namespace haylen::core
 
 namespace haylen::platform {
-
-class Host;
 
 // The operating system of the device as the app sees it: what the device is, its theme, its battery, its power saving mode, its thermal state, its time zone and the languages the person prefers, and the services it offers apps. The engine owns it and publishes `systemThemeChanged`, `batteryChanged`, `powerSavingChanged`, `thermalStateChanged`, `timeZoneChanged` and `systemLanguagesChanged` once per change. Every method runs on the frame thread, and so does every callback.
 class System final {
@@ -93,8 +92,8 @@ class System final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    // The info comes from the platform, with the name of the GPU the graphics device runs on.
-    System(Host& host, core::EventBus& events, std::string gpuName);
+    // The info comes from the services of the platform in the kernel, with the name of the GPU the graphics device runs on.
+    System(core::Kernel& kernel, core::EventBus& events, std::string gpuName);
 
     System(const System&) = delete;
     System& operator=(const System&) = delete;

@@ -4,7 +4,7 @@ This guide explains how the benchmarks of the engine measure the renderer on the
 
 ## Two ways to draw
 
-Most benchmarks run the engine on the headless platform, the host of the engine tests. By default it draws through the null GPU device, which takes every draw call and upload without a GPU. So the numbers show what the frame thread spends to record, sort, batch and submit a frame, and they are the same on every machine with the same processor.
+Most benchmarks run the engine on the headless platform, the platform of the engine tests. By default it draws through the null GPU device, which takes every draw call and upload without a GPU. So the numbers show what the frame thread spends to record, sort, batch and submit a frame, and they are the same on every machine with the same processor.
 
 The benchmarks that draw also run on a real GPU device of the build. The option `--graphics-api` names the graphics API, and the option `--gpu` runs the benchmark once on every API that the build compiled:
 

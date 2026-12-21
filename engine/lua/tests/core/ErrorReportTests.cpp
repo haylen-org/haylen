@@ -13,7 +13,7 @@
 
 namespace haylen::lua::core {
 
-// Every kind of code that runs on behalf of the app reports its error the same way: the error screen, the host, which hands it to the web page, and `appErrorRaised` get the message, the file, the line and a stack through the failing line, and the app runs on after `haylen.recover()`.
+// Every kind of code that runs on behalf of the app reports its error the same way: the error screen, the platform, which hands it to the web page, and `appErrorRaised` get the message, the file, the line and a stack through the failing line, and the app runs on after `haylen.recover()`.
 class ErrorReportTest : public ::testing::TestWithParam<FailingCode> {
   protected:
     // clang-format off

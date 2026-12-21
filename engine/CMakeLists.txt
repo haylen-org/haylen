@@ -1317,7 +1317,7 @@ target_link_libraries(haylen-content-writer PUBLIC haylen-engine PRIVATE haylen-
 haylen_enable_warnings(haylen-content-writer)
 haylen_enable_coverage(haylen-content-writer)
 
-# Portable pieces of the runtime, which the tests link without an app entry point: the process, the player and its native host, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
+# Portable pieces of the runtime, which the tests link without an app entry point: the process, the player with its service window and launch stack, which every runtime plays apps through, the headless runtime of the tests included, and the services of the platform. The readers of the platform folders compile everywhere, so every host tests them.
 add_library(haylen-platform STATIC
   src/platform/EmbeddingService.cpp
   src/platform/EventQueueService.cpp
@@ -1477,14 +1477,14 @@ elseif(ANDROID)
   set_source_files_properties(src/platform/android/AndroidVideoDecoder.cpp PROPERTIES COMPILE_DEFINITIONS "__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__")
 elseif(EMSCRIPTEN)
   # The web runs on the page through the platform layer of SDL, or in a dedicated worker through the worker layer, which `platform::WebMain` picks as the page asks.
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/BrowserWebSockets.cpp src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Host.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/web/BrowserWebSockets.cpp src/platform/web/WebDisplays.cpp src/platform/web/WebGlContextLoss.cpp src/platform/web/WebMain.cpp src/platform/web/WebOutputs.cpp src/platform/web/WebPage.cpp src/platform/web/WebServices.cpp src/platform/web/WebStoreFiles.cpp src/platform/web/WebTextInput.cpp src/platform/web/WebVideoDecoder.cpp src/platform/worker/GlContext.cpp src/platform/worker/Runtime.cpp src/platform/worker/Window.cpp src/platform/worker/WindowService.cpp)
 else()
   list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/linux/LinuxAccessibility.cpp src/platform/linux/LinuxAccessibilitySettings.cpp src/platform/linux/LinuxBattery.cpp src/platform/linux/X11Desktop.cpp src/platform/linux/LinuxFonts.cpp src/platform/linux/LinuxGlib.cpp src/platform/linux/LinuxLanguages.cpp src/platform/linux/LinuxLinks.cpp src/platform/linux/LinuxMain.cpp src/platform/linux/LinuxMemory.cpp src/platform/linux/LinuxNetwork.cpp src/platform/linux/LinuxPowerSaving.cpp src/platform/linux/LinuxServices.cpp src/platform/linux/LinuxSessionBus.cpp src/platform/linux/LinuxSignal.cpp src/platform/linux/LinuxSystem.cpp src/platform/linux/LinuxTheme.cpp src/platform/linux/LinuxTimeZone.cpp src/platform/linux/LinuxToldElements.cpp)
 endif()
 
 # Every platform but Android runs apps through the platform layer of SDL, which the web replaces with the worker layer in a dedicated worker. The application delegate of macOS is the runtime's own, so SDL leaves the menus, the quit requests and the events of plugins to it, the scene delegate of UIKit derives from the one of SDL, which runs the app in its scene, and the view controller of the window answers UIKit with the status bar of the app.
 if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Events.cpp src/platform/sdl/FullscreenRequest.cpp src/platform/sdl/GlContext.cpp src/platform/sdl/Hints.cpp src/platform/sdl/Host.cpp src/platform/sdl/Keys.cpp src/platform/sdl/OutputPlacement.cpp src/platform/sdl/OutputWindows.cpp src/platform/sdl/PostedEvents.cpp src/platform/sdl/Runtime.cpp src/platform/sdl/Window.cpp src/platform/sdl/WindowService.cpp)
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/Events.cpp src/platform/sdl/FullscreenRequest.cpp src/platform/sdl/GlContext.cpp src/platform/sdl/Hints.cpp src/platform/sdl/Keys.cpp src/platform/sdl/OutputPlacement.cpp src/platform/sdl/OutputWindows.cpp src/platform/sdl/PostedEvents.cpp src/platform/sdl/Runtime.cpp src/platform/sdl/Window.cpp src/platform/sdl/WindowService.cpp)
   # Windows and Linux type through the text events of SDL, while the other platforms edit text in a native field of their own.
   if(HAYLEN_PLATFORM MATCHES "^(windows|linux)$")
     list(APPEND HAYLEN_RUNTIME_SOURCES src/platform/sdl/TextInput.cpp)

@@ -50,7 +50,8 @@
 
 namespace haylen::platform {
 
-Player::Player(std::unique_ptr<ServiceWindow> nativeHost, const Options& options) : host(std::move(nativeHost)), allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())) {}
+// The services of the runtime exist once the plugins of the process started, before the runtime creates the player.
+Player::Player(const Options& options) : allowed(options), desktop(RuntimeServices::find<DesktopClient>(getKernel())), window(RuntimeServices::require<WindowClient>(getKernel())), appWindow(getKernel(), launches) {}
 
 const Player::Options& Player::getOptions() noexcept {
     return getCurrent().allowed;
@@ -61,18 +62,18 @@ int Player::getExitStatus() noexcept {
 }
 
 // A player that fails to start leaves no player behind, so the process ends without a player to clean up.
-void Player::create(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options) {
+void Player::create(int argc, char* argv[], const Options& options) {
     try {
-        prepare(argc, argv, std::move(nativeHost), options);
+        prepare(argc, argv, options);
     } catch (...) {
         Process::getCurrent().setPlayer(nullptr);
         throw;
     }
 }
 
-void Player::prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nativeHost, const Options& options) {
+void Player::prepare(int argc, char* argv[], const Options& options) {
     Process& process = Process::getCurrent();
-    process.setPlayer(std::make_unique<Player>(std::move(nativeHost), options));
+    process.setPlayer(std::make_unique<Player>(options));
     Player& runtime = getCurrent();
     LaunchOptions launchOptions = LaunchOptions::parse(argc, argv);
     // A release build carries the bootstrap of its app and plays its protected release, which never runs in development.
@@ -99,7 +100,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nati
         process.loadPluginLibraries(launchOptions.plugins);
     }
 
-    runtime.host->getLaunches().setArguments(std::move(launchOptions.arguments));
+    runtime.launches.setArguments(std::move(launchOptions.arguments));
 
     if (launchOptions.development) {
         // A player that a development server feeds takes the saved files from the server alone, so a save never reloads twice.
@@ -135,7 +136,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<ServiceWindow> nati
     const core::AppConfig::Window& window = runtime.pending.config.window;
     runtime.openingSize = {static_cast<float>(window.width), static_cast<float>(window.height)};
     runtime.graphics.emplace(runtime.resolveGraphicsApis(launchOptions.graphicsApi, window.graphicsApis));
-    runtime.host->prepare({.transparent = window.transparent, .resizable = window.resizable, .decorated = window.decorated, .alwaysOnTop = window.alwaysOnTop, .shownInTaskbar = window.showInTaskbar}, window.focusable);
+    runtime.appWindow.prepare({.transparent = window.transparent, .resizable = window.resizable, .decorated = window.decorated, .alwaysOnTop = window.alwaysOnTop, .shownInTaskbar = window.showInTaskbar}, window.focusable);
 }
 
 bool Player::isLaunchForwarded() noexcept {
@@ -157,7 +158,7 @@ std::optional<math::Rect> Player::getOpeningFrame() {
         return std::nullopt;
     }
 
-    const std::vector<Display> displays = ContractDisplays::read(RuntimeServices::require<SystemDisplaysClient>(getCurrent().host->getKernel()));
+    const std::vector<Display> displays = ContractDisplays::read(RuntimeServices::require<SystemDisplaysClient>(getKernel()));
     return window.position->resolve(displays, {static_cast<float>(window.width), static_cast<float>(window.height)});
 }
 
@@ -180,7 +181,7 @@ void Player::stage(std::shared_ptr<io::Package> source) {
 }
 
 DevelopmentSession* Player::getDevelopmentSession() noexcept {
-    return getCurrent().host->getDevelopmentSession();
+    return getCurrent().launches.getDevelopmentSession();
 }
 
 io::OverlayPackage& Player::getOverlay() {
@@ -212,10 +213,6 @@ bool Player::openGpuDevice() {
     const gpu::DeviceOptions options{.validation = validation, .lowPower = getOpeningConfig().window.lowPowerGpu};
     runtime.openedDevice = runtime.graphics->open(runtime.window, options);
     return runtime.openedDevice != nullptr;
-}
-
-std::unique_ptr<gpu::Device> Player::takeGpuDevice() noexcept {
-    return std::move(getCurrent().openedDevice);
 }
 
 // A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app starts again once the window prepared it.
@@ -252,7 +249,7 @@ void Player::followSurface() {
 }
 
 void Player::end() {
-    getCurrent().host->closeWindow();
+    getCurrent().appWindow.closeWindow();
 }
 
 void Player::reportFailure(const core::Json& report) {
@@ -269,7 +266,7 @@ void Player::fail(std::string_view reason) {
     }
 
     Process::getCurrent().setExitStatus(1);
-    runtime.host->closeWindow();
+    runtime.appWindow.closeWindow();
 }
 
 // A page that pauses an app in a hidden tab, or resumes it there, changes nothing the app hears until the tab shows again.
@@ -311,7 +308,7 @@ bool Player::isHalted() noexcept {
         return false;
     }
 
-    const DevelopmentSession* session = current->host->getDevelopmentSession();
+    const DevelopmentSession* session = current->launches.getDevelopmentSession();
     return session != nullptr && session->isHalted();
 }
 
@@ -331,6 +328,11 @@ void Player::pressBack() {
 
 core::Kernel& Player::getKernel() noexcept {
     return Process::getCurrent().getKernel();
+}
+
+core::Engine::Setup Player::getEngineSetup() noexcept {
+    Player& runtime = getCurrent();
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = Process::getCurrent().getNativeViews(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
@@ -388,7 +390,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         app.package = std::move(source);
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
-        app.plugins.emplace(core::Engine::createPlugins(*host, *app.application, enginePlugins, Process::getCurrent().getAppPlugins()));
+        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, enginePlugins, Process::getCurrent().getAppPlugins()));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
         app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);
@@ -407,7 +409,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
 // A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone.
 Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
     App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
-    stopped.plugins.emplace(core::Engine::createPlugins(*host, *stopped.application));
+    stopped.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *stopped.application));
     return stopped;
 }
 
@@ -415,7 +417,7 @@ Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
 void Player::failLoad(App& app, const std::exception& error) {
     core::Log::error("The app could not be loaded: {}", error.what());
     app.application = std::make_unique<FailedApplication>(std::string("The app could not be loaded. ") + error.what());
-    app.plugins.emplace(core::Engine::createPlugins(*host, *app.application));
+    app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application));
 }
 
 // A graphics API that the command line or the web page names wrongly fails the app with the reason on its error screen, which opens through the order of the app.
@@ -430,7 +432,7 @@ std::vector<gpu::Device::Api> Player::resolveGraphicsApis(std::string_view reque
 
 // The web plays every package under an overlay, which the page edits file by file, and so does an app that a development server sends files to. A protected release plays as it ships, since no file of it is ever replaced.
 std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> source) const {
-    const DevelopmentSession* session = host->getDevelopmentSession();
+    const DevelopmentSession* session = launches.getDevelopmentSession();
     const bool overlaid = allowed.overlaysEveryPackage || (session != nullptr && session->isConnected());
     if (!overlaid || std::dynamic_pointer_cast<io::OverlayPackage>(source) || std::dynamic_pointer_cast<content::ReleasePackage>(source)) {
         return source;
@@ -469,7 +471,7 @@ void Player::frame(double seconds) {
 
     // No plugin pumps the development session between two apps, so the player keeps its connection going until the next app starts.
     if (runtime.engine == nullptr) {
-        if (DevelopmentSession* session = runtime.host->getDevelopmentSession()) {
+        if (DevelopmentSession* session = runtime.launches.getDevelopmentSession()) {
             session->pump();
         }
 
@@ -484,12 +486,12 @@ void Player::frame(double seconds) {
 
     runtime.play(std::exchange(runtime.heldSeconds, 0.0) + seconds);
     if (!runtime.engine->isRunning()) {
-        if (runtime.host->isLaunched()) {
+        if (runtime.launches.isLaunched()) {
             runtime.returnToLauncher();
             return;
         }
 
-        runtime.host->closeWindow();
+        runtime.appWindow.closeWindow();
         return;
     }
 
@@ -528,15 +530,19 @@ void Player::play(double seconds) {
     played = true;
 }
 
-// The page hears what every batch of a development server did, as the web editor shows it.
+// The session scans the package folder it is given or connects to the development server whose address the launch gave, and the reporter of the platform, such as the page, hears what every batch of changes did, as the web editor shows it.
 void Player::enableDevelopment(std::optional<std::filesystem::path> folder, std::string server) {
-    host->enableDevelopment(std::move(folder), std::move(server));
-    host->developmentEnabled(*host->getDevelopmentSession());
+    auto session = std::make_unique<DevelopmentSession>(getKernel(), allowed.canHaltFrames, std::move(folder), std::move(server));
+    if (allowed.reportReloaded) {
+        session->addReporter(allowed.reportReloaded);
+    }
+
+    launches.setDevelopmentSession(std::move(session));
 }
 
 // The app that launches keeps its package and what it started with for its return, and the launched app opens like any package, in development with a session of its own when it names a development server, and with the error screen when it cannot open.
 void Player::launchPackage(const core::Engine::Launch& request) {
-    host->getLaunches().push(package, request);
+    launches.push(package, request);
 
     if (!request.developmentServer.empty()) {
         enableDevelopment(std::nullopt, request.developmentServer);
@@ -548,7 +554,7 @@ void Player::launchPackage(const core::Engine::Launch& request) {
 
 // The session of the launched app lasts until its engine closed, since the plugins of that engine hold it.
 void Player::returnToLauncher() {
-    LaunchStack::Return launcher = host->getLaunches().pop();
+    LaunchStack::Return launcher = launches.pop();
     replace(load([&launcher] { return std::move(launcher.package); }));
 }
 
@@ -564,7 +570,7 @@ void Player::endSplashScreenWhenDue() {
     }
 
     splashEnded = true;
-    host->endSplashScreen(splash.fadeOut);
+    appWindow.endSplashScreen(splash.fadeOut);
 }
 
 bool Player::isBackToSystem() {
@@ -573,7 +579,7 @@ bool Player::isBackToSystem() {
         return true;
     }
 
-    if (current->host->isLaunched()) {
+    if (current->launches.isLaunched()) {
         return false;
     }
 
@@ -631,20 +637,20 @@ void Player::launch() {
     playing = app.playing;
     (void)reported.setPaused(false);
 
-    if (DevelopmentSession* session = host->getDevelopmentSession()) {
+    if (DevelopmentSession* session = launches.getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(app.package));
     }
 
     // An engine that starts without a window starts for the oldest hold that keeps it.
-    host->setLaunchReason(reported.isWindowAttached() ? std::string(Host::kWindowLaunchReason) : getKernel().getEngineHolds().getReason());
+    launchReason = reported.isWindowAttached() ? std::string(core::Engine::kWindowLaunchReason) : getKernel().getEngineHolds().getReason();
 
     try {
         if (!launchProcess(core::Kernel::Phase::Ready)) {
-            host->closeWindow();
+            appWindow.closeWindow();
             return;
         }
 
-        engine = std::make_unique<core::Engine>(*host, std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
+        engine = std::make_unique<core::Engine>(getEngineSetup(), std::move(openedDevice), std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
         played = false;
         frameHeld = false;
         heldSeconds = 0.0;
@@ -675,7 +681,7 @@ void Player::launch() {
 
 // An app whose engine could not start returns to the app that launched it. The app that runs first closes its desktop window, while the web runtime waits for the next package.
 void Player::leaveFailedStart() {
-    if (host->isLaunched()) {
+    if (launches.isLaunched()) {
         returnToLauncher();
         return;
     }
@@ -685,7 +691,7 @@ void Player::leaveFailedStart() {
     }
 
     Process::getCurrent().setExitStatus(1);
-    host->closeWindow();
+    appWindow.closeWindow();
 }
 
 // A GPU on which no graphics API starts for the next app ends the app with the reason.
@@ -734,7 +740,7 @@ void Player::deliver(const Event& event) {
         return;
     }
 
-    for (const Event& key : host->translateKeyboard(event)) {
+    for (const Event& key : appWindow.translateKeyboard(event)) {
         engine->handleEvent(key);
     }
 }
@@ -751,7 +757,7 @@ void Player::replace(App app) {
 
     // Before the window opens, which on the web waits for the GPU device, the new app simply replaces the one waiting to start. Once it opened, the new app starts as soon as the platform can create its GPU device, which WebGPU hands over a few frames later in browsers, also after an app whose engine could not start, which the web page replaces this way.
     if (initialized) {
-        host->setTitle(pending.config.window.title);
+        appWindow.setTitle(pending.config.window.title);
         waiting = true;
         launchWhenReady();
     }

@@ -53,7 +53,6 @@
 #include "platform/Process.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/RuntimeServices.hpp"
-#include "platform/ServiceWindow.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
@@ -94,22 +93,21 @@ class PlayerTest : public ::testing::Test {
     enum class Outcome : int {
         Clean = 0,
         Created = 1,
-        HostKept = 2,
-        PlayerKept = 3,
-        DisplayNotWaited = 4,
-        TestFailed = 5,
-        Launched = 6,
-        BackLeftLaunchedApp = 7,
-        BackMisrouted = 8,
-        WindowlessStartMissed = 9,
-        EventsLost = 10,
-        BackLeftStartingApp = 11,
-        EdgesMisplaced = 12,
-        ReportsMissed = 13,
-        DeviceNotReplaced = 14,
-        HeldTimeLost = 15,
-        SurfaceNotFollowed = 16,
-        AppPluginsMissed = 17,
+        PlayerKept = 2,
+        DisplayNotWaited = 3,
+        TestFailed = 4,
+        Launched = 5,
+        BackLeftLaunchedApp = 6,
+        BackMisrouted = 7,
+        WindowlessStartMissed = 8,
+        EventsLost = 9,
+        BackLeftStartingApp = 10,
+        EdgesMisplaced = 11,
+        ReportsMissed = 12,
+        DeviceNotReplaced = 13,
+        HeldTimeLost = 14,
+        SurfaceNotFollowed = 15,
+        AppPluginsMissed = 16,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -132,22 +130,6 @@ class PlayerTest : public ::testing::Test {
 
     // The frames that the player plays in the test of its waits for the display.
     static constexpr int kPlayedFrames = 5;
-
-    // The host of a port, which tells the test when the player let go of it.
-    class TrackedHost final : public ServiceWindow {
-      public:
-        explicit TrackedHost(bool& gone) noexcept : destroyed(gone) {}
-
-        ~TrackedHost() override {
-            destroyed = true;
-        }
-
-        TrackedHost(const TrackedHost&) = delete;
-        TrackedHost& operator=(const TrackedHost&) = delete;
-
-      private:
-        bool& destroyed;
-    };
 
     // The GPU devices of the API `port`, which the function makes for each app that the player starts.
     class PortDevices final : public gpu::Devices::Provider {
@@ -172,7 +154,7 @@ class PlayerTest : public ::testing::Test {
     // Creates the player for the command line on a port whose GPU devices the function makes.
     static void create(std::span<char*> arguments, std::function<std::unique_ptr<gpu::Device>()> make) {
         gpu::Devices::add(gpu::Device::Api::Port, std::make_unique<PortDevices>(std::move(make)), devices.getLifetime());
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<ServiceWindow>(), {});
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
     }
 
     // The native window of a platform whose framebuffer holds a number of pixels in each unit of the window that the test changes.
@@ -292,22 +274,17 @@ class PlayerTest : public ::testing::Test {
             return Outcome::TestFailed;
         }
 
-        bool hostGone = false;
         std::string program = "haylen";
         std::array<char*, 1> arguments{program.data()};
         bool refused = false;
         try {
-            Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<TrackedHost>(hostGone), {});
+            Player::create(static_cast<int>(arguments.size()), arguments.data(), {});
         } catch (const std::runtime_error&) {
             refused = true;
         }
 
         if (!refused) {
             return Outcome::Created;
-        }
-
-        if (!hostGone) {
-            return Outcome::HostKept;
         }
 
         return Process::getCurrent().getPlayer() == nullptr ? Outcome::Clean : Outcome::PlayerKept;
@@ -758,7 +735,7 @@ TEST_F(PlayerTest, AddsThePluginsThatTheProgramLinksIn) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(removeAppPlugins))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
-// A player whose creation fails lets go of everything it made, its host with the window among them, so the process ends without a player to clean up.
+// A player whose creation fails lets go of everything it made, so the process ends without a player to clean up.
 TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(createOnFailingPlatform))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");

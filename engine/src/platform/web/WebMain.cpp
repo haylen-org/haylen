@@ -42,7 +42,7 @@ int WebMain::run(int argc, char* argv[]) {
 
 // A page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
 sdl::Runtime::Parts WebMain::getPageParts() {
-    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true}, .playsOnAfterReturn = true, .hearPlayer = &WebPage::hear, .reportReloaded = &WebPage::reportReloaded, .readsWheel = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true};
+    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &WebPage::reportReloaded}, .playsOnAfterReturn = true, .hearPlayer = &WebPage::hear, .readsWheel = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true};
 }
 
 void WebMain::scroll(math::Vec2 value, bool precise, int modifiers) {

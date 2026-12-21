@@ -5,11 +5,11 @@
 #include <utility>
 
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "platform/ServiceWindow.hpp"
+#include "platform/Player.hpp"
 
 namespace haylen::test {
 
-DebugClient::DebugClient() : host(std::make_unique<platform::ServiceWindow>()), session(std::make_unique<platform::DevelopmentSession>(*host)) {
+DebugClient::DebugClient() : session(std::make_unique<platform::DevelopmentSession>(platform::Player::getKernel(), platform::Player::getOptions().canHaltFrames)) {
     debugger = std::make_unique<lua::development::Debugger>(*session, [this](const core::Json& message) { received.push_back(message); }, [this] { pump(); });
 }
 

@@ -79,7 +79,7 @@ class Package;
 
 namespace haylen::platform {
 
-// The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the host of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, which the test device of the engine tests reads back, and that device also changes what the platform reports.
+// The device of the headless runtime, a desktop without a screen, a GPU or a sound device that the runtime provides as the services of its platform, so the player and the service window of every app run on it as they run on a real device. Its window draws through the null GPU device, which the API `port` makes, and records what each frame did. It records what the engine asks of the platform, which the test device of the engine tests reads back, and that device also changes what the platform reports.
 class HeadlessDevice : public NativeWindow {
   public:
     struct PlatformCall {

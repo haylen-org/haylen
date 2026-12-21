@@ -37,19 +37,24 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/DisplaysService.hpp"
 #include "platform/EnginePlatform.hpp"
-#include "platform/Host.hpp"
+#include "platform/LaunchStack.hpp"
+#include "platform/NativeViews.hpp"
 
 namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeViews(setup.nativeViews), launchReason(setup.launchReason), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
-    platform::Host& host;
     Kernel& kernel;
+    platform::Window& window;
+    const platform::LaunchStack& launches;
+    const platform::NativeViews& nativeViews;
+    const std::string launchReason;
 
     // The services of the engine, which find the services of the process when the engine has no provider of its own.
     ServiceRegistry services;

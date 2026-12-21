@@ -14,7 +14,7 @@
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Style.hpp"
-#include "platform/Host.hpp"
+#include "platform/LaunchStack.hpp"
 
 namespace haylen::plugins {
 
@@ -74,7 +74,7 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     const math::Rect safe = viewport.getSafeRect();
     const float width = std::min(kWidth * unit, safe.width - 2.0F * kMargin * unit);
     const math::Rect panel{safe.x + (safe.width - width) * 0.5F, safe.y + kMargin * unit, width, kHeight * unit};
-    const platform::ReturnOverlayStyle& style = host.getReturnOverlayStyle();
+    const platform::ReturnOverlayStyle& style = launches.getReturnOverlay();
 
     canvas.begin({});
     canvas.drawPanel({.bounds = panel, .radius = 8.0F * unit, .color = style.panel, .borderWidth = unit, .borderColor = style.border});
