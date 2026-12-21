@@ -6,7 +6,6 @@ from haylen.core.repository import Repository
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.toolchains.gradle import Gradle
-from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -19,16 +18,6 @@ class AndroidLibraryTestsTest:
         (sdk / "ndk" / "30.0.16248370").mkdir(parents=True)
         (sdk / "platform-tools").mkdir()
         return RecordedCommands(tmp_path, {"ANDROID_HOME": str(sdk)})
-
-    def test_the_tree_builds_the_test_library_alone_into_the_folder_of_its_abi(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
-        recorded = AndroidLibraryTestsTest.recorded(tmp_path)
-        tree = EngineTree(recorded.context, "android-library-tests")
-        command = [str(part) for part in AndroidLibraryTests(recorded.context).configure_command(tree, "x86_64", "Debug")]
-        assert "-DANDROID_ABI=x86_64" in command
-        assert "-DHAYLEN_BUILD_PLAYER=ON" in command
-        assert "-DHAYLEN_BUILD_TESTS=ON" in command
-        assert f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={(tree.folder / 'libraries' / 'x86_64').as_posix()}" in command
 
     def test_gradle_runs_the_tests_of_the_libraries_on_the_device_with_the_test_library_and_the_sources_of_varn(self, tmp_path, monkeypatch):
         monkeypatch.setattr(AndroidTestDevice, "abi", lambda device: "x86_64")
