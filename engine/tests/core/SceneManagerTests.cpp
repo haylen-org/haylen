@@ -679,7 +679,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     auto shop = std::make_shared<test::RecordingScene>("shop", log);
     shop->loading = test::RecordingScene::Load::Deferred;
     // clang-format off
-    const ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&log](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
+    ScopedConnection taking(fixture.engine().getEvents().on<SceneManager::SceneLoadFailed>([&log](const SceneManager::SceneLoadFailed& failed, EventBus::Event& event) {
         log.push_back(std::string("error ") + failed.error->what());
         event.consume();
     }));
@@ -693,8 +693,9 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     fixture.frames(3, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"error closed", "shop:unload", "view:exit", "menu:resume", "menu:enterTransitionFinished"}));
     EXPECT_EQ(menu->getState(), Scene::State::Active);
+    taking.disconnect();
 
-    // A replace that fails after the menu unloaded uncovers the scene below it, while the failure reaches the error screen.
+    // A replace that fails after the menu unloaded uncovers the scene below it, while the failure that no listener takes reaches the error screen.
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
     cave->loading = test::RecordingScene::Load::Deferred;
     scenes.replace(cave, {.transition = graphics2d::SceneTransition::fade(0.5F)});
