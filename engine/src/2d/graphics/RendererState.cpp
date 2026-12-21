@@ -366,14 +366,43 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
         groupTargets.resize(index + 1);
     }
 
-    // A new size starts over, and the chains of the blurs grow the first time the group blurs at that size.
+    // A group takes the images of the group at its place in the frame before, or the spare images of its size, and only a size that no image has makes new ones, whose chains of the blurs grow the first time the group blurs at that size.
     GroupTargets& targets = groupTargets[index];
-    if (!targets.image.isValid() || targets.image.getWidth() != width || targets.image.getHeight() != height) {
-        targets = {};
-        targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+    if (targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height) {
+        return index;
     }
 
+    if (targets.image.isValid()) {
+        spareGroupTargets.push_back({.targets = std::move(targets), .frame = frame});
+    }
+
+    for (SpareGroupTargets& spare : spareGroupTargets) {
+        if (spare.targets.image.getWidth() == width && spare.targets.image.getHeight() == height) {
+            targets = std::move(spare.targets);
+            std::swap(spare, spareGroupTargets.back());
+            spareGroupTargets.pop_back();
+            return index;
+        }
+    }
+
+    targets = {};
+    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
     return index;
+}
+
+void RendererState::trimSpareGroupTargets() noexcept {
+    std::erase_if(spareGroupTargets, [this](const SpareGroupTargets& spare) { return frame - spare.frame > kSpareGroupFrames; });
+
+    std::size_t bytes = 0;
+    for (const SpareGroupTargets& spare : spareGroupTargets) {
+        bytes += spare.targets.getBytes();
+    }
+
+    while (bytes > kSpareGroupBytes) {
+        const auto oldest = std::ranges::min_element(spareGroupTargets, {}, &SpareGroupTargets::frame);
+        bytes -= oldest->targets.getBytes();
+        spareGroupTargets.erase(oldest);
+    }
 }
 
 void RendererState::closeCanvas() {
@@ -389,7 +418,7 @@ void RendererState::closeCanvas() {
     canvasOpen = false;
 }
 
-void RendererState::resetFrame() noexcept {
+void RendererState::resetFrame() {
     instances.clear();
     upload.clear();
     splats.clear();
@@ -405,9 +434,16 @@ void RendererState::resetFrame() noexcept {
     savedFadeMarks.clear();
     savedLayerOffsets.clear();
 
-    // Images past what this frame used go back to the device.
+    // Images past what this frame used wait as spares for a group that comes back.
+    for (std::size_t index = groupTargetsUsed; index < groupTargets.size(); ++index) {
+        if (groupTargets[index].image.isValid()) {
+            spareGroupTargets.push_back({.targets = std::move(groupTargets[index]), .frame = frame});
+        }
+    }
+
     groupTargets.resize(groupTargetsUsed);
     groupTargetsUsed = 0;
+    trimSpareGroupTargets();
     items.clear();
     commands.clear();
     canvases.clear();

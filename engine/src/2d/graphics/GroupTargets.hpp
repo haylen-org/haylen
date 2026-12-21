@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <vector>
 
 #include "haylen/graphics/RenderTarget.hpp"
@@ -12,6 +13,23 @@ struct GroupTargets {
     graphics::RenderTarget image;
     std::vector<std::array<graphics::RenderTarget, 2>> blur;
     std::vector<std::array<graphics::RenderTarget, 2>> shadow;
+
+    // The bytes of color that the images hold, four for each pixel.
+    [[nodiscard]] std::size_t getBytes() const noexcept {
+        std::size_t bytes = getBytes(image);
+        for (const std::vector<std::array<graphics::RenderTarget, 2>>* chain : {&blur, &shadow}) {
+            for (const std::array<graphics::RenderTarget, 2>& pair : *chain) {
+                bytes += getBytes(pair[0]) + getBytes(pair[1]);
+            }
+        }
+
+        return bytes;
+    }
+
+  private:
+    [[nodiscard]] static std::size_t getBytes(const graphics::RenderTarget& target) noexcept {
+        return target.isValid() ? static_cast<std::size_t>(target.getWidth()) * static_cast<std::size_t>(target.getHeight()) * 4U : 0U;
+    }
 };
 
 } // namespace haylen::graphics2d

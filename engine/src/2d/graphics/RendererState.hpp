@@ -128,6 +128,16 @@ struct RendererState {
         std::size_t depth = 0;
     };
 
+    // The frames that the images of a group that no group took wait for a group of their size to come back, such as one that a hover fades in and out, and the bytes of color that the waiting images may hold, past which the oldest go back to the device.
+    static constexpr std::uint64_t kSpareGroupFrames = 120;
+    static constexpr std::size_t kSpareGroupBytes = 32U * 1024U * 1024U;
+
+    // The images of a group that no group of the frame took, with the frame that left them.
+    struct SpareGroupTargets {
+        GroupTargets targets;
+        std::uint64_t frame = 0;
+    };
+
     // The submissions numbered so far on the frame thread, where one engine runs at a time.
     static std::uint64_t submissions;
 
@@ -210,6 +220,7 @@ struct RendererState {
     std::vector<std::uint32_t> savedFadeMarks;
     std::vector<int> savedLayerOffsets;
     std::vector<GroupTargets> groupTargets;
+    std::vector<SpareGroupTargets> spareGroupTargets;
 
     // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
     Box2D maskBox;
@@ -310,12 +321,15 @@ struct RendererState {
     // Returns the next image of the groups of the frame, with the size of the pass of a canvas.
     [[nodiscard]] std::size_t acquireGroupTarget(math::Vec2 size);
 
+    // Lets go of the spare images of groups past their age, then of the oldest while they hold more than their bytes.
+    void trimSpareGroupTargets() noexcept;
+
     void openCanvas(Canvas next);
 
     // Drops the transforms, tints and clips of `pushClip` that the draws of a canvas took, as a new canvas and the overlays of a canvas start without them.
     void clearPlacement() noexcept;
     void closeCanvas();
-    void resetFrame() noexcept;
+    void resetFrame();
 
     // Throws when a draw would sample the image its canvas draws into, which no GPU can read and write in one pass.
     void requireReadable(const graphics::TextureResource* texture);

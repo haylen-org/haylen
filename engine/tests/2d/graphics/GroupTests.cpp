@@ -156,6 +156,30 @@ TEST_F(GroupTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     EXPECT_EQ(frame.passes[2].draws, 3);
 }
 
+// A group that a hover fades in and out takes back the image it left in the frames before, and the spare image goes back to the device once it waited longer than its age.
+TEST_F(GroupTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
+    gpu::NullDevice& gpu = fixture.device().getGpu();
+    // clang-format off
+    const auto drawPlain = [this](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(camera);
+        renderer.drawRect({-60.0F, -60.0F, 120.0F, 120.0F}, math::Color::white());
+    };
+    // clang-format on
+
+    (void)renderGroup({.opacity = 0.5F});
+    const std::size_t withGroup = gpu.getImageCount();
+    (void)test::FrameRenderer::renderOnce(fixture, drawPlain);
+    EXPECT_EQ(gpu.getImageCount(), withGroup);
+    (void)renderGroup({.opacity = 0.5F});
+    EXPECT_EQ(gpu.getImageCount(), withGroup);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    (void)test::FrameRenderer::renderOnce(fixture, drawPlain);
+    fixture.frames(static_cast<int>(RendererState::kSpareGroupFrames) + 2);
+    EXPECT_LT(gpu.getImageCount(), withGroup);
+}
+
 TEST_F(GroupTest, ClosesWhatACanvasLeavesOpen) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
