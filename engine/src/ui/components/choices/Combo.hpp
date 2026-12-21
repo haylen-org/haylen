@@ -14,6 +14,7 @@
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
+#include "ui/components/PopupField.hpp"
 
 namespace haylen::ui {
 
@@ -53,7 +54,7 @@ class Combo final : public Component {
     std::string selected;
     TextValue placeholder;
     Popup popup;
-    bool listOpen = false;
+    PopupField field;
 };
 
 } // namespace haylen::ui
