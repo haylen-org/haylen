@@ -496,7 +496,7 @@ The class `haylen::platform::Bridge` in `engine/include/haylen/platform/Bridge.h
 | `emit(std::string_view event, std::string_view payloadJson, buffers = {}, const Bridge::EmitOptions& options = {})` | Sends an event with the byte buffers of its JSON, from any thread. With `options.retain` it waits for the first listener of its name, and with `options.batched` it arrives in the list of its frame. |
 | `getPendingCallCount()` | The calls that still wait for an answer. |
 
-The engine gives C++ code two more services next to the bridge. The function `engine.getAppPlugins()` returns the plugins of `haylen.json` as `haylen::platform::AppPlugin` records with `id`, `version`, `config` and `native`. The function `engine.getScreens()` returns the `haylen::platform::Screens` that open the screens of plugins, as the [plugin guide](plugins.md#screens-in-c) describes.
+The engine gives C++ code two more services next to the bridge. The function `engine.getAppPlugins()` returns the plugins of `haylen.json` as `haylen::platform::AppPlugin` records with `id`, `version`, `parameters` and `native`. The function `engine.getScreens()` returns the `haylen::platform::Screens` that open the screens of plugins, as the [plugin guide](plugins.md#screens-in-c) describes.
 
 A plugin is the usual home for C++ handlers, because its `start` runs with every new engine:
 

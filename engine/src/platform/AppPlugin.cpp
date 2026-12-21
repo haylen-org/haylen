@@ -6,10 +6,10 @@ namespace haylen::platform {
 
 AppPlugin AppPlugin::read(const io::Package& package, std::string_view id, const core::Json& parameters) {
     const PluginManifest manifest = PluginManifest::read(package, id);
-    AppPlugin plugin{.id = std::string(id), .version = manifest.getVersion(), .config = parameters};
+    AppPlugin plugin{.id = std::string(id), .version = manifest.getVersion(), .parameters = parameters};
     for (const auto& [name, value] : manifest.getDefaults().items()) {
-        if (!plugin.config.contains(name)) {
-            plugin.config[name] = value;
+        if (!plugin.parameters.contains(name)) {
+            plugin.parameters[name] = value;
         }
     }
 

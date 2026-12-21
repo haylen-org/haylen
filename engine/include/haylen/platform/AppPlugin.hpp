@@ -20,7 +20,7 @@ struct AppPlugin {
     std::string version;
 
     // The parameter values of `haylen.json` over the defaults that `plugin.json` declares.
-    core::Json config = core::Json::object();
+    core::Json parameters = core::Json::object();
 
     // Whether the native part of the plugin runs on this platform.
     bool native = false;

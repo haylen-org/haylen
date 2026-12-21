@@ -231,7 +231,7 @@ int BridgeBinding::getPluginVersion(lua_State* L) {
 
 // The values of `haylen.json` over the defaults of `plugin.json`.
 int BridgeBinding::getPluginParameters(lua_State* L) {
-    lua::JsonConverter::push(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).config);
+    lua::JsonConverter::push(L, lua::Userdata::check<haylen::platform::AppPlugin>(L, 1).parameters);
     return 1;
 }
 
