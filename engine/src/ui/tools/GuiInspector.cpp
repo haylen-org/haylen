@@ -9,6 +9,7 @@
 
 #include <imgui.h>
 
+#include "core/VariantJson.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -20,7 +21,6 @@
 #include "ui/motion/MotionSet.hpp"
 #include "ui/style/StyleResolver.hpp"
 #include "ui/style/StyleWriter.hpp"
-#include "ui/tools/VariantJson.hpp"
 
 namespace haylen::ui {
 
@@ -250,7 +250,7 @@ void GuiInspector::logEvent(std::uint64_t frame, std::string_view kind, const No
     entry.value = core::Json::object();
     const core::TypeDescriptor& type = event.getType();
     for (const core::TypeDescriptor::Property& property : type.getProperties()) {
-        entry.value[property.getName()] = VariantJson::toJson(type.read(event.getValue(), property));
+        entry.value[property.getName()] = core::VariantJson::toJson(type.read(event.getValue(), property));
     }
 
     if (const NodeEvent::Cell* cell = event.getCell()) {

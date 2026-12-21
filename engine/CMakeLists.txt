@@ -587,6 +587,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/TypeRegistry.cpp
   src/core/Utf8.cpp
   src/core/Variant.cpp
+  src/core/VariantJson.cpp
   src/debug/ConnectionHandles.cpp
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
@@ -1114,7 +1115,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/tools/GuiInspector.cpp
   src/ui/tools/PropertyEditors.cpp
   src/ui/tools/UndoStack.cpp
-  src/ui/tools/VariantJson.cpp
   src/ui/Typography.cpp
   src/ui/Widgets.cpp
 )

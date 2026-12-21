@@ -14,12 +14,12 @@
 
 #include <fast_float/fast_float.h>
 
+#include "core/VariantJson.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
-#include "ui/tools/VariantJson.hpp"
 
 namespace haylen::ui {
 
@@ -151,7 +151,7 @@ std::string BuiltInEditors::toText(const core::Variant& value) {
     case Kind::String:
         return value.getString();
     default:
-        return VariantJson::toJson(value).dump();
+        return core::VariantJson::toJson(value).dump();
     }
 }
 
@@ -310,7 +310,7 @@ bool BuiltInEditors::acceptsVector(const Field& field, const core::Variant& valu
 }
 
 void BuiltInEditors::showVector(const Field&, const core::Variant& value, core::Json& fields) {
-    const core::Json components = VariantJson::toJson(value);
+    const core::Json components = core::VariantJson::toJson(value);
     for (std::size_t axis = 0; axis < components.size(); ++axis) {
         fields[kAxes[axis]] = components[axis];
     }
@@ -572,7 +572,7 @@ core::Variant BuiltInEditors::readBorder(const Field&, const core::Variant& curr
 
 // An object of the app has no text, so its editor shows the name of its kind, which the tool keeps from being changed.
 void BuiltInEditors::showText(const Field&, const core::Variant& value, core::Json& fields) {
-    fields["value"] = value.getKind() == Kind::Object ? std::string("object") : VariantJson::toJson(value).dump();
+    fields["value"] = value.getKind() == Kind::Object ? std::string("object") : core::VariantJson::toJson(value).dump();
 }
 
 core::Variant BuiltInEditors::readText(const Field&, const core::Variant&, std::string_view, const core::Json& value) {
@@ -581,7 +581,7 @@ core::Variant BuiltInEditors::readText(const Field&, const core::Variant&, std::
         throw std::invalid_argument("The text is not a value in JSON, such as 12, \"text\", [1, 2] or {\"x\": 1}.");
     }
 
-    return VariantJson::fromJson(parsed);
+    return core::VariantJson::fromJson(parsed);
 }
 
 } // namespace haylen::ui
