@@ -27,7 +27,6 @@
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
-#include "platform/FrameCallbackGate.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -595,7 +594,7 @@ void Device::waitForSurfaces() {
 
 // A window system that holds the presents of a surface, such as a compositor whose outputs sleep, shows nothing for as long as it holds them, so a wait that runs out after the time that counts as holding lets the next frame go on, and the swapchain then keeps the frames from running ahead.
 void Device::waitForPresents() {
-    const auto timeout = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(platform::FrameCallbackGate::kHeldSeconds));
+    const auto timeout = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(Surface::kHeldPresentSeconds));
     for (const std::unique_ptr<SurfaceChain>& chain : chains) {
         if (chain == nullptr || !chain->swapchain) {
             continue;
