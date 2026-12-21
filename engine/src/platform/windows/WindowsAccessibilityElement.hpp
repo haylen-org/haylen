@@ -10,15 +10,21 @@
 #include <optional>
 #include <uiautomation.h>
 
+#include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 
 namespace haylen::platform {
 
 class WindowsAccessibilityTree;
 
-// The provider of UI Automation for one element of the tree, with the patterns of its kind: buttons invoke, check boxes and switches toggle, sliders and progress bars give a range value, fields give the text of their value, tabs and radio buttons are selection items and combo boxes expand and collapse. It reads the element from the tree at every call, and an element that left the tree answers that it is no longer available.
-class WindowsAccessibilityElement final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider, public IToggleProvider, public IRangeValueProvider, public IValueProvider, public ISelectionItemProvider, public IExpandCollapseProvider {
+// The provider of UI Automation for one element of the tree, with the patterns of its kind: buttons invoke, check boxes and switches toggle, sliders and progress bars give a range value, fields give the text of their value, tabs and radio buttons are selection items, combo boxes expand and collapse, and an element whose value has characters serves the text pattern over them. It reads the element from the tree at every call, and an element that left the tree answers that it is no longer available.
+class WindowsAccessibilityElement final : public IRawElementProviderSimple, public IRawElementProviderFragment, public IInvokeProvider, public IToggleProvider, public IRangeValueProvider, public IValueProvider, public ISelectionItemProvider, public IExpandCollapseProvider, public ITextProvider {
   public:
+    // The errors of UI Automation, which its header defines as unsigned numbers, while its methods answer them as an `HRESULT`.
+    static constexpr HRESULT kElementNotAvailable = static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE);
+    static constexpr HRESULT kElementNotEnabled = static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED);
+    static constexpr HRESULT kInvalidOperation = static_cast<HRESULT>(UIA_E_INVALIDOPERATION);
+
     WindowsAccessibilityElement(std::weak_ptr<WindowsAccessibilityTree> owner, std::uint64_t element) noexcept;
 
     WindowsAccessibilityElement(const WindowsAccessibilityElement&) = delete;
@@ -70,6 +76,16 @@ class WindowsAccessibilityElement final : public IRawElementProviderSimple, publ
     IFACEMETHODIMP Collapse() override;
     IFACEMETHODIMP get_ExpandCollapseState(ExpandCollapseState* state) override;
 
+    IFACEMETHODIMP GetSelection(SAFEARRAY** ranges) override;
+    IFACEMETHODIMP GetVisibleRanges(SAFEARRAY** ranges) override;
+    IFACEMETHODIMP RangeFromChild(IRawElementProviderSimple* child, ITextRangeProvider** range) override;
+    IFACEMETHODIMP RangeFromPoint(UiaPoint point, ITextRangeProvider** range) override;
+    IFACEMETHODIMP get_DocumentRange(ITextRangeProvider** range) override;
+    IFACEMETHODIMP get_SupportedTextSelection(SupportedTextSelection* selection) override;
+
+    // Asks the UI for an action of a screen reader on the element, which an element that is disabled or does not take the action refuses.
+    [[nodiscard]] HRESULT perform(Accessibility::Request request) const;
+
     // The control type of UI Automation for a role, and whether the role takes a pattern.
     [[nodiscard]] static CONTROLTYPEID getControlType(AccessibilityElement::Role role) noexcept;
     [[nodiscard]] static bool hasPattern(const AccessibilityElement& element, PATTERNID pattern) noexcept;
@@ -80,14 +96,16 @@ class WindowsAccessibilityElement final : public IRawElementProviderSimple, publ
     [[nodiscard]] static double readNumber(const std::string& text) noexcept;
 
   private:
-    // The errors of UI Automation, which its header defines as unsigned numbers, while its methods answer them as an `HRESULT`.
-    static constexpr HRESULT kElementNotAvailable = static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE);
-    static constexpr HRESULT kElementNotEnabled = static_cast<HRESULT>(UIA_E_ELEMENTNOTENABLED);
-    static constexpr HRESULT kInvalidOperation = static_cast<HRESULT>(UIA_E_INVALIDOPERATION);
+    [[nodiscard]] static LiveSetting getLiveSetting(AccessibilityElement::Live live) noexcept;
 
     [[nodiscard]] std::shared_ptr<WindowsAccessibilityTree> lockTree() const;
     [[nodiscard]] std::optional<AccessibilityElement> read() const;
-    [[nodiscard]] HRESULT perform(AccessibilityElement::Action action) const;
+    [[nodiscard]] HRESULT setText(LPCWSTR value);
+    [[nodiscard]] HRESULT getSelection(SAFEARRAY** ranges) const;
+    [[nodiscard]] HRESULT getVisibleRanges(SAFEARRAY** ranges) const;
+    [[nodiscard]] HRESULT rangeFromChild(IRawElementProviderSimple* child, ITextRangeProvider** range) const;
+    [[nodiscard]] HRESULT rangeFromPoint(ITextRangeProvider** range) const;
+    [[nodiscard]] HRESULT getDocumentRange(ITextRangeProvider** range) const;
     [[nodiscard]] HRESULT returnFragment(std::uint64_t element, IRawElementProviderFragment** found) const;
 
     ~WindowsAccessibilityElement() = default;

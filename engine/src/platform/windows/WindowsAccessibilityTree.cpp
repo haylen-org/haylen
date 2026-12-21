@@ -63,8 +63,8 @@ void WindowsAccessibilityTree::announce(std::string_view text, bool interrupt) {
     SysFreeString(displayString);
 }
 
-void WindowsAccessibilityTree::perform(std::uint64_t element, AccessibilityElement::Action action) const {
-    performer({.element = element, .action = action});
+void WindowsAccessibilityTree::perform(const Accessibility::Request& request) const {
+    performer(request);
 }
 
 Microsoft::WRL::ComPtr<WindowsAccessibilityRoot> WindowsAccessibilityTree::getRoot() {
@@ -166,7 +166,7 @@ void WindowsAccessibilityTree::forget(std::uint64_t id) {
     providers.erase(id);
 }
 
-// The elements that left go before the changed ones, since an element that an update removes and gives again comes back new. Every other changed element raises the events of what changed since clients last heard of it. The elements take a lock of their own and never call the tree, so the tree reads them while it holds its lock.
+// The elements that left go before the changed ones, since an element that an update removes and gives again comes back new. Every other changed element raises the events of what changed since clients last heard of it, and a live element whose label or value came or changed raises the change of its live region, which screen readers say as its live setting asks. The elements take a lock of their own and never call the tree, so the tree reads them while it holds its lock.
 void WindowsAccessibilityTree::follow(const AccessibilityElements& source, const AccessibilityElements::Changes& changes, std::vector<Change>& found) {
     if (changes.replaces) {
         const std::unordered_set<std::uint64_t> kept(changes.changed.begin(), changes.changed.end());
@@ -190,9 +190,13 @@ void WindowsAccessibilityTree::follow(const AccessibilityElements& source, const
         found.insert(found.end(), elementChanges.begin(), elementChanges.end());
         known->second = std::move(element);
     }
+
+    for (const std::uint64_t id : changes.told) {
+        found.push_back({.id = id, .event = UIA_LiveRegionChangedEventId});
+    }
 }
 
-// The name, the value and the states that screen readers follow, each as the property of UI Automation that carries it.
+// The name, the value and the states that screen readers follow, each as the property of UI Automation that carries it, and the text and the selection of an element with the text pattern as the events of that pattern.
 std::vector<WindowsAccessibilityTree::Change> WindowsAccessibilityTree::compare(const AccessibilityElement& before, const AccessibilityElement& after) {
     std::vector<Change> changes;
     if (before.label != after.label) {
@@ -201,6 +205,15 @@ std::vector<WindowsAccessibilityTree::Change> WindowsAccessibilityTree::compare(
 
     if (before.value != after.value && WindowsAccessibilityElement::hasPattern(after, UIA_ValuePatternId)) {
         changes.push_back({.id = after.id, .property = UIA_ValueValuePropertyId, .before = core::WideText::toWide(before.value), .after = core::WideText::toWide(after.value)});
+    }
+
+    const bool textual = WindowsAccessibilityElement::hasPattern(after, UIA_TextPatternId);
+    if (before.value != after.value && textual) {
+        changes.push_back({.id = after.id, .event = UIA_Text_TextChangedEventId});
+    }
+
+    if ((before.text.selectionStart != after.text.selectionStart || before.text.selectionEnd != after.text.selectionEnd) && textual) {
+        changes.push_back({.id = after.id, .event = UIA_Text_TextSelectionChangedEventId});
     }
 
     if (before.value != after.value && WindowsAccessibilityElement::hasRange(after)) {

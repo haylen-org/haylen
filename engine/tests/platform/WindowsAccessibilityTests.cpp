@@ -31,7 +31,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     void show(const std::vector<AccessibilityElement>& shown, std::uint64_t focused) {
         std::vector<HaylenPlatformAccessibilityElement> values;
         for (const AccessibilityElement& element : shown) {
-            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions}));
+            values.push_back(AccessibilityClient::Element::toC({.id = element.id, .parent = element.parent, .bounds = element.bounds, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = element.text.graphemes, .wordStarts = element.text.wordStarts, .lineStarts = element.text.lineStarts, .selectionStart = element.text.selectionStart, .selectionEnd = element.text.selectionEnd}));
         }
 
         const AccessibilityElements::Changes changes = elements->apply({.elements = values, .replaces = true, .focused = focused});
@@ -41,7 +41,7 @@ class WindowsAccessibilityTest : public ::testing::Test {
     [[nodiscard]] static std::vector<AccessibilityElement> makeElements(bool withSlider) {
         const auto bits = [](int value) { return static_cast<std::uint8_t>(value); };
         std::vector<AccessibilityElement> elements{
-            {.id = 1, .bounds = {0.0F, 0.0F, 400.0F, 300.0F}, .role = Role::Group, .label = "Settings"}, {.id = 2, .parent = 1, .bounds = {10.0F, 10.0F, 100.0F, 40.0F}, .role = Role::Button, .label = "Play", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)}, {.id = 3, .parent = 1, .bounds = {10.0F, 60.0F, 100.0F, 40.0F}, .role = Role::CheckBox, .label = "Music", .states = bits(AccessibilityElement::Checked), .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)}, {.id = 4, .parent = 1, .bounds = {10.0F, 110.0F, 200.0F, 40.0F}, .role = Role::Slider, .label = "Volume", .value = "40", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Increment | AccessibilityElement::Decrement)}, {.id = 5, .bounds = {0.0F, 300.0F, 400.0F, 40.0F}, .role = Role::TextField, .label = "Name", .value = "Ana", .actions = bits(AccessibilityElement::Focus)},
+            {.id = 1, .bounds = {0.0F, 0.0F, 400.0F, 300.0F}, .role = Role::Group, .label = "Settings"}, {.id = 2, .parent = 1, .bounds = {10.0F, 10.0F, 100.0F, 40.0F}, .role = Role::Button, .label = "Play", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)}, {.id = 3, .parent = 1, .bounds = {10.0F, 60.0F, 100.0F, 40.0F}, .role = Role::CheckBox, .label = "Music", .states = bits(AccessibilityElement::Checked), .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Activate)}, {.id = 4, .parent = 1, .bounds = {10.0F, 110.0F, 200.0F, 40.0F}, .role = Role::Slider, .label = "Volume", .value = "40", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::Increment | AccessibilityElement::Decrement)}, {.id = 5, .bounds = {0.0F, 300.0F, 400.0F, 40.0F}, .role = Role::TextField, .label = "Name", .value = "Ana", .actions = bits(AccessibilityElement::Focus | AccessibilityElement::ReplaceText)},
         };
 
         if (!withSlider) {
@@ -65,6 +65,52 @@ class WindowsAccessibilityTest : public ::testing::Test {
         std::wstring name = value.vt == VT_BSTR ? value.bstrVal : L"";
         VariantClear(&value);
         return name;
+    }
+
+    // A field that says "Hi" with an emoji on its first line and "there" on its second, with the emoji selected. The emoji is one character of four bytes, which UI Automation counts as two UTF-16 units.
+    [[nodiscard]] static AccessibilityElement makeField(std::uint8_t actions) {
+        const AccessibilityElement::TextRuns runs{.graphemes = {1, 1, 1, 4, 1, 1, 1, 1, 1, 1}, .wordStarts = {0, 3, 5}, .lineStarts = {0, 5}, .selectionStart = 3, .selectionEnd = 4};
+        return {.id = 7, .bounds = {0.0F, 0.0F, 300.0F, 60.0F}, .role = Role::TextField, .label = "Greeting", .value = "Hi \xF0\x9F\x98\x80\nthere", .actions = actions, .text = runs};
+    }
+
+    [[nodiscard]] static std::wstring readText(ITextRangeProvider* range) {
+        BSTR text = nullptr;
+        if (range == nullptr || FAILED(range->GetText(-1, &text)) || text == nullptr) {
+            throw std::runtime_error("A range of a text gave no text.");
+        }
+
+        std::wstring read(text, SysStringLen(text));
+        SysFreeString(text);
+        return read;
+    }
+
+    // The one range of the selection of a text.
+    [[nodiscard]] static Microsoft::WRL::ComPtr<ITextRangeProvider> readSelection(ITextProvider* text) {
+        SAFEARRAY* ranges = nullptr;
+        if (FAILED(text->GetSelection(&ranges)) || ranges == nullptr) {
+            throw std::runtime_error("A text gave no selection.");
+        }
+
+        LONG last = -1;
+        LONG index = 0;
+        Microsoft::WRL::ComPtr<IUnknown> first;
+        const bool single = SUCCEEDED(SafeArrayGetUBound(ranges, 1, &last)) && last == 0 && SUCCEEDED(SafeArrayGetElement(ranges, &index, first.GetAddressOf()));
+        SafeArrayDestroy(ranges);
+        Microsoft::WRL::ComPtr<ITextRangeProvider> range;
+        if (!single || FAILED(first.As(&range))) {
+            throw std::runtime_error("The selection of a text is not one range.");
+        }
+
+        return range;
+    }
+
+    [[nodiscard]] static Microsoft::WRL::ComPtr<ITextRangeProvider> getDocument(ITextProvider* text) {
+        Microsoft::WRL::ComPtr<ITextRangeProvider> document;
+        if (FAILED(text->get_DocumentRange(&document)) || !document) {
+            throw std::runtime_error("A text gave no range of its whole text.");
+        }
+
+        return document;
     }
 
     [[nodiscard]] static Fragment navigate(IRawElementProviderFragment* from, NavigateDirection direction) {
@@ -153,7 +199,7 @@ TEST_F(WindowsAccessibilityTest, GivesEachKindItsControlTypeAndPatterns) {
     EXPECT_HRESULT_SUCCEEDED(volume->SetValue(55.0));
     EXPECT_HRESULT_SUCCEEDED(volume->SetValue(10.0));
 
-    // A field tells that it can be edited, since a person types into the native field that it opens.
+    // A field whose text a screen reader replaces tells that it can be edited.
     const Microsoft::WRL::ComPtr<IValueProvider> name = getPattern<IValueProvider>(5, UIA_ValuePatternId);
     ASSERT_TRUE(name);
     BSTR text = nullptr;
@@ -291,6 +337,121 @@ TEST_F(WindowsAccessibilityTest, MovesTheChildrenOfAGroupThatMoves) {
     Fragment found;
     ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->ElementProviderFromPoint(70.0, 140.0, &found));
     EXPECT_EQ(readName(found.Get()), L"Volume");
+}
+
+// The text pattern serves the value and the selection of a field in UTF-16 units, where an emoji takes two, and an element without characters has no text pattern.
+TEST_F(WindowsAccessibilityTest, ServesTheTextOfAFieldWithItsSelection) {
+    show({makeField(static_cast<std::uint8_t>(AccessibilityElement::Focus))}, 7);
+    const Microsoft::WRL::ComPtr<ITextProvider> text = getPattern<ITextProvider>(7, UIA_TextPatternId);
+    ASSERT_TRUE(text);
+    const std::wstring selected = readText(readSelection(text.Get()).Get());
+    EXPECT_EQ(selected, L"\U0001F600");
+    EXPECT_EQ(selected.size(), 2U);
+    const std::wstring whole = readText(getDocument(text.Get()).Get());
+    EXPECT_EQ(whole, L"Hi \U0001F600\nthere");
+    EXPECT_EQ(whole.size(), 11U);
+
+    SupportedTextSelection supported = SupportedTextSelection_None;
+    ASSERT_HRESULT_SUCCEEDED(text->get_SupportedTextSelection(&supported));
+    EXPECT_EQ(supported, SupportedTextSelection_Single);
+    show(makeElements(true), 2);
+    EXPECT_FALSE(getPattern<ITextProvider>(2, UIA_TextPatternId));
+}
+
+// A range moves by the characters, the words and the lines of the text runs of the element.
+TEST_F(WindowsAccessibilityTest, MovesThroughTheCharactersWordsAndLinesOfTheText) {
+    show({makeField(static_cast<std::uint8_t>(AccessibilityElement::Focus))}, 7);
+    const Microsoft::WRL::ComPtr<ITextProvider> text = getPattern<ITextProvider>(7, UIA_TextPatternId);
+    ASSERT_TRUE(text);
+
+    const Microsoft::WRL::ComPtr<ITextRangeProvider> word = getDocument(text.Get());
+    ASSERT_HRESULT_SUCCEEDED(word->ExpandToEnclosingUnit(TextUnit_Word));
+    EXPECT_EQ(readText(word.Get()), L"Hi ");
+    int moved = 0;
+    ASSERT_HRESULT_SUCCEEDED(word->Move(TextUnit_Word, 1, &moved));
+    EXPECT_EQ(moved, 1);
+    EXPECT_EQ(readText(word.Get()), L"\U0001F600\n");
+    ASSERT_HRESULT_SUCCEEDED(word->Move(TextUnit_Word, 2, &moved));
+    EXPECT_EQ(moved, 1);
+    EXPECT_EQ(readText(word.Get()), L"there");
+
+    const Microsoft::WRL::ComPtr<ITextRangeProvider> line = getDocument(text.Get());
+    ASSERT_HRESULT_SUCCEEDED(line->ExpandToEnclosingUnit(TextUnit_Line));
+    EXPECT_EQ(readText(line.Get()), L"Hi \U0001F600\n");
+    ASSERT_HRESULT_SUCCEEDED(line->Move(TextUnit_Line, 1, &moved));
+    EXPECT_EQ(moved, 1);
+    EXPECT_EQ(readText(line.Get()), L"there");
+    ASSERT_HRESULT_SUCCEEDED(line->Move(TextUnit_Line, -1, &moved));
+    EXPECT_EQ(moved, -1);
+    EXPECT_EQ(readText(line.Get()), L"Hi \U0001F600\n");
+
+    // The end of a range that grows by characters takes the emoji whole.
+    const Microsoft::WRL::ComPtr<ITextRangeProvider> characters = getDocument(text.Get());
+    ASSERT_HRESULT_SUCCEEDED(characters->ExpandToEnclosingUnit(TextUnit_Character));
+    EXPECT_EQ(readText(characters.Get()), L"H");
+    ASSERT_HRESULT_SUCCEEDED(characters->MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 3, &moved));
+    EXPECT_EQ(moved, 3);
+    EXPECT_EQ(readText(characters.Get()), L"Hi \U0001F600");
+
+    int order = 0;
+    ASSERT_HRESULT_SUCCEEDED(characters->CompareEndpoints(TextPatternRangeEndpoint_End, readSelection(text.Get()).Get(), TextPatternRangeEndpoint_End, &order));
+    EXPECT_EQ(order, 0);
+    ASSERT_HRESULT_SUCCEEDED(characters->CompareEndpoints(TextPatternRangeEndpoint_Start, line.Get(), TextPatternRangeEndpoint_End, &order));
+    EXPECT_LT(order, 0);
+}
+
+// Selecting a range asks the UI to select its characters, and setting the value replaces every character of the field, which only a field that takes them allows.
+TEST_F(WindowsAccessibilityTest, ReportsTheSelectionAndTheTextThatAScreenReaderSets) {
+    show({makeField(static_cast<std::uint8_t>(AccessibilityElement::Focus | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText))}, 7);
+    const Microsoft::WRL::ComPtr<ITextProvider> text = getPattern<ITextProvider>(7, UIA_TextPatternId);
+    const Microsoft::WRL::ComPtr<IValueProvider> value = getPattern<IValueProvider>(7, UIA_ValuePatternId);
+    ASSERT_TRUE(text);
+    ASSERT_TRUE(value);
+    const Microsoft::WRL::ComPtr<ITextRangeProvider> line = getDocument(text.Get());
+    ASSERT_HRESULT_SUCCEEDED(line->ExpandToEnclosingUnit(TextUnit_Line));
+    int moved = 0;
+    ASSERT_HRESULT_SUCCEEDED(line->Move(TextUnit_Line, 1, &moved));
+    EXPECT_HRESULT_SUCCEEDED(line->Select());
+    EXPECT_HRESULT_SUCCEEDED(value->SetValue(L"Ana"));
+    BOOL readOnly = TRUE;
+    ASSERT_HRESULT_SUCCEEDED(value->get_IsReadOnly(&readOnly));
+    EXPECT_EQ(readOnly, FALSE);
+
+    ASSERT_EQ(requests.size(), 2U);
+    EXPECT_EQ(requests[0].element, 7U);
+    EXPECT_EQ(requests[0].action, AccessibilityElement::SetSelection);
+    EXPECT_EQ(requests[0].selectionStart, 5U);
+    EXPECT_EQ(requests[0].selectionEnd, 10U);
+    EXPECT_EQ(requests[1].action, AccessibilityElement::ReplaceText);
+    EXPECT_EQ(requests[1].selectionStart, 0U);
+    EXPECT_EQ(requests[1].selectionEnd, 10U);
+    EXPECT_EQ(requests[1].text, "Ana");
+
+    show({makeField(static_cast<std::uint8_t>(AccessibilityElement::Focus))}, 7);
+    EXPECT_EQ(line->Select(), static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
+    EXPECT_EQ(value->SetValue(L"Bo"), static_cast<HRESULT>(UIA_E_INVALIDOPERATION));
+    ASSERT_HRESULT_SUCCEEDED(value->get_IsReadOnly(&readOnly));
+    EXPECT_EQ(readOnly, TRUE);
+    EXPECT_EQ(requests.size(), 2U);
+}
+
+// A live element is a live region of UI Automation with its live setting, and every other element is off.
+TEST_F(WindowsAccessibilityTest, GivesALiveElementItsLiveSetting) {
+    show(
+        {
+            {.id = 1, .role = Role::Text, .label = "Score", .value = "10", .live = AccessibilityElement::Live::Polite},
+            {.id = 2, .role = Role::Alert, .label = "Saved", .live = AccessibilityElement::Live::Assertive},
+            {.id = 3, .role = Role::Heading, .label = "Level 1"},
+        },
+        0);
+
+    const std::vector<std::pair<std::uint64_t, LiveSetting>> expected{{1, LiveSetting::Polite}, {2, LiveSetting::Assertive}, {3, LiveSetting::Off}};
+    for (const auto& [id, setting] : expected) {
+        VARIANT live{};
+        ASSERT_HRESULT_SUCCEEDED(getElement(id)->GetPropertyValue(UIA_LiveSettingPropertyId, &live));
+        EXPECT_EQ(live.vt, static_cast<VARTYPE>(VT_I4));
+        EXPECT_EQ(live.lVal, static_cast<LONG>(setting));
+    }
 }
 
 } // namespace haylen::platform

@@ -45,7 +45,7 @@ class WindowsAccessibilityTree final : public std::enable_shared_from_this<Windo
     // Has screen readers say a text, after what they say or at once.
     void announce(std::string_view text, bool interrupt);
 
-    void perform(std::uint64_t element, AccessibilityElement::Action action) const;
+    void perform(const Accessibility::Request& request) const;
 
     [[nodiscard]] Microsoft::WRL::ComPtr<WindowsAccessibilityRoot> getRoot();
     [[nodiscard]] Microsoft::WRL::ComPtr<WindowsAccessibilityElement> getProvider(std::uint64_t id);

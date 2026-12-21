@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "core/WideText.hpp"
+#include "platform/BoundaryGuard.hpp"
 #include "platform/windows/WindowsAccessibilityRoot.hpp"
+#include "platform/windows/WindowsAccessibilityTextRange.hpp"
 #include "platform/windows/WindowsAccessibilityTree.hpp"
 
 namespace haylen::platform {
@@ -34,6 +36,8 @@ IFACEMETHODIMP WindowsAccessibilityElement::QueryInterface(REFIID interfaceId, v
         *object = static_cast<ISelectionItemProvider*>(this);
     } else if (interfaceId == __uuidof(IExpandCollapseProvider)) {
         *object = static_cast<IExpandCollapseProvider*>(this);
+    } else if (interfaceId == __uuidof(ITextProvider)) {
+        *object = static_cast<ITextProvider*>(this);
     } else {
         *object = nullptr;
         return E_NOINTERFACE;
@@ -135,7 +139,7 @@ IFACEMETHODIMP WindowsAccessibilityElement::GetPropertyValue(PROPERTYID property
         break;
     case UIA_LiveSettingPropertyId:
         value->vt = VT_I4;
-        value->lVal = element->role == AccessibilityElement::Role::Alert ? Assertive : Off;
+        value->lVal = getLiveSetting(element->live);
         break;
     case UIA_ItemStatusPropertyId:
         if (element->has(AccessibilityElement::Busy)) {
@@ -238,7 +242,7 @@ IFACEMETHODIMP WindowsAccessibilityElement::GetEmbeddedFragmentRoots(SAFEARRAY**
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::SetFocus() {
-    return perform(AccessibilityElement::Focus);
+    return perform({.action = AccessibilityElement::Focus});
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::get_FragmentRoot(IRawElementProviderFragmentRoot** found) {
@@ -253,11 +257,11 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_FragmentRoot(IRawElementProvider
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::Invoke() {
-    return perform(AccessibilityElement::Activate);
+    return perform({.action = AccessibilityElement::Activate});
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::Toggle() {
-    return perform(AccessibilityElement::Activate);
+    return perform({.action = AccessibilityElement::Activate});
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::get_ToggleState(ToggleState* state) {
@@ -275,11 +279,11 @@ IFACEMETHODIMP WindowsAccessibilityElement::SetValue(double value) {
 
     const double current = readNumber(element->value);
     if (value > current) {
-        return perform(AccessibilityElement::Increment);
+        return perform({.action = AccessibilityElement::Increment});
     }
 
     if (value < current) {
-        return perform(AccessibilityElement::Decrement);
+        return perform({.action = AccessibilityElement::Decrement});
     }
 
     return S_OK;
@@ -291,7 +295,7 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_Value(double* value) {
     return element ? S_OK : kElementNotAvailable;
 }
 
-// A range moves while the control takes steps. A field takes what a person types into the native field that it opens, so screen readers hear that it can be edited, while UI Automation itself sets no text.
+// A range moves while the control takes steps, and an element whose text a screen reader replaces takes a new value.
 IFACEMETHODIMP WindowsAccessibilityElement::get_IsReadOnly(BOOL* readOnly) {
     const std::optional<AccessibilityElement> element = read();
     if (!element) {
@@ -300,7 +304,7 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_IsReadOnly(BOOL* readOnly) {
     }
 
     const bool steps = hasRange(*element) && element->can(AccessibilityElement::Increment);
-    const bool editable = element->role == AccessibilityElement::Role::TextField && !element->has(AccessibilityElement::Disabled);
+    const bool editable = element->can(AccessibilityElement::ReplaceText) && !element->has(AccessibilityElement::Disabled);
     *readOnly = steps || editable ? FALSE : TRUE;
     return S_OK;
 }
@@ -323,20 +327,8 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_SmallChange(double* value) {
     return S_OK;
 }
 
-// A range takes a new number as text as well, and moves a step toward it.
 IFACEMETHODIMP WindowsAccessibilityElement::SetValue(LPCWSTR value) {
-    const std::optional<AccessibilityElement> element = read();
-    if (!element) {
-        return kElementNotAvailable;
-    }
-
-    if (!hasRange(*element)) {
-        return kInvalidOperation;
-    }
-
-    wchar_t* end = nullptr;
-    const double number = std::wcstod(value, &end);
-    return end != value ? SetValue(number) : E_INVALIDARG;
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return setText(value); });
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::get_Value(BSTR* value) {
@@ -346,11 +338,11 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_Value(BSTR* value) {
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::Select() {
-    return perform(AccessibilityElement::Activate);
+    return perform({.action = AccessibilityElement::Activate});
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::AddToSelection() {
-    return perform(AccessibilityElement::Activate);
+    return perform({.action = AccessibilityElement::Activate});
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::RemoveFromSelection() {
@@ -376,18 +368,65 @@ IFACEMETHODIMP WindowsAccessibilityElement::get_SelectionContainer(IRawElementPr
 
 IFACEMETHODIMP WindowsAccessibilityElement::Expand() {
     const std::optional<AccessibilityElement> element = read();
-    return element && !element->has(AccessibilityElement::Expanded) ? perform(AccessibilityElement::Activate) : S_OK;
+    return element && !element->has(AccessibilityElement::Expanded) ? perform({.action = AccessibilityElement::Activate}) : S_OK;
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::Collapse() {
     const std::optional<AccessibilityElement> element = read();
-    return element && element->has(AccessibilityElement::Expanded) ? perform(AccessibilityElement::Activate) : S_OK;
+    return element && element->has(AccessibilityElement::Expanded) ? perform({.action = AccessibilityElement::Activate}) : S_OK;
 }
 
 IFACEMETHODIMP WindowsAccessibilityElement::get_ExpandCollapseState(ExpandCollapseState* state) {
     const std::optional<AccessibilityElement> element = read();
     *state = element && element->has(AccessibilityElement::Expanded) ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed;
     return element ? S_OK : kElementNotAvailable;
+}
+
+IFACEMETHODIMP WindowsAccessibilityElement::GetSelection(SAFEARRAY** ranges) {
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return getSelection(ranges); });
+}
+
+IFACEMETHODIMP WindowsAccessibilityElement::GetVisibleRanges(SAFEARRAY** ranges) {
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return getVisibleRanges(ranges); });
+}
+
+IFACEMETHODIMP WindowsAccessibilityElement::RangeFromChild(IRawElementProviderSimple* child, ITextRangeProvider** range) {
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return rangeFromChild(child, range); });
+}
+
+// The engine knows where the element lies and not where each of its characters lies, so every point falls at the start of its text.
+IFACEMETHODIMP WindowsAccessibilityElement::RangeFromPoint(UiaPoint, ITextRangeProvider** range) {
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return rangeFromPoint(range); });
+}
+
+IFACEMETHODIMP WindowsAccessibilityElement::get_DocumentRange(ITextRangeProvider** range) {
+    return BoundaryGuard::run(__func__, E_FAIL, [&] { return getDocumentRange(range); });
+}
+
+// A text of the engine has one selection, which is its caret when it selects nothing.
+IFACEMETHODIMP WindowsAccessibilityElement::get_SupportedTextSelection(SupportedTextSelection* selection) {
+    *selection = SupportedTextSelection_Single;
+    return S_OK;
+}
+
+HRESULT WindowsAccessibilityElement::perform(Accessibility::Request request) const {
+    const std::shared_ptr<WindowsAccessibilityTree> owner = lockTree();
+    const std::optional<AccessibilityElement> element = owner != nullptr ? owner->find(id) : std::nullopt;
+    if (!element) {
+        return kElementNotAvailable;
+    }
+
+    if (element->has(AccessibilityElement::Disabled)) {
+        return kElementNotEnabled;
+    }
+
+    if (!element->can(request.action)) {
+        return kInvalidOperation;
+    }
+
+    request.element = id;
+    owner->perform(request);
+    return S_OK;
 }
 
 CONTROLTYPEID WindowsAccessibilityElement::getControlType(AccessibilityElement::Role role) noexcept {
@@ -453,9 +492,24 @@ bool WindowsAccessibilityElement::hasPattern(const AccessibilityElement& element
         return element.role == Role::Tab || element.role == Role::RadioButton;
     case UIA_ExpandCollapsePatternId:
         return element.role == Role::ComboBox;
+    case UIA_TextPatternId:
+        return !element.text.graphemes.empty();
     default:
         return false;
     }
+}
+
+LiveSetting WindowsAccessibilityElement::getLiveSetting(AccessibilityElement::Live live) noexcept {
+    switch (live) {
+    case AccessibilityElement::Live::Off:
+        return LiveSetting::Off;
+    case AccessibilityElement::Live::Polite:
+        return LiveSetting::Polite;
+    case AccessibilityElement::Live::Assertive:
+        return LiveSetting::Assertive;
+    }
+
+    return LiveSetting::Off;
 }
 
 bool WindowsAccessibilityElement::hasRange(const AccessibilityElement& element) noexcept {
@@ -481,22 +535,89 @@ std::optional<AccessibilityElement> WindowsAccessibilityElement::read() const {
     return owner != nullptr ? owner->find(id) : std::nullopt;
 }
 
-HRESULT WindowsAccessibilityElement::perform(AccessibilityElement::Action action) const {
-    const std::shared_ptr<WindowsAccessibilityTree> owner = lockTree();
-    const std::optional<AccessibilityElement> element = owner != nullptr ? owner->find(id) : std::nullopt;
+// A range takes a new number as text as well and moves a step toward it, and an element whose text a screen reader replaces takes the new text in place of all of its characters.
+HRESULT WindowsAccessibilityElement::setText(LPCWSTR value) {
+    if (value == nullptr) {
+        return E_INVALIDARG;
+    }
+
+    const std::optional<AccessibilityElement> element = read();
     if (!element) {
         return kElementNotAvailable;
     }
 
-    if (element->has(AccessibilityElement::Disabled)) {
-        return kElementNotEnabled;
+    if (hasRange(*element)) {
+        wchar_t* end = nullptr;
+        const double number = std::wcstod(value, &end);
+        return end != value ? SetValue(number) : E_INVALIDARG;
     }
 
-    if (!element->can(action)) {
-        return kInvalidOperation;
+    const auto characters = static_cast<std::uint32_t>(element->text.graphemes.size());
+    return perform({.action = AccessibilityElement::ReplaceText, .selectionStart = 0, .selectionEnd = characters, .text = core::WideText::toUtf8(value)});
+}
+
+HRESULT WindowsAccessibilityElement::getSelection(SAFEARRAY** ranges) const {
+    *ranges = nullptr;
+    const std::optional<AccessibilityElement> element = read();
+    if (!element) {
+        return kElementNotAvailable;
     }
 
-    owner->perform(id, action);
+    const Microsoft::WRL::ComPtr<WindowsAccessibilityTextRange> selection = WindowsAccessibilityTextRange::create(tree, id, element->text.selectionStart, element->text.selectionEnd);
+    return WindowsAccessibilityTextRange::returnArray(selection.Get(), ranges);
+}
+
+// Every character of the element shows wherever the element shows, so the whole text is visible.
+HRESULT WindowsAccessibilityElement::getVisibleRanges(SAFEARRAY** ranges) const {
+    *ranges = nullptr;
+    const std::optional<AccessibilityElement> element = read();
+    if (!element) {
+        return kElementNotAvailable;
+    }
+
+    const auto characters = static_cast<std::uint32_t>(element->text.graphemes.size());
+    const Microsoft::WRL::ComPtr<WindowsAccessibilityTextRange> visible = WindowsAccessibilityTextRange::create(tree, id, 0, characters);
+    return WindowsAccessibilityTextRange::returnArray(visible.Get(), ranges);
+}
+
+// The text of an element holds no objects, so the range of a child of the element is the empty range at the start of its text.
+HRESULT WindowsAccessibilityElement::rangeFromChild(IRawElementProviderSimple* child, ITextRangeProvider** range) const {
+    *range = nullptr;
+    const std::shared_ptr<WindowsAccessibilityTree> owner = lockTree();
+    if (owner == nullptr || !owner->find(id)) {
+        return kElementNotAvailable;
+    }
+
+    for (const std::uint64_t descendant : owner->getChildren(id)) {
+        const Microsoft::WRL::ComPtr<WindowsAccessibilityElement> provider = owner->getProvider(descendant);
+        if (child != nullptr && static_cast<IRawElementProviderSimple*>(provider.Get()) == child) {
+            *range = WindowsAccessibilityTextRange::create(tree, id, 0, 0).Detach();
+            return S_OK;
+        }
+    }
+
+    return E_INVALIDARG;
+}
+
+HRESULT WindowsAccessibilityElement::rangeFromPoint(ITextRangeProvider** range) const {
+    *range = nullptr;
+    if (!read()) {
+        return kElementNotAvailable;
+    }
+
+    *range = WindowsAccessibilityTextRange::create(tree, id, 0, 0).Detach();
+    return S_OK;
+}
+
+HRESULT WindowsAccessibilityElement::getDocumentRange(ITextRangeProvider** range) const {
+    *range = nullptr;
+    const std::optional<AccessibilityElement> element = read();
+    if (!element) {
+        return kElementNotAvailable;
+    }
+
+    const auto characters = static_cast<std::uint32_t>(element->text.graphemes.size());
+    *range = WindowsAccessibilityTextRange::create(tree, id, 0, characters).Detach();
     return S_OK;
 }
 

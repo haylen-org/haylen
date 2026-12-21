@@ -65,7 +65,7 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WindowsServices::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce, AccessibilityService::LiveRegions::Said)));
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WindowsAccessibility::isWanted, &WindowsAccessibility::update, &WindowsAccessibility::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&WindowsFonts::find, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<WindowsLinks>()));
     runtime.setPhases({.launch = &WindowsServices::launchPlatform, .end = {}});

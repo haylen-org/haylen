@@ -13,7 +13,7 @@ namespace haylen::platform {
 
 class WindowsAccessibilityTree;
 
-// Serves the UI to the screen readers of Windows, such as Narrator, through UI Automation: the window of the app answers `WM_GETOBJECT` with the root provider of its tree, the elements act through `AccessibilityRelay`, and the tree raises the events of focus, structure and properties, and the notifications of announcements.
+// Serves the UI to the screen readers of Windows, such as Narrator, through UI Automation: the window of the app answers `WM_GETOBJECT` with the root provider of its tree, the elements act through `AccessibilityRelay`, and the tree raises the events of focus, structure, properties, live regions and text, and the notifications of announcements.
 class WindowsAccessibility final {
   public:
     // Answers the request of UI Automation for the root of the window, and nothing for the other requests of `WM_GETOBJECT`, which the window passes on.
