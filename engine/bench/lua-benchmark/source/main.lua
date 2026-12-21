@@ -4,7 +4,7 @@
 --   `buffer`  Positions in a `FloatBuffer` written one value at a time, drawn with `graphics2d.drawBatch(texture, buffer, layout)`.
 --   `bulk`    Positions in a plain Lua array copied into the `FloatBuffer` with one `buffer:set` call, drawn the same way.
 --   `batch`   The bulk update feeding a persistent `SpriteBatch` through `batch:writeFields`.
--- Once the sprites are done, the hit benchmark of `contact-events.lua` runs.
+-- Once the sprites are done, the hit benchmark of `contact-events.lua` and the node benchmark of `node-transforms.lua` run.
 local benchmark = require('benchmark')
 local haylen = require('haylen')
 local debugging = require('haylen.debug')
@@ -14,6 +14,7 @@ local collections = require('haylen.collections')
 local scene = require('haylen.scene')
 
 local ContactEvents = require('contact-events')
+local NodeTransforms = require('node-transforms')
 
 local width, height, size, gravity, step = 1920, 1080, 4, 980, 1 / 60
 local counts = {10000, 100000, 1000000}
@@ -171,6 +172,7 @@ function bench:update()
         if not self.finished then
             self.finished = true
             ContactEvents.run()
+            NodeTransforms.run()
             haylen.quit()
         end
         return

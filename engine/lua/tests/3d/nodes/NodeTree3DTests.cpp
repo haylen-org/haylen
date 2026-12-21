@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::nodes3d {
@@ -81,8 +82,8 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
         local world = require('haylen.nodes').newWorld()
         local tree = nodes3d.tree(world)
         local parent = tree:add({position = m.vec3(0, 10, 0)})
-        local list = {}
-        for index = 1, 10 do list[index] = parent:add({}) end
+        local list = tree:newNodeList()
+        for index = 1, 10 do list:add(parent:add({})) end
         local values = collections.newFloatBuffer(71)
         for index = 1, 10 do
             values[index * 7 - 5] = index
@@ -96,6 +97,37 @@ TEST(Nodes3DLuaTest, MovesManyNodesAndUpdatesOnTheJobSystem) {
         return world[64] .. ' ' .. world[65] .. ' ' .. world[70] .. ' ' .. tree.updatedCount .. ' ' .. message:match('The transforms.*')
     )"), "10.0 10.0 1.0 11 The transforms of 3D nodes take seven floats for each node.");
     // clang-format on
+}
+
+// A frame moves a hundred thousand nodes from a float buffer and reads them back in two calls of Lua, which walk a list of the tree in place and allocate nothing.
+TEST(Nodes3DLuaTest, MovesAHundredThousandNodesInFramesThatAllocateNothing) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local collections = require('haylen.collections')
+        tree = require('haylen.nodes3d').tree(require('haylen.nodes').newWorld())
+        flock = tree:newNodeList()
+        for index = 1, 100000 do
+            flock:add(tree:add({}))
+        end
+        places = collections.newFloatBuffer(#flock * 7)
+        worlds = collections.newFloatBuffer(#flock * 7)
+        for index = 1, #flock do
+            places[index * 7 - 6] = index
+            places[index * 7] = 1
+        end
+        require('haylen.scene').push({update = function()
+            tree:writeTransforms(flock, places)
+            tree:readTransforms(flock, worlds)
+        end})
+    )");
+    // clang-format on
+
+    fixture.frames(3);
+    const test::AllocationTracker tracker;
+    fixture.frames(10);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(fixture.lua("return worlds[699994] .. ' ' .. worlds[700000]"), "100000.0 1.0");
 }
 
 TEST(Nodes3DLuaTest, TweensNodesNatively) {

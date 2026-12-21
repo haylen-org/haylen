@@ -64,21 +64,6 @@ class NodeBinding final {
     // Builds the node of the table of properties at index 2 under the tree or the node at index 1, which must be of the dimension of the builder, with its data, components and children, and pushes it.
     static int add(lua_State* L, haylen::nodes::Dimension dimension, Builder builder);
 
-    // Reads a list of nodes of a dimension.
-    template <typename NodeType> [[nodiscard]] static std::vector<NodeType> readNodes(lua_State* L, int index) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
-        std::vector<NodeType> nodes;
-        nodes.reserve(count);
-        for (std::size_t place = 1; place <= count; ++place) {
-            lua_rawgeti(L, index, static_cast<lua_Integer>(place));
-            nodes.push_back(lua::Userdata::check<NodeType>(L, -1));
-            lua_pop(L, 1);
-        }
-
-        return nodes;
-    }
-
     // Add the members that every tree and every node has to the class of a dimension.
     template <typename TreeType> static void addTreeMembers(lua::ClassBuilder<TreeType>& builder) {
         builder.function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("load", &lua::Binding::native<&treeLoad>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).property("size", &lua::Binding::native<&treeSize>).property("updatedCount", &lua::Binding::native<&treeUpdatedCount>).property("componentCount", &lua::Binding::native<&treeComponentCount>).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Userdata::equal<TreeType>);

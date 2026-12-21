@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <span>
 #include <utility>
-#include <vector>
 
+#include "2d/nodes/NodeList2DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "debug/PickRegistry.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
@@ -105,9 +105,16 @@ int Nodes2DBinding::pickNode(lua_State* L) {
 }
 
 // Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, three floats for each node from the position `first`: `x`, `y` and the rotation.
+// Makes a list of nodes of the tree with `newNodeList([nodes])`, filled from an array of its nodes.
+int Nodes2DBinding::treeNewNodeList(lua_State* L) {
+    static_cast<void>(checkTree(L, 1));
+    NodeList2D::push(L, 1, 2);
+    return 1;
+}
+
 int Nodes2DBinding::treeWriteTransforms(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
-    const std::vector<Node2D> nodes = NodeBinding::readNodes<Node2D>(L, 2);
+    const std::span<const Node2D> nodes = NodeList2D::read(L, 2, 1, "This list of nodes belongs to another 2D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
@@ -117,7 +124,7 @@ int Nodes2DBinding::treeWriteTransforms(lua_State* L) {
 
 int Nodes2DBinding::treeReadTransforms(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
-    const std::vector<Node2D> nodes = NodeBinding::readNodes<Node2D>(L, 2);
+    const std::span<const Node2D> nodes = NodeList2D::read(L, 2, 1, "This list of nodes belongs to another 2D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
@@ -139,7 +146,8 @@ void Nodes2DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree2D> trees(L);
     NodeBinding::addTreeMembers(trees);
-    trees.function("add", &lua::Binding::native<&add>).function("draw", &lua::Binding::native<&treeDraw>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    trees.function("add", &lua::Binding::native<&add>).function("draw", &lua::Binding::native<&treeDraw>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    NodeList2D::install(L);
 
     lua::ClassBuilder<Node2D> nodes(L);
     NodeBinding::addNodeMembers(nodes);

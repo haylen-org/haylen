@@ -165,11 +165,20 @@ scene.push({
 })
 ```
 
+### tree:newNodeList(nodes)
+
+Returns a new [`NodeList3D`](#nodelist3d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
+
+```lua
+local flock = tree:newNodeList()
+flock:add(tree:add({}))
+```
+
 ### tree:writeTransforms(nodes, buffer, first)
 
-Sets the local position and rotation of every node of the list `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics.
+Sets the local position and rotation of every node of the [`NodeList3D`](#nodelist3d) `nodes` from the `FloatBuffer` `buffer`, seven floats for each node in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. A rotation is normalized. The layout is the one of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics.
 
-- A node that is gone or belongs to another tree raises `The node was destroyed.` or `The node belongs to another tree.`, and a rotation of length zero raises its error, before any node moves.
+- A list of another tree raises `This list of nodes belongs to another 3D node tree.`, and a node of the list that was destroyed raises `The node was destroyed.`, and a rotation of length zero raises its error, before any node moves.
 - A buffer without seven values for each node from `first` raises `The transforms of 3D nodes take seven floats for each node.`.
 - A `first` outside the buffer raises an error about that argument.
 
@@ -185,9 +194,9 @@ local nodes3d = require('haylen.nodes3d')
 
 local nodesWorld = nodes.newWorld()
 local tree = nodes3d.tree(nodesWorld)
-local flock = {}
+local flock = tree:newNodeList()
 for index = 1, 100 do
-    flock[index] = tree:add({position = m.vec3(index, 10, 0)})
+    flock:add(tree:add({position = m.vec3(index, 10, 0)}))
 end
 local places = collections.newFloatBuffer(#flock * 7)
 tree:readTransforms(flock, places)
@@ -195,6 +204,32 @@ for index = 1, #flock do
     places[index * 7 - 5] = places[index * 7 - 5] + math.sin(index) * 0.1
 end
 tree:writeTransforms(flock, places)
+```
+
+## NodeList3D
+
+A `NodeList3D`, named `haylen.NodeList3D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+
+| Member | Meaning |
+| --- | --- |
+| `list[index]` | The node at the position, or `nil` past the ends. |
+| `#list` | The number of nodes. |
+| `list[index] = node` | Replaces the node at the position, or adds one at `#list + 1`. |
+| `list:add(node)` | Adds the node after the last one. |
+| `list:remove(index)` | Takes the node at the position out, or the last one without a position, moves the later ones down and returns it. |
+| `list:clear()` | Takes every node out. |
+
+- A node of another tree raises `This 3D node belongs to another 3D node tree.`.
+- A node that was destroyed raises `The 3D node was destroyed.` when it joins. A node that the list holds when it is destroyed stays in the list until the app takes it out, and the calls that read the list raise `The node was destroyed.` for it.
+- A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
+- A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
+
+```lua
+local flock = tree:newNodeList()
+for index = 1, 10 do
+    flock:add(tree:add({}))
+end
+flock:remove():destroy() -- Takes the last node out and destroys it.
 ```
 
 ## Node3D
@@ -387,7 +422,9 @@ scene.push({
 | `A 3D node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
-| `The node belongs to another tree.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `This list of nodes belongs to another 3D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |
+| `This 3D node belongs to another 3D node tree.` | Raised when a node joins a `NodeList3D`, as its section explains. |
+| `The 3D node was destroyed.` | Raised when a destroyed node joins a `NodeList3D`, as its section explains. |
 | `The transforms of 3D nodes take seven floats for each node.` | Raised by `tree:writeTransforms`, as its section explains. |
 | `A node under a parent scaled to nothing has no local position for a world position.` | Raised by [Properties](#properties), as its section explains. |
 | `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |

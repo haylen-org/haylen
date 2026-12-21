@@ -224,7 +224,7 @@ end
 
 -- Lists the nodes that move every frame, in the order of the values that move them.
 function NodeTree:collectMoving()
-    self.moving = {}
+    self.moving = self.tree:newNodeList()
     self.parts = {}
     for _, tank in ipairs(self.tanks) do
         for _, path in ipairs(NodeTree.movingPaths) do

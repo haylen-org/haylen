@@ -42,6 +42,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/navigation/NavigationOptions.cpp
   src/2d/navigation/NavMeshBinding.cpp
   src/2d/navigation/QueryFilterBinding.cpp
+  src/2d/nodes/NodeList2DBinding.cpp
   src/2d/nodes/Nodes2DBinding.cpp
   src/2d/particles/Particles2DBinding.cpp
   src/2d/physics/AssemblyBinding.cpp
@@ -118,6 +119,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/navigation/NavMeshBinding.cpp
   src/3d/navigation/NavVolumeBinding.cpp
   src/3d/navigation/QueryFilterBinding.cpp
+  src/3d/nodes/NodeList3DBinding.cpp
   src/3d/nodes/Nodes3DBinding.cpp
   src/3d/particles/Emitter3DBinding.cpp
   src/3d/particles/Trail3DBinding.cpp

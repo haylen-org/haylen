@@ -322,11 +322,20 @@ scene.push({
 })
 ```
 
+### tree:newNodeList(nodes)
+
+Returns a new [`NodeList2D`](#nodelist2d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
+
+```lua
+local units = tree:newNodeList()
+units:add(tree:add({}))
+```
+
 ### tree:writeTransforms(nodes, buffer, first)
 
-Sets the `x`, `y` and `rotation` of each node of the list `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order, from the position `first`, 1 unless the call names another. It moves many nodes in one call.
+Sets the `x`, `y` and `rotation` of each node of the [`NodeList2D`](#nodelist2d) `nodes` from three values of the [`FloatBuffer`](collections.md#float-buffers), in order, from the position `first`, 1 unless the call names another. It moves many nodes in one call.
 
-- A node that is gone or belongs to another tree raises `The node was destroyed.` or `The node belongs to another tree.` before any node moves.
+- A list of another tree raises `This list of nodes belongs to another 2D node tree.`, and a node of the list that was destroyed raises `The node was destroyed.` before any node moves.
 - A buffer without three values for each node from `first` raises `The transforms of 2D nodes take three floats for each node: x, y and rotation.`.
 - A `first` outside the buffer raises an error about that argument.
 
@@ -341,9 +350,9 @@ local nodes2d = require('haylen.nodes2d')
 
 local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
-local units = {}
+local units = tree:newNodeList()
 for index = 1, 100 do
-    units[index] = tree:add({})
+    units:add(tree:add({}))
 end
 local places = collections.newFloatBuffer(300)
 for index = 1, 100 do
@@ -353,6 +362,32 @@ tree:writeTransforms(units, places)
 local world = collections.newFloatBuffer(300)
 tree:readTransforms(units, world)
 print(world[298])
+```
+
+## NodeList2D
+
+A `NodeList2D`, named `haylen.NodeList2D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+
+| Member | Meaning |
+| --- | --- |
+| `list[index]` | The node at the position, or `nil` past the ends. |
+| `#list` | The number of nodes. |
+| `list[index] = node` | Replaces the node at the position, or adds one at `#list + 1`. |
+| `list:add(node)` | Adds the node after the last one. |
+| `list:remove(index)` | Takes the node at the position out, or the last one without a position, moves the later ones down and returns it. |
+| `list:clear()` | Takes every node out. |
+
+- A node of another tree raises `This 2D node belongs to another 2D node tree.`.
+- A node that was destroyed raises `The 2D node was destroyed.` when it joins. A node that the list holds when it is destroyed stays in the list until the app takes it out, and the calls that read the list raise `The node was destroyed.` for it.
+- A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
+- A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
+
+```lua
+local units = tree:newNodeList()
+for index = 1, 10 do
+    units:add(tree:add({}))
+end
+units:remove():destroy() -- Takes the last node out and destroys it.
 ```
 
 ## Node2D
@@ -537,7 +572,9 @@ scene.push({
 | `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
-| `The node belongs to another tree.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `This list of nodes belongs to another 2D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |
+| `This 2D node belongs to another 2D node tree.` | Raised when a node joins a `NodeList2D`, as its section explains. |
+| `The 2D node was destroyed.` | Raised when a destroyed node joins a `NodeList2D`, as its section explains. |
 | `The transforms of 2D nodes take three floats for each node: x, y and rotation.` | Raised by `tree:writeTransforms`, as its section explains. |
 | `This "add" builds nodes of 2D, so it needs a tree or a node of that dimension.` | Raised by `node:add`, as its section explains. |
 | `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |

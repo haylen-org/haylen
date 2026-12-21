@@ -54,6 +54,7 @@ class Nodes3DBinding final {
     static int tree(lua_State* L);
 
     static int add(lua_State* L);
+    static int treeNewNodeList(lua_State* L);
     static int treeWriteTransforms(lua_State* L);
     static int treeReadTransforms(lua_State* L);
 

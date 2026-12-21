@@ -2,8 +2,8 @@
 
 #include <span>
 #include <utility>
-#include <vector>
 
+#include "3d/nodes/NodeList3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -86,9 +86,16 @@ int Nodes3DBinding::add(lua_State* L) {
 }
 
 // Moves many nodes from a float buffer with `writeTransforms(nodes, buffer[, first])`, seven floats for each node from the position `first`.
+// Makes a list of nodes of the tree with `newNodeList([nodes])`, filled from an array of its nodes.
+int Nodes3DBinding::treeNewNodeList(lua_State* L) {
+    static_cast<void>(checkTree(L, 1));
+    NodeList3D::push(L, 1, 2);
+    return 1;
+}
+
 int Nodes3DBinding::treeWriteTransforms(lua_State* L) {
     NodeTree3D& tree = checkTree(L, 1);
-    const std::vector<Node3D> nodes = NodeBinding::readNodes<Node3D>(L, 2);
+    const std::span<const Node3D> nodes = NodeList3D::read(L, 2, 1, "This list of nodes belongs to another 3D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
@@ -98,7 +105,7 @@ int Nodes3DBinding::treeWriteTransforms(lua_State* L) {
 
 int Nodes3DBinding::treeReadTransforms(lua_State* L) {
     NodeTree3D& tree = checkTree(L, 1);
-    const std::vector<Node3D> nodes = NodeBinding::readNodes<Node3D>(L, 2);
+    const std::span<const Node3D> nodes = NodeList3D::read(L, 2, 1, "This list of nodes belongs to another 3D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
@@ -141,7 +148,8 @@ void Nodes3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree3D> trees(L);
     NodeBinding::addTreeMembers(trees);
-    trees.function("add", &lua::Binding::native<&add>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    NodeList3D::install(L);
 
     lua::ClassBuilder<Node3D> nodes(L);
     NodeBinding::addNodeMembers(nodes);

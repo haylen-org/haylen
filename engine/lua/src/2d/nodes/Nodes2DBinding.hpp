@@ -54,6 +54,7 @@ class Nodes2DBinding final {
 
     static int add(lua_State* L);
     static int treeDraw(lua_State* L);
+    static int treeNewNodeList(lua_State* L);
     static int treeWriteTransforms(lua_State* L);
     static int treeReadTransforms(lua_State* L);
 

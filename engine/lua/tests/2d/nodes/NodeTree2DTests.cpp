@@ -49,11 +49,11 @@ TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
     EXPECT_EQ(fixture.lua("local size = tree.size local ok, message = pcall(tree.add, tree, {name = 'both', components = {sprite2d = {texture = 'units/tank.png'}, text2d = {text = 'Hi'}}}) return tostring(tree.size == size) .. ' ' .. message:match('The node.*')"), "true The node \"both\" holds a \"sprite2d\" component, and a node holds one component of the group \"drawable2d\".");
 
-    // Many nodes move from a float buffer in one call.
+    // Many nodes move from a float buffer in one call, through a list of the tree that the call reads in place.
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
-        local list = {}
-        for index = 1, 10 do list[index] = tree:add({}) end
+        local list = tree:newNodeList()
+        for index = 1, 10 do list:add(tree:add({})) end
         local values = collections.newFloatBuffer(30)
         for index = 1, 10 do values[index * 3 - 2] = index values[index * 3 - 1] = -index end
         tree:writeTransforms(list, values)
@@ -63,6 +63,9 @@ TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
         return world[28] .. ' ' .. world[29]
     )"), "10.0 -10.0");
     // clang-format on
+    EXPECT_NE(fixture.lua("tree:newNodeList({nodes2d.tree(require('haylen.nodes').newWorld()):add({})})").find("This 2D node belongs to another 2D node tree."), std::string::npos);
+    EXPECT_NE(fixture.lua("local other = nodes2d.tree(require('haylen.nodes').newWorld()) other:writeTransforms(tree:newNodeList(), collections.newFloatBuffer(3))").find("This list of nodes belongs to another 2D node tree."), std::string::npos);
+    EXPECT_NE(fixture.lua("local gone = tree:add({}) gone:destroy() tree:newNodeList({gone})").find("The 2D node was destroyed."), std::string::npos);
 }
 
 TEST(Nodes2DLuaTest, DrawsTheComponentsThatCodeChanges) {

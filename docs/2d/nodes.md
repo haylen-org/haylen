@@ -337,7 +337,7 @@ print(coin.x)
 
 ## Moving many nodes at once
 
-Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)`. The method `tree:readTransforms(nodes, buffer)` copies the world positions and rotations back the same way. Both take the position of the first value in the buffer as a third argument, so one buffer holds several groups.
+Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)` with a list of the nodes that `tree:newNodeList()` makes and the engine reads in place. The method `tree:readTransforms(nodes, buffer)` copies the world positions and rotations back the same way. Both take the position of the first value in the buffer as a third argument, so one buffer holds several groups.
 
 ```lua
 local collections = require('haylen.collections')
@@ -346,9 +346,9 @@ local nodes2d = require('haylen.nodes2d')
 
 local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
-local birds = {}
+local birds = tree:newNodeList()
 for index = 1, 50 do
-    birds[index] = tree:add({name = 'bird' .. index})
+    birds:add(tree:add({name = 'bird' .. index}))
 end
 local places = collections.newFloatBuffer(150)
 for index = 1, 50 do
