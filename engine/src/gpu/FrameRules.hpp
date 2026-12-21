@@ -144,6 +144,9 @@ class FrameRules final {
     // Throws `ContractError` of the rule `PassOrder` inside a pass and of the rule `DebugGroup` while a debug group is open, and begins the next frame.
     void commit();
 
+    // Ends the frame of a lost device wherever it stood, inside a pass or a debug group as well, since a lost device records nothing more.
+    void abandonFrame() noexcept;
+
     // Throws `ContractError` of the rule `PassOrder` inside a pass and of the rule `Capture` for a capture that begins while one records or ends while none does.
     void beginCapture();
     void endCapture();

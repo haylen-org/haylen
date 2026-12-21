@@ -193,6 +193,10 @@ bool Device::isLost() const noexcept {
 
 // Buffers with data start mapped, which hands their contents over without a copy through the queue, and every size is a multiple of four bytes, which WebGPU maps, writes and copies in. A buffer that is not immutable takes the queue writes of a stream buffer or the copies of the writes into a dynamic buffer.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const std::size_t size = description.size;
 
@@ -236,6 +240,10 @@ void Device::writeLevel(WGPUTexture texture, int level, int width, int height, i
 
 // A dynamic image or a render target of more than one mip level whose format generates them is drawn into by the passes of `MipmapGenerator`, which sample its levels too. A transient image is an attachment alone, which nothing samples or copies.
 gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const bool generatesMipmaps = desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
@@ -280,6 +288,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
 // A view is a texture view of the range of its image, of the type of the view, which samples the depth of a depth stencil image. A volume view takes the one layer that WebGPU gives the views of volumes.
 gpu::Device::Image Device::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
 
@@ -301,6 +313,10 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     WGPUSamplerDescriptor descriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
     descriptor.label = Conversions::toText(desc.label);
@@ -453,6 +469,10 @@ WGPUPipelineLayout Device::getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBin
 
 // WebGPU programs of Haylen keep their uniform blocks in bind group 0 and their textures and samplers in bind group 1, as the shader compiler writes them.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
     const bool blocksInGroupZero = std::ranges::all_of(desc.blocks, [](const BlockBinding& block) { return block.set == 0; });
     const bool imagesInGroupOne = std::ranges::all_of(desc.textures, [](const TextureBinding& texture) { return texture.set == 1; }) && std::ranges::all_of(desc.samplers, [](const SamplerBinding& sampler) { return sampler.set == 1; });
@@ -484,6 +504,10 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
 // The browser compiles a module in the process of its GPU once it is made, so making the modules early lets that run while the app loads.
 void Device::prepareProgram(const ProgramDesc& desc, core::SerialQueue&) {
+    if (isLost()) {
+        return;
+    }
+
     const std::string* key = nullptr;
     static_cast<void>(acquireModule(desc.vertex.source, desc.label, key));
     static_cast<void>(acquireModule(desc.fragment.source, desc.label, key));
@@ -570,6 +594,10 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
 }
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
     PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
     if (desc.swapchain) {
@@ -706,6 +734,10 @@ void Device::destroy(Pipeline pipeline) noexcept {
 }
 
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
@@ -746,6 +778,10 @@ void Device::writeDynamic(const BufferRecord& record, std::size_t offset, std::s
 }
 
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
@@ -758,6 +794,10 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
 
 // Every write is checked before the first one reaches the queue, and each writes its region into its mip level at the layer of an array or a cube, or the slice of a volume, that its origin names.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
     for (const ImageWrite& write : writes) {
         ImageRules::checkWrite(images.get(write.image.id).description, write);
@@ -783,6 +823,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // Each smaller mip level draws from the source of the level above it, one pass for each of its layers or slices into the views that passes draw into it through, in the command encoder of the frame between the passes around the call. The pipeline is ready for the layers or slices of the second level, which no smaller level outnumbers.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
@@ -841,6 +885,10 @@ WGPUTextureView Device::getAttachmentView(ImageRecord& image, int mipLevel, int 
 
 // Every canvas draws with the samples of the canvas of the window.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const bool known = desc.surface == 0 || (desc.surface > 0 && static_cast<std::size_t>(desc.surface) <= surfaces.size() && surfaces[static_cast<std::size_t>(desc.surface - 1)] != nullptr);
     const std::optional<int> samples = known ? std::optional<int>(swapchainSamples) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
@@ -939,6 +987,10 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
 
 // A swapchain pass of a frame without a canvas to draw into records nothing.
 void Device::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (pass != nullptr) {
         wgpuRenderPassEncoderSetViewport(pass, pixels.x, pixels.y, pixels.width, pixels.height, 0.0F, 1.0F);
@@ -947,6 +999,10 @@ void Device::applyViewport(const math::Rect& pixels) {
 
 // WebGPU keeps the scissor inside the attachments, which a rectangle that reaches past them is cut to.
 void Device::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
     if (pass == nullptr) {
         return;
@@ -960,6 +1016,10 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     const PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
@@ -979,6 +1039,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& value) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const BufferRecord* record = buffers.find(buffer.id);
@@ -1032,6 +1096,10 @@ std::uint32_t Device::getBufferBlocks(const ProgramRecord& program, const Bindin
 
 // A frame whose uniforms outgrow the chunk of the ring moves on to the next one, and the blocks that draws still read move with them, so one bind group reaches all of them.
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (pass == nullptr) {
         return;
@@ -1058,6 +1126,10 @@ void Device::carryUniforms() noexcept {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     if (pass != nullptr) {
         wgpuRenderPassEncoderSetStencilReference(pass, value);
@@ -1065,6 +1137,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     if (pass != nullptr) {
         const WGPUColor color = Conversions::toColor(value);
@@ -1241,6 +1317,10 @@ void Device::bindIndexBuffer(WGPUIndexFormat format) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     if (pass == nullptr || count == 0 || instances == 0) {
         return;
@@ -1261,6 +1341,10 @@ void Device::draw(int first, int count, int instances) {
 }
 
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
     if (pass != nullptr) {
         wgpuRenderPassEncoderEnd(pass);
@@ -1271,6 +1355,10 @@ void Device::endPass() {
 
 // The rules keep a group inside the pass or between the passes that it was pushed in, so a group pushed in a pass goes to the encoder of the pass and one pushed between passes, or in a pass that records nothing, to the command encoder.
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
     if (pass != nullptr) {
         wgpuRenderPassEncoderPushDebugGroup(pass, Conversions::toText(name));
@@ -1282,6 +1370,10 @@ void Device::pushDebugGroup(std::string_view name) {
 }
 
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
     if (pass != nullptr) {
         wgpuRenderPassEncoderPopDebugGroup(pass);
@@ -1304,7 +1396,13 @@ std::size_t Device::getSpareBytes() const noexcept {
     return uniformRing.getSpareBytes() + uploads.getSpareBytes();
 }
 
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    if (isLost()) {
+        rules.abandonFrame();
+        return;
+    }
+
     rules.commit();
     uniformRing.flush(queue);
     uploads.flush(queue);
@@ -1457,6 +1555,10 @@ void Device::removeSurface(int surface) {
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
@@ -1478,6 +1580,10 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     rules.readBuffer();
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);

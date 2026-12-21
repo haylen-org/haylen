@@ -264,6 +264,16 @@ void FrameRules::commit() {
     mipmapsGenerated = false;
 }
 
+void FrameRules::abandonFrame() noexcept {
+    abandonPass();
+    debugGroups.clear();
+    passes = 0;
+    swapchainSurfaces.clear();
+    lastPassSwapchain = false;
+    imagesWritten = false;
+    mipmapsGenerated = false;
+}
+
 void FrameRules::beginCapture() {
     requireNoPass();
 

@@ -56,6 +56,10 @@ class MappedReadback final : public Device::Readback {
     // The copy of the top left pixels of a render target.
     MappedReadback(std::unique_ptr<Staging> copy, const Pixels& image) noexcept;
 
+    // The readbacks of a device that was lost before the copy, which hold no staging object and fail as a copy that the GPU never finishes.
+    [[nodiscard]] static std::unique_ptr<MappedReadback> lostImage();
+    [[nodiscard]] static std::unique_ptr<MappedReadback> lostBuffer();
+
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:

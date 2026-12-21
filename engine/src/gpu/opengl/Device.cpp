@@ -393,6 +393,10 @@ bool Device::isLost() const noexcept {
 
 // A buffer of indices takes its data while the vertex array of uploads is bound, since the element array binding belongs to a vertex array, and WebGL2 fixes a buffer to indices by the first target it is bound to, after which only the targets of copies take it. The other buffers take their data through the target of copy destinations, which fixes no kind of buffer on WebGL2.
 Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
 
     Gl::Uint name = 0;
@@ -536,6 +540,10 @@ void Device::uploadTexture(const ImageDesc& desc, const ImageRecord& record) {
 
 // Every image of one sample is a texture of immutable storage, which views of it need, and a texture of 32-bit float depth on a driver that needs it takes a stencil plane, which no pass attaches or clears, since its depth still attaches alone. A multisampled image that programs may read is a multisampled texture, and the other multisampled images are renderbuffers.
 Device::Image Device::makeImage(const ImageDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ImageRules::Description description = ImageRules::check(desc, capabilities);
     const Conversions::Pixel pixel = Conversions::getPixel(desc.format, gl.isDesktop());
     const bool multisampled = desc.sampleCount > 1;
@@ -570,6 +578,10 @@ Device::Image Device::makeImage(const ImageDesc& desc) {
 
 // A view is a texture of its own that shares the immutable storage of its image over the range of the view, in the format the image is stored in. The layers of a view of a volume are its one layer of slices, and those of a cube or a cube array count faces.
 Device::Image Device::makeView(const ViewDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     ImageRecord& image = images.get(desc.image.id);
     const ImageRules::Description description = ImageRules::checkView(image.description, desc, capabilities);
     image.views.reserve(image.views.size() + 1);
@@ -591,6 +603,10 @@ Device::Image Device::makeView(const ViewDesc& desc) {
 }
 
 Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     Gl::Uint name = 0;
     gl.genSamplers(1, &name);
@@ -625,6 +641,10 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 }
 
 Device::Program Device::makeProgram(const ProgramDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramSlots::Description slots = ProgramSlots::check(desc, capabilities);
 
     // The code of a storage buffer names the binding point of its slot, of which the context has one for each slot.
@@ -681,6 +701,10 @@ StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
 }
 
 Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
+    if (isLost()) {
+        return {};
+    }
+
     const ProgramRecord& program = programs.get(desc.program.id);
     const PipelineRules::Description description = PipelineRules::check(desc, program.slots, capabilities);
     PipelineRecord record{.shader = program.shader, .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .description = description};
@@ -816,6 +840,10 @@ void Device::waitForFrame(std::size_t slot) {
 
 // The bytes of a dynamic or a stream buffer reach it through a copy from the upload ring, or straight on WebGL2, whose browser stages them. OpenGL orders the write with the draws around it, so the passes before it read the old bytes and the passes after it the new ones.
 void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkWrite(record.description, offset, data.size());
@@ -842,6 +870,10 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
 
 // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, and OpenGL orders the copy with the draws around it.
 void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destination, std::size_t destinationOffset, std::size_t size) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::BufferWrite);
     const BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
@@ -902,6 +934,10 @@ void Device::uploadImagesThroughRing(std::span<const ImageWrite> writes, std::si
 
 // The pixels of every image go into the upload ring in one mapping, and the mip levels and layers of the textures copy them from it as a pixel unpack buffer. WebGL2 takes them from memory, which the browser stages itself.
 void Device::writeImages(std::span<const ImageWrite> writes) {
+    if (isLost()) {
+        return;
+    }
+
     rules.writeImages();
     const std::size_t total = checkImageWrites(writes);
     if (total == 0) {
@@ -919,6 +955,10 @@ void Device::writeImages(std::span<const ImageWrite> writes) {
 
 // OpenGL fills every smaller level of every layer of the texture from its first level, and of a volume the slices too, in its place among the draws, copies and writes of the frame.
 void Device::generateMipmaps(Image image) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requireNoPass(ContractError::Rule::Mipmaps);
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkMipmaps(record.description, capabilities);
@@ -940,6 +980,10 @@ Gl::Uint Device::getSingleFramebuffer(Image image, int mipLevel, int layer, std:
 
 // The rules check the pass before the device records anything, and a pass whose recording fails closes again, so it leaves no pass open. The surfaces beyond the window draw with the samples of the window.
 void Device::beginPass(const PassDesc& desc) {
+    if (isLost()) {
+        return;
+    }
+
     const bool known = desc.surface == 0 || findDrawable(desc.surface) != nullptr;
     const std::optional<int> samples = known ? std::optional<int>(surfaceSamples) : std::nullopt;
     const PassRules::Extent extent = rules.beginPass(desc, capabilities, samples, [this](Image image) { return findImage(image); });
@@ -1205,6 +1249,10 @@ StateCache::Rectangle Device::toWindow(const math::Rect& pixels) const noexcept 
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
 
     if (!pass.skipped) {
@@ -1213,6 +1261,10 @@ void Device::applyViewport(const math::Rect& pixels) {
 }
 
 void Device::applyScissor(const math::Rect& pixels) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyRectangle(pixels);
 
     if (!pass.skipped) {
@@ -1222,6 +1274,10 @@ void Device::applyScissor(const math::Rect& pixels) {
 }
 
 void Device::applyPipeline(Pipeline pipeline) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
     PipelineRecord& record = pipelines.get(pipeline.id);
     rules.applyPipeline(pipeline, record.description);
@@ -1238,6 +1294,10 @@ void Device::applyPipeline(Pipeline pipeline) {
 }
 
 void Device::applyBindings(const Bindings& bindings) {
+    if (isLost()) {
+        return;
+    }
+
     // clang-format off
     const auto findBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
         const BufferRecord* record = buffers.find(buffer.id);
@@ -1311,6 +1371,10 @@ void Device::bindStorageBuffers(const Bindings& bindings) {
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
+    if (isLost()) {
+        return;
+    }
+
     rules.applyUniforms(slot, data.size());
     if (pass.skipped) {
         return;
@@ -1324,6 +1388,10 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 }
 
 void Device::applyStencilReference(std::uint8_t value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
 
     if (!pass.skipped) {
@@ -1332,6 +1400,10 @@ void Device::applyStencilReference(std::uint8_t value) {
 }
 
 void Device::applyBlendColor(math::Color value) {
+    if (isLost()) {
+        return;
+    }
+
     rules.requirePass();
 
     if (!pass.skipped) {
@@ -1340,6 +1412,10 @@ void Device::applyBlendColor(math::Color value) {
 }
 
 void Device::draw(int first, int count, int instances) {
+    if (isLost()) {
+        return;
+    }
+
     rules.draw(first, count, instances);
     if (pass.skipped || count == 0 || instances == 0) {
         return;
@@ -1410,6 +1486,10 @@ void Device::discardAttachments() {
 }
 
 void Device::endPass() {
+    if (isLost()) {
+        return;
+    }
+
     rules.endPass();
 
     if (!pass.skipped && pass.swapchain && pass.surface == 0) {
@@ -1442,11 +1522,19 @@ void Device::endPass() {
 }
 
 void Device::pushDebugGroup(std::string_view name) {
+    if (isLost()) {
+        return;
+    }
+
     rules.pushDebugGroup(name);
     debug.pushGroup(name);
 }
 
 void Device::popDebugGroup() {
+    if (isLost()) {
+        return;
+    }
+
     rules.popDebugGroup();
     debug.popGroup();
 }
@@ -1470,7 +1558,13 @@ std::size_t Device::getSpareBytes() const noexcept {
 }
 
 // The depth and stencil of the window are never kept past the frame, so they are invalidated before the swap, and the fence of the frame tells a later frame when its regions of the upload ring and of the uniform ring are free, and on WebGL2 when the GPU can take another frame.
+// A lost device ends its frame wherever it stood and records nothing.
 void Device::commit() {
+    if (isLost()) {
+        rules.abandonFrame();
+        return;
+    }
+
     rules.commit();
 
     beginFrame();
@@ -1592,6 +1686,10 @@ void Device::attachSurface(const Surface& surface) {
 }
 
 std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    if (isLost()) {
+        return MappedReadback::lostImage();
+    }
+
     rules.readImage();
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
@@ -1611,6 +1709,10 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
 
 // The copy takes its place in the command stream after the frames that the device committed, so it reads what they left in the buffer.
 std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {
+    if (isLost()) {
+        return MappedReadback::lostBuffer();
+    }
+
     rules.readBuffer();
 
     const BufferRecord& record = buffers.get(buffer.id);

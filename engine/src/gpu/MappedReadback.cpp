@@ -13,13 +13,21 @@ MappedReadback::MappedReadback(std::unique_ptr<Staging> copy, std::size_t bytes)
 
 MappedReadback::MappedReadback(std::unique_ptr<Staging> copy, const Pixels& image) noexcept : staging(std::move(copy)), pixels(image) {}
 
+std::unique_ptr<MappedReadback> MappedReadback::lostImage() {
+    return std::make_unique<MappedReadback>(nullptr, Pixels{});
+}
+
+std::unique_ptr<MappedReadback> MappedReadback::lostBuffer() {
+    return std::make_unique<MappedReadback>(nullptr, std::size_t{0});
+}
+
 std::optional<std::vector<std::uint8_t>> MappedReadback::poll() {
     if (delivered) {
         return std::nullopt;
     }
 
     Mapping mapping;
-    const Staging::Status status = staging->map(mapping);
+    const Staging::Status status = staging != nullptr ? staging->map(mapping) : Staging::Status::Failed;
     if (status == Staging::Status::Copying) {
         return std::nullopt;
     }
