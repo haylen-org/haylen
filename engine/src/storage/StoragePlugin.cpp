@@ -1,4 +1,4 @@
-#include "haylen/plugins/StoragePlugin.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 
 #include <exception>
 #include <stdexcept>
@@ -17,7 +17,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
-namespace haylen::plugins {
+namespace haylen::storage {
 
 void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.storage");
@@ -30,10 +30,10 @@ void StoragePlugin::define(core::PluginDefinition& definition) {
 
 void StoragePlugin::start(core::Engine& engine) {
     owner = core::LifetimesClient(lifetimesObject).create({});
-    saveSlots = std::make_unique<storage::SaveSlots>(engine.getStorage());
-    preferences = std::make_unique<storage::Preferences>(engine.getStorage());
-    resumeState = std::make_unique<storage::ResumeState>(engine.getStorage());
-    navigationState = std::make_unique<storage::ResumeState>(engine.getStorage(), "navigation-state.json");
+    saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
+    preferences = std::make_unique<Preferences>(engine.getStorage());
+    resumeState = std::make_unique<ResumeState>(engine.getStorage());
+    navigationState = std::make_unique<ResumeState>(engine.getStorage(), "navigation-state.json");
     available = engine.getStorage().isAvailable();
     if (!available) {
         return;
@@ -45,7 +45,7 @@ void StoragePlugin::start(core::Engine& engine) {
         core::Log::warning("{} The app starts with default preferences, and the next save replaces the file.", error.what());
     }
 
-    for (storage::ResumeState* state : {resumeState.get(), navigationState.get()}) {
+    for (ResumeState* state : {resumeState.get(), navigationState.get()}) {
         try {
             state->load();
         } catch (const std::exception& error) {
@@ -61,7 +61,7 @@ void StoragePlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { comeBack(); }, last));
 }
 
-storage::UserStorage::Done<std::monostate> StoragePlugin::reporting(std::string_view name) {
+UserStorage::Done<std::monostate> StoragePlugin::reporting(std::string_view name) {
     // clang-format off
     return [name](const core::JobSystem::Result<std::monostate>& result) {
         if (!result.isOk()) {
@@ -123,7 +123,7 @@ void StoragePlugin::stop(core::Engine& engine) {
     }
 }
 
-storage::SaveSlots& StoragePlugin::getSaveSlots() {
+SaveSlots& StoragePlugin::getSaveSlots() {
     if (!saveSlots) {
         throw std::logic_error("The storage plugin has not started.");
     }
@@ -131,7 +131,7 @@ storage::SaveSlots& StoragePlugin::getSaveSlots() {
     return *saveSlots;
 }
 
-storage::Preferences& StoragePlugin::getPreferences() {
+Preferences& StoragePlugin::getPreferences() {
     if (!preferences) {
         throw std::logic_error("The storage plugin has not started.");
     }
@@ -139,7 +139,7 @@ storage::Preferences& StoragePlugin::getPreferences() {
     return *preferences;
 }
 
-storage::ResumeState& StoragePlugin::getResumeState() {
+ResumeState& StoragePlugin::getResumeState() {
     if (!resumeState) {
         throw std::logic_error("The storage plugin has not started.");
     }
@@ -147,7 +147,7 @@ storage::ResumeState& StoragePlugin::getResumeState() {
     return *resumeState;
 }
 
-storage::ResumeState& StoragePlugin::getNavigationState() {
+ResumeState& StoragePlugin::getNavigationState() {
     if (!navigationState) {
         throw std::logic_error("The storage plugin has not started.");
     }
@@ -220,4 +220,4 @@ void StoragePlugin::AwayWrites::expire() noexcept {
     }
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::storage

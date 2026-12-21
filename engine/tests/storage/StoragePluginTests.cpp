@@ -23,13 +23,13 @@
 #include "haylen/platform/BackgroundHoldProvider.hpp"
 #include "haylen/platform/BackgroundHoldsProvider.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TestApplication.hpp"
 
-namespace haylen::plugins {
+namespace haylen::storage {
 
 // The storage writes what the app keeps when it goes to the background on the I/O pool, under a hold of the time in the background of a platform that suspends apps there.
 class StoragePluginTest : public ::testing::Test {
@@ -136,7 +136,7 @@ TEST_F(StoragePluginTest, HoldsTheTimeInTheBackgroundUntilWhatTheAppKeptIsWritte
     EXPECT_FALSE(getPlugin().getPreferences().isDirty());
     ASSERT_TRUE(fixture.frameUntil([this] { return holds.released.load() == 1; }));
 
-    storage::UserStorage& storage = fixture.engine().getStorage();
+    UserStorage& storage = fixture.engine().getStorage();
     EXPECT_TRUE(storage.exists("resume-state.json"));
     EXPECT_NE(storage.readText("preferences.json").find("\"volume\": 0.5"), std::string::npos);
 }
@@ -150,7 +150,7 @@ TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
     std::ignore = fixture.engine().getStorage().queue([gate] {
         EXPECT_EQ(gate.wait_for(std::chrono::seconds(10)), std::future_status::ready);
         return std::monostate{};
-    }, [](const core::JobSystem::Result<std::monostate>&) {}, storage::UserStorage::Durability::Atomic, {});
+    }, [](const core::JobSystem::Result<std::monostate>&) {}, UserStorage::Durability::Atomic, {});
     // clang-format on
     getPlugin().getResumeState().set({{"screen", "map"}});
 
@@ -178,4 +178,4 @@ TEST_F(StoragePluginTest, WritesWithoutAHoldThatTheSystemRefuses) {
     EXPECT_EQ(holds.released.load(), 0);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::storage

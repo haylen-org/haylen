@@ -23,8 +23,8 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/storage/ResumeState.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
@@ -35,7 +35,7 @@ haylen::storage::UserStorage& StorageBinding::getUserStorage(lua_State* L) {
 }
 
 haylen::storage::SaveSlots& StorageBinding::getSaveSlots(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::StoragePlugin>().getSaveSlots();
+    return lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getSaveSlots();
 }
 
 haylen::core::Json StorageBinding::readStorable(lua_State* L, int index) {
@@ -422,14 +422,14 @@ int StorageBinding::listSlotsAsync(lua_State* L) {
 // Keeps a value that only a launch after the system ended the app in the background reads, or nothing for `nil`.
 int StorageBinding::setResumeState(lua_State* L) {
     luaL_checkany(L, 1);
-    haylen::storage::ResumeState& state = lua::Runtime::getEngine(L).getService<haylen::plugins::StoragePlugin>().getResumeState();
+    haylen::storage::ResumeState& state = lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getResumeState();
     state.set(lua_isnil(L, 1) ? haylen::core::Json() : readStorable(L, 1));
     return 0;
 }
 
 // Returns the value the run before kept and how many seconds ago the app went to the background with it, or nothing when that run ended normally or never reached the background.
 int StorageBinding::resumeState(lua_State* L) {
-    const std::optional<haylen::storage::ResumeState::Restored>& restored = lua::Runtime::getEngine(L).getService<haylen::plugins::StoragePlugin>().getResumeState().getRestored();
+    const std::optional<haylen::storage::ResumeState::Restored>& restored = lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getResumeState().getRestored();
     if (!restored) {
         return 0;
     }

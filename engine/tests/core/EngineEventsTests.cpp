@@ -19,8 +19,8 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/storage/Preferences.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
@@ -98,7 +98,7 @@ TEST_F(EngineEventsTest, ListenersReadTheValuesOfTheEvent) {
 
 // The storage saves when the app goes to the background after the listeners of the app ran, so what they changed is saved with the rest, even when one of them failed.
 TEST_F(EngineEventsTest, StorageSavesAfterTheListenersOfTheApp) {
-    storage::Preferences& preferences = fixture.engine().getService<plugins::StoragePlugin>().getPreferences();
+    storage::Preferences& preferences = fixture.engine().getService<storage::StoragePlugin>().getPreferences();
     // clang-format off
     const ScopedConnection saving(fixture.engine().getEvents().on<Engine::AppBackground>([&preferences](const Engine::AppBackground&, EventBus::Event&) {
         preferences.set("lastScreen", "shop");

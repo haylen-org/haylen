@@ -215,7 +215,7 @@ The resume state is not a save. It brings back a place, never progress, so the p
 
 ## From C++
 
-The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `plugins::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the `storage::ResumeState` of the app. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
+The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the `storage::ResumeState` of the app. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
 
 Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a `core::JobSystem::Result` with the value or the sentence of the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
 
@@ -225,14 +225,14 @@ Every operation of the user storage and of the save slots has a form with the su
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 
 namespace haylen::app {
 
 class Progress final {
   public:
     void saveDay(core::Engine& engine, int day) {
-        storage::SaveSlots& slots = engine.getService<plugins::StoragePlugin>().getSaveSlots();
+        storage::SaveSlots& slots = engine.getService<storage::StoragePlugin>().getSaveSlots();
         // clang-format off
         std::ignore = slots.writeAsync("autosave", {{"day", day}}, {{"day", day}}, [](const core::JobSystem::Result<storage::SaveSlots::Info>& result) {
             if (!result.isOk()) {
