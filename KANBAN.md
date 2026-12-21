@@ -13863,7 +13863,7 @@ Portões: os de todo bloco do plano, mais as capturas das categorias de gráfico
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Primeira parte no `main`: o componente `textEditor` com linhas virtuais, vários cursores, quebra de linha, números de linha, o estado de cada documento (texto, cursores, histórico e rolagem), desfazer, refazer, ir para a linha e o evento `change` com `saved`. Faltam a seleção retangular, buscar e substituir, os testes de IME, emoji e bidi, as alças de toque e a lupa, a sessão nativa receber só uma janela do texto, o teste TXT-021 e o benchmark de 100.000 linhas.
+- **Progress:** Duas partes no `main`: o componente `textEditor` com linhas virtuais, vários cursores, quebra de linha, números de linha, o estado de cada documento, desfazer e refazer, e depois buscar e substituir com expressões regulares, marcar as ocorrências e selecionar retângulos. Faltam trocar o motor de expressões regulares pelo PCRE2, com limites de trabalho, as alças de toque e a lupa, a sessão nativa receber só uma janela do texto, nenhuma alocação ao rolar, os testes de IME, emoji e bidi, o teste TXT-021 e o benchmark de 100.000 linhas.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-488](#kb-488), [KB-494](#kb-494), [KB-499](#kb-499)
 
