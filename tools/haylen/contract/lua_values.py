@@ -29,7 +29,7 @@ class LuaValues:
     @staticmethod
     def folder(context: str) -> str:
         """The folder of the generated classes of a context, relative to the public headers of the Lua layer."""
-        return LuaValues.FOLDER if context == "lua" else f"{LuaValues.FOLDER}/{context}"
+        return LuaValues.FOLDER if context == "lua" else f"{LuaValues.FOLDER}/{ContractNames.folder(context)}"
 
     def __init__(self, description: ContractDescription, implementable: set[str]) -> None:
         self.description = description

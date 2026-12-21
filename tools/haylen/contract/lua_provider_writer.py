@@ -68,7 +68,7 @@ class LuaProviderWriter:
     def provider(self, context: str, category: str, holder: dict[str, Any], implementable: set[str]) -> str:
         name = holder["name"]
         values = LuaValues(self.description, implementable)
-        values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{context}/{ContractNames.provider(name)}.hpp"'}
+        values.uses |= {"<string_view>", '"haylen/lua/ScriptedProvider.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.provider(name)}.hpp"'}
         provider = f"haylen::{context}::{ContractNames.provider(name)}"
         functions = holder.get("functions", [])
         kept_results = any(self.keeps_result(context, name, function, values) for function in functions)

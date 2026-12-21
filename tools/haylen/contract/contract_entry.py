@@ -42,4 +42,4 @@ class ContractEntry:
     def cpp_header(self) -> str:
         """The header of the C++ layer that declares the entry, relative to `engine/include`."""
         holder = ContractNames.client(self.owner or self.name) if self.owner or self.category in ("service", "interface") else self.name
-        return f"haylen/{self.context}/{holder}.hpp"
+        return f"haylen/{ContractNames.folder(self.context)}/{holder}.hpp"

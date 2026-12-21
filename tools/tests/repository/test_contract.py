@@ -37,8 +37,8 @@ class ContractTest:
             include = generator.paths.layers[document.get("layer", ContractGenerator.CORE)]
             expected.add(include / CHeaderWriter.FOLDER / ContractNames.c_header(context))
             for entry in document.get("services", []) + document.get("interfaces", []):
-                expected.add(include / "haylen" / context / f"{ContractNames.client(entry['name'])}.hpp")
-                expected.add(include / "haylen" / context / f"{ContractNames.provider(entry['name'])}.hpp")
+                expected.add(include / "haylen" / ContractNames.folder(context) / f"{ContractNames.client(entry['name'])}.hpp")
+                expected.add(include / "haylen" / ContractNames.folder(context) / f"{ContractNames.provider(entry['name'])}.hpp")
         assert expected <= generated
 
     def test_no_generated_file_was_edited_by_hand(self):

@@ -45,17 +45,17 @@ class CppLayerWriter:
 
     def files(self, document: dict[str, Any]) -> dict[str, str]:
         """The files of the C++ layer of a context by their paths relative to `engine/include`."""
-        context = document["context"]
+        folder = ContractNames.folder(document["context"])
         written = {}
         if document.get("stages"):
-            written[f"haylen/{context}/Stages.hpp"] = self.stages(document)
+            written[f"haylen/{folder}/Stages.hpp"] = self.stages(document)
         for enum in document.get("enums", []):
-            written[f"haylen/{context}/{enum['name']}.hpp"] = self.own_enum(document, enum)
+            written[f"haylen/{folder}/{enum['name']}.hpp"] = self.own_enum(document, enum)
         for struct in document.get("structs", []):
-            written[f"haylen/{context}/{struct['name']}.hpp"] = self.own_struct(document, struct)
+            written[f"haylen/{folder}/{struct['name']}.hpp"] = self.own_struct(document, struct)
         for category, holder in self.description.holders(document):
-            written[f"haylen/{context}/{ContractNames.client(holder['name'])}.hpp"] = self.client(document, category, holder)
-            written[f"haylen/{context}/{ContractNames.provider(holder['name'])}.hpp"] = self.provider(document, holder)
+            written[f"haylen/{folder}/{ContractNames.client(holder['name'])}.hpp"] = self.client(document, category, holder)
+            written[f"haylen/{folder}/{ContractNames.provider(holder['name'])}.hpp"] = self.provider(document, holder)
         return written
 
     def stages(self, document: dict[str, Any]) -> str:
@@ -117,7 +117,7 @@ class CppLayerWriter:
         absent = holder.get("absent")
         if absent is not None:
             uses |= {"<string>", '"haylen/core/ContractError.hpp"'}
-        uses.discard(f'"haylen/{context}/{client}.hpp"')
+        uses.discard(f'"haylen/{ContractNames.folder(context)}/{client}.hpp"')
 
         word = "service" if category == "service" else "interface"
         lines = [
@@ -175,7 +175,7 @@ class CppLayerWriter:
         name = holder["name"]
         provider = ContractNames.provider(name)
         table = ContractNames.c_type(context, name, "Table")
-        uses = {"<cstdint>", "<span>", '"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
+        uses = {"<cstdint>", "<span>", '"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.client(name)}.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
             if self.checked(context, name, function):

@@ -1,10 +1,16 @@
 import re
+from typing import ClassVar
 
 
 class ContractNames:
     """How the names of the description become the names of the C boundary and the C++ layer: `Log.Record` of the context `core` is `HaylenCoreLogRecord` in C, `HAYLEN_CORE_LOG_RECORD` in its constants, and `core::LogClient::Record` in C++."""
 
-    WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z0-9]|$)|[A-Z]?[a-z0-9]+|[A-Z]+")
+    # A word, where a digit followed by a capital `D` and its own digits ends one, such as `Maps2D` and `direct3D12`, so the dimension stays with its word.
+    WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z0-9]|$)|[A-Z]?[a-z0-9]+(?:(?<=[0-9])D[0-9]*(?![a-z]))?|[A-Z]+")
+    # The dimension that a context of one dimension ends with, such as `procedural2d`.
+    DIMENSION = re.compile(r"^([a-z][a-z0-9]*?)([23]d)$")
+    # The contexts that are of one dimension by nature and keep their names, such as the reader of Tiled maps.
+    NATURAL_DIMENSIONS: ClassVar[dict[str, str]] = {"tiled": "2d", "gltf": "3d"}
 
     @staticmethod
     def pascal(name: str) -> str:
@@ -16,8 +22,26 @@ class ContractNames:
         return "_".join(word.upper() for word in ContractNames.WORD.findall(name))
 
     @staticmethod
+    def folder(context: str) -> str:
+        """The folder of the headers of a context under `haylen/`, the folder of its namespace: a context of one dimension lies in the folder of its dimension under its name without it, such as `2d/procedural` for `procedural2d`, a context that is of one dimension by nature keeps its name there, such as `2d/tiled`, and every other context lies in the folder of its name, such as `core`."""
+        found = ContractNames.DIMENSION.match(context)
+        if found:
+            return f"{found.group(2)}/{found.group(1)}"
+        if context in ContractNames.NATURAL_DIMENSIONS:
+            return f"{ContractNames.NATURAL_DIMENSIONS[context]}/{context}"
+        return context
+
+    @staticmethod
+    def context(context: str) -> str:
+        """The name of a context in the names of the C boundary, with the dimension of a context of one dimension in capitals, such as `Procedural2D`."""
+        found = ContractNames.DIMENSION.match(context)
+        if found:
+            return ContractNames.pascal(found.group(1)) + found.group(2).upper()
+        return ContractNames.pascal(context)
+
+    @staticmethod
     def c_type(context: str, owner: str | None, name: str) -> str:
-        return "Haylen" + ContractNames.pascal(context) + (owner or "") + name
+        return "Haylen" + ContractNames.context(context) + (owner or "") + name
 
     @staticmethod
     def c_constant(context: str, owner: str | None, name: str) -> str:
@@ -30,7 +54,7 @@ class ContractNames:
 
     @staticmethod
     def c_header(context: str) -> str:
-        return f"Haylen{ContractNames.pascal(context)}.h"
+        return f"Haylen{ContractNames.context(context)}.h"
 
     @staticmethod
     def qualified(context: str, owner: str | None, name: str) -> str:

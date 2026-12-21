@@ -8,6 +8,7 @@ import pytest
 from haylen.contract.c_header_writer import CHeaderWriter
 from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
+from haylen.contract.contract_names import ContractNames
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
 from haylen.contract.lua_client_writer import LuaClientWriter
@@ -326,6 +327,25 @@ class ContractGeneratorTest:
         assert "engine/lua/include/haylen/contract/c/HaylenTest.h" in written
         assert "engine/lua/include/haylen/test/ShapesClient.hpp" in written
         assert not any(name.startswith("engine/include/haylen/test/") for name in written)
+        assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
+
+    def test_a_context_of_one_dimension_writes_its_layers_into_the_folder_of_its_dimension(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        document["context"] = "shapes2d"
+        ContractGeneratorTest.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        written = generator.generate(ToolingFixture(tmp_path).context.process)["written"]
+
+        assert "engine/include/haylen/contract/c/HaylenShapes2D.h" in written
+        assert "engine/include/haylen/2d/shapes/ShapesClient.hpp" in written
+        assert "engine/include/haylen/2d/shapes/Side.hpp" in written
+        assert "typedef struct HaylenShapes2DShapesPoint {" in (tmp_path / "engine/include/haylen/contract/c/HaylenShapes2D.h").read_text(encoding="utf-8")
+        assert "namespace haylen::shapes2d {" in (tmp_path / "engine/include/haylen/2d/shapes/ShapesClient.hpp").read_text(encoding="utf-8")
+        assert ContractNames.folder("tiled") == "2d/tiled"
+        assert ContractNames.upper("Maps2D") == "MAPS2D"
+        assert ContractNames.upper("direct3D12") == "DIRECT3D12"
+        assert ContractNames.folder("physics3d") == "3d/physics"
+        assert ContractNames.folder("core") == "core"
         assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
 
     def test_lua_provides_the_services_and_interfaces_of_the_frame_thread_and_says_why_not_the_others(self, tmp_path):

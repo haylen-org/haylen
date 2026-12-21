@@ -52,7 +52,7 @@ class LuaClientWriter:
         qualified = ContractNames.qualified(context, None, name)
         client = f"haylen::{context}::{ContractNames.client(name)}"
         values = LuaValues(self.description, implementable)
-        values.uses |= {"<array>", '"haylen/lua/Binding.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
+        values.uses |= {"<array>", '"haylen/lua/Binding.hpp"', f'"haylen/{ContractNames.folder(context)}/{ContractNames.client(name)}.hpp"'}
         called = [function for function in holder.get("functions", []) if function["thread"] in LuaClientWriter.CALLED]
         methods = []
         for function in called:
