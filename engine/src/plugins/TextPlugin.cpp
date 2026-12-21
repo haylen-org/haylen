@@ -43,6 +43,7 @@ void TextPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.text");
     definition.setName("Text");
     definition.provide(*this);
+    definition.provide(library);
     definition.require(platform::SystemFontsClient::kName, systemFontsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&TextPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&TextPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -105,16 +106,18 @@ core::Json TextPlugin::normalizeGrid(const core::Json& options) {
     return normalized;
 }
 
-// The default family draws with the default font of the engine and draws mono text, such as the `[code]` of rich text, with the monospace font the engine embeds.
+// The library starts with the two fonts that the engine embeds, the default font and the monospace font that draws mono text, such as the `[code]` of rich text.
 void TextPlugin::start(core::Engine& engine) {
-    const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
-    std::shared_ptr<text::Font> mono = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
-    systemFonts = std::make_shared<text::SystemFonts>();
-    systemFontsService = platform::SystemFontsClient(systemFontsObject);
-    running.restart();
-    registry = std::make_shared<text::RichTextRegistry>(std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getDefaultFont(), .mono = std::move(mono), .systemFonts = systemFonts}));
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
+    const std::span<const std::uint8_t> regular = core::EmbeddedFiles::getDefaultFont();
+    const std::span<const std::uint8_t> monospace = core::EmbeddedFiles::getMonospaceFont();
+    std::shared_ptr<text::Font> defaultFont = std::make_shared<text::TrueTypeFont>(device, std::vector<std::uint8_t>(regular.begin(), regular.end()));
+    std::shared_ptr<text::Font> monospaceFont = std::make_shared<text::TrueTypeFont>(device, std::vector<std::uint8_t>(monospace.begin(), monospace.end()));
+    library.setBuiltInFonts(std::move(defaultFont), std::move(monospaceFont));
+    systemFontsService = platform::SystemFontsClient(systemFontsObject);
+    running.restart();
+    registry = std::make_shared<text::RichTextRegistry>();
 
     // clang-format off
     manager.addType<std::shared_ptr<text::Font>, std::vector<std::uint8_t>, text::Font>({
@@ -195,7 +198,7 @@ void TextPlugin::start(core::Engine& engine) {
             }
 
             if (file.systemFonts) {
-                faces.systemFonts = systemFonts;
+                faces.systemFonts = library.getSystemFonts();
             }
 
             return std::make_shared<text::FontFamily>(std::move(faces));
@@ -260,7 +263,7 @@ std::vector<std::string> TextPlugin::listFamilyFonts(const FamilyFile& file) {
 void TextPlugin::stop(core::Engine&) {
     drawnTexts.clear();
     registry->clear();
-    systemFonts.reset();
+    library.clear();
     running.end();
     lookingUp = false;
 }
@@ -273,13 +276,14 @@ void TextPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageConte
 
 // The lookup runs on the I/O pool, one at a time, and skips the faces that arrived or were refused before.
 void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
-    systemFonts->takeRequests(requested);
+    text::SystemFonts& systemFonts = *library.getSystemFonts();
+    systemFonts.takeRequests(requested);
 
     if (requested.empty()) {
         return;
     }
 
-    std::vector<std::string> known = systemFonts->getKnownNames();
+    std::vector<std::string> known = systemFonts.getKnownNames();
     lookingUp = true;
     // clang-format off
     engine.getJobs().run(
@@ -293,10 +297,10 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
 }
 
 // Each face is read once, so a run of Chinese reads its font once. A face counts only when HarfBuzz reads it, the engine draws its tables and it holds the character, so the bitmaps of an emoji face and a face that the platform names for a character it lacks are refused.
-TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& fonts, std::span<const char32_t> codePoints, std::vector<std::string> known) {
+TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& client, std::span<const char32_t> codePoints, std::vector<std::string> known) {
     SystemLookup lookup;
     for (const char32_t codePoint : codePoints) {
-        const platform::SystemFontsClient::Face face = fonts.find(static_cast<std::uint32_t>(codePoint));
+        const platform::SystemFontsClient::Face face = client.find(static_cast<std::uint32_t>(codePoint));
         if (face.name.empty() || std::ranges::find(known, face.name) != known.end()) {
             continue;
         }
@@ -306,7 +310,7 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
 
         std::vector<std::uint8_t> bytes;
         try {
-            const std::span<const std::byte> read = fonts.read(face);
+            const std::span<const std::byte> read = client.read(face);
             bytes.reserve(read.size());
             std::ranges::transform(read, std::back_inserter(bytes), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
         } catch (const std::runtime_error& error) {
@@ -331,11 +335,12 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
 
 // A face that the system did not hand over logs why, and the characters of the faces that were refused draw the missing glyph of their font.
 void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<SystemLookup> lookup) {
+    text::SystemFonts& systemFonts = *library.getSystemFonts();
     lookingUp = false;
 
     if (!lookup.isOk()) {
         core::Log::warning("The fonts of the system could not be looked up: {}", lookup.error);
-        systemFonts->finish(requested);
+        systemFonts.finish(requested);
         return;
     }
 
@@ -345,15 +350,15 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::JobSystem::Result<Sy
 
     for (std::string& name : lookup.value->refused) {
         core::Log::debug("The font of the system \"{}\" holds no glyph that the engine draws for the characters it was found for.", name);
-        systemFonts->refuse(std::move(name));
+        systemFonts.refuse(std::move(name));
     }
 
     for (SystemLookup::Found& found : lookup.value->faces) {
         const text::TrueTypeFont::Options options{.face = found.face};
-        systemFonts->add({.name = found.name, .font = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::move(found.bytes), options)});
+        systemFonts.add({.name = found.name, .font = std::make_shared<text::TrueTypeFont>(engine.getGraphics(), std::move(found.bytes), options)});
     }
 
-    systemFonts->finish(requested);
+    systemFonts.finish(requested);
 }
 
 void TextPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
@@ -391,26 +396,29 @@ std::function<std::shared_ptr<text::FontFamily>(std::string_view)> TextPlugin::m
     }
 
     // clang-format off
-    return [families = std::move(families)](std::string_view name) -> std::shared_ptr<text::FontFamily> {
+    return [this, families = std::move(families)](std::string_view name) -> std::shared_ptr<text::FontFamily> {
         const auto found = families.find(name);
-        return found != families.end() ? found->second : nullptr;
+        return found != families.end() ? found->second : library.findFamily(name);
     };
     // clang-format on
 }
 
 text::RichText& TextPlugin::getDrawnText(std::string_view markup, const text::RichTextOptions& options, std::span<const FontName> fonts, double seconds) {
     const std::size_t hash = hashDrawn(markup, options);
+    const std::uint64_t revision = library.getRevision();
     auto [first, last] = drawnTexts.equal_range(hash);
-    auto found = std::find_if(first, last, [&](const auto& entry) { return isSameDrawn(entry.second, markup, options, fonts); });
+    auto found = std::find_if(first, last, [&](const auto& entry) { return entry.second.revision == revision && isSameDrawn(entry.second, markup, options, fonts); });
+
+    // A text whose `[font]` tags name families of the library lays out again once the library changes.
     if (found == last) {
         text::RichTextOptions kept = options;
-        if (!fonts.empty()) {
+        if (!fonts.empty() || !kept.fonts) {
             kept.fonts = makeFontLookup(fonts);
         }
 
         auto made = std::make_unique<text::RichText>(std::string(markup), kept, getRegistry());
         std::vector<std::pair<std::string, std::shared_ptr<text::FontFamily>>> names(fonts.begin(), fonts.end());
-        found = drawnTexts.emplace(hash, DrawnText{.markup = std::string(markup), .options = std::move(kept), .fonts = std::move(names), .text = std::move(made)});
+        found = drawnTexts.emplace(hash, DrawnText{.markup = std::string(markup), .options = std::move(kept), .fonts = std::move(names), .text = std::move(made), .revision = revision});
     }
 
     DrawnText& drawn = found->second;

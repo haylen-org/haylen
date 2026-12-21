@@ -882,6 +882,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/FontAssetOptions.cpp
   src/text/FontFamily.cpp
   src/text/FontFile.cpp
+  src/text/FontLibrary.cpp
   src/text/Gradient.cpp
   src/text/HighlightRules.cpp
   src/text/History.cpp

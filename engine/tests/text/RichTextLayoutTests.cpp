@@ -16,6 +16,7 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
@@ -41,16 +42,20 @@ class RichTextLayoutTest : public ::testing::Test {
         return fixture.engine().getService<plugins::TextPlugin>().getRegistry();
     }
 
+    [[nodiscard]] FontLibrary& library() {
+        return fixture.engine().getService<FontLibrary>();
+    }
+
     [[nodiscard]] RichText make(const std::string& markup, RichTextOptions options = {}) {
         if (!options.family) {
-            options.family = registry()->getDefaultFamily();
+            options.family = library().getDefaultFamily();
         }
 
         return {markup, std::move(options), registry()};
     }
 
     [[nodiscard]] Font& regular() {
-        return *registry()->getDefaultFamily()->getFaces().regular;
+        return *library().getDefaultFont();
     }
 
     [[nodiscard]] static const Layout::Glyph& glyphOf(const Layout& layout, char32_t codePoint, std::size_t occurrence = 0) {
@@ -68,7 +73,7 @@ class RichTextLayoutTest : public ::testing::Test {
 
 // Prose joins the letters of ffi into the ligatures of the default font, while text without ligatures and code keep a glyph for every letter, so a name such as ffi reads as its letters.
 TEST_F(RichTextLayoutTest, JoinsLigaturesOutsideCodeUnlessTurnedOff) {
-    const auto family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = registry()->getDefaultFamily()->getFaces().regular, .mono = copyOfDefaultFont(fixture.engine())});
+    const auto family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = library().getDefaultFont(), .mono = copyOfDefaultFont(fixture.engine())});
     const std::size_t joined = make("ffi", {.family = family}).getLayout().glyphs.size();
     EXPECT_LT(joined, 3U);
     EXPECT_EQ(make("ffi", {.family = family, .ligatures = false}).getLayout().glyphs.size(), 3U);
@@ -422,7 +427,7 @@ TEST_F(RichTextLayoutTest, RevealsLikeATypewriter) {
 TEST_F(RichTextLayoutTest, SelectsFallbackGlyphsAndSynthesizesStyles) {
     const std::shared_ptr<Font> grid = gridFont(fixture.engine());
     const std::shared_ptr<Font> bold = copyOfDefaultFont(fixture.engine());
-    const auto family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = registry()->getDefaultFamily()->getFaces().regular, .fallbacks = {grid}});
+    const auto family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = library().getDefaultFont(), .fallbacks = {grid}});
     RichText mixed = make("a\U0000E000 [b]b[/b][i]i[/i][b][i]x[/i][/b]", {.family = family, .size = 16.0F});
     const Layout& laid = mixed.getLayout();
     EXPECT_EQ(laid.looks[glyphOf(laid, U'\U0000E000').look].font, grid.get());

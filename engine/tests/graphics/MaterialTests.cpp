@@ -27,6 +27,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -156,7 +157,7 @@ TEST_F(MaterialTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
             renderer.draw({.texture = texture, .order = order});
             renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), order);
             renderer.drawCircle({0.0F, 0.0F}, 8.0F, math::Color::white(), order);
-            renderer.drawText(*engine.getDefaultFont(), "Hi", {}, {}, order);
+            renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Hi", {}, {}, order);
         }
 
         renderer.beginTarget(target, graphics2d::Camera{}, {.ambientLight = math::Color::white(), .postProcess = graphics2d::PostProcess{.materials = {post}}});
@@ -198,7 +199,7 @@ TEST_F(MaterialTest, DrawsWithAShaderThatNeverSamplesItsTexture) {
             renderer.draw({.texture = texture, .order = order});
             renderer.drawStroke(points, {.width = 8.0F}, order);
             renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), order);
-            renderer.drawText(*engine.getDefaultFont(), "Hi", {}, {}, order);
+            renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Hi", {}, {}, order);
         }
     }));
     // clang-format on

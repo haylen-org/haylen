@@ -9,6 +9,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
@@ -23,7 +24,7 @@ class TextFieldLayoutTest : public ::testing::Test {
     std::shared_ptr<text::Font> thai = std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::setLineMetrics(test::FontCollection::read("noto-sans-thai-regular.ttf"), 300, -100, 0));
     std::string value = "กา\nที่ดี";
     std::u32string codePoints = core::Utf8::decode(value);
-    std::shared_ptr<text::FontFamily> hebrew = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fixture.engine().getDefaultFont(), .fallbacks = {std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("noto-sans-hebrew-regular.ttf"))}});
+    std::shared_ptr<text::FontFamily> hebrew = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("noto-sans-hebrew-regular.ttf"))}});
 };
 
 // The caret, the boxes of a selection and the points that place the caret follow the box of each line, the taller line of stacked marks and the shorter one alike, and every line of a uniform field.

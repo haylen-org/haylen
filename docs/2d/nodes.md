@@ -307,7 +307,7 @@ class Garage final : public haylen::core::Scene {
   public:
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         haylen::nodes2d::Node tank = tree->add({.name = "tank", .position = {400.0F, 300.0F}});
-        turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}, .content = {.value = haylen::nodes2d::NodeContent::Text{.font = engine.getDefaultFont(), .content = "Turret"}}});
+        turret = tank.add({.name = "turret", .position = {0.0F, -8.0F}, .content = {.value = haylen::nodes2d::NodeContent::Text{.font = engine.getService<haylen::text::FontLibrary>().getDefaultFont(), .content = "Turret"}}});
     }
 
     void update(haylen::core::Engine& engine, float deltaSeconds) override {

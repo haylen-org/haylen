@@ -33,6 +33,9 @@ class FontBinding final {
     static int newBitmapFont(lua_State* L);
     static int newGridFont(lua_State* L);
     static int systemFonts(lua_State* L);
+    static int addFontFamily(lua_State* L);
+    static int fontFamily(lua_State* L);
+    static int fontFamilyNames(lua_State* L);
 
     // Reads a `FontFamily`, or a `Font`, which becomes the regular face of a family of its own that draws what the font lacks with the fonts of the system.
     [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> readFamily(lua_State* L, int index);
@@ -40,6 +43,10 @@ class FontBinding final {
   private:
     [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> wrapFont(lua_State* L, int index);
 
+    // Pushes the owner of the options at index, or the default owner, and returns its index, or 0 when the family belongs to no owner.
+    static int pushOwner(lua_State* L, int index);
+
+    static constexpr std::array<std::string_view, 1> kOwnerFields{"owner"};
     static constexpr std::array<std::string_view, 7> kFamilyFields{"regular", "bold", "italic", "boldItalic", "mono", "fallbacks", "systemFonts"};
     static constexpr std::array<std::string_view, 8> kGridFields{"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline"};
     static constexpr std::array<std::string_view, 3> kStyleFields{"bold", "italic", "mono"};

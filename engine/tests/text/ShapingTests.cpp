@@ -15,6 +15,7 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BidiParagraph.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
@@ -32,7 +33,7 @@ class ShapingTest : public ::testing::Test {
         devanagari = load("noto-sans-devanagari-regular.ttf");
         thai = load("noto-sans-thai-regular.ttf");
         japanese = load("mplus-1p-regular.ttf");
-        family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = fixture.engine().getDefaultFont(), .fallbacks = {arabic, hebrew, devanagari, thai, japanese}});
+        family = std::make_shared<FontFamily>(FontFamily::Faces{.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {arabic, hebrew, devanagari, thai, japanese}});
     }
 
     [[nodiscard]] std::shared_ptr<Font> load(std::string_view name) {
@@ -442,7 +443,7 @@ TEST_F(ShapingTest, CachesLayoutsByTextAndStyle) {
     EXPECT_NE(family->layout("مرحبا world", {.size = 24.0F, .direction = Direction::LeftToRight}), first);
     EXPECT_NE(family->layout("مرحبا world", {.size = 24.0F, .language = "fa"}), first);
 
-    Font& font = *fixture.engine().getDefaultFont();
+    Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::shared_ptr<const Layout> plain = font.layout("cached", {.size = 24.0F});
     EXPECT_EQ(font.layout("cached", {.size = 24.0F}), plain);
 

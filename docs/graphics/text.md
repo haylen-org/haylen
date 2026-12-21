@@ -146,7 +146,7 @@ scene.push({
 
 ## Default fonts
 
-The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `graphics2d.defaultFont()` and `Engine::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
+The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `graphics2d.defaultFont()` and `text::FontLibrary::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
 
 The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas texture, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
 
@@ -190,6 +190,16 @@ A family can also live in a `.fontfamily` file of the package, which names each 
 
 ```lua
 local story = assets.load('fonts/story.fontfamily')
+```
+
+The font library gives families names that every part of the app shares. It always holds `default`, the family of the default font with the monospace font as its mono face, and `monospace`, the family of the monospace font. The function `graphics.addFontFamily` adds a family under a name while its owner lives, and the family added last under a name answers, so a plugin or a scene covers a family and the one before it answers again once it ends. A `[font=name]` tag of rich text takes the family that its `fonts` option gives the name, and otherwise the family of the library, and drawn rich text lays itself out again when the family of a name changes. The [graphics reference](../lua-api/graphics.md#graphicsaddfontfamilyname-family-options) lists the functions of the library.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+graphics.addFontFamily('story', story, {owner = self})
+graphics2d.drawRichText('[font=story]Once upon a time[/font] the [font=monospace]console[/font] woke up', 40, 40, {size = 28})
 ```
 
 ## Fonts of the system
@@ -581,7 +591,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The "bullet" of "[ul]" is one line of text.` | The bullet of a list holds a line break. |
 | `Rich text nests at most 256 tags inside each other.` | Tags open inside each other deeper than that. |
 
-Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which is not registered.` for a `[font]` that the fonts of the host lack, `The rich text uses the icon "<name>", which is not registered.` for an `[icon]` that no one registered, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
+Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not registered.` for an `[icon]` that no one registered, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
 
 ## Effects
 
@@ -813,30 +823,33 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 
 - The class `text::Font` is the interface of both kinds of font, with `text::TrueTypeFont` and `text::BitmapFont` behind it. The methods `BitmapFont::parse` and `BitmapFont::describeGrid` read BMFont files and grids.
 - The method `Font::shape` shapes one run into `Font::ShapedGlyph` values. The methods `Font::layout` and `FontFamily::layout` lay plain text out into a cached `text::Layout` of glyphs, characters and lines.
-- The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `plugins::TextPlugin::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
+- The class `text::FontLibrary`, the service `haylen.text.FontLibrary` of the text plugin, is the one owner of the fonts that an app names. It holds the default font and the monospace font that the engine embeds, the families `default` and `monospace` made of them, the fonts of the system and the families that the app and its plugins add by name with `addFamily`, which answer while their owner lives, the one added last first. A `[font]` tag of rich text that the options of the text do not name takes the family of the library, and `getRevision` grows whenever a name answers with another family, so what keeps families by name takes them again.
+- The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `text::FontLibrary::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. Their names, which Lua, markup and GUIs share, come from `core::EnumNames<text::Alignment>` and `core::EnumNames<text::Direction>` in the headers that declare them.
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons lays it out into a `text::Layout` and animates it.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
-- The registry of an engine belongs to `plugins::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
+- The font library and the registry of an engine belong to `plugins::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
 
 ```cpp
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 
 const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getService<haylen::plugins::TextPlugin>().getRegistry();
 registry->registerEffect("blink", [](haylen::text::Effect::Glyph& glyph, const haylen::text::Effect::Parameters& parameters) {
     glyph.visible = static_cast<int>(glyph.time * parameters.getNumber("rate", 2.0F)) % 2 == 0;
 });
-haylen::text::RichText banner("[b]Night 3[/b] [blink]begins[/blink]", {.family = registry->getDefaultFamily(), .size = 48.0F}, registry);
+haylen::text::FontLibrary& fonts = engine.getService<haylen::text::FontLibrary>();
+haylen::text::RichText banner("[b]Night 3[/b] [blink]begins[/blink]", {.family = fonts.getDefaultFamily(), .size = 48.0F}, registry);
 banner.update(deltaSeconds);
 engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawRichText(banner, {48.0F, 48.0F});
 
-haylen::text::FontFamily world({.regular = engine.getDefaultFont(), .fallbacks = {arabicFont, devanagariFont}});
+haylen::text::FontFamily world({.regular = fonts.getDefaultFont(), .fallbacks = {arabicFont, devanagariFont}});
 const haylen::text::Style arabic{.size = 32.0F, .maxWidth = 600.0F, .direction = haylen::text::Direction::RightToLeft, .language = "ar"};
 const std::shared_ptr<const haylen::text::Layout> laid = world.layout("مرحبا 42 (Harbor)", arabic);
 engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(world, "مرحبا 42 (Harbor)", {48.0F, 160.0F}, arabic);

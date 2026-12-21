@@ -20,6 +20,7 @@
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/TestFiles.hpp"
@@ -282,7 +283,7 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     // clang-format off
     const NodeSerializer::Assets assets{
         .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().load<graphics::Texture>("texture", path, graphics::TextureAssetOptions::write(options)); },
-        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", path); },
+        .font = [&engine](const std::string& path) { return path.empty() ? engine.getService<text::FontLibrary>().getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", path); },
         .particles = {},
     };
     // clang-format on
@@ -306,7 +307,7 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     EXPECT_EQ(tree->find("first/label").getContent().value.index(), 2U);
     EXPECT_FLOAT_EQ(tree->find("first/turret").getRotation(), 0.5F);
 
-    const haylen::core::Json saved = NodeSerializer::save(tank, engine.getDefaultFont());
+    const haylen::core::Json saved = NodeSerializer::save(tank, engine.getService<text::FontLibrary>().getDefaultFont());
     EXPECT_EQ(saved["sprite"]["texture"], "units/tank.png");
     EXPECT_FALSE(saved["children"][0]["text"].contains("font"));
     EXPECT_EQ(saved["children"][0]["text"]["minScale"], 0.5);
@@ -314,11 +315,11 @@ TEST_F(NodeSerializerTest, InstantiatesPrefabsAndSavesSubtrees) {
     EXPECT_EQ(saved["children"][0]["text"]["lineHeight"], "uniform");
     EXPECT_FALSE(saved.contains("visible"));
     const Node copy = NodeSerializer::load(*tree, {}, saved, assets);
-    EXPECT_EQ(NodeSerializer::save(copy, engine.getDefaultFont()), saved);
+    EXPECT_EQ(NodeSerializer::save(copy, engine.getService<text::FontLibrary>().getDefaultFont()), saved);
 
     const haylen::graphics::Texture made = engine.getGraphics().createTexture(haylen::graphics::Image(4, 4));
     const Node custom = tree->add({.name = "custom", .content = {.value = haylen::graphics2d::Sprite{.texture = made}}});
-    EXPECT_THROW((void)NodeSerializer::save(custom, engine.getDefaultFont()), std::invalid_argument);
+    EXPECT_THROW((void)NodeSerializer::save(custom, engine.getService<text::FontLibrary>().getDefaultFont()), std::invalid_argument);
 }
 
 TEST_F(NodeSerializerTest, NamesTheNodeAndTheKeyOfBadDescriptions) {

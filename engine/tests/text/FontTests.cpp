@@ -23,6 +23,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "math/HalfFloat.hpp"
 #include "support/DamagedFonts.hpp"
@@ -157,7 +158,7 @@ class FontFileTest : public ::testing::Test {
 // A minimum scale lays text out at the largest size that fits its box, keeps text that fits at its size, and takes the smallest size for text that never fits.
 TEST(FontTest, FitsTextInItsBox) {
     test::EngineFixture fixture;
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::string_view title = "Treasure of the deep";
     const float natural = font.layout(title, {.size = 40.0F})->size.x;
 
@@ -178,7 +179,7 @@ TEST(FontTest, FitsTextInItsBox) {
 
 TEST(FontTest, LaysOutWrapsAndAlignsText) {
     test::EngineFixture fixture;
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
 
     const std::shared_ptr<const text::Layout> single = font.layout("Hello", {.size = 32.0F});
     EXPECT_EQ(single->lineCount, 1U);
@@ -217,7 +218,7 @@ TEST(FontTest, LaysOutWrapsAndAlignsText) {
 // Plain text draws a line under itself or through itself across every line it wraps into, and a layout without the lines stays apart in the cache.
 TEST(FontTest, UnderlinesAndStrikesPlainText) {
     test::EngineFixture fixture;
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const auto count = [](const text::Layout& layout, text::Layout::Box::Kind kind) { return std::ranges::count(layout.boxes, kind, &text::Layout::Box::kind); };
     const std::shared_ptr<const text::Layout> plain = font.layout("Read me twice", {.size = 32.0F, .maxWidth = 140.0F});
     const std::shared_ptr<const text::Layout> underlined = font.layout("Read me twice", {.size = 32.0F, .maxWidth = 140.0F, .underline = true});
@@ -322,7 +323,7 @@ TEST_F(FontFileTest, KeepsTheHolesOfLettersInSyntheticBold) {
     const float weight = heavy->layout("o", {.size = 48.0F, .bold = true})->looks[0].weight;
     EXPECT_GT(weight, 0.0F);
     EXPECT_LT(weight, 48.0F * 0.03F);
-    const auto light = std::make_shared<FontFamily>(FontFamily::Faces{.regular = fixture.engine().getDefaultFont()});
+    const auto light = std::make_shared<FontFamily>(FontFamily::Faces{.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont()});
     EXPECT_FLOAT_EQ(light->layout("o", {.size = 48.0F, .bold = true})->looks[0].weight, 48.0F * 0.03F);
 
     // The fonts bake at 48 pixels, so a pixel of the field is a pixel of the text at that size.

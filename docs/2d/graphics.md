@@ -1492,7 +1492,7 @@ class NightScene final : public haylen::core::Scene {
 
     void ui(haylen::core::Engine& engine) override {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
-        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
+        engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Night 3", {48.0F, 48.0F}, {.size = 48.0F});
     }
 
   private:

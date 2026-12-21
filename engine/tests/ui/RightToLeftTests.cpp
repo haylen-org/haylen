@@ -13,6 +13,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "support/FontCollection.hpp"
@@ -43,7 +44,7 @@ class RightToLeftTest : public ::testing::Test {
 
     test::UiFixture ui;
     std::deque<std::u32string> codePoints;
-    std::shared_ptr<text::FontFamily> family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = ui.getEngine().getDefaultFont(), .fallbacks = {load("noto-sans-hebrew-regular.ttf"), load("noto-sans-devanagari-regular.ttf")}});
+    std::shared_ptr<text::FontFamily> family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = ui.getEngine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {load("noto-sans-hebrew-regular.ttf"), load("noto-sans-devanagari-regular.ttf")}});
 };
 
 // Right-to-left text starts at the right, so the caret before its first letter stands at the right end and the left arrow moves it forward, while the left-to-right run inside keeps its own order.

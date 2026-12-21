@@ -53,6 +53,7 @@
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 #include "support/AllocationTracker.hpp"
@@ -318,8 +319,8 @@ TEST_P(GpuRenderer2DTest, DrawsText) {
     // clang-format off
     expectScene("text", [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x101820FFU)});
-        renderer.drawText(*engine.getDefaultFont(), "Haylen", {8.0F, 8.0F}, {.size = 28.0F, .color = math::Color::fromHex(0xF2AA4CFFU)});
-        renderer.drawText(*engine.getDefaultFont(), "Every API\ndraws alike", {8.0F, 52.0F}, {.size = 16.0F, .outlineWidth = 1.5F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.0F, 0.5F}});
+        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Haylen", {8.0F, 8.0F}, {.size = 28.0F, .color = math::Color::fromHex(0xF2AA4CFFU)});
+        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Every API\ndraws alike", {8.0F, 52.0F}, {.size = 16.0F, .outlineWidth = 1.5F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.0F, 0.5F}});
     });
     // clang-format on
 }
@@ -470,7 +471,7 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
             const float y = 4.0F + static_cast<float>(row) * 18.0F;
             renderer.drawShape({.bounds = {20.0F, y, 88.0F, 14.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::fromHex(0x2A9D8FFFU), .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0x0B3D3AFFU)});
             renderer.draw({.texture = white, .position = {30.0F, y + 7.0F}, .size = {8.0F, 8.0F}, .color = math::Color::fromHex(0xE9C46AFFU)});
-            renderer.drawText(*engine.getDefaultFont(), "Row", {44.0F, y + 1.0F}, {.size = 12.0F, .color = math::Color::white()});
+            renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Row", {44.0F, y + 1.0F}, {.size = 12.0F, .color = math::Color::white()});
         }
 
         renderer.pushFade({16.0F, 58.0F, 96.0F, 20.0F}, {.length = 20.0F, .left = 1.0F, .right = 1.0F});
@@ -769,7 +770,7 @@ TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
         renderer.popTransform();
 
         const text::Style style{.size = 16.0F, .color = math::Color::white(), .outlineWidth = 1.0F, .outlineColor = math::Color::black()};
-        const std::shared_ptr<const text::Layout> layout = engine.getDefaultFont()->layout("Placed", style);
+        const std::shared_ptr<const text::Layout> layout = engine.getService<text::FontLibrary>().getDefaultFont()->layout("Placed", style);
         renderer.pushTransform(math::Transform2D::compose({12.0F, 76.0F}, 0.0F, {1.5F, 1.5F}));
         renderer.pushTint(math::Color::fromHex(0x2A9D8FFFU));
         renderer.drawShape({.bounds = {0.0F, 0.0F, 64.0F, 20.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::white()});

@@ -14,6 +14,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace consumer {
 
@@ -36,7 +37,7 @@ class ConsumerApp final : public haylen::core::Application {
         void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
-            renderer.drawText(*engine.getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});
+            renderer.drawText(*engine.getService<haylen::text::FontLibrary>().getDefaultFont(), "Haylen from another project", engine.getViewport().getSafeRect().getMin(), {.size = 48.0F});
             if (quits) {
                 engine.quit();
             }

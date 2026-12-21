@@ -9,6 +9,7 @@
 
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/SystemFonts.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
@@ -28,11 +29,11 @@ class SystemFontTest : public ::testing::Test {
     }
 
     [[nodiscard]] haylen::text::SystemFonts& systemFonts() {
-        return *fixture.engine().getService<haylen::plugins::TextPlugin>().getSystemFonts();
+        return *fixture.engine().getService<haylen::text::FontLibrary>().getSystemFonts();
     }
 
     [[nodiscard]] std::shared_ptr<haylen::text::FontFamily> defaultFamily() {
-        return fixture.engine().getService<haylen::plugins::TextPlugin>().getRegistry()->getDefaultFamily();
+        return fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFamily();
     }
 
     // Runs frames until every lookup of the fonts of the system answered.
@@ -50,7 +51,7 @@ TEST_F(SystemFontTest, DrawsWhatNoFontOfTheFamilyHoldsWithTheFontOfTheSystem) {
     const haylen::text::Style style{.size = 32.0F};
     const std::shared_ptr<const haylen::text::Layout> waiting = family->layout("日本語", style);
     EXPECT_TRUE(waiting->waitingForFonts);
-    EXPECT_EQ(waiting->looks[waiting->glyphs[0].look].font, fixture.engine().getDefaultFont().get());
+    EXPECT_EQ(waiting->looks[waiting->glyphs[0].look].font, fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFont().get());
 
     settle();
     ASSERT_EQ(systemFonts().getFaces().size(), 1U);
@@ -80,7 +81,7 @@ TEST_F(SystemFontTest, LooksEveryCharacterUpOnce) {
 
 // A family without the fonts of the system never asks for them, and rich text lays itself out again once the font arrives.
 TEST_F(SystemFontTest, LaysRichTextOutAgainAndLeavesFamiliesWithoutSystemFonts) {
-    haylen::text::FontFamily alone(haylen::text::FontFamily::Faces{.regular = fixture.engine().getDefaultFont()});
+    haylen::text::FontFamily alone(haylen::text::FontFamily::Faces{.regular = fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFont()});
     EXPECT_FALSE(alone.layout("日", {.size = 32.0F})->waitingForFonts);
     fixture.frames(3);
     EXPECT_EQ(fixture.device().getSystemFontLookups(), 0);

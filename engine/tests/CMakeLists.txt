@@ -364,6 +364,7 @@ set(HAYLEN_TEST_SOURCES
   text/ChangeSetTests.cpp
   text/ColorGlyphTests.cpp
   text/DocumentTests.cpp
+  text/FontLibraryTests.cpp
   text/FontTests.cpp
   text/GlyphTablesTests.cpp
   text/HighlightRulesTests.cpp

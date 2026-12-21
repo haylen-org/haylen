@@ -27,6 +27,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "text/FontBinding.hpp"
 
 namespace haylen::lua::graphics2d {
@@ -38,14 +39,20 @@ const std::shared_ptr<haylen::text::RichTextRegistry>& RichTextBinding::getRegis
 haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields, std::vector<haylen::plugins::TextPlugin::FontName>* fontNames) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::plugins::TextPlugin& plugin = engine.getService<haylen::plugins::TextPlugin>();
-    haylen::text::RichTextOptions options{.family = plugin.getRegistry()->getDefaultFamily(), .images = [&engine](std::string_view path) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path); }};
+    haylen::text::RichTextOptions options{.family = engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), .images = [&engine](std::string_view path) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path); }};
+
+    // A retained text asks the font library for the names of its `[font]` tags that its options do not give, and the drawn texts of immediate draws get their lookup from the text plugin once they are made.
+    if (fontNames == nullptr) {
+        options.fonts = plugin.makeFontLookup({});
+    }
+
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
     // clang-format off
-    lua::Table::readFields(L, index, kOptionFields, extraFields, [L, &options, fontNames](std::string_view key) {
+    lua::Table::readFields(L, index, kOptionFields, extraFields, [L, &plugin, &options, fontNames](std::string_view key) {
         if (key == "family") {
             options.family = lua::text::FontBinding::readFamily(L, lua_gettop(L));
         } else if (key == "size") {
@@ -85,7 +92,7 @@ haylen::text::RichTextOptions RichTextBinding::readOptions(lua_State* L, int ind
         } else if (key == "fonts") {
             std::vector<haylen::plugins::TextPlugin::FontName> read;
             readFonts(L, read);
-            options.fonts = haylen::plugins::TextPlugin::makeFontLookup(read);
+            options.fonts = plugin.makeFontLookup(read);
         }
     });
     // clang-format on

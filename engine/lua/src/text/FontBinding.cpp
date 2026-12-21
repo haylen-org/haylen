@@ -8,10 +8,13 @@
 #include <limits>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -20,11 +23,12 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BidiParagraph.hpp"
 #include "haylen/text/BitmapFont.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Segmenter.hpp"
 #include "haylen/text/SystemFonts.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::text {
 
@@ -105,8 +109,55 @@ int FontBinding::systemFonts(lua_State* L) {
     return 1;
 }
 
+// Adds a family under a name of the font library with `addFontFamily(name, familyOrFont, {owner = owner})`, which `[font=name]` tags of rich text and every lookup by name then find, the family added last first, and returns the connection that removes it. The family ends with its owner, or with the default owner.
+int FontBinding::addFontFamily(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    std::shared_ptr<haylen::text::FontFamily> family = readFamily(L, 2);
+    const int owner = pushOwner(L, 3);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    haylen::core::Connection connection = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().addFamily(std::move(name), std::move(family), lifetime);
+    if (owner != 0) {
+        lua::Owners::add(L, owner, connection);
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    return 1;
+}
+
+int FontBinding::pushOwner(lua_State* L, int index) {
+    if (!lua_isnoneornil(L, index)) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        lua::Table::checkFields(L, index, {kOwnerFields});
+        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, -1);
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    return lua::Owners::pushDefault(L);
+}
+
+// Returns the family that a name of the font library answers with, `default` and `monospace` included, or `nil`.
+int FontBinding::fontFamily(lua_State* L) {
+    const std::shared_ptr<haylen::text::FontFamily> family = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().findFamily(lua::Stack::read<std::string_view>(L, 1));
+    if (!family) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, family);
+    return 1;
+}
+
+int FontBinding::fontFamilyNames(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getFamilyNames());
+    return 1;
+}
+
 const std::shared_ptr<haylen::text::SystemFonts>& FontBinding::getSystemFonts(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::TextPlugin>().getSystemFonts();
+    return lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getSystemFonts();
 }
 
 // Creates a BMFont from the text or binary contents of a `.fnt` file and one texture per page with `newBitmapFont(data, {page, ...})`.

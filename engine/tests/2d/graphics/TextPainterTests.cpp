@@ -19,6 +19,7 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
@@ -32,7 +33,7 @@ class TextPainterTest : public ::testing::Test {
     [[nodiscard]] text::RichText make(const std::string& markup, text::RichTextOptions options = {}) {
         const std::shared_ptr<text::RichTextRegistry> registry = fixture.engine().getService<plugins::TextPlugin>().getRegistry();
         if (!options.family) {
-            options.family = registry->getDefaultFamily();
+            options.family = fixture.engine().getService<text::FontLibrary>().getDefaultFamily();
         }
 
         return {markup, std::move(options), registry};
@@ -48,7 +49,7 @@ class TextPainterTest : public ::testing::Test {
     // The default font with the color emoji test font as its fallback.
     [[nodiscard]] std::shared_ptr<text::FontFamily> makeEmojiFamily() {
         auto emoji = std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("noto-color-emoji-regular.ttf"));
-        return std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fixture.engine().getDefaultFont(), .fallbacks = {emoji}});
+        return std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {emoji}});
     }
 
     // A bitmap font of the letters A and B in two cells of 8 by 8 pixels of the page.
@@ -120,7 +121,7 @@ TEST_F(TextPainterTest, PacksSyntheticStylesIntoTheGlyphParameters) {
 
 // An outline that reaches past the side of its glyph would cover the letter next to it if it drew with its own fill, so every outline draws first.
 TEST_F(TextPainterTest, DrawsEveryOutlineUnderEveryFill) {
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 48.0F, .color = math::Color::white(), .outlineWidth = 4.0F, .outlineColor = math::Color::black()};
     TextPainter painter = makePainter();
     painter.paintText(*font.layout("WAVE", style), {}, style, {});
@@ -222,7 +223,7 @@ TEST_F(TextPainterTest, DrawsBitmapGlyphsAsSprites) {
     EXPECT_EQ(plain.getBatches()[0].program, Program::Sprite);
     EXPECT_EQ(plain.getBatches()[0].instances[0].parameters[3], 0U);
 
-    text::Font& field = *fixture.engine().getDefaultFont();
+    text::Font& field = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     TextPainter smooth = makePainter();
     smooth.paintText(*field.layout("AB", style), {}, style, {});
     ASSERT_EQ(smooth.getBatches().size(), 2U);
@@ -289,7 +290,7 @@ TEST_F(TextPainterTest, StretchesPlainTextByTheScaleOfItsStyle) {
 
 // A plain layout serves its text in every color, so its underline takes the color of each style that draws it.
 TEST_F(TextPainterTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const graphics::Texture& white = fixture.engine().getGraphics().getWhiteTexture();
     for (const math::Color color : {math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}) {
         const text::Style style{.size = 16.0F, .color = color, .underline = true};
@@ -304,7 +305,7 @@ TEST_F(TextPainterTest, DrawsTheLinesOfPlainTextInTheColorOfTheStyle) {
 
 // On a display with two pixels a unit, snapped text moves as one block to the nearest pixel column and puts every baseline on the nearest pixel row.
 TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 11.0F, .lineSpacing = 1.13F, .pixelSnap = true};
     const std::shared_ptr<const text::Layout> layout = font.layout("Snap\nGrid", style);
     const TextPainter::PixelGrid grid{.scale = {2.0F, 2.0F}};
@@ -352,7 +353,7 @@ TEST_F(TextPainterTest, SnapsSmallTextToWholePixels) {
 
 // A glyph with a gradient draws through the gradient text program with the record of its gradient after it, which runs from the top of its line to the bottom, so every line shows the whole gradient.
 TEST_F(TextPainterTest, FillsGlyphsWithTheGradientOfTheirLine) {
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::array<math::Color, 2> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x0000FFFFU)};
     const text::Style style{.size = 32.0F, .color = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .gradient = text::Gradient::fromColors(colors)};
     const std::shared_ptr<const text::Layout> layout = font.layout("Ab\nCd", style);
@@ -381,7 +382,7 @@ TEST_F(TextPainterTest, FillsGlyphsWithTheGradientOfTheirLine) {
 
 // The position along a gradient follows the text as it turns and stretches, so the gradient keeps its place in the letters.
 TEST_F(TextPainterTest, TurnsAndStretchesTheGradientWithTheText) {
-    text::Font& font = *fixture.engine().getDefaultFont();
+    text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const std::array<math::Color, 2> colors{math::Color::white(), math::Color::black()};
     const text::Style style{.size = 32.0F, .gradient = text::Gradient::fromColors(colors, 0.0F), .anchor = {0.5F, 0.5F}, .rotation = 0.7F, .scale = {2.0F, 0.5F}};
     const std::shared_ptr<const text::Layout> layout = font.layout("Wide", style);

@@ -13,11 +13,10 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Effect.hpp"
-#include "haylen/text/FontFamily.hpp"
 
 namespace haylen::text {
 
-// The names rich text markup refers to across an app: the effects that tags such as `[wave]` run, with the built-in effects registered from the start, and the icons of `[icon=name]`, such as input prompts. It also holds the family of the default font.
+// The names rich text markup refers to across an app: the effects that tags such as `[wave]` run, with the built-in effects registered from the start, and the icons of `[icon=name]`, such as input prompts.
 class RichTextRegistry final {
   public:
     // An image region shown inline by `[icon=name]`. An icon without a size is as tall as the text and keeps the shape of its region.
@@ -27,11 +26,7 @@ class RichTextRegistry final {
         math::Vec2 size{};
     };
 
-    explicit RichTextRegistry(std::shared_ptr<FontFamily> defaultFamily);
-
-    [[nodiscard]] const std::shared_ptr<FontFamily>& getDefaultFamily() const noexcept {
-        return family;
-    }
+    RichTextRegistry();
 
     // Registers an effect under a tag name, replacing an effect the app registered before, until the connection that the registration returns ends. Markup tags and built-in effects keep their names. Rich text whose markup took the effect keeps it, and from the next frame it builds runs nothing for it while its connection is blocked or once its owner ended. An effect whose owner ended reads as absent and leaves the next time an effect registers.
     core::Connection registerEffect(std::string name, Effect::Function effect, core::Lifetime owner = {});
@@ -72,7 +67,6 @@ class RichTextRegistry final {
     // Whether the effect of the name was registered by an owner that ended.
     [[nodiscard]] bool isEnded(std::string_view name) const noexcept;
 
-    std::shared_ptr<FontFamily> family;
     std::map<std::string, Effect::Function, std::less<>> effects;
     std::map<std::string, std::shared_ptr<EffectEntry>, std::less<>> registrations;
     std::map<std::string, Icon, std::less<>> icons;

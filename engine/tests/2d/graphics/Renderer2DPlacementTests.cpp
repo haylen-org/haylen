@@ -27,6 +27,7 @@
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
@@ -119,7 +120,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
         drawing.draw({.texture = texture, .position = {4.0F, 4.0F}, .size = {8.0F, 8.0F}});
         drawing.drawRect({0.0F, 0.0F, 6.0F, 6.0F}, math::Color::white());
         drawing.drawShape({.bounds = {0.0F, 0.0F, 10.0F, 6.0F}, .radii = {2.0F, 2.0F, 2.0F, 2.0F}, .color = math::Color::white()});
-        drawing.drawText(*fixture.engine().getDefaultFont(), "Placed", {0.0F, 0.0F}, {.size = 12.0F});
+        drawing.drawText(*fixture.engine().getService<text::FontLibrary>().getDefaultFont(), "Placed", {0.0F, 0.0F}, {.size = 12.0F});
         drawing.drawMesh({}, std::vector<MeshVertex>{{{0.0F, 0.0F}}, {{8.0F, 0.0F}}, {{0.0F, 8.0F}}}, std::vector<std::uint32_t>{0, 1, 2});
         drawing.drawLine({0.0F, 0.0F}, {10.0F, 10.0F}, 2.0F, math::Color::white());
         drawing.drawNineSlice(NineSlice::fromBorders(texture, {}, math::Insets::uniform(2.0F)), {0.0F, 0.0F, 20.0F, 12.0F});
@@ -295,7 +296,7 @@ TEST_F(Renderer2DPlacementTest, RefusesLightsUnderATransform) {
 // A text laid out once draws every frame without shaping it again, so a frame that draws it twice under transforms, tints and clips allocates no more than an empty frame once the storage of the renderer has grown.
 TEST_F(Renderer2DPlacementTest, DrawsALaidOutTextWithoutAllocating) {
     const text::Style style{.size = 18.0F};
-    const std::shared_ptr<const text::Layout> layout = fixture.engine().getDefaultFont()->layout("Laid out once", style);
+    const std::shared_ptr<const text::Layout> layout = fixture.engine().getService<text::FontLibrary>().getDefaultFont()->layout("Laid out once", style);
     fixture.device().getGpu().setRecordingDraws(false);
     // clang-format off
     const auto measure = [this](std::function<void(core::Engine&)> draw) {

@@ -65,10 +65,6 @@ class ScreenCanvas;
 class Viewport;
 } // namespace haylen::graphics
 
-namespace haylen::text {
-class Font;
-}
-
 namespace haylen::io {
 class Package;
 }
@@ -460,7 +456,6 @@ class Engine final {
     [[nodiscard]] platform::Outputs& getOutputs() noexcept;
     [[nodiscard]] platform::Accessibility& getAccessibility() noexcept;
     [[nodiscard]] platform::Screens& getScreens() noexcept;
-    [[nodiscard]] const std::shared_ptr<text::Font>& getDefaultFont() noexcept;
     [[nodiscard]] const EventLoopPoll& getEventLoopPoll() const noexcept;
     [[nodiscard]] Frames& getFrames() noexcept;
     [[nodiscard]] Kernel& getKernel() noexcept;
