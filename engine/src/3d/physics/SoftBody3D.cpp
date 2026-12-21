@@ -12,6 +12,24 @@
 
 namespace haylen::physics3d {
 
+void SoftBody3D::describe(core::TypeBuilder<SoftBody3D>& type) {
+    const core::TypeDescriptor::Flags moving{.serialize = true, .animate = true, .inspect = true};
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("SoftBody3D");
+    type.validity<&SoftBody3D::isValid>();
+    type.property<&SoftBody3D::getVertexCount>("vertexCount", {.flags = shown});
+    type.property<&SoftBody3D::isAwake, &SoftBody3D::setAwake>("awake", {.flags = shown});
+    type.property<&SoftBody3D::getIterations, &SoftBody3D::setIterations>("iterations", {.flags = {.serialize = true, .inspect = true}});
+    type.property<&SoftBody3D::getPressure, &SoftBody3D::setPressure>("pressure", {.flags = moving, .unit = "pascal cubic meters"});
+    type.property<&SoftBody3D::getLinearDamping, &SoftBody3D::setLinearDamping>("linearDamping", {.flags = moving});
+    type.property<&SoftBody3D::getMaxLinearSpeed, &SoftBody3D::setMaxLinearSpeed>("maxLinearSpeed", {.flags = moving, .unit = "meters per second"});
+    type.property<&SoftBody3D::getGravityScale, &SoftBody3D::setGravityScale>("gravityScale", {.flags = moving});
+    type.property<&SoftBody3D::getFriction, &SoftBody3D::setFriction>("friction", {.flags = moving});
+    type.property<&SoftBody3D::getRestitution, &SoftBody3D::setRestitution>("restitution", {.flags = moving});
+    type.property<&SoftBody3D::getVertexRadius, &SoftBody3D::setVertexRadius>("vertexRadius", {.flags = moving, .unit = "meters"});
+    type.property<&SoftBody3D::getVolume>("volume", {.flags = shown, .unit = "cubic meters"});
+}
+
 void SoftBody3D::Options::validate(std::string_view backend) const {
     if (shape == nullptr) {
         throw std::invalid_argument("A 3D soft body needs a template, the option \"shape\".");

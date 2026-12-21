@@ -9,6 +9,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
@@ -66,6 +67,8 @@ class SoftBody3D final {
     SoftBody3D() = default;
     // A handle names its world by the key of its slot and generation and its soft body by the id of the simulation.
     SoftBody3D(World* owner, std::uint64_t worldKey, std::uint32_t softBodyId) noexcept : world(owner), key(worldKey), id(softBodyId) {}
+
+    static void describe(core::TypeBuilder<SoftBody3D>& type);
 
     [[nodiscard]] bool isValid() const noexcept;
 

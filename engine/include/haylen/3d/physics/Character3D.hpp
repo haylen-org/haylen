@@ -7,6 +7,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CharacterGround3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -47,6 +48,8 @@ class Character3D final {
 
     Character3D(const Character3D&) = delete;
     Character3D& operator=(const Character3D&) = delete;
+
+    static void describe(core::TypeBuilder<Character3D>& type);
 
     // Stops the character at once. Destroying a destroyed character does nothing.
     void destroy() noexcept;

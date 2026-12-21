@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -175,6 +176,8 @@ class CollisionShape3D {
 
     CollisionShape3D(const CollisionShape3D&) = delete;
     CollisionShape3D& operator=(const CollisionShape3D&) = delete;
+
+    static void describe(core::TypeBuilder<CollisionShape3D>& type);
 
     [[nodiscard]] Kind getKind() const noexcept {
         return kind;

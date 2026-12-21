@@ -14,6 +14,30 @@
 
 namespace haylen::physics3d {
 
+// The values that only some types of joint hold stay out of the inspector, which lists every joint alike, since reading one on a joint of another type throws.
+void Joint::describe(core::TypeBuilder<Joint>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags animated{.serialize = true, .animate = true};
+    type.name("Joint3D");
+    type.validity<&Joint::isValid>();
+    type.property<&Joint::getType>("type", {.flags = {.inspect = true}});
+    type.property<&Joint::isEnabled, &Joint::setEnabled>("enabled", {.flags = kept});
+    type.property<&Joint::getPriority, &Joint::setPriority>("priority", {.flags = kept});
+    type.property<&Joint::getBreakForce, &Joint::setBreakForce>("breakForce", {.flags = kept, .unit = "newtons"});
+    type.property<&Joint::getBreakTorque, &Joint::setBreakTorque>("breakTorque", {.flags = kept, .unit = "newton meters"});
+    type.property<&Joint::getLower>("lower");
+    type.property<&Joint::getUpper>("upper");
+    type.property<&Joint::getFriction, &Joint::setFriction>("friction", {.flags = animated});
+    type.property<&Joint::getHalfConeAngle, &Joint::setHalfConeAngle>("halfConeAngle", {.flags = animated, .unit = "radians"});
+    type.property<&Joint::getPlaneHalfConeAngle, &Joint::setPlaneHalfConeAngle>("planeHalfConeAngle", {.flags = animated, .unit = "radians"});
+    type.property<&Joint::getTargetRotation, &Joint::setTargetRotation>("targetRotation", {.flags = animated});
+    type.property<&Joint::getTargetAngularVelocity, &Joint::setTargetAngularVelocity>("targetAngularVelocity", {.flags = animated, .unit = "radians per second"});
+    type.property<&Joint::getAngle>("angle", {.unit = "radians"});
+    type.property<&Joint::getPosition>("position", {.unit = "meters"});
+    type.property<&Joint::getLength>("length", {.unit = "meters"});
+    type.property<&Joint::getFraction>("fraction");
+}
+
 World& Joint::checkedWorld() const {
     if (world == nullptr || !WorldSlots::isLive(key)) {
         throw std::logic_error("The 3D physics world of the joint was destroyed.");

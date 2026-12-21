@@ -10,6 +10,40 @@
 
 namespace haylen::physics3d {
 
+void Body::describe(core::TypeBuilder<Body>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    const core::TypeDescriptor::Flags moving{.serialize = true, .animate = true, .inspect = true};
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("Body3D");
+    type.validity<&Body::isValid>();
+    type.property<&Body::getType, &Body::setType>("type", {.flags = kept});
+    type.property<&Body::getMotionQuality, &Body::setMotionQuality>("motionQuality", {.flags = kept});
+    type.property<&Body::getPosition, &Body::setPosition>("position", {.flags = moving, .unit = "meters"});
+    type.property<&Body::getRotation, &Body::setRotation>("rotation", {.flags = moving});
+    type.property<&Body::getLinearVelocity, &Body::setLinearVelocity>("linearVelocity", {.flags = moving, .unit = "meters per second"});
+    type.property<&Body::getAngularVelocity, &Body::setAngularVelocity>("angularVelocity", {.flags = moving, .unit = "radians per second"});
+    type.property<&Body::getMass, &Body::setMass>("mass", {.flags = moving, .unit = "kilograms"});
+    type.property<&Body::getInertia, &Body::setInertia>("inertia", {.flags = kept, .unit = "kilogram square meters"});
+    type.property<&Body::getCenterOfMass, &Body::setCenterOfMass>("centerOfMass", {.flags = kept, .unit = "meters"});
+    type.property<&Body::getWorldCenter>("worldCenter", {.flags = shown, .unit = "meters"});
+    type.property<&Body::getLinearDamping, &Body::setLinearDamping>("linearDamping", {.flags = moving});
+    type.property<&Body::getAngularDamping, &Body::setAngularDamping>("angularDamping", {.flags = moving});
+    type.property<&Body::getMaxLinearSpeed, &Body::setMaxLinearSpeed>("maxLinearSpeed", {.flags = moving, .unit = "meters per second"});
+    type.property<&Body::getMaxAngularSpeed, &Body::setMaxAngularSpeed>("maxAngularSpeed", {.flags = moving, .unit = "radians per second"});
+    type.property<&Body::getFriction, &Body::setFriction>("friction", {.flags = moving});
+    type.property<&Body::getRestitution, &Body::setRestitution>("restitution", {.flags = moving});
+    type.property<&Body::getGravityScale, &Body::setGravityScale>("gravityScale", {.flags = moving});
+    type.property<&Body::getFrictionCombine, &Body::setFrictionCombine>("frictionCombine", {.flags = kept});
+    type.property<&Body::getRestitutionCombine, &Body::setRestitutionCombine>("restitutionCombine", {.flags = kept});
+    type.property<&Body::isSleepEnabled, &Body::setSleepEnabled>("sleepEnabled", {.flags = kept});
+    type.property<&Body::isAwake, &Body::setAwake>("awake", {.flags = shown});
+    type.property<&Body::isSensor, &Body::setSensor>("sensor", {.flags = kept});
+    type.property<&Body::isCollidingWithStatic, &Body::setCollideWithStatic>("collideWithStatic", {.flags = kept});
+    type.property<&Body::hasEnhancedInternalEdgeRemoval, &Body::setEnhancedInternalEdgeRemoval>("enhancedInternalEdgeRemoval", {.flags = kept});
+    type.property<&Body::isEnabled, &Body::setEnabled>("enabled", {.flags = kept});
+    type.method<&Body::getVelocityAt>("velocityAt");
+}
+
 void Body::requireNonNegative(std::string_view what, float value) {
     if (!std::isfinite(value) || value < 0.0F) {
         throw std::invalid_argument(std::format("The {} of a 3D body must be a finite number of zero or more.", what));

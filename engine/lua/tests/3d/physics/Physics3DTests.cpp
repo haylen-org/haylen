@@ -68,6 +68,26 @@ TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return owned.gravity end) return message:match('The 3D.*')"), "The 3D physics world was destroyed.");
 }
 
+// The types of the 3D physics reach the tools of Lua through the type registry, by the names that Lua gives them.
+TEST(Physics3DLuaTest, DescribesItsTypesThroughTheTypeRegistry) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        types = require('haylen.types')
+        function property(type, name)
+            for _, found in ipairs(types.describe(type).properties) do
+                if found.name == name then return found end
+            end
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local position = property('Body3D', 'position') return position.kind .. ' ' .. position.unit .. ' ' .. tostring(position.animate) .. ' ' .. tostring(position.inspect)"), "vec3 meters true true");
+    EXPECT_EQ(fixture.lua("local kind = property('Body3D', 'type') return kind.kind .. ' ' .. tostring(kind.readOnly)"), "enum false");
+    EXPECT_EQ(fixture.lua("local force = property('Joint3D', 'breakForce') return tostring(force.nullable) .. ' ' .. force.unit"), "true newtons");
+    EXPECT_EQ(fixture.lua("return tostring(property('PhysicsWorld3D', 'gravity') ~= nil) .. ' ' .. tostring(property('SoftBody3D', 'volume').readOnly) .. ' ' .. tostring(types.describe('Character3D') ~= nil)"), "true true true");
+}
+
 TEST(Physics3DLuaTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "maxContactConstraints": 4096}})"}});
     EXPECT_EQ(fixture.lua("local world = require('haylen.physics3d').newWorld({positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.maxContactConstraints)"), "-1.62 8 1 4096");

@@ -14,6 +14,16 @@
 
 namespace haylen::physics3d {
 
+void WheeledVehicle3D::describe(core::TypeBuilder<WheeledVehicle3D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("WheeledVehicle3D");
+    type.validity<&WheeledVehicle3D::isValid>();
+    type.property<&WheeledVehicle3D::getSteering>("steering", {.flags = shown});
+    type.property<&WheeledVehicle3D::getEngineRPM>("rpm", {.flags = shown, .unit = "revolutions per minute"});
+    type.property<&WheeledVehicle3D::getGear, &WheeledVehicle3D::setGear>("gear", {.flags = {.serialize = true, .inspect = true}});
+    type.property<&WheeledVehicle3D::getWheelCount>("wheelCount", {.flags = shown});
+}
+
 // The chassis is a body of the world that the vehicle owns, so the world counts it and the vehicle takes it out again.
 WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {

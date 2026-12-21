@@ -17,6 +17,24 @@ namespace haylen::physics3d {
 
 debug::ObjectCounter& World::bodyCounter = *new debug::ObjectCounter("PhysicsBody3D", debug::ObjectCounter::Kind::Native);
 
+void World::describe(core::TypeBuilder<World>& type) {
+    const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
+    type.name("PhysicsWorld3D");
+    type.property<&World::getGravity, &World::setGravity>("gravity", {.flags = {.serialize = true, .animate = true, .inspect = true}, .unit = "meters per second squared"});
+    type.property<&World::getCollisionSteps, &World::setCollisionSteps>("collisionSteps", {.flags = kept});
+    type.property<&World::getVelocitySteps, &World::setVelocitySteps>("velocitySteps", {.flags = kept});
+    type.property<&World::getPositionSteps, &World::setPositionSteps>("positionSteps", {.flags = kept});
+    type.property<&World::isSleepEnabled, &World::setSleepEnabled>("sleepEnabled", {.flags = kept});
+    type.property<&World::getTimeBeforeSleep, &World::setTimeBeforeSleep>("timeBeforeSleep", {.flags = kept, .unit = "seconds"});
+    type.property<&World::getSleepVelocity, &World::setSleepVelocity>("sleepVelocity", {.flags = kept, .unit = "meters per second"});
+    type.property<&World::getSpeculativeContactDistance, &World::setSpeculativeContactDistance>("speculativeContactDistance", {.flags = kept, .unit = "meters"});
+    type.property<&World::getPenetrationSlop, &World::setPenetrationSlop>("penetrationSlop", {.flags = kept, .unit = "meters"});
+    type.property<&World::getRestitutionThreshold, &World::setRestitutionThreshold>("restitutionThreshold", {.flags = kept, .unit = "meters per second"});
+    type.property<&World::getHitThreshold, &World::setHitThreshold>("hitThreshold", {.flags = kept, .unit = "meters per second"});
+    type.property<&World::hasEnhancedInternalEdgeRemoval, &World::setEnhancedInternalEdgeRemoval>("enhancedInternalEdgeRemoval", {.flags = kept});
+    type.property<&World::getBackendName>("backend", {.flags = {.inspect = true}});
+}
+
 void World::checkStepTime(float deltaSeconds) {
     if (!std::isfinite(deltaSeconds) || deltaSeconds < 0.0F) {
         throw std::invalid_argument("A step of a 3D physics world takes a time of zero seconds or more.");

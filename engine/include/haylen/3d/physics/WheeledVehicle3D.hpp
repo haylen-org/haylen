@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -107,6 +108,8 @@ class WheeledVehicle3D final {
 
     WheeledVehicle3D(const WheeledVehicle3D&) = delete;
     WheeledVehicle3D& operator=(const WheeledVehicle3D&) = delete;
+
+    static void describe(core::TypeBuilder<WheeledVehicle3D>& type);
 
     // Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
     void destroy() noexcept;

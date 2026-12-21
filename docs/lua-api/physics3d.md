@@ -1933,7 +1933,7 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 
 ## Body3D
 
-A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move.
+A `Body3D`, named `haylen.Body3D` in messages, is an object of a world that collides with its shape. The method [`world:addBody`](#worldaddbodyoptions) makes one. Every member but `valid` and `destroy` raises `The 3D physics body was destroyed.` once the body is gone, and `The 3D physics world of the body was destroyed.` once its world is gone. Two values of the same body compare equal with `==`. The [guide](../3d/physics.md#bodies) explains the types of bodies and how they move. The function [`types.describe`](types.md#typesdescribename) of `haylen.types` describes `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D` and `WheeledVehicle3D` with the units and marks of their properties, as [the 3D physics guide](../3d/physics.md#bodies-in-the-type-registry) explains.
 
 ### world:addBody(options)
 

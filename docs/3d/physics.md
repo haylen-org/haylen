@@ -267,6 +267,22 @@ ship:addChild(physics3d.newBox({4, 0.2, 1}), {2.5, 0, 0})
 
 A body in Lua and in C++ is a handle, which stays cheap to copy. A handle knows when its body is gone, and when its world is gone, even after a new world takes the place of the old one in the engine, so code that keeps a body it should not keep fails with a clear sentence instead of moving another body.
 
+### Bodies in the type registry
+
+The 3D physics plugin registers its types in the [type registry](../core/types.md) of the engine as it starts, by the names that Lua gives them: `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D` and `WheeledVehicle3D`. Their properties carry their units, such as `meters` for the position of a body, `kilograms` for its mass and `newtons` for the break force of a joint, and their marks: what a save keeps, what tweens animate and what the inspector shows. So a tool reads and writes a body by the names of its properties, a tween moves it by name, and the inspector lists a body that C++ watches. A handle that is gone is no longer usable for the registry either, so nothing reads a destroyed body. The values that only some types of joint hold, such as `angle` or `halfConeAngle`, are not shown in the inspector, since it lists every joint alike:
+
+```cpp
+#include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/PropertyTween.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
+
+const haylen::core::TypeDescriptor& bodyType = engine.getTypes().get<haylen::physics3d::Body>();
+auto tween = std::make_shared<haylen::core::PropertyTween>(1.0F);
+tween->addTrack(haylen::core::PropertyTrack::forProperty(bodyType, &door, "position", lifetime.getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromVec3({2.0F, 0.0F, 0.0F}))));
+engine.getService<haylen::core::TweenManager>().add(tween);
+engine.getService<haylen::debug::DebugPlugin>().watch("door", door, lifetime.getLifetime());
+```
+
 ## Joints
 
 A joint holds two bodies together, or one body to the world, such as the hinge of a door, the axle of a wheel or the shoulder of a ragdoll. The method `world:addJoint` makes one from its type, its bodies and its points and axes in world space as the bodies stand.

@@ -13,6 +13,17 @@
 
 namespace haylen::physics3d {
 
+void CollisionShape3D::describe(core::TypeBuilder<CollisionShape3D>& type) {
+    const core::TypeDescriptor::Flags shown{.inspect = true};
+    type.name("CollisionShape3D");
+    type.property<&CollisionShape3D::getKind>("kind", {.flags = shown});
+    type.property<&CollisionShape3D::getBackendName>("backend", {.flags = shown});
+    type.property<&CollisionShape3D::getCenterOfMass>("centerOfMass", {.flags = shown, .unit = "meters"});
+    type.property<&CollisionShape3D::getVolume>("volume", {.flags = shown, .unit = "cubic meters"});
+    type.property<&CollisionShape3D::getMass>("mass", {.flags = shown, .unit = "kilograms"});
+    type.property<&CollisionShape3D::isSolid>("solid", {.flags = shown});
+}
+
 CollisionShape3D::Mesh CollisionShape3D::Mesh::fromBvh(const spatial3d::MeshBvh& bvh) {
     return {.positions = bvh.getPositions(), .indices = bvh.getIndices()};
 }

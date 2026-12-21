@@ -57,7 +57,7 @@ void SpinnerPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-A field of a field, such as one value of the settings that an event carries, registers with `nested<&Event::settings, &Settings::textScale>("textScale")`. A type that derives from a registered type names it with `base<Base>()` and takes its properties and methods. A handle whose object may go away, such as a physics body, names the const member function that tells whether it is still usable with `validity<&Body::isValid>()`, and nothing reads such an object once it is not.
+A field of a field, such as one value of the settings that an event carries, registers with `nested<&Event::settings, &Settings::textScale>("textScale")`. A type that derives from a registered type names it with `base<Base>()` and takes its properties and methods. A handle whose object may go away, such as a physics body, names the const member function that tells whether it is still usable with `validity<&Body::isValid>()`, and nothing reads such an object once it is not. The engine registers the types of its plugins this way, such as the bodies, joints and worlds of the 3D physics, which [the 3D physics guide](../3d/physics.md#bodies-in-the-type-registry) lists.
 
 The registry refuses a name that does not start with an uppercase letter or holds anything but letters and digits, a name or a C++ type that is registered already, a base that is not registered yet and a property or method that the type or its bases declare twice.
 

@@ -13,6 +13,13 @@
 
 namespace haylen::physics3d {
 
+void Character3D::describe(core::TypeBuilder<Character3D>& type) {
+    type.name("Character3D");
+    type.validity<&Character3D::isValid>();
+    type.property<&Character3D::getVelocity, &Character3D::setVelocity>("velocity", {.flags = {.serialize = true, .animate = true, .inspect = true}, .unit = "meters per second"});
+    type.property<&Character3D::isOnGround>("onGround", {.flags = {.inspect = true}});
+}
+
 Character3D::Character3D(World& owner, Options settings) : world(owner), options(std::move(settings)) {
     if (world.isDestroyed()) {
         throw std::logic_error("The 3D physics world was destroyed.");

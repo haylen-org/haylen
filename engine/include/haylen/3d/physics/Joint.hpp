@@ -9,6 +9,7 @@
 
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Spline3D.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -142,6 +143,8 @@ class Joint final {
     Joint() = default;
     // A handle names its world by the key of its slot and generation and its joint by the id of the simulation.
     Joint(World* owner, std::uint64_t worldKey, std::uint32_t jointId) noexcept : world(owner), key(worldKey), id(jointId) {}
+
+    static void describe(core::TypeBuilder<Joint>& type);
 
     [[nodiscard]] bool isValid() const noexcept;
 

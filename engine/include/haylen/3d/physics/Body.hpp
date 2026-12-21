@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
@@ -162,6 +163,8 @@ class Body final {
     Body() = default;
     // A handle names its world by the key of its slot and generation, which `World` hands out, and its body by the id of the simulation.
     Body(World* owner, std::uint64_t worldKey, std::uint32_t bodyId) noexcept : world(owner), key(worldKey), id(bodyId) {}
+
+    static void describe(core::TypeBuilder<Body>& type);
 
     [[nodiscard]] bool isValid() const noexcept;
 

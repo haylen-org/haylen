@@ -8,11 +8,17 @@
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 
@@ -36,8 +42,16 @@ void Physics3DPlugin::start(core::Engine& engine) {
     defaults.readSection(engine.getConfig().physics3d);
     categories.readSection(engine.getConfig().physics3d);
     backends.add(std::make_unique<physics3d::jolt::Backend>());
-    vehicleWheel = std::make_shared<physics3d::VehicleWheelComponent3D>(engine.getTypes());
-    vehicle = std::make_shared<physics3d::VehicleComponent3D>(engine.getTypes(), treeWorlds, vehicleWheel);
+    core::TypeRegistry& registry = engine.getTypes();
+    registry.add<physics3d::CollisionShape3D>();
+    registry.add<physics3d::World>();
+    registry.add<physics3d::Body>();
+    registry.add<physics3d::Joint>();
+    registry.add<physics3d::SoftBody3D>();
+    registry.add<physics3d::Character3D>();
+    registry.add<physics3d::WheeledVehicle3D>();
+    vehicleWheel = std::make_shared<physics3d::VehicleWheelComponent3D>(registry);
+    vehicle = std::make_shared<physics3d::VehicleComponent3D>(registry, treeWorlds, vehicleWheel);
     vehicle->setClock(&engine.getClock());
     nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(vehicle);

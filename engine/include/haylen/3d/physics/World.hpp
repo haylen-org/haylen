@@ -28,6 +28,7 @@
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -71,6 +72,8 @@ class World final {
 
     World(const World&) = delete;
     World& operator=(const World&) = delete;
+
+    static void describe(core::TypeBuilder<World>& type);
 
     // Ends the simulation at once with every body and hook it holds, before the last owner lets the object go. Every handle of the world turns invalid, and every later call that needs the simulation throws `std::logic_error`. Destroying a destroyed world does nothing.
     void destroy() noexcept;
