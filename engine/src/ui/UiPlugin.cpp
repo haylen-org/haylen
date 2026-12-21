@@ -1,18 +1,14 @@
 #include "haylen/ui/UiPlugin.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <cstdio>
 #include <exception>
 #include <format>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -20,9 +16,7 @@
 #include <imgui_internal.h>
 
 #include "core/EmbeddedFiles.hpp"
-#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
-#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
@@ -58,15 +52,11 @@
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
-#include "haylen/ui/AnchoredLayout.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
-#include "haylen/ui/paint/DrawList.hpp"
-#include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
 #include "haylen/ui/style/BoxStyle.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -75,6 +65,7 @@
 #include "haylen/ui/style/Effects.hpp"
 #include "haylen/ui/style/Shadow.hpp"
 #include "haylen/ui/style/TextStyle.hpp"
+#include "ui/GuiHost.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
@@ -195,6 +186,20 @@ void UiPlugin::start(core::Engine& engine) {
     textHandlesView = std::make_unique<ui::TextHandlesView>(*context, *guiLayer, backend->getTextSession(), engine.getSystem().getInfo().os);
     textEditMenuView = std::make_unique<ui::TextEditMenuView>(*context, *guiLayer, backend->getTextSession());
     messageView = std::make_unique<ui::MessageView>(*context, *guiLayer, engine.getAccessibility());
+    host = std::make_unique<ui::GuiHost>(ui::GuiHost::Parts{
+        .context = *context,
+        .backend = *backend,
+        .focus = focus,
+        .navigation = *navigation,
+        .images = *images,
+        .presentationView = *presentationView,
+        .textHandlesView = *textHandlesView,
+        .textEditMenuView = *textEditMenuView,
+        .messageView = *messageView,
+        .layers = layers,
+        .guiLayer = *guiLayer,
+        .debugLayer = *debugLayer,
+    });
     // clang-format off
     focus.setBackHandler([this] {
         if (!navigation->canGoBack()) {
@@ -237,11 +242,13 @@ void UiPlugin::stop(core::Engine& engine) {
     textEditMenuView.reset();
     textHandlesView.reset();
     messageView.reset();
-    for (const Mounted& entry : guis) {
-        (void)entry.gui->detach();
+    if (host) {
+        for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
+            (void)entry.gui->detach();
+        }
     }
 
-    guis.clear();
+    host.reset();
     events.clear();
     context.reset();
     router.reset();
@@ -349,7 +356,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     elapsed += delta;
     drawBegun = false;
     currentDrawn = false;
-    guiAppeared = false;
+    host->beginFrame();
     navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
@@ -451,7 +458,7 @@ void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&)
         publishAccessibility(engine);
     }
 
-    if (guiAppeared || images->isWaiting()) {
+    if (host->hasAppeared() || images->isWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }
@@ -516,9 +523,13 @@ void UiPlugin::render(core::Engine&, const core::Plugin::StageContext& stage) {
 
 void UiPlugin::deliverEvents() {
     // Handlers may mount or unmount GUIs, so the loop walks a copy and skips GUIs that are gone.
-    delivering.assign(guis.begin(), guis.end());
-    for (const Mounted& entry : delivering) {
-        ui::Gui& gui = *entry.gui;
+    delivering.clear();
+    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
+        delivering.push_back(entry.gui);
+    }
+
+    for (const std::shared_ptr<ui::Gui>& shown : delivering) {
+        ui::Gui& gui = *shown;
         const ui::EventQueue& taken = gui.takeEvents();
         for (std::size_t index = 0; index < taken.size() && isMounted(gui); ++index) {
             deliver(gui, taken[index]);
@@ -543,7 +554,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), this);
+        drawing.renderDeferred(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), host.get());
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -553,475 +564,21 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     if (!drawBegun) {
         drawBegun = true;
         drawing.noticeSafeArea(engine.getService<graphics::Viewport>());
-        shownGuis.clear();
-        guiLayer->beginShowing();
-        waitingGuis.clear();
-        prepareGuis();
-        focus.beginDraw();
+        host->beginDraw();
     }
 
     if (view.current) {
         drawCurrent(engine, view);
     } else if (!view.scenes.empty()) {
-        drawLeaving(engine, view);
+        host->drawLeaving(engine, view);
     }
-}
-
-// Collects the GUIs a view draws in layer order, into storage every frame reuses: those of its scenes, those of no scene, or both. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first. The anchored GUIs of a layer learn where their anchors put them and draw under the other GUIs of the layer, the farthest first, so a nearer label covers a farther one and takes the pointer over it.
-void UiPlugin::collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis) {
-    const std::vector<core::SceneView>& views = engine.getService<core::SceneManager>().getViews();
-    const auto current = std::ranges::find_if(views, &core::SceneView::current);
-    // clang-format off
-    const auto shows = [](const core::SceneView& candidate, const core::Scene* scene) {
-        return std::ranges::any_of(candidate.scenes, [scene](const std::shared_ptr<core::Scene>& shown) { return shown.get() == scene; });
-    };
-    // clang-format on
-
-    drawnGuis.clear();
-    for (const Mounted& entry : guis) {
-        if (!entry.scened) {
-            if (freeGuis) {
-                drawnGuis.push_back(&entry);
-            }
-
-            continue;
-        }
-
-        const std::shared_ptr<const core::Scene> scene = entry.scene.lock();
-        if (sceneGuis && scene && shows(view, scene.get()) && (view.current || current == views.end() || !shows(*current, scene.get()))) {
-            drawnGuis.push_back(&entry);
-        }
-    }
-
-    const ui::GuiAnchor::Frame frame{.display = backend->getDisplayRect(), .safe = backend->getSafeRect(), .number = context->getFrame(), .seconds = context->getDeltaSeconds()};
-    for (const Mounted* entry : drawnGuis) {
-        if (entry->gui->getAnchor()) {
-            entry->gui->locate(frame);
-        }
-    }
-
-    // clang-format off
-    std::ranges::sort(drawnGuis, [](const Mounted* lhs, const Mounted* rhs) {
-        const bool lhsRegion = lhs->gui->getPlacement() == ui::Placement::Region;
-        const bool rhsRegion = rhs->gui->getPlacement() == ui::Placement::Region;
-        const bool lhsPlaced = lhs->gui->getAnchor() == nullptr;
-        const bool rhsPlaced = rhs->gui->getAnchor() == nullptr;
-        const std::uint64_t lhsOrder = lhsPlaced ? lhs->drawOrder : 0;
-        const std::uint64_t rhsOrder = rhsPlaced ? rhs->drawOrder : 0;
-        const float lhsNearness = lhsPlaced ? 0.0F : -lhs->gui->getSpot().distance;
-        const float rhsNearness = rhsPlaced ? 0.0F : -rhs->gui->getSpot().distance;
-        return std::tie(lhs->drawLayer, lhsPlaced, lhsOrder, lhsNearness, lhsRegion, lhs->order) < std::tie(rhs->drawLayer, rhsPlaced, rhsOrder, rhsNearness, rhsRegion, rhs->order);
-    });
-    // clang-format on
-}
-
-// The area of a GUI of a region is where the node of its region drew in this frame or the last one, so it follows the GUI of its region in the frame that GUI changes, and it has none while that GUI is gone, hidden or no longer draws the node. Areas leave out the keyboard lift, which moves what the GUIs draw and never where they lay out.
-std::optional<math::Rect> UiPlugin::findArea(const Mounted& entry) const {
-    const ui::Backend& drawing = *backend;
-    if (entry.gui->getPlacement() == ui::Placement::Safe) {
-        return drawing.getSafeRect();
-    }
-
-    if (entry.gui->getPlacement() == ui::Placement::Screen) {
-        return drawing.getDisplayRect();
-    }
-
-    const std::shared_ptr<ui::Gui> host = entry.host.lock();
-    if (!host || !host->isVisible() || !isMounted(*host)) {
-        return std::nullopt;
-    }
-
-    const ui::Component* node = host->find(entry.hostNode);
-    if (node == nullptr || node->getDrawnFrame() + 1 < context->getFrame() || node->getBounds().isEmpty()) {
-        return std::nullopt;
-    }
-
-    return node->getUnliftedBounds();
-}
-
-// Collections bind their cells and run their binders before anything draws, where Lua may run. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
-void UiPlugin::prepareGuis() {
-    preparing.clear();
-    for (const Mounted& entry : guis) {
-        preparing.push_back(entry.gui);
-    }
-
-    for (const std::shared_ptr<ui::Gui>& gui : preparing) {
-        if (gui->isVisible() && isMounted(*gui)) {
-            gui->prepare(*context);
-        }
-    }
-
-    preparing.clear();
-}
-
-void UiPlugin::beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area) {
-    ui::Backend& drawing = getBackend();
-    const math::Rect covered = area.value_or(drawing.getDisplayRect());
-    ImGui::SetNextWindowPos(ui::ImGuiConverter::toImVec2(covered.getMin()));
-    ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(covered.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    // The UI places the windows of the GUIs, so a press on them never moves one, which would also focus it and close the popups above it.
-    const ImGuiWindowFlags common = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse;
-    ImGui::Begin(name, nullptr, common | flags);
-    ImGui::PopStyleVar(2);
-    drawing.noteGuiWindow(ImGui::GetCurrentWindow()->ID);
-}
-
-// Every GUI moves up together while the on-screen keyboard would cover the focused text field.
-void UiPlugin::drawGuis(std::size_t first, std::size_t last, bool inert) {
-    for (std::size_t index = first; index < last; ++index) {
-        const Mounted& entry = *drawnGuis[index];
-        drawGui(entry, inert);
-    }
-}
-
-// The GUIs that collect before the GUI of the topmost presentation lie under it, or none while no presentation shows.
-std::size_t UiPlugin::countUnderPresentation() const {
-    const ui::Presentation* top = navigation->getTopModal();
-    if (top == nullptr) {
-        return 0;
-    }
-
-    const auto found = std::ranges::find(drawnGuis, top->getScreen()->getGui().get(), [](const Mounted* entry) { return entry->gui.get(); });
-    return static_cast<std::size_t>(std::distance(drawnGuis.begin(), found));
-}
-
-// The GUI of a screen draws where the look of its screen places it, cut to its area while it moves, and without input while its transition plays. The GUI of a presentation draws over its backdrop and surface, and a sheet that is not modal draws in a window of its own above the GUIs of the app, so it takes the pointer over its surface while they keep theirs.
-void UiPlugin::drawGui(const Mounted& entry, bool inert) {
-    ui::Navigation::Look look{.shown = true};
-    std::shared_ptr<ui::Presentation> presentation;
-    if (entry.screen != nullptr) {
-        look = navigation->getLook(*entry.screen);
-        presentation = entry.screen->getPresentation();
-    }
-
-    if (!look.shown) {
-        return;
-    }
-
-    if (presentation) {
-        drawPresented(entry, *presentation, look, inert);
-        return;
-    }
-
-    if (entry.screen == nullptr && entry.gui->getAnchor()) {
-        drawAnchored(entry, inert);
-        return;
-    }
-
-    const std::optional<math::Rect> area = findArea(entry);
-    if (!area) {
-        return;
-    }
-
-    const math::Rect display = backend->getDisplayRect();
-    const math::Vec2 offset = getLookOffset(look, *area, display.getBottom() - area->y);
-    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, backend->getKeyboardOffset(), inert, getLookOpacity(look));
-}
-
-// An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing while its anchor hides it.
-void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
-    const ui::GuiAnchor::Spot& spot = entry.gui->getSpot();
-    if (spot.moving) {
-        context->requestFrame();
-    }
-
-    if (!spot.visible || spot.opacity <= 0.0F || spot.scale <= 0.0F) {
-        return;
-    }
-
-    const math::Vec2 size = entry.gui->measure(*context, backend->getDisplayRect().width);
-    const ui::AnchoredLayout::Result placed = ui::AnchoredLayout::place(spot, size, backend->getSafeRect());
-    const math::Rect area{placed.pivot.x - spot.pivot.x * size.x, placed.pivot.y - spot.pivot.y * size.y, size.x, size.y};
-    // The leader draws before the scale of the GUI, which shrinks the GUI around its pivot and would pull the end of the leader off the point it names.
-    const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
-    if (spot.leader && !placed.clamped) {
-        drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
-    }
-
-    const ui::Transform scaled{.scale = {spot.scale, spot.scale}};
-    const bool reshaping = scaled.isReshaping();
-    if (reshaping) {
-        context->pushReshape(scaled, placed.pivot);
-    }
-
-    drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, 0.0F, inert, spot.opacity);
-    if (reshaping) {
-        context->popReshape();
-    }
-
-    if (placed.clamped && spot.arrow) {
-        const math::Color accent = context->getColor(ui::Theme::Color::Accent);
-        ui::DrawList& list = context->getFrameDrawList();
-        ui::Painter painter(list);
-        painter.drawPolygon(placed.arrow, accent.withAlpha(accent.a * spot.opacity));
-        context->play(list);
-    }
-}
-
-// The leader runs under the GUI from its pivot to the point it names, which a dot marks, cut to the area of the viewer. Both draw as shapes, so their edges fade over one pixel at any angle.
-void UiPlugin::drawLeader(const ui::GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity) {
-    const math::Color tone = leader.color.value_or(context->getColor(ui::Theme::Color::Text));
-    const math::Color color = tone.withAlpha(tone.a * opacity);
-    const math::Vec2 span = leader.point - pivot;
-    const float half = leader.width * 0.5F;
-    const float dot = leader.width * kLeaderDotScale;
-    const graphics2d::Shape line{
-        .bounds = math::Rect::fromCenter((pivot + leader.point) * 0.5F, {span.getLength() + leader.width, leader.width}),
-        .radii = {half, half, half, half},
-        .rotation = span.getAngle(),
-        .color = color,
-    };
-
-    ui::DrawList& list = context->getFrameDrawList();
-    ui::Painter painter(list);
-    if (clip) {
-        painter.pushClip(*clip);
-    }
-
-    painter.drawShape(line);
-    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
-    if (clip) {
-        painter.popClip();
-    }
-
-    context->play(list);
-}
-
-// A screen that fades in or out draws at the share of the way it came.
-float UiPlugin::getLookOpacity(const ui::Navigation::Look& look) noexcept {
-    return look.effect == ui::NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
-}
-
-void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentation, const ui::Navigation::Look& look, bool inert) {
-    const ui::Presentation::Frame frame = presentationView->prepare(presentation, *entry.gui);
-    const ui::Presentation::Layout layout = presentation.getLayout(frame);
-    const math::Vec2 offset = presentationView->getOffset(layout, look);
-    const float lift = backend->getKeyboardOffset();
-    const math::Vec2 lifted = offset - math::Vec2{0.0F, lift};
-    const bool detached = !presentation.isModal() && !inert;
-    if (detached) {
-        const math::Rect surface = layout.surface.translated(lifted);
-        std::array<char, 40> name{};
-        std::snprintf(name.data(), name.size(), "##haylen-sheet%p", static_cast<const void*>(&presentation));
-        ImGui::SetNextWindowPos(ui::ImGuiConverter::toImVec2(surface.getMin()));
-        ImGui::SetNextWindowSize(ui::ImGuiConverter::toImVec2(surface.getSize()));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-        ImGui::Begin(name.data(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
-        ImGui::PopStyleVar(2);
-        backend->noteGuiWindow(ImGui::GetCurrentWindow()->ID);
-    }
-
-    presentationView->drawChrome(presentation, layout, look, lifted, !inert);
-    drawScreenGui(entry, look, layout.area, offset, frame.display, lift, inert, getLookOpacity(look));
-    if (detached) {
-        ImGui::End();
-    }
-}
-
-// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation, and the keyboard lift moves what it draws and its clip up by `lift`, while its layout stays where its area places it. A GUI appears in the frame it first draws in, and a hidden GUI draws nothing, so it appears only once it shows.
-void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity) {
-    if (entry.gui->isVisible() && entry.gui->getRoot().getDrawnFrame() == 0) {
-        guiAppeared = true;
-    }
-
-    const std::optional<math::Rect> liftedClip = clip ? std::optional(clip->translated({0.0F, -lift})) : std::nullopt;
-    if (liftedClip) {
-        ImGui::PushClipRect(ui::ImGuiConverter::toImVec2(liftedClip->getMin()), ui::ImGuiConverter::toImVec2(liftedClip->getMax()), true);
-    }
-
-    const bool still = inert || look.inert;
-    const bool suspended = focus.areTargetsSuspended();
-    if (still) {
-        backend->beginInert();
-        focus.suspendTargets(true);
-    }
-
-    const std::uint64_t waitsBefore = images->getWaits();
-    ImGui::PushID(entry.gui.get());
-    context->setKeyboardLift(lift);
-    entry.gui->draw(*context, area.translated(offset), opacity);
-    context->setKeyboardLift(0.0F);
-    ImGui::PopID();
-    if (images->getWaits() != waitsBefore) {
-        waitingGuis.push_back(entry.gui.get());
-    }
-
-    if (still) {
-        focus.suspendTargets(suspended);
-        backend->endInert();
-    }
-    if (liftedClip) {
-        ImGui::PopClipRect();
-    }
-
-    shownGuis.push_back(entry.gui.get());
-    guiLayer->show(entry.gui, liftedClip, still);
-}
-
-bool UiPlugin::isComplete(const ui::Gui& gui) const {
-    return gui.getRoot().getDrawnFrame() != 0 && std::ranges::find(waitingGuis, &gui) == waitingGuis.end();
-}
-
-// A slide moves the screen across the width of its area, mirrored in a right to left interface, and a rise moves it down by the room under the top of what rises.
-math::Vec2 UiPlugin::getLookOffset(const ui::Navigation::Look& look, const math::Rect& area, float riseRoom) const {
-    switch (look.effect) {
-    case ui::NavigationTransition::Effect::Slide: {
-        const float mirror = context->isRightToLeft() ? -1.0F : 1.0F;
-        return {look.distance * look.side * mirror * area.width, 0.0F};
-    }
-    case ui::NavigationTransition::Effect::Rise:
-        return {0.0F, look.distance * riseRoom};
-    case ui::NavigationTransition::Effect::None:
-    case ui::NavigationTransition::Effect::Fade:
-        break;
-    }
-
-    return {};
-}
-
-// The GUIs of a leaving view take no input and no focus, and they draw into the image of their view right away.
-void UiPlugin::drawLeaving(core::Engine& engine, const core::SceneView& view) {
-    beginWindow("##haylen-leaving", ImGuiWindowFlags_NoInputs);
-    focus.suspendTargets(true);
-    collectGuis(engine, view, true, false);
-    drawGuis(0, drawnGuis.size(), false);
-    focus.suspendTargets(false);
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    ImGui::End();
-    getBackend().renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
-}
-
-// The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
-void UiPlugin::drawAbove(core::Engine& engine, const core::SceneView& view) {
-    ui::Backend& drawing = getBackend();
-    drawing.beginDeferring(this);
-    beginWindow("##haylen-above", ImGuiWindowFlags_NoInputs);
-    focus.suspendTargets(true);
-    collectGuis(engine, view, false, true);
-    drawGuis(0, drawnGuis.size(), false);
-    focus.suspendTargets(false);
-    ImGui::End();
-    drawing.endDeferring();
-}
-
-// The GUIs of the debug tools draw over the GUIs of the app, the surfaces in a window over the safe area that takes the pointer and the windows in a window of their own above them, whose lists the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
-void UiPlugin::drawDebugWindows() {
-    if (!debugLayer->beginWindows()) {
-        return;
-    }
-
-    const math::Rect safe = backend->getSafeRect();
-    if (!debugLayer->getSurfaces().empty()) {
-        beginWindow(ui::DebugLayer::kSurfacesWindow.data(), ImGuiWindowFlags_None, safe);
-        drawDebugGuis(debugLayer->getSurfaces(), safe);
-        ImGui::End();
-    }
-
-    beginWindow("##haylen-debug", ImGuiWindowFlags_NoInputs);
-    drawDebugGuis(debugLayer->getGuis(), safe);
-    ImGui::End();
-    debugLayer->endWindows();
-}
-
-void UiPlugin::drawDebugGuis(const std::vector<std::shared_ptr<ui::Gui>>& tools, const math::Rect& safe) {
-    for (const std::shared_ptr<ui::Gui>& gui : tools) {
-        gui->prepare(*context);
-        ImGui::PushID(gui.get());
-        gui->draw(*context, safe);
-        ImGui::PopID();
-        guiLayer->show(gui, std::nullopt, false);
-    }
-}
-
-// The messages keep inside the area of the app while its node draws and no modal presentation covers it, and lie in the safe area otherwise.
-math::Rect UiPlugin::getMessageArea() const {
-    const math::Rect safe = backend->getLiftedSafeRect();
-    const std::optional<ui::Region>& area = navigation->getMessageArea();
-    if (!area || navigation->getTopModal() != nullptr) {
-        return safe;
-    }
-
-    const ui::Component* node = area->gui->find(area->node);
-    if (node == nullptr || node->getDrawnFrame() + 1 < context->getFrame() || node->getBounds().isEmpty()) {
-        return safe;
-    }
-
-    return node->getBounds().intersection(safe);
-}
-
-// The GUIs under the topmost modal presentation draw in a window of their own that takes no input, with child windows that never take the pointer, and reach the screen before the presentation draws over them, without elements for screen readers. They shrink about the middle of the screen while a sheet near the top of a compact screen covers them.
-void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
-    beginWindow("##haylen-under", ImGuiWindowFlags_NoInputs);
-    const ui::Presentation& top = *navigation->getTopModal();
-    const float scale = presentationView->getBehindScale(top, navigation->getLook(*top.getScreen()));
-    const ui::Transform shrunk{.scale = {scale, scale}};
-    const math::Vec2 middle = backend->getLiftedDisplayRect().getCenter();
-    if (shrunk.isReshaping()) {
-        context->pushReshape(shrunk, middle);
-    }
-
-    ui::AccessibilityTree& tree = context->getAccessibility();
-    tree.beginHidden();
-    drawGuis(0, count, true);
-    tree.endHidden();
-    if (shrunk.isReshaping()) {
-        context->popReshape();
-    }
-
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    ImGui::End();
-    getBackend().renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
 }
 
 void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
-    ui::Backend& drawing = getBackend();
-    const bool aboveTransition = view.target.isValid() && engine.getService<core::SceneManager>().isShowingBothScenes();
-    if (aboveTransition) {
-        drawAbove(engine, view);
-    }
-
-    collectGuis(engine, view, true, !aboveTransition);
-    const std::size_t under = countUnderPresentation();
-    if (under > 0) {
-        drawUnder(engine, under);
-    }
-
-    beginWindow("##haylen-guis", ImGuiWindowFlags_NoNavInputs);
-    drawGuis(under, drawnGuis.size(), false);
-    textHandlesView->draw(backend->getLiftedSafeRect());
-    textEditMenuView->draw(backend->getLiftedSafeRect());
-    messageView->draw(navigation->getMessages(), getMessageArea());
-    if (context->getAccessibility().isEnabled()) {
-        layers.describeAccessibility(context->getAccessibility(), *context);
-    }
-
-    // The GUIs that no view shows, such as those of a covered scene, hear that they stopped drawing.
-    for (const Mounted& entry : guis) {
-        if (std::ranges::find(shownGuis, entry.gui.get()) == shownGuis.end()) {
-            entry.gui->skip(*context);
-        }
-    }
-
-    ImGui::End();
-    drawDebugWindows();
-    focus.endDraw();
-    guiLayer->endShowing(context->getFrame());
+    host->drawCurrent(engine, view, safeAreaVisible);
     currentDrawn = true;
 
-    if (safeAreaVisible) {
-        drawSafeArea();
-    }
-
-    // Every layer draws from the bottom, the layers of plugins under the GUIs first, the ImGui layer with the GUIs, the layers of plugins over them and the debug tools last.
-    graphics2d::Camera camera;
-    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
-    camera.setZoom({drawing.getScale(), drawing.getScale()});
-    layers.removeEnded();
-    layers.draw({.renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), .camera = camera});
+    ui::Backend& drawing = getBackend();
     engine.getService<input::AppTextField>().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getService<input::VirtualInput>());
 
@@ -1121,50 +678,6 @@ void UiPlugin::addCapture(input::ActionMap::Capture& capture, const std::vector<
     }
 }
 
-void UiPlugin::drawSafeArea() {
-    const math::Rect display = backend->getDisplayRect();
-    const math::Rect safe = backend->getSafeRect();
-    const ImU32 shade = ui::ImGuiConverter::toImU32(context->getColor(ui::Theme::Color::Danger).withAlpha(0.28F));
-    const ImU32 line = ui::ImGuiConverter::toImU32(context->getColor(ui::Theme::Color::Warning));
-    ImDrawList& list = *ImGui::GetForegroundDrawList();
-    list.AddRectFilled({display.x, display.y}, {display.getRight(), safe.y}, shade);
-    list.AddRectFilled({display.x, safe.getBottom()}, {display.getRight(), display.getBottom()}, shade);
-    list.AddRectFilled({display.x, safe.y}, {safe.x, safe.getBottom()}, shade);
-    list.AddRectFilled({safe.getRight(), safe.y}, {display.getRight(), safe.getBottom()}, shade);
-    list.AddRect({safe.x, safe.y}, {safe.getRight(), safe.getBottom()}, line, 0.0F, 3.0F);
-    drawSafeAreaLabel(list, display, safe, line);
-}
-
-// The insets read in the widest band outside the safe area that holds them, on one line in the top or bottom band or a line per edge in a side band, so the label never covers the interface. Without such a band they read on a dark pill at the bottom of the screen.
-void UiPlugin::drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color) {
-    const float top = safe.y - display.y;
-    const float right = display.getRight() - safe.getRight();
-    const float bottom = display.getBottom() - safe.getBottom();
-    const float left = safe.x - display.x;
-    ImFont* font = ImGui::GetFont();
-    const float size = kSafeAreaLabelSize;
-    const float padding = size * 0.5F;
-    const std::string line = std::format("Safe area: top {:.0f}, right {:.0f}, bottom {:.0f}, left {:.0f}", top, right, bottom, left);
-    const ImVec2 lineSize = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), 0.0F, line.c_str());
-    if (std::max(top, bottom) >= lineSize.y + padding) {
-        const float y = bottom >= lineSize.y + padding ? safe.getBottom() + (bottom - lineSize.y) * 0.5F : display.y + (top - lineSize.y) * 0.5F;
-        list.AddText(font, size, {std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(y)}, color, line.c_str());
-        return;
-    }
-
-    const std::string lines = std::format("Safe area\ntop {:.0f}\nright {:.0f}\nbottom {:.0f}\nleft {:.0f}", top, right, bottom, left);
-    const ImVec2 linesSize = font->CalcTextSizeA(size, std::numeric_limits<float>::max(), 0.0F, lines.c_str());
-    if (std::max(left, right) >= linesSize.x + padding * 2.0F) {
-        const float x = left >= linesSize.x + padding * 2.0F ? display.x + (left - linesSize.x) * 0.5F : safe.getRight() + (right - linesSize.x) * 0.5F;
-        list.AddText(font, size, {std::floor(x), std::floor(safe.getCenter().y - linesSize.y * 0.5F)}, color, lines.c_str());
-        return;
-    }
-
-    const ImVec2 corner{std::floor(display.getCenter().x - lineSize.x * 0.5F), std::floor(display.getBottom() - lineSize.y - padding * 3.0F)};
-    list.AddRectFilled({corner.x - padding, corner.y - padding * 0.5F}, {corner.x + lineSize.x + padding, corner.y + lineSize.y + padding * 0.5F}, IM_COL32(0, 0, 0, 200), lineSize.y);
-    list.AddText(font, size, corner, color, line.c_str());
-}
-
 std::shared_ptr<ui::Gui> UiPlugin::createGui(const core::Json& tree, ui::Placement placement) const {
     return std::make_shared<ui::Gui>(getComponents(), tree, placement);
 }
@@ -1174,12 +687,15 @@ void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_
         throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
     }
 
-    add({.gui = std::move(gui), .lifetime = std::move(lifetime), .scene = scene, .scened = scene != nullptr, .layer = layer});
+    checkMountable(gui);
+    context->getHandover().give(*context, *gui);
+    host->add({.gui = gui, .lifetime = std::move(lifetime), .scene = scene, .scened = scene != nullptr, .layer = layer});
+    attach(gui);
 }
 
 // Unmounting runs listeners that may mount and unmount GUIs, so the GUIs that leave are taken first, into storage that the next update reuses.
 void UiPlugin::unmountEnded() {
-    for (const Mounted& entry : guis) {
+    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.lifetime.isEnded()) {
             ended.push_back(entry.gui);
         }
@@ -1194,53 +710,35 @@ void UiPlugin::unmountEnded() {
 
 // The GUI of a screen of a stack belongs to the scene of the GUI of its area and draws right after that GUI, and the GUI of a presentation belongs to no scene and draws above every other GUI.
 void UiPlugin::mountScreen(const ui::Screen& screen, const ui::Region* region) {
+    const std::shared_ptr<ui::Gui> gui = screen.getGui();
+    checkMountable(gui);
     if (region == nullptr) {
-        add({.gui = screen.getGui(), .screen = &screen});
+        host->add({.gui = gui, .screen = &screen});
+        attach(gui);
         return;
     }
 
-    const Mounted& host = findRegionHost(*region);
-    add({.gui = screen.getGui(), .scene = host.scene, .scened = host.scened, .screen = &screen, .host = region->gui, .hostNode = region->node, .drawLayer = host.drawLayer, .drawOrder = host.drawOrder});
+    const ui::GuiHost::Mounted& found = host->findRegionHost(*region);
+    host->add({.gui = gui, .scene = found.scene, .scened = found.scened, .screen = &screen, .host = region->gui, .hostNode = region->node, .drawLayer = found.drawLayer, .drawOrder = found.drawOrder});
+    attach(gui);
 }
 
 void UiPlugin::moveScreen(const ui::Gui& gui, const ui::Region& region) {
-    const Mounted host = findRegionHost(region);
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
-    if (found == guis.end()) {
-        return;
-    }
-
-    found->scene = host.scene;
-    found->scened = host.scened;
-    found->host = region.gui;
-    found->hostNode = region.node;
-    found->drawLayer = host.drawLayer;
-    found->drawOrder = host.drawOrder;
+    host->moveScreen(gui, region);
 }
 
-// A GUI of no region takes its own place in the drawing order, and the GUI of a presentation draws above every other GUI.
-void UiPlugin::add(Mounted entry) {
+void UiPlugin::checkMountable(const std::shared_ptr<ui::Gui>& gui) const {
     if (owner == nullptr) {
         throw std::logic_error("The UI plugin has not started.");
     }
 
-    if (!entry.gui || isMounted(*entry.gui)) {
+    if (!gui || host->isMounted(*gui)) {
         throw std::invalid_argument("Only a GUI that is not mounted can be mounted.");
     }
+}
 
-    entry.order = nextOrder++;
-    if (entry.hostNode.empty()) {
-        entry.drawOrder = entry.order;
-        entry.drawLayer = entry.screen != nullptr ? kPresentationLayer : entry.layer;
-    }
-
-    if (entry.screen == nullptr) {
-        context->getHandover().give(*context, *entry.gui);
-    }
-
-    // A GUI that comes or goes changes the screen, so an app that redraws on change draws the next frame.
-    const std::shared_ptr<ui::Gui> gui = entry.gui;
-    guis.push_back(std::move(entry));
+// A GUI that comes or goes changes the screen, so an app that redraws on change draws the next frame.
+void UiPlugin::attach(const std::shared_ptr<ui::Gui>& gui) {
     gui->attach([this](ui::Gui& target, const ui::NodeEvent& event) { deliverAtOnce(target, event); });
     owner->requestRedraw();
     owner->getEvents().emit(GuiMounted{.gui = gui});
@@ -1248,16 +746,12 @@ void UiPlugin::add(Mounted entry) {
 
 // GUIs are only mounted while the plugin runs, so a GUI that is found has an engine to report to.
 bool UiPlugin::unmount(const ui::Gui& gui) {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
-    if (found == guis.end()) {
+    const std::shared_ptr<ui::Gui> unmounted = host ? host->remove(gui) : nullptr;
+    if (!unmounted) {
         return false;
     }
 
-    gui.checkNotPreparing();
-    const std::shared_ptr<ui::Gui> unmounted = found->gui;
-    guis.erase(found);
     focus.forget(*unmounted);
-
     const ui::EventQueue unmounts = unmounted->detach();
     for (std::size_t index = 0; index < unmounts.size(); ++index) {
         deliverAtOnce(*unmounted, unmounts[index]);
@@ -1273,28 +767,20 @@ bool UiPlugin::unmount(const ui::Gui& gui) {
     return true;
 }
 
-const UiPlugin::Mounted& UiPlugin::findRegionHost(const ui::Region& region) const {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui == region.gui; });
-    if (!region.gui || found == guis.end()) {
-        throw std::invalid_argument("The GUI of a region must be mounted.");
-    }
-    if (region.gui->find(region.node) == nullptr) {
-        throw std::invalid_argument(std::format("The GUI of the region has no node with the id \"{}\".", region.node));
-    }
-    return *found;
-}
-
 void UiPlugin::checkRegion(const ui::Region& region) const {
-    static_cast<void>(findRegionHost(region));
+    static_cast<void>(host->findRegionHost(region));
 }
 
 bool UiPlugin::isMounted(const ui::Gui& gui) const {
-    return std::ranges::any_of(guis, [&](const Mounted& entry) { return entry.gui.get() == &gui; });
+    return host && host->isMounted(gui);
 }
 
 std::shared_ptr<ui::Gui> UiPlugin::findMounted(const ui::Gui* gui) const {
-    const auto found = std::ranges::find_if(guis, [&](const Mounted& entry) { return entry.gui.get() == gui; });
-    return found != guis.end() ? found->gui : nullptr;
+    return host ? host->findMounted(gui) : nullptr;
+}
+
+bool UiPlugin::isComplete(const ui::Gui& gui) const {
+    return host->isComplete(gui);
 }
 
 ui::StyleKey UiPlugin::getSystemConditions(core::Engine& engine) {
@@ -1587,7 +1073,7 @@ std::string UiPlugin::loadTheme(core::Engine& engine, std::string_view path, std
 // An editor may still be writing a file when it is seen, so a theme that fails to build waits for the next save.
 // The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
 void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
-    for (const Mounted& entry : guis) {
+    for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.screen == nullptr) {
             context->getHandover().keep(*entry.gui);
         }
@@ -1715,7 +1201,7 @@ bool UiPlugin::isMoving() const {
         return true;
     }
 
-    return std::ranges::any_of(guis, [](const Mounted& entry) { return entry.gui->hasEvents(); });
+    return std::ranges::any_of(host->getGuis(), [](const ui::GuiHost::Mounted& entry) { return entry.gui->hasEvents(); });
 }
 
 bool UiPlugin::isUsingPointer() const {

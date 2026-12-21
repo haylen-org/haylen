@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -54,6 +53,7 @@ class Viewport;
 
 namespace haylen::ui {
 class DebugLayer;
+class GuiHost;
 class GuiLayer;
 class ImGuiLayer;
 class ImageLibrary;
@@ -267,27 +267,6 @@ class UiPlugin final : public core::Plugin {
 
     friend class ui::Navigation;
 
-    // The layer of the GUIs of presentations, above every GUI of the app.
-    static constexpr int kPresentationLayer = std::numeric_limits<int>::max();
-
-    struct Mounted {
-        std::shared_ptr<ui::Gui> gui;
-        core::Lifetime lifetime{};
-        std::weak_ptr<const core::Scene> scene{};
-        bool scened = false;
-        int layer = 0;
-        std::uint64_t order = 0;
-
-        // The screen whose GUI this is, which the navigation mounts and places.
-        const ui::Screen* screen = nullptr;
-
-        // The GUI and the node of a region, and the place in the drawing order, which a GUI of a region takes from the GUI of its region.
-        std::weak_ptr<ui::Gui> host{};
-        std::string hostNode{};
-        int drawLayer = 0;
-        std::uint64_t drawOrder = 0;
-    };
-
     // A transition between the theme on screen when it started and the theme it moves to, with what differs between them.
     struct ThemeMotion {
         ui::Theme from;
@@ -308,8 +287,6 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] static ui::StyleKey getSystemConditions(core::Engine& engine);
     [[nodiscard]] static ui::StyleKey getPlatformConditions(const platform::SystemInfo& info);
     void checkComponentStyles(const ui::Theme& theme) const;
-    void collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis);
-    [[nodiscard]] const Mounted& findRegionHost(const ui::Region& region) const;
 
     // Mounts the GUI of a screen in the area of a stack, or as the GUI of a presentation, which draws above every other GUI.
     void mountScreen(const ui::Screen& screen, const ui::Region* region);
@@ -317,19 +294,12 @@ class UiPlugin final : public core::Plugin {
     // Lays out the GUI of a screen in the area of another stack, such as when a split collapses.
     void moveScreen(const ui::Gui& gui, const ui::Region& region);
 
-    void add(Mounted entry);
-    void drawGui(const Mounted& entry, bool inert);
-    void drawPresented(const Mounted& entry, ui::Presentation& presentation, const ui::Navigation::Look& look, bool inert);
-    void drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity);
-    void drawAnchored(const Mounted& entry, bool inert);
-    void drawLeader(const ui::GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity);
-    [[nodiscard]] static float getLookOpacity(const ui::Navigation::Look& look) noexcept;
+    // Throws for a GUI that cannot mount, and hands the events of a GUI that mounted to its listeners and tells that it mounted.
+    void checkMountable(const std::shared_ptr<ui::Gui>& gui) const;
+    void attach(const std::shared_ptr<ui::Gui>& gui);
 
     // Whether a GUI laid out in an earlier frame with every picture it shows, which the navigation waits for before a screen moves in.
     [[nodiscard]] bool isComplete(const ui::Gui& gui) const;
-    [[nodiscard]] math::Vec2 getLookOffset(const ui::Navigation::Look& look, const math::Rect& area, float riseRoom) const;
-    [[nodiscard]] std::optional<math::Rect> findArea(const Mounted& entry) const;
-    [[nodiscard]] math::Rect getMessageArea() const;
 
     // Performs an action that a screen reader asked of an element of the last frame, and hands the elements of this frame to the platform.
     void perform(const platform::Accessibility::Request& request);
@@ -341,25 +311,9 @@ class UiPlugin final : public core::Plugin {
     void unmountEnded();
     void deliver(ui::Gui& gui, const ui::NodeEvent& event);
     void deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event);
-    void prepareGuis();
-    // Begins a root window of ImGui that GUIs draw in over the area, or over the whole display without one.
-    void beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area = std::nullopt);
-    void drawGuis(std::size_t first, std::size_t last, bool inert);
-    [[nodiscard]] std::size_t countUnderPresentation() const;
-    void drawUnder(core::Engine& engine, std::size_t count);
-    void drawLeaving(core::Engine& engine, const core::SceneView& view);
-    void drawAbove(core::Engine& engine, const core::SceneView& view);
+
+    // Draws the GUIs and the layers of the current view through the host, and hands the game what the UI took of the input.
     void drawCurrent(core::Engine& engine, const core::SceneView& view);
-    void drawDebugWindows();
-    void drawDebugGuis(const std::vector<std::shared_ptr<ui::Gui>>& tools, const math::Rect& safe);
-    // The size of the text of the insets that the safe area overlay shows.
-    static constexpr float kSafeAreaLabelSize = 24.0F;
-
-    // The radius of the dot at the end of a leader of an anchored GUI, as a share of the width of its line.
-    static constexpr float kLeaderDotScale = 1.75F;
-
-    void drawSafeArea();
-    static void drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color);
     [[nodiscard]] input::ActionMap::Capture getCapture() const;
 
     // Whether the focus or the navigation answers a press of a navigation action itself.
@@ -412,19 +366,12 @@ class UiPlugin final : public core::Plugin {
     std::optional<ThemeMotion> themeMotion;
     std::optional<float> textScale;
     std::optional<platform::SystemColors> forcedColors;
-    std::vector<Mounted> guis;
+    std::unique_ptr<ui::GuiHost> host;
 
-    // The GUIs whose events the update delivers and those a view draws, kept between frames so they allocate nothing.
-    std::vector<Mounted> delivering;
+    // The GUIs whose events the update delivers and the GUIs whose owner ended, kept between frames so they allocate nothing.
+    std::vector<std::shared_ptr<ui::Gui>> delivering;
     std::vector<std::shared_ptr<ui::Gui>> ended;
-    std::vector<const Mounted*> drawnGuis;
-    std::vector<const ui::Gui*> shownGuis;
-
-    // The GUIs that asked for a picture that had nothing to draw yet when they last drew, which a change of the navigation waits for.
-    std::vector<const ui::Gui*> waitingGuis;
-    std::vector<std::shared_ptr<ui::Gui>> preparing;
     std::vector<platform::Accessibility::Request> accessibilityRequests;
-    std::uint64_t nextOrder = 0;
     std::unique_ptr<ui::ImageLibrary> images;
     std::unique_ptr<ui::SoundLibrary> sounds;
 
@@ -445,7 +392,6 @@ class UiPlugin final : public core::Plugin {
     float styledPoints = 0.0F;
     bool drawBegun = false;
     bool currentDrawn = false;
-    bool guiAppeared = false;
     core::Engine* owner = nullptr;
     core::ConnectionScope listeners;
 };

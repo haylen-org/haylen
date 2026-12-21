@@ -1057,6 +1057,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/IconColor.cpp
   src/ui/Gui.cpp
   src/ui/GuiHandover.cpp
+  src/ui/GuiHost.cpp
   src/ui/ImGuiConverter.cpp
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp

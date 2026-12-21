@@ -1,0 +1,177 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include <imgui.h>
+
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/Region.hpp"
+
+namespace haylen::core {
+class Engine;
+class Scene;
+struct SceneView;
+} // namespace haylen::core
+
+namespace haylen::ui {
+
+class Backend;
+class Context;
+class DebugLayer;
+class FocusNavigator;
+class GuiLayer;
+class ImageLibrary;
+class LayerStack;
+class MessageView;
+class Presentation;
+class PresentationView;
+class Screen;
+class TextEditMenuView;
+class TextHandlesView;
+
+// Holds the GUIs that the UI mounted and draws them in every view of a frame: the GUIs of the scenes of the view and the GUIs of no scene in layer order, the screens of the navigation where their looks place them, the presentations over what draws around them, the anchored GUIs where their anchors put them, the GUIs under a modal presentation without input, the messages and the GUIs of the debug tools on top, and then every layer of the UI from the bottom. It tells the layer of the GUIs what it drew, so the input of the next frame finds it.
+class GuiHost final {
+  public:
+    // The layer of the GUIs of presentations, above every GUI of the app.
+    static constexpr int kPresentationLayer = std::numeric_limits<int>::max();
+
+    // A mounted GUI, with the owner whose end unmounts it, the scene it belongs to, its layer and the order it mounted in.
+    struct Mounted {
+        std::shared_ptr<Gui> gui;
+        core::Lifetime lifetime{};
+        std::weak_ptr<const core::Scene> scene{};
+        bool scened = false;
+        int layer = 0;
+        std::uint64_t order = 0;
+
+        // The screen whose GUI this is, which the navigation mounts and places.
+        const Screen* screen = nullptr;
+
+        // The GUI and the node of a region, and the place in the drawing order, which a GUI of a region takes from the GUI of its region.
+        std::weak_ptr<Gui> host{};
+        std::string hostNode{};
+        int drawLayer = 0;
+        std::uint64_t drawOrder = 0;
+    };
+
+    // What the host draws with, which the UI owns and which outlives the host.
+    struct Parts {
+        Context& context;
+        Backend& backend;
+        FocusNavigator& focus;
+        Navigation& navigation;
+        ImageLibrary& images;
+        PresentationView& presentationView;
+        TextHandlesView& textHandlesView;
+        TextEditMenuView& textEditMenuView;
+        MessageView& messageView;
+        LayerStack& layers;
+        GuiLayer& guiLayer;
+        DebugLayer& debugLayer;
+    };
+
+    explicit GuiHost(const Parts& parts);
+
+    // Adds a GUI that is not mounted after the GUIs mounted before it. A GUI of no region takes its own place in the drawing order, and the GUI of a presentation draws above every other GUI.
+    void add(Mounted entry);
+
+    // Takes a mounted GUI out and returns it, or returns nothing for a GUI that is not mounted. Throws `std::logic_error` for a GUI whose collections bind cells.
+    std::shared_ptr<Gui> remove(const Gui& gui);
+
+    // Lays out the GUI of a screen in the area of another region, such as when a split collapses.
+    void moveScreen(const Gui& gui, const Region& region);
+
+    // Returns the mounted GUI of a region. Throws `std::invalid_argument` for a region whose GUI is not mounted or has no node with the id.
+    [[nodiscard]] const Mounted& findRegionHost(const Region& region) const;
+    [[nodiscard]] bool isMounted(const Gui& gui) const;
+    [[nodiscard]] std::shared_ptr<Gui> findMounted(const Gui* gui) const;
+    [[nodiscard]] std::span<const Mounted> getGuis() const noexcept {
+        return guis;
+    }
+
+    // Starts a frame, in which no GUI appeared yet.
+    void beginFrame() noexcept {
+        appeared = false;
+    }
+
+    // Starts the drawing of the frame, once before its first view, and lets the collections of the GUIs bind their cells, where Lua may run.
+    void beginDraw();
+
+    // Draws the GUIs of a view that leaves through a transition into the image of its view, and the GUIs of the current view, which ends the drawing of the frame and draws every layer of the UI.
+    void drawLeaving(core::Engine& engine, const core::SceneView& view);
+    void drawCurrent(core::Engine& engine, const core::SceneView& view, bool safeAreaVisible);
+
+    // Whether a GUI appeared in the frame, which then is incomplete, and whether a GUI laid out in an earlier frame with every picture it shows, which the navigation waits for before a screen moves in.
+    [[nodiscard]] bool hasAppeared() const noexcept {
+        return appeared;
+    }
+    [[nodiscard]] bool isComplete(const Gui& gui) const;
+
+  private:
+    // The size of the text of the insets that the safe area overlay shows.
+    static constexpr float kSafeAreaLabelSize = 24.0F;
+
+    // The radius of the dot at the end of a leader of an anchored GUI, as a share of the width of its line.
+    static constexpr float kLeaderDotScale = 1.75F;
+
+    void collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis);
+    void prepareGuis();
+
+    // Begins a root window of ImGui that GUIs draw in over the area, or over the whole display without one.
+    void beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area = std::nullopt);
+    void drawGuis(std::size_t first, std::size_t last, bool inert);
+    [[nodiscard]] std::size_t countUnderPresentation() const;
+    void drawUnder(core::Engine& engine, std::size_t count);
+    void drawAbove(core::Engine& engine, const core::SceneView& view);
+    void drawGui(const Mounted& entry, bool inert);
+    void drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert);
+    void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity);
+    void drawAnchored(const Mounted& entry, bool inert);
+    void drawLeader(const GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity);
+    void drawDebugWindows();
+    void drawDebugGuis(const std::vector<std::shared_ptr<Gui>>& tools, const math::Rect& safe);
+    void drawSafeArea();
+    static void drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color);
+    [[nodiscard]] static float getLookOpacity(const Navigation::Look& look) noexcept;
+    [[nodiscard]] math::Vec2 getLookOffset(const Navigation::Look& look, const math::Rect& area, float riseRoom) const;
+    [[nodiscard]] std::optional<math::Rect> findArea(const Mounted& entry) const;
+    [[nodiscard]] math::Rect getMessageArea() const;
+
+    Context& context;
+    Backend& backend;
+    FocusNavigator& focus;
+    Navigation& navigation;
+    ImageLibrary& images;
+    PresentationView& presentationView;
+    TextHandlesView& textHandlesView;
+    TextEditMenuView& textEditMenuView;
+    MessageView& messageView;
+    LayerStack& layers;
+    GuiLayer& guiLayer;
+    DebugLayer& debugLayer;
+    std::vector<Mounted> guis;
+    std::uint64_t nextOrder = 0;
+
+    // The GUIs that a view draws and those that drew in the frame, kept between frames so they allocate nothing.
+    std::vector<const Mounted*> drawnGuis;
+    std::vector<const Gui*> shownGuis;
+
+    // The GUIs that asked for a picture that had nothing to draw yet when they last drew, which a change of the navigation waits for.
+    std::vector<const Gui*> waitingGuis;
+    std::vector<std::shared_ptr<Gui>> preparing;
+    bool appeared = false;
+};
+
+} // namespace haylen::ui

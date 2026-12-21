@@ -127,6 +127,7 @@ class Navigation final {
     static constexpr std::string_view kResumeSection = "navigation";
 
   private:
+    friend class GuiHost;
     friend class UiPlugin;
     friend class NavigationStack;
     friend class NavigationTabs;
