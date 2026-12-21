@@ -121,6 +121,9 @@ class CommandPalette final : public Component {
     std::vector<int> scores;
     bool stale = true;
     std::size_t highlighted = 0;
+
+    // The language that the texts of the commands read in when the list ranked, since a query matches their translations.
+    std::string rankedLanguage;
     bool revealing = false;
 
     EditableText editor;

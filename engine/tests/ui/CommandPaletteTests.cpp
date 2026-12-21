@@ -13,6 +13,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/localization/Catalog.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
@@ -34,7 +35,7 @@ class CommandPaletteTest : public ::testing::Test, public test::UiFixture {
     // clang-format on
 
     // The texts of every command of the tests, which tell the rows from the other texts the palette draws.
-    static constexpr std::array<std::string_view, 5> kTexts{"Stop", "Open project", "Close", "Save", "Wipe the disk"};
+    static constexpr std::array<std::string_view, 7> kTexts{"Stop", "Open project", "Close", "Save", "Wipe the disk", "Parar", "Abrir projeto"};
 
     std::shared_ptr<Gui> mountPalette(const std::string& palette = kPalette) {
         auto gui = mount(R"({"kind": "column", "children": [)" + palette + "]}");
@@ -101,6 +102,20 @@ TEST_F(CommandPaletteTest, RanksTheCommandsThatMatchTheQueryBestFirst) {
     gui->set("palette", {{"query", "s"}});
     frames(2);
     EXPECT_EQ(getRows(), (std::vector<std::string>{"Stop", "Save", "Close"}));
+}
+
+// A query matches the translations of the texts, so a change of the language ranks the list again.
+TEST_F(CommandPaletteTest, RanksTheCommandsAgainWhenTheLanguageChanges) {
+    localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
+    catalog.add("en", core::Json::parse(R"({"stop": "Stop", "open": "Open project"})"));
+    catalog.add("pt", core::Json::parse(R"({"stop": "Parar", "open": "Abrir projeto"})"));
+    catalog.setLanguage("en");
+    auto gui = mountPalette(R"({"kind": "commandPalette", "id": "palette", "width": 400, "query": "pa", "commands": [{"id": "stop", "text": {"key": "stop"}}, {"id": "open", "text": {"key": "open"}}]})");
+    EXPECT_TRUE(getRows().empty());
+
+    catalog.setLanguage("pt");
+    frames(2);
+    EXPECT_EQ(getRows(), (std::vector<std::string>{"Parar"}));
 }
 
 TEST_F(CommandPaletteTest, ShowsTheRecentCommandsFirstWhileTheQueryIsEmpty) {
