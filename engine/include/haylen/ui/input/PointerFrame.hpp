@@ -8,6 +8,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::ui {
@@ -29,6 +30,10 @@ class PointerFrame final {
         std::optional<math::Vec2> position{};
         input::MouseButton button = input::MouseButton::Left;
         bool down = false;
+
+        // What a pen reports with the input, and whether it hovers above the screen.
+        platform::Pen pen{};
+        bool hovering = false;
     };
 
     // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, and how many quick presses the last press ended, which stays while it is down and after it lets go.
@@ -70,6 +75,14 @@ class PointerFrame final {
         return device == PointerEvent::Device::Touch;
     }
 
+    // What the pen reported with the latest input of the pointer, which stays at rest for the mouse and a finger, and whether it hovers above the screen.
+    [[nodiscard]] const platform::Pen& getPen() const noexcept {
+        return pen;
+    }
+    [[nodiscard]] bool isHovering() const noexcept {
+        return hovering;
+    }
+
     [[nodiscard]] const Button& getButton(input::MouseButton button = input::MouseButton::Left) const noexcept {
         return buttons[static_cast<std::size_t>(button)];
     }
@@ -102,6 +115,8 @@ class PointerFrame final {
     math::Vec2 lastPosition{};
     math::Vec2 motion{};
     PointerEvent::Device device = PointerEvent::Device::Mouse;
+    platform::Pen pen{};
+    bool hovering = false;
     std::array<Button, kButtonCount> buttons{};
     std::array<double, kButtonCount> pressTimes{};
     std::array<int, kButtonCount> seriesCounts{};

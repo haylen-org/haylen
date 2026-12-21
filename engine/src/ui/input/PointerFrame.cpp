@@ -28,6 +28,8 @@ bool PointerFrame::isDragging(input::MouseButton button, float distance) const n
 
 void PointerFrame::apply(const Input& input) noexcept {
     device = input.device;
+    pen = input.pen;
+    hovering = input.hovering;
     switch (input.kind) {
     case Input::Kind::Position:
         position = input.position;

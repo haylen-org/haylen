@@ -12,6 +12,7 @@
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 
 namespace haylen::ui {
 
@@ -53,11 +54,14 @@ struct PointerEvent {
     bool preciseScroll = false;
     platform::Event::ScrollPhase scrollPhase = platform::Event::ScrollPhase::None;
 
-    // A pen reports how hard it presses from 0 to 1, how far it leans from upright along the x and y axes of the screen and how far it turns about its own axis, both in radians, and whether it hovers above the screen without touching it. The mouse and fingers leave them at rest.
-    float pressure = 0.0F;
-    math::Vec2 tilt{};
-    float rotation = 0.0F;
+    // What a pen reports besides its place, and whether it hovers above the screen without touching it. The mouse and fingers leave them at rest.
+    platform::Pen pen{};
     bool hovering = false;
+
+    // Whether the pointer touches the screen, as a finger and a pen that does not hover do, which the app hears as a touch.
+    [[nodiscard]] bool isOnScreen() const noexcept {
+        return device == Device::Touch || (device == Device::Pen && !hovering);
+    }
 };
 
 } // namespace haylen::ui

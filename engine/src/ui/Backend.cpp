@@ -170,13 +170,14 @@ void Backend::handlePointer(const PointerEvent& event) {
     }
 }
 
-// A pen moves the pointer of the UI as the mouse does. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
+// A pen moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
 void Backend::handleMouse(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering};
     switch (event.kind) {
     case Kind::Move:
         pointerPosition = event.framebufferPosition;
-        pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position});
+        pushPointer(place);
         break;
     case Kind::Down:
     case Kind::Up:
@@ -197,8 +198,13 @@ void Backend::handleMouse(const PointerEvent& event) {
         }
 
         pointerPosition = event.framebufferPosition;
-        pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position});
-        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down});
+        pushPointer(place);
+        pushPointer({.kind = PointerFrame::Input::Kind::Button, .device = event.device, .button = button, .down = down, .pen = event.pen});
+        if (!down && event.device == PointerEvent::Device::Pen) {
+            pushPointer({.kind = PointerFrame::Input::Kind::Position, .device = event.device});
+            pointerPosition.reset();
+        }
+
         break;
     }
     case Kind::Wheel: {

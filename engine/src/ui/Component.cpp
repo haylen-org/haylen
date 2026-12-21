@@ -144,7 +144,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>();
 }
 
@@ -1366,17 +1366,24 @@ std::optional<FocusDirection> Component::takeFocusDirection(Context& context) co
 
 // Every listening node under the pointer reports it, where the hit test of its GUI found it under the pointer of the frame.
 void Component::reportPointer(Context& context) {
+    const PointerFrame& pointer = context.getBackend().getPointer();
     const bool over = isPointerOver();
     if (over != hovered) {
         hovered = over;
 
         if (isListening(Notice::Hover)) {
-            context.emit(*this, Hovered{.hovered = over});
+            context.emit(*this, Hovered{.hovered = over, .device = pointer.getDevice()});
         }
     }
 
     if (!reportsPresses()) {
         reportPress(context, over);
+    }
+
+    // A pointer that moves over the node reports where it went, while a press of the node reports its drags instead.
+    if (over && !pressedButton && isListening(Notice::Move) && !pointer.getMotion().isZero()) {
+        const math::Vec2 point = context.toDesign(pointer.getLastPosition());
+        context.emit(*this, Moved{.x = point.x, .y = point.y, .hovering = pointer.isHovering(), .pointer = readPointer(pointer)});
     }
 
     const math::Vec2 distance = context.getWheelDistance();
@@ -1398,7 +1405,7 @@ void Component::reportPress(Context& context, bool over) {
             pressedButton = button;
 
             if (isListening(Notice::Press)) {
-                context.emit(*this, Pressed{.x = point.x, .y = point.y, .button = std::string(getButtonName(button))});
+                context.emit(*this, Pressed{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .pointer = readPointer(pointer)});
             }
 
             break;
@@ -1411,7 +1418,7 @@ void Component::reportPress(Context& context, bool over) {
     if (pointer.isDown(static_cast<input::MouseButton>(button))) {
         const math::Vec2 motion = pointer.getMotion();
         if (isListening(Notice::Drag) && !motion.isZero()) {
-            context.emit(*this, Dragged{.x = point.x, .y = point.y, .deltaX = motion.x, .deltaY = motion.y, .button = std::string(getButtonName(button))});
+            context.emit(*this, Dragged{.x = point.x, .y = point.y, .deltaX = motion.x, .deltaY = motion.y, .button = std::string(getButtonName(button)), .pointer = readPointer(pointer)});
         }
 
         return;
@@ -1420,12 +1427,17 @@ void Component::reportPress(Context& context, bool over) {
     pressedButton.reset();
 
     if (isListening(Notice::Release)) {
-        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over});
+        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over, .pointer = readPointer(pointer)});
     }
 }
 
 std::string_view Component::getButtonName(int button) {
     return core::EnumNames<input::MouseButton>::name(static_cast<input::MouseButton>(button));
+}
+
+Component::PointerReading Component::readPointer(const PointerFrame& pointer) noexcept {
+    const platform::Pen& pen = pointer.getPen();
+    return {.device = pointer.getDevice(), .pressure = pen.pressure, .tiltX = pen.tilt.x, .tiltY = pen.tilt.y, .rotation = pen.rotation};
 }
 
 void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {
@@ -1520,13 +1532,13 @@ void Component::noticeStoppedDrawing(Context& context) {
         }
 
         if (std::exchange(hovered, false) && isListening(Notice::Hover)) {
-            context.emit(*this, Hovered{.hovered = false});
+            context.emit(*this, Hovered{.hovered = false, .device = context.getBackend().getPointer().getDevice()});
         }
 
         if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
             const PointerFrame& pointer = context.getBackend().getPointer();
             const math::Vec2 point = context.toDesign(pointer.getLastPosition());
-            context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false});
+            context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false, .pointer = readPointer(pointer)});
         }
 
         if (isListening(Notice::Hide)) {

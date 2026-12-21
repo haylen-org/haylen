@@ -90,6 +90,7 @@ class InputRouter final {
     };
 
     [[nodiscard]] PointerEvent makePointer(const platform::Event& event, PointerEvent::Kind kind, PointerEvent::Device device, std::uint64_t id, math::Vec2 framebufferPoint) const;
+    [[nodiscard]] PointerEvent makeTouch(const platform::Event& event, PointerEvent::Kind kind, const platform::TouchPoint& touch) const;
     [[nodiscard]] math::Vec2 toUi(math::Vec2 framebufferPoint) const noexcept;
     bool handleTouches(const platform::Event& event);
 

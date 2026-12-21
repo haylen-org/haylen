@@ -73,6 +73,7 @@ class MotionSet;
 class NodeTable;
 class PaintContext;
 class Painter;
+class PointerFrame;
 
 // A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name. The layout measures the node under the constraints its parent gives it and arranges it in a rectangle, both answered from a cache the node keeps until something in it changes, and the node then draws in that rectangle and reports its events on its own. Sizes are in design units.
 class Component {
@@ -185,6 +186,7 @@ class Component {
         Show,
         Hide,
         Hover,
+        Move,
         Press,
         Release,
         Drag,
@@ -226,26 +228,59 @@ class Component {
             type.name("ComponentHidden").category(core::TypeDescriptor::Category::Event);
         }
     };
+    // The pointer that comes over the node or leaves it, with its device, such as a pen that hovers above the screen.
     struct Hovered {
         static constexpr std::string_view kName = "hover";
 
         bool hovered = false;
+        PointerEvent::Device device = PointerEvent::Device::Mouse;
 
         static void describe(core::TypeBuilder<Hovered>& type) {
-            type.name("ComponentHovered").category(core::TypeDescriptor::Category::Event).field<&Hovered::hovered>("hovered");
+            type.name("ComponentHovered").category(core::TypeDescriptor::Category::Event).field<&Hovered::hovered>("hovered").field<&Hovered::device>("device");
         }
     };
 
-    // The press of a mouse button over the node, where the point is in design units and the button is a name such as `left`.
+    // What the pointer of an event over a node reports besides its place: its device and, for a pen, how hard it presses from 0 to 1, how far it leans from upright toward the right and toward the bottom of the screen and how far its barrel turns, in radians, which stay at 0 for the mouse and a finger.
+    struct PointerReading {
+        PointerEvent::Device device = PointerEvent::Device::Mouse;
+        float pressure = 0.0F;
+        float tiltX = 0.0F;
+        float tiltY = 0.0F;
+        float rotation = 0.0F;
+
+        template <typename Event> static void describe(core::TypeBuilder<Event>& type) {
+            type.template nested<&Event::pointer, &PointerReading::device>("device").template nested<&Event::pointer, &PointerReading::pressure>("pressure");
+            type.template nested<&Event::pointer, &PointerReading::tiltX>("tiltX").template nested<&Event::pointer, &PointerReading::tiltY>("tiltY").template nested<&Event::pointer, &PointerReading::rotation>("rotation");
+        }
+    };
+
+    // The pointer that moves over the node while it presses no button of the node, such as the mouse or a pen that hovers above the screen, where the point is in design units.
+    struct Moved {
+        static constexpr std::string_view kName = "move";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        bool hovering = false;
+        PointerReading pointer;
+
+        static void describe(core::TypeBuilder<Moved>& type) {
+            type.name("ComponentMoved").category(core::TypeDescriptor::Category::Event).field<&Moved::x>("x").field<&Moved::y>("y").field<&Moved::hovering>("hovering");
+            PointerReading::describe(type);
+        }
+    };
+
+    // The press of a mouse button, a finger or a pen over the node, where the point is in design units and the button is a name such as `left`.
     struct Pressed {
         static constexpr std::string_view kName = "press";
 
         float x = 0.0F;
         float y = 0.0F;
         std::string button;
+        PointerReading pointer;
 
         static void describe(core::TypeBuilder<Pressed>& type) {
             type.name("ComponentPressed").category(core::TypeDescriptor::Category::Event).field<&Pressed::x>("x").field<&Pressed::y>("y").field<&Pressed::button>("button");
+            PointerReading::describe(type);
         }
     };
 
@@ -257,9 +292,11 @@ class Component {
         float y = 0.0F;
         std::string button;
         bool inside = false;
+        PointerReading pointer;
 
         static void describe(core::TypeBuilder<Released>& type) {
             type.name("ComponentReleased").category(core::TypeDescriptor::Category::Event).field<&Released::x>("x").field<&Released::y>("y").field<&Released::button>("button").field<&Released::inside>("inside");
+            PointerReading::describe(type);
         }
     };
     struct Dragged {
@@ -270,9 +307,11 @@ class Component {
         float deltaX = 0.0F;
         float deltaY = 0.0F;
         std::string button;
+        PointerReading pointer;
 
         static void describe(core::TypeBuilder<Dragged>& type) {
             type.name("ComponentDragged").category(core::TypeDescriptor::Category::Event).field<&Dragged::x>("x").field<&Dragged::y>("y").field<&Dragged::deltaX>("deltaX").field<&Dragged::deltaY>("deltaY").field<&Dragged::button>("button");
+            PointerReading::describe(type);
         }
     };
     struct Scrolled {
@@ -854,7 +893,7 @@ class Component {
         return static_cast<std::uint16_t>(1U << static_cast<unsigned>(notice));
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
-        return (listening & (toBit(Notice::Hover) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
+        return (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
     void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
@@ -863,6 +902,7 @@ class Component {
     void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
     [[nodiscard]] static std::string_view getButtonName(int button);
+    [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);
     void drawTooltip(Context& context);
 
@@ -1040,7 +1080,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 15> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}}};
+    static constexpr std::array<Entry, 16> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}}};
 };
 
 } // namespace haylen::core

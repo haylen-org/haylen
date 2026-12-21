@@ -4800,10 +4800,11 @@ Every node reports these events. The events `focus` and `blur` always report, an
 | `unmount` | none | The node left its GUI, because the GUI unmounted or `replaceChildren` removed the node. It runs at once, before `unmount` or `replaceChildren` returns, since the handlers of a node end with it. A node reports it only after it reported `mount`. An error in the handler shows the error screen without stopping the change. |
 | `show` | none | The node draws again after a frame in which it did not. That happens when it first draws, when it or a node around it becomes visible, when its tab or page shows, or when its GUI or scene shows again. |
 | `hide` | none | The node stopped drawing, the opposite of `show`. A node that stops drawing while hovered or pressed first reports `hover` with `hovered = false`, and `release` with `inside = false`. |
-| `hover` | `hovered` (boolean) | The pointer moved over the node or away from it. |
-| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`) | A mouse button or a finger pressed the node. |
-| `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
-| `release` | `x`, `y` (numbers), `button`, `inside` (boolean) | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
+| `hover` | `hovered` (boolean), `device` (`'mouse'`, `'touch'` or `'pen'`) | The pointer moved over the node or away from it. A pen that hovers above the screen hovers the node with `device = 'pen'`. |
+| `move` | `x`, `y` (numbers), `hovering` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved over the node while it pressed no button of the node, such as the mouse or a pen that hovers above the screen, which sets `hovering`. A press of the node reports `drag` instead. |
+| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A mouse button, a finger or a pen pressed the node. |
+| `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
+| `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
 | `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
 | `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
@@ -4812,7 +4813,7 @@ Every node reports these events. The events `focus` and `blur` always report, an
 | `dragLeave` | none | The payload left the node without dropping on it. |
 | `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
 
-Positions are in the design coordinates of screen canvases, like `gui:bounds`. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
+Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen presses like the mouse: it presses at once, drags a source of drag and drop past the slop and scrolls no area. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 
 ```lua
 local math2d = require('haylen.math')
@@ -4829,6 +4830,9 @@ ui.mount(ui.column{
         onRelease = function(event) event.gui:set('readout', {text = event.inside and 'Dropped on the card.' or 'Dropped outside.'}) end,
         onHover = function(event) event.gui:set('card', {style = event.hovered and {colors = {raised = '#FF343B52'}} or {}}) end,
         onScroll = function(event) print('Scrolled ' .. event.deltaY .. '.') end,
+        onMove = function(event)
+            if event.hovering then print(string.format('A pen hovers at %.0f, %.0f.', event.x, event.y)) end
+        end,
         onShow = function() print('The card shows.') end,
         onMount = function() print('The card joined the GUI.') end,
         onUnmount = function() print('The card left the GUI.') end,

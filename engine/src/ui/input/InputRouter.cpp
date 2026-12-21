@@ -50,7 +50,7 @@ math::Vec2 InputRouter::toUi(math::Vec2 framebufferPoint) const noexcept {
 }
 
 PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent::Kind kind, PointerEvent::Device device, std::uint64_t id, math::Vec2 framebufferPoint) const {
-    return {
+    PointerEvent pointer{
         .id = id,
         .kind = kind,
         .device = device,
@@ -63,6 +63,26 @@ PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent
         .preciseScroll = event.preciseScroll,
         .scrollPhase = event.scrollPhase,
     };
+
+    // A pen that hovers above the screen arrives as the mouse, with what it reports in the event.
+    if (device == PointerEvent::Device::Mouse && event.fromPen) {
+        pointer.device = PointerEvent::Device::Pen;
+        pointer.pen = event.pen;
+        pointer.hovering = true;
+    }
+
+    return pointer;
+}
+
+// A pen that touches the screen arrives as a finger whose point is from the pen, with what it reports in the point.
+PointerEvent InputRouter::makeTouch(const platform::Event& event, PointerEvent::Kind kind, const platform::TouchPoint& touch) const {
+    PointerEvent pointer = makePointer(event, kind, PointerEvent::Device::Touch, touch.id, touch.position);
+    if (touch.fromPen) {
+        pointer.device = PointerEvent::Device::Pen;
+        pointer.pen = touch.pen;
+    }
+
+    return pointer;
 }
 
 // The mouse that a finger drives for the app through `input.touchAsMouse` reaches the app alone, since the UI follows the finger itself. The pointer of a display that a plugin provides points at that display, which shows no GUI of the window. A scroll and the mouse that enters or leaves carry no place of their own, so they take the last place of the mouse.
@@ -130,7 +150,7 @@ bool InputRouter::handleTouches(const platform::Event& event) {
     bool taken = false;
     for (const platform::TouchPoint& touch : std::span(event.touches.data(), event.touchCount)) {
         if (touch.changed) {
-            taken = handle(makePointer(event, kind, PointerEvent::Device::Touch, touch.id, touch.position)) || taken;
+            taken = handle(makeTouch(event, kind, touch)) || taken;
         }
     }
 
@@ -139,7 +159,7 @@ bool InputRouter::handleTouches(const platform::Event& event) {
 
 bool InputRouter::handle(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
-    if (event.device == PointerEvent::Device::Mouse) {
+    if (event.device == PointerEvent::Device::Mouse || event.hovering) {
         if (event.kind == Kind::Leave) {
             mousePosition.reset();
         } else {
@@ -157,7 +177,7 @@ bool InputRouter::handle(const PointerEvent& event) {
         cancel.kind = Kind::Cancel;
         const std::uint64_t holder = routePress(event, cancel);
         const Layer* taker = holder != 0 ? layers.find(holder) : nullptr;
-        const bool used = event.device == PointerEvent::Device::Touch && taker != nullptr && taker->isUsingPress(event);
+        const bool used = event.isOnScreen() && taker != nullptr && taker->isUsingPress(event);
         pointers.push_back({.device = event.device, .id = event.id, .holder = holder, .used = used});
         return holder != 0;
     }
@@ -165,7 +185,7 @@ bool InputRouter::handle(const PointerEvent& event) {
     if (pressed != pointers.end()) {
         const std::uint64_t holder = pressed->holder;
         if (event.kind == Kind::Up || event.kind == Kind::Cancel) {
-            if (event.device == PointerEvent::Device::Touch) {
+            if (event.isOnScreen()) {
                 liftedTouches.push_back(*pressed);
             }
 
@@ -376,7 +396,7 @@ bool InputRouter::isUsingPointer() const {
 
 // A finger that is still down answers before a finger of the same id that lifted in the frame, as a platform may give a new finger the id of one that lifted.
 bool InputRouter::isUsingPointer(std::uint64_t touchId) const {
-    const auto matches = [touchId](const PointerPress& press) { return press.device == PointerEvent::Device::Touch && press.id == touchId; };
+    const auto matches = [touchId](const PointerPress& press) { return press.device != PointerEvent::Device::Mouse && press.id == touchId; };
     const PointerPress* press = nullptr;
     if (const auto down = std::ranges::find_if(pointers, matches); down != pointers.end()) {
         press = &*down;

@@ -13,6 +13,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -49,6 +50,31 @@ class NodeEventTest : public ::testing::Test, public test::LuaUiFixture {
     // The interface reads the pointer in whole units, so a reported position is the design point of the whole unit under it.
     [[nodiscard]] haylen::math::Vec2 toDesign(haylen::math::Vec2 point) {
         return haylen::math::Vec2{std::floor(point.x), std::floor(point.y)} + getEngine().getService<haylen::graphics::Viewport>().getVisibleRect().getMin();
+    }
+
+    // The fields that the press, the drag and the release of a pointer that reports no pen add to the event, which stay at rest.
+    [[nodiscard]] static haylen::core::Json atRest(haylen::core::Json value, std::string_view device) {
+        value.update({{"device", device}, {"pressure", 0.0F}, {"tiltX", 0.0F}, {"tiltY", 0.0F}, {"rotation", 0.0F}});
+        return value;
+    }
+
+    // Moves, presses or lifts a pen that reports the reading, as the mouse while it hovers and as a finger while it touches the screen.
+    void pen(haylen::platform::Event::Type type, haylen::math::Vec2 point, const haylen::platform::Pen& reading) {
+        const haylen::graphics::Viewport& viewport = getEngine().getService<haylen::graphics::Viewport>();
+        const haylen::math::Vec2 place = viewport.toFramebuffer(point + viewport.getVisibleRect().getMin());
+        haylen::platform::Event event;
+        event.type = type;
+        const bool touching = type == haylen::platform::Event::Type::TouchBegan || type == haylen::platform::Event::Type::TouchMoved || type == haylen::platform::Event::Type::TouchEnded;
+        if (touching) {
+            event.touchCount = 1;
+            event.touches[0] = {.id = 7, .position = place, .changed = true, .fromPen = true, .pen = reading};
+        } else {
+            event.position = place;
+            event.fromPen = true;
+            event.pen = reading;
+        }
+
+        getEngine().handleEvent(event);
     }
 
     void scroll(haylen::math::Vec2 point, haylen::math::Vec2 steps) {
@@ -118,7 +144,7 @@ TEST_F(NodeEventTest, EndsTheHoverWhenAFingerLifts) {
     touch(haylen::platform::Event::Type::TouchEnded, 1, center);
     frames(3);
     EXPECT_EQ(countEvents("tapped:click"), 1);
-    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", false}}));
+    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", false}, {"device", "touch"}}));
 }
 
 // A finger that travels past the slop is a swipe and a finger that shares the screen is part of a pinch, so neither clicks the button it pressed, even when it lifts over the button, while a finger that stays taps it.
@@ -206,7 +232,7 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
 
     pointer(haylen::platform::Event::Type::MouseMove, inside);
     frames(2);
-    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", true}}));
+    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", true}, {"device", "mouse"}}));
 
     // Every listening node under the pointer reports the press.
     clearEvents();
@@ -214,18 +240,18 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     frames(2);
     EXPECT_EQ(countEvents("card:press"), 1);
     EXPECT_EQ(countEvents("inner:press"), 1);
-    EXPECT_EQ(findLastEvent("press").value, (haylen::core::Json{{"x", toDesign(inside).x}, {"y", toDesign(inside).y}, {"button", "left"}}));
+    EXPECT_EQ(findLastEvent("press").value, atRest({{"x", toDesign(inside).x}, {"y", toDesign(inside).y}, {"button", "left"}}, "mouse"));
 
     // The press follows the pointer out of the node until it lets go.
     pointer(haylen::platform::Event::Type::MouseMove, inside + haylen::math::Vec2{30.0F, 0.0F});
     frames(2);
-    EXPECT_EQ(findLastEvent("drag").value, (haylen::core::Json{{"x", toDesign(inside).x + 30.0F}, {"y", toDesign(inside).y}, {"deltaX", 30.0F}, {"deltaY", 0.0F}, {"button", "left"}}));
+    EXPECT_EQ(findLastEvent("drag").value, atRest({{"x", toDesign(inside).x + 30.0F}, {"y", toDesign(inside).y}, {"deltaX", 30.0F}, {"deltaY", 0.0F}, {"button", "left"}}, "mouse"));
     pointer(haylen::platform::Event::Type::MouseMove, outside);
     frames(2);
-    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", false}}));
+    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", false}, {"device", "mouse"}}));
     pointer(haylen::platform::Event::Type::MouseUp, outside);
     frames(2);
-    EXPECT_EQ(findLastEvent("release").value, (haylen::core::Json{{"x", toDesign(outside).x}, {"y", toDesign(outside).y}, {"button", "left"}, {"inside", false}}));
+    EXPECT_EQ(findLastEvent("release").value, atRest({{"x", toDesign(outside).x}, {"y", toDesign(outside).y}, {"button", "left"}, {"inside", false}}, "mouse"));
 
     clearEvents();
     pointer(haylen::platform::Event::Type::MouseMove, card.getCenter());
@@ -249,6 +275,39 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     click(inside);
     scroll(card.getCenter(), {0.0F, 1.0F});
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"inner:blur"}));
+}
+
+// A pen that hovers above a node moves over it with what it reports, and a pen that touches the node presses, drags and lifts with its pressure, tilts and turn, while the node never hears a move during its own press.
+TEST_F(NodeEventTest, HandsWhatAPenReportsToTheNodeUnderIt) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200}]})", {{"card", {Notice::Hover, Notice::Move, Notice::Press, Notice::Drag, Notice::Release}}});
+    const haylen::math::Vec2 center = getBounds(*gui, "card").getCenter();
+    const haylen::math::Vec2 aside = center + haylen::math::Vec2{20.0F, 10.0F};
+
+    pen(haylen::platform::Event::Type::MouseMove, center, {.tilt = {0.25F, -0.5F}, .rotation = 1.0F});
+    frames(2);
+    pen(haylen::platform::Event::Type::MouseMove, aside, {.tilt = {0.25F, -0.5F}, .rotation = 1.0F});
+    frames(2);
+    EXPECT_EQ(findLastEvent("hover").value, (haylen::core::Json{{"hovered", true}, {"device", "pen"}}));
+    const haylen::core::Json hovered = findLastEvent("move").value;
+    EXPECT_EQ(hovered.at("x"), toDesign(aside).x);
+    EXPECT_EQ(hovered.at("hovering"), true);
+    EXPECT_EQ(hovered.at("device"), "pen");
+    EXPECT_EQ(hovered.at("tiltY"), -0.5F);
+    EXPECT_EQ(hovered.at("rotation"), 1.0F);
+
+    clearEvents();
+    pen(haylen::platform::Event::Type::TouchBegan, center, {.pressure = 0.25F});
+    frames(2);
+    pen(haylen::platform::Event::Type::TouchMoved, aside, {.pressure = 0.75F, .tilt = {0.5F, 0.0F}});
+    frames(2);
+    pen(haylen::platform::Event::Type::TouchEnded, aside, {});
+    frames(2);
+    EXPECT_EQ(countEvents("card:move"), 0);
+    EXPECT_EQ(findLastEvent("press").value.at("device"), "pen");
+    EXPECT_EQ(findLastEvent("press").value.at("pressure"), 0.25F);
+    EXPECT_EQ(findLastEvent("drag").value.at("pressure"), 0.75F);
+    EXPECT_EQ(findLastEvent("drag").value.at("tiltX"), 0.5F);
+    EXPECT_EQ(findLastEvent("release").value.at("device"), "pen");
 }
 
 // The press, the drag and the release of a node come from the pointer of the UI, which reports the distance of the drag.
