@@ -123,7 +123,7 @@ void UiPlugin::start(core::Engine& engine) {
     owner = &engine;
 
     // Dear ImGui hears input only through its layer, at the order of the GUIs of the app, and the debug tools draw on top of every layer.
-    imguiLayer = std::make_shared<ui::ImGuiLayer>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
+    imguiLayer = std::make_shared<ui::ImGuiLayer>(panes, engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
     imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     backend = &imguiLayer->getBackend();
     guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer, focus);
@@ -554,7 +554,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), host.get());
+        drawing.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), host.get());
         return;
     }
     if (!drawing.isFrameActive()) {

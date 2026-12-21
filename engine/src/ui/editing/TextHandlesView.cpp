@@ -45,7 +45,7 @@ void TextHandlesView::draw(const math::Rect& screen) {
     Painter painter(parts);
     for (const TextHandles::Shape& shape : handles.getShapes()) {
         PointerRegion& region = *regions[static_cast<std::size_t>(shape.handle)];
-        layer.showRegion(regions[static_cast<std::size_t>(shape.handle)], shape.area, context.getPointerWindow());
+        layer.showRegion(regions[static_cast<std::size_t>(shape.handle)], shape.area, context.getPointerPane());
         follow(shape.handle, region);
         paintHandle(painter, shape);
     }

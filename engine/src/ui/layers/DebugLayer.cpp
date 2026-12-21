@@ -1,7 +1,6 @@
 #include "ui/layers/DebugLayer.hpp"
 
 #include <algorithm>
-#include <string_view>
 #include <utility>
 
 #include <imgui_internal.h>
@@ -36,25 +35,16 @@ bool DebugLayer::beginWindows() {
         return false;
     }
 
-    backend.beginDeferring(this);
-    firstWindow = backend.getImGuiContext()->WindowsActiveCount;
     return true;
 }
 
-// The root windows that began since `beginWindows` are those of the debug tools: the window of the surfaces with their nodes and the windows with their popups. They come to the front of every window of ImGui in the order they show, the window of the surfaces first, so the pointer finds them over the GUIs of the app and the windows over the surfaces.
+// The panes that the GUIs of the debug tools drew with input, the pane of the surfaces and the panes of the windows, are what the input of the next frame lands on.
 void DebugLayer::endWindows() {
-    backend.endDeferring();
     windows.clear();
-    for (const ImGuiWindow* window : backend.getImGuiContext()->Windows) {
-        const bool began = window->Active && !window->Hidden && window->BeginOrderWithinContext >= firstWindow;
-        if (began && window->RootWindow == window && (window->Flags & ImGuiWindowFlags_NoMouseInputs) == 0) {
-            windows.push_back({.id = window->ID, .surfaces = std::string_view(window->Name) == kSurfacesWindow, .area = math::Rect::fromMinMax({window->Pos.x, window->Pos.y}, {window->Pos.x + window->Size.x, window->Pos.y + window->Size.y})});
+    for (const Panes::Pane& pane : backend.getPanes().getPanes()) {
+        if (pane.group == this && pane.input) {
+            windows.push_back(pane.area);
         }
-    }
-
-    std::ranges::stable_partition(windows, &Window::surfaces);
-    for (const Window& window : windows) {
-        ImGui::BringWindowToDisplayFront(ImGui::FindWindowByID(window.id));
     }
 
     windowsFrame = backend.getImGuiContext()->FrameCount;
@@ -70,7 +60,7 @@ bool DebugLayer::hitTest(math::Vec2 point) const {
 }
 
 bool DebugLayer::isOnWindow(math::Vec2 point) const {
-    return hasWindows() && std::ranges::any_of(windows, [point](const Window& window) { return window.area.contains(point); });
+    return hasWindows() && std::ranges::any_of(windows, [point](const math::Rect& window) { return window.contains(point); });
 }
 
 bool DebugLayer::isFocused() const {
@@ -179,7 +169,7 @@ bool DebugLayer::handleAction(const ActionEvent& event) {
 }
 
 void DebugLayer::draw(const DrawContext& context) {
-    backend.renderDeferred(context.renderer, this);
+    backend.renderPanes(context.renderer, this);
 }
 
 } // namespace haylen::ui

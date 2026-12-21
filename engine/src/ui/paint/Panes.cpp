@@ -1,0 +1,105 @@
+#include "haylen/ui/paint/Panes.hpp"
+
+#include <algorithm>
+#include <ranges>
+#include <tuple>
+
+namespace haylen::ui {
+
+void Panes::recover() noexcept {
+    open.clear();
+}
+
+void Panes::beginFrame() {
+    std::swap(shown, drawing);
+    drawing.clear();
+    for (std::size_t index = 0; index < used; ++index) {
+        panes[index].commands.clear();
+    }
+
+    used = 0;
+}
+
+void Panes::begin(const Options& options) {
+    const std::span<Pane> begun(panes.data(), used);
+    const auto found = std::ranges::find(begun, options.id, &Pane::id);
+    if (found != begun.end()) {
+        open.push_back(static_cast<std::size_t>(std::distance(begun.begin(), found)));
+        return;
+    }
+
+    if (used == panes.size()) {
+        panes.emplace_back();
+    }
+
+    // A pane inside another takes the group of the pane around it, and it takes no input while that pane is inert.
+    const Pane* outer = open.empty() ? nullptr : &panes[open.back()];
+    Pane& pane = panes[used];
+    pane.id = options.id;
+    pane.area = options.area;
+    pane.inert = options.inert || (outer != nullptr && outer->inert);
+    pane.input = options.input && !pane.inert;
+    pane.stack = options.stack;
+    pane.rank = options.rank;
+    pane.group = outer != nullptr ? outer->group : options.group;
+    pane.order = used;
+    pane.drawn = false;
+    open.push_back(used);
+    ++used;
+}
+
+void Panes::end() {
+    open.pop_back();
+}
+
+std::optional<Panes::Id> Panes::getCurrent() const noexcept {
+    if (open.empty()) {
+        return std::nullopt;
+    }
+
+    return panes[open.back()].id;
+}
+
+void Panes::record(const WindowPaint::Command& command) {
+    panes[open.back()].commands.push_back(command);
+}
+
+const Panes::Pane* Panes::find(Id id) const noexcept {
+    const std::span<const Pane> begun(panes.data(), used);
+    const auto found = std::ranges::find(begun, id, &Pane::id);
+    return found != begun.end() ? &*found : nullptr;
+}
+
+void Panes::takeGroup(const void* group, std::vector<const Pane*>& taken) {
+    taken.clear();
+    for (std::size_t index = 0; index < used; ++index) {
+        Pane& pane = panes[index];
+        if (pane.group == group && !pane.drawn) {
+            pane.drawn = true;
+            taken.push_back(&pane);
+        }
+    }
+
+    // clang-format off
+    std::ranges::stable_sort(taken, [](const Pane* lhs, const Pane* rhs) {
+        return std::tie(lhs->stack, lhs->rank, lhs->order) < std::tie(rhs->stack, rhs->rank, rhs->order);
+    });
+    // clang-format on
+
+    for (const Pane* pane : taken) {
+        drawing.push_back({.id = pane->id, .area = pane->area, .input = pane->input});
+    }
+}
+
+std::optional<Panes::Id> Panes::findAt(math::Vec2 point, bool frameActive) const noexcept {
+    const std::vector<Shown>& stacked = frameActive ? shown : drawing;
+    for (const Shown& pane : std::views::reverse(stacked)) {
+        if (pane.input && pane.area.contains(point)) {
+            return pane.id;
+        }
+    }
+
+    return std::nullopt;
+}
+
+} // namespace haylen::ui

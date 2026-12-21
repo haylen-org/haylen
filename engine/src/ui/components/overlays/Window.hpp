@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
@@ -66,9 +66,6 @@ class Window final : public Linear {
     // A window floats above the interface, so its shadow is larger and darker than the shadow of a card.
     static constexpr float kShadowLift = 1.5F;
 
-    // The ImGui window takes a name of a fixed size, which the 32 bit id of the node fits.
-    static constexpr std::size_t kNameSize = 24;
-
     [[nodiscard]] math::Vec2 getSize(LayoutContext& layout);
     [[nodiscard]] math::Rect getCloseArea(Context& context, const math::Rect& bar) const;
     [[nodiscard]] math::Rect getGrip(Context& context, const math::Rect& bar) const;
@@ -85,6 +82,10 @@ class Window final : public Linear {
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> designPosition;
     bool dragging = false;
+
+    // The place of the window among the other windows, which grows each time it comes to the front, and whether it held the focus in the last frame.
+    std::uint64_t rank = 0;
+    bool focusedBefore = false;
 
     // How far the window lies from the pointer that drags it by its title bar, so the window keeps its place under the pointer.
     math::Vec2 grabbed;

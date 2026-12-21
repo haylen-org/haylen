@@ -18,6 +18,7 @@
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Region.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -46,6 +47,13 @@ class GuiHost final {
   public:
     // The layer of the GUIs of presentations, above every GUI of the app.
     static constexpr int kPresentationLayer = std::numeric_limits<int>::max();
+
+    // The panes of the GUIs: the GUIs of the app with the presentations, messages and handles of touch editing over them, the GUIs under a modal presentation, the GUIs of a view that leaves through a transition, the GUIs of no scene above a transition and the GUIs of the debug tools around their windows.
+    static constexpr Panes::Id kGuisPane = Panes::makeId("guis");
+    static constexpr Panes::Id kUnderPane = Panes::makeId("under");
+    static constexpr Panes::Id kLeavingPane = Panes::makeId("leaving");
+    static constexpr Panes::Id kAbovePane = Panes::makeId("above");
+    static constexpr Panes::Id kDebugPane = Panes::makeId("debug");
 
     // A mounted GUI, with the owner whose end unmounts it, the scene it belongs to, its layer and the order it mounted in.
     struct Mounted {
@@ -129,8 +137,6 @@ class GuiHost final {
     void collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis);
     void prepareGuis();
 
-    // Begins a root window of ImGui that GUIs draw in over the area, or over the whole display without one.
-    void beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area = std::nullopt);
     void drawGuis(std::size_t first, std::size_t last, bool inert);
     [[nodiscard]] std::size_t countUnderPresentation() const;
     void drawUnder(core::Engine& engine, std::size_t count);

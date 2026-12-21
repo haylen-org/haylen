@@ -8,18 +8,19 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/TargetId.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::ui {
 
 // Keeps the overlays that float over the GUIs, such as the list of a combo box, a menu, a context menu or a picker, in the order they opened, so the last one lies on top. A component opens its overlay by a key of its own and draws it every frame it stays open, and the collector closes an overlay whose component stopped drawing it. An overlay closes with a press outside it, which presses nothing under it, with cancel, which closes the one on top, or when its component closes it, and the focus then goes back to where it was before the overlay opened.
 class OverlayCollector final {
   public:
-    // An open overlay: its key, the target that held the focus when it opened, and the frame and window it drew in the last frame.
+    // An open overlay: its key, the target that held the focus when it opened, and the frame and the pane it drew in the last frame.
     struct Entry {
         TargetId key = 0;
         TargetId returnFocus = 0;
         math::Rect frame;
-        std::uint32_t window = 0;
+        std::optional<Panes::Id> pane;
         bool drawn = false;
     };
 
@@ -41,13 +42,13 @@ class OverlayCollector final {
     [[nodiscard]] std::optional<TargetId> getTop() const noexcept;
 
     // Records where an open overlay drew in this frame, which a press and the pointer find it by in the next one.
-    void cover(TargetId key, const math::Rect& frame, std::uint32_t window);
+    void cover(TargetId key, const math::Rect& frame, std::optional<Panes::Id> pane);
 
     // Closes the overlays that did not draw in the frame that ends, since their component hid or went away.
     void endFrame();
 
-    // Whether a window of the last frame holds an open overlay, or a point lies on one.
-    [[nodiscard]] bool isOverlayWindow(std::uint32_t window) const noexcept;
+    // Whether a pane of the last frame holds an open overlay, or a point lies on one.
+    [[nodiscard]] bool isOverlayPane(Panes::Id pane) const noexcept;
     [[nodiscard]] bool contains(math::Vec2 point) const noexcept;
 
     // Closes the overlays on top that a press at a point lies outside of, and returns whether the press lies outside every overlay that was open, so it presses nothing under them.

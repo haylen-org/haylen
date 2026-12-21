@@ -31,8 +31,8 @@ void GuiLayer::show(const std::shared_ptr<Gui>& gui, const std::optional<math::R
     shown.push_back({.gui = gui, .clip = clip, .inert = inert});
 }
 
-void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::uint32_t window) {
-    shown.push_back({.region = region, .area = area, .window = window});
+void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::optional<Panes::Id> pane) {
+    shown.push_back({.region = region, .area = area, .pane = pane});
 }
 
 bool GuiLayer::Target::isSame(const Target& other) const noexcept {
@@ -277,11 +277,11 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
     return false;
 }
 
-// What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the window under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the window under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no window but an overlay takes it.
+// What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the pane under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the pane under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no pane but an overlay takes it.
 std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
-    const std::uint32_t window = below.findPointerWindow(point);
+    const std::optional<Panes::Id> pane = below.findPointerPane(point);
     const OverlayCollector& overlays = focus.getOverlays();
-    if (window == 0 || (!overlays.isEmpty() && !overlays.isOverlayWindow(window))) {
+    if (!pane || (!overlays.isEmpty() && !overlays.isOverlayPane(*pane))) {
         return 0;
     }
 
@@ -293,7 +293,7 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
         }
 
         if (const std::shared_ptr<PointerRegion> region = place->region.lock()) {
-            if (place->window == window && place->area.contains(point)) {
+            if (place->pane == pane && place->area.contains(point)) {
                 found[count++] = {.region = region, .part = PointerRegion::kWhole};
             }
 
@@ -301,7 +301,7 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
         }
 
         const std::shared_ptr<Gui> gui = place->gui.lock();
-        const std::optional<std::size_t> hit = gui ? gui->getDisplayList().hitTest(point, window) : std::nullopt;
+        const std::optional<std::size_t> hit = gui ? gui->getDisplayList().hitTest(point, pane) : std::nullopt;
         if (!hit) {
             continue;
         }
@@ -309,7 +309,7 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
         const std::span<const DisplayList::Entry> entries = gui->getDisplayList().getEntries();
         for (auto index = static_cast<std::int32_t>(*hit); index != DisplayList::kNone && count < found.size(); index = entries[static_cast<std::size_t>(index)].parent) {
             const DisplayList::Entry& entry = entries[static_cast<std::size_t>(index)];
-            if (entry.node.isNull() || entry.window != window || (count > 0 && found[count - 1].node == entry.node)) {
+            if (entry.node.isNull() || entry.pane != pane || (count > 0 && found[count - 1].node == entry.node)) {
                 continue;
             }
 

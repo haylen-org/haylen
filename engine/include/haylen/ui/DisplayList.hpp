@@ -10,10 +10,11 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/input/PointerCoverage.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::ui {
 
-// The nodes that a GUI drew in its last frame, in the order it painted them, each with the rectangle it drew at in UI units, the clip that cut it, how it takes a pointer, the node it lies in and the window it drew in, which is the window of the GUI or a window of a node of its own, such as a popup or a dialog, that shows above every GUI. The GUI records it as it draws, into storage that the next frame reuses, so a frame that draws what the frame before it drew allocates nothing, and a hit test reads what the person saw.
+// The nodes that a GUI drew in its last frame, in the order it painted them, each with the rectangle it drew at in UI units, the clip that cut it, how it takes a pointer, the node it lies in and the pane it drew in, which is the pane of the GUI or a pane of a node of its own, such as a popup or a window, that shows above every GUI. The GUI records it as it draws, into storage that the next frame reuses, so a frame that draws what the frame before it drew allocates nothing, and a hit test reads what the person saw.
 class DisplayList final {
   public:
     static constexpr std::int32_t kNone = -1;
@@ -24,7 +25,7 @@ class DisplayList final {
         std::int32_t parent = kNone;
         std::int32_t clip = kNone;
         math::Rect rect;
-        std::uint32_t window = 0;
+        std::optional<Panes::Id> pane;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
         bool enabled = true;
@@ -36,7 +37,7 @@ class DisplayList final {
     struct Node {
         NodeHandle handle{};
         math::Rect rect;
-        std::uint32_t window = 0;
+        std::optional<Panes::Id> pane;
         PointerCoverage coverage = PointerCoverage::Pass;
         bool ignoresPointer = false;
         bool enabled = true;
@@ -51,17 +52,17 @@ class DisplayList final {
     void enter(const Node& node);
     void leave() noexcept;
 
-    // Cuts the nodes of a window that enter until `popClip` to a rectangle in UI units, inside the clips around it in the same window. The clips of the window of the GUI never cut a window of a node, such as a popup that hangs past the area that scrolls around its control.
-    void pushClip(const math::Rect& rect, std::uint32_t window);
+    // Cuts the nodes of a pane that enter until `popClip` to a rectangle in UI units, inside the clips around it in the same pane. The clips of the pane of the GUI never cut a pane of a node, such as a popup that hangs past the area that scrolls around its control.
+    void pushClip(const math::Rect& rect, std::optional<Panes::Id> pane);
     void popClip() noexcept;
 
     // Forgets every node, such as when the GUI stops drawing.
     void clear() noexcept;
 
-    // Returns the place of the topmost node that takes a point in UI units in a window: a node of the last frame drawn in the window that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
-    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::uint32_t window) const noexcept;
+    // Returns the place of the topmost node that takes a point in UI units in a pane: a node of the last frame drawn in the pane that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
+    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const noexcept;
 
-    // Returns the place of the topmost node that takes a point in any window of the list, where the windows of its nodes, such as a popup, lie above the window of the GUI, which its first node drew in.
+    // Returns the place of the topmost node that takes a point in any pane of the list, where the panes of its nodes, such as a popup, lie above the pane of the GUI, which its first node drew in.
     [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const noexcept;
 
     // Whether a point in UI units lies inside the clips of an entry.
@@ -77,11 +78,11 @@ class DisplayList final {
   private:
     struct Clip {
         math::Rect rect;
-        std::uint32_t window = 0;
+        std::optional<Panes::Id> pane;
     };
 
-    // The innermost clip still open in a window, or none.
-    [[nodiscard]] std::int32_t findOpenClip(std::uint32_t window) const noexcept;
+    // The innermost clip still open in a pane, or none.
+    [[nodiscard]] std::int32_t findOpenClip(std::optional<Panes::Id> pane) const noexcept;
 
     std::vector<Entry> entries;
     std::vector<Clip> clips;

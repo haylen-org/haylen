@@ -569,14 +569,12 @@ void Context::blockPointer(const math::Rect& area) {
         return;
     }
 
-    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .window = getPointerWindow(), .coverage = PointerCoverage::Block, .ignoresPointer = ignoringPointer > 0});
+    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .pane = getPointerPane(), .coverage = PointerCoverage::Block, .ignoresPointer = ignoringPointer > 0});
     displayList->leave();
 }
 
-std::uint32_t Context::getPointerWindow() {
-    const ImGuiID window = ImGui::GetCurrentWindow()->RootWindow->ID;
-    backend.noteGuiWindow(window);
-    return window;
+std::optional<Panes::Id> Context::getPointerPane() const noexcept {
+    return backend.getPane();
 }
 
 void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool claims) {
@@ -584,7 +582,7 @@ void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool cl
         return;
     }
 
-    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .window = getPointerWindow(), .coverage = PointerCoverage::Take, .ignoresPointer = ignoringPointer > 0, .part = part, .claims = claims});
+    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .pane = getPointerPane(), .coverage = PointerCoverage::Take, .ignoresPointer = ignoringPointer > 0, .part = part, .claims = claims});
     displayList->leave();
 }
 
@@ -603,7 +601,7 @@ void Context::addTouchControl(const math::Rect& area) {
 }
 
 void Context::pushEnclosure(const math::Rect& bounds, float radius) {
-    enclosures.push_back({.bounds = bounds, .radius = radius, .window = ImGui::GetCurrentWindow()->RootWindow});
+    enclosures.push_back({.bounds = bounds, .radius = radius, .pane = backend.getPane()});
 }
 
 void Context::popEnclosure() {
@@ -613,7 +611,7 @@ void Context::popEnclosure() {
 // A corner of the highlight that lies within the radius of the matching corner of the enclosure, on both axes, rounds by that radius less the inset, so the gap between the two curves stays even.
 std::array<float, 4> Context::getInnerRadii(const math::Rect& bounds, float radius) const {
     std::array<float, 4> radii{radius, radius, radius, radius};
-    if (enclosures.empty() || enclosures.back().radius <= 0.0F || enclosures.back().window != ImGui::GetCurrentWindow()->RootWindow) {
+    if (enclosures.empty() || enclosures.back().radius <= 0.0F || enclosures.back().pane != backend.getPane()) {
         return radii;
     }
 
@@ -634,13 +632,13 @@ std::array<float, 4> Context::getInnerRadii(const math::Rect& bounds, float radi
 }
 
 void Context::pushReshape(const Transform& shape, math::Vec2 center, math::Vec2 shift) {
-    const ImGuiID window = getCurrentWindowId();
-    const bool sameWindow = !reshapes.empty() && reshapes.back().window == window;
+    const std::optional<Panes::Id> pane = backend.getPane();
+    const bool samePane = !reshapes.empty() && reshapes.back().pane == pane;
     const Reshape outer = getReshape();
     const Reshape whole = compose(outer, shape, center, shift);
-    const Reshape inWindow = compose(sameWindow ? reshapes.back().inWindow : Reshape{}, shape, center, shift);
-    const Reshape aroundWindow = sameWindow ? reshapes.back().aroundWindow : outer;
-    reshapes.push_back({.whole = whole, .inWindow = inWindow, .aroundWindow = aroundWindow, .window = window});
+    const Reshape inPane = compose(samePane ? reshapes.back().inPane : Reshape{}, shape, center, shift);
+    const Reshape aroundPane = samePane ? reshapes.back().aroundPane : outer;
+    reshapes.push_back({.whole = whole, .inPane = inPane, .aroundPane = aroundPane, .pane = pane});
 }
 
 // A node scales around its center and then shifts, which maps a point `p` to `p * s + center * (1 - s) + shift`, and the nodes around it apply their own mapping after it.
@@ -655,84 +653,58 @@ void Context::popReshape() {
 }
 
 void Context::pushPlainReshape() {
-    reshapes.push_back({.window = getCurrentWindowId()});
+    reshapes.push_back({.pane = backend.getPane()});
 }
 
-// Each root window has its flight window, which every flight of the frame drawn in it appends to, so its draws stay with the draws of its root, such as the GUIs under a modal presentation.
-void Context::beginFlight(const math::Rect& area) {
-    const ImGuiWindow& outer = *ImGui::GetCurrentWindow();
-    const ImGuiID seed = outer.IDStack.back();
-    std::array<char, 32> name{};
-    std::snprintf(name.data(), name.size(), "##haylen-flight%08X", outer.RootWindow->ID);
-    const math::Rect display = backend.getDisplayRect();
-    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
-    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
-    ImGui::Begin(name.data(), nullptr, flags);
-    ImGui::PopStyleVar(2);
-    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    ImGui::PushOverrideID(seed);
-    ImGui::PushClipRect(ImGuiConverter::toImVec2(area.getMin()), ImGuiConverter::toImVec2(area.getMax()), false);
+void Context::beginPane(const Panes::Options& options) {
+    backend.beginPane(options);
     pushPlainReshape();
+}
+
+void Context::endPane() {
+    popReshape();
+    backend.endPane();
+}
+
+// Each pane has its flight pane, which every flight of the frame drawn in it adds to, so its draws stay with the draws of its pane, such as the GUIs under a modal presentation.
+void Context::beginFlight(const math::Rect& area) {
+    const std::optional<Panes::Id> outer = backend.getPane();
+    beginPane({.id = Panes::makeId("flight", outer.value_or(0)), .area = area, .input = false, .stack = Panes::Stack::Front});
 }
 
 void Context::endFlight() {
-    popReshape();
-    ImGui::PopClipRect();
-    ImGui::PopID();
-    ImGui::End();
+    endPane();
 }
 
-// The drag layer covers the display above every window of the GUIs, and what draws in it keeps the ids of the window being drawn.
+// The drag layer covers the display above the panes of every GUI.
 void Context::beginDragLayer() {
-    const ImGuiID seed = ImGui::GetCurrentWindow()->IDStack.back();
-    const math::Rect display = backend.getDisplayRect();
-    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
-    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
-    ImGui::Begin(kDragLayerName, nullptr, flags);
-    ImGui::PopStyleVar(2);
-    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-    ImGui::PushOverrideID(seed);
-    pushPlainReshape();
+    beginPane({.id = Panes::makeId("drag"), .area = backend.getDisplayRect(), .input = false, .stack = Panes::Stack::Front});
 }
 
 void Context::endDragLayer() {
-    popReshape();
-    ImGui::PopID();
-    ImGui::End();
+    endPane();
 }
 
 Context::Reshape Context::getReshape() const noexcept {
     return reshapes.empty() ? Reshape{} : reshapes.back().whole;
 }
 
-// Reshapes pushed outside a frame, which no window draws, belong to no window.
-ImGuiID Context::getCurrentWindowId() noexcept {
-    const ImGuiWindow* window = GImGui != nullptr ? GImGui->CurrentWindow : nullptr;
-    return window != nullptr ? window->ID : 0;
-}
-
-Context::Reshape Context::getWindowReshape() const {
-    if (reshapes.empty() || reshapes.back().window != getCurrentWindowId()) {
+Context::Reshape Context::getPaneReshape() const {
+    if (reshapes.empty() || reshapes.back().pane != backend.getPane()) {
         return {};
     }
 
-    return reshapes.back().inWindow;
+    return reshapes.back().inPane;
 }
 
-// The clips of a window that began inside the nodes being drawn, before any of them pushed a transform in it, lie where the transforms of all of them put them.
+// The clips of a pane that began inside the nodes being drawn, before any of them pushed a transform in it, lie where the transforms of all of them put them.
 Context::Reshape Context::getClipReshape() const noexcept {
     if (reshapes.empty()) {
         return {};
     }
 
     const ReshapeLevel& level = reshapes.back();
-    return level.window == getCurrentWindowId() ? level.aroundWindow : level.whole;
+    return level.pane == backend.getPane() ? level.aroundPane : level.whole;
 }
 
 DrawListPlayer::Segment Context::makeSegment(const DrawList& list, math::Vec2 offset) const {
@@ -766,7 +738,7 @@ void Context::play(const DrawList& list) {
 }
 
 std::optional<math::Rect> Context::getClip() const {
-    const Reshape shape = getWindowReshape();
+    const Reshape shape = getPaneReshape();
     if (shape.scale.x == 0.0F || shape.scale.y == 0.0F) {
         return std::nullopt;
     }
@@ -776,10 +748,10 @@ std::optional<math::Rect> Context::getClip() const {
 }
 
 void Context::pushClip(const math::Rect& bounds) {
-    const math::Rect clip = getWindowReshape().apply(bounds);
+    const math::Rect clip = getPaneReshape().apply(bounds);
     ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), true);
     if (displayList != nullptr) {
-        displayList->pushClip(bounds, getPointerWindow());
+        displayList->pushClip(bounds, getPointerPane());
     }
 }
 

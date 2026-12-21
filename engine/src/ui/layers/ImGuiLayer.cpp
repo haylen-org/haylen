@@ -6,7 +6,7 @@
 
 namespace haylen::ui {
 
-ImGuiLayer::ImGuiLayer(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : backend(graphicsDevice, hostWindow, hostSystem, defaultFontData, monospaceFontData) {}
+ImGuiLayer::ImGuiLayer(Panes& panes, graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : backend(panes, graphicsDevice, hostWindow, hostSystem, defaultFontData, monospaceFontData) {}
 
 // A layer of an order above this one, or of the same order added after it, lies above it, and the actions it holds never reach ImGui.
 void ImGuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router) {

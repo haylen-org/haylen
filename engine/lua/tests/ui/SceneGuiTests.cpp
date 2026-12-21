@@ -3,16 +3,16 @@
 #include <memory>
 #include <string>
 
-#include <imgui_internal.h>
-
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingEffect.hpp"
+#include "ui/GuiHost.hpp"
 
 namespace haylen::lua::ui {
 
@@ -28,12 +28,10 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
         frames(2);
     }
 
-    // Whether the GUIs painted into a window of the UI this frame.
-    [[nodiscard]] bool hasDrawn(const char* name) {
-        haylen::ui::Backend& backend = getUi().getBackend();
-        backend.makeCurrent();
-        const ImGuiWindow* window = ImGui::FindWindowByName(name);
-        return window != nullptr && window->Active && !backend.getPaint(*window->DrawList).empty();
+    // Whether the GUIs painted into a pane of the UI this frame.
+    [[nodiscard]] bool hasDrawn(haylen::ui::Panes::Id id) {
+        const haylen::ui::Panes::Pane* pane = getUi().getBackend().findPane(id);
+        return pane != nullptr && !pane->commands.empty();
     }
 
     void push(float switchProgress, float exitProgress) {
@@ -47,14 +45,14 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
 };
 
 TEST_F(SceneGuiTest, LeavesWithItsSceneThroughAnEffectThatShowsBothScenes) {
-    ASSERT_TRUE(hasDrawn("##haylen-guis"));
+    ASSERT_TRUE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
 
     // The menu leaves into the outgoing image with its GUI, and the image of the scene that arrives never shows the GUI of the menu.
     push(0.0F, 1.0F);
     frames(10);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_TRUE(hasDrawn("##haylen-leaving"));
-    EXPECT_FALSE(hasDrawn("##haylen-guis"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kLeavingPane));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
 
     // The GUI takes no input while it leaves.
     clearEvents();
@@ -63,8 +61,8 @@ TEST_F(SceneGuiTest, LeavesWithItsSceneThroughAnEffectThatShowsBothScenes) {
 
     frames(60);
     ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_FALSE(hasDrawn("##haylen-leaving"));
-    EXPECT_FALSE(hasDrawn("##haylen-guis"));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kLeavingPane));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
     EXPECT_TRUE(getUi().isMounted(*gui));
 }
 
@@ -76,7 +74,7 @@ TEST_F(SceneGuiTest, KeepsEveryControlOfALeavingGuiOutOfNavigation) {
     push(0.0F, 1.0F);
     frames(10);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_TRUE(hasDrawn("##haylen-leaving"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kLeavingPane));
     EXPECT_EQ(getUi().getFocus().getTargetCount(), 0U);
 }
 
@@ -84,7 +82,7 @@ TEST_F(SceneGuiTest, HidesTheGuiOfACoveredSceneUntilItShowsAgain) {
     push(0.5F, 0.5F);
     frames(70);
     ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_FALSE(hasDrawn("##haylen-guis"));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
     clearEvents();
     click(*gui, "play");
     EXPECT_TRUE(getEventNames().empty());
@@ -93,7 +91,7 @@ TEST_F(SceneGuiTest, HidesTheGuiOfACoveredSceneUntilItShowsAgain) {
     getEngine().getService<haylen::core::SceneManager>().pop({.duration = 1.0F, .effect = effect});
     frames(40);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_TRUE(hasDrawn("##haylen-guis"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
     frames(30);
     click(*gui, "play");
     EXPECT_EQ(findLastEvent("click").id, "play");
@@ -109,7 +107,7 @@ TEST_F(SceneGuiTest, KeepsTheGuiOfASceneUnderATransparentSceneClickable) {
     };
     getEngine().getService<haylen::core::SceneManager>().push(std::make_shared<Panel>());
     frames(3);
-    EXPECT_TRUE(hasDrawn("##haylen-guis"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
     clearEvents();
     click(*gui, "play");
     EXPECT_EQ(findLastEvent("click").id, "play");
@@ -152,8 +150,8 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
     push(0.0F, 1.0F);
     frames(10);
     ASSERT_TRUE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_TRUE(hasDrawn("##haylen-above"));
-    EXPECT_TRUE(hasDrawn("##haylen-leaving"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kAbovePane));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kLeavingPane));
 
     // The effect of the test draws nothing, so whatever the swapchain draws is the GUI above it.
     int screenDraws = 0;
@@ -170,7 +168,7 @@ TEST_F(SceneGuiTest, DrawsAGuiWithoutASceneOnTheScreenAboveATransition) {
 
     frames(60);
     ASSERT_FALSE(getEngine().getService<haylen::core::SceneManager>().isTransitioning());
-    EXPECT_FALSE(hasDrawn("##haylen-above"));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kAbovePane));
     click(*hud, "coins");
     EXPECT_EQ(findLastEvent("click").id, "coins");
 }
@@ -207,11 +205,11 @@ TEST_F(SceneGuiTest, BindsAGuiToTheSceneThatOwnsItInLua) {
     )");
     // clang-format on
     frames(3);
-    EXPECT_TRUE(hasDrawn("##haylen-guis"));
+    EXPECT_TRUE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
     getFixture().runLua("require('haylen.scene').push({})");
     frames(3);
     EXPECT_EQ(getFixture().lua("return tostring(menuScene.gui.mounted)"), "true");
-    EXPECT_FALSE(hasDrawn("##haylen-guis"));
+    EXPECT_FALSE(hasDrawn(haylen::ui::GuiHost::kGuisPane));
 }
 
 } // namespace haylen::lua::ui

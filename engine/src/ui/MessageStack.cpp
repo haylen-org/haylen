@@ -3,27 +3,9 @@
 #include <algorithm>
 #include <utility>
 
-#include <imgui_internal.h>
-
 namespace haylen::ui {
 
-// The windows of the messages of the last frame come to the front from the deepest to the front one, so every message draws over those behind it.
 void MessageStack::beginFrame() {
-    order.clear();
-    for (const Entry& entry : current) {
-        if (entry.window != 0) {
-            order.push_back(&entry);
-        }
-    }
-
-    std::ranges::sort(order, [](const Entry* first, const Entry* second) { return first->depth != second->depth ? first->depth > second->depth : first->key < second->key; });
-
-    for (const Entry* entry : order) {
-        if (ImGuiWindow* window = ImGui::FindWindowByID(entry->window)) {
-            ImGui::BringWindowToDisplayFront(window);
-        }
-    }
-
     std::swap(previous, current);
     current.clear();
     held = std::exchange(holding, {});
@@ -95,14 +77,6 @@ std::optional<MessageStack::Placement> MessageStack::place(const Request& reques
     }
 
     return placement;
-}
-
-void MessageStack::attach(std::uint64_t key, ImGuiID window) noexcept {
-    for (Entry& entry : current) {
-        if (entry.key == key) {
-            entry.window = window;
-        }
-    }
 }
 
 void MessageStack::hold(Position position) noexcept {

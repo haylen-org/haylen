@@ -22,6 +22,7 @@
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/TargetId.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 
 struct ImGuiWindow;
 
@@ -66,7 +67,7 @@ class FocusNavigator final {
 
     static constexpr std::size_t kHistoryLimit = 32;
 
-    explicit FocusNavigator(DragSession& dragSession) : drag(dragSession) {}
+    FocusNavigator(DragSession& dragSession, const Panes& framePanes) : drag(dragSession), panes(framePanes) {}
 
     // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after ImGui starts the frame and before GUIs draw.
     void update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
@@ -177,8 +178,13 @@ class FocusNavigator final {
     }
     [[nodiscard]] bool isRingShown(TargetId item) const;
 
-    // Whether the player pressed `uiCancel` this frame for a window that closes with it, such as a dismissible dialog or a closable window: the window with the focus while no overlay is open, since cancel closes the overlay on top first. The window being asked answers cancel, so the app actions leave the next press to it.
-    [[nodiscard]] bool answerCancel(const ImGuiWindow* window);
+    // Whether the player pressed `uiCancel` this frame for a pane that closes with it, such as a closable window: the pane with the focus while no overlay is open, since cancel closes the overlay on top first. The pane being asked answers cancel, so the app actions leave the next press to it.
+    [[nodiscard]] bool answerCancel(std::optional<Panes::Id> pane);
+
+    // The pane that holds the focus, which a floating window comes to the front for.
+    [[nodiscard]] std::optional<Panes::Id> getFocusedPane() const noexcept {
+        return focusedItem != 0 ? focusedPane : std::nullopt;
+    }
 
     // Takes a cancel that no focus scope answers before the root of the GUI hears it, while the handler returns true, such as the system back that the navigation of the app answers.
     void setBackHandler(std::function<bool()> handler) {
@@ -288,6 +294,7 @@ class FocusNavigator final {
     struct Target {
         TargetId id = 0;
         ImGuiWindow* window = nullptr;
+        std::optional<Panes::Id> pane;
         math::Rect bounds;
         std::size_t node = 0;
         bool inputable = false;
@@ -299,7 +306,7 @@ class FocusNavigator final {
 
     struct GuiEntry {
         const Gui* gui = nullptr;
-        ImGuiWindow* window = nullptr;
+        std::optional<Panes::Id> pane;
         TargetId root = 0;
     };
 
@@ -402,7 +409,8 @@ class FocusNavigator final {
 
     // The drag and drop of the UI, whose carried payload cancel puts back instead of reaching a GUI.
     DragSession& drag;
-    std::vector<const ImGuiWindow*> cancelWindows;
+    const Panes& panes;
+    std::vector<std::optional<Panes::Id>> cancelPanes;
     OverlayCollector overlays;
     std::vector<TargetId> drawingOverlays;
 
@@ -419,7 +427,7 @@ class FocusNavigator final {
     std::string focusedName;
     std::string focusedCellItem;
     std::string focusedPart;
-    ImGuiWindow* focusedRoot = nullptr;
+    std::optional<Panes::Id> focusedPane;
     math::Rect focusedBounds;
     TargetId activeAtEnd = 0;
     input::InputDevice lastInput = input::InputDevice::KeyboardMouse;

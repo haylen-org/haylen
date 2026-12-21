@@ -21,7 +21,7 @@ class ImGuiLayer final : public Layer {
     // Tells whether the UI answers a navigation action itself, such as accept while a control has the focus.
     using ActionAnswer = std::function<bool(NavigationInput::Action action)>;
 
-    ImGuiLayer(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData);
+    ImGuiLayer(Panes& panes, graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData);
 
     [[nodiscard]] Backend& getBackend() noexcept {
         return backend;
@@ -59,9 +59,9 @@ class ImGuiLayer final : public Layer {
     }
     [[nodiscard]] bool hitTest(math::Vec2 point) const override;
 
-    // The root window that the pointer is over at a point, where an open popup keeps it from the windows under it, or 0.
-    [[nodiscard]] std::uint32_t findPointerWindow(math::Vec2 point) const {
-        return backend.findPointerWindow(point);
+    // The pane that takes the pointer at a point, or nothing where a window or an open popup of ImGui keeps it.
+    [[nodiscard]] std::optional<Panes::Id> findPointerPane(math::Vec2 point) const {
+        return backend.findPointerPane(point);
     }
     bool handlePointer(const PointerEvent& event) override;
     bool handleKey(const KeyEvent& event) override;

@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/Message.hpp"
@@ -61,7 +59,7 @@ class MessageStack final {
         return position == Position::Bottom || position == Position::BottomStart || position == Position::BottomEnd;
     }
 
-    // Starts a frame, in which every message that wants to show places itself again, and draws the windows of the messages of the last frame in the order of their depth, so a message behind never covers the one in front.
+    // Starts a frame, in which every message that wants to show places itself again.
     void beginFrame();
 
     // Returns a key that names one message for as long as it lives.
@@ -71,9 +69,6 @@ class MessageStack final {
 
     // Places a message that wants to show and returns where it shows, or nothing while it waits for room in a list. The messages that show come before those that wait, so a message keeps its place once it shows. The places follow the stack of the last frame.
     [[nodiscard]] std::optional<Placement> place(const Request& request);
-
-    // Names the ImGui window that draws a message placed in this frame.
-    void attach(std::uint64_t key, ImGuiID window) noexcept;
 
     // Holds the stack of a position for the next frame, while the pointer or a finger is on one of its messages or, once held, anywhere in the area its messages took in the last frame, so a deck that opens away from the pointer stays open. A held stack opens a deck and stops the time of its messages.
     void hold(Position position) noexcept;
@@ -96,7 +91,6 @@ class MessageStack final {
         // Whether the message found room in this frame, so it takes its length in the stack.
         bool placed = false;
         std::size_t depth = 0;
-        ImGuiID window = 0;
     };
 
     static constexpr std::size_t kPositionCount = static_cast<std::size_t>(Position::BottomEnd) + 1;
@@ -106,7 +100,6 @@ class MessageStack final {
 
     std::vector<Entry> previous;
     std::vector<Entry> current;
-    std::vector<const Entry*> order;
     std::array<bool, kPositionCount> held{};
     std::array<bool, kPositionCount> holding{};
     std::array<math::Rect, kPositionCount> areas{};

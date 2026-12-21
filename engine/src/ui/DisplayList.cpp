@@ -8,7 +8,7 @@ void DisplayList::begin() noexcept {
 
 void DisplayList::enter(const Node& node) {
     const std::int32_t parent = openEntries.empty() ? kNone : openEntries.back();
-    const std::int32_t clip = findOpenClip(node.window);
+    const std::int32_t clip = findOpenClip(node.pane);
     bool ignoresPointer = node.ignoresPointer;
     bool enabled = node.enabled;
     if (parent != kNone) {
@@ -18,7 +18,7 @@ void DisplayList::enter(const Node& node) {
     }
 
     openEntries.push_back(static_cast<std::int32_t>(entries.size()));
-    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .window = node.window, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims});
+    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .pane = node.pane, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims});
 }
 
 void DisplayList::leave() noexcept {
@@ -27,20 +27,20 @@ void DisplayList::leave() noexcept {
     }
 }
 
-// A clip keeps only what it shares with the clips around it in its window, so a hit test checks one rectangle for every node.
-void DisplayList::pushClip(const math::Rect& rect, std::uint32_t window) {
+// A clip keeps only what it shares with the clips around it in its pane, so a hit test checks one rectangle for every node.
+void DisplayList::pushClip(const math::Rect& rect, std::optional<Panes::Id> pane) {
     math::Rect shown = rect;
-    if (const std::int32_t outer = findOpenClip(window); outer != kNone) {
+    if (const std::int32_t outer = findOpenClip(pane); outer != kNone) {
         shown = clips[static_cast<std::size_t>(outer)].rect.intersection(rect);
     }
 
     openClips.push_back(static_cast<std::int32_t>(clips.size()));
-    clips.push_back({.rect = shown, .window = window});
+    clips.push_back({.rect = shown, .pane = pane});
 }
 
-std::int32_t DisplayList::findOpenClip(std::uint32_t window) const noexcept {
+std::int32_t DisplayList::findOpenClip(std::optional<Panes::Id> pane) const noexcept {
     for (auto open = openClips.rbegin(); open != openClips.rend(); ++open) {
-        if (clips[static_cast<std::size_t>(*open)].window == window) {
+        if (clips[static_cast<std::size_t>(*open)].pane == pane) {
             return *open;
         }
     }
@@ -66,10 +66,10 @@ bool DisplayList::isInsideClip(const Entry& entry, math::Vec2 point) const noexc
 }
 
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
-std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::uint32_t window) const noexcept {
+std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const noexcept {
     for (std::size_t index = entries.size(); index > 0; --index) {
         const Entry& entry = entries[index - 1];
-        if (entry.window != window || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point)) {
+        if (entry.pane != pane || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point)) {
             continue;
         }
 
@@ -84,14 +84,14 @@ std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const noexcept
         return std::nullopt;
     }
 
-    const std::uint32_t own = entries.front().window;
+    const std::optional<Panes::Id> own = entries.front().pane;
     for (std::size_t index = entries.size(); index > 0; --index) {
         const Entry& entry = entries[index - 1];
-        if (entry.window == own || !entry.rect.contains(point)) {
+        if (entry.pane == own || !entry.rect.contains(point)) {
             continue;
         }
 
-        if (const std::optional<std::size_t> found = hitTest(point, entry.window)) {
+        if (const std::optional<std::size_t> found = hitTest(point, entry.pane)) {
             return found;
         }
     }

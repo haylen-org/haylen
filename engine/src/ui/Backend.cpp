@@ -24,6 +24,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/RichText.hpp"
+#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "text/FontFile.hpp"
 #include "ui/ImGuiFontLoader.hpp"
@@ -248,7 +249,7 @@ bool Backend::isRoundClip(const graphics2d::Box2D& shape) noexcept {
     // clang-format on
 }
 
-Backend::Backend(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : device(graphicsDevice), window(hostWindow), system(hostSystem), recovery(std::make_unique<Recovery>()), textSession(std::make_unique<TextSession>(hostWindow.getTextInput())), scrollArbiter(std::make_unique<ScrollArbiter>()), pointerQueue(std::make_unique<PointerQueue>()) {
+Backend::Backend(Panes& framePanes, graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : device(graphicsDevice), window(hostWindow), system(hostSystem), recovery(std::make_unique<Recovery>()), textSession(std::make_unique<TextSession>(hostWindow.getTextInput())), scrollArbiter(std::make_unique<ScrollArbiter>()), pointerQueue(std::make_unique<PointerQueue>()), panes(framePanes) {
     imguiContext = ImGui::CreateContext();
     makeCurrent();
 
@@ -859,6 +860,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
         // Recovery closes whatever the failed script left open without raising the assertions it would otherwise hit.
         io.ConfigErrorRecoveryEnableAssert = false;
         ImGui::ErrorRecoveryTryToRecoverState(&recovery->state);
+        panes.recover();
         ImGui::EndFrame();
         io.ConfigErrorRecoveryEnableAssert = true;
         frameActive = false;
@@ -893,10 +895,9 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     frameTextures.clear();
     player.beginFrame();
     paint.beginFrame();
+    panes.beginFrame();
     fades.clear();
     effects.clear();
-    renderedLists.clear();
-    deferredLists.clear();
     ImGui::NewFrame();
     yieldFocusToPress();
     releaseLiftedTouch();
@@ -963,12 +964,6 @@ std::optional<ImVec2> Backend::getTooltipReference() const {
 math::Rect Backend::getDisplayRect() const noexcept {
     const ImGuiIO& io = imguiContext->IO;
     return {0.0F, 0.0F, io.DisplaySize.x, io.DisplaySize.y};
-}
-
-void Backend::noteGuiWindow(ImGuiID id) {
-    if (std::ranges::find(guiWindowsDrawing, id) == guiWindowsDrawing.end()) {
-        guiWindowsDrawing.push_back(id);
-    }
 }
 
 void Backend::markImmediateWindow() {
@@ -1055,34 +1050,66 @@ bool Backend::isUsingPointer() const {
 }
 
 bool Backend::isImGuiWindow(const ImGuiWindow* candidate) const {
-    return candidate != nullptr && std::ranges::find(guiWindows, candidate->RootWindow->ID) == guiWindows.end();
+    return candidate != nullptr && candidate->RootWindow->ID != guiWindow;
 }
 
-// The router asks between frames of ImGui, where the windows that are active and the windows the GUIs drew in are those of the last frame, which is what the person saw.
+// A popup keeps the pointer from every window that is not an open popup, as Dear ImGui keeps the items under it from the pointer.
+bool Backend::isHeldByPopup(const ImGuiWindow& hovered) const {
+    const ImGuiWindow* root = hovered.RootWindow;
+    const ImVector<ImGuiPopupData>& popups = imguiContext->OpenPopupStack;
+    const bool inPopup = std::ranges::any_of(popups, [root](const ImGuiPopupData& popup) { return popup.Window == root; });
+    return !popups.empty() && !inPopup;
+}
+
+// The router asks between frames of ImGui, where the windows that are active and the panes the GUIs drew are those of the last frame, which is what the person saw.
 bool Backend::coversPoint(math::Vec2 point) const {
     const ImGuiWindow* hovered = findWindowAt(point);
     if (hovered == nullptr) {
         return imguiContext->OpenPopupStack.Size > 0;
     }
 
-    return findPointerWindow(point) == 0 || isImGuiWindow(hovered);
+    return isHeldByPopup(*hovered) || isImGuiWindow(hovered);
 }
 
-// A popup keeps the pointer from every window that is not an open popup, as Dear ImGui keeps the items under it from the pointer.
-std::uint32_t Backend::findPointerWindow(math::Vec2 point) const {
+std::optional<Panes::Id> Backend::findPointerPane(math::Vec2 point) const {
     const ImGuiWindow* hovered = findWindowAt(point);
-    if (hovered == nullptr) {
-        return 0;
+    if (hovered == nullptr || isHeldByPopup(*hovered) || isImGuiWindow(hovered)) {
+        return std::nullopt;
     }
 
-    const ImGuiWindow* root = hovered->RootWindow;
-    const ImVector<ImGuiPopupData>& popups = imguiContext->OpenPopupStack;
-    const bool inPopup = std::ranges::any_of(popups, [root](const ImGuiPopupData& popup) { return popup.Window == root; });
-    if (!popups.empty() && !inPopup) {
-        return 0;
+    return panes.findAt(point, frameActive);
+}
+
+// The window of the GUIs covers the display and holds the ids of every GUI, while each pane clips what it paints to its area, as a window of its own would.
+void Backend::beginPane(const Panes::Options& options) {
+    if (!panes.isOpen()) {
+        const math::Rect display = getDisplayRect();
+        ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
+        ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
+        // The UI places its panes, so a press never moves the window of the GUIs, which would also focus it and close the popups of ImGui above it.
+        const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs;
+        ImGui::Begin(kGuiWindowName, nullptr, flags);
+        ImGui::PopStyleVar(2);
+        guiWindow = ImGui::GetCurrentWindow()->ID;
     }
 
-    return root->ID;
+    const math::Rect clip = options.clip.value_or(options.area);
+    panes.begin(options);
+    ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), false);
+}
+
+void Backend::endPane() {
+    ImGui::PopClipRect();
+    panes.end();
+    if (!panes.isOpen()) {
+        ImGui::End();
+    }
+}
+
+std::optional<Panes::Id> Backend::getPane() const noexcept {
+    return panes.getCurrent();
 }
 
 // The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through. The windows of the last frame are the active ones between frames and those that were active once a frame of ImGui began, so the layer finds them at the start of a frame too.
@@ -1154,7 +1181,7 @@ void Backend::popEffectClip(std::size_t index) {
     record(WindowPaint::Kind::PopEffectClip, index);
 }
 
-// The count of indices places the command among the triangles of the window, which holds only while ImGui draws the window into one channel, since a split list joins its channels in another order once it merges them.
+// The paint of the GUIs goes into the pane that is open, and the paint of an immediate window of ImGui, such as a scroll bar that the theme paints, goes into that window. The count of indices places the command among the triangles of the window, which holds only while ImGui draws the window into one channel, since a split list joins its channels in another order once it merges them.
 void Backend::record(WindowPaint::Kind kind, std::size_t index) {
     const ImDrawList& list = *ImGui::GetWindowDrawList();
     if (list._Splitter._Count > 1) {
@@ -1163,7 +1190,13 @@ void Backend::record(WindowPaint::Kind kind, std::size_t index) {
 
     const ImVec4 clip = list._CmdHeader.ClipRect;
     const math::Rect area = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
-    paint.record(&list, {.kind = kind, .index = index, .clip = area, .meshEnd = static_cast<std::size_t>(list.IdxBuffer.Size)});
+    const WindowPaint::Command command{.kind = kind, .index = index, .clip = area, .meshEnd = static_cast<std::size_t>(list.IdxBuffer.Size)};
+    if (panes.isOpen() && ImGui::GetCurrentWindow()->RootWindow->ID == guiWindow) {
+        panes.record(command);
+        return;
+    }
+
+    paint.record(&list, command);
 }
 
 ImTextureRef Backend::getTextureReference(const graphics::Texture& texture) {
@@ -1242,8 +1275,6 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
     releaseTravelledTouch();
     ImGui::Render();
     frameActive = false;
-    std::swap(guiWindows, guiWindowsDrawing);
-    guiWindowsDrawing.clear();
 
     ImDrawData& data = *ImGui::GetDrawData();
     updateTextures(data);
@@ -1259,10 +1290,11 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
     }
 
     collectFrame(frameLists);
-    drawLists(renderer, frameLists);
+    panes.takeGroup(nullptr, stackedPanes);
+    drawLists(renderer, frameLists, stackedPanes);
 }
 
-// The windows draw in the order that ImGui stacks them, the tooltips over every other window, between the lists that ImGui draws under and over every window. The windows that hold only the paint of the GUIs draw too, which the draw data of ImGui leaves out since their own lists are empty.
+// The windows draw in the order that ImGui stacks them, the tooltips over every other window, between the lists that ImGui draws under and over every window. The window of the GUIs draws too, where its panes draw, which the draw data of ImGui leaves out since its own list is empty.
 void Backend::collectFrame(std::vector<const ImDrawList*>& lists) const {
     lists.clear();
     lists.push_back(ImGui::GetBackgroundDrawList());
@@ -1278,63 +1310,10 @@ void Backend::collectFrame(std::vector<const ImDrawList*>& lists) const {
     lists.push_back(ImGui::GetForegroundDrawList());
 }
 
-// The windows that began inside the root, such as its popups and the flights of its shared elements, draw over it in the order of the windows.
-void Backend::renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root) {
+void Backend::renderPanes(graphics2d::Renderer2D& renderer, const void* group) {
     makeCurrent();
-    drawnLists.clear();
-    collectLists(root, drawnLists);
-
-    for (const ImGuiWindow* begun : GImGui->Windows) {
-        if (begun != &root && (begun->Flags & ImGuiWindowFlags_ChildWindow) == 0 && beganInside(*begun, root)) {
-            collectLists(*begun, drawnLists);
-        }
-    }
-
-    drawLists(renderer, drawnLists);
-}
-
-bool Backend::beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept {
-    for (const ImGuiWindow* parent = window.ParentWindowInBeginStack; parent != nullptr; parent = parent->ParentWindowInBeginStack) {
-        if (parent == &root) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void Backend::beginDeferring(const void* group) {
-    deferringGroup = group;
-    deferredFrom = imguiContext->WindowsActiveCount;
-}
-
-// Every window that began since `beginDeferring` has an order of this frame from that count on, whether it is a child window, a popup or the window of a component.
-void Backend::endDeferring() {
-    for (const ImGuiWindow* begun : imguiContext->Windows) {
-        if (begun->Active && begun->BeginOrderWithinContext >= deferredFrom) {
-            deferredLists.push_back({.group = deferringGroup, .list = begun->DrawList});
-        }
-    }
-}
-
-// The deferred windows draw in the order that ImGui stacks them, so they cover each other as they would have in the frame.
-void Backend::renderDeferred(graphics2d::Renderer2D& renderer, const void* group) {
-    const auto inGroup = [group](const DeferredList& deferred) { return deferred.group == group; };
-    if (std::ranges::none_of(deferredLists, inGroup)) {
-        return;
-    }
-
-    makeCurrent();
-    drawnLists.clear();
-    collectFrame(frameLists);
-    for (const ImDrawList* list : frameLists) {
-        if (std::ranges::any_of(deferredLists, [&](const DeferredList& deferred) { return deferred.group == group && deferred.list == list; })) {
-            drawnLists.push_back(list);
-        }
-    }
-
-    std::erase_if(deferredLists, inGroup);
-    drawLists(renderer, drawnLists);
+    panes.takeGroup(group, stackedPanes);
+    drawLists(renderer, {}, stackedPanes);
 }
 
 void Backend::collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists) {
@@ -1348,10 +1327,11 @@ void Backend::collectLists(const ImGuiWindow& window, std::vector<const ImDrawLi
     }
 }
 
-// A command whose texture never reached the GPU, such as an atlas that the frame creates and a window drawn before the frame ends uses, draws nothing.
-void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists) {
-    const bool empty = std::ranges::all_of(lists, [this](const ImDrawList* list) { return list->VtxBuffer.Size == 0 && paint.find(list).empty(); });
-    if (empty) {
+// A command whose texture never reached the GPU, such as an atlas that the frame creates and a pane drawn before the frame ends uses, draws nothing. The panes draw where the window of the GUIs stacks, or on their own when no window of ImGui draws with them.
+void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists, std::span<const Panes::Pane* const> stacked) {
+    const bool emptyLists = std::ranges::all_of(lists, [this](const ImDrawList* list) { return list->VtxBuffer.Size == 0 && paint.find(list).empty(); });
+    const bool emptyPanes = std::ranges::all_of(stacked, [](const Panes::Pane* pane) { return pane->commands.empty(); });
+    if (emptyLists && emptyPanes) {
         return;
     }
 
@@ -1362,21 +1342,28 @@ void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDraw
     renderer.beginWorld(camera, {.debugDrawings = false});
     rendering = &renderer;
 
+    const ImGuiWindow* guis = guiWindow != 0 ? ImGui::FindWindowByID(guiWindow) : nullptr;
+    const ImDrawList* guiList = guis != nullptr ? guis->DrawList : nullptr;
+    bool panesDrawn = false;
     for (const ImDrawList* list : lists) {
+        if (list == guiList) {
+            drawPanes(stacked);
+            panesDrawn = true;
+            continue;
+        }
+
         drawList(*list);
+    }
+
+    if (!panesDrawn) {
+        drawPanes(stacked);
     }
 
     rendering = nullptr;
 }
 
-// A list draws once a frame, so a window drawn before the frame ends is left out when the lists of ImGui reach it, and a deferred list waits for `renderDeferred`. The paint that the GUIs recorded into the window draws between the triangles that ImGui drew there before and after it.
+// The paint that the GUIs recorded into the window draws between the triangles that ImGui drew there before and after it.
 void Backend::drawList(const ImDrawList& list) {
-    const bool deferred = std::ranges::find(deferredLists, &list, &DeferredList::list) != deferredLists.end();
-    if (deferred || std::ranges::find(renderedLists, &list) != renderedLists.end()) {
-        return;
-    }
-
-    renderedLists.push_back(&list);
     std::size_t drawn = 0;
     for (const WindowPaint::Command& command : paint.find(&list)) {
         drawMeshes(list, drawn, command.meshEnd);
@@ -1385,6 +1372,14 @@ void Backend::drawList(const ImDrawList& list) {
     }
 
     drawMeshes(list, drawn, static_cast<std::size_t>(list.IdxBuffer.Size));
+}
+
+void Backend::drawPanes(std::span<const Panes::Pane* const> stacked) {
+    for (const Panes::Pane* pane : stacked) {
+        for (const WindowPaint::Command& command : pane->commands) {
+            replay(command);
+        }
+    }
 }
 
 void Backend::replay(const WindowPaint::Command& command) {

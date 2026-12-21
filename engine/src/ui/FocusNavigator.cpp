@@ -30,10 +30,10 @@ bool FocusNavigator::wrapsAlong(FocusWrap wrap, FocusDirection direction) noexce
     return wrap == FocusWrap::Both || wrap == (horizontal ? FocusWrap::Horizontal : FocusWrap::Vertical);
 }
 
-// Focus that moves into a draggable window brings it to the front, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`. An overlay lies over every window already.
+// Focus that moves from a window of `haylen.imgui` into the GUIs takes the keyboard from it, like a click would, and the areas that scroll around the item bring it into view as they draw, through `revealIn`. A floating window that holds the focus comes to the front as it draws.
 void FocusNavigator::setFocus(TargetId item, ImGuiWindow* window) {
     const ImGuiWindow* current = GImGui->NavWindow;
-    if (!overlays.isOverlayWindow(window->RootWindow->ID) && (current == nullptr || current->RootWindow != window->RootWindow)) {
+    if (current == nullptr || current->RootWindow != window->RootWindow) {
         ImGui::FocusWindow(window);
     }
 
@@ -187,7 +187,7 @@ void FocusNavigator::beginDraw() {
     building.targets.clear();
     building.guis.clear();
     levels.clear();
-    cancelWindows.clear();
+    cancelPanes.clear();
     drawingOverlays.clear();
     currentGui = nullptr;
     cellOwner = nullptr;
@@ -203,7 +203,7 @@ void FocusNavigator::endOverlay() {
 
 void FocusNavigator::beginGui(const Gui& gui) {
     currentGui = &gui;
-    building.guis.push_back({.gui = &gui, .window = ImGui::GetCurrentWindow()->RootWindow, .root = 0});
+    building.guis.push_back({.gui = &gui, .pane = panes.getCurrent(), .root = 0});
 }
 
 void FocusNavigator::enter(const Component& component, TargetId node, const math::Rect& bounds) {
@@ -267,7 +267,7 @@ void FocusNavigator::addItem(TargetId item, const math::Rect& bounds, bool play,
         level.node = addNode(level);
     }
 
-    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+    building.targets.push_back({.id = item, .window = ImGui::GetCurrentWindow(), .pane = panes.getCurrent(), .bounds = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -440,11 +440,11 @@ void FocusNavigator::endDraw() {
     focusedName.assign(node != nullptr ? std::string_view(node->name) : std::string_view());
     focusedCellItem.assign(node != nullptr ? std::string_view(node->item) : std::string_view());
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
-    focusedRoot = focused != nullptr ? focused->window->RootWindow : nullptr;
+    focusedPane = focused != nullptr ? focused->pane : std::nullopt;
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect{};
 
     editing = heldId != 0 || (g.ActiveId != 0 && (g.ActiveIdWindow == nullptr || g.ActiveId != g.ActiveIdWindow->MoveId));
-    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelWindows, focusedRoot) != cancelWindows.end();
+    cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isCarried() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
     acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
 }
@@ -470,7 +470,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect& bounds) {
 
     setFocus(item, window);
     focusedGui = currentGui;
-    focusedRoot = window->RootWindow;
+    focusedPane = panes.getCurrent();
     focusedBounds = bounds;
 }
 
@@ -484,7 +484,7 @@ void FocusNavigator::focusPressed(TargetId item, const math::Rect& bounds) {
     ImGui::FocusWindow(window, ImGuiFocusRequestFlags_RestoreFocusedChild);
     focusId = item;
     focusedGui = currentGui;
-    focusedRoot = window->RootWindow;
+    focusedPane = panes.getCurrent();
     focusedBounds = bounds;
 }
 
@@ -528,21 +528,21 @@ bool FocusNavigator::isFocusable() const noexcept {
 }
 
 bool FocusNavigator::hasFocusHere() const {
-    return focusId != 0 && focusedGui == currentGui && focusedRoot == ImGui::GetCurrentWindow()->RootWindow;
+    return focusId != 0 && focusedGui == currentGui && focusedPane == panes.getCurrent();
 }
 
-bool FocusNavigator::answerCancel(const ImGuiWindow* window) {
-    if (window == nullptr) {
+bool FocusNavigator::answerCancel(std::optional<Panes::Id> pane) {
+    if (!pane) {
         return false;
     }
 
-    cancelWindows.push_back(window->RootWindow);
+    cancelPanes.push_back(pane);
 
-    return cancelPressed && overlays.isEmpty() && focusedRoot == window->RootWindow;
+    return cancelPressed && overlays.isEmpty() && focusedPane == pane;
 }
 
 std::optional<math::Rect> FocusNavigator::findFocusIn(const math::Rect& area) const {
-    if (focusedItem == 0 || focusedRoot != ImGui::GetCurrentWindow()->RootWindow || !area.contains(focusedBounds.getCenter())) {
+    if (focusedItem == 0 || focusedPane != panes.getCurrent() || !area.contains(focusedBounds.getCenter())) {
         return std::nullopt;
     }
 
@@ -880,7 +880,7 @@ void FocusNavigator::apply(const Target& target) {
     keepControl(target);
     setFocus(target.id, target.window);
     focusedGui = drawn.nodes[target.node].gui;
-    focusedRoot = target.window->RootWindow;
+    focusedPane = target.pane;
     focusedBounds = target.bounds;
 }
 
@@ -968,12 +968,12 @@ void FocusNavigator::cancel(const Target* source) {
 
     const Gui* gui = node != nullptr ? node->gui : drawn.guis.back().gui;
     const auto entry = std::ranges::find(drawn.guis, gui, &GuiEntry::gui);
-    if (entry != drawn.guis.end() && entry->root != 0 && (source == nullptr || source->window->RootWindow == entry->window)) {
+    if (entry != drawn.guis.end() && entry->root != 0 && (source == nullptr || source->pane == entry->pane)) {
         notify(entry->root, Notice::Cancel);
     }
 }
 
-// A move into another navigation space, ImGui window or focus scope remembers where the focus was, so it goes back there when the scope closes.
+// A move into another navigation space, pane or focus scope remembers where the focus was, so it goes back there when the scope closes.
 void FocusNavigator::remember(const Frame& frame, const Target& next) {
     const Target* current = find(drawn, focusId);
     if (current == nullptr || current->id == next.id) {
@@ -981,8 +981,8 @@ void FocusNavigator::remember(const Frame& frame, const Target& next) {
     }
 
     const bool otherSpace = !isSameSpace(drawn.nodes[current->node].gui, frame.nodes[next.node].gui);
-    const bool otherWindow = current->window->RootWindow != next.window->RootWindow;
-    if (!otherSpace && !otherWindow && getTrapId(drawn, *current) == getTrapId(frame, next)) {
+    const bool otherPane = current->pane != next.pane;
+    if (!otherSpace && !otherPane && getTrapId(drawn, *current) == getTrapId(frame, next)) {
         return;
     }
 

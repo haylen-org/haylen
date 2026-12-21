@@ -1,9 +1,7 @@
 #include "ui/GuiHost.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstdio>
 #include <format>
 #include <iterator>
 #include <limits>
@@ -12,7 +10,7 @@
 #include <tuple>
 #include <utility>
 
-#include <imgui_internal.h>
+#include <imgui.h>
 
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
@@ -36,6 +34,7 @@
 #include "haylen/ui/layers/LayerStack.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
@@ -178,19 +177,6 @@ void GuiHost::prepareGuis() {
     preparing.clear();
 }
 
-void GuiHost::beginWindow(const char* name, ImGuiWindowFlags flags, const std::optional<math::Rect>& area) {
-    const math::Rect covered = area.value_or(backend.getDisplayRect());
-    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(covered.getMin()));
-    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(covered.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    // The UI places the windows of the GUIs, so a press on them never moves one, which would also focus it and close the popups above it.
-    const ImGuiWindowFlags common = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse;
-    ImGui::Begin(name, nullptr, common | flags);
-    ImGui::PopStyleVar(2);
-    backend.noteGuiWindow(ImGui::GetCurrentWindow()->ID);
-}
-
 // Every GUI moves up together while the on-screen keyboard would cover the focused text field.
 void GuiHost::drawGuis(std::size_t first, std::size_t last, bool inert) {
     for (std::size_t index = first; index < last; ++index) {
@@ -210,7 +196,7 @@ std::size_t GuiHost::countUnderPresentation() const {
     return static_cast<std::size_t>(std::distance(drawnGuis.begin(), found));
 }
 
-// The GUI of a screen draws where the look of its screen places it, cut to its area while it moves, and without input while its transition plays. The GUI of a presentation draws over its backdrop and surface, and a sheet that is not modal draws in a window of its own above the GUIs of the app, so it takes the pointer over its surface while they keep theirs.
+// The GUI of a screen draws where the look of its screen places it, cut to its area while it moves, and without input while its transition plays. The GUI of a presentation draws over its backdrop and surface, and a sheet that is not modal draws in a pane of its own above the GUIs of the app, so it takes the pointer over its surface while they keep theirs.
 void GuiHost::drawGui(const Mounted& entry, bool inert) {
     Navigation::Look look{.shown = true};
     std::shared_ptr<Presentation> presentation;
@@ -325,22 +311,13 @@ void GuiHost::drawPresented(const Mounted& entry, Presentation& presentation, co
     const math::Vec2 lifted = offset - math::Vec2{0.0F, lift};
     const bool detached = !presentation.isModal() && !inert;
     if (detached) {
-        const math::Rect surface = layout.surface.translated(lifted);
-        std::array<char, 40> name{};
-        std::snprintf(name.data(), name.size(), "##haylen-sheet%p", static_cast<const void*>(&presentation));
-        ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(surface.getMin()));
-        ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(surface.getSize()));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-        ImGui::Begin(name.data(), nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoNavInputs);
-        ImGui::PopStyleVar(2);
-        backend.noteGuiWindow(ImGui::GetCurrentWindow()->ID);
+        context.beginPane({.id = Panes::makeId("sheet", ImGui::GetID(&presentation)), .area = layout.surface.translated(lifted)});
     }
 
     presentationView.drawChrome(presentation, layout, look, lifted, !inert);
     drawScreenGui(entry, look, layout.area, offset, frame.display, lift, inert, getLookOpacity(look));
     if (detached) {
-        ImGui::End();
+        context.endPane();
     }
 }
 
@@ -407,29 +384,26 @@ math::Vec2 GuiHost::getLookOffset(const Navigation::Look& look, const math::Rect
 
 // The GUIs of a leaving view take no input and no focus, and they draw into the image of their view right away.
 void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
-    beginWindow("##haylen-leaving", ImGuiWindowFlags_NoInputs);
+    context.beginPane({.id = kLeavingPane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = &kLeavingPane});
     focus.suspendTargets(true);
     collectGuis(engine, view, true, false);
     drawGuis(0, drawnGuis.size(), false);
     focus.suspendTargets(false);
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    ImGui::End();
-    backend.renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
+    context.endPane();
+    backend.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), &kLeavingPane);
 }
 
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
 void GuiHost::drawAbove(core::Engine& engine, const core::SceneView& view) {
-    backend.beginDeferring(this);
-    beginWindow("##haylen-above", ImGuiWindowFlags_NoInputs);
+    context.beginPane({.id = kAbovePane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = this});
     focus.suspendTargets(true);
     collectGuis(engine, view, false, true);
     drawGuis(0, drawnGuis.size(), false);
     focus.suspendTargets(false);
-    ImGui::End();
-    backend.endDeferring();
+    context.endPane();
 }
 
-// The GUIs of the debug tools draw over the GUIs of the app, the surfaces in a window over the safe area that takes the pointer and the windows in a window of their own above them, whose lists the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
+// The GUIs of the debug tools draw over the GUIs of the app, the surfaces in a pane over the safe area that takes the pointer and the windows in panes of their own above them, which the debug layer draws over the layers of plugins, and the layer of the GUIs finds them on top of every GUI.
 void GuiHost::drawDebugWindows() {
     if (!debugLayer.beginWindows()) {
         return;
@@ -437,14 +411,14 @@ void GuiHost::drawDebugWindows() {
 
     const math::Rect safe = backend.getSafeRect();
     if (!debugLayer.getSurfaces().empty()) {
-        beginWindow(DebugLayer::kSurfacesWindow.data(), ImGuiWindowFlags_None, safe);
+        context.beginPane({.id = DebugLayer::kSurfacesPane, .area = safe, .group = &debugLayer});
         drawDebugGuis(debugLayer.getSurfaces(), safe);
-        ImGui::End();
+        context.endPane();
     }
 
-    beginWindow("##haylen-debug", ImGuiWindowFlags_NoInputs);
+    context.beginPane({.id = kDebugPane, .area = backend.getDisplayRect(), .input = false, .group = &debugLayer});
     drawDebugGuis(debugLayer.getGuis(), safe);
-    ImGui::End();
+    context.endPane();
     debugLayer.endWindows();
 }
 
@@ -474,9 +448,9 @@ math::Rect GuiHost::getMessageArea() const {
     return node->getBounds().intersection(safe);
 }
 
-// The GUIs under the topmost modal presentation draw in a window of their own that takes no input, with child windows that never take the pointer, and reach the screen before the presentation draws over them, without elements for screen readers. They shrink about the middle of the screen while a sheet near the top of a compact screen covers them.
+// The GUIs under the topmost modal presentation draw in an inert pane, whose popups and windows never take the pointer either, and reach the screen before the presentation draws over them, without elements for screen readers. They shrink about the middle of the screen while a sheet near the top of a compact screen covers them.
 void GuiHost::drawUnder(core::Engine& engine, std::size_t count) {
-    beginWindow("##haylen-under", ImGuiWindowFlags_NoInputs);
+    context.beginPane({.id = kUnderPane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = &kUnderPane});
     const Presentation& top = *navigation.getTopModal();
     const float scale = presentationView.getBehindScale(top, navigation.getLook(*top.getScreen()));
     const Transform shrunk{.scale = {scale, scale}};
@@ -493,9 +467,8 @@ void GuiHost::drawUnder(core::Engine& engine, std::size_t count) {
         context.popReshape();
     }
 
-    const ImGuiWindow& window = *ImGui::GetCurrentWindow();
-    ImGui::End();
-    backend.renderWindow(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), window);
+    context.endPane();
+    backend.renderPanes(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), &kUnderPane);
 }
 
 void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, bool safeAreaVisible) {
@@ -510,7 +483,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
         drawUnder(engine, under);
     }
 
-    beginWindow("##haylen-guis", ImGuiWindowFlags_NoNavInputs);
+    context.beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
     drawGuis(under, drawnGuis.size(), false);
     textHandlesView.draw(backend.getLiftedSafeRect());
     textEditMenuView.draw(backend.getLiftedSafeRect());
@@ -526,7 +499,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView& view, boo
         }
     }
 
-    ImGui::End();
+    context.endPane();
     drawDebugWindows();
     focus.endDraw();
     guiLayer.endShowing(context.getFrame());

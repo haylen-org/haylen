@@ -17,7 +17,6 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
-#include "ui/OverlayWindow.hpp"
 #include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
@@ -65,8 +64,8 @@ std::optional<math::Rect> Popup::begin(Context& context, float contentPadding, m
     frame = PopupPlacement::place(request).frame;
     overflowing = needed.y > frame.height;
 
-    OverlayWindow::begin(context, key, frame, true);
-    focus.getOverlays().cover(key, frame, context.getPointerWindow());
+    context.beginPane({.id = Panes::makeId("overlay", key), .area = frame, .stack = Panes::Stack::Front});
+    focus.getOverlays().cover(key, frame, context.getPointerPane());
     focus.beginOverlay(key);
 
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
@@ -86,7 +85,7 @@ std::optional<math::Rect> Popup::begin(Context& context, float contentPadding, m
     return box;
 }
 
-// The popup takes the wheel and the finger while the pointer lies over its frame, where the node that draws it says so or where Dear ImGui finds its window, such as over the padding around the content, and the focus that lands on a control in it brings the control into view.
+// The popup takes the wheel and the finger while the pointer lies over its frame, where the node that draws it says so or where the pointer finds its pane, such as over the padding around the content, and the focus that lands on a control in it brings the control into view.
 void Popup::end(Context& context) {
     if (faded) {
         ScrollFade::end(context);
@@ -98,15 +97,16 @@ void Popup::end(Context& context) {
         const Component* node = context.getDrawingNode();
         const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
         const bool overNode = node != nullptr && node->getPointerState().isOver() && pointer && frame.contains(*pointer);
-        const bool hovered = overNode || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-        const double offset = scroll.update(context, ImGui::GetCurrentWindow()->ID, frame, reach, frame.height, hovered, std::nullopt);
+        const bool overPane = pointer && context.getBackend().findPointerPane(*pointer) == context.getPointerPane();
+        const bool hovered = overNode || overPane;
+        const double offset = scroll.update(context, key, frame, reach, frame.height, hovered, std::nullopt);
         if (const std::optional<double> revealed = context.getFocus().revealIn(firstTarget, frame.inset(math::Insets::uniform(padding)), false, offset, reach)) {
             scroll.jumpTo(*revealed);
         }
     }
 
     context.getFocus().endOverlay();
-    OverlayWindow::end(context);
+    context.endPane();
 }
 
 } // namespace haylen::ui

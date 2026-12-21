@@ -55,14 +55,14 @@ std::optional<TargetId> OverlayCollector::getTop() const noexcept {
     return entries.back().key;
 }
 
-void OverlayCollector::cover(TargetId key, const math::Rect& frame, std::uint32_t window) {
+void OverlayCollector::cover(TargetId key, const math::Rect& frame, std::optional<Panes::Id> pane) {
     const auto found = std::ranges::find(entries, key, &Entry::key);
     if (found == entries.end()) {
         return;
     }
 
     found->frame = frame;
-    found->window = window;
+    found->pane = pane;
     found->drawn = true;
 }
 
@@ -77,8 +77,8 @@ void OverlayCollector::endFrame() {
     }
 }
 
-bool OverlayCollector::isOverlayWindow(std::uint32_t window) const noexcept {
-    return window != 0 && std::ranges::find(entries, window, &Entry::window) != entries.end();
+bool OverlayCollector::isOverlayPane(Panes::Id pane) const noexcept {
+    return std::ranges::any_of(entries, [pane](const Entry& entry) { return entry.pane == pane; });
 }
 
 bool OverlayCollector::contains(math::Vec2 point) const noexcept {

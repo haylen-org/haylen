@@ -29,7 +29,7 @@ class DisplayListTest : public ::testing::Test, public test::UiFixture {
     static void record(DisplayList& list, int breadth) {
         list.begin();
         list.enter({.rect = {0.0F, 0.0F, 1000.0F, 1000.0F}});
-        list.pushClip({0.0F, 0.0F, 800.0F, 800.0F}, 0);
+        list.pushClip({0.0F, 0.0F, 800.0F, 800.0F}, std::nullopt);
         for (int index = 0; index < breadth; ++index) {
             const auto offset = static_cast<float>(index) * 10.0F;
             list.enter({.handle = {.index = static_cast<std::uint32_t>(index), .generation = 1}, .rect = {offset, offset, 40.0F, 40.0F}, .coverage = PointerCoverage::Take});
@@ -95,15 +95,15 @@ TEST_F(DisplayListTest, CutsNodesToTheClipsAroundThem) {
     EXPECT_EQ(hit(*gui, outside), "outside");
 }
 
-// A popup that a node in a clipped area opens draws in a window of its own, which the clip of the area does not cut.
-TEST_F(DisplayListTest, CutsOnlyTheNodesOfTheWindowOfAClip) {
+// A popup that a node in a clipped area opens draws in a pane of its own, which the clip of the area does not cut.
+TEST_F(DisplayListTest, CutsOnlyTheNodesOfThePaneOfAClip) {
     DisplayList list;
     list.begin();
     list.pushClip({0.0F, 0.0F, 100.0F, 100.0F}, 1);
-    list.enter({.handle = {.index = 1, .generation = 1}, .rect = {0.0F, 0.0F, 300.0F, 300.0F}, .window = 1, .coverage = PointerCoverage::Take});
+    list.enter({.handle = {.index = 1, .generation = 1}, .rect = {0.0F, 0.0F, 300.0F, 300.0F}, .pane = 1, .coverage = PointerCoverage::Take});
     list.leave();
     list.pushClip({0.0F, 0.0F, 300.0F, 300.0F}, 2);
-    list.enter({.handle = {.index = 2, .generation = 1}, .rect = {0.0F, 0.0F, 300.0F, 300.0F}, .window = 2, .coverage = PointerCoverage::Take});
+    list.enter({.handle = {.index = 2, .generation = 1}, .rect = {0.0F, 0.0F, 300.0F, 300.0F}, .pane = 2, .coverage = PointerCoverage::Take});
     list.leave();
     list.popClip();
     list.popClip();

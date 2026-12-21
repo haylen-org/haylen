@@ -86,10 +86,10 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
 
     // The backdrop of a modal presentation takes the presses that reach no part of it, the surface takes the presses that no control of the screen takes, so a drag on its empty parts moves it, and the grabber takes its own press, which cycles the detents. While the presentation moves in or out, they only keep the pointer from what lies under them.
     const math::Rect surface = layout.surface.translated(offset);
-    const std::uint32_t window = context.getPointerWindow();
+    const std::optional<Panes::Id> pane = context.getPointerPane();
     presentation.backdropRegion->setInterest(look.inert ? GestureInterest{} : GestureInterest{.tap = true});
     if (presentation.isModal()) {
-        layer.showRegion(presentation.backdropRegion, backend.getLiftedDisplayRect(), window);
+        layer.showRegion(presentation.backdropRegion, backend.getLiftedDisplayRect(), pane);
     }
 
     const bool card = presentation.isCard(*presentation.lastFrame);
@@ -98,11 +98,11 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
     const bool movable = !look.inert && (sheet || card || drawer) && (presentation.getOptions().detents.size() > 1 || presentation.isDismissible());
     presentation.surfaceRegion->setInterest(movable ? GestureInterest{.pansHorizontally = drawer, .pansVertically = !drawer} : GestureInterest{});
     if (!surface.isEmpty()) {
-        layer.showRegion(presentation.surfaceRegion, surface, window);
+        layer.showRegion(presentation.surfaceRegion, surface, pane);
     }
 
     if (!look.inert) {
-        followRegions(presentation, layout, look, offset, surface, window);
+        followRegions(presentation, layout, look, offset, surface, pane);
     }
 
     for (const std::shared_ptr<PointerRegion>& region : {presentation.backdropRegion, presentation.surfaceRegion, presentation.grabberRegion}) {
@@ -111,12 +111,12 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
 }
 
 // The grabber cycles the detents on a tap, a drag of the surface or the grabber moves the presentation and a press on the backdrop dismisses it.
-void PresentationView::followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect& surface, std::uint32_t window) {
+void PresentationView::followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect& surface, std::optional<Panes::Id> pane) {
     if (!layout.grabber.isEmpty()) {
         const math::Rect grabber = layout.grabber.translated(offset);
         const math::Rect reach = math::Rect::fromCenter(grabber.getCenter(), {grabber.width * 2.0F, Presentation::kGrabberBand});
         presentation.grabberRegion->setInterest({.tap = true, .pansVertically = true});
-        layer.showRegion(presentation.grabberRegion, reach, window);
+        layer.showRegion(presentation.grabberRegion, reach, pane);
         const std::optional<PointerState::Press>& press = presentation.grabberRegion->getState().getPress();
         const bool clicked = press && press->tapped && press->over == PointerRegion::kWhole;
         ImGui::PushID(&presentation);

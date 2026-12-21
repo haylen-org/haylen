@@ -1080,6 +1080,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/paint/DrawList.cpp
   src/ui/paint/DrawListPlayer.cpp
   src/ui/paint/Painter.cpp
+  src/ui/paint/Panes.cpp
   src/ui/paint/WindowPaint.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
@@ -1096,7 +1097,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/NodeStateStore.cpp
   src/ui/NodeTable.cpp
   src/ui/OverlayCollector.cpp
-  src/ui/OverlayWindow.cpp
   src/ui/Popup.cpp
   src/ui/PopupPlacement.cpp
   src/ui/Presentation.cpp

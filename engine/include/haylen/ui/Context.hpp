@@ -41,11 +41,10 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintStats.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 #include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
-
-struct ImGuiWindow;
 
 namespace haylen::input {
 class Input;
@@ -481,8 +480,8 @@ class Context final {
         return nodeTable;
     }
 
-    // The window that what draws now shows in, the window of the GUIs or a window of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top. The window then belongs to the GUIs, which answer for the pointer over it.
-    [[nodiscard]] std::uint32_t getPointerWindow();
+    // The pane that what draws now shows in, the pane of a GUI or a pane of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top.
+    [[nodiscard]] std::optional<Panes::Id> getPointerPane() const noexcept;
 
     // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
     void addPointerPart(const math::Rect& area, std::uint32_t part, bool claims = false);
@@ -580,22 +579,23 @@ class Context final {
     void pushReshape(const Transform& shape, math::Vec2 center, math::Vec2 shift = {});
     void popReshape();
 
-    // Starts a window of its own, a popup, a tooltip, a dialog, a message or a window, which keeps its look whatever the transforms of the nodes around it, until `popReshape`.
-    void pushPlainReshape();
+    // Draws what follows until `endPane` in a pane of its own, such as a popup, a tooltip, a message or a window, which keeps its look whatever the transforms of the nodes around it. The items keep their ids.
+    void beginPane(const Panes::Options& options);
+    void endPane();
 
-    // Draws what follows until `endFlight` in the flight window of the window being drawn, above the windows of every GUI, cut to the area and without the transforms of the nodes around it, as a shared element that flies between two screens. The items keep their ids, and the window takes no input.
+    // Draws what follows until `endFlight` in the flight pane of the pane being drawn, above the panes of every GUI, cut to the area and without the transforms of the nodes around it, as a shared element that flies between two screens. The pane takes no input.
     void beginFlight(const math::Rect& area);
     void endFlight();
 
-    // Draws what follows until `endDragLayer` in the drag layer, a window above the windows of every GUI that takes no input, without the transforms of the nodes around it, such as what the pointer drags. The items keep their ids.
+    // Draws what follows until `endDragLayer` in the drag layer, a pane above the panes of every GUI that takes no input, without the transforms of the nodes around it, such as what the pointer drags.
     void beginDragLayer();
     void endDragLayer();
     [[nodiscard]] Reshape getReshape() const noexcept;
 
-    // Returns the transforms of the nodes that began drawing in the current window. The clip rectangles of the window lie where they apply, since the nodes around the window move its whole draw list onto the screen once they drew it, while the vertices of the node itself move only with the node.
-    [[nodiscard]] Reshape getWindowReshape() const;
+    // Returns the transforms of the nodes that began drawing in the current pane. The clip rectangles of the pane lie where they apply, since the nodes around the pane move its whole paint onto the screen once they drew it, while the vertices of the node itself move only with the node.
+    [[nodiscard]] Reshape getPaneReshape() const;
 
-    // Returns the clip of the current window in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
+    // Returns the clip of the current pane in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
     [[nodiscard]] std::optional<math::Rect> getClip() const;
 
     // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too, for the window it draws in.
@@ -650,27 +650,27 @@ class Context final {
         std::string language;
     };
 
-    // The transforms of the nodes being drawn, and of those among them that began drawing in the window that is current where the level starts.
+    // The transforms of the nodes being drawn, and of those among them that began drawing in the pane that is current where the level starts.
     struct ReshapeLevel {
         Reshape whole{};
-        Reshape inWindow{};
-        Reshape aroundWindow{};
-        ImGuiID window = 0;
+        Reshape inPane{};
+        Reshape aroundPane{};
+        std::optional<Panes::Id> pane;
     };
 
-    // Returns the transforms of the nodes around the current window, which move the clips of its draw list onto the screen.
+    // Starts a pane of its own, which keeps its look whatever the transforms of the nodes around it, until `popReshape`.
+    void pushPlainReshape();
+
+    // Returns the transforms of the nodes around the current pane, which move the clips of its paint onto the screen.
     [[nodiscard]] Reshape getClipReshape() const noexcept;
     [[nodiscard]] DrawListPlayer::Segment makeSegment(const DrawList& list, math::Vec2 offset) const;
 
     [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept;
-    [[nodiscard]] static ImGuiID getCurrentWindowId() noexcept;
-
-    static constexpr const char* kDragLayerName = "##haylen-drag";
 
     struct Enclosure {
         math::Rect bounds;
         float radius = 0.0F;
-        const ImGuiWindow* window = nullptr;
+        std::optional<Panes::Id> pane;
     };
 
     Backend& backend;

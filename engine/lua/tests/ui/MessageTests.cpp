@@ -10,8 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -440,20 +438,6 @@ TEST_F(MessageTest, UpdatesAndDismissesMessagesAndTellsWhyEachLeft) {
     EXPECT_THROW(upload->update({{"variant", "glass"}}), std::invalid_argument);
     EXPECT_THROW(upload->update({{"progress", 2}}), std::invalid_argument);
     EXPECT_THROW(upload->update({{"title", ""}, {"text", ""}}), std::invalid_argument);
-}
-
-// Each message takes the window of a message that left, so ImGui keeps only as many windows as messages showed at once.
-TEST_F(MessageTest, ReusesTheWindowsOfMessagesThatLeft) {
-    for (int index = 0; index < 12; ++index) {
-        const std::shared_ptr<haylen::ui::Message> message = show(R"({"text": "Saved", "duration": 0})");
-        frames(getTransitionFrames());
-        message->dismiss();
-        frames(getTransitionFrames());
-    }
-
-    getUi().getBackend().makeCurrent();
-    const std::ptrdiff_t windows = std::ranges::count_if(GImGui->Windows, [](const ImGuiWindow* window) { return std::string_view(window->Name).starts_with("##haylen-message"); });
-    EXPECT_EQ(windows, 1);
 }
 
 TEST_F(MessageTest, ClosesMessagesWithTheirButtonsAndSwipesThemAway) {

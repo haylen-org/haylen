@@ -2,15 +2,13 @@
 
 #include <cstdint>
 #include <memory>
-#include <string_view>
 #include <vector>
-
-#include <imgui.h>
 
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/layers/Layer.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 
 namespace haylen::ui {
 
@@ -21,8 +19,8 @@ class GuiLayer;
 // The layer of the GUIs of the debug tools, above every other layer. The debug plugin adds the GUI of each window that shows in a frame, and of each surface that covers the safe area under the windows, such as the pick on the screen. The UI draws them after the GUIs of the app, the surfaces first, and shows them to the layer of the GUIs on top of them, and this layer draws them over the layers of plugins and hands the layer of the GUIs the input that lands on them, before any layer of a plugin sees it.
 class DebugLayer final : public Layer {
   public:
-    // The name of the root window of ImGui that the UI draws the surfaces in.
-    static constexpr std::string_view kSurfacesWindow = "##haylen-debug-surfaces";
+    // The pane that the UI draws the surfaces in.
+    static constexpr Panes::Id kSurfacesPane = Panes::makeId("debug-surfaces");
 
     DebugLayer(GuiLayer& guis, Backend& drawing) noexcept;
 
@@ -57,12 +55,6 @@ class DebugLayer final : public Layer {
     void draw(const DrawContext& context) override;
 
   private:
-    struct Window {
-        ImGuiID id = 0;
-        bool surfaces = false;
-        math::Rect area{};
-    };
-
     struct Pointer {
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
@@ -83,10 +75,9 @@ class DebugLayer final : public Layer {
     std::vector<std::shared_ptr<Gui>> addedSurfaces;
     std::vector<std::shared_ptr<Gui>> drawnSurfaces;
 
-    // The root windows of ImGui that the GUIs of the debug tools drew in the frame of ImGui that the count names, surfaces first, which the input of the next frame lands on.
-    std::vector<Window> windows;
+    // The areas of the panes that the GUIs of the debug tools drew with input in the frame of ImGui that the count names, which the input of the next frame lands on.
+    std::vector<math::Rect> windows;
     int windowsFrame = -1;
-    int firstWindow = 0;
 
     // The pointers, keys and actions that are down, and whether this layer took them, since a press that the game keeps reaches every layer without being theirs.
     std::vector<Pointer> pointers;

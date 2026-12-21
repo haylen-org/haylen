@@ -32,7 +32,6 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
-#include "ui/OverlayWindow.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/motion/MotionSet.hpp"
@@ -952,7 +951,7 @@ void Component::draw(Context& context) {
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value();
     if (displayList != nullptr) {
-        displayList->enter({.handle = handle, .rect = bounds, .window = context.getPointerWindow(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
+        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
     }
 
     if (ignoresPointer) {
@@ -1476,14 +1475,14 @@ void Component::drawTooltip(Context& context) {
     }
 
     const math::Rect& frame = *placed;
-    OverlayWindow::begin(context, ImGui::GetID("##tooltip"), frame, false);
+    context.beginPane({.id = Panes::makeId("tooltip", ImGui::GetID("##tooltip")), .area = frame, .input = false, .stack = Panes::Stack::Front});
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
     Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));
     Surfaces::draw(painter, context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
     Typography::drawParagraph(painter, context, Theme::Font::Caption, {frame.x + inset.x, frame.y + inset.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
     context.play(list);
-    OverlayWindow::end(context);
+    context.endPane();
 }
 
 void Component::command(Context& context, std::string_view name, const core::Json& arguments) {

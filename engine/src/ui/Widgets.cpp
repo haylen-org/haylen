@@ -155,7 +155,7 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect& b
 }
 
 Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, const std::shared_ptr<PointerRegion>& region, const math::Rect& area, ImGuiID id) {
-    layer.showRegion(region, area, context.getPointerWindow());
+    layer.showRegion(region, area, context.getPointerPane());
     PointerState& pointer = region->getState();
     const std::optional<PointerState::Press>& press = pointer.getPress();
     const bool held = press && press->isHeld();
@@ -168,7 +168,7 @@ Widgets::Interaction Widgets::interactRegion(Context& context, GuiLayer& layer, 
 }
 
 bool Widgets::isVisible(const Context& context, const math::Rect& bounds) {
-    const math::Rect shown = context.getWindowReshape().apply(bounds);
+    const math::Rect shown = context.getPaneReshape().apply(bounds);
     return ImGui::IsRectVisible(ImGuiConverter::toImVec2(shown.getMin()), ImGuiConverter::toImVec2(shown.getMax()));
 }
 

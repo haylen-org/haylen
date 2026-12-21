@@ -40,6 +40,7 @@
 #include "haylen/ui/input/InputRouter.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::core {
@@ -337,7 +338,8 @@ class UiPlugin final : public core::Plugin {
 
     std::unique_ptr<ui::ComponentRegistry> components;
     ui::DragSession drag;
-    ui::FocusNavigator focus{drag};
+    ui::Panes panes;
+    ui::FocusNavigator focus{drag, panes};
     ui::NavigationInput navigationInput;
     std::unique_ptr<ui::Navigation> navigation;
 

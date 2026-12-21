@@ -331,7 +331,7 @@ Scenes and navigation work at two levels. A [scene](../core/lifecycle.md#scene-l
 
 ## Cost
 
-A stack draws only the top screen of each stack that shows, and both screens of a change that plays. A presentation draws its screen and its surface, and a sheet that moves lays its screen out again at its new height. A message draws in an ImGui window of its own above everything. A screen or a message that stays still costs nothing more than any other GUI, and a frame in which nothing moves allocates nothing in the navigation. The screens of hidden tabs keep their GUIs in memory and draw nothing. A transition moves the GUIs of two screens in their area with a clip, so its cost is the cost of drawing those two GUIs.
+A stack draws only the top screen of each stack that shows, and both screens of a change that plays. A presentation draws its screen and its surface, and a sheet that moves lays its screen out again at its new height. A message draws in a pane of its own above everything. A screen or a message that stays still costs nothing more than any other GUI, and a frame in which nothing moves allocates nothing in the navigation. The screens of hidden tabs keep their GUIs in memory and draw nothing. A transition moves the GUIs of two screens in their area with a clip, so its cost is the cost of drawing those two GUIs.
 
 ## From C++
 

@@ -1,8 +1,6 @@
 #include "ui/components/overlays/Window.hpp"
 
 #include <algorithm>
-#include <array>
-#include <format>
 #include <utility>
 
 #include <imgui.h>
@@ -11,12 +9,12 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -102,44 +100,34 @@ void Window::render(Context& context, const math::Rect&) {
     const math::Vec2 placed = *position - math::Vec2{0.0F, context.getBackend().getKeyboardOffset()};
     setBounds({placed.x, placed.y, size.x, size.y}, {position->x, position->y, size.x, size.y});
 
-    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(placed));
-    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(size));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing;
-    // The window takes its name from the items of the node, so a window that its GUI builds again stays the same ImGui window.
-    std::array<char, kNameSize> name{};
-    std::format_to_n(name.data(), name.size() - 1, "##window{}", ImGui::GetID("##window"));
-    const bool shown = ImGui::Begin(name.data(), nullptr, flags);
-    ImGui::PopStyleVar(2);
-
-    if (shown) {
-        // The window takes the pointer in its own window under its children, and a press on it brings it to the front, as a press on a window of the system does.
-        const math::Rect frame{placed.x, placed.y, size.x, size.y};
-        context.blockPointer(frame);
-        if (getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun()) {
-            ImGui::FocusWindow(ImGui::GetCurrentWindow());
-        }
-
-        // The paint of the window plays inside its own window under its children, and what its painter places after them plays over them.
-        context.pushPlainReshape();
-        playPaint(context, true);
-        drawTitle(context, {frame.x, frame.y, frame.width, header});
-
-        // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
-        const math::Rect content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
-        Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
-        drawClipped(context, content);
-
-        if (open && closable && context.getFocus().answerCancel(ImGui::GetCurrentWindow())) {
-            close(context);
-        }
-
-        playPaint(context, false);
-        context.popReshape();
+    // The window floats in a pane of its own over the GUIs, which a press on it or the focus that moves into it brings to the front of the other windows, as on a window of the system, and a window comes to the front as it opens.
+    const math::Rect frame{placed.x, placed.y, size.x, size.y};
+    const Panes::Id pane = Panes::makeId("window", ImGui::GetID("##window"));
+    const bool focused = context.getFocus().getFocusedPane() == pane;
+    const bool pressed = getPointerState().isOver() && context.getBackend().getPointer().hasAnyBegun();
+    if (rank == 0 || pressed || (focused && !focusedBefore)) {
+        rank = context.getBackend().takePaneRank();
     }
 
-    ImGui::End();
+    focusedBefore = focused;
+    context.beginPane({.id = pane, .area = frame, .stack = Panes::Stack::Floating, .rank = rank});
+    context.blockPointer(frame);
+
+    // The paint of the window plays inside its own pane under its children, and what its painter places after them plays over them.
+    playPaint(context, true);
+    drawTitle(context, {frame.x, frame.y, frame.width, header});
+
+    // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
+    const math::Rect content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
+    Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
+    drawClipped(context, content);
+
+    if (open && closable && context.getFocus().answerCancel(pane)) {
+        close(context);
+    }
+
+    playPaint(context, false);
+    context.endPane();
 }
 
 // An image of the title bar caps the window, so the body starts behind the middle of the bar and no corner of it shows around the ends of the bar.

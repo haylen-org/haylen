@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -23,7 +24,7 @@ class Context;
 class GuiLayer;
 class Painter;
 
-// Draws the messages of the navigation above every GUI and every presentation, each in an ImGui window of its own in the stack of its position, and answers the presses and swipes on them. A message slides in from the edge of its stack and fades in, settles into its place as the messages around it come and go, and fades out while its place shrinks, and only fades while the system asks for reduced motion. What the person did that runs code of the app waits for the next update of the navigation. Every message that comes on screen is announced to screen readers and joins the tree they read as an alert.
+// Draws the messages of the navigation above every GUI and every presentation, each in a pane of its own in the stack of its position, and answers the presses and swipes on them. A message slides in from the edge of its stack and fades in, settles into its place as the messages around it come and go, and fades out while its place shrinks, and only fades while the system asks for reduced motion. What the person did that runs code of the app waits for the next update of the navigation. Every message that comes on screen is announced to screen readers and joins the tree they read as an alert.
 class MessageView final {
   public:
     MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders);
@@ -69,11 +70,10 @@ class MessageView final {
     // The picture at the start of a banner, as a share of the height of a line of its text.
     static constexpr float kIconLines = 2.0F;
 
-    void drawMessage(Message& message, const math::Rect& area);
+    // The rank of the pane of the front message of a stack among the overlays, which the messages behind it take less of by their depth, so a message behind never covers the one in front and every message lies over the popups of the GUIs.
+    static constexpr std::uint64_t kMessageRank = std::numeric_limits<std::uint32_t>::max();
 
-    // Frees the window slots of the messages that are gone, and returns the slot of a message, the first free one the first time it draws.
-    void releaseWindowSlots(const std::vector<std::shared_ptr<Message>>& messages);
-    [[nodiscard]] std::size_t takeWindowSlot(std::uint64_t key);
+    void drawMessage(Message& message, const math::Rect& area);
 
     // Lays out the parts of a message no wider than `width`, or exactly as wide when it fills the width, as a snackbar, a banner and the messages of a deck do.
     [[nodiscard]] Layout layOut(const Message& message, float width, bool fill);
@@ -95,9 +95,6 @@ class MessageView final {
     GuiLayer& layer;
     platform::Accessibility& accessibility;
     std::string spoken;
-
-    // The key of the message that each window slot names, or zero for a free slot, so ImGui keeps only as many windows as messages show at once.
-    std::vector<std::uint64_t> windowSlots;
 };
 
 } // namespace haylen::ui

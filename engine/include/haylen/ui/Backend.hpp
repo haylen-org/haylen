@@ -35,6 +35,7 @@
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/NodeEffect.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "haylen/ui/paint/WindowPaint.hpp"
 
 struct ImGuiWindow;
@@ -75,7 +76,10 @@ class Backend final {
         std::vector<std::vector<std::uint8_t>> fallbacks{};
     };
 
-    Backend(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData);
+    // The window of ImGui that holds the ids of every GUI, whose paint the panes draw.
+    static constexpr const char* kGuiWindowName = "##haylen-guis";
+
+    Backend(Panes& framePanes, graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData);
     ~Backend();
 
     Backend(const Backend&) = delete;
@@ -89,14 +93,30 @@ class Backend final {
     void handleKey(const KeyEvent& event);
     void handleText(const TextEvent& event);
 
-    // Whether a window of ImGui that holds no GUI takes the pointer at a point in UI units, such as a window of `haylen.imgui` or a debug window, or whether an open popup keeps the pointer from the window there, which ImGui then hears so it closes the popup. The GUIs answer for the windows they drew in.
+    // Whether a window of ImGui takes the pointer at a point in UI units, such as a window of `haylen.imgui`, or whether an open popup of ImGui keeps the pointer from what lies there, which ImGui then hears so it closes the popup. The GUIs answer for the panes they drew in.
     [[nodiscard]] bool coversPoint(math::Vec2 point) const;
 
-    // Records that a GUI or an area of the UI drew into the root window of ImGui being built, whose pointer the GUIs then answer for from the next frame.
-    void noteGuiWindow(ImGuiID id);
+    // Returns the pane that takes the pointer at a point in UI units, the topmost pane with input that drew there in the last frame, or nothing where a window of ImGui or an open popup of ImGui keeps the pointer.
+    [[nodiscard]] std::optional<Panes::Id> findPointerPane(math::Vec2 point) const;
 
-    // Returns the id of the root window that the pointer is over at a point in UI units, where a GUI or a node of its own drew in the last frame, or 0 over no window, or over a window that an open popup keeps the pointer from, which Dear ImGui then hears so it closes the popup.
-    [[nodiscard]] std::uint32_t findPointerWindow(math::Vec2 point) const;
+    // Begins a pane that the GUIs paint into until `endPane`, over the window of ImGui that holds the ids of every GUI, and the pane that the GUIs paint into, which is nothing outside every pane.
+    void beginPane(const Panes::Options& options);
+    void endPane();
+    [[nodiscard]] std::optional<Panes::Id> getPane() const noexcept;
+
+    // Takes the next rank of a floating pane, such as a window that comes to the front.
+    [[nodiscard]] std::uint64_t takePaneRank() noexcept {
+        return panes.takeRank();
+    }
+
+    [[nodiscard]] const Panes& getPanes() const noexcept {
+        return panes;
+    }
+
+    // The pane of an id that began in this frame, such as for checks of what the GUIs painted into it.
+    [[nodiscard]] const Panes::Pane* findPane(Panes::Id id) const noexcept {
+        return panes.find(id);
+    }
 
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
@@ -110,16 +130,11 @@ class Backend final {
     // Takes the safe area of the viewport again, which the frame may change after it began, such as a scene that simulates the safe area of a device as it starts, so the GUIs lay out in the safe area of the frame they draw in.
     void noticeSafeArea(const graphics::Viewport& viewport) noexcept;
 
-    // Ends the frame and draws it with the renderer, leaving out the windows that `renderWindow` drew already.
+    // Ends the frame and draws it with the renderer, the panes without a group where the window of the GUIs stacks among the windows of ImGui.
     void render(graphics2d::Renderer2D& renderer);
 
-    // Draws a window that ended before the frame ends, such as the GUIs of a scene that leaves through a transition into an image of its own, with its child windows and the windows that began inside it, its popups and the flights of its shared elements.
-    void renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root);
-
-    // Keeps every window that begins between the two calls out of `render`, with its child windows, popups and the windows of its components, in a group that `renderDeferred` draws once the frame ended, such as the GUIs of no scene, which reach the screen above a transition, or the windows of the debug tools, which draw in the debug layer.
-    void beginDeferring(const void* group);
-    void endDeferring();
-    void renderDeferred(graphics2d::Renderer2D& renderer, const void* group);
+    // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
+    void renderPanes(graphics2d::Renderer2D& renderer, const void* group);
 
     [[nodiscard]] bool isFrameActive() const noexcept {
         return frameActive;
@@ -386,9 +401,9 @@ class Backend final {
     void updateTextures(ImDrawData& data);
     static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
     void collectFrame(std::vector<const ImDrawList*>& lists) const;
-    [[nodiscard]] static bool beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept;
-    void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists);
+    void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists, std::span<const Panes::Pane* const> stacked);
     void drawList(const ImDrawList& list);
+    void drawPanes(std::span<const Panes::Pane* const> stacked);
 
     // Adds a command of the paint of the GUIs to the window being built, with the clip it has at this point and the indices that ImGui drew into the window before it.
     void record(WindowPaint::Kind kind, std::size_t index);
@@ -418,19 +433,11 @@ class Backend final {
     std::vector<graphics::Texture> frameTextures;
     DrawListPlayer player;
     WindowPaint paint;
+    Panes& panes;
+    std::vector<const Panes::Pane*> stackedPanes;
     std::vector<Fade> fades;
     std::vector<std::shared_ptr<const NodeEffect>> effects;
-    std::vector<const ImDrawList*> renderedLists;
-    std::vector<const ImDrawList*> drawnLists;
     std::vector<const ImDrawList*> frameLists;
-    // The lists of the windows that wait for `renderDeferred`, each with its group.
-    struct DeferredList {
-        const void* group = nullptr;
-        const ImDrawList* list = nullptr;
-    };
-    std::vector<DeferredList> deferredLists;
-    const void* deferringGroup = nullptr;
-    int deferredFrom = 0;
     std::vector<graphics2d::MeshVertex> meshVertices;
     std::vector<std::uint32_t> meshIndices;
     graphics2d::Renderer2D* rendering = nullptr;
@@ -443,12 +450,14 @@ class Backend final {
     std::vector<math::Rect> touchControls;
     [[nodiscard]] const ImGuiWindow* findWindowAt(math::Vec2 point) const;
 
-    // Whether a window is one of Dear ImGui alone, such as one of `haylen.imgui` or the debug tools, which no GUI drew in.
+    // Whether a window is one of Dear ImGui alone, such as one of `haylen.imgui`, which is not the window that holds the ids of the GUIs.
     [[nodiscard]] bool isImGuiWindow(const ImGuiWindow* candidate) const;
 
-    // The root windows that GUIs and areas of the UI drew into in the last frame, and in the frame being built.
-    std::vector<ImGuiID> guiWindows;
-    std::vector<ImGuiID> guiWindowsDrawing;
+    // Whether an open popup of ImGui keeps the pointer from a window that it is not.
+    [[nodiscard]] bool isHeldByPopup(const ImGuiWindow& hovered) const;
+
+    // The window of ImGui that holds the ids of every GUI, while the panes draw its paint.
+    ImGuiID guiWindow = 0;
 
     // Whether the inputs that the queue takes next reach ImGui, which a pointer that a GUI took never does.
     bool queueingForImGui = true;

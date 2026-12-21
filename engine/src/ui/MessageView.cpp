@@ -1,20 +1,16 @@
 #include "ui/MessageView.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstdio>
 #include <numbers>
 #include <optional>
 
 #include <imgui.h>
-#include <imgui_internal.h>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -24,6 +20,7 @@
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/paint/Panes.hpp"
 #include "ui/MessageContent.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -33,37 +30,11 @@ namespace haylen::ui {
 MessageView::MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders) : context(drawingContext), layer(pointerLayer), accessibility(screenReaders) {}
 
 void MessageView::draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect& area) {
-    releaseWindowSlots(messages);
     for (const std::shared_ptr<Message>& message : messages) {
         if (message->phase != Message::Phase::Gone) {
             drawMessage(*message, area);
         }
     }
-}
-
-void MessageView::releaseWindowSlots(const std::vector<std::shared_ptr<Message>>& messages) {
-    for (std::uint64_t& slot : windowSlots) {
-        const bool living = std::ranges::any_of(messages, [slot](const std::shared_ptr<Message>& message) { return message->key == slot && message->phase != Message::Phase::Gone; });
-        if (!living) {
-            slot = 0;
-        }
-    }
-}
-
-std::size_t MessageView::takeWindowSlot(std::uint64_t key) {
-    const auto owned = std::ranges::find(windowSlots, key);
-    if (owned != windowSlots.end()) {
-        return static_cast<std::size_t>(owned - windowSlots.begin());
-    }
-
-    const auto free = std::ranges::find(windowSlots, std::uint64_t{0});
-    if (free != windowSlots.end()) {
-        *free = key;
-        return static_cast<std::size_t>(free - windowSlots.begin());
-    }
-
-    windowSlots.push_back(key);
-    return windowSlots.size() - 1;
 }
 
 // A message waits while the list of its stack is full, and its time runs from the frame it comes on screen, while nothing holds its stack. A message behind the front of a closed deck shrinks toward the edge and fades once more messages than the limit of the theme lie in front of it.
@@ -178,59 +149,37 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
     const float fade = limit > 0.0F ? std::clamp(limit - message.depth, 0.0F, 1.0F) : 1.0F;
     const float alpha = message.appear * fade * (1.0F - std::min(1.0F, std::fabs(message.swipe) / std::max(1.0F, layout.size.x)));
 
-    std::array<char, 40> name{};
-    std::snprintf(name.data(), name.size(), "##haylen-message%zu", takeWindowSlot(message.key));
-    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(frame.getMin()));
-    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(frame.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-
-    // The message draws its own border, so its window keeps none, and the clip of the window, which screen readers read the message within, spans the whole frame.
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings;
-    // The messages behind the front of a deck that never opens leave every press to the front one.
-    if (fade < 1.0F || going || (deck && !content.expandable && place->depth > 0)) {
-        flags |= ImGuiWindowFlags_NoInputs;
+    // Each message draws in a pane of its own, above every GUI and every presentation, with the messages behind the front of a deck under it. The messages behind the front of a deck that never opens leave every press to the front one. The edges of the message fade over a pixel that reaches past its frame, so its paint may cross the frame by a little.
+    const Panes::Id pane = Panes::makeId("message", static_cast<std::uintptr_t>(message.key));
+    const bool input = fade >= 1.0F && !going && !(deck && !content.expandable && place->depth > 0);
+    const math::Rect reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
+    context.beginPane({.id = pane, .area = frame, .clip = reach, .input = input, .stack = Panes::Stack::Front, .rank = kMessageRank - place->depth});
+    ImGui::PushID(static_cast<int>(pane));
+    AccessibilityTree& tree = context.getAccessibility();
+    if (tree.isEnabled()) {
+        describe(message);
+        tree.addElement(context, pane, frame, platform::AccessibilityElement::Role::Alert, spoken);
     }
 
-    if (ImGui::Begin(name.data(), nullptr, flags)) {
-        ImGuiWindow& window = *ImGui::GetCurrentWindow();
-        stack.attach(message.key, window.ID);
-        AccessibilityTree& tree = context.getAccessibility();
-        if (tree.isEnabled()) {
-            describe(message);
-            tree.addElement(context, window.ID, frame, platform::AccessibilityElement::Role::Alert, spoken);
-        }
+    // A message behind the front of a deck draws at its full size and shrinks toward the edge of the stack, which the reshape that its parts play in does. The message moves, fades and follows its presses every frame, so its parts record into a list of the frame that plays in its reshape.
+    const Transform look{.scale = {scale, scale}};
+    const math::Vec2 anchor{frame.getCenter().x, bottom ? frame.getBottom() : frame.y};
+    context.pushReshape(look, anchor);
+    DrawList& parts = context.getFrameDrawList();
+    Painter painter(parts);
+    painter.pushOpacity(alpha);
+    drawParts(painter, message, layout, frame.getMin());
+    painter.popOpacity();
+    context.play(parts);
+    context.popReshape();
+    ImGui::PopID();
+    context.endPane();
 
-        context.pushPlainReshape();
-
-        // The edges of the message fade over a pixel that reaches past its window, so the drawing may cross the window by a little. A message behind the front of a deck draws at its full size and shrinks toward the edge of the stack, which the reshape that its parts play in does.
-        const math::Rect reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
-        window.DrawList->PushClipRect(ImGuiConverter::toImVec2(reach.getMin()), ImGuiConverter::toImVec2(reach.getMax()), false);
-        const Transform look{.scale = {scale, scale}};
-        const math::Vec2 anchor{frame.getCenter().x, bottom ? frame.getBottom() : frame.y};
-
-        // The message moves, fades and follows its presses every frame, so its parts record into a list of the frame that plays in its reshape.
-        context.pushReshape(look, anchor);
-        DrawList& parts = context.getFrameDrawList();
-        Painter painter(parts);
-        painter.pushOpacity(alpha);
-        drawParts(painter, message, layout, frame.getMin());
-        painter.popOpacity();
-        context.play(parts);
-        context.popReshape();
-
-        context.popReshape();
-        window.DrawList->PopClipRect();
-
-        const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
-        const bool inside = stack.isHeld(stacked) && pointer && stack.getArea(stacked).expanded(spacing).contains(*pointer);
-        if (inside || isPointerOver(message) || isPressed(message)) {
-            stack.hold(stacked);
-        }
+    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+    const bool inside = stack.isHeld(stacked) && pointer && stack.getArea(stacked).expanded(spacing).contains(*pointer);
+    if (inside || isPointerOver(message) || isPressed(message)) {
+        stack.hold(stacked);
     }
-
-    ImGui::End();
-    ImGui::PopStyleVar(2);
 }
 
 // The parts of a message line up along its middle, inside the padding of the image of a theme that paints messages with one: the picture or the indicator at the start, the title over the text, then the action and the close button at the end. A message that does not fill the width is as wide as its parts within it.
@@ -352,7 +301,7 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     Surfaces::draw(painter, context, Theme::Surface::Toast, frame, colors.fill, colors.border, layout.radius);
 
     message.bodyRegion->setInterest({.tap = true, .pansHorizontally = true});
-    layer.showRegion(message.bodyRegion, frame, context.getPointerWindow());
+    layer.showRegion(message.bodyRegion, frame, context.getPointerPane());
     const std::optional<PointerState::Press>& body = message.bodyRegion->getState().getPress();
     if (body && body->tapped && body->over == PointerRegion::kWhole && pressable) {
         context.playSound(Theme::Sound::Press);
