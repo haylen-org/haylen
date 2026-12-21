@@ -604,6 +604,40 @@ for distance = 0, 50, 10 do
 end
 ```
 
+#### The sound3d component
+
+The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a sound from the world position of its node, facing the `-z` of the node with its [cone](#cones), after the scenes update. It plays while its node is on and `playing` is `true`, from the start each time it begins, and a sound that does not loop plays once until it begins again. A change of `sound`, `bus` or `loop` begins it again, and a change of `volume` or `pitch` reaches the voice that plays. The voice plays in the world with its settings, so it fades, pans, muffles and shifts in pitch as every positional voice does. The engine registers it when the app has audio.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sound` | string | `''` | The package path of the sound, empty for silence. |
+| `bus` | string | `'sfx'` | The name of the bus that the sound plays on. |
+| `volume` | number | `1` | The volume of the voice. |
+| `pitch` | number | `1` | The pitch of the voice. |
+| `loop` | boolean | `true` | Whether the sound starts over at its end. |
+| `playing` | boolean | `true` | Whether the sound plays while its node is on. |
+| `innerAngle`, `outerAngle`, `outerGain`, `outerHighGain` | number | every direction | The cone of the voice, as [cones](#cones) describes. |
+| `doppler` | boolean | `true` | Whether the mixer measures the speed of the node for the Doppler effect. |
+
+A bus that does not exist raises `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.`, and values that a play or a cone refuses raise the errors of [`audio.play`](#audioplaysound-options) and of the [emitter](#voiceemitter).
+
+#### The listener3d component
+
+The `listener3d` component of a 3D node places the listener of the audio at the world position of its node after the scenes update, facing the `-z` of the node with its `+y` up, as a camera faces. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `doppler` | boolean | `true` | Whether the listener measures the speed of its node for the Doppler effect. |
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+tree:add({name = 'player', position = {0, 1.7, 0}, components = {listener3d = {}}})
+local radio = tree:add({name = 'radio', position = {3, 1, -4}, components = {sound3d = {sound = 'audio/radio.ogg', outerAngle = math.pi, outerHighGain = 0.3}}})
+radio:component('sound3d'):set('volume', 0.5)
+```
+
 ### Audio output
 
 The output is the audio device that plays the mix. These functions tell its format and its state. The [audio guide](../audio/audio.md#without-an-audio-output) explains what happens when there is no output.
@@ -1254,6 +1288,7 @@ end)
 | `Audio needs a finite spatialization setting.` | The function `audio.setSpatialization` got a value that is not finite. |
 | `Audio attenuation needs 0 <= minimum distance < maximum distance.` | The function `audio.setSpatialization` got bad distances. |
 | `The inverse and exponential audio models need a minimum distance above 0.` | The function `audio.setSpatialization` picked one of these models with a `minDistance` of `0`. |
+| `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.` | A [`sound3d`](#the-sound3d-component) component named a bus that the mixer does not have. |
 | `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
 | `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb" or "limiter", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |

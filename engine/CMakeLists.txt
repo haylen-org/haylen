@@ -368,8 +368,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/navigation/TileIndex.cpp
   src/3d/navigation/VolumeBaker3D.cpp
   src/3d/navigation/VolumeSearch3D.cpp
+  src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeTree3D.cpp
+  src/3d/nodes/SoundComponent3D.cpp
   src/3d/particles/Emitter3D.cpp
   src/3d/particles/Trail3D.cpp
   src/3d/physics/Articulation3D.cpp

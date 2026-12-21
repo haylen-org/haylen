@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "2d/nodes/ListenerComponent2D.hpp"
+#include "3d/nodes/ListenerComponent3D.hpp"
+#include "3d/nodes/SoundComponent3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
 #include "haylen/core/Engine.hpp"
@@ -42,9 +44,11 @@ void NodesPlugin::start(core::Engine& engine) {
     }, getLifetime());
     // clang-format on
 
-    // The listener of 2D nodes places the listener of whichever audio the app runs, and an app without audio has none.
+    // The listeners of 2D and 3D nodes place the listener of whichever audio the app runs and the sounds of 3D nodes play through it, and an app without audio has none.
     if (audio::Audio* sound = engine.findService<audio::Audio>()) {
         types.add(std::make_shared<nodes2d::ListenerComponent2D>(engine.getTypes(), *sound));
+        types.add(std::make_shared<nodes3d::ListenerComponent3D>(engine.getTypes(), *sound));
+        types.add(std::make_shared<nodes3d::SoundComponent3D>(engine.getTypes(), *sound, engine.getAssets()));
     }
 }
 

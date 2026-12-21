@@ -339,6 +339,10 @@ class Mixer final {
 
     core::Signal<DeviceEvent> deviceEventReceived;
 
+    // Throw `std::invalid_argument` for the options of a play and the emitter that `play` and `setEmitter` refuse, so a caller that keeps them for later, such as a component, checks them when it takes them.
+    static void requirePlayOptions(const PlayOptions& options);
+    static void requireEmitter(const Emitter& emitter);
+
   private:
     static const PlayOptions kDefaultPlayOptions;
     static const MusicOptions kDefaultMusicOptions;
@@ -347,8 +351,6 @@ class Mixer final {
     static void requireFade(float seconds);
     static void requirePitch(float value);
     static void requirePosition(math::Vec3 position);
-    static void requireEmitter(const Emitter& emitter);
-    static void requirePlayOptions(const PlayOptions& options);
     static void requireLoop(const PlayOptions& options, float duration, std::uint32_t sampleRate);
     [[nodiscard]] static std::uint64_t toFrame(float seconds, std::uint32_t sampleRate) noexcept;
 

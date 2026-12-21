@@ -1,0 +1,125 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/audio/Emitter.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Sound.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::assets {
+class Manager;
+}
+
+namespace haylen::audio {
+class Audio;
+}
+
+namespace haylen::nodes3d {
+
+// The `sound3d` component type of 3D nodes: a voice of the audio of the app that sounds from the world position of its node after the scenes update and faces the `-z` of the node with its cone. It plays while its node is active and `playing` is on, from the start each time it begins, and a sound that does not loop plays once until it begins again.
+class SoundComponent3D final : public nodes::ComponentType {
+  public:
+    // The values of a sound. The sound loads by its package path, the bus is the name of a bus of the mixer, the volume, pitch and loop are those of a play, the angles and gains are those of the cone of the emitter, and `doppler` gives the mixer the velocity that it measures from the motion of the node.
+    struct Settings {
+        std::string sound{};
+        std::string bus{"sfx"};
+        float volume = 1.0F;
+        float pitch = 1.0F;
+        bool loop = true;
+        bool playing = true;
+        float innerAngle = math::Math::kTau;
+        float outerAngle = math::Math::kTau;
+        float outerGain = 0.0F;
+        float outerHighGain = 1.0F;
+        bool doppler = true;
+
+        static void describe(core::TypeBuilder<Settings>& type);
+    };
+
+    // One sound: its settings, its node, the sound, bus and loop that the settings gave it when they last applied, the voice that plays it and whether it began, so a sound that does not loop stays finished until it begins again.
+    struct Entry {
+        Settings settings{};
+        Node3D node{};
+        audio::Sound sound{};
+        std::string soundPath{};
+        audio::Mixer::BusId bus = audio::Mixer::kSfx;
+        bool loop = true;
+        std::optional<audio::Mixer::VoiceId> voice{};
+        bool begun = false;
+    };
+
+    class Pool final : public nodes::ComponentPool {
+      public:
+        Pool(const SoundComponent3D& soundType, NodeTree3D& owner, audio::Audio& sound, assets::Manager& manager);
+        ~Pool() override;
+
+        Pool(const Pool&) = delete;
+        Pool& operator=(const Pool&) = delete;
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return entries.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &entries[index].settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &entries[index].settings;
+        }
+
+        // Loads the sound that the settings name and checks the rest, which throws as the assets of the engine and the mixer do for a sound that does not load or values that cannot play. A voice whose sound, bus or loop changes begins again, and one whose volume or pitch changes keeps playing with them.
+        void apply(std::size_t index) override;
+        void copy(std::size_t index, const nodes::Node& node) override;
+
+        // Brings the world state of the tree up to date, starts and stops the voices as their nodes and settings ask, and moves each voice to its node.
+        void run(Phase phase, const Batch& batch) override;
+
+      private:
+        [[nodiscard]] static audio::Emitter makeEmitter(const Entry& entry);
+        [[nodiscard]] static audio::Mixer::PlayOptions makeOptions(const Entry& entry);
+        void stopVoice(Entry& entry);
+
+        NodeTree3D& tree;
+        audio::Audio& audio;
+        assets::Manager& assets;
+        std::vector<Entry> entries;
+    };
+
+    // Registers the values of a sound in the types of the engine, plays through the audio service and loads sounds through the assets of the engine.
+    SoundComponent3D(core::TypeRegistry& types, audio::Audio& sound, assets::Manager& manager);
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "sound3d";
+    }
+    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+  private:
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
+    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+
+    audio::Audio& audio;
+    assets::Manager& assets;
+};
+
+} // namespace haylen::nodes3d

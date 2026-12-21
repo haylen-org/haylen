@@ -1,0 +1,102 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/audio/Listener.hpp"
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/NodesPlugin.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/TestFiles.hpp"
+#include "support/VectorExpectations.hpp"
+
+namespace haylen::nodes3d {
+
+// Plays an app with a tone in its package, whose 3D nodes hold the listener and the sounds of its audio.
+class AudioComponents3DTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
+        const std::vector<std::uint8_t> tone = test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.5F));
+        return {{"content/audio/tone.wav", std::string(tone.begin(), tone.end())}};
+    }
+
+    [[nodiscard]] audio::Mixer& mixer() {
+        return fixture.engine().getService<audio::Audio>().getMixer();
+    }
+
+    [[nodiscard]] std::shared_ptr<const nodes::ComponentType> findType(std::string_view name) {
+        return fixture.engine().getService<nodes::NodesPlugin>().getComponentTypes().find(name);
+    }
+
+    test::EngineFixture fixture{makeFiles()};
+    std::shared_ptr<NodeTree3D> tree = fixture.engine().getService<nodes::NodesPlugin>().createTree<NodeTree3D>();
+};
+
+// The listener stands at the first node that holds one and faces the `-z` of the node, and it measures its velocity from the motion of the node over the frame.
+TEST_F(AudioComponents3DTest, PlacesTheListenerAtItsNode) {
+    Node3D head = tree->add({.position = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kHalfPi)});
+    (void)head.addComponent(findType("listener3d"));
+    fixture.frames(1);
+
+    const audio::Listener& placed = mixer().getListener();
+    test::VectorExpectations::expectNear(placed.position, {1.0F, 2.0F, 3.0F});
+    test::VectorExpectations::expectNear(placed.forward, {-1.0F, 0.0F, 0.0F});
+    test::VectorExpectations::expectNear(placed.up, {0.0F, 1.0F, 0.0F});
+
+    head.setPosition({1.0F, 2.0F, 5.0F});
+    fixture.frames(1);
+    const auto seconds = static_cast<float>(fixture.engine().getClock().getDelta());
+    test::VectorExpectations::expectNear(mixer().getListener().velocity, {0.0F, 0.0F, 2.0F / seconds});
+}
+
+// A sound plays while its node is active and it is on, from the start each time it begins, and stops with its component.
+TEST_F(AudioComponents3DTest, PlaysASoundWhileItsNodeRuns) {
+    Node3D radio = tree->add({.position = {2.0F, 0.0F, -1.0F}});
+    nodes::Component speaker = radio.addComponent(findType("sound3d"), core::Json{{"sound", "audio/tone.wav"}, {"outerGain", 0.5}, {"outerHighGain", 0.25}});
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+    EXPECT_DOUBLE_EQ(speaker.get("outerHighGain").getNumber(), 0.25);
+
+    radio.setEnabled(false);
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 0U);
+
+    radio.setEnabled(true);
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+
+    speaker.set("playing", core::Variant::fromBool(false));
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 0U);
+
+    speaker.set("playing", core::Variant::fromBool(true));
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 1U);
+
+    speaker.remove();
+    fixture.frames(1);
+    EXPECT_EQ(mixer().getVoiceCount(), 0U);
+}
+
+TEST_F(AudioComponents3DTest, RefusesSoundsThatCannotPlay) {
+    Node3D radio = tree->add({});
+    EXPECT_THROW((void)radio.addComponent(findType("sound3d"), core::Json{{"bus", "radio"}}), std::invalid_argument);
+    EXPECT_THROW((void)radio.addComponent(findType("sound3d"), core::Json{{"outerGain", 2.0}}), std::invalid_argument);
+}
+
+} // namespace haylen::nodes3d

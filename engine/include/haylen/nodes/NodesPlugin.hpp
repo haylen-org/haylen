@@ -15,7 +15,7 @@
 
 namespace haylen::nodes {
 
-// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, and the `listener2d` component type of 2D nodes, which places the listener of the audio service while one runs, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
+// Holds the registry of the component types of the nodes of both dimensions, where built-in types and the types of plugins register, registers the `prefab` asset type for `.prefab` files, which are checked on a worker thread, the `listener2d` and `listener3d` component types, which place the listener of the audio service while one runs, and the `sound3d` component type, which plays a sound at a 3D node, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
 class NodesPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.nodes.Nodes";

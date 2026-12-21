@@ -470,6 +470,16 @@ scene.push({
 })
 ```
 
+A node of a [3D node tree](../3d/nodes.md#components) plays its sounds with a `sound3d` component, which follows the node with its turn, and hears with a `listener3d` component, so a radio on a moving car sounds from the car without code that moves its voice.
+
+```lua
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+tree:add({position = {0, 0, -20}, components = {sound3d = {sound = 'audio/engine.ogg'}}})
+tree:add({position = {0, 1.7, 0}, components = {listener3d = {}}})
+```
+
 A voice can face a direction and sound louder in front of it, like a speaker or a horn, through a cone. The `innerAngle` and `outerAngle` span the whole cone in radians around the `direction` of the voice. A listener inside the inner angle hears the full volume, a listener outside the outer angle hears `outerGain` with its highs at `outerHighGain`, and between them both blend, so a speaker sounds quieter and muffled from behind. A voice without a cone sounds the same in every direction.
 
 ```lua
