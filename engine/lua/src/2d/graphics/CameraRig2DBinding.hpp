@@ -33,7 +33,7 @@ class CameraRig2DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 11> kFollowFields{"positionSmoothing", "positionSmoothingSpeed", "limitSmoothing", "deadZone", "dragHorizontal", "dragVertical", "dragMargins", "dragOffset", "lookAheadTime", "maxLookAhead", "lookAheadSmoothingSpeed"};
+    static constexpr std::array<std::string_view, 10> kFollowFields{"smoothing", "smoothingSpeed", "deadZone", "dragHorizontal", "dragVertical", "dragMargins", "dragOffset", "lookAheadTime", "maxLookAhead", "lookAheadSmoothingSpeed"};
     static constexpr std::array<std::string_view, 4> kZonesFields{"limits", "zoom", "blendTime", "zones"};
     static constexpr std::array<std::string_view, 1> kRailFields{"rail"};
     static constexpr std::array<std::string_view, 6> kZoneFields{"name", "area", "limits", "zoom", "offset", "priority"};

@@ -1,4 +1,4 @@
--- Smoothing and look-ahead: the position smoothing of a follow rig eases the view toward its goal, and the look-ahead moves the goal ahead of the walker by its velocity.
+-- Smoothing and look-ahead: the smoothing of a follow rig eases the view toward its goal, and the look-ahead moves the goal ahead of the walker by its velocity.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -15,8 +15,8 @@ Smoothing.aheadColor = '#FF4AD8FF'
 
 Smoothing.code = [[
 local rig = graphics2d.newCameraRig('follow', camera)
-rig.positionSmoothing = true
-rig.positionSmoothingSpeed = 4
+rig.smoothing = 'position'
+rig.smoothingSpeed = 4
 rig.lookAheadTime = 0.4  -- Leads the walker by 0.4 seconds of its velocity.
 rig.maxLookAhead = 360
 rig:update(walker.x, walker.y, dt)]]
@@ -29,7 +29,7 @@ function Smoothing:init(entry)
     self.world = World()
     self.walker = Walker(-1800, 330, {action = 'move', route = Smoothing.route})
     self.camera = graphics2d.newCamera()
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 4, lookAheadTime = 0.4, maxLookAhead = 360})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 4, lookAheadTime = 0.4, maxLookAhead = 360})
     self.rig:snapTo(self.walker.x, self.walker.y)
 end
 
@@ -41,11 +41,11 @@ function Smoothing:enter()
         code = Smoothing.code,
         play = true,
         controls = {
-            ui.toggle{id = 'smoothing', text = 'Position smoothing', checked = true, onChange = function(event)
-                rig.positionSmoothing = event.checked
+            ui.toggle{id = 'smoothing', text = 'Ease the position', checked = true, onChange = function(event)
+                rig.smoothing = event.checked and 'position' or 'off'
             end},
-            ui.formField{label = 'Smoothing speed', ui.slider{id = 'speed', min = 0.5, max = 15, value = rig.positionSmoothingSpeed, showValue = true, decimals = 1, onChange = function(event)
-                rig.positionSmoothingSpeed = event.value
+            ui.formField{label = 'Smoothing speed', ui.slider{id = 'speed', min = 0.5, max = 15, value = rig.smoothingSpeed, showValue = true, decimals = 1, onChange = function(event)
+                rig.smoothingSpeed = event.value
             end}},
             ui.formField{label = 'Look-ahead in seconds', ui.slider{id = 'lookAhead', min = 0, max = 1, value = rig.lookAheadTime, showValue = true, decimals = 2, onChange = function(event)
                 rig.lookAheadTime = event.value

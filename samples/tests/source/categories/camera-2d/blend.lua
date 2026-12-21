@@ -29,7 +29,7 @@ function Blend:init(entry)
     self.world = World()
     self.walker = Walker(-1300, 200, {action = 'move', route = Blend.route})
     self.camera = graphics2d.newCamera()
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position'})
     self.rig:snapTo(self.walker.x, self.walker.y)
     self.landmark = graphics2d.newCamera()
     self.landmark.position = {World.shrine.x, World.shrine.y - 90}

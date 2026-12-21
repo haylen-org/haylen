@@ -37,7 +37,7 @@ function Debug:init(entry)
     self.walker = Walker(-1000, 60, {action = 'move', route = Debug.route})
     self.camera = graphics2d.newCamera()
     self.camera.limits = Debug.limits
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, dragHorizontal = true, dragVertical = true, dragMargins = {0.4, 0.3, 0.4, 0.3}, lookAheadTime = 0.2})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', dragHorizontal = true, dragVertical = true, dragMargins = {0.4, 0.3, 0.4, 0.3}, lookAheadTime = 0.2})
     self.rig:snapTo(self.walker.x, self.walker.y)
     local bounds = World.bounds
     self.target = graphics.newRenderTarget(bounds.width * Debug.zoom, bounds.height * Debug.zoom, {filter = 'linear'})

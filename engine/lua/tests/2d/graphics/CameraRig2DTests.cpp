@@ -28,9 +28,9 @@ TEST_F(CameraRig2DLuaTest, FollowsThroughItsDeadZoneAndProperties) {
     EXPECT_EQ(lua("rig:update(70, 25, 1) return camera.x .. ',' .. camera.y"), "20.0,0.0");
 
     // Smoothing, drag margins and look-ahead are properties.
-    lua("rig.positionSmoothing = true rig.positionSmoothingSpeed = 2 rig.limitSmoothing = true");
+    lua("rig.smoothing = 'positionAndLimits' rig.smoothingSpeed = 2");
     lua("rig.dragHorizontal = true rig.dragVertical = true rig.dragMargins = {0.125, 0.25, 0.5, 0.75} rig.dragOffset = {0.5, 0} rig.lookAheadTime = 0.2 rig.maxLookAhead = 50 rig.lookAheadSmoothingSpeed = 6");
-    EXPECT_EQ(lua("local d = rig.dragMargins return d.left .. d.top .. d.right .. d.bottom .. ' ' .. rig.dragOffset.x .. ' ' .. rig.maxLookAhead .. ' ' .. rig.positionSmoothingSpeed .. tostring(rig.limitSmoothing)"), "0.1250.250.50.75 0.5 50.0 2.0true");
+    EXPECT_EQ(lua("local d = rig.dragMargins return d.left .. d.top .. d.right .. d.bottom .. ' ' .. rig.dragOffset.x .. ' ' .. rig.maxLookAhead .. ' ' .. rig.smoothingSpeed .. rig.smoothing"), "0.1250.250.50.75 0.5 50.0 2.0positionAndLimits");
     lua("rig:align() rig:resetSmoothing() rig:frame({{0, 0}, {100, 100}}, 10, 0.1)");
     EXPECT_NE(lua("return camera.zoom.x"), "1.0");
 

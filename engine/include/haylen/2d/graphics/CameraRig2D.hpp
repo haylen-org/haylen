@@ -52,10 +52,18 @@ class CameraRig2D final {
         float blendTime = 0.5F;
     };
 
-    // Eases the view into the limits of the camera instead of stopping it at once, when position smoothing is on.
-    bool limitSmoothing = false;
-    bool positionSmoothing = false;
-    float positionSmoothingSpeed = 5.0F;
+    // How the view moves toward its goal, and the zoom of a framing with it.
+    enum class Smoothing : std::uint8_t {
+        // The view jumps to the goal.
+        Off,
+        // The view eases toward the goal at the smoothing speed and stops at the limits of the camera.
+        Position,
+        // The view eases toward the goal at the smoothing speed and eases into the limits of the camera too.
+        PositionAndLimits,
+    };
+
+    Smoothing smoothing = Smoothing::Off;
+    float smoothingSpeed = 5.0F;
 
     // Size in world units of the box around the view center where the target moves without moving the view.
     math::Vec2 deadZone{};
@@ -82,10 +90,10 @@ class CameraRig2D final {
         return camera;
     }
 
-    // Moves the camera after the target. A zones rig first picks the zone of the target and eases the limits, zoom and offset of the camera toward it, where limits ease between two zones that have them and arrive at once from outside every zone, where the limit smoothing eases the view. A rail rig follows the point of its rail nearest the target.
+    // Moves the camera after the target. A zones rig first picks the zone of the target and eases the limits, zoom and offset of the camera toward it, where limits ease between two zones that have them and arrive at once from outside every zone, where the smoothing `PositionAndLimits` eases the view. A rail rig follows the point of its rail nearest the target.
     void update(math::Vec2 target, float deltaSeconds, const math::Rect2D& screen);
 
-    // Follows the middle of the points and zooms the camera until they fit inside the view with the padding in world units, within its zoom limits. The zoom eases like the position when position smoothing is on. Throws `std::invalid_argument` without points and `std::logic_error` on a rig that is not a follow rig.
+    // Follows the middle of the points and zooms the camera until they fit inside the view with the padding in world units, within its zoom limits. The zoom eases like the position unless the smoothing is off. Throws `std::invalid_argument` without points and `std::logic_error` on a rig that is not a follow rig.
     void frame(std::span<const math::Vec2> points, float padding, float deltaSeconds, const math::Rect2D& screen);
 
     // Moves the view to the point at once and follows on from there.
@@ -180,6 +188,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::graphics2d::CameraRig2D::Kind> : EnumTable<haylen::graphics2d::CameraRig2D::Kind> {
     static constexpr std::array<Entry, 3> kNames{{{"follow", Value::Follow}, {"zones", Value::Zones}, {"rail", Value::Rail}}};
+};
+
+template <> struct EnumNames<haylen::graphics2d::CameraRig2D::Smoothing> : EnumTable<haylen::graphics2d::CameraRig2D::Smoothing> {
+    static constexpr std::array<Entry, 3> kNames{{{"off", Value::Off}, {"position", Value::Position}, {"positionAndLimits", Value::PositionAndLimits}}};
 };
 
 } // namespace haylen::core

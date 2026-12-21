@@ -44,7 +44,7 @@ function backdrop.new()
 
     self.camera = graphics2d.newCamera()
     self.camera.limits = self.island.bounds
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 3})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 3})
     local start = self:drift()
     self.rig:snapTo(start[1], start[2])
     return self

@@ -60,7 +60,7 @@ function Vehicle:enter()
     self.antiRoll = 0.5
     self.carTexture = assets.texture('physics-2d/car.png', {filter = 'linear'})
     self.camera.limits = {Vehicle.start, -1600, Vehicle.roadLength - Vehicle.start, 2500}
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 4})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 4})
     self:build()
 end
 

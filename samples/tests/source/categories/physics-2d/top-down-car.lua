@@ -76,7 +76,7 @@ function TopDownCar:enter()
     self.lawnSource = {0, 0, 0, 0}
     self.lawnOptions = {width = 0, height = 0, pivotX = 0, pivotY = 0, source = self.lawnSource, layer = -20}
     self:buildGround()
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 5})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 5})
     self:build()
 end
 

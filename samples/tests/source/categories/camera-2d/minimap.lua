@@ -30,7 +30,7 @@ function Minimap:init(entry)
     self.world:chart()
     self.walker = Walker(-1000, 60, {action = 'move', route = Minimap.route})
     self.camera = graphics2d.newCamera()
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position'})
     self.rig:snapTo(self.walker.x, self.walker.y)
     self.minimap = graphics2d.newCamera()
     self.minimap.zoom = {Minimap.zoom, Minimap.zoom}

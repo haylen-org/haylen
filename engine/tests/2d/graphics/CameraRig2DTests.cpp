@@ -36,18 +36,17 @@ TEST_F(CameraRig2DTest, FollowsThroughTheDeadZoneSmoothingAndLimits) {
     rig.update({600.0F, 500.0F}, 1.0F, kScreen);
     EXPECT_FLOAT_EQ(camera.position.x, 590.0F);
 
-    rig.positionSmoothing = true;
+    rig.smoothing = CameraRig2D::Smoothing::Position;
     rig.update({700.0F, 500.0F}, 0.1F, kScreen);
     EXPECT_NEAR(camera.position.x, 590.0F + 100.0F * (1.0F - std::exp(-0.5F)), 1e-3F);
     rig.resetSmoothing(kScreen);
     EXPECT_FLOAT_EQ(camera.position.x, 690.0F);
 
-    // With limit smoothing the view eases toward the limit instead of stopping at it.
+    // With the limits in its smoothing the view eases toward the limit instead of stopping at it.
     Camera eased;
     eased.limits = math::Rect2D{0.0F, 0.0F, 1000.0F, 1000.0F};
     CameraRig2D easing(CameraRig2D::Kind::Follow, eased);
-    easing.positionSmoothing = true;
-    easing.limitSmoothing = true;
+    easing.smoothing = CameraRig2D::Smoothing::PositionAndLimits;
     easing.snapTo({500.0F, 500.0F}, kScreen);
     easing.update({-400.0F, 500.0F}, 0.1F, kScreen);
     EXPECT_NEAR(eased.position.x, 500.0F - 400.0F * (1.0F - std::exp(-0.5F)), 1e-3F);
@@ -121,7 +120,7 @@ TEST_F(CameraRig2DTest, FramesSeveralTargets) {
     camera.setMaxZoom(1.0F);
     rig.frame(std::array<math::Vec2, 1>{math::Vec2{5.0F, 5.0F}}, 0.0F, 1.0F, kScreen);
     EXPECT_EQ(camera.getZoom(), math::Vec2(1.0F, 1.0F));
-    rig.positionSmoothing = true;
+    rig.smoothing = CameraRig2D::Smoothing::Position;
     camera.setZoom({0.5F, 0.5F});
     rig.frame(points, 10.0F, 0.1F, kScreen);
     EXPECT_GT(camera.getZoom().x, 0.5F);

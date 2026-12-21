@@ -39,8 +39,8 @@ function Zones:init(entry)
     for index, zone in ipairs(Zones.zones) do
         zones[index] = {name = zone.name, area = zone.area, limits = zone.limits, zoom = zone.zoom, offset = zone.offset, priority = zone.priority}
     end
-    self.zonesRig = graphics2d.newCameraRig('zones', self.camera, {positionSmoothing = true, limitSmoothing = true, limits = Zones.limits, blendTime = 0.6, zones = zones})
-    self.railRig = graphics2d.newCameraRig('rail', self.camera, {positionSmoothing = true, limitSmoothing = true, rail = Zones.rail})
+    self.zonesRig = graphics2d.newCameraRig('zones', self.camera, {smoothing = 'positionAndLimits', limits = Zones.limits, blendTime = 0.6, zones = zones})
+    self.railRig = graphics2d.newCameraRig('rail', self.camera, {smoothing = 'positionAndLimits', rail = Zones.rail})
     self.rig = self.zonesRig
     self.rig:snapTo(self.walker.x, self.walker.y)
     self.railPoints = Zones.dots(Zones.rail, 44)

@@ -32,7 +32,7 @@ function SplitScreen:init(entry)
         self.walkers[index] = Walker(player.x, player.y, {action = player.action, route = player.route, color = player.color})
         local camera = graphics2d.newCamera()
         camera.limits = World.bounds
-        self.rigs[index] = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+        self.rigs[index] = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
         self.rigs[index]:snapTo(player.x, player.y)
         self.cameras[index] = camera
     end

@@ -40,7 +40,7 @@ function game.new(class)
 
     self.camera = graphics2d.newCamera()
     self.camera.limits = self.island.bounds
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 6})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 6})
     self.rig:snapTo(self.island.start.x, self.island.start.y)
 
     self.cycle = dayNight.new(config.cycle, {day = '#FFFFFFFF', dawn = '#FFFFD9BF', dusk = '#FFF2A57E', night = '#FF26306E'}, config.cycle.dawn)

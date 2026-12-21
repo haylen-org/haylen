@@ -239,10 +239,10 @@ A camera, `graphics2d::Camera`, decides which part of the world a world or rende
 - The dead zone, an area where the target moves without moving the view.
 - The drag margins on each side, with their drag offset.
 - The look-ahead, which leads the target by its velocity.
-- The position smoothing.
-- The limits of the camera, with optional limit smoothing.
+- The smoothing, `off`, `position` or `positionAndLimits`, which eases the view toward its goal.
+- The limits of the camera, which the smoothing `positionAndLimits` eases into.
 
-The kind of a rig says what it follows. A rig of the kind `follow` follows one target, or the middle of several targets with a zoom that fits them all. A rig of the kind `zones` follows a target through the zones of a level. A zone is an area that gives the camera its own limits, which default to the area, its own zoom and its own offset while the target is inside it. Where zones overlap, the zone of highest priority wins, and between equal zones the camera stays in the zone the target is already in. The rig eases the limits, zoom and offset into a zone it enters over its blend time, along a smoothstep curve. Limits that arrive from outside every zone ease through the limit smoothing of the rig instead. A rig of the kind `rail` follows the point of its rail nearest the target, where a rail is a line such as the track of a side-scrolling level. One camera takes one rig at a time, and a game hands the camera to another rig to change how it follows, such as from the zones of a level to the rail of a chase.
+The kind of a rig says what it follows. A rig of the kind `follow` follows one target, or the middle of several targets with a zoom that fits them all. A rig of the kind `zones` follows a target through the zones of a level. A zone is an area that gives the camera its own limits, which default to the area, its own zoom and its own offset while the target is inside it. Where zones overlap, the zone of highest priority wins, and between equal zones the camera stays in the zone the target is already in. The rig eases the limits, zoom and offset into a zone it enters over its blend time, along a smoothstep curve. Limits that arrive from outside every zone ease through the smoothing `positionAndLimits` of the rig instead. A rig of the kind `rail` follows the point of its rail nearest the target, where a rail is a line such as the track of a side-scrolling level. One camera takes one rig at a time, and a game hands the camera to another rig to change how it follows, such as from the zones of a level to the rail of a chase.
 
 The method `update` of the camera advances the shake, the flash and the rotation of the rotation mode `'smooth'`. The frequency, direction and amount of the shake are settings. Every world canvas of the camera draws the flash over what it holds as it closes.
 
@@ -262,7 +262,7 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 camera.limits = {0, 0, 4000, 1200}
-local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
 local player = {x = 100, y = 600}
 
 scene.push({

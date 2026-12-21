@@ -11,7 +11,7 @@ local actions = require('categories.camera-2d.actions')
 local Framing = haylen.class('Framing', CameraTest)
 
 Framing.code = [[
-local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
+local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
 camera.minZoom, camera.maxZoom = 0.4, 1.4
 local points = {{yellow.x, yellow.y}, {blue.x, blue.y}, {red.x, red.y}}
 rig:frame(points, 220, dt)  -- Fits every point with 220 units around.
@@ -36,7 +36,7 @@ function Framing:init(entry)
     self.camera = graphics2d.newCamera()
     self.camera.minZoom = 0.4
     self.camera.maxZoom = 1.4
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, positionSmoothingSpeed = 3})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 3})
     self.rig:snapTo(-350, 230)
 end
 

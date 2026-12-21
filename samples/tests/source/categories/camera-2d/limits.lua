@@ -1,4 +1,4 @@
--- Limits: the view stays inside a world rectangle while a rig follows. With limit smoothing it eases into the edge instead of stopping at it, and limits smaller than the view center it.
+-- Limits: the view stays inside a world rectangle while a rig follows. With the smoothing `positionAndLimits` it eases into the edge instead of stopping at it, and limits smaller than the view center it.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -14,8 +14,8 @@ local Limits = haylen.class('Limits', CameraTest)
 
 Limits.code = [[
 camera.limits = {-1800, -1000, 3600, 2000}
-local rig = graphics2d.newCameraRig('follow', camera, {positionSmoothing = true})
-rig.limitSmoothing = true  -- Eases into the edge instead of stopping at it.
+local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
+rig.smoothing = 'positionAndLimits'  -- Eases into the edge instead of stopping at it.
 rig:update(walker.x, walker.y, dt)]]
 
 Limits.glowColor = '#66FFE08A'
@@ -28,7 +28,7 @@ function Limits:init(entry)
     self.world = World()
     self.walker = Walker(-900, 180, {action = 'move', route = Limits.route})
     self.camera = graphics2d.newCamera()
-    self.rig = graphics2d.newCameraRig('follow', self.camera, {positionSmoothing = true, limitSmoothing = true})
+    self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'positionAndLimits'})
     self.size = 'wide'
     self.camera.limits = Limits.sizes.wide
     self.rig:snapTo(self.walker.x, self.walker.y)
@@ -47,8 +47,8 @@ function Limits:enter()
         code = Limits.code,
         play = true,
         controls = {
-            ui.toggle{id = 'smoothing', text = 'Limit smoothing', checked = true, onChange = function(event)
-                self.rig.limitSmoothing = event.checked
+            ui.toggle{id = 'smoothing', text = 'Ease into the limits', checked = true, onChange = function(event)
+                self.rig.smoothing = event.checked and 'positionAndLimits' or 'position'
             end},
             ui.formField{label = 'Limits', ui.radioGroup{id = 'size', selected = 'wide', items = {{id = 'wide', text = 'Wider than the view'}, {id = 'narrow', text = 'Narrower, so the view centers'}}, onChange = function(event)
                 self.size = event.value

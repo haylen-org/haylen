@@ -74,9 +74,14 @@ void CameraRig2D::follow(math::Vec2 target, float deltaSeconds, const math::Rect
     lastTarget = target;
     moveGoal(target + lead, camera.getWorldViewSize(screen));
 
-    const math::Vec2 wanted = limitSmoothing ? camera.limitPosition(goal, screen) : goal;
-    camera.position = positionSmoothing ? camera.position + (wanted - camera.position) * math::Math::dampFactor(positionSmoothingSpeed, deltaSeconds) : wanted;
-    if (!positionSmoothing || !limitSmoothing) {
+    if (smoothing == Smoothing::Off) {
+        camera.position = camera.limitPosition(goal, screen);
+        return;
+    }
+
+    const math::Vec2 wanted = smoothing == Smoothing::PositionAndLimits ? camera.limitPosition(goal, screen) : goal;
+    camera.position += (wanted - camera.position) * math::Math::dampFactor(smoothingSpeed, deltaSeconds);
+    if (smoothing == Smoothing::Position) {
         camera.position = camera.limitPosition(camera.position, screen);
     }
 }
@@ -100,7 +105,7 @@ void CameraRig2D::frame(std::span<const math::Vec2> points, float padding, float
     const float fit = std::min(viewSize.x / std::max(bounds.width, 1e-3F), viewSize.y / std::max(bounds.height, 1e-3F));
     const math::Vec2 wanted{fit, fit};
     const math::Vec2 zoom = camera.getZoom();
-    camera.setZoom(positionSmoothing ? zoom + (wanted - zoom) * math::Math::dampFactor(positionSmoothingSpeed, deltaSeconds) : wanted);
+    camera.setZoom(smoothing == Smoothing::Off ? wanted : zoom + (wanted - zoom) * math::Math::dampFactor(smoothingSpeed, deltaSeconds));
 
     const math::Vec2 center = bounds.getCenter();
     follow(camera.anchor == Camera::Anchor::TopLeft ? center - camera.getWorldViewSize(screen) * 0.5F : center, deltaSeconds, screen);
