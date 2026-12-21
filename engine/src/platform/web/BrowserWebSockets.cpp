@@ -10,6 +10,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Json.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 
 // clang-format off
 EM_JS(void, haylen_js_socket_open, (int id, const char* url, const char* protocols), {
@@ -43,27 +44,26 @@ platform::WebSocketConnectionClient BrowserWebSockets::open(std::string_view url
     }
 
     const int id = nextId++;
-    auto* connection = new PageConnection(id, events);
-    getConnections().emplace(id, connection);
+    auto* connection = new PageConnection(*this, id, events);
+    connections.emplace(id, connection);
     haylen_js_socket_open(id, std::string(url).c_str(), core::Json(offered).dump().c_str());
     return connection->getClient();
 }
 
-std::map<int, BrowserWebSockets::PageConnection*>& BrowserWebSockets::getConnections() {
-    static std::map<int, PageConnection*>& registered = *new std::map<int, PageConnection*>();
-    return registered;
+void BrowserWebSockets::deliver(int connection, const platform::WebSocketsClient::Event& event) {
+    platform::Process::getCurrent().getCapabilities().get<BrowserWebSockets>().report(connection, event);
 }
 
-void BrowserWebSockets::deliver(int connection, const platform::WebSocketsClient::Event& event) {
-    if (const auto found = getConnections().find(connection); found != getConnections().end()) {
+void BrowserWebSockets::report(int connection, const platform::WebSocketsClient::Event& event) const {
+    if (const auto found = connections.find(connection); found != connections.end()) {
         found->second->report(event);
     }
 }
 
-BrowserWebSockets::PageConnection::PageConnection(int value, HaylenCallback events) : id(value), listener(events) {}
+BrowserWebSockets::PageConnection::PageConnection(BrowserWebSockets& owner, int value, HaylenCallback events) : sockets(owner), id(value), listener(events) {}
 
 BrowserWebSockets::PageConnection::~PageConnection() {
-    getConnections().erase(id);
+    sockets.connections.erase(id);
     haylen_js_socket_release(id);
 }
 

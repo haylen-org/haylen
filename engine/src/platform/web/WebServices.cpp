@@ -186,7 +186,9 @@ void WebServices::provide(RuntimePlugin& runtime, port::Provision window) {
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
     runtime.provide(port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()));
-    runtime.provide(port::Provision::of(std::make_shared<net::BrowserWebSockets>()));
+    const auto webSockets = std::make_shared<net::BrowserWebSockets>();
+    runtime.addCapability(webSockets);
+    runtime.provide(port::Provision::of(webSockets));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.setPhases({.launch = &WebServices::launchPlatform, .end = &WebServices::endProcess});
