@@ -32,13 +32,13 @@ class WaylandDesktop final {
     static void setFrame(SDL_Window* window, const math::Rect& value);
 
     // Lets clicks through the window outside the regions in framebuffer pixels, which the scale turns into the points of its surface.
-    static void setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
+    void setPassthrough(SDL_Window* window, float scale, platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
 
     // Moves the window with the press of the left button while it stays down, and does nothing once it is up.
-    static void startDrag(SDL_Window* window);
+    void startDrag(SDL_Window* window);
 
     // Destroys the compositor and the queue that the input region took and forgets the region, so the next window starts without one.
-    static void release() noexcept;
+    void release() noexcept;
 
   private:
     // The functions of the library of Wayland that SDL loaded, which the desktop finds without loading it again.
@@ -61,16 +61,17 @@ class WaylandDesktop final {
     static constexpr std::uint32_t kCompositorVersion = 1;
     static constexpr std::uint32_t kToplevelMove = 5;
 
-    static Library library;
-    static wl_event_queue* queue;
-    static wl_proxy* compositor;
-    static platform::Window::Passthrough passthrough;
-    static std::vector<math::Polygon::Outline>& regions;
+    Library library;
+    wl_event_queue* queue = nullptr;
+    wl_proxy* compositor = nullptr;
+    platform::Window::Passthrough passthrough = platform::Window::Passthrough::Off;
+    std::vector<math::Polygon::Outline> regions;
 
-    [[nodiscard]] static wl_proxy* getSurface(SDL_Window* window);
-    [[nodiscard]] static wl_proxy* findCompositor(SDL_Window* window);
-    [[nodiscard]] static bool load();
+    [[nodiscard]] wl_proxy* getSurface(SDL_Window* window);
+    [[nodiscard]] wl_proxy* findCompositor(SDL_Window* window);
+    [[nodiscard]] bool load();
     static void announceGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version);
+    void bindCompositor(wl_registry* registry, std::uint32_t name, const char* interface);
     static void removeGlobal(void* data, wl_registry* registry, std::uint32_t name);
 };
 

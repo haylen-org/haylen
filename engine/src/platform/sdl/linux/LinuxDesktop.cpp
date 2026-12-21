@@ -3,9 +3,7 @@
 #include <stdexcept>
 
 #include "platform/NativeWindow.hpp"
-#include "platform/linux/X11Desktop.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/linux/WaylandDesktop.hpp"
 #include "platform/sdl/linux/WaylandDisplays.hpp"
 
 namespace haylen::platform::sdl {
@@ -22,7 +20,7 @@ void LinuxDesktop::applyStyle(const WindowStyle& value) {
         return;
     }
 
-    X11Desktop::setStyle(value);
+    x11.setStyle(value);
 }
 
 // A Wayland compositor shows only the frames of the app, so its window has no background of its own.
@@ -46,25 +44,25 @@ void LinuxDesktop::setFrame(const math::Rect& value) {
         return;
     }
 
-    X11Desktop::setFrame(value);
+    x11.setFrame(value);
 }
 
 void LinuxDesktop::setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) {
     if (WaylandDisplays::isSession()) {
-        WaylandDesktop::setPassthrough(getWindow(), NativeWindow::getScale(), mode, regions);
+        wayland.setPassthrough(getWindow(), NativeWindow::getScale(), mode, regions);
         return;
     }
 
-    X11Desktop::setPassthrough(mode, regions);
+    x11.setPassthrough(mode, regions);
 }
 
 void LinuxDesktop::startDrag() {
     if (WaylandDisplays::isSession()) {
-        WaylandDesktop::startDrag(getWindow());
+        wayland.startDrag(getWindow());
         return;
     }
 
-    X11Desktop::startDrag();
+    x11.startDrag();
 }
 
 // A Wayland compositor places, raises and lists every window itself, while the window manager of X11 follows what the app asks.
@@ -79,19 +77,19 @@ DesktopClient::Limits LinuxDesktop::getLimits() noexcept {
 // SDL reports what a Wayland compositor tells of the window and its outputs, while X11 needs a connection of its own.
 void LinuxDesktop::watch() {
     if (!WaylandDisplays::isSession()) {
-        X11Desktop::watch();
+        x11.watch();
     }
 }
 
 void LinuxDesktop::update() {
     if (!WaylandDisplays::isSession()) {
-        X11Desktop::update();
+        x11.update();
     }
 }
 
 void LinuxDesktop::release() noexcept {
-    X11Desktop::release();
-    WaylandDesktop::release();
+    x11.release();
+    wayland.release();
 }
 
 SDL_Window* LinuxDesktop::getWindow() {

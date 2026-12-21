@@ -164,7 +164,7 @@ class WaylandDesktopTest : public ::testing::Test {
             return;
         }
 
-        WaylandDesktop::release();
+        desktop.release();
         for (const auto& [proxy, destructor] : {std::pair{pointer, kPointerDestroy}, std::pair{buffer, kBufferDestroy}, std::pair{pool, kPoolDestroy}, std::pair{pointers, kPointersDestroy}}) {
             if (proxy != nullptr) {
                 library.marshal(proxy, destructor, nullptr, library.getVersion(proxy), WL_MARSHAL_FLAG_DESTROY);
@@ -192,6 +192,7 @@ class WaylandDesktopTest : public ::testing::Test {
         }
     }
 
+    WaylandDesktop desktop;
     SDL_Window* window = nullptr;
 
   private:
@@ -365,11 +366,11 @@ TEST_F(WaylandDesktopTest, LetsClicksThroughTheInputRegionOfTheSurface) {
     ASSERT_NO_FATAL_FAILURE(openWindow(display));
     const std::vector<math::Polygon::Outline> regions{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 50.0F}, {0.0F, 50.0F}}, {{150.0F, 60.0F}, {250.0F, 60.0F}, {200.0F, 140.0F}}};
 
-    WaylandDesktop::setPassthrough(window, 2.0F, platform::Window::Passthrough::Regions, regions);
+    desktop.setPassthrough(window, 2.0F, platform::Window::Passthrough::Regions, regions);
     EXPECT_TRUE(isConnectionSound());
-    WaylandDesktop::setPassthrough(window, 2.0F, platform::Window::Passthrough::Whole, {});
+    desktop.setPassthrough(window, 2.0F, platform::Window::Passthrough::Whole, {});
     EXPECT_TRUE(isConnectionSound());
-    WaylandDesktop::setPassthrough(window, 2.0F, platform::Window::Passthrough::Off, {});
+    desktop.setPassthrough(window, 2.0F, platform::Window::Passthrough::Off, {});
     EXPECT_TRUE(isConnectionSound());
 }
 
@@ -392,17 +393,17 @@ TEST_F(WaylandDesktopTest, MovesTheWindowWithThePressOfTheLeftButton) {
     ASSERT_NE(serial, 0);
 
     ASSERT_TRUE(SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, serial + 1000)) << SDL_GetError();
-    WaylandDesktop::startDrag(window);
+    desktop.startDrag(window);
     EXPECT_FALSE(waitForPress(false, std::chrono::milliseconds(500))) << "The compositor took the pointer for a serial of no press.";
     ASSERT_TRUE(SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_WAYLAND_PRESS_SERIAL_NUMBER, serial)) << SDL_GetError();
 
-    WaylandDesktop::startDrag(window);
+    desktop.startDrag(window);
     EXPECT_TRUE(waitForPress(false)) << "The compositor did not take the pointer to move the window.";
     EXPECT_TRUE(isConnectionSound());
 
     ASSERT_NO_FATAL_FAILURE(press(false));
     ASSERT_TRUE(waitForPress(false));
-    WaylandDesktop::startDrag(window);
+    desktop.startDrag(window);
     EXPECT_TRUE(isConnectionSound());
 }
 

@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -46,27 +47,30 @@
 
 namespace haylen::platform {
 
-void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxAccessibility>& accessibility) {
+void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxAccessibility>& accessibility, const std::shared_ptr<sdl::LinuxDesktop>& desktop) {
     CrashReportsService::install(runtime);
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &LinuxSystem::getInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&LinuxServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&sdl::LinuxDisplays::read, &sdl::LinuxDisplays::getWindowDisplayId, &sdl::LinuxDesktop::getFrame);
-    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &sdl::LinuxDesktop::applyStyle});
     // clang-format off
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
+    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = [desktop](const WindowStyle& value) { desktop->applyStyle(value); }});
+    const auto desktopService = std::make_shared<DesktopService>(DesktopService::Functions{
         .style = [window](const WindowStyle& value) {
             sdl::LinuxDesktop::checkStyle(value);
             window->setStyle(value);
         },
         .background = &sdl::LinuxDesktop::setBackground,
-        .frame = &sdl::LinuxDesktop::setFrame,
-        .passthrough = &sdl::LinuxDesktop::setPassthrough,
-        .drag = &sdl::LinuxDesktop::startDrag,
+        .frame = [desktop](const math::Rect& value) { desktop->setFrame(value); },
+        .passthrough = [desktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { desktop->setPassthrough(mode, regions); },
+        .drag = [desktop] { desktop->startDrag(); },
         .limits = &sdl::LinuxDesktop::getLimits,
-        .watch = &sdl::LinuxDesktop::watch,
-        .update = &LinuxServices::updateWindow,
+        .watch = [desktop] { desktop->watch(); },
+        .update = [desktop] {
+            desktop->update();
+            LinuxGlib::iterate();
+        },
         .nativeWindow = &LinuxServices::getNativeWindow});
     // clang-format on
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
@@ -79,7 +83,7 @@ void LinuxServices::provide(RuntimePlugin& runtime, const std::shared_ptr<LinuxA
     runtime.provide(port::Provision::of(textInput));
     runtime.provide(port::Provision::of(outputs));
     runtime.provide(port::Provision::of(system));
-    runtime.provide(port::Provision::of(desktop));
+    runtime.provide(port::Provision::of(desktopService));
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(displays));
     // clang-format off
@@ -145,11 +149,6 @@ std::filesystem::path LinuxServices::getContentStoreDirectory(std::string_view i
     }
 
     return std::filesystem::path(home) / ".cache" / std::string(identifier) / "content";
-}
-
-void LinuxServices::updateWindow() {
-    sdl::LinuxDesktop::update();
-    LinuxGlib::iterate();
 }
 
 HaylenNativeWindow LinuxServices::getNativeWindow() {

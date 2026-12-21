@@ -10,6 +10,8 @@
 #include "haylen/platform/DesktopClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
+#include "platform/linux/X11Desktop.hpp"
+#include "platform/sdl/linux/WaylandDesktop.hpp"
 
 namespace haylen::platform::sdl {
 
@@ -18,20 +20,23 @@ class LinuxDesktop final {
   public:
     // Throws `core::ContractError` with `unsupported` and the reason for a style that the window system keeps from the window.
     static void checkStyle(const WindowStyle& value);
-    static void applyStyle(const WindowStyle& value);
+    void applyStyle(const WindowStyle& value);
     static void setBackground(const math::Color& value);
     [[nodiscard]] static math::Rect getFrame();
-    static void setFrame(const math::Rect& value);
-    static void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
-    static void startDrag();
+    void setFrame(const math::Rect& value);
+    void setPassthrough(platform::Window::Passthrough mode, std::span<const math::Polygon::Outline> regions);
+    void startDrag();
     [[nodiscard]] static DesktopClient::Limits getLimits() noexcept;
-    static void watch();
-    static void update();
-    static void release() noexcept;
+    void watch();
+    void update();
+    void release() noexcept;
 
   private:
     // Throws `std::runtime_error` while the app has no window.
     [[nodiscard]] static SDL_Window* getWindow();
+
+    X11Desktop x11;
+    WaylandDesktop wayland;
 };
 
 } // namespace haylen::platform::sdl

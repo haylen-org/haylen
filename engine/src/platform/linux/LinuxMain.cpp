@@ -20,14 +20,15 @@ namespace haylen::platform {
 
 int LinuxMain::run(int argc, char* argv[]) {
     const auto accessibility = std::make_shared<LinuxAccessibility>();
-    const auto provide = [accessibility](RuntimePlugin& runtime) { LinuxServices::provide(runtime, accessibility); };
+    const auto desktop = std::make_shared<sdl::LinuxDesktop>();
+    const auto provide = [accessibility, desktop](RuntimePlugin& runtime) { LinuxServices::provide(runtime, accessibility, desktop); };
     if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .provide = provide, .openBundledPackage = &LinuxServices::openBundledPackage})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
     }
 
     // A window of a Wayland session takes its frames by the frame callbacks of its surface and shows at once, since the compositor takes its frames only once it shows, and screen readers follow the focus of the window that is active.
-    return sdl::Runtime::run(argc, argv, {.start = &sdl::WaylandFramePacer::attach, .releaseWindow = &sdl::LinuxDesktop::release, .followFocus = [accessibility](bool focused) { accessibility->setActive(focused); }, .findDisplay = &sdl::LinuxDisplays::find, .showsWindowAtOnce = &sdl::WaylandDisplays::isSession});
+    return sdl::Runtime::run(argc, argv, {.start = &sdl::WaylandFramePacer::attach, .releaseWindow = [desktop] { desktop->release(); }, .followFocus = [accessibility](bool focused) { accessibility->setActive(focused); }, .findDisplay = &sdl::LinuxDisplays::find, .showsWindowAtOnce = &sdl::WaylandDisplays::isSession});
 }
 
 } // namespace haylen::platform

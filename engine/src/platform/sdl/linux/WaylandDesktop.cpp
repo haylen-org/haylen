@@ -21,12 +21,6 @@
 
 namespace haylen::platform::sdl {
 
-WaylandDesktop::Library WaylandDesktop::library{};
-wl_event_queue* WaylandDesktop::queue = nullptr;
-wl_proxy* WaylandDesktop::compositor = nullptr;
-platform::Window::Passthrough WaylandDesktop::passthrough = platform::Window::Passthrough::Off;
-std::vector<math::Polygon::Outline>& WaylandDesktop::regions = *new std::vector<math::Polygon::Outline>();
-
 void WaylandDesktop::checkStyle(const WindowStyle& value) {
     if (value.alwaysOnTop) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "A Wayland compositor keeps every window at the level it chooses, so the window of the app cannot stay above the other windows in a Wayland session.");
@@ -148,7 +142,7 @@ wl_proxy* WaylandDesktop::findCompositor(SDL_Window* window) {
     library.destroyWrapper(wrapper);
 
     static constexpr wl_registry_listener kListener{.global = &WaylandDesktop::announceGlobal, .global_remove = &WaylandDesktop::removeGlobal};
-    library.addListener(registry, reinterpret_cast<void (**)()>(const_cast<wl_registry_listener*>(&kListener)), nullptr);
+    library.addListener(registry, reinterpret_cast<void (**)()>(const_cast<wl_registry_listener*>(&kListener)), this);
     const int dispatched = library.roundtripQueue(display, queue);
     library.destroy(registry);
     if (dispatched < 0 || compositor == nullptr) {
@@ -195,14 +189,14 @@ bool WaylandDesktop::load() {
     return true;
 }
 
-void WaylandDesktop::announceGlobal(void*, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t) {
-    // clang-format off
-    BoundaryGuard::run(__func__, [&] {
-        if (compositor == nullptr && std::string_view(interface) == library.compositorInterface->name) {
-            compositor = library.marshal(reinterpret_cast<wl_proxy*>(registry), WL_REGISTRY_BIND, library.compositorInterface, kCompositorVersion, 0, name, library.compositorInterface->name, kCompositorVersion, nullptr);
-        }
-    });
-    // clang-format on
+void WaylandDesktop::announceGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t) {
+    BoundaryGuard::run(__func__, [&] { static_cast<WaylandDesktop*>(data)->bindCompositor(registry, name, interface); });
+}
+
+void WaylandDesktop::bindCompositor(wl_registry* registry, std::uint32_t name, const char* interface) {
+    if (compositor == nullptr && std::string_view(interface) == library.compositorInterface->name) {
+        compositor = library.marshal(reinterpret_cast<wl_proxy*>(registry), WL_REGISTRY_BIND, library.compositorInterface, kCompositorVersion, 0, name, library.compositorInterface->name, kCompositorVersion, nullptr);
+    }
 }
 
 // The registry lives only for the lookup, so no global leaves while it listens.

@@ -24,14 +24,6 @@
 
 namespace haylen::platform {
 
-::Display* X11Desktop::watcher = nullptr;
-unsigned long X11Desktop::workAreaAtom = 0;
-int X11Desktop::randrEvents = 0;
-WindowStyle X11Desktop::style{};
-Window::Passthrough X11Desktop::passthrough = Window::Passthrough::Off;
-std::vector<math::Polygon::Outline>& X11Desktop::regions = *new std::vector<math::Polygon::Outline>();
-bool X11Desktop::dragging = false;
-
 ::Display* X11Desktop::getDisplay() {
     return static_cast<::Display*>(NativeWindow::getDisplay());
 }
@@ -224,7 +216,7 @@ void X11Desktop::changeState(::Display* display, ::Window window, const char* st
 }
 
 // Static gravity places frames by their content area, and a window whose smallest and largest sizes match keeps that size.
-void X11Desktop::applySizeHints(::Display* display, ::Window window, int width, int height) {
+void X11Desktop::applySizeHints(::Display* display, ::Window window, int width, int height) const {
     XSizeHints hints{};
     hints.flags = PWinGravity;
     hints.win_gravity = StaticGravity;
@@ -461,7 +453,7 @@ void X11Desktop::followDrag(::Display* display) {
     Player::handleEvent({.type = Event::Type::MouseUp, .mouseButton = input::MouseButton::Left, .position = {static_cast<float>(x), static_cast<float>(y)}});
 }
 
-void X11Desktop::readEvents() {
+void X11Desktop::readEvents() const {
     while (XPending(watcher) > 0) {
         XEvent event{};
         XNextEvent(watcher, &event);
