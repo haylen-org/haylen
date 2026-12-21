@@ -9,7 +9,7 @@
 
 namespace haylen::lua::input {
 
-class InputRecordingTest : public ::testing::Test {
+class RecordingTest : public ::testing::Test {
   protected:
     // Loads the bytes in a new app with the identifier and the fixed rate of its manifest and returns the result or the error.
     [[nodiscard]] static std::string load(const std::string& bytes, const char* manifest) {
@@ -20,7 +20,7 @@ class InputRecordingTest : public ::testing::Test {
     }
 };
 
-TEST_F(InputRecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
+TEST_F(RecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
     std::string other;
     {
         test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
@@ -82,7 +82,7 @@ TEST_F(InputRecordingTest, RecordsAndReplaysThePlayersWithTheirRandomNumbers) {
 }
 
 // A recording plays into an action map whose sequence turns the facing of the fighter around, so a run follows the forward button that the facing names.
-TEST_F(InputRecordingTest, ReplaysSequencesThroughAnActionMap) {
+TEST_F(RecordingTest, ReplaysSequencesThroughAnActionMap) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
     // clang-format off
     fixture.runLua(R"(

@@ -145,7 +145,7 @@ TEST(WindowTest, LocksTheOrientationOrSaysWhyNot) {
 }
 
 // The newest request of another owner decides the orientation, the status bar and the cursor above the values of the app, keeps the screen on and speeds the frames, a value of the app that it holds answers why, and the values of the app come back once its owner ends.
-TEST(WindowLuaTest, CombinesTheRequestsOfOwnersWithTheValuesOfTheApp) {
+TEST(WindowTest, CombinesTheRequestsOfOwnersWithTheValuesOfTheApp) {
     test::LuaFixture fixture;
     haylen::test::TestDevice& host = fixture.device();
     // clang-format off

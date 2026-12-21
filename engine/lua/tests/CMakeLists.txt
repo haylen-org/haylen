@@ -171,7 +171,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   graphics/VideoTests.cpp
   input/GamepadMotionTests.cpp
   input/GestureTests.cpp
-  input/InputRecordingTests.cpp
+  input/RecordingTests.cpp
   input/InputTests.cpp
   localization/FormatTests.cpp
   localization/LocalizationTests.cpp
