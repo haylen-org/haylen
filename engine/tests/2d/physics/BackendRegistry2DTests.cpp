@@ -110,6 +110,15 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
             }
+            void saveState(std::vector<std::byte>&) const override {
+                throw std::logic_error(kUnused);
+            }
+            [[nodiscard]] bool restoreState(std::span<const std::byte>) override {
+                throw std::logic_error(kUnused);
+            }
+            [[nodiscard]] std::uint64_t computeLayoutHash() const override {
+                throw std::logic_error(kUnused);
+            }
 
             [[nodiscard]] BodyId addBody(const Body2D::Options& options) override {
                 transforms.push_back({.position = options.position, .rotation = options.rotation});

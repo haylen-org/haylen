@@ -244,8 +244,17 @@ class Simulation2D {
     // Draws the shapes, joints and contacts in world units through a debug drawing.
     virtual void drawDebug(const debug::DebugDrawClient& target) const = 0;
 
-    // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body and the loads of every joint.
+    // Hashes the whole state of the simulation bit for bit, in the units the backend holds it in and in an order that the same steps always give: the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint. The hash names bodies and joints by ids that leave out the world, so two simulations built in the same order hash alike.
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;
+
+    // Writes everything that the next step reads into the bytes after what they hold: every body with its transform, velocities, sleep timer and island, every part and contact with the impulses that warm the solver, every joint with its impulses, the settings and what the simulation keeps of its own, such as the time left of the bodies that drop through one-way platforms.
+    virtual void saveState(std::vector<std::byte>& bytes) const = 0;
+
+    // Takes back the state of bytes that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit. Returns false for bytes it cannot read to their end, after which the simulation may hold a part of them.
+    [[nodiscard]] virtual bool restoreState(std::span<const std::byte> bytes) = 0;
+
+    // Hashes which bodies, parts and joints the simulation holds, with its scale and the changes of the materials, filters, sensor flags and events of its bodies, so a state restores only into a simulation that holds the same.
+    [[nodiscard]] virtual std::uint64_t computeLayoutHash() const = 0;
 
     // Makes a body of options that the world checked with its shape. Throws `std::invalid_argument` with a sentence that says what to change when the simulation cannot build a part of the shape at its scale, and leaves no body behind.
     [[nodiscard]] virtual BodyId addBody(const Body2D::Options& options) = 0;

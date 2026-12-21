@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -245,37 +246,167 @@ void Simulation2D::drawDebug(const debug::DebugDrawClient& target) const {
     DebugDraw2D(target, getScale()).draw(world);
 }
 
-// The bodies go in the order of their ids, and each joint goes once with its second Box2D body, in the order that the body lists its joints.
+// The bodies go in the order of their ids with the time they still drop through one-way platforms, and each joint goes once with its second Box2D body, in the order that the body lists its joints.
 std::uint64_t Simulation2D::computeStateHash() const {
+    sortBodies();
+    core::Fnv1a<std::uint64_t> hash;
+    for (const BodyId body : hashedBodies) {
+        const b2BodyId id = b2LoadBodyId(body);
+        const b2Transform transform = b2Body_GetTransform(id);
+        const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
+        hash.mix(toLocalId(body));
+        hash.mix(b2Body_IsAwake(id) ? 1U : 0U);
+        for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.x, velocity.y, b2Body_GetAngularVelocity(id)}) {
+            hash.mix(std::bit_cast<std::uint32_t>(value));
+        }
+
+        const auto dropping = droppingBodies.find(body);
+        hash.mix(dropping != droppingBodies.end() ? 1U : 0U);
+        if (dropping != droppingBodies.end()) {
+            hash.mix(std::bit_cast<std::uint32_t>(dropping->second));
+        }
+
+        readOwnJoints(id);
+        for (const b2JointId joint : hashedJoints) {
+            const b2Vec2 force = b2Joint_GetConstraintForce(joint);
+            hash.mix(toLocalId(b2StoreJointId(joint)));
+            for (const float value : {force.x, force.y, b2Joint_GetConstraintTorque(joint)}) {
+                hash.mix(std::bit_cast<std::uint32_t>(value));
+            }
+        }
+    }
+
+    return hash.getValue();
+}
+
+void Simulation2D::sortBodies() const {
     hashedBodies.clear();
     for (const auto& [body, shape] : bodyShapes) {
         hashedBodies.push_back(body);
     }
 
     std::ranges::sort(hashedBodies);
-    core::Fnv1a<std::uint64_t> hash;
-    for (const BodyId body : hashedBodies) {
+}
+
+void Simulation2D::readOwnJoints(b2BodyId body) const {
+    hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJointCount(body)));
+    hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJoints(body, hashedJoints.data(), static_cast<int>(hashedJoints.size()))));
+    std::erase_if(hashedJoints, [body](b2JointId joint) { return !B2_ID_EQUALS(b2Joint_GetBodyB(joint), body); });
+}
+
+// The image of Box2D comes first, after its size, with every body, part, contact, joint, island and tree of the broad phase, and the simulation adds its settings, the length of the last step and the time left of the bodies that drop through one-way platforms.
+void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
+    const int size = b2World_GetSnapshot(world, nullptr, 0);
+    writeValue(bytes, static_cast<std::int32_t>(size));
+    const std::size_t start = bytes.size();
+    bytes.resize(start + static_cast<std::size_t>(size));
+    b2World_GetSnapshot(world, reinterpret_cast<std::uint8_t*>(bytes.data() + start), size);
+
+    writeValue(bytes, settings);
+    writeValue(bytes, lastStep);
+    writeValue(bytes, static_cast<std::uint64_t>(droppingBodies.size()));
+    for (const auto& [body, seconds] : droppingBodies) {
+        writeValue(bytes, toLocalId(body));
+        writeValue(bytes, seconds);
+    }
+}
+
+// Box2D keeps the ids of its bodies, parts and joints through a restore, so the handles of the world and what the simulation keeps by id stay valid. The threads and the interpolation belong to the world that restores, which may differ from the one that saved.
+bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
+    std::int32_t size = 0;
+    if (!readValue(bytes, size) || size <= 0 || bytes.size() < static_cast<std::size_t>(size)) {
+        return false;
+    }
+
+    const std::span<const std::byte> image = bytes.first(static_cast<std::size_t>(size));
+    bytes = bytes.subspan(static_cast<std::size_t>(size));
+    WorldSettings2D saved;
+    float step = 0.0F;
+    if (!readValue(bytes, saved) || !readValue(bytes, step)) {
+        return false;
+    }
+
+    keepParts();
+    if (!b2World_RestoreFromSnapshot(world, reinterpret_cast<const std::uint8_t*>(image.data()), size)) {
+        return false;
+    }
+
+    giveBackParts();
+    saved.threads = settings.threads;
+    saved.interpolate = settings.interpolate;
+    settings = saved;
+    lastStep = step;
+    breaks.clear();
+    return readDroppingBodies(bytes);
+}
+
+void Simulation2D::keepParts() {
+    keptParts.clear();
+    for (const auto& [body, shape] : bodyShapes) {
         const b2BodyId id = b2LoadBodyId(body);
-        const b2Transform transform = b2Body_GetTransform(id);
-        const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
-        hash.mix(body);
-        hash.mix(b2Body_IsAwake(id) ? 1U : 0U);
-        for (const float value : {transform.p.x, transform.p.y, transform.q.c, transform.q.s, velocity.x, velocity.y, b2Body_GetAngularVelocity(id)}) {
-            hash.mix(std::bit_cast<std::uint32_t>(value));
+        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapeCount(id)));
+        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapes(id, hashedParts.data(), static_cast<int>(hashedParts.size()))));
+        for (const b2ShapeId part : hashedParts) {
+            keptParts.push_back({.part = part, .data = b2Shape_GetUserData(part)});
+        }
+    }
+}
+
+// The patch of the contact listeners makes a change of the pre-solve flag of a part update its contacts again, so only a flag that differs from what the part needs changes.
+void Simulation2D::giveBackParts() {
+    for (const KeptPart& kept : keptParts) {
+        b2Shape_SetUserData(kept.part, kept.data);
+        const bool preSolve = needsPreSolve(oneWayShapes.contains(b2StoreShapeId(kept.part)));
+        if (b2Shape_ArePreSolveEventsEnabled(kept.part) != preSolve) {
+            b2Shape_EnablePreSolveEvents(kept.part, preSolve);
+        }
+    }
+}
+
+bool Simulation2D::readDroppingBodies(std::span<const std::byte> bytes) {
+    std::uint64_t count = 0;
+    if (!readValue(bytes, count)) {
+        return false;
+    }
+
+    droppingBodies.clear();
+    for (std::uint64_t index = 0; index < count; ++index) {
+        std::uint64_t body = 0;
+        float seconds = 0.0F;
+        if (!readValue(bytes, body) || !readValue(bytes, seconds)) {
+            return false;
         }
 
-        hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJointCount(id)));
-        hashedJoints.resize(static_cast<std::size_t>(b2Body_GetJoints(id, hashedJoints.data(), static_cast<int>(hashedJoints.size()))));
-        for (const b2JointId joint : hashedJoints) {
-            if (!B2_ID_EQUALS(b2Joint_GetBodyB(joint), id)) {
-                continue;
-            }
+        droppingBodies[toWorldId(body)] = seconds;
+    }
 
-            const b2Vec2 force = b2Joint_GetConstraintForce(joint);
-            hash.mix(b2StoreJointId(joint));
-            for (const float value : {force.x, force.y, b2Joint_GetConstraintTorque(joint)}) {
-                hash.mix(std::bit_cast<std::uint32_t>(value));
-            }
+    return bytes.empty();
+}
+
+std::uint64_t Simulation2D::toWorldId(std::uint64_t local) const noexcept {
+    return local | (static_cast<std::uint64_t>(world.index1 - 1U) << 16);
+}
+
+// The bodies go in the order of their ids with their parts, and each joint goes once with its second Box2D body, as in the state hash.
+std::uint64_t Simulation2D::computeLayoutHash() const {
+    sortBodies();
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(std::bit_cast<std::uint32_t>(settings.pixelsPerMeter));
+    hash.mix(shapeChanges);
+    for (const BodyId body : hashedBodies) {
+        const b2BodyId id = b2LoadBodyId(body);
+        hash.mix(toLocalId(body));
+        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapeCount(id)));
+        hashedParts.resize(static_cast<std::size_t>(b2Body_GetShapes(id, hashedParts.data(), static_cast<int>(hashedParts.size()))));
+        hash.mix(static_cast<std::uint64_t>(hashedParts.size()));
+        for (const b2ShapeId part : hashedParts) {
+            hash.mix(toLocalId(b2StoreShapeId(part)));
+        }
+
+        readOwnJoints(id);
+        hash.mix(static_cast<std::uint64_t>(hashedJoints.size()));
+        for (const b2JointId joint : hashedJoints) {
+            hash.mix(toLocalId(b2StoreJointId(joint)));
         }
     }
 
@@ -540,6 +671,7 @@ void Simulation2D::setDroppingThrough(BodyId id, float seconds) {
 
 // Box2D makes a part a sensor only when it creates it, so a new sensor flag builds the parts again as a new shape does, and the settings of the parts it has change in place.
 void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
+    ++shapeChanges;
     BodyShape& record = bodyShapes.at(id);
     const bool rebuild = record.shape != value.shape || record.sensor != value.sensor;
     BodyShape previous = std::exchange(record, value);

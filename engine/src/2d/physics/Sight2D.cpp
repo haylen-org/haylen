@@ -8,6 +8,7 @@
 
 #include "haylen/2d/physics/Senses2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics2d {
@@ -126,7 +127,7 @@ void Sight2D::debugDraw(const debug::DebugDrawClient& target) const {
     const float rotation = options.body.getRotation();
     const math::Vec2 eye = options.body.getPosition() + options.eye.rotated(rotation);
     const math::Vec3 center{eye.x, eye.y, 0.0F};
-    const float facing = std::atan2(options.forward.y, options.forward.x) + rotation;
+    const float facing = math::Math::atan2(options.forward.y, options.forward.x) + rotation;
     const float half = options.angle * 0.5F;
     const float width = kLineWidth * target.getUnitSize();
     target.drawArc(center, options.range, width, facing - half, facing + half, kConeColor);

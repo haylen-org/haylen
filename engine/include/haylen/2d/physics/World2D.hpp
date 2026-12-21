@@ -68,6 +68,21 @@ class World2D final {
 
     using StepHook = std::function<void(float deltaSeconds)>;
 
+    // The state of a world at one moment, as `save` writes it, so a `core::StatePart` of the world keeps it by step for the snapshots of a simulation, such as a game that rolls back. It is exact to the bit and private to the worlds of the process, so it never goes to a file or over the network: the players of a match send their inputs and compare the state hashes of their worlds instead.
+    class State final {
+      public:
+        // Whether a world saved into the state.
+        [[nodiscard]] bool isSaved() const noexcept {
+            return !bytes.empty();
+        }
+
+      private:
+        friend class World2D;
+
+        std::vector<std::byte> bytes;
+        std::uint64_t layout = 0;
+    };
+
     // Throws `std::invalid_argument` when the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, `std::runtime_error` when the process holds as many live worlds as it keeps, and passes on the `std::runtime_error` of a backend that cannot make another simulation.
     World2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem = nullptr);
     ~World2D();
@@ -206,8 +221,14 @@ class World2D final {
     // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
     void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion);
 
-    // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body and the loads of every joint, in an order that the same steps always give, so two runs or two players that should match compare one number.
+    // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, in an order that the same steps always give, so two runs or two players that should match compare one number.
     [[nodiscard]] std::uint64_t computeStateHash() const;
+
+    // Writes the state of the world into `state`, reusing its memory: every body with its transform, velocities and sleep, every contact and joint with the impulses that warm the solver, the settings and the time left of the bodies that drop through one-way platforms, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What characters, vehicles, force fields, fluids, ropes and the other step hooks keep of their own, such as the input of a vehicle, stays out, and the app keeps it itself. Throws `std::logic_error` once the world is destroyed.
+    void save(State& state) const;
+
+    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, parts and joints, made in the same order at the same scale. The bodies draw where the state puts them, without motion between, and the events of the last step start empty. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other bodies, parts or joints, such as a body added or a joint broken since the save, or whose bodies changed their materials, filters, sensor flags or events since then, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    void restore(const State& state);
 
     // Draws shape outlines, joints and contacts into a debug drawing, such as the open canvas of the 2D renderer, which helps while tuning collisions.
     void debugDraw(const debug::DebugDrawClient& target) const;

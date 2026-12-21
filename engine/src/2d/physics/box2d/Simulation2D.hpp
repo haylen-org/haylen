@@ -4,9 +4,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -58,6 +60,9 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] std::size_t getActiveBodyCount() const override;
     void drawDebug(const debug::DebugDrawClient& target) const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override;
+    [[nodiscard]] std::uint64_t computeLayoutHash() const override;
 
     [[nodiscard]] BodyId addBody(const Body2D::Options& options) override;
     void destroyBody(BodyId id) override;
@@ -174,6 +179,49 @@ class Simulation2D final : public physics2d::Simulation2D {
     friend class BodyParts2D;
     friend class Joints2D;
 
+    // The bits of a stored id of Box2D that name its world, which the hashes and the saved state leave out, so two simulations built in the same order agree.
+    static constexpr std::uint64_t kWorldBits = std::uint64_t{0xFFFF} << 16;
+
+    // A part of a body with what it keeps for the simulation, the child of a compound that it belongs to.
+    struct KeptPart {
+        b2ShapeId part{};
+        void* data = nullptr;
+    };
+
+    [[nodiscard]] static std::uint64_t toLocalId(std::uint64_t id) noexcept {
+        return id & ~kWorldBits;
+    }
+    [[nodiscard]] std::uint64_t toWorldId(std::uint64_t local) const noexcept;
+
+    template <typename Value> static void writeValue(std::vector<std::byte>& bytes, const Value& value) {
+        static_assert(std::is_trivially_copyable_v<Value>, "A saved state holds only values that copy as bytes.");
+        const std::span<const std::byte> raw = std::as_bytes(std::span(&value, 1));
+        bytes.insert(bytes.end(), raw.begin(), raw.end());
+    }
+
+    // Reads a value from the front of the bytes and moves past it, or returns false when the bytes end first.
+    template <typename Value> [[nodiscard]] static bool readValue(std::span<const std::byte>& bytes, Value& value) {
+        static_assert(std::is_trivially_copyable_v<Value>, "A saved state holds only values that copy as bytes.");
+        if (bytes.size() < sizeof(Value)) {
+            return false;
+        }
+
+        std::memcpy(&value, bytes.data(), sizeof(Value));
+        bytes = bytes.subspan(sizeof(Value));
+        return true;
+    }
+
+    // Fills `hashedBodies` with the bodies in the order of their ids, and `hashedJoints` with the joints whose second Box2D body is the body, so each joint goes once with one body.
+    void sortBodies() const;
+    void readOwnJoints(b2BodyId body) const;
+
+    // Box2D leaves what the parts keep out of its image of the world, so a restore keeps it from the parts before and gives it back after, and turns the pre-solve callback on for the parts whose platform or contact handler asks for it now.
+    void keepParts();
+    void giveBackParts();
+
+    // Takes the time left of the bodies that drop through one-way platforms from the bytes, or returns false for bytes that do not hold it to their end.
+    [[nodiscard]] bool readDroppingBodies(std::span<const std::byte> bytes);
+
     // Box2D builds target joints as motor joints, so the simulation remembers which motor joints are target joints.
     [[nodiscard]] bool isTargetJoint(std::uint64_t joint) const noexcept {
         return targetJoints.contains(joint);
@@ -206,9 +254,16 @@ class Simulation2D final : public physics2d::Simulation2D {
     mutable Queries2D queries;
     std::vector<Break> breaks;
 
-    // The state hash reads the bodies in the order of their ids and the joints of each body into these, on the thread that steps the world.
+    // The hashes read the bodies in the order of their ids and the parts and joints of each body into these, on the thread that steps the world.
     mutable std::vector<std::uint64_t> hashedBodies;
+    mutable std::vector<b2ShapeId> hashedParts;
     mutable std::vector<b2JointId> hashedJoints;
+
+    // The parts of the bodies with what they keep, which Box2D leaves out of its image of the world, so a restore gives it back to them.
+    std::vector<KeptPart> keptParts;
+
+    // Counts the changes of the materials, filters, sensor flags and events of the bodies, which keep the ids of their parts, so a state saved before one restores into no simulation after it.
+    std::uint64_t shapeChanges = 0;
 
     // The pre-solve callback of Box2D reads these and the contact handler while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;

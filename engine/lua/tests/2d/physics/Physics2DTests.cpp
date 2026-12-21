@@ -336,4 +336,31 @@ TEST(Physics2DLuaTest, FollowsTheCollisionOfATiledMap) {
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
+TEST(Physics2DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        nodes = require('haylen.nodes')
+        snapshots = require('haylen.snapshots')
+        place = nodes.newWorld()
+        world = physics2d.world(place)
+        world:addBody({type = 'static', shape = physics2d.newBox({1000, 20}), position = {0, 400}})
+        crate = world:addBody({shape = physics2d.newBox({32, 32}), position = {0, 0}})
+        snapshots.add('physics2d', world)
+        for step = 0, 19 do snapshots.save(step) world:step(1 / 60) end
+        first = snapshots.hash(15)
+        ahead = world:stateHash()
+        snapshots.restore(10)
+        for step = 10, 19 do snapshots.save(step) world:step(1 / 60) end
+        replayed = world:stateHash()
+        snapshots.restore(10)
+        crate:applyImpulse({crate.mass * 300, 0})
+        for step = 10, 19 do world:step(1 / 60) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(snapshots.hash(15) == first) .. ' ' .. tostring(replayed == ahead) .. ' ' .. tostring(world:stateHash() ~= ahead) .. ' ' .. tostring(crate.x > 10)"), "true true true true");
+}
+
 } // namespace haylen::lua::physics2d

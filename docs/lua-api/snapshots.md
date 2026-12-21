@@ -29,7 +29,7 @@ print(game.score) -- 0
 
 ### snapshots.add(name, part, options)
 
-Adds `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part is either an object of the engine that keeps its own states, such as the [`TimerScheduler`](timer.md#timerscheduler), the [`TweenScheduler`](tween.md#tweenscheduler) and the [`Random`](math.md#random) of a simulation, a [`PhysicsWorld3D`](physics3d.md#physicsworld3d), an [`Animator2D`](animation2d.md#animator2d), an [`Animator3D`](animation3d.md#animator3d), a [`NodeTree2D`](nodes2d.md#nodetree2d) or a [`NodeTree3D`](nodes3d.md#nodetree3d), which the part holds while it lives, or a table that keeps its own states, so it can save what lives outside Lua. Such a table holds these methods.
+Adds `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part is either an object of the engine that keeps its own states, such as the [`TimerScheduler`](timer.md#timerscheduler), the [`TweenScheduler`](tween.md#tweenscheduler) and the [`Random`](math.md#random) of a simulation, a [`World2D`](physics2d.md#world2d) of 2D physics, a [`PhysicsWorld3D`](physics3d.md#physicsworld3d), an [`Animator2D`](animation2d.md#animator2d), an [`Animator3D`](animation3d.md#animator3d), a [`NodeTree2D`](nodes2d.md#nodetree2d) or a [`NodeTree3D`](nodes3d.md#nodetree3d), which the part holds while it lives, or a table that keeps its own states, so it can save what lives outside Lua. Such a table holds these methods.
 
 | Method | Meaning |
 | --- | --- |

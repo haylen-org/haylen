@@ -48,6 +48,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/CollisionShape2DTests.cpp
   2d/physics/ContactTests.cpp
   2d/physics/DestructionTests.cpp
+  2d/physics/DeterminismTests.cpp
   2d/physics/FluidTests.cpp
   2d/physics/ForceFieldTests.cpp
   2d/physics/JointRuntimeTests.cpp
@@ -56,6 +57,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/TileLayerCollision2DTests.cpp
   2d/physics/VehicleTests.cpp
   2d/physics/WorldQueries2DTests.cpp
+  2d/physics/WorldStateTests.cpp
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
   2d/physics/box2d/SimulationTests.cpp

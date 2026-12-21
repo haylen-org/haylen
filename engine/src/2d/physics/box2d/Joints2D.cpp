@@ -7,6 +7,7 @@
 
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/Simulation2D.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d::box2d {
 
@@ -237,7 +238,7 @@ float Joints2D::getValue(const Simulation2D& simulation, std::uint64_t id, Joint
         return (type == Joint2D::Type::Hinge ? b2RevoluteJoint_GetCurrentMotorTorque(joint) : b2WheelJoint_GetCurrentMotorTorque(joint)) * scale * scale;
     case JointValue::AngularOffset: {
         const b2Rot rotation = b2Joint_GetLocalFrameA(joint).q;
-        return std::atan2(rotation.s, rotation.c);
+        return math::Math::atan2(rotation.s, rotation.c);
     }
     }
 
@@ -258,7 +259,7 @@ void Joints2D::setValue(Simulation2D& simulation, std::uint64_t id, JointValue w
         b2DistanceJoint_SetRestLength(joint, value / scale);
         break;
     case JointValue::AngularOffset:
-        b2Joint_SetLocalFrameA(joint, {.p = b2Joint_GetLocalFrameA(joint).p, .q = {.c = std::cos(value), .s = std::sin(value)}});
+        b2Joint_SetLocalFrameA(joint, {.p = b2Joint_GetLocalFrameA(joint).p, .q = {.c = math::Math::cos(value), .s = math::Math::sin(value)}});
         break;
     default:
         break;

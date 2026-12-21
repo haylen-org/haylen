@@ -9,6 +9,7 @@
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
@@ -120,7 +121,7 @@ void Senses2D::look() {
                 sight.candidates.push_back({.id = found.body, .point = found.point, .team = found.category, .visible = false});
             }
 
-            const float halfCosine = std::cos(sight.options.angle * 0.5F);
+            const float halfCosine = math::Math::cos(sight.options.angle * 0.5F);
             for (Sight2D::Candidate& candidate : sight.candidates) {
                 const math::Vec2 offset = candidate.point - sight.eyePoint;
                 const float distance = offset.getLength();

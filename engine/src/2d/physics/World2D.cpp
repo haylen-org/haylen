@@ -578,6 +578,39 @@ std::uint64_t World2D::computeStateHash() const {
     return getSimulation().computeStateHash();
 }
 
+void World2D::save(State& state) const {
+    const Simulation2D& simulated = getSimulation();
+    state.layout = simulated.computeLayoutHash();
+    state.bytes.clear();
+    simulated.saveState(state.bytes);
+}
+
+// The settings that the simulation restored take the place of those of the world, and the motion between steps and the events of the last step start again.
+void World2D::restore(const State& state) {
+    checkLive();
+    if (!state.isSaved()) {
+        throw std::invalid_argument("No 2D physics world saved into this state. Save it with \"save\" before restoring it.");
+    }
+
+    if (state.layout != getSimulation().computeLayoutHash()) {
+        throw std::invalid_argument("The state of the 2D physics world was saved from a world that holds other bodies, shapes or joints, or whose bodies changed their materials, filters, sensor flags or events since the save. Restore it into a world that holds the same ones, made in the same order.");
+    }
+
+    if (!changeSimulation().restoreState(state.bytes)) {
+        throw std::logic_error("Haylen hit an internal error while it restored the state of a 2D physics world. Please report it.");
+    }
+
+    settings = simulation->getSettings();
+    for (Motion& motion : motions) {
+        motion.id = 0;
+    }
+
+    events.contactsRead = false;
+    events.sensorsRead = false;
+    jointBreaks.clear();
+    countObjects();
+}
+
 void World2D::debugDraw(const debug::DebugDrawClient& target) const {
     getSimulation().drawDebug(target);
 }

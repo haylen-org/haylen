@@ -5,6 +5,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "haylen/math/Math.hpp"
+
 namespace haylen::physics2d::box2d {
 
 b2Vec2 Converter2D::toMeters(math::Vec2 value, float scale) noexcept {
@@ -127,8 +129,8 @@ std::optional<std::uint32_t> Converter2D::toChild(b2ShapeId part) noexcept {
 }
 
 std::vector<b2Vec2> Converter2D::toLocalPoints(std::span<const math::Vec2> points, math::Vec2 position, float rotation, float scale) {
-    const float cosine = std::cos(rotation);
-    const float sine = std::sin(rotation);
+    const float cosine = math::Math::cos(rotation);
+    const float sine = math::Math::sin(rotation);
     std::vector<b2Vec2> result;
     result.reserve(points.size());
     for (const math::Vec2 point : points) {

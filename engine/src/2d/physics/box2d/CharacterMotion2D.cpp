@@ -7,6 +7,7 @@
 
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/Simulation2D.hpp"
+#include "haylen/math/Math.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d::box2d {
@@ -71,7 +72,7 @@ b2Vec2 CharacterMotion2D::toVector(math::Vec2 value) noexcept {
 
 // Ground faces up, which is negative y on screen, at most the slope limit away from straight up.
 bool CharacterMotion2D::isWalkable(math::Vec2 normal) const noexcept {
-    return -normal.y >= std::cos(options.maxSlopeAngle) - 1e-4F;
+    return -normal.y >= math::Math::cos(options.maxSlopeAngle) - 1e-4F;
 }
 
 void CharacterMotion2D::gatherPlanes(bool flattenSteep) {
@@ -102,7 +103,7 @@ CharacterMotion2D::Probe CharacterMotion2D::cast(math::Vec2 from, math::Vec2 tra
 CharacterMotion2D::Probe CharacterMotion2D::castGround(float reach) const {
     Search search{.motion = this, .direction = {0.0F, 1.0F}};
     const math::Vec2 origin = position + math::Vec2{0.0F, options.height * 0.5F - options.stepHeight - options.radius};
-    const float length = options.stepHeight + options.radius / std::cos(options.maxSlopeAngle) + reach;
+    const float length = options.stepHeight + options.radius / math::Math::cos(options.maxSlopeAngle) + reach;
     b2World_CastRay(simulation.getWorld(), Converter2D::toMeters(origin, scale), {0.0F, length / scale}, Converter2D::toQueryFilter(options.filter), &addHit, &search);
     return search.probe;
 }

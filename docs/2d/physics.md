@@ -331,6 +331,48 @@ end
 print(run(1) == run(4)) -- true
 ```
 
+## Determinism
+
+The same steps give the same world to the bit on every platform as well: Windows, macOS, Linux, the Apple devices, Android and the web, on x64 and arm64. So the hash of `world:stateHash()` is one number that a Mac and an Android phone of the same match agree on. The players of a game with rollback or lockstep send each other their inputs only and compare that number now and then to find out whether their worlds drifted apart.
+
+Box2D is deterministic across platforms by design. It brings its own sine, cosine and arc tangent instead of those of the C library, and its build never fuses a multiplication and an addition into one rounding, the same rule that the engine and the apps compile with. The engine code that feeds the steps of a world, such as vehicles, force fields, characters, fluids, senses and the shapes of bodies, computes its angles with `math::Math::sin`, `cos` and `atan2` of the engine for the same reason. A test of the engine steps one scene of stacks, a chain, a car, crates in water and a body that drops through a platform, and holds its one hash, which the engine tests and the GPU tests check on each platform they run on.
+
+A game keeps the same rule in its own code. It builds the bodies, shapes and joints of a world in the same order on every device, and it takes the angles of what it feeds the world, such as the direction of a throw, from `m.sin`, `m.cos` and `m.atan2` of [`haylen.math`](../lua-api/math.md), whose results match everywhere, never from the `math` library of Lua, whose last bit depends on the system.
+
+```lua
+local m = require('haylen.math')
+
+local angle = 0.6
+-- The same push on every device, so the worlds of a match stay equal.
+crate:applyImpulse({m.cos(angle) * 400, m.sin(angle) * -400})
+```
+
+## Snapshots and rollback
+
+A world joins the [snapshots](../lua-api/snapshots.md) of a simulation as one of its parts. The snapshots save the world before each step, and a restore takes it back to the start of that step. A game that rolls back uses this when the input of another player arrives a few steps late: it restores the step of that input, applies it and plays the steps up to the present again, and the world reaches the very state it would have reached with the input on time.
+
+```lua
+local snapshots = require('haylen.snapshots')
+
+snapshots.add('physics2d', world)
+
+local function stepOnce(step)
+    snapshots.save(step)
+    world:step(1 / 60)
+end
+
+local function rollBack(from, present)
+    snapshots.restore(from)
+    snapshots.setResimulating(true)
+    for step = from, present - 1 do
+        stepOnce(step)
+    end
+    snapshots.setResimulating(false)
+end
+```
+
+The state of a world holds every body with its place, turn, velocities and sleep, every part, contact and joint with the impulses that the solver starts the next step from, the islands and trees of the broad phase, the settings of the world and the time that each body still drops through one-way platforms. It comes from the snapshot API of Box2D itself, which writes the whole world into one block of memory and reads it back in place, so the handles of bodies and joints stay valid. A restore needs the same bodies, shapes and joints that the world held when it saved, made in the same order. A body added or destroyed, a joint that broke, or a body whose material, filter, sensor flag or events changed since the save makes the restore fail with a sentence that says so, and the world stays as it was. What the helpers keep of their own stays out of the state, such as the input of a vehicle, the time of a force field, the particles of a fluid and the place of a character, so a game keeps those in a part of its own.
+
 ## Sleeping
 
 Bodies that touch, or that a joint connects, form an island. An island falls asleep once every body in it has moved slower than its sleep threshold for half a second. Sleeping bodies cost nothing. The physics benchmark steps a settled pile of 4000 boxes in less than a thousandth of a millisecond while it sleeps, and in about 1.6 milliseconds with sleeping off.
@@ -1093,6 +1135,7 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before the simulation advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::collectAwakeBodies` fills a list with the bodies that the last step moved, `World2D::computeStateHash` hashes every body and joint of the world and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
+- `World2D::save` writes the state of a world into a `World2D::State`, which it reuses, and `World2D::restore` takes the world back to it, as the section [Snapshots and rollback](#snapshots-and-rollback) describes. A `core::StatePart<physics2d::World2D>` makes a world a part of the snapshots, as in `engine.getSnapshots().add("physics2d", part.getClient(), owner)`. A state that no world saved, or a state of a world that holds other bodies, shapes or joints, throws `std::invalid_argument`. The backend of a world gives the operations through `Simulation2D::saveState`, `restoreState` and `computeLayoutHash`, so another backend joins the snapshots the same way.
 - `Physics2DPlugin::getBodyType` names the `body2d` component type and `Physics2DPlugin::findBody` returns the `Body2D` that a component built.
 
 ### Contact listeners

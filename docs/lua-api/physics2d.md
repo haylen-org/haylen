@@ -189,6 +189,8 @@ print(#pieces)
 
 A `World2D`, named `haylen.World2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
 
+A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. A restore needs the same bodies, shapes and joints that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
+
 A world has many methods. This section describes those that step and read the world, and the other sections describe the rest:
 
 | Topic | Members |
@@ -466,7 +468,7 @@ scene.push({
 
 ### world:stateHash()
 
-Returns an integer hash of the whole world, bit for bit: the position, rotation, velocities and sleep of every body in the order of their ids, and the load of every joint. Two runs that should match compare one number, such as a replay and its recording, or the same world on another number of threads.
+Returns an integer hash of the whole world, bit for bit: the position, rotation, velocities and sleep of every body in the order of their ids, the time it still drops through one-way platforms, and the load of every joint. Two runs that should match compare one number, such as a replay and its recording, the same world on another number of threads, or the worlds of two players of a match on different platforms, since the same steps give the same hash everywhere.
 
 ```lua
 local physics2d = require('haylen.physics2d')

@@ -572,7 +572,7 @@ Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), option
     restDensity = 0.0F;
     for (int row = -2; row <= 2; ++row) {
         for (int column = -2; column <= 2; ++column) {
-            restDensity += kernel(0.5F * std::hypot(static_cast<float>(column), static_cast<float>(row)));
+            restDensity += kernel(0.5F * std::sqrt(static_cast<float>(column * column + row * row)));
         }
     }
 

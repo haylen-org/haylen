@@ -275,7 +275,7 @@ std::vector<math::Vec2> ForceField2D::outlineOf(const Simulation2D::Part& part) 
     const auto addArc = [&](math::Vec2 center, float start) {
         for (int step = 0; step <= kRoundSteps; ++step) {
             const float angle = start + math::Math::kPi * static_cast<float>(step) / static_cast<float>(kRoundSteps);
-            points.push_back(center + math::Vec2{std::cos(angle), std::sin(angle)} * part.radius);
+            points.push_back(center + math::Vec2{math::Math::cos(angle), math::Math::sin(angle)} * part.radius);
         }
     };
     // clang-format on
