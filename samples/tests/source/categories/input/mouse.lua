@@ -1,4 +1,4 @@
--- Mouse: the three buttons held, pressed and released, the wheel and the trackpad with the scroll speed, the movement of each frame, the position in design units and framebuffer pixels, a zone per cursor shape, and the modes of the mouse, where a locked mouse moves a crosshair by its movement alone and each refusal of the platform shows its reason.
+-- Mouse: the three buttons held, pressed and released, the wheel and the trackpad with the scroll speed, the movement of each frame, the position in design units and framebuffer pixels, a zone per cursor shape, and the modes of the mouse, where a locked mouse moves a crosshair by its movement alone, a lock with the raw movement reports the counts of the device without the acceleration of the system, and each refusal of the platform shows its reason.
 local collections = require('haylen.collections')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
@@ -15,16 +15,16 @@ local Mouse = haylen.class('Mouse', Test)
 
 Mouse.code = [[
 local x, y = input.mousePosition()
-local dx, dy = input.mouseDelta()
+local dx, dy = input.mouseDelta()  -- With {raw = true}, the counts of a locked mouse.
 local scrollX, scrollY = input.mouseScroll()
 if input.mousePressed('left') and not input.pointerCaptured() then fire(x, y) end
 window.setCursor('pointingHand')
-local _, refusal = window.setMouseModeAsync('locked'):await()  -- Hides the cursor and reports only the movement.]]
+local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()  -- Hides the cursor and reports only the movement.]]
 
 local kButtons = {'left', 'middle', 'right'}
 local kCursors = {'default', 'arrow', 'iBeam', 'crosshair', 'pointingHand', 'resizeHorizontal', 'resizeVertical', 'resizeDiagonalDown', 'resizeDiagonalUp', 'resizeAll', 'notAllowed'}
 local kCursorNames = {default = 'Default', arrow = 'Arrow', iBeam = 'Text beam', crosshair = 'Crosshair', pointingHand = 'Pointing hand', resizeHorizontal = 'Resize sideways', resizeVertical = 'Resize up and down', resizeDiagonalDown = 'Resize down diagonal', resizeDiagonalUp = 'Resize up diagonal', resizeAll = 'Move', notAllowed = 'Not allowed'}
-local kModes = {{id = 'normal', text = 'Normal'}, {id = 'hidden', text = 'Hidden'}, {id = 'locked', text = 'Locked'}, {id = 'confined', text = 'Confined'}, {id = 'confinedHidden', text = 'Confined and hidden'}}
+local kModes = {{id = 'normal', text = 'Normal'}, {id = 'hidden', text = 'Hidden'}, {id = 'locked', text = 'Locked'}, {id = 'lockedRaw', text = 'Locked with the raw movement'}, {id = 'confined', text = 'Confined'}, {id = 'confinedHidden', text = 'Confined and hidden'}}
 local kMouse = {220, 330}
 local kFlash = 0.3
 
@@ -50,7 +50,7 @@ function Mouse:enter()
             ui.toggle{id = 'touchAsMouse', text = 'A finger acts as the mouse', checked = input.touchAsMouse(), onChange = function(event) input.setTouchAsMouse(event.checked) end},
             ui.sectionTitle{text = 'Mouse mode'},
             ui.radioGroup{id = 'mode', items = kModes, selected = 'normal', onChange = function(event) self:setMode(event.value) end},
-            ui.label{text = 'A locked mouse stays hidden and reports only its movement, which moves the white crosshair, and a click frees it. A confined mouse stays inside the window.', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'A locked mouse stays hidden and reports only its movement, which moves the white crosshair, and a click frees it. With the raw movement it also reports the counts of the device, without the acceleration of the system. A confined mouse stays inside the window.', color = 'textMuted', font = 'caption'},
             ui.button{id = 'reset', text = 'Reset the wheel totals', onClick = function() self.scrollX, self.scrollY = 0, 0 end},
             ui.label{text = 'Scroll speed', font = 'caption', color = 'textMuted'},
             ui.slider{id = 'scrollSpeed', value = self.scrollSpeed, min = 0.25, max = 3, step = 0.25, showValue = true, onChange = function(event) input.setScrollSpeed(event.value) end},
@@ -74,19 +74,25 @@ function Mouse.gradient(top, bottom)
 end
 
 -- The platform answers each mode, and the choice goes back to the mode the mouse keeps when it refuses one, with its reason in the log.
-function Mouse:setMode(mode)
+function Mouse:setMode(choice)
+    local raw = choice == 'lockedRaw'
+    local mode = raw and 'locked' or choice
     if mode == 'locked' then
         self.aimX, self.aimY = self.area.width * 0.5, self.area.height * 0.5
     end
     haylen.spawn(function()
-        local _, refusal = window.setMouseModeAsync(mode):await()
+        local _, refusal = window.setMouseModeAsync(mode, {raw = raw}):await()
         if refusal then
             self.journal:add(refusal, Test.red)
-            self.gui:set('mode', {selected = window.mouseMode()})
+            self.gui:set('mode', {selected = Mouse.currentChoice()})
             return
         end
-        self.journal:add(string.format('The mouse is in the mode "%s".', mode), Test.green)
+        self.journal:add(string.format('The mouse is in the mode "%s"%s.', mode, raw and ' with its raw movement' or ''), Test.green)
     end, {owner = self})
+end
+
+function Mouse.currentChoice()
+    return window.mouseRaw() and 'lockedRaw' or window.mouseMode()
 end
 
 -- The mouse stands on the left, the cursor zones in three columns next to it and the log on the right.
@@ -159,7 +165,9 @@ function Mouse:update(dt)
     end
 
     local fx, fy = input.mouseFramebufferPosition()
-    self:status(string.format('The mouse is at %.0f, %.0f design units and %.0f, %.0f pixels, %s the window, in the mode "%s", and it moved %.1f, %.1f this frame.%s', mouseX, mouseY, fx, fy, input.mouseInside() and 'inside' or 'outside', window.mouseMode(), self.deltaX, self.deltaY, input.pointerCaptured() and ' The interface holds it.' or ''))
+    local rawX, rawY = input.mouseDelta({raw = true})
+    local counts = window.mouseRaw() and string.format(' The device counted %.0f, %.0f.', rawX, rawY) or ''
+    self:status(string.format('The mouse is at %.0f, %.0f design units and %.0f, %.0f pixels, %s the window, in the mode "%s", and it moved %.1f, %.1f this frame.%s%s', mouseX, mouseY, fx, fy, input.mouseInside() and 'inside' or 'outside', window.mouseMode(), self.deltaX, self.deltaY, counts, input.pointerCaptured() and ' The interface holds it.' or ''))
 end
 
 -- Draws the mouse seen from above: a shaded body on its shadow whose two buttons light while held and flash on a press or a release, the wheel between them, which turns with the vertical total and leans with the horizontal one, and the movement of the frame from the dot in its middle, ten times longer. The body gets shorter when the caption and the wheel totals under it would otherwise pass `bottom`.

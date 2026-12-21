@@ -56,7 +56,7 @@ TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
     test::LuaFixture fixture;
     haylen::test::TestDevice& host = fixture.device();
     haylen::platform::Window& window = fixture.engine().getWindow();
-    window.setMouseMode(haylen::platform::Window::MouseMode::Locked, {});
+    window.setMouseMode(haylen::platform::Window::MouseMode::Locked, {}, {});
     window.setKeepScreenOn(true, {});
     window.enterFullscreen({}, {});
     EXPECT_EQ(window.getMouseMode(), haylen::platform::Window::MouseMode::Locked);

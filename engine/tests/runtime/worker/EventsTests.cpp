@@ -24,27 +24,32 @@ TEST(WorkerEventsTest, TranslatesKeysWithTheirModifiers) {
 }
 
 TEST(WorkerEventsTest, PlacesTheMouseInFramebufferPixels) {
-    const std::optional<Event> move = Events::translateMouse(Events::Mouse::Move, 0, {10.0F, 20.0F}, {1.0F, -2.0F}, 0, 2.0F);
+    const std::optional<Event> move = Events::translateMouse(Events::Mouse::Move, 0, {10.0F, 20.0F}, {1.0F, -2.0F}, 0, 2.0F, false);
     ASSERT_TRUE(move);
     EXPECT_EQ(move->type, Event::Type::MouseMove);
     EXPECT_EQ(move->position, (math::Vec2{20.0F, 40.0F}));
     EXPECT_EQ(move->delta, (math::Vec2{2.0F, -4.0F}));
+    EXPECT_EQ(move->rawDelta, math::Vec2{});
 
-    const std::optional<Event> press = Events::translateMouse(Events::Mouse::Down, 2, {5.0F, 5.0F}, {}, 2, 1.5F);
+    const std::optional<Event> counted = Events::translateMouse(Events::Mouse::Move, 0, {10.0F, 20.0F}, {1.0F, -2.0F}, 0, 2.0F, true);
+    ASSERT_TRUE(counted);
+    EXPECT_EQ(counted->rawDelta, (math::Vec2{1.0F, -2.0F})) << "A lock with the raw movement keeps the counts that the browser reports.";
+
+    const std::optional<Event> press = Events::translateMouse(Events::Mouse::Down, 2, {5.0F, 5.0F}, {}, 2, 1.5F, false);
     ASSERT_TRUE(press);
     EXPECT_EQ(press->type, Event::Type::MouseDown);
     EXPECT_EQ(press->mouseButton, input::MouseButton::Right);
     EXPECT_EQ(press->position, (math::Vec2{7.5F, 7.5F}));
     EXPECT_TRUE(press->modifiers.control);
 
-    const std::optional<Event> middle = Events::translateMouse(Events::Mouse::Up, 1, {}, {}, 0, 1.0F);
+    const std::optional<Event> middle = Events::translateMouse(Events::Mouse::Up, 1, {}, {}, 0, 1.0F, false);
     ASSERT_TRUE(middle);
     EXPECT_EQ(middle->mouseButton, input::MouseButton::Middle);
 }
 
 TEST(WorkerEventsTest, LeavesTheButtonsBeyondTheThirdOut) {
-    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Down, 3, {}, {}, 0, 1.0F));
-    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Up, 4, {}, {}, 0, 1.0F));
+    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Down, 3, {}, {}, 0, 1.0F, false));
+    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Up, 4, {}, {}, 0, 1.0F, false));
 }
 
 TEST(WorkerEventsTest, KeepsTheUnitsOfAScroll) {

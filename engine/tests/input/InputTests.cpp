@@ -130,6 +130,25 @@ TEST_F(InputTest, MouseIsReportedInDesignCoordinates) {
     EXPECT_EQ(input.getLastDevice(), InputDevice::KeyboardMouse);
 }
 
+TEST_F(InputTest, RawMovementOfALockedMouseKeepsTheCountsOfTheDevice) {
+    Input input;
+    haylen::graphics::Viewport viewport;
+    viewport.update(haylen::math::Vec2(960.0F, 540.0F), haylen::math::Vec2(1920.0F, 1080.0F), haylen::viewport::ScalingPolicy::Fit);
+
+    haylen::platform::Event move;
+    move.type = haylen::platform::Event::Type::MouseMove;
+    move.position = haylen::math::Vec2(480.0F, 270.0F);
+    move.delta = haylen::math::Vec2(6.0F, 2.0F);
+    move.rawDelta = haylen::math::Vec2(4.0F, -1.0F);
+    input.handleEvent(move, viewport);
+    input.handleEvent(move, viewport);
+    EXPECT_EQ(input.getMouseDelta(), haylen::math::Vec2(24.0F, 8.0F)) << "The delta follows the design.";
+    EXPECT_EQ(input.getMouseRawDelta(), haylen::math::Vec2(8.0F, -2.0F)) << "The raw delta keeps the counts of the device.";
+
+    input.endFrame();
+    EXPECT_EQ(input.getMouseRawDelta(), haylen::math::Vec2{});
+}
+
 TEST_F(InputTest, TouchesMoveThroughPhases) {
     Input input;
     const haylen::graphics::Viewport viewport = makeIdentityViewport();

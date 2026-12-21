@@ -104,6 +104,7 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
             mouseDelta += mousePosition - previous;
         }
 
+        mouseRawDelta += event.rawDelta;
         mouseInside = true;
         break;
     }
@@ -313,6 +314,7 @@ void Input::endFrame() {
     mouseReleased.reset();
     text.clear();
     mouseDelta = {};
+    mouseRawDelta = {};
     mouseScroll = {};
 
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {

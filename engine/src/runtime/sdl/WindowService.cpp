@@ -1,5 +1,6 @@
 #include "runtime/sdl/WindowService.hpp"
 
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
@@ -240,38 +241,31 @@ void WindowService::setCursor(WindowClient::Cursor value) noexcept {
     Runtime::find()->showCursor(ContractWindow::read(value));
 }
 
-void WindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept {
-    applyMouseMode(ContractWindow::read(mode), ContractAnswers::hold(answer));
+void WindowService::setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept {
+    applyMouseMode(ContractWindow::read(mode), options.raw, ContractAnswers::hold(answer));
 }
 
 // A mode that the system may refuse, the lock of a browser or of an iPad, keeps the mode before it unless the system grants it, so the pointer never locks later for a mode that the app no longer has.
-void WindowService::applyMouseMode(platform::Window::MouseMode value, Answer answer) {
+void WindowService::applyMouseMode(platform::Window::MouseMode value, bool raw, Answer answer) {
     if (const std::optional<std::string> refusal = refuseMouseMode(value)) {
         answer({.state = SystemAnswer::State::Unsupported, .message = *refusal});
         return;
     }
 
     const platform::Window::MouseMode previous = appliedMouseMode;
-    if (!applySdlMouseMode(value)) {
-        if (!applySdlMouseMode(previous)) {
-            core::Log::error("The mouse could not go back to the mode \"{}\", since the window system refused it.", platform::Window::mouseModeName(previous));
-        }
-
+    const bool previousRaw = appliedMouseRaw;
+    if (!applySdlMouseMode(value, raw)) {
+        restoreMouseMode(previous, previousRaw);
         answer({.state = SystemAnswer::State::Unsupported, .message = std::format("The mouse could not take the mode \"{}\", since the window system refused it.", platform::Window::mouseModeName(value))});
-        return;
-    }
-
-    if (value != platform::Window::MouseMode::Locked) {
-        answer({.state = SystemAnswer::State::Granted});
         return;
     }
 
     const std::uint64_t change = mouseModeChange;
 
     // clang-format off
-    awaitMouseLock([this, previous, change, answer = std::move(answer)](SystemAnswer result) {
-        if (result.state != SystemAnswer::State::Granted && change == mouseModeChange && !applySdlMouseMode(previous)) {
-            core::Log::error("The mouse could not go back to the mode \"{}\", since the window system refused it.", platform::Window::mouseModeName(previous));
+    settleMouseMode(value, raw, [this, previous, previousRaw, change, answer = std::move(answer)](SystemAnswer result) {
+        if (result.state != SystemAnswer::State::Granted && change == mouseModeChange) {
+            restoreMouseMode(previous, previousRaw);
         }
 
         answer(std::move(result));
@@ -288,27 +282,60 @@ std::optional<std::string> WindowService::refuseMouseMode(platform::Window::Mous
     return parts.refuseMouseMode(value);
 }
 
-// SDL holds the pointer of a locked or confined window only while the window has the focus, and holds it again once the window gets the focus back.
-bool WindowService::applySdlMouseMode(platform::Window::MouseMode value) {
+// SDL holds the pointer of a locked or confined window only while the window has the focus, and holds it again once the window gets the focus back, while a page locks the pointer itself, so SDL never asks the browser for it. The relative moves of SDL follow the acceleration of the system unless the app asked for the raw movement of the mouse.
+bool WindowService::applySdlMouseMode(platform::Window::MouseMode value, bool raw) {
     SDL_Window* window = Runtime::find()->getWindow().get();
     const bool locked = value == platform::Window::MouseMode::Locked;
+    const bool relative = locked && !parts.lockPointer;
     const bool confined = value == platform::Window::MouseMode::Confined || value == platform::Window::MouseMode::ConfinedHidden;
     const bool visible = value == platform::Window::MouseMode::Normal || value == platform::Window::MouseMode::Confined;
-    if (!SDL_SetWindowRelativeMouseMode(window, locked) || !SDL_SetWindowMouseGrab(window, confined) || !(visible ? SDL_ShowCursor() : SDL_HideCursor())) {
+    if (!SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, raw ? "0" : "1") || !SDL_SetWindowRelativeMouseMode(window, relative) || !SDL_SetWindowMouseGrab(window, confined) || !(visible ? SDL_ShowCursor() : SDL_HideCursor())) {
         return false;
     }
     if (parts.refreshPointer) {
         parts.refreshPointer();
     }
 
+    followRawMotion(locked && raw);
     appliedMouseMode = value;
+    appliedMouseRaw = raw;
     ++mouseModeChange;
     return true;
 }
 
-// A desktop locks the pointer at once, while a browser locks it during an input of the person and UIKit where it lets the scene of the app keep it, which they answer.
-void WindowService::awaitMouseLock(Answer answer) const {
-    if (parts.awaitMouseLock) {
+// The mouse goes back to the mode before a request that the system refused, and a page locks the pointer again for it, whose answer only tells the mode that the app keeps.
+void WindowService::restoreMouseMode(platform::Window::MouseMode value, bool raw) {
+    if (!applySdlMouseMode(value, raw)) {
+        core::Log::error("The mouse could not go back to the mode \"{}\", since the window system refused it.", platform::Window::mouseModeName(value));
+    }
+
+    if (parts.lockPointer) {
+        parts.lockPointer(value == platform::Window::MouseMode::Locked, raw, [](const SystemAnswer&) {});
+    }
+}
+
+// The relative moves of SDL are the raw counts of the mouse while the hint leaves out the acceleration of the system, except on a platform that reports them through its part, such as macOS, or on a page, which tells them as its lock changes.
+void WindowService::followRawMotion(bool value) const {
+    if (parts.lockPointer) {
+        return;
+    }
+
+    if (parts.followRawMouse) {
+        parts.followRawMouse(value);
+        return;
+    }
+
+    Runtime::find()->setRawMotion(value);
+}
+
+// A desktop locks the pointer at once, while a page locks it itself during an input of the person and UIKit where it lets the scene of the app keep it, which they answer.
+void WindowService::settleMouseMode(platform::Window::MouseMode value, bool raw, Answer answer) const {
+    if (parts.lockPointer) {
+        parts.lockPointer(value == platform::Window::MouseMode::Locked, raw, std::move(answer));
+        return;
+    }
+
+    if (value == platform::Window::MouseMode::Locked && parts.awaitMouseLock) {
         parts.awaitMouseLock(std::move(answer));
         return;
     }

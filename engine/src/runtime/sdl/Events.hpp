@@ -23,19 +23,20 @@ namespace haylen::platform::sdl {
 // Turns the events of SDL into the events of the engine, with positions in framebuffer pixels. It follows the fingers on the screen, which SDL reports each on its own, what each pen reports, whether the window is minimized and the state of the app.
 class Events final {
   public:
-    // What the translation reads from the window and the keyboard: the framebuffer pixels per unit of the coordinates of the window, the size of the framebuffer, which the positions of fingers are fractions of, the modifier keys held, which only the events of keys carry, and whether a window of the app, its own or the window of one of its outputs, holds the keyboard.
+    // What the translation reads from the window and the keyboard: the framebuffer pixels per unit of the coordinates of the window, the size of the framebuffer, which the positions of fingers are fractions of, the modifier keys held, which only the events of keys carry, whether a window of the app, its own or the window of one of its outputs, holds the keyboard, and whether the relative moves of the mouse are its raw counts.
     struct Context {
         float density = 1.0F;
         math::Vec2 framebuffer{};
         SDL_Keymod modifiers = SDL_KMOD_NONE;
         bool appHoldsKeyboard = false;
+        bool rawMotion = false;
     };
 
     // Appends the events of the engine that the event of SDL stands for, which is none for the events the engine does not use and one per character of a text.
     void translate(const SDL_Event& source, const Context& context, std::vector<platform::Event>& events);
 
-    // The event of the engine that a press, a release, a move or a wheel of the mouse stands for, with its positions in the units of the window times the scale, or nothing for the other events and for a button that the engine does not name. The window of the app and the windows of its outputs translate the pointer through it alike.
-    [[nodiscard]] static std::optional<platform::Event> translatePointer(const SDL_Event& source, float scale, SDL_Keymod modifiers) noexcept;
+    // The event of the engine that a press, a release, a move or a wheel of the mouse stands for, with its positions in the units of the window times the scale, or nothing for the other events and for a button that the engine does not name. A move whose relative motion is the raw counts of the mouse also reports them as they are in its raw delta. The window of the app and the windows of its outputs translate the pointer through it alike.
+    [[nodiscard]] static std::optional<platform::Event> translatePointer(const SDL_Event& source, float scale, SDL_Keymod modifiers, bool rawMotion) noexcept;
 
     // Whether the event is a press or a release of the back button of the platform, the Menu button of the Apple TV remote.
     [[nodiscard]] static bool isPlatformBack(const SDL_Event& source) noexcept;

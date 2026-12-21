@@ -76,7 +76,7 @@
 
 -keep class dev.haylen.HaylenPointer {
     static void setCursor(int);
-    static void setMode(int);
+    static void setMode(int, boolean);
 }
 
 -keep class dev.haylen.HaylenBackgroundAudio {

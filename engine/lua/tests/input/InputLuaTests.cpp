@@ -105,6 +105,18 @@ TEST_F(InputLuaTest, ReadsMouseInDesignCoordinates) {
     EXPECT_EQ(lua("return input.mouseReleased('right') and not input.mouseInside()"), "true");
 }
 
+// The raw movement of a locked mouse keeps the counts of the device, while the movement follows the design.
+TEST_F(InputLuaTest, ReadsTheRawMovementOfALockedMouse) {
+    haylen::core::Engine& engine = fixture.engine();
+    fixture.device().resize({960.0F, 540.0F});
+    fixture.frames(1);
+
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseMove, .position = {60.0F, 30.0F}, .delta = {6.0F, 3.0F}, .rawDelta = {5.0F, -2.0F}});
+    EXPECT_EQ(lua("local x, y = input.mouseDelta() return x .. ',' .. y"), "12.0,6.0");
+    EXPECT_EQ(lua("local x, y = input.mouseDelta({raw = true}) return x .. ',' .. y"), "5.0,-2.0");
+    EXPECT_NE(lua("input.mouseDelta({rawest = true})").find("Unknown option \"rawest\"."), std::string::npos);
+}
+
 TEST_F(InputLuaTest, TracksTouches) {
     haylen::core::Engine& engine = fixture.engine();
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchBegan, {100.0F, 200.0F}));

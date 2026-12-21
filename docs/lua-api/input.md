@@ -266,9 +266,15 @@ local x, y = input.mouseFramebufferPosition()
 print('Pixel ' .. x .. ', ' .. y .. '.')
 ```
 
-#### input.mouseDelta()
+#### input.mouseDelta(options)
 
 Returns how far the mouse moved in this frame, in design units, as two numbers. It keeps reporting movement while the mode `locked` of [`window.setMouseModeAsync`](window.md#windowsetmousemodeasyncmode-options) locks the mouse. A pointer that comes into the window, or a finger that lands while it drives the mouse, arrives without moving, so the mouse never jumps from where it left.
+
+The table `options` is optional, and an unknown option raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `raw` | boolean | `false` | Returns the raw movement of a locked mouse instead, in the counts of the device without the acceleration of the system, while the mode `locked` holds the mouse with the option `raw`, which [`window.mouseRaw`](window.md#windowmouseraw) tells. It returns `0, 0` in every other mode. |
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

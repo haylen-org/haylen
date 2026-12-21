@@ -41,6 +41,11 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_answer_gated_call(double id, const char* js
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Page>().answerGatedCall(id, json); });
 }
 
+// The page tells whether the pointer that it locked reports the raw movement of the mouse at every change of the lock.
+EMSCRIPTEN_KEEPALIVE void haylen_web_raw_mouse(int raw) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::Page>().setRawMouse(raw != 0); });
+}
+
 EMSCRIPTEN_KEEPALIVE void haylen_web_visibility(int visible) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Page::setVisible(visible != 0); });
 }

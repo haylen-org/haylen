@@ -99,7 +99,7 @@ class ServiceWindow final : public Window {
   protected:
     void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) override;
-    void applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) override;
+    void applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) override;
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
 

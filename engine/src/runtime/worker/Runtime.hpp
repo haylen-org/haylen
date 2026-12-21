@@ -53,6 +53,11 @@ class Runtime final {
     // Paces the frames at the frames per second of the app, or at every animation frame for 0.
     void setFrameRate(int framesPerSecond);
 
+    // Whether the movement of the mouse that the page posts is its raw movement, which the page tells as its lock changes and the moves then report as their raw delta.
+    void setRawMotion(bool value) noexcept {
+        rawMotion = value;
+    }
+
     // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after.
     static void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
     static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
@@ -92,6 +97,7 @@ class Runtime final {
     bool started = false;
     bool closing = false;
     bool hidden = false;
+    bool rawMotion = false;
 
     // The controllers that the page posted last, with the revision of their ids, which the runtime reads again only when the page connected or lost one.
     std::vector<float> gamepadValues = std::vector<float>(kRecordSize * kMaxControllers);

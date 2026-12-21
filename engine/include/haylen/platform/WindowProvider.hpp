@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `24fe5cc9e2f11b9f6e8edf5daefeaf3ac4140f98e5f35b942ca6178936b7a7d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0c39e43a36ff9ee7c41f3a0e42d1b95b095f3f887b0ac45defa9f3480dfe806c`.
 #pragma once
 
 #include <cstdint>
@@ -53,7 +53,7 @@ class WindowProvider {
     virtual void leaveFullscreen(HaylenCallback answer) noexcept = 0;
     virtual void setTitle(std::string_view value) noexcept = 0;
     virtual void setCursor(WindowClient::Cursor value) noexcept = 0;
-    virtual void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept = 0;
+    virtual void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) = 0;
     [[nodiscard]] virtual bool canBeTransparent() noexcept = 0;
     [[nodiscard]] virtual bool isTakingFrames() noexcept = 0;
     virtual void requestClose() noexcept = 0;
@@ -132,8 +132,13 @@ class WindowProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "setCursor", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->setCursor(static_cast<WindowClient::Cursor>(value)); });
     }
 
-    static void setMouseModeEntry(void* self, uint32_t mode, HaylenCallback answer) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Frame, WindowClient::kName, "setMouseMode", {}}, [&]() noexcept { static_cast<WindowProvider*>(self)->setMouseMode(static_cast<WindowClient::MouseMode>(mode), answer); });
+    static HaylenResult setMouseModeEntry(void* self, uint32_t mode, const HaylenPlatformWindowMouseModeOptions* options, HaylenCallback answer, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, WindowClient::kName, "setMouseMode", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE, "haylen.platform.Window.MouseModeOptions"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<WindowProvider*>(self)->getKnownChains(), WindowClient::kName, "setMouseMode");
+            static_cast<WindowProvider*>(self)->setMouseMode(static_cast<WindowClient::MouseMode>(mode), WindowClient::MouseModeOptions::fromC(*options), answer);
+        });
+        // clang-format on
     }
 
     static bool canBeTransparentEntry(void* self) noexcept {

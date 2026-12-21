@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 87 of the contract.
+The engine follows version 88 of the contract.
 
 ## The context content
 
@@ -2256,6 +2256,7 @@ An event, whose fields beyond `type` carry what its type tells.
 | `pen` | `struct<Pen>` | What the pen of the mouse event reports. |
 | `position` | `vec2` | Where the pointer is. |
 | `delta` | `vec2` | How far the pointer moved. |
+| `rawDelta` | `vec2` | How far a locked mouse moved in the counts of the device, without the acceleration of the system, while the mode `locked` holds it with `raw`, or zero. |
 | `scroll` | `vec2` | How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise. |
 | `preciseScroll` | `bool` | Whether a precise device, such as a trackpad, scrolls. |
 | `scrollPhase` | `enum<Displays.ScrollPhase>` | The phase of the gesture of the scroll. |
@@ -2910,7 +2911,7 @@ Without a provider: This platform shows no window.
 | `leaveFullscreen(answer: callback<Answer>)` | Nothing | `frame` | None | Brings the window back from fullscreen, and answers once as `enterFullscreen` does. |
 | `setTitle(value: string)` | Nothing | `frame` | None | Sets the title of the window. |
 | `setCursor(value: enum<Cursor>)` | Nothing | `frame` | None | Shows the cursor over the window. |
-| `setMouseMode(mode: enum<MouseMode>, answer: callback<Answer>)` | Nothing | `frame` | None | Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`. |
+| `setMouseMode(mode: enum<MouseMode>, options: struct<MouseModeOptions>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`. |
 | `canBeTransparent()` | `bool` | `frame` | None | Returns whether the window opened able to compose its alpha with what lies below it. |
 | `isTakingFrames()` | `bool` | `frame` | None | Returns whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on. |
 | `requestClose()` | Nothing | `frame` | None | Asks the window to close as its close button does, which the app hears before it closes. |
@@ -2966,6 +2967,14 @@ The display that a fullscreen covers and the exact mode that it runs it in, whic
 | `height` | `i32` | The height of the mode in pixels. |
 | `refreshRate` | `f32` | The refresh rate of the mode in hertz. |
 | `scale` | `f32` | The pixels in a point of the mode. |
+
+#### The struct `Window.MouseModeOptions` of platform
+
+What a request of `setMouseMode` asks for besides the mode.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `raw` | `bool` | Whether the mode `locked` reports the counts of the device without the acceleration of the system, which a platform without them answers with `unsupported`. |
 
 ## The context scenes
 

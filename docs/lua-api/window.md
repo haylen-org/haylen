@@ -202,6 +202,16 @@ local window = require('haylen.window')
 print(window.mouseMode())
 ```
 
+#### window.mouseRaw()
+
+Returns `true` while the mode `'locked'` holds the mouse with the option `raw` of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode-options), so `input.mouseDelta({raw = true})` reads the counts of the device. It is `false` in every other mode.
+
+```lua
+local window = require('haylen.window')
+
+print(window.mouseRaw())
+```
+
 #### window.setMouseModeAsync(mode, options)
 
 Puts the mouse in a mode and returns a Varn promise that resolves on a later frame, with nothing once the mouse is in the mode. When the platform cannot keep the mode, the promise rejects with a [failure](system.md#failures) of the code `'denied'` or `'unsupported'` and the sentence that says why, and the mouse keeps the mode it had. An unknown name raises a bad argument error, such as `bad argument #1 to 'setMouseMode' (unknown value 'captured')`. When the platform grants an older request after a newer one, the mouse keeps the mode of the newer one.
@@ -218,17 +228,20 @@ The table `options` is optional, and an unknown option raises `Unknown option "<
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `raw` | boolean | `false` | Asks the mode `'locked'` for the raw movement of the mouse, the counts of the device without the acceleration of the system, which `input.mouseDelta({raw = true})` reads. A camera that turns by the hand of the player needs it, since the same move of the hand then always turns it by the same angle. Any other mode raises `Only the mode "locked" reports the raw movement of the mouse, so the option "raw" does not go with the mode "<mode>".`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+Without `raw`, a locked mouse moves as the pointer of the system would, with its acceleration, wherever the platform tells the two apart. A system gives one of the two movements at a time, so while the lock holds with `raw`, `input.mouseDelta()` follows the counts of the device too, except on macOS, whose moves keep the acceleration of the system next to the counts that GameController reports.
 
 A mode that holds the pointer, `'locked'`, `'confined'` or `'confinedHidden'`, lets it go while the window has no focus, as the system does, and holds it again once the window gets the focus back. A browser holds it again at the next click on the page. The error screen puts the mouse back in the mode `'normal'`, and an app that restarts starts with the mouse in the mode `'normal'`, the cursor in its default shape and the on-screen keyboard hidden.
 
 | Platform | What it answers |
 | --- | --- |
-| macOS, Windows, Linux | Every mode. |
-| Web | `'normal'` and `'hidden'`. A browser locks the pointer only during a click or a key of the person, at once or at the next one, and the promise rejects with the code `'denied'` when no lock comes within 5 seconds. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since a browser keeps no pointer inside a page. |
-| iPadOS, Mac Catalyst | `'normal'` and `'hidden'`, which hides the pointer of a mouse or a trackpad over the app. The system locks the pointer only while a mouse or a trackpad is connected and the window of the app fills the screen with no other app beside it, so `'locked'` rejects with the code `'denied'` when the system does not lock it within a second. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since the system keeps no pointer inside the window of an iPad app. |
-| Android | `'normal'`, `'hidden'`, which shows no cursor for a mouse over the app, and `'locked'`, which captures the pointer, whose clicks then reach the app as the buttons of the mouse instead of touches. Android captures the pointer only while the window of the app has the focus. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since Android keeps no pointer inside a window. |
+| macOS, Windows, Linux | Every mode, and the raw movement of a locked mouse. Windows reads it through raw input, Linux through XInput2 on X11 and the relative pointer of Wayland, and macOS through GameController. |
+| Web | `'normal'`, `'hidden'` and `'locked'`. A browser locks the pointer only during a click or a key of the person, at once or at the next one, and the promise rejects with the code `'denied'` when the browser refuses it, or when no lock comes within 5 seconds in a browser whose request returns no promise. The option `raw` asks the browser for the option `unadjustedMovement` of the Pointer Lock API, and a browser without it rejects with the code `'unsupported'` and keeps the lock before it. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since a browser keeps no pointer inside a page. |
+| iPadOS, Mac Catalyst | `'normal'` and `'hidden'`, which hides the pointer of a mouse or a trackpad over the app. The system locks the pointer only while a mouse or a trackpad is connected and the window of the app fills the screen with no other app beside it, so `'locked'` rejects with the code `'denied'` when the system does not lock it within a second. A locked pointer reports the counts of the device through GameController, so `raw` changes nothing there. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since the system keeps no pointer inside the window of an iPad app. |
+| Android | `'normal'`, `'hidden'`, which shows no cursor for a mouse over the app, and `'locked'`, which captures the pointer, whose clicks then reach the app as the buttons of the mouse instead of touches. A captured pointer reports the counts of the device, so `raw` changes nothing there. Android captures the pointer only while the window of the app has the focus. The modes `'confined'` and `'confinedHidden'` reject with the code `'unsupported'`, since Android keeps no pointer inside a window. |
 | iOS on iPhone, tvOS, visionOS | `'normal'`. Every other mode rejects with the code `'unsupported'`, since an iPhone, an Apple TV and an Apple Vision Pro have no pointer that an app controls. |
 
 ```lua
@@ -242,16 +255,16 @@ local aim = {x = 0, y = 0}
 scene.push({
     enter = function(self)
         async.spawn(function()
-            local _, refusal = window.setMouseModeAsync('locked'):await()
+            local _, refusal = window.setMouseModeAsync('locked', {raw = true}):await()
             if refusal then
                 print(refusal)
             end
         end)
     end,
     update = function(self, dt)
-        local dx, dy = input.mouseDelta()
-        aim.x = aim.x + dx
-        aim.y = aim.y + dy
+        local dx, dy = input.mouseDelta({raw = true})
+        aim.x = aim.x + dx * 0.002
+        aim.y = aim.y + dy * 0.002
     end,
 })
 ```

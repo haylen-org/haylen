@@ -38,6 +38,12 @@ void Window::enterFullscreen(const Fullscreen& value, std::function<void(SystemA
     applyFullscreenTarget(value, answerTo(std::move(callback)));
 }
 
+void Window::requireMouseModeOptions(MouseMode value, MouseModeOptions options) {
+    if (options.raw && value != MouseMode::Locked) {
+        throw std::invalid_argument(std::format("Only the mode \"locked\" reports the raw movement of the mouse, so the option \"raw\" does not go with the mode \"{}\".", mouseModeName(value)));
+    }
+}
+
 std::string_view Window::mouseModeName(MouseMode value) noexcept {
     return core::EnumNames<MouseMode>::name(value);
 }
@@ -46,15 +52,22 @@ Window::MouseMode Window::getMouseMode() const noexcept {
     return mouseMode;
 }
 
+bool Window::isMouseRaw() const noexcept {
+    return mouseRaw;
+}
+
 // The window takes the mode of a request once the platform grants it, unless the platform granted a newer request first, which keeps its mode.
-void Window::setMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
+void Window::setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) {
+    requireMouseModeOptions(value, options);
+
     const std::uint64_t request = ++mouseModeRequest;
     std::function<void(SystemAnswer answer)> answer = answerTo(std::move(callback));
 
     // clang-format off
-    applyMouseMode(value, [this, value, request, answer = std::move(answer)](SystemAnswer result) {
+    applyMouseMode(value, options, [this, value, options, request, answer = std::move(answer)](SystemAnswer result) {
         if (result.state == SystemAnswer::State::Granted && request > mouseModeGranted) {
             mouseMode = value;
+            mouseRaw = options.raw;
             mouseModeGranted = request;
         }
 

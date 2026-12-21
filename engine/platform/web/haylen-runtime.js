@@ -1352,12 +1352,8 @@ class HaylenPageLink {
         this.callPage("keepScreenOn", [id, value]);
     }
 
-    awaitPointerLock(id, value) {
-        this.callPage("awaitPointerLock", [id, value]);
-    }
-
-    lockPointer(id, value) {
-        this.callPage("lockPointer", [id, value]);
+    lockPointer(id, value, raw) {
+        this.callPage("lockPointer", [id, value, raw]);
     }
 
     writeClipboard(id, text) {

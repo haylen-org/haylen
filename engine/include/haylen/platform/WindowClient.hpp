@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1d81d1153a531748206ed4b5bd092c4c5964e7b1e5f299742f2b9e1aad49679c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf7d9445303605e464d8c40b33b9d31edc3962b8876bb4c28e6a41b577684ba5`.
 #pragma once
 
 #include <array>
@@ -75,6 +75,26 @@ class WindowClient final {
             result.height = value.height;
             result.refreshRate = value.refreshRate;
             result.scale = value.scale;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a request of `setMouseMode` asks for besides the mode.
+    struct MouseModeOptions {
+        bool raw{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWindowMouseModeOptions toC(const MouseModeOptions& value) noexcept {
+            HaylenPlatformWindowMouseModeOptions result{};
+            result.header.type = HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.raw = value.raw;
+            return result;
+        }
+        [[nodiscard]] static MouseModeOptions fromC(const HaylenPlatformWindowMouseModeOptions& value) noexcept {
+            MouseModeOptions result;
+            result.raw = value.raw;
             result.next = value.header.next;
             return result;
         }
@@ -202,11 +222,14 @@ class WindowClient final {
         table->setCursor(self, static_cast<std::uint32_t>(value));
     }
 
-    void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) const noexcept {
+    void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) const {
         if (table == nullptr) {
-            return;
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->setMouseMode(self, static_cast<std::uint32_t>(mode), answer);
+        const HaylenPlatformWindowMouseModeOptions optionsValue = WindowClient::MouseModeOptions::toC(options);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setMouseMode(self, static_cast<std::uint32_t>(mode), &optionsValue, answer, failure.getError());
+        failure.check(code, kName, "setMouseMode");
     }
 
     [[nodiscard]] bool canBeTransparent() const noexcept {

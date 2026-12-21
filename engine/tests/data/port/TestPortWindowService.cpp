@@ -69,7 +69,7 @@ void TestPortWindowService::setTitle(std::string_view) noexcept {}
 
 void TestPortWindowService::setCursor(WindowClient::Cursor) noexcept {}
 
-void TestPortWindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept {
+void TestPortWindowService::setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions&, HaylenCallback answer) noexcept {
     if (mode != WindowClient::MouseMode::Normal) {
         send(answer, {.state = AnswerState::Unsupported, .message = "The test port has no pointer to hide, lock or confine."});
         return;

@@ -97,8 +97,8 @@ void WindowService::showCursor() {
     haylen_js_set_cursor(appliedMouseMode == platform::Window::MouseMode::Normal ? std::string(toCssCursor(cursor)).c_str() : "none");
 }
 
-// The page locks the pointer to the canvas, which browsers allow only during an input of the person, and answers once the browser settled it. A lock that the browser refuses gives the page the mode before it again, so the next press never locks the pointer for a mode that the app no longer has.
-void WindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept {
+// The page locks the pointer to the canvas, with the raw movement of the mouse that the app asked for, which browsers allow only during an input of the person, and answers once the browser settled it. A lock that the browser refuses gives the page the mode before it again, so the next press never locks the pointer for a mode that the app no longer has.
+void WindowService::setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept {
     const platform::Window::MouseMode value = ContractWindow::read(mode);
     std::function<void(SystemAnswer answer)> reply = ContractAnswers::hold(answer);
     if (const std::optional<std::string> refusal = platform::web::Page::refuseMouseMode(value)) {
@@ -107,15 +107,17 @@ void WindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback an
     }
 
     const platform::Window::MouseMode previous = std::exchange(appliedMouseMode, value);
+    const bool previousRaw = std::exchange(appliedMouseRaw, options.raw);
     const std::uint64_t change = ++mouseModeChange;
     showCursor();
 
     // clang-format off
-    page->lockPointer(value == platform::Window::MouseMode::Locked, [this, previous, change, reply = std::move(reply)](SystemAnswer result) {
+    page->lockPointer(value == platform::Window::MouseMode::Locked, options.raw, [this, previous, previousRaw, change, reply = std::move(reply)](SystemAnswer result) {
         if (result.state != SystemAnswer::State::Granted && change == mouseModeChange) {
             appliedMouseMode = previous;
+            appliedMouseRaw = previousRaw;
             showCursor();
-            page->lockPointer(previous == platform::Window::MouseMode::Locked, [](const SystemAnswer&) {});
+            page->lockPointer(previous == platform::Window::MouseMode::Locked, previousRaw, [](const SystemAnswer&) {});
         }
 
         reply(std::move(result));

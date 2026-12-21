@@ -34,8 +34,14 @@ class WindowService final : public WindowProvider {
         // Tells why the platform keeps the mouse out of a mode, or nothing when it takes it.
         std::function<std::optional<std::string>(platform::Window::MouseMode value)> refuseMouseMode{};
 
-        // Answers once the platform settled a lock of the pointer that SDL asked for, where the platform settles it later, such as during an input of the person.
+        // Answers once the platform settled a lock of the pointer that SDL asked for, where the platform settles it later, such as UIKit, which locks it where it lets the scene of the app keep it.
         std::function<void(Answer answer)> awaitMouseLock{};
+
+        // Locks the pointer, or lets it go, where the platform locks it apart from SDL, such as a page, which asks the browser for the raw movement of the mouse itself and tells it at every change of the lock, and answers once the platform settled it.
+        std::function<void(bool value, bool raw, Answer answer)> lockPointer{};
+
+        // Reports the raw movement of a locked mouse, or stops, where the relative moves of SDL keep the acceleration of the system, such as on macOS.
+        std::function<void(bool value)> followRawMouse{};
 
         // Draws the pointer of the system the way the mouse mode leaves it, where the system draws it itself.
         std::function<void()> refreshPointer{};
@@ -75,7 +81,7 @@ class WindowService final : public WindowProvider {
     void leaveFullscreen(HaylenCallback answer) noexcept override;
     void setTitle(std::string_view value) noexcept override;
     void setCursor(WindowClient::Cursor value) noexcept override;
-    void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept override;
+    void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept override;
     [[nodiscard]] bool canBeTransparent() noexcept override;
     [[nodiscard]] bool isTakingFrames() noexcept override;
     void requestClose() noexcept override;
@@ -93,19 +99,22 @@ class WindowService final : public WindowProvider {
     void applyFullscreen(bool value, Answer answer);
     void enterDesktopFullscreen(std::string_view display, const std::optional<Display::Mode>& mode, Answer answer);
     void coverDisplay(const FullscreenRequest::Destination& destination);
-    void applyMouseMode(platform::Window::MouseMode value, Answer answer);
+    void applyMouseMode(platform::Window::MouseMode value, bool raw, Answer answer);
     void applyScreenSaver(bool suspended, Answer answer);
     [[nodiscard]] static std::optional<SDL_DisplayMode> findMode(SDL_DisplayID display, const Display::Mode& mode);
     [[nodiscard]] std::optional<std::string> refuseMouseMode(platform::Window::MouseMode value) const;
-    [[nodiscard]] bool applySdlMouseMode(platform::Window::MouseMode value);
-    void awaitMouseLock(Answer answer) const;
+    [[nodiscard]] bool applySdlMouseMode(platform::Window::MouseMode value, bool raw);
+    void restoreMouseMode(platform::Window::MouseMode value, bool raw);
+    void followRawMotion(bool value) const;
+    void settleMouseMode(platform::Window::MouseMode value, bool raw, Answer answer) const;
 
     Parts parts;
     std::optional<WindowStyle> style;
     FullscreenRequest fullscreenRequest;
 
-    // The mode of the mouse that SDL holds and the count of its changes, which tells an answer of the system that a newer mode came after it.
+    // The mode of the mouse that SDL holds, whether it reports the raw movement, and the count of its changes, which tells an answer of the system that a newer mode came after it.
     platform::Window::MouseMode appliedMouseMode = platform::Window::MouseMode::Normal;
+    bool appliedMouseRaw = false;
     std::uint64_t mouseModeChange = 0;
 };
 

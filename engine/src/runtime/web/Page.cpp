@@ -35,12 +35,8 @@ EM_JS(void, haylen_js_keep_screen_on, (double id, int value), {
     Module.haylenRuntime.page.keepScreenOn(id, value !== 0);
 });
 
-EM_JS(void, haylen_js_await_pointer_lock, (double id, int value), {
-    Module.haylenRuntime.page.awaitPointerLock(id, value !== 0);
-});
-
-EM_JS(void, haylen_js_lock_pointer, (double id, int value), {
-    Module.haylenRuntime.page.lockPointer(id, value !== 0);
+EM_JS(void, haylen_js_lock_pointer, (double id, int value, int raw), {
+    Module.haylenRuntime.page.lockPointer(id, value !== 0, raw !== 0);
 });
 
 EM_JS(void, haylen_js_write_clipboard, (double id, const char* text), {
@@ -70,6 +66,8 @@ EM_JS(char*, haylen_js_canvas_selector, (), {
 
 namespace haylen::platform::web {
 
+Page::Page(std::function<void(bool raw)> rawMouseListener) : rawMouseListener(std::move(rawMouseListener)) {}
+
 bool Page::isFullscreen() noexcept {
     return haylen_js_fullscreen() != 0;
 }
@@ -86,12 +84,12 @@ void Page::setScreenKeptOn(bool value, std::function<void(SystemAnswer answer)> 
     haylen_js_keep_screen_on(awaitGatedCall(withoutText(std::move(callback))), value ? 1 : 0);
 }
 
-void Page::awaitPointerLock(bool value, std::function<void(SystemAnswer answer)> callback) {
-    haylen_js_await_pointer_lock(awaitGatedCall(withoutText(std::move(callback))), value ? 1 : 0);
+void Page::lockPointer(bool value, bool raw, std::function<void(SystemAnswer answer)> callback) {
+    haylen_js_lock_pointer(awaitGatedCall(withoutText(std::move(callback))), value ? 1 : 0, raw ? 1 : 0);
 }
 
-void Page::lockPointer(bool value, std::function<void(SystemAnswer answer)> callback) {
-    haylen_js_lock_pointer(awaitGatedCall(withoutText(std::move(callback))), value ? 1 : 0);
+void Page::setRawMouse(bool value) const {
+    rawMouseListener(value);
 }
 
 std::optional<std::string> Page::refuseMouseMode(Window::MouseMode value) {

@@ -130,13 +130,13 @@ namespace haylen::platform::web {
 
 // The page puts the element that holds the canvas in fullscreen, locks the pointer during an input of the person, keeps the screen on through a wake lock and shows a splash of its own, and its app never ends itself.
 void Services::provideOnPage(RuntimePlugin& runtime) {
-    const auto page = std::make_shared<Page>();
+    const auto page = std::make_shared<Page>(&Services::followRawMouseOnPage);
     // clang-format off
     sdl::WindowService::Parts parts{
         .isFullscreen = &Page::isFullscreen,
         .setFullscreen = [page](bool value, std::string_view display, sdl::WindowService::Answer answer) { page->setFullscreen(value, display, std::move(answer)); },
         .refuseMouseMode = &Page::refuseMouseMode,
-        .awaitMouseLock = [page](sdl::WindowService::Answer answer) { page->awaitPointerLock(true, std::move(answer)); },
+        .lockPointer = [page](bool value, bool raw, sdl::WindowService::Answer answer) { page->lockPointer(value, raw, std::move(answer)); },
         .endSplashScreen = &Page::endSplashScreen,
         .keepScreenOn = [page](bool value, sdl::WindowService::Answer answer) { page->setScreenKeptOn(value, std::move(answer)); },
         .canQuit = false};
@@ -147,8 +147,21 @@ void Services::provideOnPage(RuntimePlugin& runtime) {
 }
 
 void Services::provideInWorker(RuntimePlugin& runtime) {
-    const auto page = std::make_shared<Page>();
+    const auto page = std::make_shared<Page>(&Services::followRawMouseInWorker);
     provide(runtime, page, port::Provision::of(std::make_shared<worker::WindowService>(page)));
+}
+
+// The moves of SDL on the page and the moves that the page posts to the worker report the raw movement of the mouse while the page tells that its lock gives it, and the runtime that plays hears it.
+void Services::followRawMouseOnPage(bool raw) {
+    if (sdl::Runtime* running = sdl::Runtime::find()) {
+        running->setRawMotion(raw);
+    }
+}
+
+void Services::followRawMouseInWorker(bool raw) {
+    if (worker::Runtime* running = worker::Runtime::find()) {
+        running->setRawMotion(raw);
+    }
 }
 
 // The page, the editor, the streams and the outputs keep what the calls of the page answer later, so the process holds each one, and the exports of the module reach them through it.

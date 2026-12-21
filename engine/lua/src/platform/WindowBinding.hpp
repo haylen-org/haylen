@@ -25,6 +25,7 @@ class WindowBinding final {
 
   private:
     static constexpr std::array<std::string_view, 2> kFullscreenOptions{"display", "mode"};
+    static constexpr std::array<std::string_view, 1> kMouseModeOptions{"raw"};
     static constexpr std::array<std::string_view, 4> kModeFields{"width", "height", "refreshRate", "scale"};
 
     [[nodiscard]] static bool isRect(lua_State* L, int index);
@@ -48,6 +49,7 @@ class WindowBinding final {
     static int setTitle(lua_State* L);
     static int setCursor(lua_State* L);
     static int mouseMode(lua_State* L);
+    static int mouseRaw(lua_State* L);
     static int setMouseMode(lua_State* L);
     static int setKeyboardVisible(lua_State* L);
     static int orientation(lua_State* L);

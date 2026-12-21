@@ -523,7 +523,7 @@ bool Runtime::isTextFieldFocused() {
 
 Events::Context Runtime::getContext() const noexcept {
     const bool appHoldsKeyboard = SDL_GetKeyboardFocus() == window.get() || outputs.holdsFocus();
-    return {.density = window.getPixelDensity(), .framebuffer = window.getPixelSize(), .modifiers = SDL_GetModState(), .appHoldsKeyboard = appHoldsKeyboard};
+    return {.density = window.getPixelDensity(), .framebuffer = window.getPixelSize(), .modifiers = SDL_GetModState(), .appHoldsKeyboard = appHoldsKeyboard, .rawMotion = rawMotion};
 }
 
 // The window reads its size and scale again as they change, before the player resizes the swapchain to its drawable and the app hears it, the frames slow down while the window shows nothing, since no display paces them then, and the host follows the window into fullscreen and out of it. The Metal view of UIKit reports the size of its drawable on its own, such as when the scene turns to the orientation of the app after the window opened, before SDL reports the window resized.

@@ -34,7 +34,7 @@ class WindowService final : public WindowProvider {
     void leaveFullscreen(HaylenCallback answer) noexcept override;
     void setTitle(std::string_view value) noexcept override;
     void setCursor(WindowClient::Cursor value) noexcept override;
-    void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept override;
+    void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept override;
     [[nodiscard]] bool canBeTransparent() noexcept override;
     [[nodiscard]] bool isTakingFrames() noexcept override;
     void requestClose() noexcept override;
@@ -55,8 +55,9 @@ class WindowService final : public WindowProvider {
     std::shared_ptr<platform::web::Page> page;
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
 
-    // The mode of the mouse that the page holds and the count of its changes, which tells an answer of the browser that a newer mode came after it.
+    // The mode of the mouse that the page holds, whether it reports the raw movement, and the count of its changes, which tells an answer of the browser that a newer mode came after it.
     platform::Window::MouseMode appliedMouseMode = platform::Window::MouseMode::Normal;
+    bool appliedMouseRaw = false;
     std::uint64_t mouseModeChange = 0;
 };
 

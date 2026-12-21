@@ -112,8 +112,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeOrientation(JNIEnv*,
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Activity>().setOrientation(portrait == JNI_TRUE ? haylen::platform::Orientation::Portrait : haylen::platform::Orientation::Landscape); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeMove(JNIEnv*, jclass, jfloat x, jfloat y, jfloat deltaX, jfloat deltaY) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Pointer::receiveMove({x, y}, {deltaX, deltaY}); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeMove(JNIEnv*, jclass, jfloat x, jfloat y, jfloat deltaX, jfloat deltaY, jboolean raw) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Pointer::receiveMove({x, y}, {deltaX, deltaY}, raw == JNI_TRUE); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenPointer_nativeButton(JNIEnv*, jclass, jint button, jboolean pressed, jfloat x, jfloat y) {

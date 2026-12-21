@@ -167,6 +167,20 @@ TEST(WindowLuaTest, PutsTheMouseInEachModeOrSaysWhyNot) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The mode `locked` asks for the raw movement of the mouse with the option `raw`, which no other mode takes.
+TEST(WindowLuaTest, LocksTheMouseWithItsRawMovement) {
+    test::LuaFixture fixture;
+    fixture.runLua("window = require('haylen.window') window.setMouseModeAsync('locked', {raw = true})");
+    EXPECT_EQ(fixture.lua("return window.mouseMode() .. ' ' .. tostring(window.mouseRaw())"), "locked true");
+
+    fixture.runLua("window.setMouseModeAsync('locked')");
+    EXPECT_EQ(fixture.lua("return window.mouseRaw()"), "false");
+    EXPECT_NE(fixture.lua("window.setMouseModeAsync('hidden', {raw = true})").find("Only the mode \"locked\" reports the raw movement of the mouse"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMouseModeAsync('locked', {rawest = true})").find("Unknown option \"rawest\"."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A call of the window that its owner or its cancellation gives up rejects as cancelled, while the request it made of the system stays.
 TEST(WindowLuaTest, TheOwnerOrTheCancellationGivesUpACallOfTheWindow) {
     test::LuaFixture fixture;

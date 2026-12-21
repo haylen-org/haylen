@@ -16,10 +16,11 @@ std::optional<Event> Events::translateKey(std::string_view code, bool down, bool
 }
 
 // Buttons beyond the three the engine names, such as the back and forward buttons of a mouse, reach the app as nothing.
-std::optional<Event> Events::translateMouse(Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers, float density) noexcept {
+std::optional<Event> Events::translateMouse(Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers, float density, bool rawMotion) noexcept {
     const math::Vec2 pixels{position.x * density, position.y * density};
     if (change == Mouse::Move) {
-        return Event{.type = Event::Type::MouseMove, .modifiers = platform::web::PageModifiers::read(modifiers), .position = pixels, .delta = {movement.x * density, movement.y * density}};
+        const math::Vec2 rawDelta = rawMotion ? movement : math::Vec2{};
+        return Event{.type = Event::Type::MouseMove, .modifiers = platform::web::PageModifiers::read(modifiers), .position = pixels, .delta = {movement.x * density, movement.y * density}, .rawDelta = rawDelta};
     }
 
     const std::optional<input::MouseButton> pressed = toMouseButton(button);

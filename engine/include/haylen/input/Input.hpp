@@ -108,6 +108,10 @@ class Input final {
     [[nodiscard]] math::Vec2 getMouseDelta() const noexcept {
         return mouseDelta;
     }
+    // How far the locked mouse moved in the frame in the counts of the device, without the acceleration of the system, while the window holds it with the option `raw` of `Window::setMouseMode`, and zero otherwise.
+    [[nodiscard]] math::Vec2 getMouseRawDelta() const noexcept {
+        return mouseRawDelta;
+    }
     // The scroll of the frame in steps of a wheel, where precise scrolls count `kPointsPerLine` points as a step.
     [[nodiscard]] math::Vec2 getMouseScroll() const noexcept {
         return mouseScroll;
@@ -255,6 +259,7 @@ class Input final {
     math::Vec2 mousePosition{};
     math::Vec2 mouseFramebufferPosition{};
     math::Vec2 mouseDelta{};
+    math::Vec2 mouseRawDelta{};
     math::Vec2 mouseScroll{};
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;

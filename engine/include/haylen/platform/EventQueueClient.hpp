@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `364ea71fa9319c56e2cfff9c4b6ceeb8b6083b147aba9ae4c27c88695e474226`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a11deb5005802ea3f9f9eda5ab025b02c0f4c2bfdb40ceca8906aa317c403378`.
 #pragma once
 
 #include <array>
@@ -151,6 +151,7 @@ class EventQueueClient final {
         EventQueueClient::Pen pen{};
         math::Vec2 position{};
         math::Vec2 delta{};
+        math::Vec2 rawDelta{};
         math::Vec2 scroll{};
         bool preciseScroll{};
         DisplaysClient::ScrollPhase scrollPhase{};
@@ -191,6 +192,7 @@ class EventQueueClient final {
             result.pen = EventQueueClient::Pen::toC(value.pen);
             result.position = core::ContractValues::toC(value.position);
             result.delta = core::ContractValues::toC(value.delta);
+            result.rawDelta = core::ContractValues::toC(value.rawDelta);
             result.scroll = core::ContractValues::toC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<std::uint32_t>(value.scrollPhase);
@@ -230,6 +232,7 @@ class EventQueueClient final {
             result.pen = EventQueueClient::Pen::fromC(value.pen);
             result.position = core::ContractValues::fromC(value.position);
             result.delta = core::ContractValues::fromC(value.delta);
+            result.rawDelta = core::ContractValues::fromC(value.rawDelta);
             result.scroll = core::ContractValues::fromC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<DisplaysClient::ScrollPhase>(value.scrollPhase);

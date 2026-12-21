@@ -99,7 +99,7 @@ void EnginePlatform::applyWindowOptions() {
     window.setMousePassthrough(configured.mousePassthrough ? Window::Passthrough::Whole : Window::Passthrough::Off, {});
 
     // Every platform grants the mode `Normal`, so the mouse goes free without an answer.
-    window.setMouseMode(Window::MouseMode::Normal, {});
+    window.setMouseMode(Window::MouseMode::Normal, {}, {});
     window.setCursor(Window::Cursor::Default);
     window.setKeyboardVisible(false);
 }
@@ -479,7 +479,7 @@ void EnginePlatform::markFrameDrawn() noexcept {
 
 // The player reaches the buttons of the error screen with the mouse, also when the app hid, locked or confined it.
 void EnginePlatform::reportError(const core::Json& record) {
-    state.window.setMouseMode(Window::MouseMode::Normal, {});
+    state.window.setMouseMode(Window::MouseMode::Normal, {}, {});
     reportToNativeParts(nativeCalls, record);
     state.nativeApi.reportError(record);
 }

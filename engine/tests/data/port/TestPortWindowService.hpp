@@ -29,7 +29,7 @@ class TestPortWindowService final : public WindowProvider {
     void leaveFullscreen(HaylenCallback answer) noexcept override;
     void setTitle(std::string_view value) noexcept override;
     void setCursor(WindowClient::Cursor value) noexcept override;
-    void setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept override;
+    void setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept override;
     [[nodiscard]] bool canBeTransparent() noexcept override;
     [[nodiscard]] bool isTakingFrames() noexcept override;
     void requestClose() noexcept override;

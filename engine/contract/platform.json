@@ -1594,6 +1594,7 @@
             {"name": "pen", "type": "struct<Pen>", "documentation": "What the pen of the mouse event reports."},
             {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
             {"name": "delta", "type": "vec2", "documentation": "How far the pointer moved."},
+            {"name": "rawDelta", "type": "vec2", "documentation": "How far a locked mouse moved in the counts of the device, without the acceleration of the system, while the mode `locked` holds it with `raw`, or zero."},
             {"name": "scroll", "type": "vec2", "documentation": "How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise."},
             {"name": "preciseScroll", "type": "bool", "documentation": "Whether a precise device, such as a trackpad, scrolls."},
             {"name": "scrollPhase", "type": "enum<Displays.ScrollPhase>", "documentation": "The phase of the gesture of the scroll."},
@@ -2709,6 +2710,13 @@
             {"name": "refreshRate", "type": "f32", "documentation": "The refresh rate of the mode in hertz."},
             {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the mode."}
           ]
+        },
+        {
+          "name": "MouseModeOptions",
+          "documentation": "What a request of `setMouseMode` asks for besides the mode.",
+          "fields": [
+            {"name": "raw", "type": "bool", "documentation": "Whether the mode `locked` reports the counts of the device without the acceleration of the system, which a platform without them answers with `unsupported`."}
+          ]
         }
       ],
       "functions": [
@@ -2832,9 +2840,10 @@
           "name": "setMouseMode",
           "documentation": "Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "mode", "type": "enum<MouseMode>", "documentation": "The mode."},
+            {"name": "options", "type": "struct<MouseModeOptions>", "documentation": "What the request asks for besides the mode."},
             {"name": "answer", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
           ]
         },

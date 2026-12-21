@@ -98,7 +98,7 @@ void Runtime::receiveMouse(Events::Mouse change, int button, math::Vec2 position
         return;
     }
 
-    if (const std::optional<Event> mouse = Events::translateMouse(change, button, position, movement, modifiers, running->window.getPixelDensity())) {
+    if (const std::optional<Event> mouse = Events::translateMouse(change, button, position, movement, modifiers, running->window.getPixelDensity(), running->rawMotion)) {
         running->deliver(*mouse);
     }
 }

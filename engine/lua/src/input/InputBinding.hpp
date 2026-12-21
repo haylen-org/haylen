@@ -39,6 +39,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
     static constexpr float kRumbleSeconds = 0.2F;
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};
+    static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
     static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
     static constexpr std::array<std::string_view, 8> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
 

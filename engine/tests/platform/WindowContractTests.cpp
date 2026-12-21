@@ -82,8 +82,9 @@ class WindowContractTest : public ::testing::Test {
             cursor = ContractWindow::read(value);
         }
 
-        void setMouseMode(WindowClient::MouseMode value, HaylenCallback answer) noexcept override {
+        void setMouseMode(WindowClient::MouseMode value, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept override {
             mouseMode = ContractWindow::read(value);
+            mouseRaw = options.raw;
             ContractAnswers::hold(answer)(reply);
         }
 
@@ -131,6 +132,7 @@ class WindowContractTest : public ::testing::Test {
         std::string title;
         Window::Cursor cursor = Window::Cursor::Default;
         Window::MouseMode mouseMode = Window::MouseMode::Normal;
+        bool mouseRaw = false;
         std::int32_t frameRate = 0;
         GpuApi api = GpuApi::None;
         int renewals = 0;
@@ -164,9 +166,10 @@ TEST_F(WindowContractTest, LeavesTheModeToTheSystemForAFullscreenWithoutOne) {
 TEST_F(WindowContractTest, HandsTheRefusalOfAMouseModeBackToTheEngine) {
     window.reply = {.state = SystemAnswer::State::Unsupported, .message = "The window has no pointer to lock."};
 
-    client.setMouseMode(ContractWindow::write(Window::MouseMode::Locked), ContractAnswers::make([this](SystemAnswer value) { heard = value; }));
+    client.setMouseMode(ContractWindow::write(Window::MouseMode::Locked), {.raw = true}, ContractAnswers::make([this](SystemAnswer value) { heard = value; }));
 
     EXPECT_EQ(window.mouseMode, Window::MouseMode::Locked);
+    EXPECT_TRUE(window.mouseRaw);
     ASSERT_TRUE(heard.has_value());
     EXPECT_EQ(heard->state, SystemAnswer::State::Unsupported);
     EXPECT_EQ(heard->message, "The window has no pointer to lock.");

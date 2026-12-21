@@ -16,6 +16,9 @@ namespace haylen::platform::web {
 // The page that hosts the web runtime, reached through the page side of `platform/web/haylen-page.js` in `Module.haylenRuntime.page`: its canvas, its fullscreen, its wake lock, the lock of the pointer, its clipboard, the screens of the browser, the lock of its orientation, its splash and its visibility. The calls that a browser may gate answer later, and the page keeps each one until the browser settled it.
 class Page final {
   public:
+    // Takes what hears whether the pointer that the page locked reports the raw movement of the mouse, which the page tells at every change of the lock and the runtime of the mode hands its moves.
+    explicit Page(std::function<void(bool raw)> rawMouseListener);
+
     // Returns the CSS selector of the canvas the page handed to the runtime as `Module.canvas`.
     [[nodiscard]] static std::string getCanvasSelector();
 
@@ -44,11 +47,11 @@ class Page final {
     // Keeps the screen on through a wake lock of the browser while the page shows, or lets it go, and answers with the first request of the lock.
     void setScreenKeptOn(bool value, std::function<void(SystemAnswer answer)> callback);
 
-    // Answers once the browser locked the pointer that SDL asked for, or refused it, within a bound.
-    void awaitPointerLock(bool value, std::function<void(SystemAnswer answer)> callback);
+    // Locks the pointer to the canvas, with the raw movement of the mouse that the option `unadjustedMovement` of the Pointer Lock API gives, or lets it go, and answers once the browser settled it. A browser without the option answers `Unsupported` for the raw movement, and keeps the lock before it.
+    void lockPointer(bool value, bool raw, std::function<void(SystemAnswer answer)> callback);
 
-    // Locks the pointer to the canvas, or releases it, for the Worker mode, whose page asks the browser itself, and answers as `awaitPointerLock` does.
-    void lockPointer(bool value, std::function<void(SystemAnswer answer)> callback);
+    // Tells the runtime whether the pointer that the page locked reports the raw movement of the mouse.
+    void setRawMouse(bool value) const;
 
     // The other calls that a browser may gate: the writes and reads of its clipboard, the request to see every screen and the lock of the orientation, which browsers allow only where the Screen Orientation API does, usually on a fullscreen page of a phone.
     void setClipboard(std::string_view text, std::function<void(SystemAnswer answer)> callback);
@@ -65,6 +68,8 @@ class Page final {
     // Keeps the callback of a gated call until the page answers it, and returns its id.
     [[nodiscard]] double awaitGatedCall(GatedCallback callback);
     [[nodiscard]] static GatedCallback withoutText(std::function<void(SystemAnswer answer)> callback);
+
+    std::function<void(bool raw)> rawMouseListener;
 
     // The gated calls that the page has not answered yet.
     std::unordered_map<std::uint64_t, GatedCallback> gatedCalls;

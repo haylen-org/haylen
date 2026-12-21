@@ -64,8 +64,8 @@ void ServiceWindow::setCursor(Cursor value) {
     window.setCursor(ContractWindow::write(value));
 }
 
-void ServiceWindow::applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) {
-    window.setMouseMode(ContractWindow::write(value), ContractAnswers::make(std::move(callback)));
+void ServiceWindow::applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) {
+    window.setMouseMode(ContractWindow::write(value), {.raw = options.raw}, ContractAnswers::make(std::move(callback)));
 }
 
 bool ServiceWindow::canBeTransparent() const noexcept {

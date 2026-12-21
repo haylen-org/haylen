@@ -18,6 +18,7 @@ final class HaylenPointer {
     static final class State {
         private volatile int cursor;
         private volatile int mode = MODE_NORMAL;
+        private volatile boolean raw;
     }
 
     private HaylenPointer() {}
@@ -28,13 +29,15 @@ final class HaylenPointer {
         refreshActivity();
     }
 
-    // Called from the frame thread with the value of `Window::MouseMode`, which the native side keeps to the modes that Android has.
-    static void setMode(int value) {
+    // Called from the frame thread with the value of `Window::MouseMode`, which the native side keeps to the modes that Android has, and whether the locked mouse reports its raw movement, which a captured mouse of Android always reports.
+    static void setMode(int value, boolean raw) {
         if (value != MODE_NORMAL && value != MODE_HIDDEN && value != MODE_LOCKED) {
             throw new IllegalArgumentException("Android has no mouse mode " + value + ".");
         }
 
-        state().mode = value;
+        State state = state();
+        state.mode = value;
+        state.raw = raw;
         refreshActivity();
     }
 
@@ -51,7 +54,7 @@ final class HaylenPointer {
         }
     }
 
-    // Called on the main thread with the events of the captured pointer. A captured mouse stays in the middle of the surface and reports how far it moves in pixels of the window, with every sample that Android batched into the event, the buttons that it presses and releases and the steps of its wheel. A captured touchpad reports where its fingers lie instead, which the app does not read.
+    // Called on the main thread with the events of the captured pointer. A captured mouse stays in the middle of the surface and reports how far it moves in the counts of the device, without the acceleration of the system, with every sample that Android batched into the event, the buttons that it presses and releases and the steps of its wheel. A captured touchpad reports where its fingers lie instead, which the app does not read.
     static boolean receive(View surface, MotionEvent event) {
         if (!event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
             return false;
@@ -68,7 +71,7 @@ final class HaylenPointer {
                     deltaY += event.getHistoricalY(index);
                 }
 
-                nativeMove(x, y, deltaX, deltaY);
+                nativeMove(x, y, deltaX, deltaY, state().raw);
                 return true;
             }
             case MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
@@ -111,7 +114,7 @@ final class HaylenPointer {
         return HaylenProcess.get().pointer();
     }
 
-    private static native void nativeMove(float x, float y, float deltaX, float deltaY);
+    private static native void nativeMove(float x, float y, float deltaX, float deltaY, boolean raw);
 
     private static native void nativeButton(int button, boolean pressed, float x, float y);
 

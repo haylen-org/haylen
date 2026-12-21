@@ -94,6 +94,8 @@ struct Event {
     Pen pen{};
     math::Vec2 position{};
     math::Vec2 delta{};
+    // How far a locked mouse moved in the counts of the device, without the acceleration of the system, while `Window::setMouseMode` holds it with the option `raw`, and zero otherwise.
+    math::Vec2 rawDelta{};
     // A scroll moves by the points of the screen that a precise device, such as a trackpad, reports when `preciseScroll` is set, and by steps of a wheel otherwise, with positive values for scrolling up and to the left.
     math::Vec2 scroll{};
     bool preciseScroll = false;

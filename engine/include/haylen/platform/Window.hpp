@@ -48,6 +48,11 @@ class Window {
         ConfinedHidden,
     };
 
+    // What a request of `setMouseMode` asks for besides the mode: whether a locked mouse reports how far the device moves in its own counts, without the acceleration of the system, as a camera that turns by the hand of the player needs.
+    struct MouseModeOptions {
+        bool raw = false;
+    };
+
     // Where clicks pass through the window to what is behind it: nowhere, everywhere, or everywhere outside the regions that keep the mouse for the app.
     enum class Passthrough : std::uint8_t {
         Off,
@@ -99,6 +104,9 @@ class Window {
     // Throws `std::invalid_argument` for a pixel density cap that is not 0 or a positive finite number.
     static void requireMaxPixelDensity(float value);
 
+    // Throws `std::invalid_argument` for the option `raw` with any mode but `Locked`.
+    static void requireMouseModeOptions(MouseMode value, MouseModeOptions options);
+
     // The name of a mouse mode as Lua writes it, such as `confinedHidden`.
     [[nodiscard]] static std::string_view mouseModeName(MouseMode value) noexcept;
 
@@ -119,8 +127,11 @@ class Window {
     // The mode of the mouse over the window, which changes once the platform granted a request of `setMouseMode`.
     [[nodiscard]] MouseMode getMouseMode() const noexcept;
 
-    // Puts the mouse in the mode and answers like `setFullscreen`, while a request that the platform grants after a newer one leaves the mode to the newer one. Every platform grants `Normal`. Desktops grant every mode, and a mode that holds the pointer lets it go while the window has no focus and holds it again once the window gets it back. Browsers hide the pointer over the canvas, lock it only during a click or a key of the person and keep no pointer inside the page, iPads and Mac Catalyst windows hide the pointer and lock it where the system lets the app, such as an app that fills the screen, and phones, TVs and headsets have no pointer that an app controls, so the modes that they cannot keep answer `Unsupported`.
-    void setMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback);
+    // Whether the locked mouse reports its raw movement, which the granted request of `setMouseMode` with the option `raw` gives.
+    [[nodiscard]] bool isMouseRaw() const noexcept;
+
+    // Puts the mouse in the mode and answers like `setFullscreen`, while a request that the platform grants after a newer one leaves the mode to the newer one. Every platform grants `Normal`. Desktops grant every mode, and a mode that holds the pointer lets it go while the window has no focus and holds it again once the window gets it back. Browsers hide the pointer over the canvas, lock it only during a click or a key of the person and keep no pointer inside the page, iPads and Mac Catalyst windows hide the pointer and lock it where the system lets the app, such as an app that fills the screen, and phones, TVs and headsets have no pointer that an app controls, so the modes that they cannot keep answer `Unsupported`. The option `raw` asks a locked mouse for the counts of the device without the acceleration of the system, which desktops, Android, iPads and the browsers with the option `unadjustedMovement` of the Pointer Lock API give, and the platforms without it answer `Unsupported`. Throws `std::invalid_argument` as `requireMouseModeOptions` does.
+    void setMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback);
     virtual void setKeyboardVisible(bool value) = 0;
     virtual void requestQuit() = 0;
 
@@ -197,7 +208,7 @@ class Window {
     // What `setFullscreen`, `enterFullscreen`, `setMouseMode`, `setKeepScreenOn` and `lockOrientation` do on the platform, which always receive a callback.
     virtual void applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyFullscreenTarget(const Fullscreen& value, std::function<void(SystemAnswer answer)> callback) = 0;
-    virtual void applyMouseMode(MouseMode value, std::function<void(SystemAnswer answer)> callback) = 0;
+    virtual void applyMouseMode(MouseMode value, MouseModeOptions options, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) = 0;
 
@@ -205,6 +216,7 @@ class Window {
     [[nodiscard]] static std::function<void(SystemAnswer answer)> answerTo(std::function<void(SystemAnswer answer)> callback);
 
     MouseMode mouseMode = MouseMode::Normal;
+    bool mouseRaw = false;
     std::uint64_t mouseModeRequest = 0;
     std::uint64_t mouseModeGranted = 0;
 };

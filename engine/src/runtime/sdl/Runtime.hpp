@@ -113,6 +113,11 @@ class Runtime final {
     // Shows the cursor of the system over the window, which SDL makes the first time the app shows it.
     void showCursor(platform::Window::Cursor value);
 
+    // Whether the relative moves of SDL are the counts of the mouse without the acceleration of the system, which the moves of the window then report as their raw delta.
+    void setRawMotion(bool value) noexcept {
+        rawMotion = value;
+    }
+
 #if !defined(__APPLE__) || TARGET_OS_OSX
     [[nodiscard]] Gamepads& getGamepads() noexcept {
         return gamepads;
@@ -239,6 +244,7 @@ class Runtime final {
     bool started = false;
     bool closing = false;
     bool takingFrames = true;
+    bool rawMotion = false;
 
     // The cursors of the system, which SDL makes the first time the app shows each one.
     std::array<SDL_Cursor*, static_cast<std::size_t>(platform::Window::Cursor::NotAllowed) + 1> cursors{};

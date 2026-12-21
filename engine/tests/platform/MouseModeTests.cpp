@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <deque>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -14,9 +15,9 @@ namespace haylen::platform {
 class MouseModeTest : public ::testing::Test {
   protected:
     // Asks the window for the mode and returns where its answer lands, which records the state of each answer.
-    std::vector<SystemAnswer::State>& request(Window::MouseMode mode) {
+    std::vector<SystemAnswer::State>& request(Window::MouseMode mode, Window::MouseModeOptions options = {}) {
         std::vector<SystemAnswer::State>& states = answers.emplace_back();
-        window().setMouseMode(mode, [&states](SystemAnswer answer) { states.push_back(answer.state); });
+        window().setMouseMode(mode, options, [&states](SystemAnswer answer) { states.push_back(answer.state); });
         return states;
     }
 
@@ -48,6 +49,24 @@ TEST_F(MouseModeTest, KeepsTheModeBeforeARequestThatThePlatformRefuses) {
     ASSERT_EQ(states.size(), 1U);
     EXPECT_EQ(states.front(), SystemAnswer::State::Denied);
     EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Hidden);
+}
+
+TEST_F(MouseModeTest, ReportsTheRawMovementOfTheLockThatThePlatformGranted) {
+    ASSERT_EQ(request(Window::MouseMode::Locked, {.raw = true}).size(), 1U);
+    EXPECT_TRUE(window().isMouseRaw());
+
+    fixture.device().setWindowAnswer({.state = SystemAnswer::State::Unsupported, .message = "The browser gives no raw movement of the mouse."});
+    ASSERT_EQ(request(Window::MouseMode::Locked).size(), 1U);
+    EXPECT_TRUE(window().isMouseRaw()) << "A refused request keeps the raw movement of the lock before it.";
+
+    fixture.device().setWindowAnswer({.state = SystemAnswer::State::Granted});
+    ASSERT_EQ(request(Window::MouseMode::Normal).size(), 1U);
+    EXPECT_FALSE(window().isMouseRaw());
+}
+
+TEST_F(MouseModeTest, RefusesTheRawMovementForAModeThatDoesNotLockTheMouse) {
+    EXPECT_THROW(request(Window::MouseMode::Hidden, {.raw = true}), std::invalid_argument);
+    EXPECT_EQ(window().getMouseMode(), Window::MouseMode::Normal);
 }
 
 TEST_F(MouseModeTest, LeavesTheModeToANewerRequestThatThePlatformGrantedFirst) {

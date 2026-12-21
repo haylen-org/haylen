@@ -46,6 +46,8 @@ class Services final {
 
     static void provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page, port::Provision window);
     static void endProcess();
+    static void followRawMouseOnPage(bool raw);
+    static void followRawMouseInWorker(bool raw);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
     [[nodiscard]] static Orientation getOrientation();
     static void setStatusBar(Window::StatusBar value);

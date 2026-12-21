@@ -3179,36 +3179,88 @@ class HaylenFullscreen {
     }
 }
 
-// The browser locks the pointer that SDL asks for during an input of the person, at once or at the next one, and tells the page through its events. A lock that no event settles within the bound is one that the browser keeps waiting for an input of the person. In the Worker mode the page asks the browser for the lock itself, and again at the next press on the canvas.
+// The page locks the pointer to the canvas itself, in both modes, since only its request names the option `unadjustedMovement` of the Pointer Lock API, which gives the raw movement of the mouse. The browser locks it during an input of the person and settles the request through its promise, or through its events where the request returns no promise, and a lock that no event settles within the bound is one that the browser keeps waiting for an input of the person. A press of the mouse on the canvas locks the pointer again while the app keeps the mode "locked" after the browser let it go, such as at Escape, and every change of the lock tells the engine whether the mouse reports its raw movement.
 class HaylenPointerLock {
     static kWaitMilliseconds = 5000;
     static kRefusal = "The browser locks the pointer only during a click or a key of the person, so the app locks it from one.";
+    static kNoRawMovement = "The browser gives no raw movement of the mouse, since its Pointer Lock API lacks the option \"unadjustedMovement\".";
 
     constructor(page) {
         this.page = page;
         this.wanted = false;
+        this.wantedRaw = false;
+        this.raw = false;
+        this.reportedRaw = false;
     }
 
     isLocked() {
         return document.pointerLockElement === Module.canvas;
     }
 
-    await(id, value) {
-        this.page.gated.settle(id, () => this.wait(value));
+    follow() {
+        Module.canvas.addEventListener("pointerdown", (event) => this.relock(event));
+        document.addEventListener("pointerlockchange", () => this.report());
     }
 
-    wait(value) {
+    lock(id, value, raw) {
+        this.wanted = value;
+        this.wantedRaw = raw;
+        this.page.gated.settle(id, () => this.change(value, raw));
+    }
+
+    change(value, raw) {
+        if (!value) {
+            if (this.isLocked()) {
+                document.exitPointerLock();
+            }
+
+            return { state: "granted" };
+        }
+
+        if (this.isLocked() && this.raw === raw) {
+            return { state: "granted" };
+        }
+
+        if (typeof Module.canvas.requestPointerLock !== "function") {
+            return { state: "unsupported", message: "The browser has no Pointer Lock API." };
+        }
+
+        return this.request(raw);
+    }
+
+    // Resolves with the answer of the browser. A browser whose request returns no promise lacks the option `unadjustedMovement`, so a lock that it grants for the raw movement ends at once.
+    request(raw) {
+        const pending = Module.canvas.requestPointerLock(raw ? { unadjustedMovement: true } : undefined);
+        if (!(pending instanceof Promise)) {
+            return this.wait().then((answer) => this.withoutPromise(answer, raw));
+        }
+
+        return pending.then(
+            () => this.granted(raw),
+            (error) => (error.name === "NotSupportedError" ? { state: "unsupported", message: HaylenPointerLock.kNoRawMovement } : { state: "denied", message: HaylenPointerLock.kRefusal }),
+        );
+    }
+
+    granted(raw) {
+        this.raw = raw;
+        this.report();
+        return { state: "granted" };
+    }
+
+    withoutPromise(answer, raw) {
+        if (!raw) {
+            return answer.state === "granted" ? this.granted(false) : answer;
+        }
+
+        if (this.isLocked()) {
+            document.exitPointerLock();
+        }
+
+        return { state: "unsupported", message: HaylenPointerLock.kNoRawMovement };
+    }
+
+    wait() {
         return new Promise((resolve) => {
-            if (!value || this.isLocked()) {
-                resolve({ state: "granted" });
-                return;
-            }
-
-            if (typeof Module.canvas.requestPointerLock !== "function") {
-                resolve({ state: "unsupported", message: "The browser has no Pointer Lock API." });
-                return;
-            }
-
             const settle = (answer) => {
                 clearTimeout(timer);
                 document.removeEventListener("pointerlockchange", changed);
@@ -3223,15 +3275,23 @@ class HaylenPointerLock {
         });
     }
 
-    lock(id, value) {
-        this.wanted = value;
-        if (value && !this.isLocked()) {
-            Module.canvas.requestPointerLock();
-        } else if (!value && this.isLocked()) {
-            document.exitPointerLock();
+    // The answer of a press reaches the engine through the change of the lock alone, since the mode of the app stays "locked" either way.
+    relock(event) {
+        if (event.pointerType !== "mouse" || !this.wanted || this.isLocked()) {
+            return;
         }
 
-        this.await(id, value);
+        this.request(this.wantedRaw);
+    }
+
+    report() {
+        const raw = this.isLocked() && this.raw;
+        if (raw === this.reportedRaw) {
+            return;
+        }
+
+        this.reportedRaw = raw;
+        this.page.callEngine("haylen_web_raw_mouse", ["number"], [raw ? 1 : 0]);
     }
 
     release() {
@@ -3828,15 +3888,11 @@ class HaylenWorkerBridge {
         this.call("haylen_worker_change", null, ["number"], [change]);
     }
 
-    // Pointers of a mouse go to the engine as the mouse, captured by the canvas while a button is down, and touches and pens that touch as fingers, with their positions in CSS pixels of the canvas box and what a pen reports. A pen that hovers moves the pointer. A press locks the pointer that the app asked to lock and the browser has not locked yet.
+    // Pointers of a mouse go to the engine as the mouse, captured by the canvas while a button is down, and touches and pens that touch as fingers, with their positions in CSS pixels of the canvas box and what a pen reports. A pen that hovers moves the pointer.
     pointer(event) {
         const canvas = Module.canvas;
         const pen = event.pointerType === "pen";
         const finger = event.pointerType === "touch" || pen;
-        if (event.type === "pointerdown" && this.page.pointerLock.wanted && !this.page.pointerLock.isLocked() && !finger) {
-            canvas.requestPointerLock();
-        }
-
         if (pen && event.type === "pointermove" && event.buttons === 0) {
             this.hover(event);
             return;
@@ -4219,6 +4275,7 @@ class HaylenPage {
         }
 
         this.textFields.follow();
+        this.pointerLock.follow();
         document.addEventListener("visibilitychange", () => {
             this.reportVisibility();
             this.audio.unlock();
@@ -4382,12 +4439,8 @@ class HaylenPage {
         this.wakeLock.keepOn(id, value);
     }
 
-    awaitPointerLock(id, value) {
-        this.pointerLock.await(id, value);
-    }
-
-    lockPointer(id, value) {
-        this.pointerLock.lock(id, value);
+    lockPointer(id, value, raw) {
+        this.pointerLock.lock(id, value, raw);
     }
 
     writeClipboard(id, text) {

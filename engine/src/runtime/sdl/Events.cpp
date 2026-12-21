@@ -28,7 +28,7 @@ void Events::translate(const SDL_Event& source, const Context& context, std::vec
     case SDL_EVENT_MOUSE_BUTTON_UP:
     case SDL_EVENT_MOUSE_MOTION:
     case SDL_EVENT_MOUSE_WHEEL:
-        if (const std::optional<platform::Event> pointer = translatePointer(source, context.density, context.modifiers)) {
+        if (const std::optional<platform::Event> pointer = translatePointer(source, context.density, context.modifiers, context.rawMotion)) {
             events.push_back(*pointer);
         }
 
@@ -79,7 +79,7 @@ void Events::translate(const SDL_Event& source, const Context& context, std::vec
 }
 
 // Buttons beyond the three the engine names, such as the back and forward buttons of a mouse, reach the app as nothing. The wheels of SDL scroll right with positive steps, while the engine scrolls left with them.
-std::optional<platform::Event> Events::translatePointer(const SDL_Event& source, float scale, SDL_Keymod modifiers) noexcept {
+std::optional<platform::Event> Events::translatePointer(const SDL_Event& source, float scale, SDL_Keymod modifiers, bool rawMotion) noexcept {
     const input::KeyModifiers held = toModifiers(modifiers);
     switch (source.type) {
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -92,8 +92,10 @@ std::optional<platform::Event> Events::translatePointer(const SDL_Event& source,
         const platform::Event::Type type = source.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? platform::Event::Type::MouseDown : platform::Event::Type::MouseUp;
         return platform::Event{.type = type, .modifiers = held, .mouseButton = *button, .position = {source.button.x * scale, source.button.y * scale}};
     }
-    case SDL_EVENT_MOUSE_MOTION:
-        return platform::Event{.type = platform::Event::Type::MouseMove, .modifiers = held, .position = {source.motion.x * scale, source.motion.y * scale}, .delta = {source.motion.xrel * scale, source.motion.yrel * scale}};
+    case SDL_EVENT_MOUSE_MOTION: {
+        const math::Vec2 rawDelta = rawMotion ? math::Vec2{source.motion.xrel, source.motion.yrel} : math::Vec2{};
+        return platform::Event{.type = platform::Event::Type::MouseMove, .modifiers = held, .position = {source.motion.x * scale, source.motion.y * scale}, .delta = {source.motion.xrel * scale, source.motion.yrel * scale}, .rawDelta = rawDelta};
+    }
     case SDL_EVENT_MOUSE_WHEEL:
         return platform::Event{.type = platform::Event::Type::MouseScroll, .modifiers = held, .position = {source.wheel.mouse_x * scale, source.wheel.mouse_y * scale}, .scroll = {-source.wheel.x, source.wheel.y}};
     default:

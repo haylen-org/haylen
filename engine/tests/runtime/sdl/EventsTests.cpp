@@ -179,6 +179,12 @@ TEST_F(EventsTest, PlacesTheMouseInFramebufferPixels) {
     ASSERT_EQ(moved.size(), 1U);
     EXPECT_EQ(moved[0].position, math::Vec2(10.0F, 12.0F));
     EXPECT_EQ(moved[0].delta, math::Vec2(6.0F, -4.0F));
+    EXPECT_EQ(moved[0].rawDelta, math::Vec2{}) << "A move reports raw counts only while the lock of the mouse asks for them.";
+
+    const std::vector<platform::Event> counted = translate(motion, {.density = 2.0F, .rawMotion = true});
+    ASSERT_EQ(counted.size(), 1U);
+    EXPECT_EQ(counted[0].delta, math::Vec2(6.0F, -4.0F));
+    EXPECT_EQ(counted[0].rawDelta, math::Vec2(3.0F, -2.0F)) << "The raw delta keeps the counts of the mouse as SDL reports them.";
 }
 
 TEST_F(EventsTest, ScrollsWheelsLeftAndUpWithPositiveSteps) {
@@ -199,7 +205,7 @@ TEST_F(EventsTest, TranslatesThePointerOfEveryWindowAlike) {
     wheel.wheel.y = 2.0F;
     wheel.wheel.mouse_x = 4.0F;
     wheel.wheel.mouse_y = 8.0F;
-    const std::optional<platform::Event> scrolled = Events::translatePointer(wheel, 0.5F, SDL_KMOD_LSHIFT);
+    const std::optional<platform::Event> scrolled = Events::translatePointer(wheel, 0.5F, SDL_KMOD_LSHIFT, false);
     ASSERT_TRUE(scrolled.has_value());
     EXPECT_EQ(scrolled->type, platform::Event::Type::MouseScroll);
     EXPECT_EQ(scrolled->scroll, math::Vec2(-1.0F, 2.0F));
@@ -208,12 +214,12 @@ TEST_F(EventsTest, TranslatesThePointerOfEveryWindowAlike) {
 
     SDL_Event button = makeEvent(SDL_EVENT_MOUSE_BUTTON_DOWN);
     button.button.button = SDL_BUTTON_X2;
-    EXPECT_FALSE(Events::translatePointer(button, 1.0F, SDL_KMOD_NONE).has_value());
+    EXPECT_FALSE(Events::translatePointer(button, 1.0F, SDL_KMOD_NONE, false).has_value());
     button.button.button = SDL_BUTTON_LEFT;
-    const std::optional<platform::Event> pressed = Events::translatePointer(button, 1.0F, SDL_KMOD_RCTRL);
+    const std::optional<platform::Event> pressed = Events::translatePointer(button, 1.0F, SDL_KMOD_RCTRL, false);
     ASSERT_TRUE(pressed.has_value());
     EXPECT_TRUE(pressed->modifiers.control);
-    EXPECT_FALSE(Events::translatePointer(makeEvent(SDL_EVENT_KEY_DOWN), 1.0F, SDL_KMOD_NONE).has_value());
+    EXPECT_FALSE(Events::translatePointer(makeEvent(SDL_EVENT_KEY_DOWN), 1.0F, SDL_KMOD_NONE, false).has_value());
 }
 
 // The app keeps its focus while the keyboard goes from its window to the window of an output and back, and loses it once the keyboard leaves through the window of an output.

@@ -72,6 +72,7 @@
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
 #import "runtime/sdl/apple/Application.hpp"
+#import "runtime/sdl/apple/RawMouse.hpp"
 #if !TARGET_OS_OSX
 #include "haylen/core/Kernel.hpp"
 #include "platform/BackgroundHoldsService.hpp"
@@ -146,7 +147,9 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format on
 #if TARGET_OS_OSX
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
-    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
+    // The relative moves of SDL on macOS keep the acceleration of the system, so GameController reports the raw movement of the mice.
+    const auto rawMouse = std::make_shared<sdl::apple::RawMouse>();
+    const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle, .followRawMouse = [rawMouse](bool value) { rawMouse->follow(value); }});
     runtime.addCapability(window);
     runtime.provide(port::Provision::of(window));
     const auto appleDesktop = std::make_shared<Desktop>();

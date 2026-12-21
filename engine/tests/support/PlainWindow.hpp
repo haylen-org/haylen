@@ -68,7 +68,7 @@ class PlainWindow : public platform::WindowProvider {
 
     void setCursor(platform::WindowClient::Cursor) noexcept override {}
 
-    void setMouseMode(platform::WindowClient::MouseMode, HaylenCallback answer) noexcept override {
+    void setMouseMode(platform::WindowClient::MouseMode, const platform::WindowClient::MouseModeOptions&, HaylenCallback answer) noexcept override {
         platform::ContractAnswers::hold(answer)({.state = platform::SystemAnswer::State::Unsupported});
     }
 

@@ -54,6 +54,7 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
         .pen = {.pressure = value.pen.pressure, .tilt = value.pen.tilt, .rotation = value.pen.rotation},
         .position = value.position,
         .delta = value.delta,
+        .rawDelta = value.rawDelta,
         .scroll = value.scroll,
         .preciseScroll = value.preciseScroll,
         .scrollPhase = static_cast<Event::ScrollPhase>(value.scrollPhase),

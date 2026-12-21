@@ -215,7 +215,7 @@ void OutputWindows::handleWindow(Entry& entry, const SDL_Event& event) {
 // SDL places the pointer in the units of the window, which are its points on macOS and its pixels on Windows and X11, and the pointer over an output translates as the one over the window of the app does.
 void OutputWindows::handlePointer(const Entry& entry, const SDL_Event& event) {
     const float points = SDL_GetWindowPixelDensity(entry.window) / SDL_GetWindowDisplayScale(entry.window);
-    std::optional<platform::Event> pointer = Events::translatePointer(event, points, SDL_GetModState());
+    std::optional<platform::Event> pointer = Events::translatePointer(event, points, SDL_GetModState(), false);
     if (!pointer) {
         return;
     }

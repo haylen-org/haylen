@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6a8014cd00c9319db2994bca09b59261b462bf6d93ca3425cf456b0d02b9e6f5`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b78c37c50c2c7b3f4b6e3a7f706592f68c272e51d3708fc46d56688a76064cf6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -479,6 +479,7 @@ typedef struct HaylenPlatformEventQueueEvent {
     HaylenPlatformEventQueuePen pen;
     HaylenVec2 position;
     HaylenVec2 delta;
+    HaylenVec2 rawDelta;
     HaylenVec2 scroll;
     bool preciseScroll;
     uint32_t scrollPhase;
@@ -890,6 +891,15 @@ typedef struct HaylenPlatformWindowFullscreenTarget {
 
 // The id of the type of `HaylenPlatformWindowFullscreenTarget`, the hash of `haylen.platform.Window.FullscreenTarget`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_FULLSCREEN_TARGET_TYPE = 0x3793C76D56B39B7DULL;
+
+// What a request of `setMouseMode` asks for besides the mode.
+typedef struct HaylenPlatformWindowMouseModeOptions {
+    HaylenStruct header;
+    bool raw;
+} HaylenPlatformWindowMouseModeOptions;
+
+// The id of the type of `HaylenPlatformWindowMouseModeOptions`, the hash of `haylen.platform.Window.MouseModeOptions`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_MOUSE_MODE_OPTIONS_TYPE = 0xD448B696B8E8A0B7ULL;
 
 // One hold of the time in the background, which lasts until its owner ends or it is released.
 typedef struct HaylenPlatformBackgroundHoldTable {
@@ -1431,7 +1441,7 @@ typedef struct HaylenPlatformWindowTable {
     // Shows the cursor over the window.
     void (*setCursor)(void* self, uint32_t value);
     // Puts the mouse in the mode, and answers once with `granted` or with the state and the sentence that say why the platform cannot keep it, which then keeps the mode before it. Every platform grants `normal`.
-    void (*setMouseMode)(void* self, uint32_t mode, HaylenCallback answer);
+    HaylenResult (*setMouseMode)(void* self, uint32_t mode, const HaylenPlatformWindowMouseModeOptions* options, HaylenCallback answer, HaylenError* error);
     // Returns whether the window opened able to compose its alpha with what lies below it.
     bool (*canBeTransparent)(void* self);
     // Returns whether the window system takes a new frame of the window now. A Wayland compositor that still holds the frame callback of the last frame, or that suspends the window, takes none, and a frame then draws nothing while the app runs on.

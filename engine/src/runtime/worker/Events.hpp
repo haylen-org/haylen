@@ -31,8 +31,8 @@ class Events final {
 
     [[nodiscard]] static std::optional<Event> translateKey(std::string_view code, bool down, bool repeat, int modifiers) noexcept;
 
-    // The button is the one that changed, as the browser numbers it, and the movement is the motion since the last move, which a locked pointer reports alone.
-    [[nodiscard]] static std::optional<Event> translateMouse(Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers, float density) noexcept;
+    // The button is the one that changed, as the browser numbers it, and the movement is the motion since the last move, which a locked pointer reports alone, and which a move also reports as it is in its raw delta while the lock gives the raw movement of the mouse.
+    [[nodiscard]] static std::optional<Event> translateMouse(Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers, float density, bool rawMotion) noexcept;
 
     // A precise device, such as a trackpad, scrolls by points of the page, and a wheel by its steps.
     [[nodiscard]] static Event translateScroll(math::Vec2 value, bool precise, int modifiers) noexcept;

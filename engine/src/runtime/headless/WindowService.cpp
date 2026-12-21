@@ -63,7 +63,7 @@ void WindowService::setCursor(WindowClient::Cursor value) noexcept {
     device.setCursor(ContractWindow::read(value));
 }
 
-void WindowService::setMouseMode(WindowClient::MouseMode, HaylenCallback answer) noexcept {
+void WindowService::setMouseMode(WindowClient::MouseMode, const WindowClient::MouseModeOptions&, HaylenCallback answer) noexcept {
     device.setMouseMode(ContractAnswers::hold(answer));
 }
 

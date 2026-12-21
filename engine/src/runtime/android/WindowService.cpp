@@ -89,8 +89,8 @@ void WindowService::setCursor(WindowClient::Cursor value) noexcept {
     pointer->setCursor(ContractWindow::read(value));
 }
 
-void WindowService::setMouseMode(WindowClient::MouseMode mode, HaylenCallback answer) noexcept {
-    ContractAnswers::hold(answer)(pointer->setMouseMode(ContractWindow::read(mode)));
+void WindowService::setMouseMode(WindowClient::MouseMode mode, const WindowClient::MouseModeOptions& options, HaylenCallback answer) noexcept {
+    ContractAnswers::hold(answer)(pointer->setMouseMode(ContractWindow::read(mode), options.raw));
 }
 
 bool WindowService::canBeTransparent() noexcept {
