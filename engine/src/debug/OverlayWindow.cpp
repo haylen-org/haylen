@@ -14,8 +14,8 @@
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 
@@ -240,7 +240,7 @@ void OverlayWindow::drawScenes(const core::SceneManager& scenes) {
 }
 
 // A checkbox for every drawing the engine and the app know, which switches it like the API does. The checkboxes take their ids inside the section, since the app names its drawings and a name may match another item of the window.
-void OverlayWindow::drawDrawings(plugins::DebugPlugin& plugin) {
+void OverlayWindow::drawDrawings(DebugPlugin& plugin) {
     ImGui::PushStyleColor(ImGuiCol_Text, DebugWindow::kMutedColor);
     ImGui::TextWrapped("%s", kDrawingsHint.data());
     ImGui::PopStyleColor();
@@ -333,7 +333,7 @@ void OverlayWindow::drawLog() {
     ImGui::EndChild();
 }
 
-bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::DebugPlugin& plugin) {
+bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, DebugPlugin& plugin) {
     const math::Rect safe = backend.getSafeRect();
     const math::Rect initial{safe.x + DebugWindow::kMargin, safe.y + DebugWindow::kMargin, std::min(kWidth, safe.width - DebugWindow::kMargin * 2.0F), std::min(kHeight, safe.height - DebugWindow::kMargin * 2.0F)};
     bool open = true;

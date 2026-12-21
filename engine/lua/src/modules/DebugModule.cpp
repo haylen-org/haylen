@@ -12,8 +12,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/debug/Console.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 
 namespace haylen::lua::modules {
 
@@ -24,7 +24,7 @@ DebugModule::~DebugModule() = default;
 void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
     lua::debug::DebugBinding::install(L);
 
-    haylen::plugins::DebugPlugin& plugin = engine.getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = engine.getService<haylen::debug::DebugPlugin>();
     inspector = std::make_unique<lua::debug::ScriptInspector>(L);
     plugin.setScriptValues(inspector.get());
     // clang-format off
@@ -49,7 +49,7 @@ void DebugModule::install(haylen::core::Engine& engine, lua_State* L) {
 
 void DebugModule::stop(haylen::core::Engine& engine) {
     command.disconnect();
-    haylen::plugins::DebugPlugin& plugin = engine.getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = engine.getService<haylen::debug::DebugPlugin>();
     plugin.setScriptValues(nullptr);
     plugin.setScriptMemory({});
     plugin.setScriptSignals({});

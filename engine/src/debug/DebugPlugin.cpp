@@ -1,4 +1,4 @@
-#include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -36,7 +36,7 @@
 #include "platform/ConsoleRelay.hpp"
 #include "ui/layers/DebugLayer.hpp"
 
-namespace haylen::plugins {
+namespace haylen::debug {
 
 void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.debug");
@@ -437,7 +437,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     }
 
     // The windows of the debug tools draw in the debug layer of the UI, on top of every other layer, which also hands them the input that lands on them.
-    UiPlugin& uiPlugin = engine.getService<UiPlugin>();
+    plugins::UiPlugin& uiPlugin = engine.getService<plugins::UiPlugin>();
     ui::Backend& backend = uiPlugin.getBackend();
     ui::DebugLayer& layer = uiPlugin.getDebugLayer();
     backend.makeCurrent();
@@ -826,4 +826,4 @@ void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContex
     removeMonitors([](const MonitorEntry& entry) { return entry.owner.isEnded(); });
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::debug

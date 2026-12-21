@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -17,13 +18,12 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::debug {
 
 haylen::debug::Console& ConsoleBinding::getConsole(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getConsole();
+    return lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().getConsole();
 }
 
 // Reads a kind such as `'integer'`, or `'integer?'` for an optional argument.
@@ -141,7 +141,7 @@ int ConsoleBinding::commands(lua_State* L) {
 }
 
 int ConsoleBinding::consoleEnabled(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isConsoleEnabled());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().isConsoleEnabled());
     return 1;
 }
 

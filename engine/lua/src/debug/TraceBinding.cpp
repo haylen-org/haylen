@@ -13,13 +13,13 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::lua::debug {
@@ -43,12 +43,12 @@ int TraceBinding::startTrace(lua_State* L) {
         }
     }
 
-    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().startTrace(frames, static_cast<std::size_t>(capacity));
+    lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().startTrace(frames, static_cast<std::size_t>(capacity));
     return 0;
 }
 
 int TraceBinding::tracing(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().isTracing());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().isTracing());
     return 1;
 }
 
@@ -58,7 +58,7 @@ int TraceBinding::stopTraceAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    std::shared_ptr<haylen::debug::TraceRecorder> trace = engine.getService<haylen::plugins::DebugPlugin>().stopTrace();
+    std::shared_ptr<haylen::debug::TraceRecorder> trace = engine.getService<haylen::debug::DebugPlugin>().stopTrace();
     if (!trace) {
         throw std::logic_error("No trace is recording. Start one with \"debug.startTrace\".");
     }

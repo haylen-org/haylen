@@ -8,10 +8,10 @@
 
 #include "debug/SelectionOverlay.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "support/LuaUiFixture.hpp"

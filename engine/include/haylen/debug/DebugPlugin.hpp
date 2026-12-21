@@ -46,17 +46,15 @@
 #include "haylen/platform/CrashReportsClient.hpp"
 #include "haylen/platform/Event.hpp"
 
-namespace haylen::debug {
-class InspectorWindow;
-class OverlayWindow;
-class SelectionOverlay;
-} // namespace haylen::debug
-
 namespace haylen::platform {
 class DevelopmentSession;
 }
 
-namespace haylen::plugins {
+namespace haylen::debug {
+
+class InspectorWindow;
+class OverlayWindow;
+class SelectionOverlay;
 
 // Shows the debug statistics and the debug drawings. Compact mode draws the main numbers in a corner with the renderer, and full mode shows the statistics window with frame times, profiler scopes, the scenes, the drawings, rendering, memory, GPU pools, counters, object counts, signals and event listeners, monitors and recent log lines. A key cycles through `off`, `compact` and `full`, F3 unless the app picks another, and `haylen.json` picks the mode the app starts with. Drawings draw over every canvas the app draws, by name: `physics` shows the bodies, shapes, joints and contacts of every physics world, `bounds` outlines the sprites and text blocks and names each sprite after its texture, and drawers that apps and plugins add show anything else. Another key, F4 unless the app picks another, turns every drawing on or off, and `haylen.json` names the drawings the app starts with. The developer console runs the commands of the engine and the app, from the lines that the terminal of the development server and the web page send, in development runs and wherever `haylen.json` turns it on. The inspector window lists and edits the values of the scenes, the autoloads, the watched values, the globals, the selection and the native objects that `watch` names, opened by F2 unless the app picks another key, by the terminal or by the console. In development it picks what the app draws under a press and shows gizmos that move, turn and scale the selection.
 class DebugPlugin final : public core::Plugin {
@@ -378,4 +376,4 @@ class DebugPlugin final : public core::Plugin {
     bool picking = false;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::debug

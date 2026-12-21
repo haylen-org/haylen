@@ -587,6 +587,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Variant.cpp
   src/debug/Console.cpp
   src/debug/Counters.cpp
+  src/debug/DebugPlugin.cpp
   src/debug/DebugWindow.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorWindow.cpp
@@ -827,7 +828,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/AudioPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/plugins/ContentPlugin.cpp
-  src/plugins/DebugPlugin.cpp
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
   src/plugins/GlyphSetsService.cpp

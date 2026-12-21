@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "haylen/core/Log.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -19,7 +19,7 @@ namespace haylen::lua::debug {
 
 TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::core::Log::warning("wolves nearby");
     std::vector<haylen::debug::LogLine> recent;
     plugin.readRecentLog(recent);
@@ -57,12 +57,12 @@ TEST(DebugPluginTest, CyclesTheStatisticsAndKeepsRecentLines) {
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Off);
     EXPECT_EQ(plugin.getToggleKey(), std::nullopt);
 
-    for (std::size_t line = 0; line < haylen::plugins::DebugPlugin::kLogLines + 20; ++line) {
+    for (std::size_t line = 0; line < haylen::debug::DebugPlugin::kLogLines + 20; ++line) {
         haylen::core::Log::info("line {}", line);
     }
 
     plugin.readRecentLog(recent);
-    EXPECT_EQ(recent.size(), haylen::plugins::DebugPlugin::kLogLines);
+    EXPECT_EQ(recent.size(), haylen::debug::DebugPlugin::kLogLines);
 }
 
 TEST(DebugPluginTest, ProfilesFromLua) {

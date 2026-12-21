@@ -43,9 +43,9 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -195,7 +195,7 @@ TEST_F(ContractServicesTest, RegistersTheTypesOfPluginsForTheInspectorTweensAndO
     fixture.frames(40);
     EXPECT_DOUBLE_EQ(gauge->level, 5.0);
 
-    debug::TypeInspector& inspector = engine.getService<plugins::DebugPlugin>().getInspector();
+    debug::TypeInspector& inspector = engine.getService<debug::DebugPlugin>().getInspector();
     inspector.watch("gauge", *type, gauge, lifetime.getLifetime());
     debug::Inspector::Listing listing;
     inspector.list(debug::Inspector::splitPath("objects.gauge"), listing);

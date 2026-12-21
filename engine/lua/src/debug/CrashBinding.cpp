@@ -7,11 +7,11 @@
 
 #include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 
 namespace haylen::lua::debug {
 
@@ -19,7 +19,7 @@ namespace haylen::lua::debug {
 int CrashBinding::addBreadcrumb(lua_State* L) {
     std::string message = lua::Stack::read<std::string>(L, 1);
     haylen::core::Json data = lua_isnoneornil(L, 2) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().addBreadcrumb(std::move(message), std::move(data));
+    lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().addBreadcrumb(std::move(message), std::move(data));
     return 0;
 }
 
@@ -33,13 +33,13 @@ void CrashBinding::pushBreadcrumb(lua_State* L, const haylen::debug::Breadcrumb&
     lua_setfield(L, -2, "data");
 }
 
-void CrashBinding::pushBreadcrumbAdded(lua_State* L, const haylen::plugins::DebugPlugin::BreadcrumbAdded& event) {
+void CrashBinding::pushBreadcrumbAdded(lua_State* L, const haylen::debug::DebugPlugin::BreadcrumbAdded& event) {
     pushBreadcrumb(L, *event.breadcrumb);
 }
 
 // Returns the kept breadcrumbs, oldest first, as `{time, message, data}`.
 int CrashBinding::breadcrumbs(lua_State* L) {
-    const haylen::core::RingBuffer<haylen::debug::Breadcrumb>& kept = lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getBreadcrumbs();
+    const haylen::core::RingBuffer<haylen::debug::Breadcrumb>& kept = lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().getBreadcrumbs();
     lua_createtable(L, static_cast<int>(kept.size()), 0);
     for (std::size_t index = 0; index < kept.size(); ++index) {
         pushBreadcrumb(L, kept[index]);
@@ -50,7 +50,7 @@ int CrashBinding::breadcrumbs(lua_State* L) {
 }
 
 int CrashBinding::lastCrash(lua_State* L) {
-    const haylen::core::Json& report = lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>().getLastCrash();
+    const haylen::core::Json& report = lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().getLastCrash();
     if (report.is_null()) {
         lua_pushnil(L);
         return 1;
@@ -68,7 +68,7 @@ void CrashBinding::addFunctions(lua_State* L) {
         {nullptr, nullptr},
     };
     luaL_setfuncs(L, functions, 0);
-    lua::core::EventsBinding::addPayload<haylen::plugins::DebugPlugin::BreadcrumbAdded>(&pushBreadcrumbAdded);
+    lua::core::EventsBinding::addPayload<haylen::debug::DebugPlugin::BreadcrumbAdded>(&pushBreadcrumbAdded);
 }
 
 } // namespace haylen::lua::debug

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "haylen/debug/Breadcrumb.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 
 struct lua_State;
 
@@ -14,7 +14,7 @@ class CrashBinding final {
 
   private:
     static void pushBreadcrumb(lua_State* L, const haylen::debug::Breadcrumb& breadcrumb);
-    static void pushBreadcrumbAdded(lua_State* L, const haylen::plugins::DebugPlugin::BreadcrumbAdded& event);
+    static void pushBreadcrumbAdded(lua_State* L, const haylen::debug::DebugPlugin::BreadcrumbAdded& event);
 
     static int addBreadcrumb(lua_State* L);
     static int breadcrumbs(lua_State* L);

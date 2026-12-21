@@ -10,10 +10,10 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::debug {
@@ -103,7 +103,7 @@ TEST_F(InspectorTest, EditsValuesThroughTheirSettersWithTheirChecks) {
 TEST_F(InspectorTest, ListsTheNativeObjectsThatCppWatches) {
     Gauge gauge;
     fixture.engine().getTypes().add<Gauge>();
-    fixture.engine().getService<haylen::plugins::DebugPlugin>().watch("gauge", gauge, gauge.lifetime.getLifetime());
+    fixture.engine().getService<haylen::debug::DebugPlugin>().watch("gauge", gauge, gauge.lifetime.getLifetime());
     EXPECT_EQ(fixture.lua("return describe('objects')"), "gauge:TestGauge::open");
     EXPECT_EQ(fixture.lua("return describe('objects.gauge')"), "level:number:0.5:edit");
     EXPECT_EQ(fixture.lua("return run('set objects.gauge.level 0.75')"), "true Set \"objects.gauge.level\".");
@@ -116,12 +116,12 @@ TEST_F(InspectorTest, HoldsWatchedValuesWeaklyAndStaysOffOutsideDevelopment) {
     fixture.runLua("debugging.unwatch('camera')");
     EXPECT_EQ(fixture.lua("return describe('watched')"), "player:table:Hero, 5 values:open");
     EXPECT_NE(fixture.lua("debugging.setInspectorVisible(true)").find("The inspector is off outside development runs."), std::string::npos);
-    EXPECT_FALSE(fixture.engine().getService<haylen::plugins::DebugPlugin>().isInspectorVisible());
+    EXPECT_FALSE(fixture.engine().getService<haylen::debug::DebugPlugin>().isInspectorVisible());
 }
 
 TEST(InspectorLuaTest, ShowsTheWindowInDevelopmentWithItsKey) {
     test::LuaFixture fixture({}, nullptr, {.development = true});
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.runLua("player = {speed = 1} require('haylen.debug').watch('player', player) require('haylen.debug').setInspectorVisible(true)");
     fixture.frames(3);
     EXPECT_TRUE(plugin.isInspectorVisible());

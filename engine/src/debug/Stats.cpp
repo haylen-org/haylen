@@ -13,8 +13,8 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Context.hpp"
@@ -60,7 +60,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     engine.getAudio().readBusStats(buses);
     ObjectCounter::readAll(objects);
 
-    memory.lua = engine.getService<plugins::DebugPlugin>().getScriptMemory();
+    memory.lua = engine.getService<DebugPlugin>().getScriptMemory();
     // clang-format off
     const auto bytesOf = [this](std::string_view name) {
         const ObjectCounter::Snapshot* found = findObject(name);

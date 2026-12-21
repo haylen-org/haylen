@@ -26,16 +26,13 @@ class Engine;
 class SceneManager;
 } // namespace haylen::core
 
-namespace haylen::plugins {
-class DebugPlugin;
-}
-
 namespace haylen::ui {
 class Backend;
 }
 
 namespace haylen::debug {
 
+class DebugPlugin;
 class Profiler;
 
 // Draws the full debug overlay window with ImGui: frame times, profiler scopes, the scenes on the stack, the debug drawings, rendering, the layout of the UI, memory, GPU pools, counters, the reads and downloads of the content, object counts, signals and event listeners, monitors and the recent log. It reads what it shows into storage it keeps and writes its numbers into fixed buffers, so a frame that shows what the frame before it showed allocates nothing.
@@ -46,7 +43,7 @@ class OverlayWindow final {
     static constexpr std::string_view kDrawingsHint = "Each drawing that is on draws over every canvas of the app.";
 
     // Draws the window and returns `false` once the player closed it.
-    bool draw(core::Engine& engine, ui::Backend& backend, plugins::DebugPlugin& plugin);
+    bool draw(core::Engine& engine, ui::Backend& backend, DebugPlugin& plugin);
 
   private:
     // A text of a number of bytes, such as `1.5 MB`, which every count of bytes fits.
@@ -63,7 +60,7 @@ class OverlayWindow final {
     static void drawEventLoop(const Stats::EventLoop& loop);
     static void drawProfiler(const Profiler& profiler);
     static void drawScenes(const core::SceneManager& scenes);
-    void drawDrawings(plugins::DebugPlugin& plugin);
+    void drawDrawings(DebugPlugin& plugin);
     static void drawRendering(const Counters& rendering);
     static void drawLayout(const ui::LayoutStats& layout);
     void drawResources();

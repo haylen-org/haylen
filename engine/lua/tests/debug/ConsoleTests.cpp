@@ -5,7 +5,7 @@
 
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/debug/Console.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "support/ConsoleRequests.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -42,7 +42,7 @@ TEST(ConsoleLuaTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
 TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn) {
     {
         test::LuaFixture fixture;
-        haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+        haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
         EXPECT_FALSE(plugin.isConsoleEnabled());
         EXPECT_FALSE(plugin.getConsole().hasCommand("lua"));
 
@@ -78,7 +78,7 @@ TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn)
 
 TEST(ConsoleLuaTest, CyclesTheStatisticsAndSwitchesEveryDrawingWithoutArguments) {
     test::LuaFixture fixture({}, nullptr, {.development = true});
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.runLua("player = {speed = 220} debugging = require('haylen.debug')");
     EXPECT_EQ(fixture.lua("local ok, output = debugging.runCommand('lua player.speed * 2') return output"), "440");
     EXPECT_EQ(fixture.lua("debugging.runCommand('lua player.speed = 300') return player.speed"), "300");

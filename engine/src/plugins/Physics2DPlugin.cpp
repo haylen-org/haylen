@@ -8,7 +8,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDraw.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -20,7 +20,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Physics2DPlugin::start(core::Engine& engine) {
-    drawer = engine.getService<DebugPlugin>().addDrawer(std::string(kDrawing), [this](debug::DebugDraw& target) { draw(target); });
+    drawer = engine.getService<debug::DebugPlugin>().addDrawer(std::string(kDrawing), [this](debug::DebugDraw& target) { draw(target); });
 }
 
 void Physics2DPlugin::stop(core::Engine&) {

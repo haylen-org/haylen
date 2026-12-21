@@ -10,8 +10,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/Console.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -53,7 +53,7 @@ TEST_F(GpuCaptureTest, ResolvesWithTheFileOfTheFramesItCaptured) {
     EXPECT_EQ(fixture.lua("return busy"), "busy A GPU capture is already recording. Wait for it to end before capturing again.");
     EXPECT_EQ(fixture.lua("return captured.tool .. ' ' .. captured.frames"), "renderDoc 3");
     const std::filesystem::path path = std::filesystem::path(fixture.lua("return captured.path"));
-    EXPECT_EQ(path.parent_path(), fixture.engine().getStorage().getRoot() / haylen::plugins::DebugPlugin::kGpuCaptureFolder);
+    EXPECT_EQ(path.parent_path(), fixture.engine().getStorage().getRoot() / haylen::debug::DebugPlugin::kGpuCaptureFolder);
     EXPECT_EQ(path.extension(), ".capture");
     EXPECT_TRUE(std::filesystem::is_directory(path.parent_path()));
     EXPECT_EQ(device->getCapturedFrames(), std::vector<std::uint64_t>{3});
@@ -110,7 +110,7 @@ TEST_F(GpuCaptureTest, RejectsAsUnsupportedWithWhatTheDeviceLacks) {
 
 TEST_F(GpuCaptureTest, TheConsoleCapturesAndLogsTheFileOnceTheFramesWereSubmitted) {
     test::LuaFixture fixture({}, nullptr, withCaptureTool());
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::debug::Console& console = plugin.getConsole();
 
     const haylen::debug::Console::Result started = console.run("gpuCapture 2");
@@ -128,7 +128,7 @@ TEST_F(GpuCaptureTest, TheConsoleCapturesAndLogsTheFileOnceTheFramesWereSubmitte
 
 TEST_F(GpuCaptureTest, TheConsoleSaysWhatADeviceWithoutACaptureToolLacks) {
     test::LuaFixture fixture;
-    const haylen::debug::Console::Result refused = fixture.engine().getService<haylen::plugins::DebugPlugin>().getConsole().run("gpuCapture");
+    const haylen::debug::Console::Result refused = fixture.engine().getService<haylen::debug::DebugPlugin>().getConsole().run("gpuCapture");
     EXPECT_FALSE(refused.ok);
     EXPECT_EQ(refused.output, haylen::gpu::NullDevice::kMissingCaptureTool);
 }
@@ -138,7 +138,7 @@ TEST_F(GpuCaptureTest, ADevelopmentRunReportsTheCaptureToTheDevelopmentServer) {
     std::vector<haylen::core::Json> reports;
     fixture.developmentSession().addReporter([&reports](const haylen::core::Json& report) { reports.push_back(report); });
 
-    ASSERT_TRUE(fixture.engine().getService<haylen::plugins::DebugPlugin>().getConsole().run("gpuCapture").ok);
+    ASSERT_TRUE(fixture.engine().getService<haylen::debug::DebugPlugin>().getConsole().run("gpuCapture").ok);
     fixture.frames(1);
     ASSERT_EQ(reports.size(), 1U);
     const haylen::core::Json& capture = reports.front().at("gpuCapture");

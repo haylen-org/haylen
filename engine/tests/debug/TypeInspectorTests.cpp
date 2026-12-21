@@ -10,10 +10,10 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/TypeInspector.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -61,8 +61,8 @@ class TypeInspectorTest : public ::testing::Test {
         plugin().watch("probe", probe, probe.lifetime.getLifetime());
     }
 
-    [[nodiscard]] plugins::DebugPlugin& plugin() {
-        return fixture.engine().getService<plugins::DebugPlugin>();
+    [[nodiscard]] debug::DebugPlugin& plugin() {
+        return fixture.engine().getService<debug::DebugPlugin>();
     }
 
     [[nodiscard]] TypeInspector& inspector() {

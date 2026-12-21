@@ -19,6 +19,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
@@ -29,14 +30,13 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::debug {
 
-haylen::plugins::DebugPlugin& DebugBinding::getPlugin(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::DebugPlugin>();
+haylen::debug::DebugPlugin& DebugBinding::getPlugin(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>();
 }
 
 // Picks what the statistics show with `setStatsMode('off')`, `'compact'` or `'full'`.

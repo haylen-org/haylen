@@ -18,11 +18,11 @@
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/LuaFixture.hpp"
@@ -32,8 +32,8 @@ namespace haylen::lua::debug {
 
 class DebugDrawingTest : public ::testing::Test {
   protected:
-    [[nodiscard]] haylen::plugins::DebugPlugin& getPlugin() {
-        return fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    [[nodiscard]] haylen::debug::DebugPlugin& getPlugin() {
+        return fixture.engine().getService<haylen::debug::DebugPlugin>();
     }
 
     [[nodiscard]] std::vector<std::string> readDrawingNames() {
@@ -74,7 +74,7 @@ class DebugDrawingTest : public ::testing::Test {
 };
 
 TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
-    haylen::plugins::DebugPlugin& plugin = getPlugin();
+    haylen::debug::DebugPlugin& plugin = getPlugin();
     std::vector<haylen::debug::DebugDraw::Destination> kinds;
     haylen::core::Connection drawer = plugin.addDrawer("marks", [&kinds](haylen::debug::DebugDraw& target) { kinds.push_back(target.getDestination()); });
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4, haylen::math::Color::white()));
@@ -106,7 +106,7 @@ TEST_F(DebugDrawingTest, RunsTheDrawersOfTheDrawingsThatAreOnInEveryCanvas) {
 
 // A drawer whose owner ended draws no more and leaves after the next canvas, while a drawer without an owner stays until its connection ends.
 TEST_F(DebugDrawingTest, ADrawerWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
-    haylen::plugins::DebugPlugin& plugin = getPlugin();
+    haylen::debug::DebugPlugin& plugin = getPlugin();
     haylen::core::LifetimeSource owner;
     int owned = 0;
     int unowned = 0;
@@ -275,7 +275,7 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
 
 TEST(DebugDrawingConfigTest, StartsWithTheDrawingsOfTheHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics2d", "bounds2d"]}})"}});
-    EXPECT_EQ(fixture.engine().getService<haylen::plugins::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds2d", "physics2d"}));
+    EXPECT_EQ(fixture.engine().getService<haylen::debug::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds2d", "physics2d"}));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})")), std::invalid_argument);
 }
 

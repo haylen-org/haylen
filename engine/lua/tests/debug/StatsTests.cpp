@@ -25,6 +25,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -35,7 +36,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -187,7 +187,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
 
 TEST(StatsTest, CapturesFramesCountersAndMemory) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.runLua("tweened = {x = 0} require('haylen.tween').to(tweened, 5, {x = 1}) require('haylen.timer').after(5, function() end) require('haylen.scene').push({})");
     fixture.frames(6);
 
@@ -230,7 +230,7 @@ TEST(StatsTest, CountsTheBodiesOfEachDimensionApart) {
 // Static batches report the bytes of their instance buffers, and the renderer the bytes of the buffers it streams batches through.
 TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     const std::int64_t before = plugin.captureStats(fixture.engine()).memory.batches;
     const haylen::graphics::Texture texture = fixture.engine().getGraphics().createTexture(haylen::graphics::Image(4, 4));
     std::vector<haylen::graphics2d::SpriteInstance> sprites(1000);
@@ -251,7 +251,7 @@ TEST(StatsTest, ReportsTheGpuMemoryOfBatches) {
 // Reads the monitors of the plugin and the history of a monitor into fresh vectors, the way a test compares them.
 class MonitorReader final {
   public:
-    [[nodiscard]] static std::vector<std::shared_ptr<haylen::debug::Monitor>> list(const haylen::plugins::DebugPlugin& plugin) {
+    [[nodiscard]] static std::vector<std::shared_ptr<haylen::debug::Monitor>> list(const haylen::debug::DebugPlugin& plugin) {
         std::vector<std::shared_ptr<haylen::debug::Monitor>> registered;
         plugin.readMonitors(registered);
         return registered;
@@ -266,7 +266,7 @@ class MonitorReader final {
 
 TEST(StatsTest, SamplesMonitorsEveryFrame) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     int calls = 0;
     plugin.addMonitor("enemies", [&calls] { return ++calls * 2.0; });
     fixture.frames(3);
@@ -303,7 +303,7 @@ TEST(StatsTest, SamplesMonitorsEveryFrame) {
 
 TEST(StatsTest, MonitorConnectionsRemoveAndHoldMonitors) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     int calls = 0;
     haylen::core::Connection connection = plugin.addMonitor("enemies", [&calls] { return ++calls; });
     fixture.frames(1);
@@ -467,7 +467,7 @@ TEST(StatsTest, PublishesObjectEventsWhenAsked) {
 
 TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Stats", "debug": {"stats": "compact", "objectEvents": true}})"}});
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     EXPECT_EQ(plugin.getStatsMode(), haylen::debug::StatsDisplay::Mode::Compact);
     EXPECT_TRUE(plugin.hasObjectEvents());
     EXPECT_EQ(fixture.engine().getConfig().toJson()["debug"]["stats"], "compact");
@@ -481,7 +481,7 @@ TEST(StatsTest, StartsWithTheModeOfHaylenJson) {
 // The items of the compact display come from the list of the app, which also writes back.
 TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
     test::LuaFixture picked({{"haylen.json", R"({"name": "Stats", "debug": {"statsItems": ["physics3d", "frameRate"]}})"}});
-    haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::plugins::DebugPlugin>().getStatsDisplay();
+    haylen::debug::StatsDisplay& display = picked.engine().getService<haylen::debug::DebugPlugin>().getStatsDisplay();
     EXPECT_EQ(display.getItems(), (std::vector{haylen::debug::StatsDisplay::Item::FrameRate, haylen::debug::StatsDisplay::Item::Physics3D}));
     EXPECT_EQ(picked.engine().getConfig().toJson()["debug"]["statsItems"], haylen::core::Json::parse(R"(["physics3d", "frameRate"])"));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"statsItems": ["fps"]}})")), std::invalid_argument);
@@ -492,7 +492,7 @@ TEST(StatsTest, StartsWithTheItemsOfHaylenJson) {
 // The compact display draws a line for each item it shows, so the player picks how much it covers, and nothing at all without items.
 TEST(StatsTest, DrawsALineForEveryItemItShows) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::debug::StatsDisplay& display = plugin.getStatsDisplay();
     fixture.frames(2);
     const std::size_t quiet = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
@@ -520,7 +520,7 @@ TEST(StatsTest, DrawsALineForEveryItemItShows) {
 // The compact display draws with the renderer on top of everything, and the full overlay draws the window with every section open.
 TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.frames(2);
     const std::size_t quiet = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
 
@@ -557,7 +557,7 @@ TEST(StatsTest, DrawsTheCompactDisplayAndTheOverlay) {
 // The compact display keeps its lines while the numbers stay, and the monitors and drawings walk copies they keep, so those frames allocate no more than frames without them.
 TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     // clang-format off
     const auto measure = [&fixture] {
         fixture.frames(5, 1.0 / 240.0);
@@ -584,7 +584,7 @@ TEST(StatsTest, DrawsTheCompactDisplayWithoutAllocating) {
 TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
     std::vector<std::string> entries;
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     fixture.engine().getService<haylen::core::SceneManager>().push(std::make_shared<test::RecordingScene>("first", entries));
     fixture.runLua("require('haylen.events').on('tick', function() end) require('haylen.signal').new('named')");
 
@@ -619,7 +619,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
         return now;
     });
     // clang-format on
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     // clang-format off
     const auto measure = [&fixture] {
         fixture.frames(static_cast<int>(std::max(haylen::debug::Profiler::kHistoryFrames, haylen::debug::Monitor::kHistoryValues)), 1.0 / 240.0);
@@ -656,7 +656,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
 // The checkboxes of the drawings take their ids inside their section, so a drawing named like another item of the window, such as the section "Scenes", never shares its id, which ImGui reports as an error under the pointer.
 TEST(StatsTest, GivesTheDrawingsOfTheOverlayIdsOfTheirOwn) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     const haylen::core::Connection drawer = plugin.addDrawer("Scenes", [](haylen::debug::DebugDraw&) {});
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
@@ -716,7 +716,7 @@ TEST(StatsTest, GivesTheDrawingsOfTheOverlayIdsOfTheirOwn) {
 TEST(StatsTest, DrawsTheDebugWindowsInTheirOwnColorsWhateverTheTheme) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.ui').setTheme('light')");
-    fixture.engine().getService<haylen::plugins::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
+    fixture.engine().getService<haylen::debug::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
     fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
@@ -738,7 +738,7 @@ TEST(StatsTest, DrawsTheDebugWindowsInTheirOwnColorsWhateverTheTheme) {
 // A monitor whose owner ended samples no more and leaves after the next frame, while a monitor without an owner stays until its connection ends.
 TEST(StatsTest, AMonitorWhoseOwnerEndedLeavesAndOneWithoutAnOwnerStays) {
     test::LuaFixture fixture;
-    haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
+    haylen::debug::DebugPlugin& plugin = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::core::LifetimeSource owner;
     int samples = 0;
     int unownedSamples = 0;

@@ -13,12 +13,12 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -78,7 +78,7 @@ void StatsDisplay::format(core::Engine& engine, const Counters& rendering) {
             break;
         case Item::Memory: {
             const std::optional<ObjectCounter::Snapshot> textures = ObjectCounter::find("Texture");
-            const double lua = static_cast<double>(engine.getService<plugins::DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
+            const double lua = static_cast<double>(engine.getService<DebugPlugin>().getScriptMemory()) / (1024.0 * 1024.0);
             std::format_to(out, "Lua {:.1f} MB, textures {:.1f} MB", lua, textures ? static_cast<double>(textures->bytes) / (1024.0 * 1024.0) : 0.0);
             break;
         }

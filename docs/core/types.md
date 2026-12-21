@@ -105,9 +105,9 @@ A property that the type does not have, or does not mark `animate`, throws `std:
 The debug plugin shows the objects that native code watches under the root `objects` of the inspector, next to the values of the scripts of the app, with the properties that their types mark `inspect`. An object stays there until its lifetime ends or `unwatch` takes it away:
 
 ```cpp
-#include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/debug/DebugPlugin.hpp"
 
-haylen::plugins::DebugPlugin& debug = engine.getService<haylen::plugins::DebugPlugin>();
+haylen::debug::DebugPlugin& debug = engine.getService<haylen::debug::DebugPlugin>();
 debug.watch("spinner", spinner, spinner.lifetime.getLifetime());
 ```
 

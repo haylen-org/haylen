@@ -5,13 +5,10 @@
 
 struct lua_State;
 
-namespace haylen::plugins {
-class DebugPlugin;
-}
-
 namespace haylen::debug {
+class DebugPlugin;
 class Stats;
-}
+} // namespace haylen::debug
 
 namespace haylen::lua::debug {
 // Installs `haylen.debug`, which switches the statistics display, reads the statistics, frame times and profiler scopes, profiles Lua code, adds monitors, turns object events on and returns recent log lines.
@@ -22,7 +19,7 @@ class DebugBinding final {
   private:
     static constexpr std::array<std::string_view, 1> kOwnerFields{"owner"};
 
-    [[nodiscard]] static haylen::plugins::DebugPlugin& getPlugin(lua_State* L);
+    [[nodiscard]] static haylen::debug::DebugPlugin& getPlugin(lua_State* L);
     static void pushStats(lua_State* L, const haylen::debug::Stats& snapshot);
 
     static int setStatsMode(lua_State* L);
