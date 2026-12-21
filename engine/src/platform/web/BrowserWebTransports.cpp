@@ -9,6 +9,10 @@
 #include "haylen/core/Json.hpp"
 
 // clang-format off
+EM_JS(int, haylen_js_transport_available, (), {
+    return typeof WebTransport === "undefined" ? 0 : 1;
+});
+
 EM_JS(void, haylen_js_transport_open, (int id, const char* url, const char* hashes), {
     Module.haylenRuntime.webTransports.connect(id, UTF8ToString(url), JSON.parse(UTF8ToString(hashes)));
 });
@@ -24,7 +28,11 @@ EM_JS(void, haylen_js_transport_release, (int id), {
 
 namespace haylen::platform {
 
-// The page opens the session after the call returns, so a browser without WebTransport or an address that it refuses reports the failure and the end of the session through its events.
+bool BrowserWebTransports::isAvailable() {
+    return haylen_js_transport_available() != 0;
+}
+
+// The page opens the session after the call returns, so an address that the browser refuses reports the failure and the end of the session through its events.
 WebTransportConnectionClient BrowserWebTransports::open(std::string_view url, std::span<const HaylenString> serverCertificateHashes, HaylenCallback events) {
     std::vector<std::string> hashes;
     hashes.reserve(serverCertificateHashes.size());

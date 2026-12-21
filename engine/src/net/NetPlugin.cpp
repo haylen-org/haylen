@@ -79,7 +79,7 @@ std::shared_ptr<WebRtcSession> NetPlugin::createWebRtcSession(const WebRtcSessio
 }
 
 std::shared_ptr<WebTransportSession> NetPlugin::createWebTransportSession(WebTransportSession::Options options) {
-    std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options));
+    std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options), [this](const std::string& url) { return connectWebSocket(url); });
     webTransportSessions.push_back(session);
     return session;
 }

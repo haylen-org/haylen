@@ -80,7 +80,7 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
     static constexpr std::array<std::string_view, 1> kSessionOptions{"iceServers"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
-    static constexpr std::array<std::string_view, 3> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes"};
+    static constexpr std::array<std::string_view, 4> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl"};
     static constexpr std::array<std::string_view, 5> kServerOptions{"host", "port", "maxMessageSize", "certificateFile", "keyFile"};
 
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L);

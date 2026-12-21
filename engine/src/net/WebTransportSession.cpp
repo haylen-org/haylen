@@ -11,15 +11,12 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/net/WebSocket.hpp"
 #include "net/WebTransportPeer.hpp"
 
 namespace haylen::net {
 
-std::shared_ptr<WebTransportSession> WebTransportSession::create(platform::WebTransportsClient service, Options options) {
-    if (!service.isPresent()) {
-        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(platform::WebTransportsClient::kAbsent));
-    }
-
+std::shared_ptr<WebTransportSession> WebTransportSession::create(platform::WebTransportsClient service, Options options, const ConnectFallback& connectFallback) {
     if (!options.url.starts_with("https://")) {
         throw std::invalid_argument(std::format("The WebTransport address \"{}\" must start with \"https://\".", options.url));
     }
@@ -35,7 +32,25 @@ std::shared_ptr<WebTransportSession> WebTransportSession::create(platform::WebTr
         }
     }
 
-    return std::shared_ptr<WebTransportSession>(new WebTransportSession(service, std::move(options)));
+    const bool fallingBack = !service.isPresent() && !options.fallbackUrl.empty();
+    if (!options.fallbackUrl.empty() && !options.fallbackUrl.starts_with("ws://") && !options.fallbackUrl.starts_with("wss://")) {
+        throw std::invalid_argument(std::format("The fallback address \"{}\" of a WebTransport session must start with \"ws://\" or \"wss://\".", options.fallbackUrl));
+    }
+
+    if (!service.isPresent() && !fallingBack) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(platform::WebTransportsClient::kAbsent));
+    }
+
+    if (fallingBack && !connectFallback) {
+        throw std::logic_error("A WebTransport session that falls back to a WebSocket needs the function that connects it.");
+    }
+
+    std::shared_ptr<WebTransportSession> session(new WebTransportSession(service, std::move(options)));
+    if (fallingBack) {
+        session->fallBack(connectFallback);
+    }
+
+    return session;
 }
 
 WebTransportSession::WebTransportSession(platform::WebTransportsClient value, Options settings) : service(value), options(std::move(settings)) {}
@@ -49,6 +64,13 @@ Peer WebTransportSession::addPeer(std::uint32_t player) {
 
     if (added) {
         throw std::logic_error("A WebTransport session holds the peer of one player, which it already has.");
+    }
+
+    if (fallbackPeer) {
+        added = true;
+        Peer peer = std::move(*fallbackPeer);
+        fallbackPeer.reset();
+        return peer;
     }
 
     localPlayer = player;
@@ -118,6 +140,23 @@ void WebTransportSession::open() {
     std::function<void(const platform::WebTransportsClient::Event&)> report = [this](const platform::WebTransportsClient::Event& event) { hear(event); };
     connection = service.open(options.url, hashes, core::ContractCallback::make(std::move(report)));
     connected = true;
+}
+
+// The peer joins the socket before the socket delivers anything, which it does only when it pumps, so the welcome of the server reaches the peer. The session tells the failures and the close of the socket as it tells those of a connection, and the end of its lifetime keeps the socket from calling a session that is gone.
+void WebTransportSession::fallBack(const ConnectFallback& connectFallback) {
+    fallback = connectFallback(options.fallbackUrl);
+    fallbackPeer.emplace(fallback->addPeer());
+    const std::string sentence = std::format("This platform has no WebTransport client, so the session reaches \"{}\" over a WebSocket, whose unreliable channel delivers every message once and in order.", options.fallbackUrl);
+    notices.add({.notice = EventKind::Fallback}, std::as_bytes(std::span(sentence.data(), sentence.size())));
+
+    // clang-format off
+    fallback->failed.connect([this](std::string_view text) {
+        notices.add({.notice = EventKind::Failed}, std::as_bytes(std::span(text.data(), text.size())));
+    }, {.owner = lifetime.getLifetime()});
+    fallback->closed.connect([this](int, std::string_view reason) {
+        notices.add({.notice = EventKind::Closed}, std::as_bytes(std::span(reason.data(), reason.size())));
+    }, {.owner = lifetime.getLifetime()});
+    // clang-format on
 }
 
 // The connection reports on the frame thread, and nothing it reports after the session ended reaches the app.

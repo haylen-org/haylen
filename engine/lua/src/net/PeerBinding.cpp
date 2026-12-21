@@ -132,7 +132,7 @@ int PeerBinding::receiveSession(lua_State* L) {
     return 1;
 }
 
-// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}})`.
+// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}, fallbackUrl = text})`.
 int PeerBinding::newWebTransportSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTransportOptions});
@@ -140,6 +140,7 @@ int PeerBinding::newWebTransportSession(lua_State* L) {
     fields.read("url", options.url);
     fields.read("serverPlayer", options.serverPlayer);
     fields.read("serverCertificateHashes", options.serverCertificateHashes);
+    fields.read("fallbackUrl", options.fallbackUrl);
     lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
     return 1;
 }

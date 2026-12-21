@@ -114,4 +114,18 @@ TEST_F(PeerLuaTest, RefusesAWebTransportSessionWhereThePlatformHasNoClient) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(PeerLuaTest, FallsBackToAWebSocketWhereThePlatformHasNoWebTransport) {
+    test::LuaFixture fixture;
+
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local session = require('haylen.net').newWebTransportSession({url = 'https://server.example.com', fallbackUrl = 'ws://127.0.0.1:1'})
+        local notices = session:receive()
+        return notices[1].kind .. ' ' .. #notices
+    )"), "fallback 1");
+    // clang-format on
+    EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({url = 'https://server.example.com', fallbackUrl = 'https://server.example.com'})").find("must start with \"ws://\" or \"wss://\""), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 } // namespace haylen::lua::net

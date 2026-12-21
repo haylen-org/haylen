@@ -1,13 +1,18 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -15,8 +20,11 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/PeerProvider.hpp"
+#include "haylen/net/WebSocket.hpp"
+#include "haylen/net/WebSocketServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
 #include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportConnectionProvider.hpp"
@@ -361,6 +369,45 @@ class WebTransportSessionTest : public ::testing::Test {
         return {session, std::move(peer)};
     }
 
+    // A WebSocket server on this machine for the fallback of a session, whose sockets each step polls and pumps on the event loop of one job system.
+    class Fallback final {
+      public:
+        [[nodiscard]] std::string getUrl() const {
+            return "ws://127.0.0.1:" + std::to_string(server->getPort());
+        }
+
+        [[nodiscard]] std::shared_ptr<WebSocket> connect(const std::string& url) {
+            sockets.push_back(std::make_shared<WebSocket>(jobs, url));
+            return sockets.back();
+        }
+
+        // Steps until the condition holds, and fails the test once the bound runs out.
+        void stepUntil(const std::function<bool()>& done) {
+            for (int index = 0; index < kMaxSteps && !done(); ++index) {
+                std::ignore = jobs.poll(kPollBudget);
+                for (const std::shared_ptr<WebSocket>& socket : sockets) {
+                    socket->pump();
+                }
+
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+
+            EXPECT_TRUE(done());
+        }
+
+        [[nodiscard]] WebSocketServer& getServer() noexcept {
+            return *server;
+        }
+
+      private:
+        static constexpr int kMaxSteps = 5000;
+        static constexpr std::chrono::milliseconds kPollBudget{5};
+
+        core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+        std::shared_ptr<WebSocketServer> server = WebSocketServer::create(jobs, {.host = "127.0.0.1", .port = 0, .maxMessageSize = 4096});
+        std::vector<std::shared_ptr<WebSocket>> sockets;
+    };
+
     Transports transports;
 };
 
@@ -376,6 +423,62 @@ TEST_F(WebTransportSessionTest, IsUnsupportedWhereThePlatformHasNoWebTransport) 
     }
 }
 
+TEST_F(WebTransportSessionTest, FallsBackToTheWebSocketServerWhereThePlatformHasNoWebTransport) {
+    Fallback fallback;
+    const Peer server = fallback.getServer().addPeer();
+    const auto connect = [&fallback](const std::string& url) { return fallback.connect(url); };
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com/match", .fallbackUrl = fallback.getUrl()}, connect);
+
+    const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0].first, WebTransportSession::EventKind::Fallback);
+    EXPECT_NE(events[0].second.find("delivers every message once and in order"), std::string::npos) << events[0].second;
+
+    const Peer client = session->addPeer(7);
+    fallback.stepUntil([&client] { return client.getLocalPlayer() != 0; });
+    EXPECT_EQ(client.getLocalPlayer(), 2U);
+
+    const std::array<std::byte, 2> bytes{std::byte{4}, std::byte{2}};
+    client.send(WebSocketServer::kServerPlayer, Peer::Channel::Unreliable, bytes);
+    std::vector<std::byte> received;
+    // clang-format off
+    fallback.stepUntil([&server, &received] {
+        server.receive([&received](const Peer::Event& event) {
+            if (event.kind == Peer::EventKind::Received && event.channel == Peer::Channel::Unreliable) {
+                received.assign(event.data.begin(), event.data.end());
+            }
+        });
+        return !received.empty();
+    });
+    // clang-format on
+    EXPECT_EQ(received, std::vector<std::byte>(bytes.begin(), bytes.end()));
+    EXPECT_THROW((void)session->addPeer(8), std::logic_error);
+}
+
+TEST_F(WebTransportSessionTest, HandsTheAppTheCloseOfTheWebSocketServerOfItsFallback) {
+    Fallback fallback;
+    const Peer server = fallback.getServer().addPeer();
+    const auto connect = [&fallback](const std::string& url) { return fallback.connect(url); };
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com/match", .fallbackUrl = fallback.getUrl()}, connect);
+    const Peer client = session->addPeer(2);
+    fallback.stepUntil([&client] { return client.getLocalPlayer() != 0; });
+    std::ignore = readEvents(*session);
+
+    server.disconnect(client.getLocalPlayer());
+    std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
+    // clang-format off
+    fallback.stepUntil([&session, &events] {
+        for (std::pair<WebTransportSession::EventKind, std::string>& event : readEvents(*session)) {
+            events.push_back(std::move(event));
+        }
+
+        return !events.empty();
+    });
+    // clang-format on
+    EXPECT_EQ(events, (std::vector<std::pair<WebTransportSession::EventKind, std::string>>{{WebTransportSession::EventKind::Closed, "The server disconnected the player."}}));
+    EXPECT_EQ(readPeer(client), (std::vector<Peer::EventKind>{Peer::EventKind::Joined, Peer::EventKind::Left}));
+}
+
 TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCertificates) {
     const std::string hash(64, 'a');
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://localhost:4433/match", .serverCertificateHashes = {hash}});
@@ -387,6 +490,7 @@ TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCerti
     EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}}), std::invalid_argument);
     EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}}), std::invalid_argument);
     EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0}), std::invalid_argument);
+    EXPECT_THROW((void)WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .fallbackUrl = "https://server.example.com"}), std::invalid_argument);
     EXPECT_THROW((void)session->addPeer(3), std::logic_error);
 }
 

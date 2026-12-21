@@ -208,9 +208,12 @@ void WebServices::provide(RuntimePlugin& runtime, const std::shared_ptr<WebPage>
     const auto peerConnections = std::make_shared<BrowserPeerConnections>();
     runtime.addCapability(peerConnections);
     runtime.provide(port::Provision::of(peerConnections));
-    const auto webTransports = std::make_shared<BrowserWebTransports>();
-    runtime.addCapability(webTransports);
-    runtime.provide(port::Provision::of(webTransports));
+    if (BrowserWebTransports::isAvailable()) {
+        const auto webTransports = std::make_shared<BrowserWebTransports>();
+        runtime.addCapability(webTransports);
+        runtime.provide(port::Provision::of(webTransports));
+    }
+
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)));
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce, AccessibilityService::LiveRegions::Platform)));
     runtime.addObserver(std::make_unique<WebLanguages>());

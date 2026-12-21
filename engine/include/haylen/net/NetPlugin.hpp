@@ -47,7 +47,7 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     // Throws `core::ContractError` with `unsupported` on a platform without WebRTC connections.
     [[nodiscard]] std::shared_ptr<WebRtcSession> createWebRtcSession(const WebRtcSession::Options& options);
 
-    // Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client.
+    // Reaches the fallback address of the options over a WebSocket of the plugin where the platform has no WebTransport client. Throws `core::ContractError` with `unsupported` on a platform without a WebTransport client where the options name no fallback address.
     [[nodiscard]] std::shared_ptr<WebTransportSession> createWebTransportSession(WebTransportSession::Options options);
 
     // Throws `std::invalid_argument` for options out of their ranges.

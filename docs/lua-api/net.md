@@ -206,18 +206,19 @@ print('Players connect to port ' .. server.port .. ' of this machine.')
 
 ### net.newWebTransportSession(options)
 
-Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. Only the browser build offers WebTransport, and other platforms raise `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
+Makes the session of a connection from the player of this app to the server of a session over WebTransport, and returns a [`WebTransportSession`](#webtransportsession). Its datagrams bring messages that may be lost to the browser. Only the browser build offers WebTransport, in a browser that has it. Elsewhere, a session with `fallbackUrl` reaches that WebSocket server instead, and a session without it raises `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.`. The [network architecture guide](../network/architecture.md#webtransport) explains it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `url` | string | none | The `https://` address of the server. |
 | `serverPlayer` | integer | `1` | The ID of the player of the server. |
 | `serverCertificateHashes` | table | `{}` | The SHA-256 hashes in hexadecimal of the certificates that the session trusts without a certificate authority, such as the one of a server for development. |
+| `fallbackUrl` | string | none | The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client. |
 
 ```lua
 local net = require('haylen.net')
 
-local session = net.newWebTransportSession({url = 'https://play.example.com/match'})
+local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
 ```
 
 ## WebSocket
@@ -749,11 +750,11 @@ end
 
 ## WebTransportSession
 
-A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the session that [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) makes. It holds the client [peer](#peer) of the player of this app, which the server joins once the session is ready. Its peer keeps it alive.
+A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the session that [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) makes. It holds the client [peer](#peer) of the player of this app, which the server joins once the session is ready. Its peer keeps it alive. Over the fallback of `fallbackUrl`, the peer is the client peer of a WebSocket, as [`socket:addPeer`](#socketaddpeer) describes.
 
 ### session:addPeer(player)
 
-Adds the client peer of the player of this app with its ID `player`, above `0` and other than the one of the server, opens the session and returns the peer. A session holds one peer. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte.
+Adds the client peer of the player of this app with its ID `player`, above `0` and other than the one of the server, opens the session and returns the peer. A session holds one peer. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte. Over the fallback, the welcome of the WebSocket server names the IDs of the player and of the server instead, which `peer.localPlayer` reports once the peer joined, and the channel `'unreliable'` delivers every message once and in order.
 
 ```lua
 local peer = session:addPeer(lobby.localId)
@@ -765,8 +766,9 @@ Returns the list of what the session tells the app since the last call, in order
 
 | Kind | Meaning |
 | --- | --- |
-| `'failed'` | The session failed with the sentence `text`, such as a browser without WebTransport or bytes of the server that are damaged. |
+| `'failed'` | The session failed with the sentence `text`, such as an address that the browser refuses or bytes of the server that are damaged. |
 | `'closed'` | The session ended, with the reason `text` of the server, which may be empty. |
+| `'fallback'` | The platform has no WebTransport client, so the session reaches `fallbackUrl` over a WebSocket, with the sentence `text` that says so. It comes first, before the session connects. |
 
 ```lua
 for _, item in ipairs(session:receive()) do
@@ -808,8 +810,9 @@ These messages are raised by the functions and methods.
 | `The MessagePack extension of type <type> already has a decoder. Disconnect it before another one decodes the type.` | Another extension decodes the type. |
 | `Another MessagePack extension already encodes the values of this metatable. Disconnect it before another one encodes them.` | Another extension encodes the values of the metatable. |
 | `The encoder of the MessagePack extension of type <type> returned no string of bytes.` | The `encode` function of an extension returned another value. |
-| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran outside the browser build. |
+| `This platform has no WebTransport client, so the WebTransport sessions of the engine cannot connect.` | The function `net.newWebTransportSession` ran without `fallbackUrl` outside the browser build or in a browser without WebTransport. |
 | `The WebTransport address "<url>" must start with "https://".` | The option `url` of `net.newWebTransportSession` has another scheme or is missing. |
+| `The fallback address "<url>" of a WebTransport session must start with "ws://" or "wss://".` | The option `fallbackUrl` of `net.newWebTransportSession` has another scheme. |
 | `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
 | `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` is something else. |
 | `The player of a WebTransport session has an ID above 0 other than the <id> of its server.` | The method `session:addPeer` got `0` or the ID of the server. |

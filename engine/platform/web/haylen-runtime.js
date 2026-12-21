@@ -394,13 +394,8 @@ class HaylenWebTransports {
         return bytes;
     }
 
-    // A browser without WebTransport or an address that it refuses fails the session after the call that opens it returns, like any session that fails, and the session then closes.
+    // An address that the browser refuses fails the session after the call that opens it returns, like any session that fails, and the session then closes. The engine opens no session in a browser without WebTransport, whose platform provides no WebTransport client.
     connect(id, url, hashes) {
-        if (typeof WebTransport === "undefined") {
-            queueMicrotask(() => HaylenWebTransports.end(id, "This browser has no WebTransport, so the app cannot reach the server with messages that may be lost."));
-            return;
-        }
-
         const options = hashes.length === 0 ? {} : { serverCertificateHashes: hashes.map((hash) => ({ algorithm: "sha-256", value: HaylenWebTransports.toBytes(hash) })) };
         let transport;
         try {

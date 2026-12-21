@@ -205,7 +205,24 @@ The runtime of the web opens the session itself, on the page and in the worker o
 | Firefox | Yes |
 | Safari on macOS, iOS and iPadOS | Yes, from version 26.4 |
 
-A browser without WebTransport fails the session with a sentence that says so.
+### The fallback over WebSocket
+
+A browser without WebTransport offers the app no WebTransport client, so a session there connects only through its fallback. The option `fallbackUrl` names the `ws://` or `wss://` address of a `WebSocketServer` of the same session, and on a platform without a WebTransport client the session reaches it through a WebSocket of the plugin. The messages keep the form of `MessageFraming`, so the server reads them as it reads those of WebTransport. A WebSocket delivers every message once and in order, so the channel `unreliable` travels as a reliable one, and its first event, `fallback`, says so with a sentence. The welcome of the WebSocket server names the IDs of the player and of the server, which the peer reports once it joined. A session without `fallbackUrl` on such a platform raises the error of a platform without a WebTransport client.
+
+```lua
+local net = require('haylen.net')
+
+local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
+local peer = session:addPeer(lobby.localId)
+
+for _, item in ipairs(session:receive()) do
+    if item.kind == 'fallback' then
+        print(item.text)
+    end
+end
+```
+
+The tests `WebTransportSessionTest` connect a session without a WebTransport client to a `WebSocketServer` of the machine and check the welcome, a message of the channel `unreliable` and the close of the server.
 
 ## Threads and the path of a message
 
