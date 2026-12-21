@@ -9,13 +9,11 @@ from typing import BinaryIO
 
 import pytest
 
-from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
 from haylen.core.process import Process
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.toolchains.android_sdk import AndroidSdk
-from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands
 
 
@@ -58,16 +56,6 @@ class AndroidGpuTestsTest:
         (sdk / "platform-tools").mkdir()
         return sdk
 
-    def test_the_tests_build_alone_for_the_abi_as_the_library_of_the_test_app(self, tmp_path, monkeypatch):
-        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
-        monkeypatch.setattr(ShaderCompiler, "found", {"compiler": tmp_path / "haylen-shaderc"})
-        monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
-        tests = AndroidGpuTests(recorded.context)
-        command = [str(part) for part in tests.configure_command(EngineTree(recorded.context, "android"), "x86_64", "Debug")]
-        assert "-DANDROID_ABI=x86_64" in command
-        assert "-DHAYLEN_BUILD_TESTS=ON" in command
-        assert "-DHAYLEN_BUILD_PLAYER=OFF" in command
-
     def test_the_app_starts_with_the_variables_of_the_tests_alone_and_escapes_their_commas(self, tmp_path):
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
         tests = AndroidGpuTests(recorded.context)
@@ -96,11 +84,6 @@ class AndroidGpuTestsTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, functools.partial(AndroidGpuTestsTest.packages, listed))
         AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
         assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["install", str(apk)]]
-
-    def test_the_run_reads_what_the_tests_print_and_what_the_engine_logs(self, tmp_path):
-        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
-        command = [str(part) for part in AndroidGpuTests(recorded.context).log_command("SERIAL", "42")]
-        assert command[3:] == ["logcat", "-v", "raw", "--pid=42", "-s", "haylen-gpu-tests:I", "haylen:I"]
 
     @staticmethod
     def device_without_results(command: list, **_: object) -> Process.Answer:

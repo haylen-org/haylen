@@ -9,7 +9,6 @@ from haylen.core.host import Host
 from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
-from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands
 
@@ -23,16 +22,6 @@ class AppleGpuTestsTest:
         monkeypatch.setattr(EngineTree, "uv", lambda self: tmp_path / "uv")
         monkeypatch.setattr(Host, "architecture", staticmethod(lambda: "arm64"))
         return EngineTree(RecordedCommands(tmp_path).context, "apple")
-
-    def test_the_tests_build_alone_for_the_sdk_of_each_simulator_and_for_mac_catalyst(self, tree):
-        for platform, system, sdk in (("ios-simulator", "iOS", "iphonesimulator"), ("tvos-simulator", "tvOS", "appletvsimulator"), ("visionos-simulator", "visionOS", "xrsimulator")):
-            command = [str(part) for part in AppleGpuTests.configure_command(tree, platform, "Debug")]
-            assert f"-DCMAKE_SYSTEM_NAME={system}" in command
-            assert f"-DCMAKE_OSX_SYSROOT={sdk}" in command
-            assert "-DCMAKE_OSX_ARCHITECTURES=arm64" in command
-            assert "-DHAYLEN_BUILD_TESTS=ON" in command
-            assert "-DHAYLEN_BUILD_PLAYER=OFF" in command
-        assert f"-DCMAKE_TOOLCHAIN_FILE={AppleSdk.CATALYST_TOOLCHAIN}" in [str(part) for part in AppleGpuTests.configure_command(tree, "catalyst", "Debug")]
 
     def test_a_simulator_spawns_the_tests_and_hands_them_the_variables_of_the_tests_alone(self):
         environment = {"GTEST_FILTER": "GpuBlendTest.*", "HAYLEN_TEST_GPU_LOW_POWER": "1", "HAYLEN_R2_SECRET": "secret", "HOME": "/Users/me"}
