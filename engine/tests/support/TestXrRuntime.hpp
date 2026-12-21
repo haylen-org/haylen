@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -20,12 +21,13 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     // The handles of the color and the depth of the image that both views draw into.
     static constexpr std::uint64_t kColor = 0x7E57'0001;
     static constexpr std::uint64_t kDepth = 0x7E57'0002;
+    static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
 
     class Session final : public xr::SessionProvider {
       public:
@@ -117,6 +119,39 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             foveation = level;
         }
 
+        [[nodiscard]] std::uint64_t addLayer(const xr::SessionClient::LayerShape& shape) override {
+            if (!runtime.composesLayers) {
+                throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The test runtime composes no layers.");
+            }
+
+            ++runtime.layerCount;
+            layers.emplace_back(runtime.layerCount, shape);
+            return runtime.layerCount;
+        }
+
+        void updateLayer(std::uint64_t layer, const xr::SessionClient::LayerShape& shape) override {
+            findLayer(layer) = shape;
+        }
+
+        [[nodiscard]] xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override {
+            const xr::SessionClient::LayerShape& shape = findLayer(layer);
+            const bool cube = shape.kind == xr::SessionClient::LayerKind::Cube;
+            const auto width = static_cast<std::int32_t>(shape.pixelWidth);
+            const auto height = static_cast<std::int32_t>(shape.pixelHeight);
+            const auto kind = cube ? xr::SessionClient::TargetKind::Cube : xr::SessionClient::TargetKind::Texture;
+            return {.kind = kind, .color = kLayerColor + layer, .colorFormat = xr::SessionClient::ColorFormat::Rgba8Srgb, .width = width, .height = height, .layer = face, .layers = cube ? 6U : 1U, .viewport = {0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)}};
+        }
+
+        void removeLayer(std::uint64_t layer) override {
+            static_cast<void>(findLayer(layer));
+            std::erase_if(layers, [layer](const auto& entry) { return entry.first == layer; });
+        }
+
+        // The layers that the session composes, by their numbers.
+        [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>>& getLayers() const noexcept {
+            return layers;
+        }
+
         void close() noexcept override {
             runtime.closed = true;
         }
@@ -134,8 +169,18 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         }
 
       private:
+        [[nodiscard]] xr::SessionClient::LayerShape& findLayer(std::uint64_t layer) {
+            const auto found = std::ranges::find_if(layers, [layer](const auto& entry) { return entry.first == layer; });
+            if (found == layers.end()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such layer.");
+            }
+
+            return found->second;
+        }
+
         TestXrRuntime& runtime;
         core::ContractCallback events;
+        std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>> layers;
         xr::SessionClient::State state = xr::SessionClient::State::Idle;
         float rate = 72.0F;
         float scale = 1.0F;
@@ -199,7 +244,11 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     int ends = 0;
     int released = 0;
     int missed = 0;
+    std::uint64_t layerCount = 0;
     bool closed = false;
+
+    // Whether the sessions compose their layers, and otherwise they answer `unsupported` and the 3D renderer draws the layers.
+    bool composesLayers = false;
 
   private:
     [[nodiscard]] static std::vector<std::string> read(std::span<const HaylenString> values) {

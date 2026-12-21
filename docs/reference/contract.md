@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 125 of the contract.
+The engine follows version 126 of the contract.
 
 ## The context audio
 
@@ -5270,6 +5270,10 @@ In Lua: the module `haylen.xr` reaches it.
 | `beginFrame()` | `struct<Frame>` | `frame` | `failed` | Reads the frame of the runtime that the frame of the engine draws, with the moment that the runtime predicts it shows. The engine calls it once in every frame while the session runs, before the app updates. |
 | `getView(index: u32)` | `struct<View>` | `frame` | `invalid` | Returns a view of the frame that `beginFrame` read. |
 | `getTarget(index: u32)` | `struct<Target>` | `frame` | `invalid`, `failed` | Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees. |
+| `addLayer(shape: struct<LayerShape>)` | `u64` | `frame` | `invalid`, `unsupported`, `failed` | Adds a composition layer that the runtime draws over the views of every frame from then on, over the layers added before it, and answers its number. A runtime without composition layers answers `unsupported`, and the engine then draws the layer into the views itself. |
+| `updateLayer(layer: u64, shape: struct<LayerShape>)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Moves a layer or changes the size of its shape from the next frame on, while its kind, its layout, its space and the size of its image stay. |
+| `getLayerTarget(layer: u64, face: u32)` | `struct<Target>` | `frame` | `invalid`, `failed` | Returns the image that the app draws a layer into for the frame that `beginFrame` read, while the person sees that frame. A layer keeps showing the image that it showed last in a frame whose image nobody asked for. |
+| `removeLayer(layer: u64)` | Nothing | `frame` | `invalid` | Removes a layer, which the runtime draws no more from the next frame on. |
 | `locate(space: enum<Space>, base: enum<Space>)` | `struct<Location>` | `frame` | `unsupported` | Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
@@ -5329,6 +5333,27 @@ What the image of a view is.
 | `window` | The window of the app, which an inline session draws into like any view of the screen. |
 | `texture` | A texture of the graphics API, or a layer of an array of textures, which the runtime owns and shows. |
 | `framebuffer` | A framebuffer of OpenGL, OpenGL ES or WebGL2 whose attachments the runtime keeps, which only passes of their own draw into, such as the framebuffer of the WebGL layer of a session of WebXR. |
+| `cube` | A face of a cube texture of the graphics API, whose six layers are its faces in the order positive x, negative x, positive y, negative y, positive z and negative z, such as the image of a cube layer. |
+
+#### The enum `Session.LayerKind` of xr
+
+The shape that a composition layer shows its image on, which the runtime draws over the views of the session with the image sampled once, so text and pictures on it stay sharper than in the views.
+
+| Value | Description |
+| --- | --- |
+| `quad` | A flat rectangle of the width and the height in meters, centered on its pose and facing positive z, such as a panel of text or a video screen. |
+| `cylinder` | A section of the inside of a cylinder around the y axis of its pose, centered on negative z, of the radius and the central angle with the aspect ratio of its width to its height, such as a curved screen that keeps every part at the same distance. |
+| `equirect` | A section of the inside of a sphere around its pose with an equirectangular image, of the radius, or infinitely far for a radius of 0, centered on negative z and spanning the central horizontal angle and from the lower to the upper vertical angle, such as a photo or a video of 360 degrees. |
+| `cube` | The inside of a cube infinitely far around the viewer, turned by the orientation of its pose, with an image on each of its six faces, such as a sky. |
+
+#### The enum `Session.LayerLayout` of xr
+
+How the image of a composition layer gives the eyes what they see.
+
+| Value | Description |
+| --- | --- |
+| `mono` | Both eyes see the whole image. |
+| `stereoLeftRight` | The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side. |
 
 #### The enum `Session.ColorFormat` of xr
 
@@ -5411,6 +5436,27 @@ The image that the engine draws a view of a frame into, which the runtime owns, 
 | `layer` | `u32` | The layer of an array of textures that the view draws into, 0 for a texture without layers. |
 | `layers` | `u32` | The layers of the texture, 1 for a texture without layers. |
 | `viewport` | `rect` | The pixels of the image that the view covers, from its top left. |
+
+#### The struct `Session.LayerShape` of xr
+
+The shape and the image of a composition layer, whose fields of other kinds stay unread. A layer of a session lies in a space that the session asked for, such as the space of the session for a panel that stays in the room or `viewer` for one that follows the head.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<LayerKind>` | The shape of the layer. |
+| `layout` | `enum<LayerLayout>` | How the image gives the eyes what they see, `mono` for a cube. |
+| `space` | `enum<Space>` | The space that the pose is in. |
+| `pose` | `struct<Pose>` | The place and the turn of the layer in its space, of which a cube takes only the turn. |
+| `width` | `f32` | The width of a quad in meters. |
+| `height` | `f32` | The height of a quad in meters. |
+| `radius` | `f32` | The radius of a cylinder in meters, or of an equirect, where 0 lays its image infinitely far. |
+| `centralAngle` | `f32` | The angle in radians that the section of a cylinder spans around its axis. |
+| `aspectRatio` | `f32` | The width of the section of a cylinder along its arc over its height. |
+| `centralHorizontalAngle` | `f32` | The angle in radians that the section of an equirect spans around its vertical axis. |
+| `upperVerticalAngle` | `f32` | The angle in radians above the horizon of the top of the section of an equirect. |
+| `lowerVerticalAngle` | `f32` | The angle in radians of the bottom of the section of an equirect, negative below the horizon. |
+| `pixelWidth` | `u32` | The width in pixels of the image of the layer, both halves of a stereo layout together, or of each face of a cube. |
+| `pixelHeight` | `u32` | The height in pixels of the image of the layer, the same as its width for a cube. |
 
 #### The struct `Session.Location` of xr
 

@@ -414,6 +414,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
   src/viewport/ViewportBinding.cpp
+  src/xr/LayerBinding.cpp
   src/xr/SessionBinding.cpp
   src/xr/XrBinding.cpp
 )

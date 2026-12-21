@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
+#include "xr/LayerBinding.hpp"
 #include "xr/SessionBinding.hpp"
 
 namespace haylen::lua::xr {
@@ -116,6 +117,7 @@ int XrBinding::open(lua_State* L) {
 
 void XrBinding::install(lua_State* L) {
     SessionBinding::install(L);
+    LayerBinding::install(L);
     lua::Binding::preload(L, "haylen.xr", &open);
 }
 

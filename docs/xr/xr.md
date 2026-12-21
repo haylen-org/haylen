@@ -124,6 +124,34 @@ A headset shows a frame at every period of its frame rate, and when the app miss
 
 The eyes draw one after the other into their viewports, through one preparation of the world. No device of the engine draws both eyes in one draw through multiview yet, so the capability `multiview` of the device stays `false` on every graphics API, as the [RHI guide](../graphics/rhi.md#capabilities) lists.
 
+## Composition layers
+
+A composition layer is an image that the app draws once and that shows over the views of a session on a shape of its own: a `quad`, a flat rectangle facing positive z, a `cylinder`, a section of the inside of a cylinder around its y axis, an `equirect`, a section of the inside of a sphere with an equirectangular image, such as a photo or a video of 360 degrees, and a `cube`, the inside of a cube infinitely far around the viewer with an image on each face, such as a sky. A runtime that composes layers samples the image of a layer once on its way to the lenses, instead of drawing it into the views and sampling it again there, so text, menus and video on a layer stay sharper than the same image on a surface of the world. Layers show over the views in the order the app added them, without the depth of the world.
+
+The method `session:addLayer(options)` of Lua, `Session::addLayer` in C++, adds a layer and answers it. Its options name the kind, the layout, the space, the pose and the size of the shape and the pixels of its image, as [the reference](../lua-api/xr.md#sessionaddlayeroptions) lists. A layer in the space of the session stays in the room, and a layer in the space `viewer` follows the head, such as a panel of subtitles. The layout `stereoLeftRight` gives the left eye the left half of the image and the right eye its right half, such as a 3D video side by side. The app draws into `layer.target`, a render target, or into each face of a cube through `layer:faceTarget(face)`, in the render hook of every frame that the person sees, since a runtime may hand out another image of its swapchain in each frame. Moving the layer or changing the size of its shape takes effect in the next frame, while its kind, its layout, its space and the size of its image stay. A layer ends when the app removes it, when its owner ends or when the session ends, and a session holds at most 16 layers.
+
+```lua
+local graphics = require('haylen.graphics')
+local m = require('haylen.math')
+
+function Scene:enter()
+    self.menu = self.session:addLayer({kind = 'quad', position = m.vec3(0, 1.4, -1.2), width = 0.8, height = 0.5, pixelWidth = 1024, pixelHeight = 640, owner = self})
+end
+
+function Scene:render()
+    local target = self.menu.target
+    if target then
+        graphics.beginCapture(target)
+        self.menuGui:draw()
+        graphics.endCapture()
+    end
+end
+```
+
+The runtime `webXr` composes layers where the browser granted the feature `layers`, as the section of that runtime describes. Every other runtime, such as `inline` and a browser without the feature, answers `unsupported` to the layer, and the engine then draws the image of the layer into an image of its own, which `graphics3d.renderSession` lays into the views as an unlit surface of the same shape at the same place, each layer in a view of its own after the world and the layers before it, so the app draws its layers the same way on every runtime and `layer.composed` tells which one it got. The surfaces of a layer infinitely far, a cube and an equirect of a radius of 0, lie around the head halfway to the far plane of the camera, where the eyes see them without parallax. A runtime that composes some kinds and not others draws the layers of the other kinds into the views, under the layers that it composes.
+
+The faces of a cube follow the layout of the cube panoramas of `capturePanorama`, in the order positive x, negative x, positive y, negative y, positive z and negative z, with the rows of each face from the top, as graphics APIs lay out cube textures, so an app fills a sky with six images of a cube or with the faces of a panorama that the renderer captured.
+
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
@@ -152,7 +180,7 @@ function Scene:enterHeadset()
 end
 ```
 
-The session draws through the graphics API of the app. With WebGL2, the session takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into it. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The scale of the views reaches the browser through `requestViewportScale` of each view, and the foveation through `fixedFoveation` of the layer, where the browser and the device have them. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
+The session draws through the graphics API of the app, and asks the browser for the optional feature `layers`, which composition layers need. With WebGL2, a session whose browser granted the feature takes a projection layer of `XRWebGLBinding` with a texture for the eyes, and a session without it takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, both without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into them. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The composition layers are the quad, cylinder, equirect and cube layers of the binding, which the session lists after its projection layer in the order the app added them and whose images the binding hands out in every frame, a texture of WebGL2 or of WebGPU, or a cube texture for a cube. The scale of the views reaches the browser through `requestViewportScale` of each view, and the foveation through `fixedFoveation` of the layer, where the browser and the device have them. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
 
 While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
 

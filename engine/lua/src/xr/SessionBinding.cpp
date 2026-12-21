@@ -3,14 +3,19 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "runtime/Owners.hpp"
+#include "xr/LayerBinding.hpp"
 
 namespace haylen::lua::xr {
 
@@ -142,13 +147,39 @@ int SessionBinding::stats(lua_State* L) {
     return 1;
 }
 
+// The layer belongs to the owner of the options, or to the default owner, and ends with it.
+int SessionBinding::addLayer(lua_State* L) {
+    haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {LayerBinding::kShapeOptions, kOwnerOptions});
+    haylen::xr::Layer::Shape shape = haylen::xr::Layer::getDefaultShape(haylen::xr::Layer::Kind::Quad, session.getSpace());
+    if (fields) {
+        shape = LayerBinding::readShape(*fields, session.getSpace());
+    }
+
+    const int owner = lua::Owners::pushOwner(L, fields);
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime{};
+    lua::Userdata::emplace<haylen::xr::Layer>(L, session.addLayer(shape, lifetime));
+    return 1;
+}
+
+int SessionBinding::layers(lua_State* L) {
+    const std::span<const std::shared_ptr<haylen::xr::Layer>> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getLayers();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        lua::Userdata::emplace<haylen::xr::Layer>(L, all[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 int SessionBinding::close(lua_State* L) {
     lua::Userdata::check<haylen::xr::Session>(L, 1).close();
     return 0;
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr

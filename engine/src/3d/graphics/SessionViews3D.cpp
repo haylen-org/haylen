@@ -2,18 +2,21 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
+#include <functional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "haylen/math/Vec3.hpp"
 #include "haylen/platform/GpuApi.hpp"
+#include "math/Panorama3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -36,20 +39,22 @@ void SessionViews3D::render(Renderer3D& renderer, const std::shared_ptr<RenderWo
         }
     }
 
-    if (!targets.empty()) {
-        placeEyes(session, camera);
-        placeGroup(camera);
+    if (targets.empty()) {
+        return;
     }
 
+    placeEyes(session, camera);
+    placeGroup(camera);
+    followLayers(session, camera);
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const auto earlier = targets.begin() + static_cast<std::ptrdiff_t>(index);
-        const bool first = std::none_of(targets.begin(), earlier, [&](const xr::Session::Target& other) { return isSameImage(other, targets[index]); });
+        const bool first = std::none_of(targets.begin(), earlier, [&](const xr::Session::Target& other) { return xr::RuntimeImages::isSameImage(other, targets[index]); });
         if (first) {
             drawImage(renderer, world, session, index, options, frame);
         }
     }
 
-    if (options.mirror && !targets.empty()) {
+    if (options.mirror) {
         mirror(renderer, world, camera, options);
     }
 }
@@ -89,8 +94,9 @@ void SessionViews3D::placeGroup(const Camera3D& camera) {
     }
 
     middle = middle / static_cast<float>(viewCount);
-    const math::Quat head = placed.front().rotation;
-    const math::Quat inverse = head.getInverse();
+    head = middle;
+    const math::Quat turn = placed.front().rotation;
+    const math::Quat inverse = turn.getInverse();
     float back = 0.0F;
     for (const Camera3D& eye : placed) {
         const math::Vec3 offset = inverse.rotate(eye.position - middle);
@@ -100,8 +106,8 @@ void SessionViews3D::placeGroup(const Camera3D& camera) {
     }
 
     group = camera;
-    group.position = middle + head.rotate(math::Vec3{0.0F, 0.0F, back});
-    group.rotation = head;
+    group.position = middle + turn.rotate(math::Vec3{0.0F, 0.0F, back});
+    group.rotation = turn;
     group.projection = Camera3D::Projection::Frustum;
     group.edges = edges;
     group.nearPlane = camera.nearPlane + back;
@@ -110,31 +116,37 @@ void SessionViews3D::placeGroup(const Camera3D& camera) {
     group.scissor.reset();
 }
 
-// The window takes the views of an inline session as the destination of the frame, and every other image is a capture of its own.
+// The window takes the views of an inline session as the destination of the frame, and every other image is a capture of its own, into which each eye then draws the layers that the runtime does not compose.
 void SessionViews3D::drawImage(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const xr::Session& session, std::size_t first, const Renderer3D::SessionOptions& options, std::uint64_t frame) {
     const std::span<const xr::Session::Target> targets = session.getTargets();
     const xr::Session::Target& image = targets[first];
     std::size_t count = 0;
     for (std::size_t index = first; index < targets.size(); ++index) {
-        if (isSameImage(targets[index], image)) {
+        if (xr::RuntimeImages::isSameImage(targets[index], image)) {
             drawn[count] = &eyes[index];
+            drawnIndices[count] = index;
             ++count;
         }
     }
 
     const std::span<const Camera3D* const> subcameras(drawn.data(), count);
     const Renderer3D::ViewOptions viewOptions{.order = options.order};
-    if (image.kind == xr::SessionClient::TargetKind::Window) {
-        renderer.renderGroup(world, group, subcameras, viewOptions);
-        return;
+    const bool window = image.kind == xr::SessionClient::TargetKind::Window;
+    if (!window) {
+        composer.beginCapture(images.find(image, frame));
     }
 
-    composer.beginCapture(findTarget(image, frame));
     renderer.renderGroup(world, group, subcameras, viewOptions);
-    composer.endCapture();
+    for (std::size_t index = 0; index < count; ++index) {
+        drawLayers(renderer, *drawn[index], drawnIndices[index], options.order);
+    }
+
+    if (!window) {
+        composer.endCapture();
+    }
 }
 
-// The mirror shows the first eye with its vertical field of view in the shape of the viewport of the camera, so the window never stretches it.
+// The mirror shows the first eye with its vertical field of view in the shape of the viewport of the camera, so the window never stretches it, with the layers that the eye sees.
 void SessionViews3D::mirror(Renderer3D& renderer, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, const Renderer3D::SessionOptions& options) {
     const Camera3D& eye = eyes.front();
     mirrored = eye;
@@ -144,69 +156,208 @@ void SessionViews3D::mirror(Renderer3D& renderer, const std::shared_ptr<RenderWo
     mirrored.viewport = camera.viewport;
     mirrored.scissor = camera.scissor;
     renderer.render(world, mirrored, {.order = options.order});
+    drawLayers(renderer, mirrored, 0, options.order);
 }
 
-const graphics::RenderTarget& SessionViews3D::findTarget(const xr::Session::Target& target, std::uint64_t frame) {
-    const auto found = std::ranges::find_if(images, [&](const Image& image) { return isSameImage(image.target, target); });
-    if (found != images.end()) {
-        found->used = frame;
-        return found->renderTarget;
+// The drawn layers follow the layers that the runtime does not compose in the order of the session, and a layer that left the session leaves the world of the layers.
+void SessionViews3D::followLayers(const xr::Session& session, const Camera3D& camera) {
+    const std::span<const std::shared_ptr<xr::Layer>> current = session.getLayers();
+    for (std::size_t index = layers.size(); index > 0; --index) {
+        const std::shared_ptr<xr::Layer> layer = layers[index - 1].layer.lock();
+        if (layer != nullptr && !layer->isRemoved() && !layer->isComposed()) {
+            continue;
+        }
+
+        for (const MeshInstance3D instance : layers[index - 1].instances) {
+            layerWorld->remove(instance);
+        }
+
+        layers.erase(layers.begin() + static_cast<std::ptrdiff_t>(index - 1));
     }
 
-    images.push_back({.target = target, .renderTarget = device.importRenderTarget(toExternal(target)), .used = frame});
-    return images.back().renderTarget;
+    const float far = getFarDistance(camera);
+    std::size_t placed = 0;
+    for (const std::shared_ptr<xr::Layer>& layer : current) {
+        if (layer->isComposed()) {
+            continue;
+        }
+
+        auto found = std::ranges::find_if(layers, [&layer](const DrawnLayer& entry) { return entry.layer.lock() == layer; });
+        if (found == layers.end()) {
+            if (layerWorld == nullptr) {
+                layerWorld = std::make_shared<RenderWorld3D>();
+            }
+
+            layers.push_back({.layer = layer});
+            found = layers.end() - 1;
+        }
+
+        std::iter_swap(layers.begin() + static_cast<std::ptrdiff_t>(placed), found);
+        DrawnLayer& entry = layers[placed];
+        const bool rebuilt = entry.instances.empty() || !isSameShape(entry.shape, layer->getShape()) || (isFar(entry.shape) && entry.far != far);
+        if (rebuilt) {
+            buildLayer(entry, *layer, far);
+        }
+
+        placeLayer(entry, placed, session, camera);
+        ++placed;
+    }
+}
+
+// A layer takes one instance for both eyes, one for each eye of a stereo layout, which reads its half of the image, or one for each face of a cube.
+void SessionViews3D::buildLayer(DrawnLayer& entry, const xr::Layer& layer, float far) {
+    const xr::Layer::Shape& shape = layer.getShape();
+    const bool cube = shape.kind == xr::Layer::Kind::Cube;
+    const bool stereo = shape.layout == xr::Layer::Layout::StereoLeftRight;
+    std::size_t count = 1;
+    if (cube) {
+        count = xr::Layer::kFaces;
+    } else if (stereo) {
+        count = 2;
+    }
+
+    for (std::size_t part = 0; part < count; ++part) {
+        const Mesh3D mesh = Mesh3D::create(device, makeMesh(shape, far, part), {.label = "haylen-xr-layer"});
+        const graphics::RenderTarget& target = cube ? layer.getFaceTarget(part) : layer.getTarget();
+        if (part < entry.instances.size()) {
+            layerWorld->setMesh(entry.instances[part], mesh);
+            continue;
+        }
+
+        const Material3D::Options surface{.model = Material3D::Model::Unlit, .baseColorTexture = target.getTexture(), .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true};
+        entry.instances.push_back(layerWorld->add({.mesh = mesh, .materials = {Material3D::create(surface)}, .castsShadows = false}));
+    }
+
+    entry.shape = shape;
+    entry.far = far;
+}
+
+// A layer lies at its pose in its space, which the session locates in its own space, and the camera places the space of the session in the world, while a layer infinitely far stays around the head of the viewer.
+void SessionViews3D::placeLayer(const DrawnLayer& entry, std::size_t index, const xr::Session& session, const Camera3D& camera) {
+    const xr::Layer::Shape& shape = entry.shape;
+    math::Vec3 position = shape.pose.position;
+    math::Quat rotation = shape.pose.orientation;
+    if (shape.space != session.getSpace()) {
+        const xr::Session::Location located = session.locate(shape.space);
+        position = located.pose.position + located.pose.orientation.rotate(position);
+        rotation = located.pose.orientation * rotation;
+    }
+
+    position = isFar(shape) ? head : camera.position + camera.rotation.rotate(position);
+    const math::Mat4 transform = math::Mat4::compose(position, camera.rotation * rotation, math::Vec3{1.0F, 1.0F, 1.0F});
+    const bool stereo = shape.layout == xr::Layer::Layout::StereoLeftRight;
+    for (std::size_t part = 0; part < entry.instances.size(); ++part) {
+        const MeshInstance3D instance = entry.instances[part];
+        const std::uint32_t bits = stereo ? getEyeBit(index, part) : getEyeBit(index, 0) | getEyeBit(index, 1);
+        layerWorld->setTransform(instance, transform);
+        if (layerWorld->getLayers(instance) != bits) {
+            layerWorld->setLayers(instance, bits);
+        }
+    }
+}
+
+// Each layer draws in a view of its own over what the eye drew, which clears only the depth, in the colors of its image without any tone mapping.
+void SessionViews3D::drawLayers(Renderer3D& renderer, const Camera3D& eye, std::size_t eyeIndex, int order) {
+    if (layers.empty()) {
+        return;
+    }
+
+    layerEye.position = eye.position;
+    layerEye.rotation = eye.rotation;
+    layerEye.projection = eye.projection;
+    layerEye.fieldOfView = eye.fieldOfView;
+    layerEye.fovAxis = eye.fovAxis;
+    layerEye.edges = eye.edges;
+    layerEye.nearPlane = eye.nearPlane;
+    layerEye.farPlane = eye.farPlane;
+    layerEye.logarithmicDepth = eye.logarithmicDepth;
+    layerEye.viewport = eye.viewport;
+    layerEye.scissor = eye.scissor;
+    layerEye.outputColorSpace = eye.outputColorSpace;
+    layerEye.clear = Camera3D::Clear::Depth;
+    layerEye.post.toneMapping = "none";
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+        layerEye.layers = getEyeBit(index, eyeIndex);
+        renderer.render(layerWorld, layerEye, {.order = order});
+    }
 }
 
 void SessionViews3D::endFrame(std::uint64_t frame) noexcept {
-    std::erase_if(images, [frame](const Image& image) { return image.used + kKeptFrames < frame; });
+    images.endFrame(frame);
 }
 
-bool SessionViews3D::isSameImage(const xr::Session::Target& first, const xr::Session::Target& second) noexcept {
-    return first.kind == second.kind && first.color == second.color && first.depth == second.depth && first.layer == second.layer && first.width == second.width && first.height == second.height && first.colorFormat == second.colorFormat && first.depthFormat == second.depthFormat;
+// A layer infinitely far lies halfway to the far plane, or a thousand times the near plane away under a far plane at infinity, where the eyes see it without parallax.
+float SessionViews3D::getFarDistance(const Camera3D& camera) noexcept {
+    return std::isfinite(camera.farPlane) ? 0.5F * camera.farPlane : 1000.0F * camera.nearPlane;
 }
 
-graphics::RenderTarget::External SessionViews3D::toExternal(const xr::Session::Target& target) {
-    const bool framebuffer = target.kind == xr::SessionClient::TargetKind::Framebuffer;
-    const gpu::Device::ExternalImage color{.kind = framebuffer ? gpu::Device::ExternalImage::Kind::Framebuffer : gpu::Device::ExternalImage::Kind::Texture, .handle = target.color, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = toPixelFormat(target.colorFormat), .label = "haylen-xr-color"};
-    graphics::RenderTarget::External external{.color = color};
-    if (const std::optional<gpu::Device::PixelFormat> depth = toPixelFormat(target.depthFormat)) {
-        external.depth = gpu::Device::ExternalImage{.handle = target.depth, .width = target.width, .height = target.height, .layer = static_cast<int>(target.layer), .layers = static_cast<int>(target.layers), .format = *depth, .label = "haylen-xr-depth"};
+// The meshes face the viewer at the middle of their shape: a quad toward positive z, and the inside of a cylinder, of a sphere and of a cube, whose sections center on negative z. The texture coordinates of an eye of a stereo layout read its half of the image.
+MeshData3D SessionViews3D::makeMesh(const xr::Layer::Shape& shape, float far, std::size_t part) {
+    MeshData3D mesh;
+    const Primitives3D::SurfaceOptions grid{.tangents = false};
+    switch (shape.kind) {
+    case xr::Layer::Kind::Quad:
+        mesh = Primitives3D::quad({.size = {shape.width, shape.height}, .tangents = false});
+        break;
+    case xr::Layer::Kind::Cylinder: {
+        const float height = shape.radius * shape.centralAngle / shape.aspectRatio;
+        const int columns = std::max(1, static_cast<int>(std::ceil(shape.centralAngle / kSegmentAngle)));
+        // clang-format off
+        mesh = Primitives3D::parametric([&shape, height](float u, float v) {
+            const float angle = (u - 0.5F) * shape.centralAngle;
+            return math::Vec3{shape.radius * std::sin(angle), (v - 0.5F) * height, -shape.radius * std::cos(angle)};
+        }, {.columns = columns, .rows = 1, .tangents = false});
+        // clang-format on
+        break;
+    }
+    case xr::Layer::Kind::Equirect: {
+        const float radius = shape.radius > 0.0F ? shape.radius : far;
+        const float span = shape.upperVerticalAngle - shape.lowerVerticalAngle;
+        const int columns = std::max(1, static_cast<int>(std::ceil(shape.centralHorizontalAngle / kSegmentAngle)));
+        const int rows = std::max(1, static_cast<int>(std::ceil(span / kSegmentAngle)));
+        // clang-format off
+        mesh = Primitives3D::parametric([&shape, radius, span](float u, float v) {
+            const float across = (u - 0.5F) * shape.centralHorizontalAngle;
+            const float up = shape.lowerVerticalAngle + v * span;
+            return math::Vec3{radius * std::cos(up) * std::sin(across), radius * std::sin(up), -radius * std::cos(up) * std::cos(across)};
+        }, {.columns = columns, .rows = rows, .tangents = false});
+        // clang-format on
+        break;
+    }
+    case xr::Layer::Kind::Cube: {
+        const float half = far / std::sqrt(3.0F);
+        const int face = static_cast<int>(part);
+        // clang-format off
+        mesh = Primitives3D::parametric([half, face](float u, float v) {
+            return math::Panorama3D::getCubeDirection(face, 2.0F * u - 1.0F, 1.0F - 2.0F * v) * half;
+        }, grid);
+        // clang-format on
+        return mesh;
+    }
     }
 
-    return external;
-}
-
-// A runtime names its formats through the contract, so a value outside the enum is a defect of the runtime.
-gpu::Device::PixelFormat SessionViews3D::toPixelFormat(xr::SessionClient::ColorFormat format) {
-    switch (format) {
-    case xr::SessionClient::ColorFormat::Rgba8:
-        return gpu::Device::PixelFormat::Rgba8;
-    case xr::SessionClient::ColorFormat::Rgba8Srgb:
-        return gpu::Device::PixelFormat::Rgba8Srgb;
-    case xr::SessionClient::ColorFormat::Bgra8:
-        return gpu::Device::PixelFormat::Bgra8;
-    case xr::SessionClient::ColorFormat::Rgba16Float:
-        return gpu::Device::PixelFormat::Rgba16Float;
+    if (shape.layout == xr::Layer::Layout::StereoLeftRight) {
+        const float offset = static_cast<float>(part) * 0.5F;
+        for (math::Vec2& uv : mesh.uv0) {
+            uv.x = uv.x * 0.5F + offset;
+        }
     }
 
-    throw std::invalid_argument("The XR runtime named a color format of an image that the engine does not know.");
+    return mesh;
 }
 
-std::optional<gpu::Device::PixelFormat> SessionViews3D::toPixelFormat(xr::SessionClient::DepthFormat format) {
-    switch (format) {
-    case xr::SessionClient::DepthFormat::None:
-        return std::nullopt;
-    case xr::SessionClient::DepthFormat::Depth16:
-        return gpu::Device::PixelFormat::Depth16;
-    case xr::SessionClient::DepthFormat::Depth24Stencil8:
-        return gpu::Device::PixelFormat::Depth24Stencil8;
-    case xr::SessionClient::DepthFormat::Depth32Float:
-        return gpu::Device::PixelFormat::Depth32Float;
-    case xr::SessionClient::DepthFormat::Depth32FloatStencil8:
-        return gpu::Device::PixelFormat::Depth32FloatStencil8;
-    }
+bool SessionViews3D::isFar(const xr::Layer::Shape& shape) noexcept {
+    return shape.kind == xr::Layer::Kind::Cube || (shape.kind == xr::Layer::Kind::Equirect && shape.radius == 0.0F);
+}
 
-    throw std::invalid_argument("The XR runtime named a depth format of an image that the engine does not know.");
+// The pose moves the instances, while every size and angle makes the meshes again.
+bool SessionViews3D::isSameShape(const xr::Layer::Shape& first, const xr::Layer::Shape& second) noexcept {
+    return first.kind == second.kind && first.layout == second.layout && first.width == second.width && first.height == second.height && first.radius == second.radius && first.centralAngle == second.centralAngle && first.aspectRatio == second.aspectRatio && first.centralHorizontalAngle == second.centralHorizontalAngle && first.upperVerticalAngle == second.upperVerticalAngle && first.lowerVerticalAngle == second.lowerVerticalAngle;
+}
+
+// Each layer takes two bits of the layers of the instances, one for the left eye and one for the right, so a view draws one layer for one eye, and the views of a headset with more than two show the eye of their side.
+std::uint32_t SessionViews3D::getEyeBit(std::size_t layer, std::size_t eye) noexcept {
+    return 1U << (2U * static_cast<std::uint32_t>(layer) + static_cast<std::uint32_t>(eye % 2));
 }
 
 } // namespace haylen::graphics3d

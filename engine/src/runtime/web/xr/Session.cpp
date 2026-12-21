@@ -7,8 +7,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
@@ -24,10 +27,10 @@ EM_JS(int, haylen_js_xr_views, (double id, float* values, int capacity), {
     return Module.haylenRuntime.page.xr.views(id, HEAPF32.subarray(values >> 2, (values >> 2) + capacity * 14));
 });
 
-// The framebuffers of WebGL and the textures of WebGPU that the page hands out take a name of the module, which they keep while frames hand them out, so the engine meets the images of a swapchain again by their names. The engine holds a reference to every texture it draws into, so the name of a texture stays its own while the engine keeps it.
-EM_JS(int, haylen_js_xr_target, (double id, int index, double frame, double* values), {
+// The framebuffers and the textures of WebGL and the textures of WebGPU that the page hands out take a name of the module, which they keep while frames hand them out, so the engine meets the images of a swapchain again by their names. The engine holds a reference to every texture of WebGPU it draws into, so the name of a texture stays its own while the engine keeps it. A layer of 0 asks for the image of the view of the index, and any other layer for its face of the index.
+EM_JS(int, haylen_js_xr_target, (double id, double layer, int index, double frame, double* values), {
     const xr = Module.haylenRuntime.page.xr;
-    const target = xr.target(id, index);
+    const target = layer === 0 ? xr.target(id, index) : xr.layerTarget(id, layer, index);
     if (target === null) {
         return 0;
     }
@@ -39,10 +42,15 @@ EM_JS(int, haylen_js_xr_target, (double id, int index, double frame, double* val
         }
 
         if (!names.has(object)) {
-            const framebuffer = target.kind === 2;
-            const named = framebuffer ? GL.getNewId(GL.framebuffers) : WebGPU.importJsTexture(object);
-            if (framebuffer) {
+            let named = 0;
+            if (object instanceof WebGLFramebuffer) {
+                named = GL.getNewId(GL.framebuffers);
                 GL.framebuffers[named] = object;
+            } else if (object instanceof WebGLTexture) {
+                named = GL.getNewId(GL.textures);
+                GL.textures[named] = object;
+            } else {
+                named = WebGPU.importJsTexture(object);
             }
 
             names.set(object, { named, frame });
@@ -67,6 +75,8 @@ EM_JS(void, haylen_js_xr_forget_names, (double id, double before), {
 
         if (object instanceof WebGLFramebuffer) {
             GL.framebuffers[entry.named] = null;
+        } else if (object instanceof WebGLTexture) {
+            GL.textures[entry.named] = null;
         } else {
             _wgpuTextureRelease(entry.named);
         }
@@ -108,6 +118,23 @@ EM_JS(int, haylen_js_xr_set_foveation, (double id, double level), {
     return Module.haylenRuntime.page.xr.setFoveation(id, level);
 });
 
+// The page answers the number of the layer, 0 where the browser composes no layers for the session, -1 for a space that the session did not grant and -2 for a layer that the browser refused, whose sentence `haylen_js_xr_layer_failure` then hands out.
+EM_JS(double, haylen_js_xr_add_layer, (double id, const char* kind, const char* layout, const char* space, const float* values, int pixelWidth, int pixelHeight), {
+    return Module.haylenRuntime.page.xr.addLayer(id, UTF8ToString(kind), UTF8ToString(layout), UTF8ToString(space), HEAPF32.slice(values >> 2, (values >> 2) + 15), pixelWidth, pixelHeight);
+});
+
+EM_JS(char*, haylen_js_xr_layer_failure, (), {
+    return stringToNewUTF8(Module.haylenRuntime.page.xr.failure);
+});
+
+EM_JS(int, haylen_js_xr_update_layer, (double id, double layer, const float* values), {
+    return Module.haylenRuntime.page.xr.updateLayer(id, layer, HEAPF32.slice(values >> 2, (values >> 2) + 15));
+});
+
+EM_JS(int, haylen_js_xr_remove_layer, (double id, double layer), {
+    return Module.haylenRuntime.page.xr.removeLayer(id, layer);
+});
+
 EM_JS(void, haylen_js_xr_end, (double id), {
     Module.haylenRuntime.page.xr.end(id);
 });
@@ -142,15 +169,19 @@ haylen::xr::SessionClient::View Session::getView(std::uint32_t index) {
     return {.pose = pose, .fov = math::Vec4{view[7], view[8], view[9], view[10]}, .width = width, .height = height, .scale = view[13]};
 }
 
-// The page answers only inside the animation frame of a session that the person sees, which is when the engine draws.
 haylen::xr::SessionClient::Target Session::getTarget(std::uint32_t index) {
     if (index >= viewCount) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame of the session of WebXR has no view " + std::to_string(index) + ".");
     }
 
+    return readTarget(0, index, "The session of WebXR has images only inside its frames, while the person sees them.");
+}
+
+// The page answers only inside the animation frame of a session that the person sees, which is when the engine draws.
+haylen::xr::SessionClient::Target Session::readTarget(std::uint64_t layer, std::uint32_t index, std::string_view absent) {
     std::array<double, kTargetNumbers> numbers{};
-    if (haylen_js_xr_target(static_cast<double>(id), static_cast<int>(index), static_cast<double>(frames), numbers.data()) == 0) {
-        throw core::ContractError(HAYLEN_RESULT_FAILED, "The session of WebXR has images only inside its frames, while the person sees them.");
+    if (haylen_js_xr_target(static_cast<double>(id), static_cast<double>(layer), static_cast<int>(index), static_cast<double>(frames), numbers.data()) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_FAILED, std::string(absent));
     }
 
     const math::Rect2D viewport{static_cast<float>(numbers[9]), static_cast<float>(numbers[10]), static_cast<float>(numbers[11]), static_cast<float>(numbers[12])};
@@ -231,6 +262,51 @@ void Session::setFoveation(float level) {
     if (haylen_js_xr_set_foveation(static_cast<double>(id), level) == 0) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The layer of this session of WebXR has no fixed foveation on this device.");
     }
+}
+
+// A browser without the feature `layers` answers 0, so the engine draws the layer into the views itself.
+std::uint64_t Session::addLayer(const haylen::xr::SessionClient::LayerShape& shape) {
+    const std::array<float, kLayerFloats> floats = toFloats(shape);
+    const std::string kind(core::EnumNames<haylen::xr::SessionClient::LayerKind>::name(shape.kind));
+    const std::string layout(core::EnumNames<haylen::xr::SessionClient::LayerLayout>::name(shape.layout));
+    const std::string space(core::EnumNames<haylen::xr::SessionClient::Space>::name(shape.space));
+    const double layer = haylen_js_xr_add_layer(static_cast<double>(id), kind.c_str(), layout.c_str(), space.c_str(), floats.data(), static_cast<int>(shape.pixelWidth), static_cast<int>(shape.pixelHeight));
+    if (layer == 0.0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The browser composes no layers for the session of WebXR, so the 3D renderer draws them into its views.");
+    }
+
+    if (layer == -1.0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The browser did not grant the session the space \"" + space + "\" of the layer. Ask for the space when the session opens, or name it among the optional features.");
+    }
+
+    if (layer == -2.0) {
+        const std::unique_ptr<char, decltype(&std::free)> failure(haylen_js_xr_layer_failure(), &std::free);
+        throw core::ContractError(HAYLEN_RESULT_FAILED, "The browser did not make the " + kind + " layer of WebXR: " + failure.get());
+    }
+
+    return static_cast<std::uint64_t>(layer);
+}
+
+void Session::updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) {
+    const std::array<float, kLayerFloats> floats = toFloats(shape);
+    if (haylen_js_xr_update_layer(static_cast<double>(id), static_cast<double>(layer), floats.data()) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no layer " + std::to_string(layer) + ".");
+    }
+}
+
+haylen::xr::SessionClient::Target Session::getLayerTarget(std::uint64_t layer, std::uint32_t face) {
+    return readTarget(layer, face, "The session of WebXR has the images of its layers only inside its frames, while the person sees them.");
+}
+
+void Session::removeLayer(std::uint64_t layer) {
+    if (haylen_js_xr_remove_layer(static_cast<double>(id), static_cast<double>(layer)) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no layer " + std::to_string(layer) + ".");
+    }
+}
+
+std::array<float, Session::kLayerFloats> Session::toFloats(const haylen::xr::SessionClient::LayerShape& shape) noexcept {
+    const haylen::xr::SessionClient::Pose& pose = shape.pose;
+    return {pose.position.x, pose.position.y, pose.position.z, pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w, shape.width, shape.height, shape.radius, shape.centralAngle, shape.aspectRatio, shape.centralHorizontalAngle, shape.upperVerticalAngle, shape.lowerVerticalAngle};
 }
 
 // The page reports the states of the end after the call, as the browser ends the session.

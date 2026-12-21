@@ -30,6 +30,8 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/xr/Layer.hpp"
+#include "haylen/xr/RuntimeImages.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/Session.hpp"
 #include "haylen/xr/Xr.hpp"
@@ -180,9 +182,68 @@ TEST_F(Renderer3DViewsTest, DrawsTheViewsOfAnXrSessionIntoTheImageOfItsRuntime) 
     EXPECT_EQ(getRenderer().getStats().views, 3U);
 
     provided->report(xr::Session::State::Ended);
-    fixture.frames(static_cast<int>(SessionViews3D::kKeptFrames) + 2);
+    fixture.frames(static_cast<int>(xr::RuntimeImages::kKeptFrames) + 2);
     EXPECT_EQ(getRenderer().getStats().views, 0U);
     EXPECT_EQ(getGpu().getExternalImageCount(), 0U);
+    EXPECT_EQ(engine.getError(), nullptr);
+}
+
+// A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.
+TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose) {
+    static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), 0));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(xr::Session::State::Ready);
+    provided->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    xr::Layer::Shape panel = xr::Layer::getDefaultShape(xr::Layer::Kind::Quad, session->getSpace());
+    panel.pose.position = {0.0F, 1.6F, -1.0F};
+    panel.layout = xr::Layer::Layout::StereoLeftRight;
+    panel.pixelWidth = 512;
+    panel.pixelHeight = 256;
+    const xr::Layer::Shape sky = xr::Layer::getDefaultShape(xr::Layer::Kind::Cube, session->getSpace());
+    const core::LifetimeSource owner;
+    const std::shared_ptr<xr::Layer> drawnPanel = session->addLayer(panel, owner.getLifetime());
+    const std::shared_ptr<xr::Layer> drawnSky = session->addLayer(sky, owner.getLifetime());
+    EXPECT_FALSE(drawnPanel->isComposed());
+    EXPECT_EQ(drawnPanel->getTarget().getWidth(), 512);
+    EXPECT_EQ(drawnSky->getFaceTarget(5).getWidth(), 1024);
+    EXPECT_THROW(static_cast<void>(drawnSky->getTarget()), std::logic_error);
+
+    // clang-format off
+    drawEachFrame([this, &session](core::Engine&) {
+        getRenderer().renderSession(world, *session, group);
+    });
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 6U);
+
+    drawnPanel->remove();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().views, 4U);
+    EXPECT_TRUE(drawnPanel->isRemoved());
+    EXPECT_FALSE(drawnPanel->getTarget().isValid());
+
+    runtime.composesLayers = true;
+    const std::shared_ptr<xr::Layer> composedPanel = session->addLayer(panel, owner.getLifetime());
+    drawnSky->remove();
+    const std::shared_ptr<xr::Layer> composedSky = session->addLayer(sky, owner.getLifetime());
+    EXPECT_TRUE(composedPanel->isComposed());
+    EXPECT_EQ(provided->getLayers().size(), 2U);
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_EQ(getGpu().getExternalImageCount(), 2U + 1U + xr::Layer::kFaces);
+    EXPECT_TRUE(composedSky->getFaceTarget(3).isValid());
+
+    composedPanel->remove();
+    EXPECT_EQ(provided->getLayers().size(), 1U);
     EXPECT_EQ(engine.getError(), nullptr);
 }
 

@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `bbfe7d1d23ab31f4147b9354947a5808e15a705aa689de4d88f8577f38ec11f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e594d11626a8c2a3ececa4ce9a814ebb1ee5089664df94e87ab4a0dcb8dccafc`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -42,6 +43,10 @@ class SessionProvider {
     [[nodiscard]] virtual SessionClient::Frame beginFrame() = 0;
     [[nodiscard]] virtual SessionClient::View getView(std::uint32_t index) = 0;
     [[nodiscard]] virtual SessionClient::Target getTarget(std::uint32_t index) = 0;
+    [[nodiscard]] virtual std::uint64_t addLayer(const SessionClient::LayerShape& shape) = 0;
+    virtual void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) = 0;
+    [[nodiscard]] virtual SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) = 0;
+    virtual void removeLayer(std::uint64_t layer) = 0;
     [[nodiscard]] virtual SessionClient::Location locate(SessionClient::Space space, SessionClient::Space base) = 0;
     virtual void endFrame() = 0;
     [[nodiscard]] virtual std::uint32_t getFrameRateCount() noexcept = 0;
@@ -72,6 +77,32 @@ class SessionProvider {
 
     static HaylenResult getTargetEntry(void* self, uint32_t index, HaylenXrSessionTarget* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getTarget", {}}, [&] { *result = SessionClient::Target::toC(static_cast<SessionProvider*>(self)->getTarget(index)); });
+    }
+
+    static HaylenResult addLayerEntry(void* self, const HaylenXrSessionLayerShape* shape, uint64_t* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "addLayer", {{shape == nullptr ? nullptr : &shape->header, HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE, "haylen.xr.Session.LayerShape"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(shape->header.next, static_cast<SessionProvider*>(self)->getKnownChains(), SessionClient::kName, "addLayer");
+            *result = static_cast<SessionProvider*>(self)->addLayer(SessionClient::LayerShape::fromC(*shape));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult updateLayerEntry(void* self, uint64_t layer, const HaylenXrSessionLayerShape* shape, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "updateLayer", {{shape == nullptr ? nullptr : &shape->header, HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE, "haylen.xr.Session.LayerShape"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(shape->header.next, static_cast<SessionProvider*>(self)->getKnownChains(), SessionClient::kName, "updateLayer");
+            static_cast<SessionProvider*>(self)->updateLayer(layer, SessionClient::LayerShape::fromC(*shape));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult getLayerTargetEntry(void* self, uint64_t layer, uint32_t face, HaylenXrSessionTarget* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getLayerTarget", {}}, [&] { *result = SessionClient::Target::toC(static_cast<SessionProvider*>(self)->getLayerTarget(layer, face)); });
+    }
+
+    static HaylenResult removeLayerEntry(void* self, uint64_t layer, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "removeLayer", {}}, [&] { static_cast<SessionProvider*>(self)->removeLayer(layer); });
     }
 
     static HaylenResult locateEntry(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error) noexcept {
@@ -119,7 +150,7 @@ class SessionProvider {
     }
 
     [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
-        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .locate = &SessionProvider::locateEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .addLayer = &SessionProvider::addLayerEntry, .updateLayer = &SessionProvider::updateLayerEntry, .getLayerTarget = &SessionProvider::getLayerTargetEntry, .removeLayer = &SessionProvider::removeLayerEntry, .locate = &SessionProvider::locateEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
         return table;
     }
 };

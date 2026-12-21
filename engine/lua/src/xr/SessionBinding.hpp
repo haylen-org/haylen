@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <memory>
+#include <string_view>
 
 #include "haylen/lua/Type.hpp"
 #include "haylen/xr/Session.hpp"
@@ -24,6 +26,8 @@ class SessionBinding final {
     static void install(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
+
     static void pushPose(lua_State* L, const haylen::xr::Session::Pose& pose);
 
     static int mode(lua_State* L);
@@ -42,6 +46,8 @@ class SessionBinding final {
     static int foveation(lua_State* L);
     static int setFoveation(lua_State* L);
     static int stats(lua_State* L);
+    static int addLayer(lua_State* L);
+    static int layers(lua_State* L);
     static int close(lua_State* L);
 };
 

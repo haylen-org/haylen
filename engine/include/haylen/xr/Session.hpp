@@ -10,8 +10,14 @@
 #include <vector>
 
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/xr/Layer.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
+#include "haylen/xr/RuntimeImages.hpp"
 #include "haylen/xr/SessionClient.hpp"
+
+namespace haylen::graphics {
+class Device;
+} // namespace haylen::graphics
 
 namespace haylen::xr {
 
@@ -114,16 +120,25 @@ class Session final {
         return stats;
     }
 
+    // Adds a composition layer of the shape over the views of the session and over its layers, which the runtime composes where it composes layers and the 3D renderer draws into the views otherwise. The layer belongs to the owner and ends with it, with the session or once the app removes it. Throws what `Layer::check` throws, `std::invalid_argument` for a session that holds `Layer::kMaxLayers` layers already, `core::ContractError` for a shape that the runtime refuses, and `std::logic_error` for a session that ended.
+    [[nodiscard]] std::shared_ptr<Layer> addLayer(const Layer::Shape& shape, core::Lifetime holder);
+
+    // The layers of the session that were not removed, in the order they were added, the lowest first.
+    [[nodiscard]] std::span<const std::shared_ptr<Layer>> getLayers() const noexcept {
+        return layers;
+    }
+
     // Asks the runtime to end the session, which reports `stopping` and then `ended`.
     void close() noexcept;
 
   private:
     friend class Xr;
+    friend class Layer;
 
     // What the session tells the service that opened it: each event of the runtime, after the session applied it.
     using Listener = std::function<void(Session&, const SessionClient::Event&)>;
 
-    Session(Mode value, Space place, std::string name, core::Lifetime holder) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)) {}
+    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device) {}
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
@@ -131,7 +146,12 @@ class Session final {
     void apply(const SessionClient::Event& event);
     void beginFrame();
     void countFrame(double shownAt) noexcept;
+    void readLayers();
     void endFrame();
+    void updateLayer(const Layer& layer, const Layer::Shape& shape) const;
+    void removeLayer(Layer& layer) noexcept;
+    void collectLayers() noexcept;
+    void dropLayers() noexcept;
 
     // Lets the runtime go without hearing anything more of it, which leaves the session ended.
     void release() noexcept;
@@ -148,6 +168,8 @@ class Session final {
     Space space;
     std::string runtime;
     core::Lifetime owner;
+    graphics::Device& graphics;
+    RuntimeImages images;
     SessionClient client;
     Listener listener;
     State state = State::Idle;
@@ -156,6 +178,7 @@ class Session final {
     bool begun = false;
     std::vector<View> views;
     std::vector<Target> targets;
+    std::vector<std::shared_ptr<Layer>> layers;
     FrameStats stats;
 };
 

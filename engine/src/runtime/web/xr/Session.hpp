@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -12,7 +13,7 @@ namespace haylen::platform::web::xr {
 
 class Runtime;
 
-// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the layer of the session. With WebGL2 every view draws into its viewport of the framebuffer of the WebGL layer, and with WebGPU into its layer of the texture of the projection layer of the binding of WebXR and WebGPU, with the depth that the browser reprojects with.
+// A session of WebXR, which the page keeps under the id of the session. Its views come from the animation frame of the session that plays the frame of the engine, in the space that the app asked for, with the field of view that the projection of each view gives and the size of its viewport in the layer of the session. With WebGPU every view draws into its layer of the texture of the projection layer of the binding of WebXR and WebGPU, with the depth that the browser reprojects with. With WebGL2 every view draws into its texture of the projection layer of the binding of WebXR and WebGL where the browser granted the feature `layers`, and into its viewport of the framebuffer of the WebGL layer elsewhere. The composition layers are those of the binding, which a browser without the feature `layers` lacks.
 class Session final : public haylen::xr::SessionProvider {
   public:
     // The floats of a view as the page writes them: the position, the orientation, the field of view as left, right, top and bottom angles, the width, the height and the scale of the viewport.
@@ -22,6 +23,9 @@ class Session final : public haylen::xr::SessionProvider {
 
     // The numbers of the image of a view as the page writes them: the kind, the color, the depth, the color format and the depth format as the values of the contract, the width, the height, the layer, the layers and the viewport from the top left.
     static constexpr std::size_t kTargetNumbers = 13;
+
+    // The floats of the shape of a layer as the page reads them: the position, the orientation, the width and the height of a quad, the radius, the central angle and the aspect ratio of a cylinder, and the central horizontal, upper vertical and lower vertical angles of an equirect.
+    static constexpr std::size_t kLayerFloats = 15;
 
     // The frames after which the page lets go of the name of an image that no frame handed out since then.
     static constexpr std::uint64_t kNamedFrames = 4;
@@ -44,12 +48,19 @@ class Session final : public haylen::xr::SessionProvider {
     void requestViewScale(float scale) override;
     [[nodiscard]] float getFoveation() noexcept override;
     void setFoveation(float level) override;
+    [[nodiscard]] std::uint64_t addLayer(const haylen::xr::SessionClient::LayerShape& shape) override;
+    void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override;
+    [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;
+    void removeLayer(std::uint64_t layer) override;
     void close() noexcept override;
     void release() noexcept override;
 
     void report(const haylen::xr::SessionClient::Event& event);
 
   private:
+    [[nodiscard]] haylen::xr::SessionClient::Target readTarget(std::uint64_t layer, std::uint32_t index, std::string_view absent);
+    [[nodiscard]] static std::array<float, kLayerFloats> toFloats(const haylen::xr::SessionClient::LayerShape& shape) noexcept;
+
     Runtime& runtime;
     std::uint64_t id;
     core::ContractCallback events;

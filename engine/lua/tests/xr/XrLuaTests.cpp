@@ -44,6 +44,37 @@ TEST_F(XrLuaTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The inline runtime composes no layers, so a layer draws into an image of the engine of the pixel size of its options, with its shape as properties, and it ends with its owner.
+TEST_F(XrLuaTest, AddsALayerWhoseImageTheAppDrawsInto) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async, m = require('haylen.xr'), require('async'), require('haylen.math')
+        owner = {}
+        async.spawn(function()
+            session = xr.requestSessionAsync({mode = 'inline'}):await()
+            panel = session:addLayer({kind = 'cylinder', position = m.vec3(0, 1.5, 0), radius = 1.5, pixelWidth = 640, pixelHeight = 320, owner = owner})
+            sky = session:addLayer({kind = 'cube', pixelWidth = 256, pixelHeight = 256})
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return panel ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return panel.kind .. ' ' .. panel.layout .. ' ' .. panel.space .. ' ' .. tostring(panel.composed) .. ' ' .. panel.radius .. ' ' .. panel.target.width .. ' ' .. tostring(panel.position)"), "cylinder mono viewer false 1.5 640 Vec3(0.0, 1.5, 0.0)");
+    EXPECT_EQ(fixture.lua("return sky:faceTarget(6).width .. ' ' .. #session.layers"), "256 2");
+    fixture.runLua("panel.radius = 2 panel.position = m.vec3(0, 1.6, 0)");
+    EXPECT_EQ(fixture.lua("return panel.radius .. ' ' .. tostring(panel.position)"), "2.0 Vec3(0.0, 1.6, 0.0)");
+    EXPECT_NE(fixture.lua("return sky.target").find("A cube layer has an image for each of its six faces."), std::string::npos);
+    EXPECT_NE(fixture.lua("panel.radius = -1").find("A cylinder layer needs a radius above 0 meters"), std::string::npos);
+    EXPECT_NE(fixture.lua("session:addLayer({kind = 'cube', layout = 'stereoLeftRight'})").find("A cube layer takes the layout \"mono\" and square faces."), std::string::npos);
+    EXPECT_NE(fixture.lua("session:addLayer({depth = 2})").find("Unknown option \"depth\"."), std::string::npos);
+    fixture.runLua("owner = nil collectgarbage()");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #session.layers") == "1"; }));
+    EXPECT_EQ(fixture.lua("return tostring(panel.removed) .. ' ' .. tostring(panel.target)"), "true nil");
+    fixture.runLua("sky:remove()");
+    EXPECT_EQ(fixture.lua("return #session.layers .. ' ' .. tostring(sky.removed)"), "0 true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A mode that no runtime runs resolves its support as `unsupported` and rejects its request with the code, and the owner of a session ends it.
 TEST_F(XrLuaTest, RefusesAnImmersiveModeAndEndsASessionWithItsOwner) {
     test::LuaFixture fixture;

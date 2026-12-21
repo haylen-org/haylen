@@ -6,6 +6,8 @@
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/graphics/Device.hpp"
 
 namespace haylen::xr {
 
@@ -72,6 +74,67 @@ void Session::setFoveation(float level) const {
     client.setFoveation(level);
 }
 
+// A runtime that composes no layers answers `unsupported`, and the layer then draws into images of the engine that the 3D renderer lays into the views.
+std::shared_ptr<Layer> Session::addLayer(const Layer::Shape& shape, core::Lifetime holder) {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it takes no layer.");
+    }
+
+    Layer::check(shape);
+    if (layers.size() >= Layer::kMaxLayers) {
+        throw std::invalid_argument("An XR session holds at most 16 layers. Remove a layer before adding another.");
+    }
+
+    std::shared_ptr<Layer> layer(new Layer(*this, shape, std::move(holder)));
+    try {
+        layer->id = client.addLayer(shape);
+        layer->composed = true;
+    } catch (const core::ContractError& error) {
+        if (error.getResult() != HAYLEN_RESULT_UNSUPPORTED) {
+            throw;
+        }
+
+        for (std::size_t face = 0; face < layer->getImageCount(); ++face) {
+            layer->targets[face] = graphics.createRenderTarget(static_cast<int>(shape.pixelWidth), static_cast<int>(shape.pixelHeight));
+        }
+    }
+
+    layers.push_back(layer);
+    return layer;
+}
+
+void Session::updateLayer(const Layer& layer, const Layer::Shape& shape) const {
+    if (layer.composed) {
+        client.updateLayer(layer.id, shape);
+    }
+}
+
+// The runtime forgets a composed layer at once, while the app may still hold the layer, which keeps no image from then on.
+void Session::removeLayer(Layer& layer) noexcept {
+    if (layer.composed && client.isPresent()) {
+        client.removeLayer(layer.id);
+    }
+
+    layer.session = nullptr;
+    layer.targets = {};
+    std::erase_if(layers, [&layer](const std::shared_ptr<Layer>& entry) { return entry.get() == &layer; });
+}
+
+void Session::collectLayers() noexcept {
+    for (std::size_t index = layers.size(); index > 0; --index) {
+        const std::shared_ptr<Layer> layer = layers[index - 1];
+        if (layer->owner.isEnded()) {
+            removeLayer(*layer);
+        }
+    }
+}
+
+void Session::dropLayers() noexcept {
+    while (!layers.empty()) {
+        removeLayer(*layers.back());
+    }
+}
+
 void Session::close() noexcept {
     if (client.isPresent() && state != State::Stopping) {
         client.close();
@@ -112,6 +175,7 @@ void Session::apply(const SessionClient::Event& event) {
         views.clear();
         targets.clear();
         shown = false;
+        readLayers();
     }
 
     if (listener) {
@@ -136,7 +200,21 @@ void Session::beginFrame() {
         targets[index] = client.getTarget(index);
     }
 
+    readLayers();
     begun = true;
+}
+
+// A composed layer draws into the image that the runtime hands out for the frame, and into none while the person sees nothing of it.
+void Session::readLayers() {
+    for (const std::shared_ptr<Layer>& layer : layers) {
+        if (!layer->composed) {
+            continue;
+        }
+
+        for (std::size_t face = 0; face < layer->getImageCount(); ++face) {
+            layer->targets[face] = shown ? images.find(client.getLayerTarget(layer->id, static_cast<std::uint32_t>(face)), stats.frames) : graphics::RenderTarget{};
+        }
+    }
 }
 
 // A frame that shows later than one period of the frame rate after the frame before it missed the periods between them, which the person saw as the frame before reprojected.
@@ -162,6 +240,7 @@ void Session::endFrame() {
     }
 
     client.endFrame();
+    images.endFrame(stats.frames);
 }
 
 void Session::release() noexcept {
@@ -169,6 +248,8 @@ void Session::release() noexcept {
         return;
     }
 
+    dropLayers();
+    images.clear();
     std::exchange(client, {}).release();
     listener = {};
     state = State::Ended;

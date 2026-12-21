@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `21b7715391d21b922d8385d41d4168855bc504db244210f349fd23933c306d9e`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `0908e51d7daa9cbe2a28ae90009f4739b7cd5a5b321b2311ee6cf33be9043e0b`.
 #pragma once
 
 #include <array>
@@ -55,6 +55,21 @@ class SessionClient final {
         Window,
         Texture,
         Framebuffer,
+        Cube,
+    };
+
+    // The shape that a composition layer shows its image on, which the runtime draws over the views of the session with the image sampled once, so text and pictures on it stay sharper than in the views.
+    enum class LayerKind : std::uint32_t {
+        Quad,
+        Cylinder,
+        Equirect,
+        Cube,
+    };
+
+    // How the image of a composition layer gives the eyes what they see.
+    enum class LayerLayout : std::uint32_t {
+        Mono,
+        StereoLeftRight,
     };
 
     // The pixels of the color of the image of a view.
@@ -231,6 +246,65 @@ class SessionClient final {
         }
     };
 
+    // The shape and the image of a composition layer, whose fields of other kinds stay unread. A layer of a session lies in a space that the session asked for, such as the space of the session for a panel that stays in the room or `viewer` for one that follows the head.
+    struct LayerShape {
+        SessionClient::LayerKind kind{};
+        SessionClient::LayerLayout layout{};
+        SessionClient::Space space{};
+        SessionClient::Pose pose{};
+        float width{};
+        float height{};
+        float radius{};
+        float centralAngle{};
+        float aspectRatio{};
+        float centralHorizontalAngle{};
+        float upperVerticalAngle{};
+        float lowerVerticalAngle{};
+        std::uint32_t pixelWidth{};
+        std::uint32_t pixelHeight{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionLayerShape toC(const LayerShape& value) noexcept {
+            HaylenXrSessionLayerShape result{};
+            result.header.type = HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.layout = static_cast<std::uint32_t>(value.layout);
+            result.space = static_cast<std::uint32_t>(value.space);
+            result.pose = SessionClient::Pose::toC(value.pose);
+            result.width = value.width;
+            result.height = value.height;
+            result.radius = value.radius;
+            result.centralAngle = value.centralAngle;
+            result.aspectRatio = value.aspectRatio;
+            result.centralHorizontalAngle = value.centralHorizontalAngle;
+            result.upperVerticalAngle = value.upperVerticalAngle;
+            result.lowerVerticalAngle = value.lowerVerticalAngle;
+            result.pixelWidth = value.pixelWidth;
+            result.pixelHeight = value.pixelHeight;
+            return result;
+        }
+        [[nodiscard]] static LayerShape fromC(const HaylenXrSessionLayerShape& value) noexcept {
+            LayerShape result;
+            result.kind = static_cast<SessionClient::LayerKind>(value.kind);
+            result.layout = static_cast<SessionClient::LayerLayout>(value.layout);
+            result.space = static_cast<SessionClient::Space>(value.space);
+            result.pose = SessionClient::Pose::fromC(value.pose);
+            result.width = value.width;
+            result.height = value.height;
+            result.radius = value.radius;
+            result.centralAngle = value.centralAngle;
+            result.aspectRatio = value.aspectRatio;
+            result.centralHorizontalAngle = value.centralHorizontalAngle;
+            result.upperVerticalAngle = value.upperVerticalAngle;
+            result.lowerVerticalAngle = value.lowerVerticalAngle;
+            result.pixelWidth = value.pixelWidth;
+            result.pixelHeight = value.pixelHeight;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // Where a space is in another one.
     struct Location {
         bool tracked{};
@@ -292,6 +366,36 @@ class SessionClient final {
         const HaylenResult code = table->getTarget(self, index, &result, failure.getError());
         failure.check(code, kName, "getTarget");
         return SessionClient::Target::fromC(result);
+    }
+
+    [[nodiscard]] std::uint64_t addLayer(const SessionClient::LayerShape& shape) const {
+        const HaylenXrSessionLayerShape shapeValue = SessionClient::LayerShape::toC(shape);
+        uint64_t result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addLayer(self, &shapeValue, &result, failure.getError());
+        failure.check(code, kName, "addLayer");
+        return result;
+    }
+
+    void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) const {
+        const HaylenXrSessionLayerShape shapeValue = SessionClient::LayerShape::toC(shape);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->updateLayer(self, layer, &shapeValue, failure.getError());
+        failure.check(code, kName, "updateLayer");
+    }
+
+    [[nodiscard]] SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) const {
+        HaylenXrSessionTarget result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getLayerTarget(self, layer, face, &result, failure.getError());
+        failure.check(code, kName, "getLayerTarget");
+        return SessionClient::Target::fromC(result);
+    }
+
+    void removeLayer(std::uint64_t layer) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeLayer(self, layer, failure.getError());
+        failure.check(code, kName, "removeLayer");
     }
 
     [[nodiscard]] SessionClient::Location locate(SessionClient::Space space, SessionClient::Space base) const {
@@ -376,7 +480,15 @@ template <> struct EnumNames<haylen::xr::SessionClient::EventKind> : EnumTable<h
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::TargetKind> : EnumTable<haylen::xr::SessionClient::TargetKind> {
-    static constexpr std::array<Entry, 3> kNames{{{"window", Value::Window}, {"texture", Value::Texture}, {"framebuffer", Value::Framebuffer}}};
+    static constexpr std::array<Entry, 4> kNames{{{"window", Value::Window}, {"texture", Value::Texture}, {"framebuffer", Value::Framebuffer}, {"cube", Value::Cube}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::LayerKind> : EnumTable<haylen::xr::SessionClient::LayerKind> {
+    static constexpr std::array<Entry, 4> kNames{{{"quad", Value::Quad}, {"cylinder", Value::Cylinder}, {"equirect", Value::Equirect}, {"cube", Value::Cube}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::LayerLayout> : EnumTable<haylen::xr::SessionClient::LayerLayout> {
+    static constexpr std::array<Entry, 2> kNames{{{"mono", Value::Mono}, {"stereoLeftRight", Value::StereoLeftRight}}};
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::ColorFormat> : EnumTable<haylen::xr::SessionClient::ColorFormat> {

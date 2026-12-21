@@ -110,6 +110,8 @@ void Xr::collect() {
     for (const std::shared_ptr<Session>& session : sessions) {
         if (session->getOwner().isEnded() || session->getState() == Session::State::Ended) {
             session->release();
+        } else {
+            session->collectLayers();
         }
     }
 
@@ -182,7 +184,7 @@ void Xr::open(const Session::Options& options, Session::Space space, const Runti
     }
 
     const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional};
-    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner));
+    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner, engine->getGraphics()));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {

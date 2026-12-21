@@ -573,10 +573,11 @@ class Device {
         std::string_view label{};
     };
 
-    // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, or a layer of an array of textures, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps.
+    // An image of the graphics API that something outside the device owns and hands it to draw into, such as the image of an eye that an XR runtime gives a frame: a texture, a layer of an array of textures or a face of a cube texture, of a color or a depth format, or on OpenGL, OpenGL ES and WebGL2 a framebuffer whose attachments its owner keeps. The handle is the name of the texture or the framebuffer on OpenGL, OpenGL ES and WebGL2, an `id<MTLTexture>` on Metal, a `VkImage` on Vulkan, an `ID3D11Texture2D` or an `ID3D12Resource` on Direct3D and a `WGPUTexture` on WebGPU. The layer of a cube names its face in the order positive x, negative x, positive y, negative y, positive z and negative z of its six layers. A color image is a render target and a depth image a depth stencil image of one mip level, which passes draw into and nothing samples, views or reads back, and a framebuffer is the one attachment of the passes that draw into it, which draw into the depth that its owner keeps.
     struct ExternalImage {
         enum class Kind : std::uint8_t {
             Texture,
+            Cube,
             Framebuffer,
         };
 

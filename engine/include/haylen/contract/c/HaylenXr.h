@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c5d01793052870c11015baaf3afb3399c923c641f1fe75b79bf5b43d044b5377`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `2a2dfd99a27bbefbedb4004d67e98cbc3b3040ba2653584a0fdce77a85aeccaa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -51,7 +51,13 @@ enum HaylenXrSessionSpace { HAYLEN_XR_SESSION_SPACE_LOCAL = 0, HAYLEN_XR_SESSION
 enum HaylenXrSessionEventKind { HAYLEN_XR_SESSION_EVENT_KIND_STATE_CHANGED = 0, HAYLEN_XR_SESSION_EVENT_KIND_DENIED = 1, HAYLEN_XR_SESSION_EVENT_KIND_UNSUPPORTED = 2, HAYLEN_XR_SESSION_EVENT_KIND_FAILED = 3 };
 
 // What the image of a view is.
-enum HaylenXrSessionTargetKind { HAYLEN_XR_SESSION_TARGET_KIND_WINDOW = 0, HAYLEN_XR_SESSION_TARGET_KIND_TEXTURE = 1, HAYLEN_XR_SESSION_TARGET_KIND_FRAMEBUFFER = 2 };
+enum HaylenXrSessionTargetKind { HAYLEN_XR_SESSION_TARGET_KIND_WINDOW = 0, HAYLEN_XR_SESSION_TARGET_KIND_TEXTURE = 1, HAYLEN_XR_SESSION_TARGET_KIND_FRAMEBUFFER = 2, HAYLEN_XR_SESSION_TARGET_KIND_CUBE = 3 };
+
+// The shape that a composition layer shows its image on, which the runtime draws over the views of the session with the image sampled once, so text and pictures on it stay sharper than in the views.
+enum HaylenXrSessionLayerKind { HAYLEN_XR_SESSION_LAYER_KIND_QUAD = 0, HAYLEN_XR_SESSION_LAYER_KIND_CYLINDER = 1, HAYLEN_XR_SESSION_LAYER_KIND_EQUIRECT = 2, HAYLEN_XR_SESSION_LAYER_KIND_CUBE = 3 };
+
+// How the image of a composition layer gives the eyes what they see.
+enum HaylenXrSessionLayerLayout { HAYLEN_XR_SESSION_LAYER_LAYOUT_MONO = 0, HAYLEN_XR_SESSION_LAYER_LAYOUT_STEREO_LEFT_RIGHT = 1 };
 
 // The pixels of the color of the image of a view.
 enum HaylenXrSessionColorFormat { HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8 = 0, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8_SRGB = 1, HAYLEN_XR_SESSION_COLOR_FORMAT_BGRA8 = 2, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA16_FLOAT = 3 };
@@ -123,6 +129,28 @@ typedef struct HaylenXrSessionTarget {
 // The id of the type of `HaylenXrSessionTarget`, the hash of `haylen.xr.Session.Target`.
 static const uint64_t HAYLEN_XR_SESSION_TARGET_TYPE = 0xD1AE9B51BEA4407DULL;
 
+// The shape and the image of a composition layer, whose fields of other kinds stay unread. A layer of a session lies in a space that the session asked for, such as the space of the session for a panel that stays in the room or `viewer` for one that follows the head.
+typedef struct HaylenXrSessionLayerShape {
+    HaylenStruct header;
+    uint32_t kind;
+    uint32_t layout;
+    uint32_t space;
+    HaylenXrSessionPose pose;
+    float width;
+    float height;
+    float radius;
+    float centralAngle;
+    float aspectRatio;
+    float centralHorizontalAngle;
+    float upperVerticalAngle;
+    float lowerVerticalAngle;
+    uint32_t pixelWidth;
+    uint32_t pixelHeight;
+} HaylenXrSessionLayerShape;
+
+// The id of the type of `HaylenXrSessionLayerShape`, the hash of `haylen.xr.Session.LayerShape`.
+static const uint64_t HAYLEN_XR_SESSION_LAYER_SHAPE_TYPE = 0xC1410919CF8A0B12ULL;
+
 // Where a space is in another one.
 typedef struct HaylenXrSessionLocation {
     HaylenStruct header;
@@ -153,6 +181,14 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*getView)(void* self, uint32_t index, HaylenXrSessionView* result, HaylenError* error);
     // Returns the image that the engine draws a view of the frame that `beginFrame` read into. The engine draws every view of a frame that the person sees before `endFrame`, and draws nothing of a frame that nobody sees.
     HaylenResult (*getTarget)(void* self, uint32_t index, HaylenXrSessionTarget* result, HaylenError* error);
+    // Adds a composition layer that the runtime draws over the views of every frame from then on, over the layers added before it, and answers its number. A runtime without composition layers answers `unsupported`, and the engine then draws the layer into the views itself.
+    HaylenResult (*addLayer)(void* self, const HaylenXrSessionLayerShape* shape, uint64_t* result, HaylenError* error);
+    // Moves a layer or changes the size of its shape from the next frame on, while its kind, its layout, its space and the size of its image stay.
+    HaylenResult (*updateLayer)(void* self, uint64_t layer, const HaylenXrSessionLayerShape* shape, HaylenError* error);
+    // Returns the image that the app draws a layer into for the frame that `beginFrame` read, while the person sees that frame. A layer keeps showing the image that it showed last in a frame whose image nobody asked for.
+    HaylenResult (*getLayerTarget)(void* self, uint64_t layer, uint32_t face, HaylenXrSessionTarget* result, HaylenError* error);
+    // Removes a layer, which the runtime draws no more from the next frame on.
+    HaylenResult (*removeLayer)(void* self, uint64_t layer, HaylenError* error);
     // Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room.
     HaylenResult (*locate)(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.

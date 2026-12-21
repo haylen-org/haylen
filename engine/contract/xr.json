@@ -126,7 +126,26 @@
           "values": [
             {"name": "window", "documentation": "The window of the app, which an inline session draws into like any view of the screen."},
             {"name": "texture", "documentation": "A texture of the graphics API, or a layer of an array of textures, which the runtime owns and shows."},
-            {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 whose attachments the runtime keeps, which only passes of their own draw into, such as the framebuffer of the WebGL layer of a session of WebXR."}
+            {"name": "framebuffer", "documentation": "A framebuffer of OpenGL, OpenGL ES or WebGL2 whose attachments the runtime keeps, which only passes of their own draw into, such as the framebuffer of the WebGL layer of a session of WebXR."},
+            {"name": "cube", "documentation": "A face of a cube texture of the graphics API, whose six layers are its faces in the order positive x, negative x, positive y, negative y, positive z and negative z, such as the image of a cube layer."}
+          ]
+        },
+        {
+          "name": "LayerKind",
+          "documentation": "The shape that a composition layer shows its image on, which the runtime draws over the views of the session with the image sampled once, so text and pictures on it stay sharper than in the views.",
+          "values": [
+            {"name": "quad", "documentation": "A flat rectangle of the width and the height in meters, centered on its pose and facing positive z, such as a panel of text or a video screen."},
+            {"name": "cylinder", "documentation": "A section of the inside of a cylinder around the y axis of its pose, centered on negative z, of the radius and the central angle with the aspect ratio of its width to its height, such as a curved screen that keeps every part at the same distance."},
+            {"name": "equirect", "documentation": "A section of the inside of a sphere around its pose with an equirectangular image, of the radius, or infinitely far for a radius of 0, centered on negative z and spanning the central horizontal angle and from the lower to the upper vertical angle, such as a photo or a video of 360 degrees."},
+            {"name": "cube", "documentation": "The inside of a cube infinitely far around the viewer, turned by the orientation of its pose, with an image on each of its six faces, such as a sky."}
+          ]
+        },
+        {
+          "name": "LayerLayout",
+          "documentation": "How the image of a composition layer gives the eyes what they see.",
+          "values": [
+            {"name": "mono", "documentation": "Both eyes see the whole image."},
+            {"name": "stereoLeftRight", "documentation": "The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side."}
           ]
         },
         {
@@ -207,6 +226,26 @@
           ]
         },
         {
+          "name": "LayerShape",
+          "documentation": "The shape and the image of a composition layer, whose fields of other kinds stay unread. A layer of a session lies in a space that the session asked for, such as the space of the session for a panel that stays in the room or `viewer` for one that follows the head.",
+          "fields": [
+            {"name": "kind", "type": "enum<LayerKind>", "documentation": "The shape of the layer."},
+            {"name": "layout", "type": "enum<LayerLayout>", "documentation": "How the image gives the eyes what they see, `mono` for a cube."},
+            {"name": "space", "type": "enum<Space>", "documentation": "The space that the pose is in."},
+            {"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the layer in its space, of which a cube takes only the turn."},
+            {"name": "width", "type": "f32", "documentation": "The width of a quad in meters."},
+            {"name": "height", "type": "f32", "documentation": "The height of a quad in meters."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a cylinder in meters, or of an equirect, where 0 lays its image infinitely far."},
+            {"name": "centralAngle", "type": "f32", "documentation": "The angle in radians that the section of a cylinder spans around its axis."},
+            {"name": "aspectRatio", "type": "f32", "documentation": "The width of the section of a cylinder along its arc over its height."},
+            {"name": "centralHorizontalAngle", "type": "f32", "documentation": "The angle in radians that the section of an equirect spans around its vertical axis."},
+            {"name": "upperVerticalAngle", "type": "f32", "documentation": "The angle in radians above the horizon of the top of the section of an equirect."},
+            {"name": "lowerVerticalAngle", "type": "f32", "documentation": "The angle in radians of the bottom of the section of an equirect, negative below the horizon."},
+            {"name": "pixelWidth", "type": "u32", "documentation": "The width in pixels of the image of the layer, both halves of a stereo layout together, or of each face of a cube."},
+            {"name": "pixelHeight", "type": "u32", "documentation": "The height in pixels of the image of the layer, the same as its width for a cube."}
+          ]
+        },
+        {
           "name": "Location",
           "documentation": "Where a space is in another one.",
           "fields": [
@@ -247,6 +286,42 @@
           "errors": ["invalid", "failed"],
           "parameters": [{"name": "index", "type": "u32", "documentation": "The view, from 0 to the views of the frame."}],
           "returns": {"type": "struct<Target>", "documentation": "The image of the view."}
+        },
+        {
+          "name": "addLayer",
+          "documentation": "Adds a composition layer that the runtime draws over the views of every frame from then on, over the layers added before it, and answers its number. A runtime without composition layers answers `unsupported`, and the engine then draws the layer into the views itself.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [{"name": "shape", "type": "struct<LayerShape>", "documentation": "The shape and the image of the layer."}],
+          "returns": {"type": "u64", "documentation": "The number of the layer, which the other calls of its layer take."}
+        },
+        {
+          "name": "updateLayer",
+          "documentation": "Moves a layer or changes the size of its shape from the next frame on, while its kind, its layout, its space and the size of its image stay.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "layer", "type": "u64", "documentation": "The number of the layer."},
+            {"name": "shape", "type": "struct<LayerShape>", "documentation": "The new shape, with the kind, the layout, the space and the size of the image that the layer took."}
+          ]
+        },
+        {
+          "name": "getLayerTarget",
+          "documentation": "Returns the image that the app draws a layer into for the frame that `beginFrame` read, while the person sees that frame. A layer keeps showing the image that it showed last in a frame whose image nobody asked for.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "layer", "type": "u64", "documentation": "The number of the layer."},
+            {"name": "face", "type": "u32", "documentation": "The face of a cube, from 0 to 5, and 0 for every other kind."}
+          ],
+          "returns": {"type": "struct<Target>", "documentation": "The image of the layer, the whole image as its viewport."}
+        },
+        {
+          "name": "removeLayer",
+          "documentation": "Removes a layer, which the runtime draws no more from the next frame on.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "layer", "type": "u64", "documentation": "The number of the layer."}]
         },
         {
           "name": "locate",

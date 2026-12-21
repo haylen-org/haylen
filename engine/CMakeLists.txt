@@ -1315,6 +1315,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/viewport/ViewportService.cpp
   src/xr/InlineRuntime.cpp
   src/xr/InlineSession.cpp
+  src/xr/Layer.cpp
+  src/xr/RuntimeImages.cpp
   src/xr/Session.cpp
   src/xr/Xr.cpp
   src/xr/XrPlugin.cpp

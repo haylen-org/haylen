@@ -586,14 +586,18 @@ Device::Image Device::makeImage(const ImageDesc& desc) {
     return {images.add(std::move(record))};
 }
 
-// A texture of an owner outside the device attaches by its name like a texture of the device, and a framebuffer of such an owner becomes the framebuffer of the passes that draw into it.
+// A texture of an owner outside the device attaches by its name like a texture of the device, a face of a cube through the target of that face, and a framebuffer of such an owner becomes the framebuffer of the passes that draw into it.
 Device::Image Device::importImage(const ExternalImage& desc) {
     if (isLost()) {
         return {};
     }
 
     const ImageRules::Description description = ImageRules::checkExternal(desc, capabilities);
-    const Gl::Enum target = desc.layers > 1 ? Gl::kTexture2dArray : Gl::kTexture2d;
+    Gl::Enum target = desc.layers > 1 ? Gl::kTexture2dArray : Gl::kTexture2d;
+    if (desc.kind == ExternalImage::Kind::Cube) {
+        target = Gl::kTextureCubeMap;
+    }
+
     ImageRecord record{.name = static_cast<Gl::Uint>(desc.handle), .target = target, .pixel = Conversions::getPixel(desc.format, gl.isDesktop()), .description = description, .layer = desc.layer};
     return {images.add(std::move(record))};
 }

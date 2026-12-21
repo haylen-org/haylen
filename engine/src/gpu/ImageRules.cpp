@@ -39,6 +39,11 @@ ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& d
         throw ContractError(ContractError::Rule::Image);
     }
 
+    const bool cube = desc.kind == Device::ExternalImage::Kind::Cube;
+    if (cube && (depth || desc.layers != 6 || desc.width != desc.height)) {
+        throw ContractError(ContractError::Rule::Image);
+    }
+
     const Device::ImageKind kind = depth ? Device::ImageKind::DepthStencil : Device::ImageKind::RenderTarget;
     return {.width = desc.width, .height = desc.height, .format = desc.format, .kind = kind, .external = true, .framebuffer = framebuffer};
 }

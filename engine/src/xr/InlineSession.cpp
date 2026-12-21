@@ -75,6 +75,22 @@ void InlineSession::setFoveation(float) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" draws into the window, which no lens blurs, so it has no foveation.");
 }
 
+std::uint64_t InlineSession::addLayer(const SessionClient::LayerShape&) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" composes no layers, so the 3D renderer draws them into its view.");
+}
+
+void InlineSession::updateLayer(std::uint64_t, const SessionClient::LayerShape&) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no layers.");
+}
+
+SessionClient::Target InlineSession::getLayerTarget(std::uint64_t, std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no layers.");
+}
+
+void InlineSession::removeLayer(std::uint64_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no layers.");
+}
+
 // The session reports its end in the next update, so the app that closes it hears the states on the frame thread outside its own call.
 void InlineSession::close() noexcept {
     closing = true;

@@ -4543,7 +4543,8 @@ class HaylenNativeViews {
 // WebXR on the page: whether the browser runs each immersive mode, the sessions that the person starts with a click, a tap or a key, their spaces, the images of their views and the animation frames of a session that play the frames of the engine while it shows. A session binds to the WebGL2 context of the window, whose views draw side by side into the framebuffer of its WebGL layer, or to the WebGPU device of the window through the binding of WebXR and WebGPU, whose views draw into the layers of the texture of its projection layer with the depth that the browser reprojects with. The browser asks the person before it starts a session, and the engine keeps sessions inside the window to its runtime `inline`.
 class HaylenPageXr {
     static kModes = { immersiveVr: "immersive-vr", immersiveAr: "immersive-ar" };
-    static kTargetKinds = { texture: 1, framebuffer: 2 };
+    static kTargetKinds = { texture: 1, framebuffer: 2, cube: 3 };
+    static kLayouts = { mono: "mono", stereoLeftRight: "stereo-left-right" };
     static kColorFormats = { "rgba8unorm": 0, "rgba8unorm-srgb": 1, "bgra8unorm": 2, "rgba16float": 3 };
     static kDepthFormats = { none: 0, depth32Float: 3 };
     static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
@@ -4553,6 +4554,7 @@ class HaylenPageXr {
     constructor(page) {
         this.page = page;
         this.sessions = new Map();
+        this.failure = "";
     }
 
     // Tells why the page runs no session of a mode, or nothing when the browser may run one.
@@ -4612,12 +4614,12 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
         const binding = api === "webGpu" ? ["webgpu"] : [];
-        const options = { requiredFeatures: [type, ...binding, ...HaylenPageXr.features(required)], optionalFeatures: [...others, ...HaylenPageXr.features(optional)] };
+        const options = { requiredFeatures: [type, ...binding, ...HaylenPageXr.features(required)], optionalFeatures: [...others, "layers", ...HaylenPageXr.features(optional)] };
         navigator.xr.requestSession(HaylenPageXr.kModes[mode], options).then(
             (session) => this.start(id, entry, session),
             (error) => this.refuse(id, error),
@@ -4658,10 +4660,17 @@ class HaylenPageXr {
         session.requestAnimationFrame((time, frame) => this.play(entry, time, frame));
     }
 
-    // The engine draws its own depth and smooths its own edges, so the framebuffer of the WebGL layer takes neither, while the projection layer of WebGPU keeps a depth for the reprojection of the browser.
+    // The engine draws its own depth and smooths its own edges, so the images of WebGL take neither, while the projection layer of WebGPU keeps a depth for the reprojection of the browser. WebGL draws into a projection layer of its binding where the browser granted the feature "layers", which composition layers need, and into the framebuffer of the WebGL layer elsewhere.
     async bind(entry, session) {
         if (entry.api !== "webGpu") {
             await entry.context.makeXRCompatible();
+            if (HaylenPageXr.hasGlLayers(session)) {
+                entry.binding = new XRWebGLBinding(session, entry.context);
+                entry.layer = entry.binding.createProjectionLayer({ textureType: "texture", colorFormat: entry.context.RGBA8, depthFormat: 0 });
+                session.updateRenderState({ layers: [entry.layer] });
+                return;
+            }
+
             session.updateRenderState({ baseLayer: new XRWebGLLayer(session, entry.context, { antialias: false, depth: false, stencil: false }) });
             return;
         }
@@ -4671,6 +4680,10 @@ class HaylenPageXr {
         entry.colorFormat = entry.binding.getPreferredColorFormat();
         entry.layer = entry.binding.createProjectionLayer({ colorFormat: entry.colorFormat, depthStencilFormat: "depth32float" });
         session.updateRenderState({ layers: [entry.layer] });
+    }
+
+    static hasGlLayers(session) {
+        return typeof XRWebGLBinding !== "undefined" && typeof XRWebGLBinding.prototype.createProjectionLayer === "function" && session.enabledFeatures?.includes("layers") === true;
     }
 
     // The WebGPU device of the app is the one that configured the canvas of the window.
@@ -4766,7 +4779,7 @@ class HaylenPageXr {
         return entry.binding.getViewSubImage(entry.layer, view).viewport;
     }
 
-    // The image of a view in the frame that plays, with its viewport from the top left, or nothing outside an animation frame of the session. The views of WebGL share the framebuffer of the layer, whose viewports count from the bottom left.
+    // The image of a view in the frame that plays, with its viewport from the top left, or nothing outside an animation frame of the session. The views of WebGL share the framebuffer of the WebGL layer or take the textures of the projection layer, whose viewports count from the bottom left.
     target(id, index) {
         const entry = this.sessions.get(id);
         if (entry === undefined || entry.frame === null || entry.pose === null || index >= entry.pose.views.length) {
@@ -4782,12 +4795,144 @@ class HaylenPageXr {
             return { kind: HaylenPageXr.kTargetKinds.framebuffer, color: layer.framebuffer, depth: null, colorFormat: HaylenPageXr.kColorFormats["rgba8unorm"], depthFormat: HaylenPageXr.kDepthFormats.none, width: layer.framebufferWidth, height, layer: 0, layers: 1, viewport: area };
         }
 
+        if (entry.api !== "webGpu") {
+            const image = entry.binding.getViewSubImage(entry.layer, view);
+            const viewport = image.viewport;
+            const height = image.colorTextureHeight;
+            const area = [viewport.x, height - viewport.y - viewport.height, viewport.width, viewport.height];
+            return { kind: HaylenPageXr.kTargetKinds.texture, color: image.colorTexture, depth: null, colorFormat: HaylenPageXr.kColorFormats["rgba8unorm"], depthFormat: HaylenPageXr.kDepthFormats.none, width: image.colorTextureWidth, height, layer: image.imageIndex ?? 0, layers: entry.layer.textureArrayLength ?? 1, viewport: area };
+        }
+
         const image = entry.binding.getViewSubImage(entry.layer, view);
         const viewport = image.viewport;
         const texture = image.colorTexture;
         const layer = image.getViewDescriptor().baseArrayLayer ?? 0;
         const area = [viewport.x, viewport.y, viewport.width, viewport.height];
         return { kind: HaylenPageXr.kTargetKinds.texture, color: texture, depth: image.depthStencilTexture, colorFormat: HaylenPageXr.kColorFormats[entry.colorFormat], depthFormat: HaylenPageXr.kDepthFormats.depth32Float, width: texture.width, height: texture.height, layer, layers: texture.depthOrArrayLayers, viewport: area };
+    }
+
+    // Makes a composition layer of the binding in the space of the session that the app names over the projection layer and the layers before it, and answers its number, 0 for a session without the binding of layers, -1 for a space that the session did not grant and -2 for a layer that the browser refused, whose sentence `failure` keeps.
+    addLayer(id, kind, layout, spaceName, values, pixelWidth, pixelHeight) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.binding === null) {
+            return 0;
+        }
+
+        const space = entry.spaces.get(spaceName);
+        if (!space) {
+            return -1;
+        }
+
+        const stereo = layout === "stereoLeftRight";
+        const init = { space, layout: HaylenPageXr.kLayouts[layout], viewPixelWidth: stereo ? pixelWidth / 2 : pixelWidth, viewPixelHeight: pixelHeight };
+        if (entry.api === "webGpu") {
+            init.colorFormat = entry.colorFormat;
+        } else {
+            init.textureType = "texture";
+            init.colorFormat = entry.context.RGBA8;
+        }
+
+        let layer = null;
+        try {
+            layer = HaylenPageXr.createLayer(entry.binding, kind, init, values);
+        } catch (error) {
+            this.failure = error.message;
+            return -2;
+        }
+
+        const number = entry.nextLayer++;
+        entry.composition.push({ number, kind, layout, layer });
+        HaylenPageXr.applyLayers(entry);
+        return number;
+    }
+
+    // The values hold the pose and then the sizes and angles of each kind, in the order of the engine.
+    static createLayer(binding, kind, init, values) {
+        const orientation = new DOMPointReadOnly(values[3], values[4], values[5], values[6]);
+        const transform = new XRRigidTransform(new DOMPointReadOnly(values[0], values[1], values[2], 1), orientation);
+        switch (kind) {
+        case "quad":
+            return binding.createQuadLayer({ ...init, transform, width: values[7], height: values[8] });
+        case "cylinder":
+            return binding.createCylinderLayer({ ...init, transform, radius: values[9], centralAngle: values[10], aspectRatio: values[11] });
+        case "equirect":
+            return binding.createEquirectLayer({ ...init, transform, radius: values[9], centralHorizontalAngle: values[12], upperVerticalAngle: values[13], lowerVerticalAngle: values[14] });
+        default:
+            return binding.createCubeLayer({ ...init, orientation });
+        }
+    }
+
+    static applyLayers(entry) {
+        entry.session.updateRenderState({ layers: [entry.layer, ...entry.composition.map((item) => item.layer)] });
+    }
+
+    // Moves a layer and sizes its shape, and answers 0 for a layer that the session does not hold.
+    updateLayer(id, number, values) {
+        const item = this.sessions.get(id)?.composition.find((entry) => entry.number === number);
+        if (item === undefined) {
+            return 0;
+        }
+
+        const layer = item.layer;
+        const orientation = new DOMPointReadOnly(values[3], values[4], values[5], values[6]);
+        if (item.kind === "cube") {
+            layer.orientation = orientation;
+            return 1;
+        }
+
+        layer.transform = new XRRigidTransform(new DOMPointReadOnly(values[0], values[1], values[2], 1), orientation);
+        if (item.kind === "quad") {
+            layer.width = values[7];
+            layer.height = values[8];
+        } else if (item.kind === "cylinder") {
+            layer.radius = values[9];
+            layer.centralAngle = values[10];
+            layer.aspectRatio = values[11];
+        } else {
+            layer.radius = values[9];
+            layer.centralHorizontalAngle = values[12];
+            layer.upperVerticalAngle = values[13];
+            layer.lowerVerticalAngle = values[14];
+        }
+
+        return 1;
+    }
+
+    // The image of a layer in the frame that plays, the whole image of both eyes of a stereo layout, or a face of a cube, or nothing outside an animation frame of the session.
+    layerTarget(id, number, face) {
+        const entry = this.sessions.get(id);
+        const item = entry?.composition.find((candidate) => candidate.number === number);
+        if (item === undefined || entry.frame === null || entry.pose === null) {
+            return null;
+        }
+
+        const eye = item.layout === "stereoLeftRight" ? "left" : "none";
+        const image = entry.binding.getSubImage(item.layer, entry.frame, eye);
+        const cube = item.kind === "cube";
+        const kind = cube ? HaylenPageXr.kTargetKinds.cube : HaylenPageXr.kTargetKinds.texture;
+        if (entry.api !== "webGpu") {
+            const width = image.colorTextureWidth;
+            const height = image.colorTextureHeight;
+            return { kind, color: image.colorTexture, depth: null, colorFormat: HaylenPageXr.kColorFormats["rgba8unorm"], depthFormat: HaylenPageXr.kDepthFormats.none, width, height, layer: cube ? face : (image.imageIndex ?? 0), layers: cube ? 6 : 1, viewport: [0, 0, width, height] };
+        }
+
+        const texture = image.colorTexture;
+        const layer = cube ? face : (image.getViewDescriptor().baseArrayLayer ?? 0);
+        return { kind, color: texture, depth: null, colorFormat: HaylenPageXr.kColorFormats[entry.colorFormat], depthFormat: HaylenPageXr.kDepthFormats.none, width: texture.width, height: texture.height, layer, layers: texture.depthOrArrayLayers, viewport: [0, 0, texture.width, texture.height] };
+    }
+
+    // Takes a layer out of the session and destroys it, and answers 0 for a layer that the session does not hold.
+    removeLayer(id, number) {
+        const entry = this.sessions.get(id);
+        const index = entry?.composition.findIndex((item) => item.number === number) ?? -1;
+        if (index < 0) {
+            return 0;
+        }
+
+        const [item] = entry.composition.splice(index, 1);
+        HaylenPageXr.applyLayers(entry);
+        item.layer.destroy();
+        return 1;
     }
 
     // The names of the module that the framebuffers and the textures of a session took, which the engine side gives and lets go.

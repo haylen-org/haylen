@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ea79ddfe36a4fede56ad970019fbc30a8fc25be88f93a5746e51cc4b88a64bf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ec38d5a2db6e587935d7f36b3cd018462a39743da69b99bd9e96d9b80b9965e`.
 #pragma once
 
 #include <array>
@@ -19,23 +19,8 @@ class SessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 16> methods{{
-            {"getState", &getState},
-            {"beginFrame", &beginFrame},
-            {"getView", &getView},
-            {"getTarget", &getTarget},
-            {"locate", &locate},
-            {"endFrame", &endFrame},
-            {"getFrameRateCount", &getFrameRateCount},
-            {"getOfferedFrameRate", &getOfferedFrameRate},
-            {"getFrameRate", &getFrameRate},
-            {"requestFrameRate", &requestFrameRate},
-            {"requestViewScale", &requestViewScale},
-            {"getFoveation", &getFoveation},
-            {"setFoveation", &setFoveation},
-            {"close", &close},
-            {"release", &release},
-            {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 20> methods{{
+            {"getState", &getState}, {"beginFrame", &beginFrame}, {"getView", &getView}, {"getTarget", &getTarget}, {"addLayer", &addLayer}, {"updateLayer", &updateLayer}, {"getLayerTarget", &getLayerTarget}, {"removeLayer", &removeLayer}, {"locate", &locate}, {"endFrame", &endFrame}, {"getFrameRateCount", &getFrameRateCount}, {"getOfferedFrameRate", &getOfferedFrameRate}, {"getFrameRate", &getFrameRate}, {"requestFrameRate", &requestFrameRate}, {"requestViewScale", &requestViewScale}, {"getFoveation", &getFoveation}, {"setFoveation", &setFoveation}, {"close", &close}, {"release", &release}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -83,6 +68,54 @@ class SessionClientBinding final {
             const auto result = client.getTarget(index);
             pushXrSessionTarget(L, result);
             return 1;
+        });
+        // clang-format on
+    }
+
+    static int addLayer(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto shape = readXrSessionLayerShape(L, 2);
+            const auto result = client.addLayer(shape);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int updateLayer(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto layer = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto shape = readXrSessionLayerShape(L, 3);
+            client.updateLayer(layer, shape);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getLayerTarget(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto layer = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            const auto face = haylen::lua::Stack::read<std::uint32_t>(L, 3);
+            const auto result = client.getLayerTarget(layer, face);
+            pushXrSessionTarget(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int removeLayer(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto layer = haylen::lua::Stack::read<std::uint64_t>(L, 2);
+            client.removeLayer(layer);
+            return 0;
         });
         // clang-format on
     }
@@ -272,6 +305,100 @@ class SessionClientBinding final {
         lua_setfield(L, -2, "height");
         haylen::lua::Stack::push(L, value.scale);
         lua_setfield(L, -2, "scale");
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::LayerShape readXrSessionLayerShape(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::LayerShape result;
+        lua_getfield(L, table, "kind");
+        if (!lua_isnil(L, -1)) {
+            result.kind = haylen::lua::Stack::read<haylen::xr::SessionClient::LayerKind>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "layout");
+        if (!lua_isnil(L, -1)) {
+            result.layout = haylen::lua::Stack::read<haylen::xr::SessionClient::LayerLayout>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "space");
+        if (!lua_isnil(L, -1)) {
+            result.space = haylen::lua::Stack::read<haylen::xr::SessionClient::Space>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "pose");
+        if (!lua_isnil(L, -1)) {
+            result.pose = readXrSessionPose(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "width");
+        if (!lua_isnil(L, -1)) {
+            result.width = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "height");
+        if (!lua_isnil(L, -1)) {
+            result.height = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "radius");
+        if (!lua_isnil(L, -1)) {
+            result.radius = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "centralAngle");
+        if (!lua_isnil(L, -1)) {
+            result.centralAngle = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "aspectRatio");
+        if (!lua_isnil(L, -1)) {
+            result.aspectRatio = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "centralHorizontalAngle");
+        if (!lua_isnil(L, -1)) {
+            result.centralHorizontalAngle = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "upperVerticalAngle");
+        if (!lua_isnil(L, -1)) {
+            result.upperVerticalAngle = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "lowerVerticalAngle");
+        if (!lua_isnil(L, -1)) {
+            result.lowerVerticalAngle = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "pixelWidth");
+        if (!lua_isnil(L, -1)) {
+            result.pixelWidth = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "pixelHeight");
+        if (!lua_isnil(L, -1)) {
+            result.pixelHeight = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
+    [[nodiscard]] static haylen::xr::SessionClient::Pose readXrSessionPose(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::Pose result;
+        lua_getfield(L, table, "position");
+        if (!lua_isnil(L, -1)) {
+            result.position = haylen::lua::Stack::read<haylen::math::Vec3>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "orientation");
+        if (!lua_isnil(L, -1)) {
+            result.orientation = haylen::lua::Stack::read<haylen::math::Quat>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
     }
 };
 

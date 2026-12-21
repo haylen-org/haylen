@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `65b850d9355a1db4fff680085c96072bdff82ffff951babc300f3f2884529b17`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `962207eee2f29bd9c09a0ca2c234e6616505742719117efc102e4b72a7bc652f`.
 #pragma once
 
 #include <exception>
@@ -74,6 +74,50 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         });
         // clang-format on
         return result;
+    }
+
+    [[nodiscard]] std::uint64_t addLayer(const haylen::xr::SessionClient::LayerShape& shape) override {
+        std::uint64_t result{};
+        // clang-format off
+        runMethod("addLayer", [&](lua_State* L) {
+            pushXrSessionLayerShape(L, shape);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override {
+        // clang-format off
+        runMethod("updateLayer", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, layer);
+            pushXrSessionLayerShape(L, shape);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override {
+        haylen::xr::SessionClient::Target result{};
+        // clang-format off
+        runMethod("getLayerTarget", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, layer);
+            haylen::lua::Stack::push(L, face);
+            callMethod(L, 2, 1);
+            result = readXrSessionTarget(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void removeLayer(std::uint64_t layer) override {
+        // clang-format off
+        runMethod("removeLayer", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, layer);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
     }
 
     [[nodiscard]] haylen::xr::SessionClient::Location locate(haylen::xr::SessionClient::Space space, haylen::xr::SessionClient::Space base) override {
@@ -206,6 +250,46 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
     }
 
   private:
+    static void pushXrSessionLayerShape(lua_State* L, const haylen::xr::SessionClient::LayerShape& value) {
+        lua_createtable(L, 0, 14);
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.layout);
+        lua_setfield(L, -2, "layout");
+        haylen::lua::Stack::push(L, value.space);
+        lua_setfield(L, -2, "space");
+        pushXrSessionPose(L, value.pose);
+        lua_setfield(L, -2, "pose");
+        haylen::lua::Stack::push(L, value.width);
+        lua_setfield(L, -2, "width");
+        haylen::lua::Stack::push(L, value.height);
+        lua_setfield(L, -2, "height");
+        haylen::lua::Stack::push(L, value.radius);
+        lua_setfield(L, -2, "radius");
+        haylen::lua::Stack::push(L, value.centralAngle);
+        lua_setfield(L, -2, "centralAngle");
+        haylen::lua::Stack::push(L, value.aspectRatio);
+        lua_setfield(L, -2, "aspectRatio");
+        haylen::lua::Stack::push(L, value.centralHorizontalAngle);
+        lua_setfield(L, -2, "centralHorizontalAngle");
+        haylen::lua::Stack::push(L, value.upperVerticalAngle);
+        lua_setfield(L, -2, "upperVerticalAngle");
+        haylen::lua::Stack::push(L, value.lowerVerticalAngle);
+        lua_setfield(L, -2, "lowerVerticalAngle");
+        haylen::lua::Stack::push(L, value.pixelWidth);
+        lua_setfield(L, -2, "pixelWidth");
+        haylen::lua::Stack::push(L, value.pixelHeight);
+        lua_setfield(L, -2, "pixelHeight");
+    }
+
+    static void pushXrSessionPose(lua_State* L, const haylen::xr::SessionClient::Pose& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.position);
+        lua_setfield(L, -2, "position");
+        haylen::lua::Stack::push(L, value.orientation);
+        lua_setfield(L, -2, "orientation");
+    }
+
     [[nodiscard]] static haylen::xr::SessionClient::Frame readXrSessionFrame(lua_State* L, int index) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
