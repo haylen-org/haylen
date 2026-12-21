@@ -119,6 +119,11 @@ class Gui final {
     // Returns the topmost node of the last frame that takes a point in UI units, or null where every node lets the point through.
     [[nodiscard]] Component* hitTest(math::Vec2 point) const noexcept;
 
+    // Reports an event of a node that hears input between two drawings of the GUI, such as a key that the node takes, which waits with the events its nodes report while they draw.
+    template <typename T> void emit(const Component& node, const T& event) {
+        events.push(node.getId(), event);
+    }
+
     // Takes the events that wait into the queue the GUI delivers from, which keeps them until the next take, while the nodes report new events into the queue that waits.
     [[nodiscard]] const EventQueue& takeEvents();
 

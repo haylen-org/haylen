@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -17,6 +18,8 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/FocusWrap.hpp"
+#include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/NodeHandle.hpp"
 
 struct ImGuiWindow;
 
@@ -67,8 +70,8 @@ class FocusNavigator final {
 
     static constexpr std::size_t kHistoryLimit = 32;
 
-    // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame. It runs after ImGui starts the frame and before GUIs draw.
-    void update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
+    // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame, leaving alone the actions that `withheld` marks, which a node or a layer above took. It runs after ImGui starts the frame and before GUIs draw.
+    void update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
 
     void beginDraw();
     void beginGui(const Gui& gui);
@@ -225,10 +228,14 @@ class FocusNavigator final {
     [[nodiscard]] std::string_view getFocusedItem() const noexcept;
     [[nodiscard]] std::string_view getFocusedPart() const noexcept;
 
+    // The node that holds the focus in the GUI that `getFocusedGui` names, as the last frame drew it, which is the collection for the focus on a part of one of its cells, or the null handle.
+    [[nodiscard]] NodeHandle getFocusedNode() const noexcept;
+
   private:
     struct Node {
         ImGuiID id = 0;
         const Gui* gui = nullptr;
+        NodeHandle handle;
         std::string name;
         std::string item;
         std::string part;
@@ -314,7 +321,7 @@ class FocusNavigator final {
     [[nodiscard]] std::optional<std::size_t> findCollection(std::optional<std::size_t> scope) const noexcept;
     [[nodiscard]] const Target& prefer(const Target& source, const Target& target) const noexcept;
     [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
-    [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const Target& current);
+    [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current);
 
     void addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown);
     [[nodiscard]] std::size_t addNode(const Level& level);
@@ -364,6 +371,7 @@ class FocusNavigator final {
     ImGuiID returnControl = 0;
     ImGuiID focusedNode = 0;
     const Gui* focusedGui = nullptr;
+    NodeHandle focusedHandle;
     std::string focusedName;
     std::string focusedCellItem;
     std::string focusedPart;

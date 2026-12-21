@@ -39,7 +39,7 @@ void FocusNavigator::setFocus(ImGuiID item, ImGuiWindow* window) {
     ImGui::SetFocusID(item, window);
 }
 
-void FocusNavigator::update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
+void FocusNavigator::update(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
     ImGuiContext& g = *GImGui;
     lastInput = lastDevice;
     pointerAvailable = hasPointerDevice;
@@ -63,7 +63,9 @@ void FocusNavigator::update(const NavigationInput& navigation, input::InputDevic
         return;
     }
 
-    menuPressed = activeAtEnd == 0 && g.ActiveId == 0 && navigation.isPressed(NavigationInput::Action::Menu);
+    // ImGui hears accept, cancel and the directions as gamepad keys that a taken action leaves up, while the other actions come from the navigation.
+    const auto pressed = [&navigation, &withheld](NavigationInput::Action action) { return navigation.isPressed(action) && !withheld.test(static_cast<std::size_t>(action)); };
+    menuPressed = activeAtEnd == 0 && g.ActiveId == 0 && pressed(NavigationInput::Action::Menu);
 
     // Cancel belongs to a control being edited when the frame starts with one, which ImGui already let go of.
     cancelPressed = activeAtEnd == 0 && g.ActiveId == 0 && ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, ImGuiInputFlags_None, ImGuiKeyOwner_NoOwner);
@@ -89,7 +91,7 @@ void FocusNavigator::update(const NavigationInput& navigation, input::InputDevic
         return;
     }
 
-    if (navigation.isPressed(NavigationInput::Action::Focus)) {
+    if (pressed(NavigationInput::Action::Focus)) {
         switchFocus(current);
         return;
     }
@@ -115,7 +117,7 @@ void FocusNavigator::update(const NavigationInput& navigation, input::InputDevic
         return;
     }
 
-    if (takePageAction(navigation, *current)) {
+    if (takePageAction(navigation, withheld, *current)) {
         return;
     }
 
@@ -146,7 +148,7 @@ bool FocusNavigator::takeRevealing(const Target& current, bool accept) {
 }
 
 // The page actions go to the innermost collection around the focus, which scrolls and moves the focus itself while it draws.
-bool FocusNavigator::takePageAction(const NavigationInput& navigation, const Target& current) {
+bool FocusNavigator::takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current) {
     constexpr std::array<std::pair<NavigationInput::Action, Paging::Kind>, 4> kPages{{
         {NavigationInput::Action::PagePrevious, Paging::Kind::Previous},
         {NavigationInput::Action::PageNext, Paging::Kind::Next},
@@ -155,7 +157,7 @@ bool FocusNavigator::takePageAction(const NavigationInput& navigation, const Tar
     }};
 
     for (const auto& [action, kind] : kPages) {
-        if (!navigation.isPressed(action)) {
+        if (!navigation.isPressed(action) || withheld.test(static_cast<std::size_t>(action))) {
             continue;
         }
 
@@ -253,6 +255,7 @@ std::size_t FocusNavigator::addNode(const Level& level) {
     Node& node = building.nodes[building.nodeCount];
     node.id = level.id;
     node.gui = currentGui;
+    node.handle = inCell ? cellOwner->getHandle() : level.component->getHandle();
     node.name.assign(inCell ? cellOwner->getId() : level.component->getId());
     node.item.assign(inCell ? cellItem : std::string_view());
     node.part.assign(inCell && level.component != cellOwner ? std::string_view(level.component->getId()) : std::string_view());
@@ -394,6 +397,7 @@ void FocusNavigator::endDraw() {
     focusedItem = focused != nullptr ? focused->id : 0;
     focusedPlay = focused != nullptr && focused->play;
     focusedGui = node != nullptr ? node->gui : nullptr;
+    focusedHandle = node != nullptr ? node->handle : NodeHandle();
     focusedName.assign(node != nullptr ? std::string_view(node->name) : std::string_view());
     focusedCellItem.assign(node != nullptr ? std::string_view(node->item) : std::string_view());
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
@@ -554,6 +558,10 @@ std::optional<FocusNavigator::Notice> FocusNavigator::takeNotice(ImGuiID node) n
 
 const Gui* FocusNavigator::getFocusedGui() const noexcept {
     return focusedItem != 0 ? focusedGui : nullptr;
+}
+
+NodeHandle FocusNavigator::getFocusedNode() const noexcept {
+    return focusedItem != 0 && focusedGui != nullptr ? focusedHandle : NodeHandle();
 }
 
 std::string_view FocusNavigator::getFocusedName() const noexcept {

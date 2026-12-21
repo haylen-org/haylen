@@ -2122,6 +2122,8 @@ Every kind takes these properties. A hidden node takes no room.
 | `autofocus` | boolean | `false` | Gives the node the focus when it appears, such as when its GUI mounts or its dialog opens. It does nothing when the focus is already on a control of the same GUI and window. |
 | `focusScope` | boolean | `false` | Keeps the focus inside the node while it is there, and makes the node hear `cancel`. |
 | `focusWrap` | string | `'none'` | The value `'horizontal'`, `'vertical'` or `'both'` wraps a move that would leave the node around to its other side. |
+| `keys` | list of strings | `{}` | The [keys](input.md#key-names) that the node takes while the focus is on it or on a node inside it, such as `{'enter', 'f2'}`, which it reports with its `key` event, as [keys of a node](#keys-of-a-node) describes. |
+| `actions` | list of strings | `{}` | The navigation actions that the node takes the same way, such as `{'uiAccept'}`, which it reports with its `action` event. |
 | `focusRing` | boolean | `true` | Shows the focus ring around the node and its children while they have the focus. A node that draws the focus its own way turns it off and reacts to its `focus` and `blur` events, such as a card that grows and glows. The focus still moves to it. |
 | `focusLeft`, `focusRight`, `focusUp`, `focusDown` | string | none | The id of the node the focus moves to in that direction, instead of the nearest one. A node that names itself keeps the focus in that direction. |
 | `maxTextScale` | number from 1 | unbounded | The largest factor that the text of the node and of the nodes inside it grows by with the text size of the system or `ui.setTextScale`, such as `1.5` for a title that would no longer fit at the largest sizes. |
@@ -4371,6 +4373,8 @@ Every node reports these events. The events `focus` and `blur` always report, an
 | `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
 | `release` | `x`, `y` (numbers), `button`, `inside` (boolean) | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
+| `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
+| `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
 
 Positions are in the design coordinates of screen canvases, like `gui:bounds`. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 
@@ -4393,6 +4397,29 @@ ui.mount(ui.column{
         onMount = function() print('The card joined the GUI.') end,
         onUnmount = function() print('The card left the GUI.') end,
     },
+})
+```
+
+### Keys of a node
+
+Keys and navigation actions go first to the node with the focus, then to its parent and on out to the root of its GUI. The first node that takes one keeps it. So a node that lists `'enter'` in its `keys` hears enter while the focus is on it or on any node inside it, and the focused control does not press. A node that takes a key or an action as it goes down hears it repeat and go up, also when the focus moves away meanwhile. A node that hides while it holds a key hears it go up at once, and the key stays with the UI until the player lets it go. What no node takes moves the focus, presses the focused control or goes back, and the game hears the rest. While the focus is on a node that names a key, the game does not hear that key. A disabled node takes no new key, and while a control edits, such as a text field that the player types in, it keeps every key itself.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{id = 'editor', keys = {'f2', 'delete'}, actions = {'uiMenu'},
+    onKey = function(event)
+        if event.down and not event['repeat'] then
+            print('The editor took ' .. event.key .. '.')
+        end
+    end,
+    onAction = function(event)
+        if event.down then
+            print('The editor opens its menu.')
+        end
+    end,
+    ui.textField{id = 'title', text = 'Untitled'},
+    ui.button{id = 'save', text = 'Save'},
 })
 ```
 

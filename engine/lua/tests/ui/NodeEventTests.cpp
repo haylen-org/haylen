@@ -13,6 +13,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Component.hpp"
@@ -357,6 +358,26 @@ TEST_F(NodeEventTest, KeepsThePressesOfTouchButtonsToThemselves) {
 }
 
 // A click reaches a C++ listener by its type and a Lua handler as the table of its fields, and once both heard a few clicks, a click costs no allocation more than a click on an empty spot.
+// The keys and actions that a node names reach its handlers from the control with the focus inside it.
+TEST_F(NodeEventTest, HandsTheKeysAndActionsOfANodeToLua) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{id = 'panel', keys = {'f2'}, actions = {'uiMenu'},
+            onKey = function(event) heard[#heard + 1] = event.key .. ':' .. tostring(event.down) end,
+            onAction = function(event) heard[#heard + 1] = event.action .. ':' .. tostring(event.down) end,
+            ui.button{id = 'save', text = 'Save', autofocus = true},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    key(haylen::input::Key::F2);
+    key(haylen::input::Key::Menu);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "f2:true f2:false uiMenu:true uiMenu:false");
+    EXPECT_EQ(getFixture().lua("return table.concat(page:get('panel').keys, ' ')"), "f2");
+}
+
 TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
     // clang-format off
     getFixture().lua(R"(

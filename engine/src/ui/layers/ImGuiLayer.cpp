@@ -1,6 +1,5 @@
 #include "ui/layers/ImGuiLayer.hpp"
 
-#include <bitset>
 #include <cstddef>
 
 #include "haylen/ui/input/InputRouter.hpp"
@@ -11,7 +10,6 @@ ImGuiLayer::ImGuiLayer(graphics::Device& graphicsDevice, platform::Window& hostW
 
 // A layer of an order above this one, or of the same order added after it, lies above it, and the actions it holds never reach ImGui.
 void ImGuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router) {
-    std::bitset<NavigationInput::kActionCount> withheld;
     for (std::size_t index = 0; index < NavigationInput::kActionCount; ++index) {
         const Layer* holder = router.getActionHolder(static_cast<NavigationInput::Action>(index));
         withheld.set(index, holder != nullptr && holder != this && holder->getOrder() >= getOrder());

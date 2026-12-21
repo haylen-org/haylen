@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -8,9 +9,12 @@
 #include <span>
 #include <vector>
 
+#include "haylen/core/FunctionRef.hpp"
+#include "haylen/input/Controls.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
@@ -20,9 +24,11 @@
 
 namespace haylen::ui {
 
+class FocusNavigator;
 class ImGuiLayer;
+class InputContext;
 
-// The layer of the GUIs of the app, which lies over the layer of Dear ImGui and hit tests what the GUIs drew in the last frame, from the top, in the window that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer over what the GUIs drew reaches the pointer frame of the UI alone, which the areas that scroll read, and Dear ImGui hears only the pointers over its own windows, such as those of `haylen.imgui`. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over.
+// The layer of the GUIs of the app, which lies over the layer of Dear ImGui and hit tests what the GUIs drew in the last frame, from the top, in the window that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer over what the GUIs drew reaches the pointer frame of the UI alone, which the areas that scroll read, and Dear ImGui hears only the pointers over its own windows, such as those of `haylen.imgui`. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up.
 class GuiLayer final : public Layer {
   public:
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
@@ -36,7 +42,13 @@ class GuiLayer final : public Layer {
     // The decisions the layer keeps, the newest last, for the inspector and the scripts that show them.
     static constexpr std::size_t kKeptDecisions = 16;
 
-    explicit GuiLayer(ImGuiLayer& imguiLayer);
+    // The node with the focus, in a GUI that the layer showed in the last frame and that takes input, or no node.
+    struct Focused {
+        std::shared_ptr<Gui> gui;
+        Component* node = nullptr;
+    };
+
+    GuiLayer(ImGuiLayer& imguiLayer, const FocusNavigator& focusNavigator);
 
     [[nodiscard]] int getOrder() const noexcept override {
         return kGuiOrder;
@@ -45,7 +57,7 @@ class GuiLayer final : public Layer {
     // The points of the screen in one UI unit and how long a pointer is held for a long press, which the UI sets at every frame.
     void configure(float pointsPerUnit, float longPressDuration) noexcept;
 
-    // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the window it drew in. The layer hit tests them until the next frame. The end lets go of the pointers whose nodes stopped drawing in the frame.
+    // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the window it drew in. The layer hit tests them until the next frame. The end lets go of the pointers, keys and actions whose nodes stopped drawing in the frame.
     void beginShowing() noexcept;
     void show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect>& clip, bool inert);
     void showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect& area, std::uint32_t window);
@@ -67,7 +79,17 @@ class GuiLayer final : public Layer {
     // Lets go of every pointer and forgets the GUIs, such as when the UI stops.
     void reset() noexcept;
 
+    [[nodiscard]] Focused findFocused() const;
+
+    // The keys that a node holds, which the navigation of the UI and the game read as up meanwhile.
+    [[nodiscard]] const std::bitset<input::Controls::kKeyCount>& getHeldKeys() const noexcept {
+        return heldKeys;
+    }
+
     bool handlePointer(const PointerEvent& event) override;
+    bool handleKey(const KeyEvent& event) override;
+    bool handleText(const TextEvent& event) override;
+    bool handleAction(const ActionEvent& event) override;
     [[nodiscard]] bool isUsingPointer(bool held) const override;
     [[nodiscard]] bool isUsingPress(const PointerEvent& down) const override;
     [[nodiscard]] bool isAnimating() const override;
@@ -129,6 +151,12 @@ class GuiLayer final : public Layer {
 
     static constexpr std::size_t kMaxHovers = 4;
 
+    // The node with the focus, or no node while a control edits.
+    [[nodiscard]] Focused findListening() const;
+
+    // Hands a key or an action to the node that holds it, or a press of one to the node with the focus and out from it until a node takes it, which then holds it, and returns whether a node had it.
+    bool route(Target& holder, bool press, bool release, core::FunctionRef<bool(Component&, InputContext&)> take);
+
     // Fills the targets under a point, from the innermost out, and returns how many there are: the nodes of the topmost GUI that takes the point in the window under it, or the topmost region there. A node appears once, with the part the point lies on.
     std::size_t findPath(math::Vec2 point, std::span<Target> found) const;
 
@@ -187,6 +215,7 @@ class GuiLayer final : public Layer {
     void collectDecisions(double time);
 
     ImGuiLayer& below;
+    const FocusNavigator& focus;
     GestureArena arena;
     std::vector<Shown> shown;
     std::array<Press, GestureArena::kMaxPointers> presses{};
@@ -198,6 +227,9 @@ class GuiLayer final : public Layer {
     std::array<Target, Gui::kMaxDepth> tracked{};
     std::size_t trackedCount = 0;
     bool trackedTouch = false;
+    std::array<Target, input::Controls::kKeyCount> keyHolders{};
+    std::array<Target, NavigationInput::kActionCount> actionHolders{};
+    std::bitset<input::Controls::kKeyCount> heldKeys;
 };
 
 } // namespace haylen::ui

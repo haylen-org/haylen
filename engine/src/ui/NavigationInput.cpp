@@ -28,7 +28,7 @@ NavigationInput::NavigationInput() {
     resolved = defaults;
 }
 
-void NavigationInput::update(const input::ActionMap& actions, const input::Input& devices, const input::VirtualInput& virtualInput, bool blocked, bool playing) {
+void NavigationInput::update(const input::ActionMap& actions, const input::Input& devices, const input::VirtualInput& virtualInput, const std::bitset<input::Controls::kKeyCount>& taken, bool blocked, bool playing) {
     wasDown = down;
 
     for (const std::string_view name : ActionNames::kNames | std::views::keys) {
@@ -48,6 +48,8 @@ void NavigationInput::update(const input::ActionMap& actions, const input::Input
         resolved.setDevices(std::move(heard));
     }
 
+    // A key that a node of a GUI took, such as enter on a node that lists it in its keys, presses no action of the UI while it is down.
+    resolved.setCapture({.keys = taken});
     resolved.update(devices, virtualInput, blocked);
 
     // A stick that leans past the threshold along both axes moves the focus along the axis it leans the most, the way a directional pad presses one direction, while two directions of the same strength, such as two buttons of a pad, both stay down.

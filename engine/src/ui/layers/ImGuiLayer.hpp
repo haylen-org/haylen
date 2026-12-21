@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -35,6 +36,11 @@ class ImGuiLayer final : public Layer {
 
     // Starts the frame of ImGui, where the navigation actions that a layer above this one holds stay up.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router);
+
+    // The navigation actions that a layer above this one held when the frame began, which the focus navigator leaves alone too.
+    [[nodiscard]] const std::bitset<NavigationInput::kActionCount>& getWithheldActions() const noexcept {
+        return withheld;
+    }
 
     // The focus of the window and the area of the on-screen keyboard in design units, which reach ImGui through this layer.
     void setFocused(bool value);
@@ -72,6 +78,7 @@ class ImGuiLayer final : public Layer {
   private:
     Backend backend;
     ActionAnswer actionAnswer;
+    std::bitset<NavigationInput::kActionCount> withheld;
 };
 
 } // namespace haylen::ui

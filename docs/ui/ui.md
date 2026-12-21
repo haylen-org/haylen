@@ -879,6 +879,22 @@ The focused control shows a ring in the `focus` color of the theme. It follows t
 
 The keyboard and gamepads drive both the interface and the game, so the focus decides who hears each press. A press that the interface answers never reaches the actions of the app, like a click on a button. While a control has the focus, every navigation key and button and the left stick belong to the interface. A key that closes a popup, a dialog or a carried item stays with the interface too. So an action bound to the same key, such as a `pause` bound to Escape, fires only when the interface answers nothing. The keys and buttons of the interface are those of the navigation actions, remapped or built in. While a text field edits, every key belongs to the field, as the [text input guide](text-input.md#how-a-field-edits) explains. The [input guide](../input/input.md#who-owns-the-keyboard-and-the-gamepad) describes the whole model.
 
+A node takes keys and navigation actions of its own with its `keys` and `actions`, such as an editor panel that saves with F2 or a list that deletes its row with Delete. The keys go to the node with the focus first and then out through its parents to the root of the GUI, so the panel hears F2 while the focus is on any control inside it. The first node that takes a key keeps it until it goes up, and the focus and the game hear the keys that no node takes. The [keys of a node](../lua-api/ui.md#keys-of-a-node) lists the rules with an example.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{id = 'notes', keys = {'f2'},
+    onKey = function(event)
+        if event.down then
+            print('Saved the notes.')
+        end
+    end,
+    ui.textArea{id = 'text', text = 'Groceries'},
+    ui.button{id = 'clear', text = 'Clear'},
+})
+```
+
 ### Layers and the input router
 
 The interface is a stack of layers, and the input of the player reaches them through one router. The GUIs of the app make two layers in the middle of the stack, as [hit tests and gestures](#hit-tests-and-gestures) explains. The debug windows of the engine make the layer on top. A plugin adds layers of its own above or below the GUIs, such as a drawing canvas under the menus or a tool panel over them.

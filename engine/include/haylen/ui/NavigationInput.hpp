@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -8,6 +9,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualInput.hpp"
 
@@ -41,8 +43,8 @@ class NavigationInput final {
 
     NavigationInput();
 
-    // Reads every action with the bindings the app map gives it when it defines it and with the built-in bindings otherwise, from the gamepads that the app map reads. The UI reads the presses it captures from the app map itself, and blocked input, such as during a scene transition, holds every action up until it is released, like the actions of the app map. While a play area has the focus, the presses of the directions, accept and menu belong to the game, so they read as up until they are released, even once the focus moved to a control.
-    void update(const input::ActionMap& actions, const input::Input& devices, const input::VirtualInput& virtualInput, bool blocked, bool playing);
+    // Reads every action with the bindings the app map gives it when it defines it and with the built-in bindings otherwise, from the gamepads that the app map reads. The UI reads the presses it captures from the app map itself, and blocked input, such as during a scene transition, holds every action up until it is released, like the actions of the app map. While a play area has the focus, the presses of the directions, accept and menu belong to the game, so they read as up until they are released, even once the focus moved to a control. The keys that `taken` marks, which nodes of the GUIs took, press no action while they are down.
+    void update(const input::ActionMap& actions, const input::Input& devices, const input::VirtualInput& virtualInput, const std::bitset<input::Controls::kKeyCount>& taken, bool blocked, bool playing);
 
     // The bindings an action reads, remapped by the app or built in.
     [[nodiscard]] const std::vector<input::ActionMap::Binding>& getBindings(Action action) const;
