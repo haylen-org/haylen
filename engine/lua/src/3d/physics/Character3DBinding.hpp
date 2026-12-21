@@ -38,7 +38,7 @@ class Character3DBinding final {
     [[nodiscard]] static haylen::physics3d::Character3D& check(lua_State* L);
 
     static void readInnerShape(lua_State* L, Options& options);
-    static int setShape(lua_State* L);
+    static int switchShape(lua_State* L);
     static int update(lua_State* L);
     static int destroy(lua_State* L);
     static int isValid(lua_State* L);

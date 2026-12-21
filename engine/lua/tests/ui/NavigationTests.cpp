@@ -177,7 +177,7 @@ TEST_F(NavigationTest, BuildsOnlyTheTopScreenOfADeepLink) {
     const auto artist = make("artist");
     const auto album = make("album");
     const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"));
-    stack->setScreens({home, artist, album}, {.effect = haylen::ui::NavigationTransition::Effect::None});
+    stack->replaceAll({home, artist, album}, {.effect = haylen::ui::NavigationTransition::Effect::None});
     frames(2);
 
     EXPECT_EQ(album->getState(), haylen::ui::Screen::State::Shown);
@@ -468,7 +468,7 @@ TEST_F(NavigationTest, FinishesAChangeWhoseHandlerChangesTheStack) {
         }
     });
     // clang-format on
-    stack->setScreens({make("search")});
+    stack->replaceAll({make("search")});
     settle();
 
     EXPECT_EQ(stack->getTop(), album);

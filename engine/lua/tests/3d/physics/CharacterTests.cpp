@@ -24,7 +24,7 @@ TEST(PhysicsCharacter3DLuaTest, WalksStandsAndReportsItsGround) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("local ground = hero:ground() return string.format('%s %s %s %.1f %.1f', tostring(landed), ground.state, tostring(ground.body == floor), hero.position.x, hero.velocity.x)"), "true onGround true 2.0 2.0");
-    EXPECT_EQ(fixture.lua("return tostring(hero:setShape(crouched)) .. ' ' .. tostring(hero.shape.volume == crouched.volume) .. string.format(' %.1f %.1f', hero.stepHeight, hero.padding)"), "true true 0.3 0.0");
+    EXPECT_EQ(fixture.lua("return tostring(hero:switchShape(crouched)) .. ' ' .. tostring(hero.shape.volume == crouched.volume) .. string.format(' %.1f %.1f', hero.stepHeight, hero.padding)"), "true true 0.3 0.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.padding = 1 end) return tostring(ok)"), "false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addCharacter, world, {}) return message:match('A 3D character.*')"), "A 3D character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
     EXPECT_EQ(fixture.lua("hero:destroy() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D character was destroyed.");

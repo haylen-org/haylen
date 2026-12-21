@@ -655,7 +655,7 @@ rooms:unite(2, 3)
 print(rooms:connected(1, 3), rooms:connected(1, 4)) -- true false
 ```
 
-### sets:setSize(element)
+### sets:sizeOf(element)
 
 Returns the number of elements in the set of `element`.
 
@@ -665,7 +665,7 @@ local spatial2d = require('haylen.spatial2d')
 local rooms = spatial2d.newUnionFind(6)
 rooms:unite(1, 2)
 rooms:unite(2, 3)
-print(rooms:setSize(3), rooms:setSize(6)) -- 3 1
+print(rooms:sizeOf(3), rooms:sizeOf(6)) -- 3 1
 ```
 
 ### sets:reset(count)

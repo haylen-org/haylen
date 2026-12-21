@@ -1690,7 +1690,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `bounds` | `Sphere3D` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
 | `batchSize` | integer | | The copies of its batch. |
-| `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:setMorphWeights`](#instancesetmorphweightsbuffer-first) takes them from a buffer. |
+| `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:writeMorphWeights`](#instancewritemorphweightsbuffer-first) takes them from a buffer. |
 | `valid` | boolean | | Whether it is still in its world. |
 
 Two handles of one instance of one world are `==`.
@@ -1719,7 +1719,7 @@ Bends an instance of a skinned mesh by the rows of a palette in a `FloatBuffer` 
 
 Writes the rows of the palette of the instance into a `FloatBuffer` from the position `first`, `1` by default, 12 floats for each joint of its mesh, and the identity of each joint until it is posed.
 
-### instance:setMorphWeights(buffer, first)
+### instance:writeMorphWeights(buffer, first)
 
 Moves an instance of a mesh with morph targets by their weights in a `FloatBuffer` from the position `first`, `1` by default, one for each target. A mesh without morph targets raises `The mesh of the instance has no morph targets, so it takes no morph weights.`, a buffer too short `The morph weights of the mesh instance take <count> values, while the buffer holds <count> from its first one.`, a list of `morphWeights` of another count `The mesh of the instance takes one morph weight for each of its <count> targets, while <count> were given.` and weights that are not finite `The morph weights of a mesh instance must be finite numbers.`
 

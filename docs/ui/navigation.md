@@ -47,7 +47,7 @@ A stack changes by a new list of screens. Every operation is one of these lists:
 - `stack:popTo(screen)` takes away every screen above a screen.
 - `stack:popToRoot()` keeps only the first screen.
 - `stack:replace(screen)` puts a screen in the place of the top one, such as the next step of a form.
-- `stack:setScreens(list)` sets the whole list at once, as a deep link does.
+- `stack:replaceAll(list)` replaces the whole list at once, as a deep link does.
 
 A change moves the screens only once the GUI of the screen that comes laid out and every picture it shows arrived, so no picture pops in while the screen slides or rises. Until then the screen that comes waits out of sight, and the screen that leaves stays still. A change waits half a second at most, so a picture that takes longer, or never arrives, cannot hold the app: the change then plays, and the late picture shows once it arrives. A presentation waits for its screen the same way.
 

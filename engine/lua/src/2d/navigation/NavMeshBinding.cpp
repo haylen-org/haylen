@@ -40,7 +40,7 @@ std::vector<std::vector<haylen::math::Vec2>> NavMeshBinding::readPolygons(lua_St
     return lua::Stack::read<std::vector<std::vector<haylen::math::Vec2>>>(L, index);
 }
 
-// Creates a mesh with `newNavMesh([boundary])`, whose boundary may also come later from `setBoundary`.
+// Creates a mesh with `newNavMesh([boundary])`, whose boundary may also come later from the property `boundary`.
 int NavMeshBinding::newNavMesh(lua_State* L) {
     haylen::navigation2d::NavMesh mesh;
     if (!lua_isnoneornil(L, 1)) {
@@ -83,7 +83,7 @@ void NavMeshBinding::pushCopy(lua_State* L, const haylen::navigation2d::NavMesh&
 }
 
 int NavMeshBinding::setBoundary(lua_State* L) {
-    check(L).setBoundary(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
+    check(L).setBoundary(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 3));
     return 0;
 }
 
@@ -205,7 +205,7 @@ void NavMeshBinding::addFunctions(lua_State* L) {
 }
 
 void NavMeshBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::navigation2d::NavMesh>(L).function("setBoundary", &lua::Binding::native<&setBoundary>).function("addObstacle", &lua::Binding::native<&addObstacle>).function("setObstacle", &lua::Binding::native<&setObstacle>).function("removeObstacle", &lua::Binding::native<&removeObstacle>).function("clearObstacles", &lua::Binding::native<&clearObstacles>).function("build", &lua::Binding::native<&build>).function("findPath", &lua::Binding::native<&findPath>).function("findTriangle", &lua::Binding::native<&findTriangle>).function("contains", &lua::Binding::native<&contains>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("triangles", &lua::Binding::native<&triangles>).property("boundary", &getBoundary).property("obstacleCount", &obstacleCount).property("triangleCount", &lua::Binding::native<&triangleCount>).property("dirty", &isDirty).install();
+    lua::ClassBuilder<haylen::navigation2d::NavMesh>(L).function("addObstacle", &lua::Binding::native<&addObstacle>).function("setObstacle", &lua::Binding::native<&setObstacle>).function("removeObstacle", &lua::Binding::native<&removeObstacle>).function("clearObstacles", &lua::Binding::native<&clearObstacles>).function("build", &lua::Binding::native<&build>).function("findPath", &lua::Binding::native<&findPath>).function("findTriangle", &lua::Binding::native<&findTriangle>).function("contains", &lua::Binding::native<&contains>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("triangles", &lua::Binding::native<&triangles>).property("boundary", &getBoundary, &lua::Binding::native<&setBoundary>).property("obstacleCount", &obstacleCount).property("triangleCount", &lua::Binding::native<&triangleCount>).property("dirty", &isDirty).install();
 }
 
 } // namespace haylen::lua::navigation2d

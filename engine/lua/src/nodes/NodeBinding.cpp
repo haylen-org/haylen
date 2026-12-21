@@ -443,14 +443,6 @@ int NodeBinding::nodeGetParent(lua_State* L) {
     return 1;
 }
 
-int NodeBinding::nodeSetParentProperty(lua_State* L) {
-    Node& node = checkNode(L, 1);
-    const Node parent = lua_isnil(L, 3) ? Node{} : checkNode(L, 3);
-    const CallScope scope(L);
-    node.setParent(parent);
-    return 0;
-}
-
 int NodeBinding::nodeTags(lua_State* L) {
     lua::Stack::push(L, checkNode(L, 1).getTags());
     return 1;
@@ -536,14 +528,14 @@ int NodeBinding::nodeClone(lua_State* L) {
     return 1;
 }
 
-// Moves the node with `setParent(parent, {keepWorld = true})`, to the root with a parent of `nil`.
-int NodeBinding::nodeSetParent(lua_State* L) {
+// Moves the node with `reparent(parent, {keepWorld = true})`, to the root with a parent of `nil`.
+int NodeBinding::nodeReparent(lua_State* L) {
     Node& node = checkNode(L, 1);
     const Node parent = lua_isnoneornil(L, 2) ? Node{} : checkNode(L, 2);
     bool keepWorld = false;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kSetParentFields});
+        const lua::Options fields(L, 3, {kReparentFields});
         fields.read("keepWorld", keepWorld);
     }
 

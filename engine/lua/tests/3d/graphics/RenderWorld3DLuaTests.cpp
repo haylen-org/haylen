@@ -252,7 +252,7 @@ TEST_F(RenderWorld3DLuaTest, BendsAndMorphsTheInstancesOfSkinnedMeshes) {
     fixture.runLua("read[2 + 3] = 4 instance:setPalette(read, 2) instance:readPalette(expected)");
     EXPECT_EQ(lua("return f(expected[4])"), "4.00");
 
-    fixture.runLua("instance.morphWeights = {0.5} lifted = f(instance.morphWeights[1]) instance:setMorphWeights(collections.newFloatBuffer(3, 0.25), 3)");
+    fixture.runLua("instance.morphWeights = {0.5} lifted = f(instance.morphWeights[1]) instance:writeMorphWeights(collections.newFloatBuffer(3, 0.25), 3)");
     EXPECT_EQ(lua("return lifted .. ' ' .. f(instance.morphWeights[1])"), "0.50 0.25");
 
     fixture.runLua("plain = world:add({mesh = mesh, materials = {material}})");

@@ -39,7 +39,7 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     void replace(std::shared_ptr<Screen> screen, const NavigationTransition& transition = {});
 
     // Makes the list of screens, from the root to the top, as a deep link does. The change goes back when the new top screen was below the old one, and forward otherwise.
-    void setScreens(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition = {});
+    void replaceAll(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition = {});
 
     // Removes every screen at once, and the stack takes no changes anymore.
     void close();

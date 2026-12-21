@@ -136,7 +136,7 @@ class NavigationBinding final {
     static int stackPopTo(lua_State* L);
     static int stackPopToRoot(lua_State* L);
     static int stackReplace(lua_State* L);
-    static int stackSetScreens(lua_State* L);
+    static int stackReplaceAll(lua_State* L);
     static int stackClose(lua_State* L);
     static int stackScreens(lua_State* L);
     static int stackTop(lua_State* L);

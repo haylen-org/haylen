@@ -249,7 +249,7 @@ TEST_F(TextLuaTest, MakesDrawsAndMeasuresRichText) {
     EXPECT_EQ(lua("local w, h = text:size() return w .. ' ' .. tostring(h > 100) .. ' ' .. text.maxWidth .. ' ' .. text.scale"), "40.0 true 40.0 2.0");
     fixture.runLua("text.markup = 'abc'");
     EXPECT_EQ(lua("return text.characterCount .. ' ' .. text.visibleCharacters .. ' ' .. tostring(text.revealing)"), "3 3 false");
-    fixture.runLua("text:setVisibleCharacters(1)");
+    fixture.runLua("text.visibleCharacters = 1");
     EXPECT_EQ(lua("return text.visibleCharacters .. ' ' .. tostring(text.revealing) .. ' ' .. tostring(text:frame().glyphs[2].visible)"), "1 true false");
     fixture.runLua("text.visibleRatio = 1 text.visibleCharacters = -1");
     EXPECT_EQ(lua("return text.visibleCharacters .. ' ' .. text.visibleRatio"), "3 1.0");

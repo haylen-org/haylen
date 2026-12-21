@@ -67,8 +67,8 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     return 1;
 }
 
-// Switches to another shape with `setShape(shape)` and returns whether it fit where the character stands.
-int RigidCharacter3DBinding::setShape(lua_State* L) {
+// Switches to another shape with `switchShape(shape)` and returns whether it fit where the character stands.
+int RigidCharacter3DBinding::switchShape(lua_State* L) {
     lua::Stack::push(L, check(L).setShape(CollisionShape3DBinding::check(L, 2)));
     return 1;
 }
@@ -159,7 +159,7 @@ template <auto Field, typename Value> int RigidCharacter3DBinding::setOption(lua
 
 void RigidCharacter3DBinding::install(lua_State* L) {
     using haylen::math::Vec3;
-    lua::ClassBuilder<ScriptedCharacter>(L).function("setShape", &lua::Binding::native<&setShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).install();
+    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).install();
 }
 
 } // namespace haylen::lua::physics3d

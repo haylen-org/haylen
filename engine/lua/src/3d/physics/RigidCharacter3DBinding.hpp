@@ -37,7 +37,7 @@ class RigidCharacter3DBinding final {
     // Returns the character at index 1, and raises an error once it or its world was destroyed.
     [[nodiscard]] static haylen::physics3d::RigidCharacter3D& check(lua_State* L);
 
-    static int setShape(lua_State* L);
+    static int switchShape(lua_State* L);
     static int ground(lua_State* L);
     static int destroy(lua_State* L);
     static int isValid(lua_State* L);

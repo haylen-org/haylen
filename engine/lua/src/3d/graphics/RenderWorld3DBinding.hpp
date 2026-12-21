@@ -119,7 +119,7 @@ class RenderWorld3DBinding final {
     static int setPose(lua_State* L);
     static int getMorphWeights(lua_State* L);
     static int setMorphWeightList(lua_State* L);
-    static int setMorphWeights(lua_State* L);
+    static int writeMorphWeights(lua_State* L);
 
     // The `count` floats of the float buffer at `index` from the position at `index + 1`, counted from 1, which the values that `what` names take. Throws `std::invalid_argument` for a buffer that holds fewer from that position.
     [[nodiscard]] static std::span<float> takeFloats(std::span<float> values, std::size_t count, std::string_view what);

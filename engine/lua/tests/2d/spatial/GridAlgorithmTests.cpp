@@ -41,7 +41,7 @@ TEST(GridAlgorithmsLuaTest, RunsGridAlgorithmsFromLua) {
     EXPECT_EQ(fixture.lua("local outline = spatial2d.visibilityPolygon({50, 50}, {{{70, 40}, {70, 60}}}, {0, 0, 100, 100}) return tostring(#outline >= 6) .. ' ' .. tostring(math.abs(require('haylen.math').polygonSignedArea(outline)) < 10000)"), "true true");
 
     fixture.runLua("sets = spatial2d.newUnionFind(4)");
-    EXPECT_EQ(fixture.lua("return tostring(sets:unite(1, 2)) .. tostring(sets:unite(2, 1)) .. ' ' .. sets:find(2) .. ' ' .. tostring(sets:connected(1, 3)) .. ' ' .. sets:setSize(1) .. ' ' .. sets.setCount .. ' ' .. sets:add() .. ' ' .. sets.size"), "truefalse 1 false 2 3 5 5");
+    EXPECT_EQ(fixture.lua("return tostring(sets:unite(1, 2)) .. tostring(sets:unite(2, 1)) .. ' ' .. sets:find(2) .. ' ' .. tostring(sets:connected(1, 3)) .. ' ' .. sets:sizeOf(1) .. ' ' .. sets.setCount .. ' ' .. sets:add() .. ' ' .. sets.size"), "truefalse 1 false 2 3 5 5");
     EXPECT_NE(fixture.lua("sets:find(0)").find("count from 1"), std::string::npos);
     EXPECT_NE(fixture.lua("sets:find(6)").find("Element 6 is outside the union-find of 5 elements."), std::string::npos);
     EXPECT_NE(fixture.lua("sets:unite(1, 7)").find("Element 7 is outside the union-find of 5 elements."), std::string::npos);

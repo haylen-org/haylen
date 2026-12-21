@@ -825,14 +825,14 @@ Changing a polygon marks the mesh as dirty, and the mesh rebuilds on the next qu
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `boundary` | list of Vec2 | read | The outline of the walkable area. |
+| `boundary` | list of Vec2 | read and write | The outline of the walkable area, a list of at least three points. Writing it marks the mesh dirty. A list of fewer points raises `A navigation mesh polygon needs at least three points.`. |
 | `obstacleCount` | integer | read | The number of obstacles. |
 | `triangleCount` | integer | read | The number of triangles. Reading it rebuilds a dirty mesh first. |
 | `dirty` | boolean | read | The value is `true` when the polygons changed since the last build. A new mesh is dirty. |
 
 ### navigation2d.newNavMesh(boundary)
 
-Returns a [`NavMesh2D`](#navmesh2d). The argument `boundary` is optional. It sets the outline of the walkable area, a list of at least three points, which `mesh:setBoundary` can also set later.
+Returns a [`NavMesh2D`](#navmesh2d). The argument `boundary` is optional. It sets the outline of the walkable area, a list of at least three points, which the property `mesh.boundary` can also set later.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -863,18 +863,6 @@ async.spawn(function()
     local mesh = navigation2d.buildNavMeshAsync(boundary, rocks):await()
     print(mesh.triangleCount, mesh.dirty)
 end)
-```
-
-### mesh:setBoundary(polygon)
-
-Sets the outline of the walkable area.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh()
-mesh:setBoundary({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-print(#mesh.boundary) -- 4
 ```
 
 ### mesh:addObstacle(polygon)

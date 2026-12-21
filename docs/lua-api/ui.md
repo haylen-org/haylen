@@ -5317,12 +5317,12 @@ Puts a screen in the place of the top screen, such as the next step of a form.
 stack:replace(Caption(picture))
 ```
 
-### stack:setScreens(screens, transition)
+### stack:replaceAll(screens, transition)
 
-Sets the whole list of screens, from the root to the top, as a deep link does. The change goes back when the new top screen was in the stack, and forward otherwise. Only the top screen builds its GUI.
+Replaces the whole list of screens, from the root to the top, as a deep link does. The change goes back when the new top screen was in the stack, and forward otherwise. Only the top screen builds its GUI.
 
 ```lua
-stack:setScreens({Inbox(), Chat(person)}, {effect = 'none'})
+stack:replaceAll({Inbox(), Chat(person)}, {effect = 'none'})
 ```
 
 ### stack:close()

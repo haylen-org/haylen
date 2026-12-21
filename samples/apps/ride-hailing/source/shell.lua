@@ -86,7 +86,7 @@ end
 
 -- Starts a new ride to a place right over the map, such as from a past trip, so going back returns to the map.
 function Shell.rideTo(placeId)
-    Shell.stack:setScreens({Shell.stack.screens[1], require('screens.preview')({to = placeId})})
+    Shell.stack:replaceAll({Shell.stack.screens[1], require('screens.preview')({to = placeId})})
 end
 
 -- Presents the menu as a drawer over the dimmed map, which a tap beside it, Escape and the back button close.

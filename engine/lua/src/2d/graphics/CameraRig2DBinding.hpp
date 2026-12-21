@@ -55,7 +55,7 @@ class CameraRig2DBinding final {
     static void pushZone(lua_State* L, const haylen::graphics2d::CameraRig2D::Zone& zone);
     static void pushZones(lua_State* L, const haylen::graphics2d::CameraRig2D& rig);
     static void pushRail(lua_State* L, const haylen::graphics2d::CameraRig2D& rig);
-    static int setOptions(lua_State* L);
+    static int configure(lua_State* L);
     static int options(lua_State* L);
     static int zones(lua_State* L);
     static int update(lua_State* L);

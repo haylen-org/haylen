@@ -62,7 +62,7 @@ void NavigationStack::replace(std::shared_ptr<Screen> screen, const NavigationTr
     apply(std::move(next), transition);
 }
 
-void NavigationStack::setScreens(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition) {
+void NavigationStack::replaceAll(std::vector<std::shared_ptr<Screen>> next, const NavigationTransition& transition) {
     checkOpen();
     apply(std::move(next), transition);
 }

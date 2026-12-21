@@ -93,7 +93,7 @@ function Checkout:place()
     end
     local order = Orders.place(Bag.lines, Bag.totals(self.express), self.express)
     Bag.clear()
-    self.stack:setScreens({require('screens.confirmation')({order = order.id})})
+    self.stack:replaceAll({require('screens.confirmation')({order = order.id})})
 end
 
 return Checkout

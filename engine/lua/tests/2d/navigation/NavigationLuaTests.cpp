@@ -215,8 +215,8 @@ TEST_F(NavigationLuaTest, RoutesThroughNavigationMeshes) {
     EXPECT_EQ(lua("mesh:removeObstacle(block) local path, length = mesh:findPath(50, 150, 350, 150) return tostring(mesh:removeObstacle(block)) .. ' ' .. #path .. ' ' .. length"), "false 2 300.0");
     EXPECT_EQ(lua("mesh:addObstacle({{10, 10}, {20, 10}, {20, 20}}) mesh:clearObstacles() mesh:build() return mesh.obstacleCount .. ' ' .. tostring(mesh.dirty)"), "0 false");
 
-    EXPECT_EQ(lua("local later = navigation2d.newNavMesh() later:setBoundary({{0, 0}, {100, 0}, {100, 100}, {0, 100}}) return #later.boundary .. ' ' .. tostring(later.dirty) .. ' ' .. tostring(later:contains(50, 50))"), "4 true true");
-    EXPECT_EQ(lua("mesh:setBoundary({{0, 0}, {1, 1}})"), "error: test:1: A navigation mesh polygon needs at least three points.");
+    EXPECT_EQ(lua("local later = navigation2d.newNavMesh() later.boundary = {{0, 0}, {100, 0}, {100, 100}, {0, 100}} return #later.boundary .. ' ' .. tostring(later.dirty) .. ' ' .. tostring(later:contains(50, 50))"), "4 true true");
+    EXPECT_EQ(lua("mesh.boundary = {{0, 0}, {1, 1}}"), "error: test:1: A navigation mesh polygon needs at least three points.");
     EXPECT_NE(lua("navigation2d.newNavMesh():build()").find("needs a boundary"), std::string::npos);
     EXPECT_NE(lua("mesh:addObstacle({{0, 0}, {1, 1}})").find("at least three points"), std::string::npos);
     EXPECT_NE(lua("mesh:setObstacle(99, {{0, 0}, {1, 0}, {0, 1}})").find("Obstacle 99 is not in the navigation mesh."), std::string::npos);

@@ -26,7 +26,7 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
 
     // Parts of the parent that a node does not inherit, a move that keeps the world place and a look at a target.
     EXPECT_EQ(fixture.lua("gun.inheritPosition = false local p = gun.worldPosition gun.inheritPosition = true return place(p)"), "1.0 0.0 0.0");
-    EXPECT_EQ(fixture.lua("local before = gun.worldPosition gun:setParent(nil, {keepWorld = true}) return tostring(gun.parent) .. ' ' .. place(gun.worldPosition - before)"), "nil 0.0 0.0 0.0");
+    EXPECT_EQ(fixture.lua("local before = gun.worldPosition gun:reparent(nil, {keepWorld = true}) return tostring(gun.parent) .. ' ' .. place(gun.worldPosition - before)"), "nil 0.0 0.0 0.0");
     EXPECT_EQ(fixture.lua("gun:lookAt(m.vec3(100, 0, -6)) return place(gun.worldMatrix:applyVector(m.forward()):normalized())"), "1.0 0.0 0.0");
     EXPECT_EQ(fixture.lua("gun.worldPosition = m.vec3(0, 5, 0) return round(gun.y)"), "5.0");
 
@@ -38,7 +38,7 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
     EXPECT_EQ(fixture.lua("local prefab = require('haylen.nodes').newPrefab({dimension = 3, name = 'crate', position = {1, 2, 3}}) local crate = tree:instantiate(prefab, {parent = tank}) local saved = crate:save() return prefab.dimension .. ' ' .. crate.path .. ' ' .. saved.dimension .. ' ' .. saved.position[2]"), "3 tank/crate 3 2.0");
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank.parent = tank end) return message:match('A node.*')"), "A node cannot move under itself or under one of its descendants.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank:reparent(tank) end) return message:match('A node.*')"), "A node cannot move under itself or under one of its descendants.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('The node .*')"), "The node has no event \"moved\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
 }
 
@@ -59,7 +59,7 @@ TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {
                 node:on(event, function(subject) heard[#heard + 1] = node.name .. ' ' .. event .. ' ' .. subject.name end, {owner = owner})
             end
         end
-        child.parent = other
+        child:reparent(other)
         other.enabled = false
         local coins = leaf.data.coins
         child:destroy()

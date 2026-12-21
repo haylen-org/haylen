@@ -346,7 +346,7 @@ The properties `position`, `x`, `y`, `rotation`, `scale`, `scaleX`, `scaleY`, `c
 | `worldRotation` | number | read and write | The rotation in the world. |
 | `worldScale` | Vec2 | read | The scales of the chain combined. |
 | `worldColor`, `worldLayer`, `worldVisible`, `worldEnabled` | Color, integer, boolean, boolean | read | The state that the node inherits. |
-| `parent` | Node2D or nil | read and write | The parent, or `nil` at the root. Setting it moves the node and its subtree under another node of the tree, or to the root with `nil`, and keeps its local transform. A node set under itself or under one of its descendants raises `A node cannot move under itself or under one of its descendants.`. |
+| `parent` | Node2D or nil | read | The parent, or `nil` at the root. The method [`node:reparent`](#nodereparentparent-options) moves the node under another parent. |
 | `childCount` | integer | read | The number of children. |
 | `path` | string | read | The names from the root, such as `'tank/turret'`. |
 | `tags` | list of strings | read | The tags of the node. |
@@ -390,9 +390,9 @@ local menu = tree:add({name = 'menu', children = {{name = 'play'}, {name = 'quit
 print(menu:find('quit').name, #menu:children(), menu.childCount)
 ```
 
-### node:setParent(parent, options)
+### node:reparent(parent, options)
 
-Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`. The optional table `options` takes `keepWorld`, which keeps the place of the node in the world instead of its local transform. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.` before anything changes.
+Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`. The node keeps its local transform, so it takes the same place relative to its new parent, unless the optional table `options` sets `keepWorld`, which keeps the place of the node in the world instead. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.` before anything changes.
 
 ### node:clone(options)
 

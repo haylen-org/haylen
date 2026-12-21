@@ -55,13 +55,13 @@ void NavigationSplit::showDetail(std::shared_ptr<Screen> screen, const std::opti
         const std::vector<std::shared_ptr<Screen>>& list = primary->getScreens();
         std::vector<std::shared_ptr<Screen>> next(list.begin(), std::next(list.begin(), static_cast<std::ptrdiff_t>(start)));
         next.push_back(std::move(screen));
-        primary->setScreens(std::move(next), transition.value_or(NavigationTransition{}));
+        primary->replaceAll(std::move(next), transition.value_or(NavigationTransition{}));
         detailStart = start;
         return;
     }
 
     placeholderScreen.reset();
-    detail->setScreens({std::move(screen)}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
+    detail->replaceAll({std::move(screen)}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
 }
 
 void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& transition) {
@@ -72,7 +72,7 @@ void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& tra
         }
 
         const std::vector<std::shared_ptr<Screen>>& list = primary->getScreens();
-        primary->setScreens({list.begin(), std::next(list.begin(), static_cast<std::ptrdiff_t>(*detailStart))}, transition.value_or(NavigationTransition{}));
+        primary->replaceAll({list.begin(), std::next(list.begin(), static_cast<std::ptrdiff_t>(*detailStart))}, transition.value_or(NavigationTransition{}));
         return;
     }
 
@@ -80,7 +80,7 @@ void NavigationSplit::clearDetail(const std::optional<NavigationTransition>& tra
         return;
     }
 
-    detail->setScreens({}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
+    detail->replaceAll({}, transition.value_or(NavigationTransition{.effect = NavigationTransition::Effect::None}));
     showPlaceholder();
 }
 
@@ -144,7 +144,7 @@ void NavigationSplit::dropPlaceholder() {
     }
 
     placeholderScreen.reset();
-    detail->setScreens({}, {.effect = NavigationTransition::Effect::None});
+    detail->replaceAll({}, {.effect = NavigationTransition::Effect::None});
 }
 
 void NavigationSplit::close() {

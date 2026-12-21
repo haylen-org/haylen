@@ -1190,7 +1190,7 @@ Besides the options of following, a rig has these properties:
 | `zone` | string or nil | read | The name of the zone the target is in, always `nil` for a rig without zones. |
 | `zoneCount` | integer | read | The number of zones, always 0 for a rig without zones. |
 | `zones` | list | read | A new list of the zones, each a table with `name`, `area`, `limits`, `zoom`, `offset` and `priority` as `rig:addZone` takes it, empty for a rig without zones. |
-| `options` | table | read | A new table with every option of the rig, as `graphics2d.newCameraRig` and `rig:setOptions` take them: the options of following, with `limits`, `zoom`, `blendTime` and `zones` on a rig of the kind `'zones'` and `rail` on a rig of the kind `'rail'` that has one. |
+| `options` | table | read | A new table with every option of the rig, as `graphics2d.newCameraRig` and `rig:configure` take them: the options of following, with `limits`, `zoom`, `blendTime` and `zones` on a rig of the kind `'zones'` and `rail` on a rig of the kind `'rail'` that has one. |
 | `blendTime` | number | read and write | The seconds the camera takes to ease into a zone. Setting it on a rig of another kind raises `Only a camera rig of the kind "zones" has zones.`. |
 
 ```lua
@@ -1203,7 +1203,7 @@ rig.positionSmoothing = true
 print(rig.kind, rig.camera == camera, rig.zone, rig.zoneCount, rig.blendTime)
 ```
 
-### rig:setOptions(options)
+### rig:configure(options)
 
 Changes the options that the table `options` names and keeps the others. It takes what `graphics2d.newCameraRig` takes for the kind of the rig and raises the same errors, and a list of `zones` takes the place of every zone the rig has. A dead zone or drag margins that fail leave the rig as it was.
 
@@ -1214,10 +1214,10 @@ local camera = graphics2d.newCamera()
 local rig = graphics2d.newCameraRig('zones', camera, {zones = {{name = 'cave', area = {0, 0, 900, 600}}}})
 local saved = rig.options
 
-rig:setOptions({blendTime = 0.2, zones = {{name = 'boss', area = {0, 0, 1200, 600}, zoom = 0.8}}})
+rig:configure({blendTime = 0.2, zones = {{name = 'boss', area = {0, 0, 1200, 600}, zoom = 0.8}}})
 print(rig.zones[1].name)
 
-rig:setOptions(saved)
+rig:configure(saved)
 print(rig.zones[1].name)
 ```
 
@@ -3811,7 +3811,7 @@ print(table.concat(graphics2d.textEffectNames(), ', '))
 | `underlineLinks` | boolean | read and write | Whether `[url]` text is underlined. |
 | `ligatures` | boolean | read and write | Whether letters outside `[code]` join into the ligatures of the font. |
 | `code` | boolean | read and write | Whether all of the text lays out as code. |
-| `visibleCharacters` | integer | read and write | How many characters show. Setting it moves the reveal there, and a negative count shows everything. |
+| `visibleCharacters` | integer | read and write | How many characters show. Setting it moves the reveal there, and a reveal that runs continues from there, while a negative count shows everything. |
 | `visibleRatio` | number | read and write | The share of characters that show, from 0 to 1. Values outside that range count as its ends, and NaN raises `The visible ratio of rich text must be a number.`. |
 | `characterCount` | integer | read | The characters of the text: one per cluster, which is a letter with its marks, a conjunct or a ligature, and one per image or icon. |
 | `revealing` | boolean | read | Whether the reveal still has characters to show. |
@@ -3942,18 +3942,6 @@ scene.push({
         end
     end,
 })
-```
-
-### text:setVisibleCharacters(count)
-
-Shows the first `count` characters, like setting `visibleCharacters`, where a negative count shows everything. A reveal that runs continues from there.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local page = graphics2d.newRichText('A long page of the story.', {revealSpeed = 30})
-page:setVisibleCharacters(-1)
-print(page.revealing)
 ```
 
 ### text:frame()

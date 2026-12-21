@@ -70,13 +70,13 @@ class NodeBinding final {
         builder.function("find", &lua::Binding::native<&treeFind>).function("findByKey", &lua::Binding::native<&treeFindByKey>).function("roots", &lua::Binding::native<&treeRoots>).function("findTagged", &lua::Binding::native<&treeFindTagged>).function("load", &lua::Binding::native<&treeLoad>).function("instantiate", &lua::Binding::native<&treeInstantiate>).function("update", &lua::Binding::native<&treeUpdate>).function("clear", &lua::Binding::native<&treeClear>).property("size", &lua::Binding::native<&treeSize>).property("updatedCount", &lua::Binding::native<&treeUpdatedCount>).property("componentCount", &lua::Binding::native<&treeComponentCount>).property("processMode", &lua::Binding::native<&treeGetProcessMode>, &lua::Binding::native<&treeSetProcessMode>).function("on", &lua::Binding::native<&treeOn>).meta("__eq", &lua::Userdata::equal<TreeType>);
     }
     template <typename NodeType> static void addNodeMembers(lua::ClassBuilder<NodeType>& builder) {
-        builder.property("name", &lua::Binding::native<&nodeGetName>, &lua::Binding::native<&nodeSetName>).property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).property("parent", &lua::Binding::native<&nodeGetParent>, &lua::Binding::native<&nodeSetParentProperty>).property("tags", &lua::Binding::native<&nodeTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &lua::Binding::native<&nodeValid>).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldEnabled", &lua::Binding::native<&nodeWorldEnabled>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("setParent", &lua::Binding::native<&nodeSetParent>).function("addTag", &lua::Binding::native<&nodeAddTag>).function("removeTag", &lua::Binding::native<&nodeRemoveTag>).function("hasTag", &lua::Binding::native<&nodeHasTag>).function("save", &lua::Binding::native<&nodeSave>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&ComponentBinding::addComponent>).function("component", &lua::Binding::native<&ComponentBinding::component>).function("components", &lua::Binding::native<&ComponentBinding::components>).function("removeComponent", &lua::Binding::native<&ComponentBinding::removeComponent>).function("saveComponents", &lua::Binding::native<&ComponentBinding::saveComponents>).function("loadComponents", &lua::Binding::native<&ComponentBinding::loadComponents>).meta("__eq", &lua::Userdata::equal<NodeType>);
+        builder.property("name", &lua::Binding::native<&nodeGetName>, &lua::Binding::native<&nodeSetName>).property("enabled", &lua::Binding::native<&nodeGetEnabled>, &lua::Binding::native<&nodeSetEnabled>).property("parent", &lua::Binding::native<&nodeGetParent>).property("tags", &lua::Binding::native<&nodeTags>).property("data", &lua::Binding::native<&nodeData>).property("valid", &lua::Binding::native<&nodeValid>).property("key", &lua::Binding::native<&nodeKey>).property("path", &lua::Binding::native<&nodePath>).property("childCount", &lua::Binding::native<&nodeChildCount>).property("worldEnabled", &lua::Binding::native<&nodeWorldEnabled>).function("find", &lua::Binding::native<&nodeFind>).function("children", &lua::Binding::native<&nodeChildren>).function("clone", &lua::Binding::native<&nodeClone>).function("reparent", &lua::Binding::native<&nodeReparent>).function("addTag", &lua::Binding::native<&nodeAddTag>).function("removeTag", &lua::Binding::native<&nodeRemoveTag>).function("hasTag", &lua::Binding::native<&nodeHasTag>).function("save", &lua::Binding::native<&nodeSave>).function("destroy", &lua::Binding::native<&nodeDestroy>).function("on", &lua::Binding::native<&nodeOn>).function("addComponent", &lua::Binding::native<&ComponentBinding::addComponent>).function("component", &lua::Binding::native<&ComponentBinding::component>).function("components", &lua::Binding::native<&ComponentBinding::components>).function("removeComponent", &lua::Binding::native<&ComponentBinding::removeComponent>).function("saveComponents", &lua::Binding::native<&ComponentBinding::saveComponents>).function("loadComponents", &lua::Binding::native<&ComponentBinding::loadComponents>).meta("__eq", &lua::Userdata::equal<NodeType>);
     }
 
   private:
     static constexpr std::array<std::string_view, 1> kParentFields{"parent"};
     static constexpr std::array<std::string_view, 2> kInstanceFields{"parent", "overrides"};
-    static constexpr std::array<std::string_view, 1> kSetParentFields{"keepWorld"};
+    static constexpr std::array<std::string_view, 1> kReparentFields{"keepWorld"};
 
     // The trees of the state by their address, held weakly, so a node that C++ hands out finds the userdata of its tree.
     static constexpr const char* kTrees = "haylen.nodeTrees";
@@ -148,7 +148,6 @@ class NodeBinding final {
     static int nodeGetEnabled(lua_State* L);
     static int nodeSetEnabled(lua_State* L);
     static int nodeGetParent(lua_State* L);
-    static int nodeSetParentProperty(lua_State* L);
     static int nodeTags(lua_State* L);
     static int nodeData(lua_State* L);
     static int nodeValid(lua_State* L);
@@ -159,7 +158,7 @@ class NodeBinding final {
     static int nodeFind(lua_State* L);
     static int nodeChildren(lua_State* L);
     static int nodeClone(lua_State* L);
-    static int nodeSetParent(lua_State* L);
+    static int nodeReparent(lua_State* L);
     static int nodeAddTag(lua_State* L);
     static int nodeRemoveTag(lua_State* L);
     static int nodeHasTag(lua_State* L);

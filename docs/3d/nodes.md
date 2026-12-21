@@ -117,7 +117,7 @@ Give nodes a `name` to find them later. A path joins the names from a root with 
 
 Tags group nodes across the tree, wherever they sit. A node can have many tags, and `tree:findTagged(tag)` returns every node with a tag, at the same cost however large the tree is.
 
-To move a node and its subtree under another parent, set `node.parent`, or `nil` for the root. The node keeps its local transform, so it takes the same place relative to its new parent. Call `node:setParent(parent, {keepWorld = true})` to keep its place in the world instead, such as a part that falls off a car. A node cannot move under itself or under one of its descendants, and the tree refuses such a move without changing anything.
+To move a node and its subtree under another parent, call `node:reparent(parent)`, with `nil` for the root. The node keeps its local transform, so it takes the same place relative to its new parent. Call `node:reparent(parent, {keepWorld = true})` to keep its place in the world instead, such as a part that falls off a car. A node cannot move under itself or under one of its descendants, and the tree refuses such a move without changing anything.
 
 ```lua
 local m = require('haylen.math')
@@ -126,7 +126,7 @@ local nodes3d = require('haylen.nodes3d')
 local tree = nodes3d.newTree()
 local car = tree:add({name = 'car', position = m.vec3(5, 0, 0), children = {{name = 'door', position = m.vec3(1, 0.5, 0), tags = {'loose'}}}})
 for _, part in ipairs(tree:findTagged('loose')) do
-    part:setParent(nil, {keepWorld = true})
+    part:reparent(nil, {keepWorld = true})
 end
 print(tree:find('door').worldPosition)
 ```
@@ -180,7 +180,7 @@ scene.push({
     enter = function(self)
         crate:on('childRemoved', function(child) print(child.name .. ' came off.') end, {owner = self})
         crate:on('destroyed', function(node) print('Coins in the crate: ' .. node.data.coins) end, {owner = self})
-        lid.parent = nil
+        lid:reparent(nil)
         crate:destroy()
     end,
 })

@@ -210,7 +210,7 @@ The properties `position`, `x`, `y`, `z`, `rotation`, `scale`, `worldPosition` a
 | `frustumCulling` | boolean | read and write | Whether the node may be left out when it seems outside the view. |
 | `renderOrder` | integer | read and write | Nodes of lower orders draw first. |
 | `inheritPosition`, `inheritRotation`, `inheritScale` | boolean | read and write | Which parts of the world transform of the parent the node takes. A part it does not take is a part of the world. |
-| `parent` | Node3D or nil | read and write | The parent, or `nil` at the root. Setting it moves the node and its subtree under another node of the tree, or to the root with `nil`, and keeps its local transform. A node set under itself or under one of its descendants raises `A node cannot move under itself or under one of its descendants.`. |
+| `parent` | Node3D or nil | read | The parent, or `nil` at the root. The method [`node:reparent`](#nodereparentparent-options) moves the node under another parent. |
 | `childCount` | integer | read | The number of children. |
 | `path` | string | read | The names from the root, such as `'robot/arm'`. |
 | `tags` | list of strings | read | The tags of the node. |
@@ -252,9 +252,9 @@ Returns the descendant at a path of names below the node, or `nil`.
 
 Returns a list of the children, in order.
 
-### node:setParent(parent, options)
+### node:reparent(parent, options)
 
-Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`, after the children the parent has. The optional table `options` takes `keepWorld`, which keeps the place of the node in the world instead of its local transform. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.`, and a move with `keepWorld` under a parent scaled to nothing raises `A node cannot keep its place in the world under a parent scaled to nothing.`, both before anything changes.
+Moves the node and its subtree under `parent`, a node of the same tree, or to the root with `nil`, after the children the parent has. The node keeps its local transform, so it takes the same place relative to its new parent, unless the optional table `options` sets `keepWorld`, which keeps the place of the node in the world instead. A move under itself or one of its descendants raises `A node cannot move under itself or under one of its descendants.`, and a move with `keepWorld` under a parent scaled to nothing raises `A node cannot keep its place in the world under a parent scaled to nothing.`, both before anything changes.
 
 ```lua
 local m = require('haylen.math')
@@ -263,7 +263,7 @@ local nodes3d = require('haylen.nodes3d')
 local tree = nodes3d.newTree()
 local truck = tree:add({name = 'truck', position = m.vec3(12, 0, 0)})
 local crate = truck:add({name = 'crate', position = m.vec3(0, 1, -2)})
-crate:setParent(nil, {keepWorld = true})
+crate:reparent(nil, {keepWorld = true})
 print(crate.position)
 ```
 

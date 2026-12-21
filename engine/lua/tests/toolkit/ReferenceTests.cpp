@@ -181,12 +181,14 @@ TEST_F(ReferenceTest, NamesEveryFieldOfAModuleOnItsPageInCamelCase) {
     EXPECT_TRUE(undocumented.empty()) << "The pages of these modules in \"docs/lua-api\" leave out these fields: " << testing::PrintToString(undocumented);
 }
 
-TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCase) {
+// A property that a method `setX` also sets would give one state two ways in, so a setter that takes more than the value is a method named after what it does, such as `reparent`, and the property stays read-only.
+TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCaseAndOnce) {
     const std::string reference = readReference();
     lua_State* L = fixture.lua();
 
     std::set<std::string> undocumented;
     std::set<std::string> misnamed;
+    std::set<std::string> twice;
     lua_pushnil(L);
     while (lua_next(L, LUA_REGISTRYINDEX) != 0) {
         const bool named = lua_type(L, -2) == LUA_TSTRING && Stack::read<std::string_view>(L, -2).starts_with("haylen.");
@@ -198,27 +200,37 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCase) {
         // Every type that `ClassBuilder` binds keeps the getters of its properties under `__properties`.
         const std::string type = Stack::read<std::string>(L, -2);
         const int metatable = lua_gettop(L);
-        std::set<std::string> members;
+        std::set<std::string> properties;
+        std::set<std::string> methods;
         lua_pushstring(L, "__properties");
         if (lua_rawget(L, metatable) != LUA_TTABLE) {
             lua_pop(L, 2);
             continue;
         }
 
-        collectNames(L, -1, members);
+        collectNames(L, -1, properties);
         lua_pop(L, 1);
 
         // The methods of a bound type are the first upvalue of its `__index`.
         lua_pushstring(L, "__index");
         if (lua_rawget(L, metatable) == LUA_TFUNCTION && lua_getupvalue(L, -1, 1) != nullptr) {
             if (lua_istable(L, -1)) {
-                collectNames(L, -1, members);
+                collectNames(L, -1, methods);
             }
 
             lua_pop(L, 1);
         }
 
         lua_settop(L, metatable);
+        for (const std::string& property : properties) {
+            const std::string setter = std::format("set{}{}", static_cast<char>(std::toupper(static_cast<unsigned char>(property.front()))), property.substr(1));
+            if (methods.contains(setter)) {
+                twice.insert(std::format("{}.{} and {}:{}", type, property, type, setter));
+            }
+        }
+
+        std::set<std::string> members = properties;
+        members.insert(methods.begin(), methods.end());
         for (const std::string& member : members) {
             if (!isCamelCase(member)) {
                 misnamed.insert(std::format("{}.{}", type, member));
@@ -234,6 +246,7 @@ TEST_F(ReferenceTest, NamesEveryMemberOfABoundTypeInTheReferenceInCamelCase) {
 
     EXPECT_TRUE(misnamed.empty()) << "These members of bound types are not in camelCase: " << testing::PrintToString(misnamed);
     EXPECT_TRUE(undocumented.empty()) << "The reference in \"docs/lua-api\" leaves out these members of bound types: " << testing::PrintToString(undocumented);
+    EXPECT_TRUE(twice.empty()) << "These types set a property both as a property and with a method: " << testing::PrintToString(twice);
 }
 
 } // namespace haylen::lua

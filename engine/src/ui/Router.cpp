@@ -483,7 +483,7 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
         }
     }
 
-    stack->setScreens(std::move(screens), transition);
+    stack->replaceAll(std::move(screens), transition);
     if (!route.screen || !aside) {
         return;
     }
@@ -634,7 +634,7 @@ void Router::restore(const core::Json& state) {
                 }
             }
 
-            stack->setScreens(std::move(screens), instant);
+            stack->replaceAll(std::move(screens), instant);
         }
     }
 

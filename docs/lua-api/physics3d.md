@@ -1012,12 +1012,12 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-### character:setShape(shape)
+### character:switchShape(shape)
 
 Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, so a character that crouched under a low ceiling stays crouched until it walks out from under it.
 
 ```lua
-if input.released('crouch') and not hero:setShape(standing) then
+if input.released('crouch') and not hero:switchShape(standing) then
     hint:show('No room to stand up.')
 end
 ```
@@ -1056,7 +1056,7 @@ hero:destroy()
 | `velocity` | Vec3 | read and write | The velocity of the character itself, without that of the ground it rides. The character adds gravity to it while nothing holds it, and a move keeps the share of it that the geometry let through. |
 | `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
 | `onGround` | boolean | read | Whether the character stands on ground it can climb. |
-| `shape` | CollisionShape3D | read | The shape, which `setShape` changes. |
+| `shape` | CollisionShape3D | read | The shape, which `switchShape` changes. |
 | `body` | Body3D or nil | read | The body of the character, a kinematic body that moves with it and switches with its shape unless `innerShape` named one, or `nil` for a character without one. Its category, mask, events and data change through it, while destroying it or changing its type or shape raises `The body of a 3D character belongs to the character. Change it through the character.`. |
 | `up`, `maxSlopeAngle`, `stepHeight`, `floorDistance`, `mass`, `strength`, `recoverySpeed`, `gravity`, `mask` and `enabled` | | read and write | The options of the same names. |
 | `padding`, `predictiveDistance` | number | read | The options of the same names. |
@@ -1092,9 +1092,9 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
-### rigidCharacter:setShape(shape)
+### rigidCharacter:switchShape(shape)
 
-Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, as [`character:setShape`](#charactersetshapeshape) does.
+Switches to another shape unless the new shape overlaps the geometry around the character, and returns whether it switched, as [`character:switchShape`](#characterswitchshapeshape) does.
 
 ### rigidCharacter:ground()
 
@@ -1111,7 +1111,7 @@ Takes the body of the character out of the world at once. Destroying a destroyed
 | `velocity` | Vec3 | read and write | The velocity of its body, which gravity and contacts change in every step, so an app that walks it keeps the vertical part that gravity gave it. |
 | `position`, `rotation` | Vec3, Quat | read and write | Where the character stands. Writing teleports it. |
 | `onGround` | boolean | read | Whether the character stands on ground it can climb. |
-| `shape` | CollisionShape3D | read | The shape, which `setShape` changes. |
+| `shape` | CollisionShape3D | read | The shape, which `switchShape` changes. |
 | `body` | Body3D | read | Its dynamic body, whose mass, friction, gravity scale, category, mask, events and data change through it, while destroying it or changing its type or shape raises `The body of a 3D character belongs to the character. Change it through the character.`. |
 | `up`, `maxSlopeAngle` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the character and its world live. |

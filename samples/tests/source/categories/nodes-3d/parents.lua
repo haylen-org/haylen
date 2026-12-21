@@ -211,7 +211,7 @@ function Parents:pick()
         return
     end
     local before = self.crate.worldPosition
-    self.crate:setParent(self.hook, {keepWorld = self.keepWorld})
+    self.crate:reparent(self.hook, {keepWorld = self.keepWorld})
     if self.keepWorld then
         local moved = (self.crate.worldPosition - before):length()
         self.results:set('keepWorld', moved < 1.0e-4 and 'pass' or 'fail', 'A node keeps its place in the world under its new parent', string.format('The crate moved %.4f m in the world as it went under the hook, and now sits at %s in the space of the hook.', moved, Parents.vector(self.crate.position)))
@@ -221,7 +221,7 @@ end
 
 -- The button lets the crate go where it hangs, and a tween of its world position drops it to the ground.
 function Parents:release()
-    self.crate:setParent(nil, {keepWorld = true})
+    self.crate:reparent(nil, {keepWorld = true})
     local place = self.crate.worldPosition
     local ground = m.vec3(place.x, Parents.crateSize / 2 * self.crate.worldScale.y, place.z)
     tween.to(self.crate, Parents.fallTime, {worldPosition = ground}, {ease = 'bounceOut', owner = self})
@@ -230,7 +230,7 @@ end
 
 -- The crane sets the crate down on the ground and lets it go there.
 function Parents:setDown()
-    self.crate:setParent(nil, {keepWorld = true})
+    self.crate:reparent(nil, {keepWorld = true})
     self:setCode(self:source())
 end
 
@@ -378,7 +378,7 @@ function Parents:source()
         "local hook = trolley:add({name = 'Hook'})",
         string.format('turret.rotation = m.fromAxisAngle(m.up(), math.rad(%d))', math.floor(self.turn + 0.5)),
         string.format('trolley.x, hook.y = %.2f, %.2f', self.run, -self.rope),
-        carried and string.format('crate:setParent(hook, {keepWorld = %s})', tostring(self.keepWorld)) or 'crate:setParent(nil, {keepWorld = true})',
+        carried and string.format('crate:reparent(hook, {keepWorld = %s})', tostring(self.keepWorld)) or 'crate:reparent(nil, {keepWorld = true})',
         'print(crate.position, crate.worldPosition)',
         string.format('hook.inheritRotation, hook.inheritScale = %s, %s', tostring(not self.ownTurn), tostring(not self.ownTurn)),
         string.format('crane.scale = m.vec3(%.2f, %.2f, %.2f)', self.size, self.size, self.size),

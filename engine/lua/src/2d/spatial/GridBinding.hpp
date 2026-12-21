@@ -62,7 +62,7 @@ class GridBinding final {
     static int unionFind(lua_State* L);
     static int unionUnite(lua_State* L);
     static int unionConnected(lua_State* L);
-    static int unionSetSize(lua_State* L);
+    static int unionSizeOf(lua_State* L);
     static int unionSize(lua_State* L);
     static int unionSetCount(lua_State* L);
     static int unionReset(lua_State* L);

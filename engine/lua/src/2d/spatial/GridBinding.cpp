@@ -128,7 +128,7 @@ int GridBinding::unionConnected(lua_State* L) {
     return 1;
 }
 
-int GridBinding::unionSetSize(lua_State* L) {
+int GridBinding::unionSizeOf(lua_State* L) {
     haylen::spatial2d::UnionFind& sets = lua::Userdata::check<haylen::spatial2d::UnionFind>(L, 1);
     lua::Stack::push(L, sets.getSetSize(readElement(L, 2, sets)));
     return 1;
@@ -309,7 +309,7 @@ void GridBinding::addFunctions(lua_State* L) {
 
 void GridBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::spatial2d::CellGrid>(L).function("get", &lua::Binding::native<&gridGet>).function("set", &lua::Binding::native<&gridSet>).function("fill", &lua::Binding::native<&gridFill>).function("contains", &lua::Binding::native<&gridContains>).property("width", &gridWidth).property("height", &gridHeight).install();
-    lua::ClassBuilder<haylen::spatial2d::UnionFind>(L).function("add", &lua::Binding::native<&unionAdd>).function("find", &lua::Binding::native<&unionFind>).function("unite", &lua::Binding::native<&unionUnite>).function("connected", &lua::Binding::native<&unionConnected>).function("setSize", &lua::Binding::native<&unionSetSize>).function("reset", &lua::Binding::native<&unionReset>).property("size", &unionSize).property("setCount", &unionSetCount).install();
+    lua::ClassBuilder<haylen::spatial2d::UnionFind>(L).function("add", &lua::Binding::native<&unionAdd>).function("find", &lua::Binding::native<&unionFind>).function("unite", &lua::Binding::native<&unionUnite>).function("connected", &lua::Binding::native<&unionConnected>).function("sizeOf", &lua::Binding::native<&unionSizeOf>).function("reset", &lua::Binding::native<&unionReset>).property("size", &unionSize).property("setCount", &unionSetCount).install();
 }
 
 } // namespace haylen::lua::spatial2d

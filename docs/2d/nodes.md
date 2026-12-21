@@ -158,7 +158,7 @@ Give nodes a `name` to find them later. A path joins the names from a root with 
 
 Tags group nodes across the tree, wherever they sit, and `tree:findTagged(tag)` returns every node with a tag. The method `node:clone()` copies a node with its descendants, their components and their data, as the [3D nodes guide](../3d/nodes.md#cloning-nodes) explains for every dimension.
 
-To move a node and its subtree under another parent, set `node.parent`. Set it to `nil` to move the node to the root. The node keeps its local transform, so it takes the same place relative to its new parent. Call `node:setParent(parent, {keepWorld = true})` to keep its place in the world instead.
+To move a node and its subtree under another parent, call `node:reparent(parent)`, with `nil` to move the node to the root. The node keeps its local transform, so it takes the same place relative to its new parent. Call `node:reparent(parent, {keepWorld = true})` to keep its place in the world instead.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')
@@ -167,7 +167,7 @@ local tree = nodes2d.newTree()
 local hero = tree:add({name = 'hero', children = {{name = 'hand', x = 20}}})
 local chest = tree:add({name = 'chest', x = 300})
 local sword = chest:add({name = 'sword'})
-sword.parent = tree:find('hero/hand')
+sword:reparent(tree:find('hero/hand'))
 print(sword.path)
 ```
 

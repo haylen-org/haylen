@@ -168,13 +168,13 @@ int CameraRig2DBinding::create(lua_State* L) {
     return 1;
 }
 
-// Changes the options that the table names with `setOptions(options)`, which takes what `graphics2d.newCameraRig` takes for the kind of the rig.
-int CameraRig2DBinding::setOptions(lua_State* L) {
+// Changes the options that the table names with `configure(options)`, which takes what `graphics2d.newCameraRig` takes for the kind of the rig.
+int CameraRig2DBinding::configure(lua_State* L) {
     readOptions(L, 2, check(L));
     return 0;
 }
 
-// The property `options` holds every option of the rig, in the form `graphics2d.newCameraRig` and `setOptions` take.
+// The property `options` holds every option of the rig, in the form `graphics2d.newCameraRig` and `configure` take.
 int CameraRig2DBinding::options(lua_State* L) {
     const haylen::graphics2d::CameraRig2D& rig = check(L);
     lua_createtable(L, 0, static_cast<int>(kFollowFields.size() + kZonesFields.size()));
@@ -363,7 +363,7 @@ int CameraRig2DBinding::setBlendTime(lua_State* L) {
 
 void CameraRig2DBinding::install(lua_State* L) {
     using Rig = haylen::graphics2d::CameraRig2D;
-    lua::ClassBuilder<Rig>(L).property("kind", &getKind).property("camera", &getCamera).field<&Rig::positionSmoothing>("positionSmoothing").field<&Rig::positionSmoothingSpeed>("positionSmoothingSpeed").field<&Rig::limitSmoothing>("limitSmoothing").checkedField<&Rig::deadZone, &checkDeadZone>("deadZone").field<&Rig::dragHorizontal>("dragHorizontal").field<&Rig::dragVertical>("dragVertical").checkedField<&Rig::dragMargins, &checkDragMargins>("dragMargins").field<&Rig::dragOffset>("dragOffset").field<&Rig::lookAheadTime>("lookAheadTime").field<&Rig::maxLookAhead>("maxLookAhead").field<&Rig::lookAheadSmoothingSpeed>("lookAheadSmoothingSpeed").property("zone", &zone).property("zoneCount", &zoneCount).property("zones", &lua::Binding::native<&zones>).property("options", &lua::Binding::native<&options>).property("blendTime", &getBlendTime, &lua::Binding::native<&setBlendTime>).function("setOptions", &lua::Binding::native<&setOptions>).function("update", &lua::Binding::native<&update>).function("frame", &lua::Binding::native<&frame>).function("snapTo", &lua::Binding::native<&snapTo>).function("resetSmoothing", &lua::Binding::native<&resetSmoothing>).function("align", &lua::Binding::native<&align>).function("drawDebug", &lua::Binding::native<&drawDebug>).function("addZone", &lua::Binding::native<&addZone>).function("removeZone", &lua::Binding::native<&removeZone>).function("clearZones", &lua::Binding::native<&clearZones>).function("setRail", &lua::Binding::native<&setRail>).function("project", &lua::Binding::native<&project>).install();
+    lua::ClassBuilder<Rig>(L).property("kind", &getKind).property("camera", &getCamera).field<&Rig::positionSmoothing>("positionSmoothing").field<&Rig::positionSmoothingSpeed>("positionSmoothingSpeed").field<&Rig::limitSmoothing>("limitSmoothing").checkedField<&Rig::deadZone, &checkDeadZone>("deadZone").field<&Rig::dragHorizontal>("dragHorizontal").field<&Rig::dragVertical>("dragVertical").checkedField<&Rig::dragMargins, &checkDragMargins>("dragMargins").field<&Rig::dragOffset>("dragOffset").field<&Rig::lookAheadTime>("lookAheadTime").field<&Rig::maxLookAhead>("maxLookAhead").field<&Rig::lookAheadSmoothingSpeed>("lookAheadSmoothingSpeed").property("zone", &zone).property("zoneCount", &zoneCount).property("zones", &lua::Binding::native<&zones>).property("options", &lua::Binding::native<&options>).property("blendTime", &getBlendTime, &lua::Binding::native<&setBlendTime>).function("configure", &lua::Binding::native<&configure>).function("update", &lua::Binding::native<&update>).function("frame", &lua::Binding::native<&frame>).function("snapTo", &lua::Binding::native<&snapTo>).function("resetSmoothing", &lua::Binding::native<&resetSmoothing>).function("align", &lua::Binding::native<&align>).function("drawDebug", &lua::Binding::native<&drawDebug>).function("addZone", &lua::Binding::native<&addZone>).function("removeZone", &lua::Binding::native<&removeZone>).function("clearZones", &lua::Binding::native<&clearZones>).function("setRail", &lua::Binding::native<&setRail>).function("project", &lua::Binding::native<&project>).install();
 }
 
 } // namespace haylen::lua::graphics2d

@@ -943,7 +943,7 @@ int NavigationBinding::stackReplace(lua_State* L) {
     return 0;
 }
 
-int NavigationBinding::stackSetScreens(lua_State* L) {
+int NavigationBinding::stackReplaceAll(lua_State* L) {
     haylen::ui::NavigationStack& stack = lua::Userdata::check<haylen::ui::NavigationStack>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     std::vector<std::shared_ptr<haylen::ui::Screen>> next;
@@ -954,7 +954,7 @@ int NavigationBinding::stackSetScreens(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    stack.setScreens(std::move(next), readTransition(L, 3, {}));
+    stack.replaceAll(std::move(next), readTransition(L, 3, {}));
     return 0;
 }
 
@@ -1242,7 +1242,7 @@ void NavigationBinding::install(lua_State* L) {
         .function("popTo", &lua::Binding::native<&stackPopTo>)
         .function("popToRoot", &lua::Binding::native<&stackPopToRoot>)
         .function("replace", &lua::Binding::native<&stackReplace>)
-        .function("setScreens", &lua::Binding::native<&stackSetScreens>)
+        .function("replaceAll", &lua::Binding::native<&stackReplaceAll>)
         .function("close", &lua::Binding::native<&stackClose>)
         .property("screens", &stackScreens)
         .property("top", &stackTop)
