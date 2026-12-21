@@ -280,4 +280,29 @@ TEST_F(RenderWorld3DLuaTest, TakesAnOutlineAsAnOptionAndAProperty) {
     EXPECT_EQ(lua("return tostring(instance.outline)"), "nil");
 }
 
+// The `mesh` component of a 3D node shows its mesh in the render world of its tree from the next frame and follows its node.
+TEST_F(RenderWorld3DLuaTest, NodesShowTheirMeshesInTheWorldOfTheirTree) {
+    // clang-format off
+    fixture.runLua(R"(
+        nodes3d = require('haylen.nodes3d')
+        tree = nodes3d.newTree()
+        graphics3d.attachTree(tree, world)
+        crate = tree:add({position = m.vec3(0, 1, 0)})
+        graphics3d.setMesh(crate:addComponent('mesh', {castsShadows = false}), mesh, {material})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return world.size"), "0");
+
+    fixture.frames(1);
+    fixture.runLua("crate.position = m.vec3(4, 1, 0)");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.size"), "1");
+    EXPECT_NE(lua("graphics3d.setMesh(crate:component('mesh'), mesh, {})").find("A mesh component needs at least one material"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setMesh(tree:add({}):addComponent('mesh'), material, {material})").find("haylen.Mesh3D"), std::string::npos);
+
+    fixture.runLua("graphics3d.detachTree(tree)");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return world.size"), "0");
+}
+
 } // namespace haylen::lua::graphics3d

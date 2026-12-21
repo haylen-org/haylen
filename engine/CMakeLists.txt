@@ -278,6 +278,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/LightShafts3D.cpp
   src/3d/graphics/Material3D.cpp
   src/3d/graphics/Mesh3D.cpp
+  src/3d/graphics/MeshComponent3D.cpp
   src/3d/graphics/MeshData3D.cpp
   src/3d/graphics/MeshDeformation3D.cpp
   src/3d/graphics/MeshTools3D.cpp

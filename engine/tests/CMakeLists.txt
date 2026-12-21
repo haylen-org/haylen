@@ -79,6 +79,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/Material3DTests.cpp
   3d/graphics/Mesh3DTests.cpp
+  3d/graphics/MeshComponent3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/PlanarCamera3DTests.cpp

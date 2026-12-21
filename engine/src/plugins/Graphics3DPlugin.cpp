@@ -4,7 +4,10 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "3d/graphics/MeshComponent3D.hpp"
 #include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -13,8 +16,11 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
+#include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::plugins {
 
@@ -22,9 +28,11 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics3d");
     definition.setName("3D graphics");
     definition.provide(*this);
+    definition.require(Nodes3DPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate);
-    definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay);
+    definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
+    definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
+    definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content"}, .after = {}});
 }
 
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
@@ -43,6 +51,12 @@ void Graphics3DPlugin::start(core::Engine& engine) {
             return std::make_shared<graphics3d::SceneTransition3D>(kind, options, depth);
         }));
         // clang-format on
+    }
+
+    // An app that leaves out the 3D nodes has no trees, so the type joins no registry of component types.
+    mesh = std::make_shared<graphics3d::MeshComponent3D>(engine.getTypes());
+    if (Nodes3DPlugin* nodes = engine.findService<Nodes3DPlugin>()) {
+        nodes->getComponentTypes().add(mesh);
     }
 }
 
@@ -91,6 +105,34 @@ const graphics3d::Shaders3D& Graphics3DPlugin::getShaders() const {
     }
 
     return *shaders;
+}
+
+void Graphics3DPlugin::syncMeshes(core::Engine&, const core::Plugin::StageContext&) {
+    mesh->sync();
+}
+
+void Graphics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<graphics3d::RenderWorld3D>& world) {
+    mesh->attach(tree, world);
+}
+
+void Graphics3DPlugin::detachTree(const nodes3d::NodeTree3D& tree) {
+    mesh->detach(tree);
+}
+
+std::shared_ptr<graphics3d::RenderWorld3D> Graphics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
+    return mesh->find(tree);
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getMeshType() const noexcept {
+    return mesh;
+}
+
+void Graphics3DPlugin::setMesh(const nodes::Component& component, graphics3d::Mesh3D value, std::vector<graphics3d::Material3D> materials) const {
+    if (component.getType() != mesh) {
+        throw std::invalid_argument("A mesh of a node needs a component of the type \"mesh\".");
+    }
+
+    graphics3d::MeshComponent3D::setMesh(component, std::move(value), std::move(materials));
 }
 
 graphics3d::Renderer3D& Graphics3DPlugin::getRenderer() const {

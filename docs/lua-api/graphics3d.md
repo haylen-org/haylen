@@ -36,6 +36,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
+| [`graphics3d.attachTree(tree, world)`](#graphics3dattachtreetree-world) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.detachTree(tree)`](#graphics3ddetachtreetree) | Nothing | [The mesh component](#the-mesh-component) |
+| [`graphics3d.setMesh(component, mesh, materials)`](#graphics3dsetmeshcomponent-mesh-materials) | Nothing | [The mesh component](#the-mesh-component) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
@@ -1581,6 +1584,44 @@ Returns whether the occluder is in this world.
 ```lua
 print(world:containsOccluder(wall))
 ```
+
+## The mesh component
+
+The `mesh` component of a [3D node](nodes3d.md#component3d) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
+
+```lua
+local world = graphics3d.newRenderWorld()
+local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.1}))
+local glow = graphics3d.newMaterial({emissiveColor = {r = 1, g = 0.9, b = 0.6, a = 1}, emissiveStrength = 4})
+local tree = nodes3d.newTree()
+graphics3d.attachTree(tree, world)
+local lamp = tree:add({position = m.vec3(0, 2, 0)})
+graphics3d.setMesh(lamp:addComponent('mesh', {castsShadows = false}), bulb, {glow})
+```
+
+### graphics3d.attachTree(tree, world)
+
+Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`RenderWorld3D`](#renderworld3d) `world`, in place of the world it had, so the meshes of the tree show in that world from the next frame. The attachment ends with the tree, with the world or with `graphics3d.detachTree`.
+
+### graphics3d.detachTree(tree)
+
+Ends the attachment of `tree`, whose instances leave the world at the next frame.
+
+### graphics3d.setMesh(component, mesh, materials)
+
+Gives a [`Component3D`](nodes3d.md#component3d) of the type `mesh` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
+
+### Mesh component properties
+
+The properties of the `mesh` component, which `node:addComponent('mesh', options)` takes and `component:set` changes, with the meanings of the options of [`world:add`](#worldaddoptions).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tint` | Color | white | The color that multiplies the materials, which tweens animate. |
+| `layers` | integer | every layer | The layers of the instance, which cameras pick by. |
+| `castsShadows` | boolean | `true` | Whether the instance casts shadows. |
+| `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
+| `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
 
 ## InstanceList3D
 

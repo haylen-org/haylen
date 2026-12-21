@@ -1,6 +1,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
 
@@ -90,6 +91,12 @@ void NodeTree3D::refresh(core::JobSystem* jobs) {
     updated = 0;
     for (const Range& range : ranges) {
         updated += range.end - range.begin;
+    }
+
+    if (trackingMoves) {
+        for (const Range& range : ranges) {
+            moved.insert(moved.end(), order.begin() + static_cast<std::ptrdiff_t>(range.begin), order.begin() + static_cast<std::ptrdiff_t>(range.end));
+        }
     }
 
     if (jobs == nullptr || updated < kParallelNodes) {
@@ -211,6 +218,18 @@ void NodeTree3D::updateNode(std::uint32_t index) noexcept {
 
     const math::Vec3 position = slot.inheritance.position ? parent.world.apply(slot.position) : slot.position;
     slot.world = math::Mat4::compose(position, slot.worldRotation, slot.worldScale);
+}
+
+void NodeTree3D::setTrackingMoves(bool value) {
+    trackingMoves = value;
+    if (!value) {
+        moved.clear();
+    }
+}
+
+void NodeTree3D::takeMoved(std::vector<std::uint32_t>& value) {
+    value.insert(value.end(), moved.begin(), moved.end());
+    moved.clear();
 }
 
 void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const float> values) {

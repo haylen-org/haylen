@@ -1,0 +1,100 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics3d {
+
+// Shows the `mesh` components of a tree of 3D nodes in the render world the tree is attached to, as the frames of the engine draw.
+class MeshComponent3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        MeshData3D data;
+        data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+        data.indices = {0, 1, 2};
+        mesh = Mesh3D::create(app.engine().getGraphics(), data);
+        material = Material3D::create();
+        tree = app.engine().getService<plugins::Nodes3DPlugin>().createTree();
+        graphics().attachTree(tree, world);
+    }
+
+    [[nodiscard]] plugins::Graphics3DPlugin& graphics() {
+        return app.engine().getService<plugins::Graphics3DPlugin>();
+    }
+
+    nodes::Component addMesh(math::Vec3 position) {
+        const nodes::Component component = tree->add({.position = position}).addComponent(graphics().getMeshType());
+        graphics().setMesh(component, mesh, {material});
+        return component;
+    }
+
+    test::EngineFixture app;
+    Mesh3D mesh;
+    Material3D material;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    std::shared_ptr<nodes3d::NodeTree3D> tree;
+};
+
+// An instance shows at the world transform of its node, follows its node and its parent, hides with its node and takes the values of its component.
+TEST_F(MeshComponent3DTest, ShowsAnInstanceThatFollowsItsNode) {
+    const nodes::Component component = addMesh({1.0F, 2.0F, 3.0F});
+    EXPECT_EQ(world->size(), 0U);
+
+    app.frames(1);
+    ASSERT_EQ(world->size(), 1U);
+    EXPECT_TRUE(math::Vec3::approximately(world->getInstances().transforms[0].getTranslation(), {1.0F, 2.0F, 3.0F}));
+
+    nodes3d::Node3D node = nodes3d::Node3D::from(component.getNode());
+    nodes3d::Node3D parent = tree->add({.position = {10.0F, 0.0F, 0.0F}});
+    node.setParent(parent, false);
+    node.setVisible(false);
+    nodes::Component changed = component;
+    changed.set("tint", core::Variant::fromColor({.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}));
+    app.frames(1);
+    const RenderWorld3D::Instances instances = world->getInstances();
+    EXPECT_TRUE(math::Vec3::approximately(instances.transforms[0].getTranslation(), {11.0F, 2.0F, 3.0F}));
+    EXPECT_EQ(instances.visible[0], 0U);
+    EXPECT_EQ(instances.tints[0].g, 0.0F);
+
+    node.destroy();
+    app.frames(1);
+    EXPECT_EQ(world->size(), 0U);
+    EXPECT_THROW(graphics().setMesh(component, Mesh3D(), {material}), std::logic_error);
+}
+
+// Once the meshes are in place, a frame whose nodes hold still places no instance and allocates nothing in the sync, and a tree that leaves its world takes its instances along.
+TEST_F(MeshComponent3DTest, LeavesStillNodesAlone) {
+    for (int index = 0; index < 500; ++index) {
+        addMesh({static_cast<float>(index), 0.0F, 0.0F});
+    }
+
+    app.frames(1);
+    ASSERT_EQ(world->size(), 500U);
+    {
+        const test::AllocationTracker tracker;
+        graphics().syncMeshes(app.engine(), {});
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+
+    EXPECT_THROW(graphics().setMesh(tree->add({}).addComponent(graphics().getMeshType()), mesh, {}), std::invalid_argument);
+    graphics().detachTree(*tree);
+    app.frames(1);
+    EXPECT_EQ(world->size(), 0U);
+}
+
+} // namespace haylen::graphics3d

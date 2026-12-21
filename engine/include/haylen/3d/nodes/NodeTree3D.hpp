@@ -65,6 +65,12 @@ class NodeTree3D final : public nodes::NodeTree {
         return updated;
     }
 
+    // Starts or stops keeping the slots of the nodes whose world state an update computed again, which `takeMoved` hands out, for the one part that follows the nodes that move, such as the meshes of the nodes. A tree keeps none unless one part asks, so an update allocates nothing for them.
+    void setTrackingMoves(bool value);
+
+    // Moves the slots of the nodes whose world state changed since the last call into the list after what it holds, as `nodes::Node::getIndex` names them. A slot may repeat and may name a node that went since.
+    void takeMoved(std::vector<std::uint32_t>& value);
+
     // Sets the local position and rotation of each node from seven floats of the values, in the order of `kTransformFloats`, which moves many nodes in one call. A rotation is normalized. Throws `std::invalid_argument` unless the values hold seven floats for each node, more being left as they are, and `std::logic_error` for a node that is gone or of another tree, before it moves any node.
     void writeTransforms(std::span<const Node3D> nodes, std::span<const float> values);
 
@@ -139,6 +145,8 @@ class NodeTree3D final : public nodes::NodeTree {
     std::vector<Range> pieces;
     std::vector<Range> chunks;
     std::size_t updated = 0;
+    std::vector<std::uint32_t> moved;
+    bool trackingMoves = false;
 };
 
 } // namespace haylen::nodes3d

@@ -54,6 +54,9 @@ class RenderWorld3DBinding final {
     // Returns the mesh instance at `value`, and raises an error unless the world at `world` holds it.
     [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkInstance(lua_State* L, int world, int value);
 
+    // Reads the list of materials of the option or the property named `field` at the index.
+    [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
+
   private:
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
@@ -69,9 +72,6 @@ class RenderWorld3DBinding final {
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);
-
-    // Reads the list of materials of the option or the property named `field` at the index.
-    [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
 
     static int add(lua_State* L);
     static int remove(lua_State* L);
