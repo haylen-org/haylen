@@ -298,6 +298,9 @@ class BackendRegistryTest : public ::testing::Test {
             void removeIgnoredPair(BodyId, BodyId) override {
                 throw std::logic_error(kNoBodies);
             }
+            void readJointRows(BodyId, std::vector<JointRow>&) const override {
+                throw std::logic_error(kNoBodies);
+            }
             [[nodiscard]] Body::Events getBodyEvents(BodyId) const override {
                 throw std::logic_error(kNoBodies);
             }

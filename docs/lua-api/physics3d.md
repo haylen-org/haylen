@@ -2040,7 +2040,7 @@ Makes an articulation of the links that `links` lists from the root down and ret
 | `substeps` | integer | `4` | The parts each step splits into, from 1 to 16. More keep light links under a heavy pull steady. |
 | `iterations` | integer | `8` | The passes over the contacts and limits in each substep, from 1 to 64. |
 | `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. The links of one articulation never collide with each other. |
-| `parent` | Body3D | none | A body of the same world that carries the root. A dynamic body and the tree move each other, with the contacts of the body in the solve of the tree, a kinematic body carries the base with its own motion and a static body holds it where it stands. Without it, the root holds to the world. |
+| `parent` | Body3D | none | A body of the same world that carries the root. A dynamic body and the tree move each other, with the contacts of the body and the joints that hold it in the solve of the tree, a kinematic body carries the base with its own motion and a static body holds it where it stands. Without it, the root holds to the world. |
 | `sleepEnabled` | boolean | `true` | Whether the tree falls asleep when it rests, as a body does. |
 
 Each link is a table with these keys.

@@ -508,6 +508,10 @@ void Articulation3D::step(float deltaSeconds) {
         contacts->collect(world, *dynamics, *options.parent, 0, ignored, options.parent->getFilter(), *solver);
     }
 
+    if (dynamicParent) {
+        contacts->collectJoints(world, *dynamics, *options.parent, links, *solver);
+    }
+
     for (int substep = 0; substep < options.substeps; ++substep) {
         dynamics->update();
         solver->reset(count);
@@ -536,7 +540,7 @@ void Articulation3D::step(float deltaSeconds) {
         contacts->addRows(*solver, *dynamics, slop, seconds);
         dynamics->addLimitRows(*solver, velocities, seconds);
         solver->solveRows(velocities, options.iterations);
-        contacts->gather(*solver);
+        contacts->gather(*solver, seconds);
         dynamics->integrate(velocities, seconds);
     }
 

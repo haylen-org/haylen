@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -107,6 +108,31 @@ class Articulation3DTest : public ::testing::Test {
         const Body::Transform link = arm.getLink(0).getTransform();
         const math::Vec3 onLink = link.position + link.rotation.rotate({-0.5F, 0.0F, 0.0F});
         return (onLink - (wall.getPosition() + math::Vec3{0.5F, 0.0F, 0.0F})).getLength();
+    }
+
+    // Holds a plank of 5 kilograms by its left end to the world with a joint of the type, a hinge without room to turn, carries an arm of 150 kilograms that swings on its spring at the right end, and returns the most that the right end dropped.
+    [[nodiscard]] float sagUnderArm(Joint::Type type) {
+        World world({}, backend);
+        Body plank = world.addBody({.shape = box({2.0F, 0.2F, 1.0F}), .mass = 5.0F});
+        Joint::Options holding{.point = {-1.0F, 0.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}};
+        if (type == Joint::Type::Hinge) {
+            holding.lower = 0.0F;
+            holding.upper = 0.0F;
+        }
+
+        world.addJoint(type, plank, std::nullopt, holding);
+        Articulation3D::Options options{.parent = plank};
+        options.links.push_back({.joint = Articulation3D::JointType::Fixed, .shape = box({0.2F, 1.0F, 0.2F}), .position = {0.9F, 0.6F, 0.0F}, .mass = 100.0F, .point = {0.9F, 0.1F, 0.0F}});
+        options.links.push_back({.parent = 0, .joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.2F, 0.2F}), .position = {1.4F, 1.2F, 0.0F}, .mass = 50.0F, .point = {0.9F, 1.2F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 50.0F, .stiffness = 2000.0F});
+        const Articulation3D arm(world, options);
+        float drop = 0.0F;
+        for (int step = 0; step < 300; ++step) {
+            world.step(kStep);
+            const Body::Transform transform = plank.getTransform();
+            drop = std::max(drop, -(transform.position + transform.rotation.rotate({1.0F, 0.0F, 0.0F})).y);
+        }
+
+        return drop;
     }
 
     static void addGround(World& world, const std::shared_ptr<const CollisionShape3D>& shape) {
@@ -385,6 +411,11 @@ TEST_F(Articulation3DTest, HoldsItsBaseOnAStaticBodyThatTheAppPlaces) {
     world.step(kStep);
     EXPECT_LT(gapOnWall(arm, wall), 1.0e-3F);
     EXPECT_EQ(wall.getPosition(), (math::Vec3{3.0F, 2.0F, 0.0F}));
+}
+
+TEST_F(Articulation3DTest, HoldsAHeavyArmLevelOnAPlankThatAJointHolds) {
+    EXPECT_LT(sagUnderArm(Joint::Type::Fixed), 2.0e-3F);
+    EXPECT_LT(sagUnderArm(Joint::Type::Hinge), 2.0e-3F);
 }
 
 TEST_F(Articulation3DTest, PlacesAndMovesAFreeRootThroughItsSetters) {

@@ -795,6 +795,10 @@ void Simulation::removeIgnoredPair(BodyId first, BodyId second) {
     contacts.removePair(first, second);
 }
 
+void Simulation::readJointRows(BodyId body, std::vector<JointRow>& rows) const {
+    joints.readRows(body, rows);
+}
+
 math::Box3D Simulation::getBodyBounds(BodyId id) const {
     return Converter::fromJolt(getBody(id).GetWorldSpaceBounds());
 }

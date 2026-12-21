@@ -77,6 +77,19 @@ class Simulation {
         math::Vec3 torque{};
     };
 
+    // A degree that a joint holds one of its bodies at, in the world where the bodies stand, as the solve of an articulation that the body carries takes it. A row of a point moves `point` of the body along `direction` against `otherPoint` of the other body, or of the world, and a row of a turn turns the body around `direction` against the other body. The depth is how far the body stands short of where the row holds it along the direction, the velocity is the one that the row drives the body at against the other body, and the force of the row stays between its bounds in newtons or newton meters: a lock pushes both ways without a bound, a limit only pushes along its direction, and a motor or friction pushes with at most its force.
+    struct JointRow {
+        std::optional<BodyId> other{};
+        bool turn = false;
+        math::Vec3 point{};
+        math::Vec3 otherPoint{};
+        math::Vec3 direction{};
+        float depth = 0.0F;
+        float velocity = 0.0F;
+        float lower = 0.0F;
+        float upper = 0.0F;
+    };
+
     // Who a body belongs to.
     enum class BodyOwner : std::uint8_t {
         World,
@@ -220,6 +233,9 @@ class Simulation {
     // Lets two bodies pass through each other until the pair is removed as often as it was added, such as the links of an articulation and the body that carries it, which the articulation keeps apart itself.
     virtual void addIgnoredPair(BodyId first, BodyId second) = 0;
     virtual void removeIgnoredPair(BodyId first, BodyId second) = 0;
+
+    // Fills `rows` with the degrees that the enabled joints of the body hold it at, in the order of the slots of the joints, so the solve of an articulation that the body carries holds them with the mass of the whole tree: the locks of every joint but a path, a gear, a rack and pinion and a pulley, the rigid limits of a hinge, a slider, a distance joint and the moves of a six degrees of freedom joint, and the motors of velocity and the friction of a hinge and a slider. The world keeps solving every joint as well, which then finds these degrees held already.
+    virtual void readJointRows(BodyId body, std::vector<JointRow>& rows) const = 0;
 
     [[nodiscard]] virtual Body::Events getBodyEvents(BodyId id) const = 0;
     virtual void setBodyEvents(BodyId id, const Body::Events& value) = 0;

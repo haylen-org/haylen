@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "3d/physics/jolt/ContactFilter.hpp"
+#include "3d/physics/jolt/JointRows3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/Simulation.hpp"
 
@@ -66,6 +67,9 @@ class Joints final {
     [[nodiscard]] Joint::AxisSettings getAxis(JointId id, Joint::Axis axis) const;
     void setAxis(JointId id, Joint::Axis axis, const Joint::AxisSettings& value);
 
+    // Fills `rows` with the degrees that the enabled joints of the body hold it at, in the order of their slots, as `Simulation::readJointRows` describes.
+    void readRows(BodyId body, std::vector<Simulation::JointRow>& rows) const;
+
   private:
     // A joint in its slot: the constraint, the bodies it holds, and the motors, springs, targets and axes as the app set them, which the constraint follows.
     struct Record {
@@ -113,6 +117,17 @@ class Joints final {
 
     [[nodiscard]] static float getLimit(const Record& record, bool lower);
     [[nodiscard]] static float getFriction(const Record& record);
+
+    // A spring of a frequency or a stiffness of 0 leaves its limit rigid.
+    [[nodiscard]] static bool isRigid(const Joint::Spring& spring) noexcept;
+
+    // Writes the rows of the joint, by its type.
+    static void addRows(const Record& record, JointRows3D& reader);
+    static void addHingeRows(const Record& record, JointRows3D& reader);
+    static void addSliderRows(const Record& record, JointRows3D& reader);
+    static void addSwingTwistRows(const Record& record, JointRows3D& reader);
+    static void addSixDofRows(const Record& record, JointRows3D& reader);
+    [[nodiscard]] static float swingOf(const Joint::AxisSettings& settings) noexcept;
 
     // Gives the constraint the state and targets of the motor in the slot.
     void applyMotor(Record& record, Joint::MotorSlot slot);

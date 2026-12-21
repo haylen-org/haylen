@@ -113,7 +113,7 @@ double ArticulationSolver3D::bodyResponse(const Row& row) const noexcept {
 
     const BodyState& state = bodies[row.body->body];
     const math::Vec3 turn = state.inverseInertia * row.body->arm;
-    return static_cast<double>(state.inverseMass) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
+    return static_cast<double>(state.inverseMass * row.body->direction.getLengthSquared()) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
 }
 
 // The response of a row is how the velocities of the tree move for a unit impulse along it, which never moves the held degrees, and its effective mass turns a missing velocity into the impulse that makes it up.

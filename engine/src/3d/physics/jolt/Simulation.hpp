@@ -86,6 +86,7 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] Forces takeBodyForces(BodyId id) override;
     void addIgnoredPair(BodyId first, BodyId second) override;
     void removeIgnoredPair(BodyId first, BodyId second) override;
+    void readJointRows(BodyId body, std::vector<JointRow>& rows) const override;
     [[nodiscard]] std::shared_ptr<const physics3d::CollisionShape3D> getBodyShape(BodyId id) const override;
     void setBodyShape(BodyId id, const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     [[nodiscard]] Body::Events getBodyEvents(BodyId id) const override;

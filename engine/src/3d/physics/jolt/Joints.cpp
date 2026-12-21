@@ -603,6 +603,157 @@ void Joints::setLimits(JointId id, float lower, float upper) {
     system.GetBodyInterfaceNoLock().ActivateConstraint(&constraint);
 }
 
+void Joints::readRows(BodyId body, std::vector<Simulation::JointRow>& rows) const {
+    rows.clear();
+    for (const Record& record : records) {
+        if (record.constraint == nullptr || !record.constraint->GetEnabled()) {
+            continue;
+        }
+
+        const bool onSecond = record.second == body;
+        if (record.first != body && !onSecond) {
+            continue;
+        }
+
+        const std::optional<BodyId> other = onSecond ? std::optional<BodyId>(record.first) : record.second;
+        JointRows3D reader(*record.constraint, getBody(record.first), getBody(record.second), onSecond, other, rows);
+        addRows(record, reader);
+    }
+}
+
+bool Joints::isRigid(const Joint::Spring& spring) noexcept {
+    return spring.mode == Joint::SpringMode::Frequency ? spring.frequency <= 0.0F : spring.stiffness <= 0.0F;
+}
+
+// A path, a gear, a rack and pinion and a pulley hold their bodies along curves and against other joints, which the world solves alone.
+void Joints::addRows(const Record& record, JointRows3D& reader) {
+    switch (record.type) {
+    case Joint::Type::Fixed:
+        reader.lockPoint();
+        reader.lockTurn();
+        return;
+    case Joint::Type::Point:
+        reader.lockPoint();
+        return;
+    case Joint::Type::Cone: {
+        const auto& cone = dynamic_cast<const JPH::ConeConstraint&>(*record.constraint);
+        reader.lockPoint();
+        reader.limitCone(std::acos(std::clamp(cone.GetCosHalfConeAngle(), -1.0F, 1.0F)));
+        return;
+    }
+    case Joint::Type::SwingTwist:
+        addSwingTwistRows(record, reader);
+        return;
+    case Joint::Type::Distance:
+        if (isRigid(record.limitSpring)) {
+            const auto& distance = dynamic_cast<const JPH::DistanceConstraint&>(*record.constraint);
+            reader.limitLength(distance.GetMinDistance(), distance.GetMaxDistance());
+        }
+
+        return;
+    case Joint::Type::Hinge:
+        addHingeRows(record, reader);
+        return;
+    case Joint::Type::Slider:
+        addSliderRows(record, reader);
+        return;
+    case Joint::Type::SixDof:
+        addSixDofRows(record, reader);
+        return;
+    case Joint::Type::Path:
+    case Joint::Type::Gear:
+    case Joint::Type::RackAndPinion:
+    case Joint::Type::Pulley:
+        return;
+    }
+}
+
+// The friction of a hinge or a slider holds it only while its motor is off.
+void Joints::addHingeRows(const Record& record, JointRows3D& reader) {
+    const auto& hinge = dynamic_cast<const JPH::HingeConstraint&>(*record.constraint);
+    const math::Vec3 axis = reader.getAxis(0);
+    reader.lockPoint();
+    reader.lockHinge();
+    if (hinge.HasLimits() && isRigid(record.limitSpring)) {
+        reader.limitTurn(axis, hinge.GetCurrentAngle(), hinge.GetLimitsMin(), hinge.GetLimitsMax());
+    }
+
+    if (record.main.state == Joint::MotorState::Velocity) {
+        reader.driveTurn(axis, record.main.targetVelocity, record.main.maxTorque);
+    } else if (record.main.state == Joint::MotorState::Off && hinge.GetMaxFrictionTorque() > 0.0F) {
+        reader.driveTurn(axis, 0.0F, hinge.GetMaxFrictionTorque());
+    }
+}
+
+void Joints::addSliderRows(const Record& record, JointRows3D& reader) {
+    const auto& slider = dynamic_cast<const JPH::SliderConstraint&>(*record.constraint);
+    const math::Vec3 axis = reader.getAxis(0);
+    reader.lockMove(reader.getAxis(1));
+    reader.lockMove(reader.getAxis(2));
+    reader.lockTurn();
+    if (slider.HasLimits() && isRigid(record.limitSpring)) {
+        reader.limitMove(axis, reader.getMove(axis), slider.GetLimitsMin(), slider.GetLimitsMax());
+    }
+
+    if (record.main.state == Joint::MotorState::Velocity) {
+        reader.driveMove(axis, record.main.targetVelocity, record.main.maxForce);
+    } else if (record.main.state == Joint::MotorState::Off && slider.GetMaxFrictionForce() > 0.0F) {
+        reader.driveMove(axis, 0.0F, slider.GetMaxFrictionForce());
+    }
+}
+
+// A twist that may turn all the way around has no limit.
+void Joints::addSwingTwistRows(const Record& record, JointRows3D& reader) {
+    const auto& swing = dynamic_cast<const JPH::SwingTwistConstraint&>(*record.constraint);
+    reader.lockPoint();
+    if (swing.GetTwistMinAngle() > -JPH::JPH_PI || swing.GetTwistMaxAngle() < JPH::JPH_PI) {
+        reader.limitTurn(reader.getAxis(0), reader.getTwist(), swing.GetTwistMinAngle(), swing.GetTwistMaxAngle());
+    }
+
+    reader.limitSwing(swing.GetPlaneHalfConeAngle(), swing.GetNormalHalfConeAngle());
+}
+
+// The half angle that a turn of a six degrees of freedom joint swings within: none for a fixed turn, its upper limit for a rigid limit, which the world keeps even on both sides, and half a turn otherwise, which bounds nothing.
+float Joints::swingOf(const Joint::AxisSettings& settings) noexcept {
+    if (settings.mode == Joint::AxisMode::Fixed) {
+        return 0.0F;
+    }
+
+    if (settings.mode == Joint::AxisMode::Limited && isRigid(settings.limitSpring)) {
+        return std::clamp(settings.upper, 0.0F, JPH::JPH_PI);
+    }
+
+    return JPH::JPH_PI;
+}
+
+// The moves of a six degrees of freedom joint lock or stay within rigid limits along the axes of its frame, and its turns lock together, or twist around its axis and swing within the ellipse of their limits as a swing twist joint does.
+void Joints::addSixDofRows(const Record& record, JointRows3D& reader) {
+    for (int index = 0; index < 3; ++index) {
+        const Joint::AxisSettings& settings = record.axes[static_cast<std::size_t>(index)];
+        const math::Vec3 axis = reader.getAxis(index);
+        if (settings.mode == Joint::AxisMode::Fixed) {
+            reader.lockMove(axis);
+        } else if (settings.mode == Joint::AxisMode::Limited && isRigid(settings.limitSpring)) {
+            reader.limitMove(axis, reader.getMove(axis), settings.lower, settings.upper);
+        }
+    }
+
+    const bool fixedTurns = std::ranges::all_of(record.axes.begin() + 3, record.axes.end(), [](const Joint::AxisSettings& settings) { return settings.mode == Joint::AxisMode::Fixed; });
+    if (fixedTurns) {
+        reader.lockTurn();
+        return;
+    }
+
+    const Joint::AxisSettings& twist = record.axes[3];
+    if (twist.mode == Joint::AxisMode::Fixed) {
+        reader.limitTurn(reader.getAxis(0), reader.getTwist(), 0.0F, 0.0F);
+    } else if (twist.mode == Joint::AxisMode::Limited && isRigid(twist.limitSpring)) {
+        reader.limitTurn(reader.getAxis(0), reader.getTwist(), twist.lower, twist.upper);
+    }
+
+    reader.limitSwing(swingOf(record.axes[4]), swingOf(record.axes[5]));
+}
+
 Joint::Spring Joints::getLimitSpring(JointId id) const {
     return getRecord(id).limitSpring;
 }

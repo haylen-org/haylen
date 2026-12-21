@@ -21,7 +21,7 @@ class ArticulationSolver3D final {
         math::Mat3 inverseInertia{};
     };
 
-    // The part of a row on a body: the body, the direction that the row pushes the articulation along, which pushes the body the other way, and the arm of the push from the center of mass of the body crossed with that direction.
+    // The part of a row on a body: the body, the direction that the row pushes the articulation along, which pushes the body the other way, and the arm of the push from the center of mass of the body crossed with that direction. A row that only turns has no direction and its axis as its arm.
     struct BodyPart {
         std::size_t body = 0;
         math::Vec3 direction{};
@@ -59,6 +59,9 @@ class ArticulationSolver3D final {
         bodies.clear();
     }
     [[nodiscard]] std::size_t addBody(const BodyState& state);
+    [[nodiscard]] const BodyState& getBody(std::size_t index) const noexcept {
+        return bodies[index];
+    }
 
     // Adds a row whose Jacobian starts at zero, and returns its index.
     [[nodiscard]] std::size_t addRow(const Row& row);
