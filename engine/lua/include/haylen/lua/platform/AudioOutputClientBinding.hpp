@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `768b23bec74b64bb8fc7cccf254f3a2626068963d64fd559d1091dfe99ce5ba9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `28db1fcfd24d662df16db2b6c6035ece7aebc5c43e6e2a623c9381ff1889c791`.
 #pragma once
 
 #include <array>
@@ -19,8 +19,9 @@ class AudioOutputClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 2> methods{{
+        static constexpr std::array<luaL_Reg, 3> methods{{
             {"open", &open},
+            {"getRouteChannels", &getRouteChannels},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -35,6 +36,17 @@ class AudioOutputClientBinding final {
             const auto mix = readPlatformAudioMixObject(L, 3);
             const auto result = client.open(request, mix);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.platform.AudioPlayback");
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int getRouteChannels(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::AudioOutputClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getRouteChannels();
+            haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3ee3bd704a477fc54b2565ef6491e7590cdc0aa1d52162e32b2bd90f112fe7e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3093585db0fe2ddd63eaa773337ffa8392532c1b1bada866da9179bfa16e2a64`.
 #pragma once
 
 #include <array>
@@ -75,6 +75,13 @@ class AudioOutputClient final {
         const HaylenResult code = table->open(self, &requestValue, mix.getObject(), &result, failure.getError());
         failure.check(code, kName, "open");
         return AudioPlaybackClient(result);
+    }
+
+    [[nodiscard]] std::uint32_t getRouteChannels() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->getRouteChannels(self);
     }
 
   private:

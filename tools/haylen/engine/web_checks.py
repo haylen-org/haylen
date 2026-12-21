@@ -134,6 +134,14 @@ class WebChecks:
         "Shift and Tab leave the view for the control before its node",
         "the view follows its node through a scroll",
     ]
+    # The audio route check: the mix of an app that follows the output takes the layout of the speakers of the page, rounded down to a layout of the mixer, and follows the speakers that the person plugs in, while the page hands the destination of its context the channels of the output, on the page and in the Worker mode.
+    AUDIO_ROUTE_STEPS: ClassVar[list[str]] = [
+        "ready",
+        "plays the speakers of the page",
+        "hands the destination the channels of the output",
+        "follows speakers that the person plugs in",
+        "rounds the speakers down to a layout of the mixer",
+    ]
     # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap"],
@@ -291,6 +299,7 @@ class WebChecks:
             "loading": self.loading,
             "contextLoss": self.context_loss,
             "nativeViews": self.native_views,
+            "audioRoute": self.audio_route,
         }
         reports = {}
         for place, (name, check) in enumerate(checks.items()):
@@ -530,6 +539,19 @@ class WebChecks:
                     WebChecks.check_steps(report, WebChecks.NATIVE_VIEWS_STEPS, f'The page of the native views check on "{each}"{place}')
         self.context.terminal.success(
             "The element of a native view lay in the mirror for screen readers in the place of its node and on its node, a click reached the view, the menu over the view took its clicks, Tab and Shift and Tab passed through the controls of the view in the order of the GUI, and the view followed its node through a scroll, on the page and in the Worker mode."
+        )
+
+    def audio_route(self, api: str | None) -> None:
+        site = self.site(WebChecks.DATA / "web-audio-route")
+        with ServedSite(site) as served:
+            for hosting in ("page", "worker"):
+                query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
+                place = " in the Worker mode" if hosting == "worker" else ""
+                self.context.terminal.step(f"Running the audio route check of the web{place} in a headless browser")
+                report = self.drive("audio-route-check.mjs", (), "the audio route check of the web", served.page(query))
+                WebChecks.check_steps(report, WebChecks.AUDIO_ROUTE_STEPS, f"The page of the audio route check{place}")
+        self.context.terminal.success(
+            "The mix of the app took the layout of the speakers of the page, rounded down to a layout of the mixer, and followed the speakers that the person plugged in, while the page handed the destination of its context the channels of the output, on the page and in the Worker mode."
         )
 
     def clipboard(self, api: str | None) -> None:

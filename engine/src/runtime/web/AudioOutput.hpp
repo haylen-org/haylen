@@ -14,8 +14,11 @@ namespace haylen::platform::web {
 // The audio output of the browser, which the web platform provides as `haylen.platform.AudioOutput`, since the audio library of the engine knows no output of the system there. The engine mixes on the thread of the module, the page or the worker of the Worker mode, whenever the mixer of `platform/web/haylen-runtime.js` asks for a block, and the mixer posts the blocks through a `MessageChannel` to the `AudioWorkletNode` that `platform/web/haylen-page.js` owns, whose processor in `platform/web/haylen-audio-worklet.js` plays them from a small ring buffer, so the output needs neither shared memory nor threads. The page keeps `kBufferedMilliseconds` of mixed audio ahead of the output, which a long frame of the app does not drain.
 class AudioOutput final : public platform::AudioOutputProvider {
   public:
-    // Opens an output of the page at the sample rate of the mixer, which the browser converts to the rate of the hardware. Fails when the browser offers no AudioWorklet, which it offers only to pages served over https or from localhost.
+    // Opens an output of the page at the sample rate of the mixer, which the browser converts to the rate of the hardware, with the channels that the mix asks for, at most those of the speakers of the page, or with every speaker of the page for a mix that follows the output. Fails when the browser offers no AudioWorklet, which it offers only to pages served over https or from localhost.
     [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient mix) override;
+
+    // The speakers of the page, which the destination of its audio context reports, rounded down to the channels of a layout of the mixer, and two until the page made its first audio context.
+    [[nodiscard]] std::uint32_t getRouteChannels() noexcept override;
 
     // Mixes the next frames of a playback into interleaved samples, as the mixer of the page asks.
     static void render(void* playback, float* samples, std::uint32_t frames) noexcept;
@@ -25,9 +28,6 @@ class AudioOutput final : public platform::AudioOutputProvider {
 
   private:
     static constexpr std::uint32_t kBlockFrames = 256;
-
-    // The channels that the page plays for a mix that follows the output, since the engine knows the arrangement of the speakers of a page only for stereo.
-    static constexpr std::uint32_t kOutputChannels = 2;
     static constexpr std::uint32_t kBufferedMilliseconds = 50;
 
     // One output of the page, which the page knows by its address and keeps the buffered frames ahead of, and which ends once the mixer releases it.

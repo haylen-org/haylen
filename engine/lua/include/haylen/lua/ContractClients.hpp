@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7bb9e237169926395433406eaf07abdd4abb230df908984a20e02dace0c8bd5e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0aec2ace1b98379186d6ef8e023a6cb3241a23222f44e44b8e37068510aaceef`.
 #pragma once
 
 #include <array>
@@ -77,6 +77,7 @@
 #include "haylen/lua/platform/AudioMixClientBinding.hpp"
 #include "haylen/lua/platform/AudioOutputClientBinding.hpp"
 #include "haylen/lua/platform/AudioPlaybackClientBinding.hpp"
+#include "haylen/lua/platform/AudioRouteClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundAudioClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundHoldClientBinding.hpp"
 #include "haylen/lua/platform/BackgroundHoldsClientBinding.hpp"
@@ -237,6 +238,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::EventQueueClientBinding::kMetatable, haylen::lua::platform::EventQueueClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoDecodersClientBinding::kMetatable, haylen::lua::platform::VideoDecodersClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioOutputClientBinding::kMetatable, haylen::lua::platform::AudioOutputClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::platform::AudioRouteClientBinding::kMetatable, haylen::lua::platform::AudioRouteClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeCallsClientBinding::kMetatable, haylen::lua::platform::NativeCallsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::ScreensClientBinding::kMetatable, haylen::lua::platform::ScreensClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::NativeRepliesClientBinding::kMetatable, haylen::lua::platform::NativeRepliesClientBinding::getMethods());

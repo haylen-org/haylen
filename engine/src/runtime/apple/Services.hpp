@@ -31,7 +31,7 @@
 
 namespace haylen::platform::apple {
 
-// The services of Apple platforms: the application around the window of SDL, the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `Desktop` and the windows of its outputs, iPhones and iPads add the outputs of `Outputs` on their external displays, UIKit adds the audio in the background of `BackgroundAudio` and the time to finish in the background of `BackgroundTime`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
+// The services of Apple platforms: the application around the window of SDL, the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `Desktop` and the windows of its outputs, iPhones and iPads add the outputs of `Outputs` on their external displays, UIKit adds the speakers of the route of the audio session of `AudioRoute`, the audio in the background of `BackgroundAudio` and the time to finish in the background of `BackgroundTime`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
 class Services final {
   public:
     static void provide(RuntimePlugin& runtime);

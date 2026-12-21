@@ -10,6 +10,10 @@ AudioPlaybackClient TestPortAudioOutput::open(const AudioOutputClient::Request&,
     return playback->getClient();
 }
 
+std::uint32_t TestPortAudioOutput::getRouteChannels() noexcept {
+    return kChannels;
+}
+
 void TestPortAudioOutput::play() {
     if (playing == nullptr) {
         return;

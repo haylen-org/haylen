@@ -446,12 +446,13 @@ Each output reports its layout through the audio library of the engine.
 
 | Output | Layout with `'auto'` |
 | --- | --- |
-| macOS, iOS, iPadOS, tvOS, visionOS and Mac Catalyst | The channels of the Core Audio output. The audio session of iOS, iPadOS and tvOS opens two channels, so those systems play stereo. |
+| macOS | The channels of the Core Audio output. |
+| iOS, iPadOS, tvOS, visionOS and Mac Catalyst | Every channel of the route of the audio session, up to the eight of 7.1, such as the 5.1 speakers of a television that an Apple TV plays to through HDMI. The session opens two channels unless the app asks for more, so the engine asks it for the channels of the route before it opens the output, or for the channels of the layout of the app where the route has them, and asks again when the route moves to other speakers. |
 | Windows | The speaker setup of the output in the sound settings, through WASAPI. |
 | Linux | The channels of the output of PulseAudio, which PipeWire serves too, or of ALSA. |
 | Android | The channels of the AAudio stream, usually two. |
-| Web | Two channels, since the engine reads no arrangement of the speakers of a page beyond stereo. |
-| Ports | The format that the playback of `haylen.platform.AudioOutput` reports for a request of `0` channels. |
+| Web | Every speaker of the page, which the destination of its audio context reports, rounded down to the largest layout that they play, up to the eight of 7.1. The page learns its speakers once the first output made its audio context, so that output plays stereo and the engine opens it again with every speaker, and the mix follows the speakers that the person plugs in. |
+| Ports | The format that the playback of `haylen.platform.AudioOutput` reports for a request of `0` channels, which the output opens again once the channels of its route change. |
 
 The mix takes the layout once the output opens, which happens on a thread of its own. Until then it mixes in stereo, and when the output opens with other speakers, or the route of the output moves to other speakers, the mix builds itself again in the new layout between two frames. Every voice goes on from its place with its effects, fades in progress land on their end, the tails of finished voices end, and the open [taps](../lua-api/audio.md#audiotapmasteroptions) close, since the mix no longer has their channels.
 

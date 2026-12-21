@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 109 of the contract.
+The engine follows version 110 of the contract.
 
 ## The context content
 
@@ -1708,7 +1708,7 @@ In Lua: the module `haylen.net` reaches it.
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the speakers of its route, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -2112,7 +2112,7 @@ What a playback plays, which the engine converts the mix to when it differs from
 | Field | Type | Description |
 | --- | --- | --- |
 | `sampleRate` | `u32` | The samples of each second. |
-| `channels` | `u32` | The channels of each frame. |
+| `channels` | `u32` | The channels of each frame, 1, 2, 4, 6 or 8, which play the speakers of mono, stereo, quad, 5.1 and 7.1 in the order of the named layouts of the mixer. |
 | `periodFrames` | `u32` | The frames of one period, the most that the playback asks the mix for at once. |
 | `periods` | `u32` | The periods that the playback keeps ahead of the speakers. |
 
@@ -3044,6 +3044,7 @@ In Lua: the module `haylen.audio` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(request: struct<Request>, mix: object<AudioMix>)` | `object<AudioPlayback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
+| `getRouteChannels()` | `u32` | `any` | None | Returns the channels that a playback opened now for a request of 0 channels would play, which follow the speakers of the route of the output, such as the speakers of the page that a browser reports. The mixer reads them before it opens a playback and once per frame on the frame thread, and opens the output again once the mix would play other channels on them than on those it opened with. |
 
 #### The enum `AudioOutput.Latency` of platform
 
@@ -3064,6 +3065,19 @@ The output that the mixer asks for.
 | `sampleRate` | `u32` | The samples of each second. |
 | `channels` | `u32` | The channels of each frame, or 0 for the channels that the output plays itself, which the format of the playback reports. |
 | `latency` | `enum<Latency>` | How the output trades its delay for its power. |
+
+### `haylen.platform.AudioRoute`
+
+A singleton service. The speakers of the route of the system audio output, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, and opens the output again when a change of the route leaves it with other speakers. The C++ layer calls it through `platform::AudioRouteClient` and implements it through `platform::AudioRouteProvider`.
+
+Without a provider: This platform opens the system audio output with every channel of its route, or the audio output of the platform follows the route itself.
+
+In Lua: the module `haylen.audio` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getChannels()` | `u32` | `any` | None | Returns the most channels that the route of the output plays now. |
+| `request(channels: u32)` | Nothing | `any` | `failed`, `unsupported` | Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active. |
 
 ### `haylen.platform.NativeCalls`
 

@@ -924,6 +924,10 @@ class HaylenMixer {
         return this.runtime.page.audio.isSupported();
     }
 
+    getRouteChannels() {
+        return this.runtime.page.audio.getRouteChannels();
+    }
+
     open(device, channels, sampleRate, blockFrames, bufferedFrames) {
         const scratch = HaylenEngineCalls.allocate(blockFrames * channels * Float32Array.BYTES_PER_ELEMENT);
         this.outputs.set(device, { device, channels, sampleRate, blockFrames, bufferedFrames, port: null, started: false, queued: 0, blocks: 0, underruns: 0, spare: [], scratch });
@@ -1571,6 +1575,10 @@ class HaylenPageAudioLink {
 
     isLocked(device) {
         return this.link.state.audioLocks.includes(device);
+    }
+
+    getRouteChannels() {
+        return this.link.state.audioChannels;
     }
 }
 

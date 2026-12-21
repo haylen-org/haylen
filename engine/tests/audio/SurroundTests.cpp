@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -15,6 +17,7 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Filter.hpp"
+#include "haylen/audio/Mixer.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/platform/AudioMixClient.hpp"
 #include "haylen/platform/AudioOutputProvider.hpp"
@@ -22,13 +25,13 @@
 
 namespace haylen::audio {
 
-// Mixes to the speakers of surround layouts, with mixers of a layout of their own and a mixer that follows an output of six channels.
+// Mixes to the speakers of surround layouts, with mixers of a layout of their own and mixers that follow an output whose route has six channels until a test moves it to other speakers.
 class SurroundTest : public MixerFixture {
   protected:
-    // A playback that plays the channels of its output and never reads the mix.
+    // A playback that plays the channels of the route of its output, or fewer when the mix asks for fewer, and never reads the mix.
     class SpeakerPlayback final : public platform::AudioPlaybackProvider {
       public:
-        explicit SpeakerPlayback(const platform::AudioOutputClient::Request& request) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? kOutputChannels : request.channels, .periodFrames = 256, .periods = 2} {}
+        SpeakerPlayback(const platform::AudioOutputClient::Request& request, std::uint32_t route) noexcept : format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? route : std::min(request.channels, route), .periodFrames = 256, .periods = 2} {}
 
         SpeakerPlayback(const SpeakerPlayback&) = delete;
         SpeakerPlayback& operator=(const SpeakerPlayback&) = delete;
@@ -59,13 +62,33 @@ class SurroundTest : public MixerFixture {
     class SpeakerOutput final : public platform::AudioOutputProvider {
       public:
         [[nodiscard]] platform::AudioPlaybackClient open(const platform::AudioOutputClient::Request& request, platform::AudioMixClient) override {
-            auto* playback = new SpeakerPlayback(request);
+            ++openings;
+            auto* playback = new SpeakerPlayback(request, route.load());
             return playback->getClient();
         }
+
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return route.load();
+        }
+
+        std::atomic<std::uint32_t> route = kOutputChannels;
+        std::atomic<int> openings = 0;
     };
 
     static constexpr std::uint32_t kOutputChannels = 6;
     static constexpr float kSilent = 1.0e-4F;
+
+    // Updates the mixer until the thread that opens its output finished, without letting time pass.
+    static void settle(Mixer& target) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (target.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
+            target.update(0.0F);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        ASSERT_FALSE(target.isOutputOpening());
+        target.update(0.0F);
+    }
 
     // Mixes past the first periods and returns the loudest sample of every channel.
     [[nodiscard]] static std::vector<float> measure(Mixer& target) {
@@ -150,19 +173,44 @@ TEST_F(SurroundTest, FollowsTheLayoutThatTheOutputReportsWithTheVoicesItPlays) {
 
     const Mixer::VoiceId voice = following.play(makeTone(toFrames(1.0F)), {.loop = true, .effects = {std::make_shared<Filter>(Filter::Kind::Lowpass, Filter::Settings{})}});
     const std::shared_ptr<Tap> tap = following.tapMaster(64);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    while (following.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
-        following.update(0.0F);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    }
-
-    following.update(0.0F);
+    settle(following);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround51);
     EXPECT_EQ(following.getChannels(), kOutputChannels);
     EXPECT_TRUE(following.isOutputAvailable());
     EXPECT_TRUE(following.isActive(voice));
     EXPECT_EQ(following.getEffects(voice).size(), 1U);
     EXPECT_FALSE(tap->isOpen());
+}
+
+TEST_F(SurroundTest, OpensTheOutputAgainOnceItsRouteMovesToOtherSpeakers) {
+    SpeakerOutput output;
+    Mixer following({.device = true, .sampleRate = kRate, .layout = std::nullopt, .output = output.getClient()}, jobs);
+    settle(following);
+    ASSERT_EQ(following.getChannels(), kOutputChannels);
+
+    output.route = 8;
+    following.update(0.0F);
+    settle(following);
+    EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround71);
+    EXPECT_EQ(output.openings.load(), 2);
+
+    output.route = 4;
+    following.update(0.0F);
+    settle(following);
+    EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Quad);
+    EXPECT_EQ(output.openings.load(), 3);
+}
+
+TEST_F(SurroundTest, KeepsTheOutputOfAStereoMixWhileItsRouteGainsSpeakers) {
+    SpeakerOutput output;
+    Mixer stereo({.device = true, .sampleRate = kRate, .layout = ChannelLayout::Kind::Stereo, .output = output.getClient()}, jobs);
+    settle(stereo);
+
+    output.route = 8;
+    stereo.update(0.0F);
+    settle(stereo);
+    EXPECT_EQ(output.openings.load(), 1);
+    EXPECT_EQ(stereo.getChannels(), 2U);
 }
 
 } // namespace haylen::audio

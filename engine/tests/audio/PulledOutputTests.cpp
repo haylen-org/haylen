@@ -77,6 +77,11 @@ class PulledOutputTest : public MixerFixture {
             auto* playback = new PulledPlayback(request, mix);
             return playback->getClient();
         }
+
+        // The output plays the channels that the stereo mix of the tests asks for, on two speakers.
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return 2;
+        }
     };
 
     static constexpr std::uint32_t kPeriod = 256;

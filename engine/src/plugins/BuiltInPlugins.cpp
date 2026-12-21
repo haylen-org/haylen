@@ -28,6 +28,7 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "haylen/platform/AudioRouteClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
@@ -101,7 +102,8 @@ void BuiltInPlugins::keepModules(core::PluginSet& set, std::span<const std::stri
 audio::Mixer::Setup BuiltInPlugins::getAudioSetup(const core::Engine::Setup& setup) {
     const platform::AudioOutputClient output = platform::RuntimeServices::find<platform::AudioOutputClient>(setup.kernel);
     const bool device = output.isPresent() || setup.audioDevice;
-    return {.device = device, .keepsTime = !device, .output = output};
+    const platform::AudioRouteClient route = platform::RuntimeServices::find<platform::AudioRouteClient>(setup.kernel);
+    return {.device = device, .keepsTime = !device, .output = output, .route = route};
 }
 
 } // namespace haylen::plugins

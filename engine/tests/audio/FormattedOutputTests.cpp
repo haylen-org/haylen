@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <span>
 #include <string_view>
@@ -61,6 +62,11 @@ class FormattedOutputTest : public MixerFixture {
             EXPECT_EQ(request.channels, 2U);
             playback = new FormattedPlayback(mix);
             return playback->getClient();
+        }
+
+        // The output plays one channel, whatever the mix asks for.
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return 1;
         }
 
         FormattedPlayback* playback = nullptr;

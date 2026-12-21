@@ -2651,11 +2651,15 @@ class HaylenPageInput {
 
 // The audio outputs of the engine, one per audio device, and their contexts. The engine side mixes blocks of interleaved samples, on the page or in the worker of the Worker mode, and posts them through a `MessagePort` to an `AudioWorkletNode`, whose processor in `haylen-audio-worklet.js` plays them from a ring buffer. The page owns the context and the node and hands the processor one end of a `MessageChannel` and the mixer the other, so in the Worker mode the blocks travel from the worker to the processor without passing through the page.
 // The contexts of the outputs, one for each sample rate, stay from the first output on. So an app that runs again plays on the context that the person already unlocked, its processors load once, and no context closes while the next one opens, which some browsers refuse. A context whose outputs all stopped waits suspended, so a stopped app holds no audio hardware, and `dispose` closes every context for good.
+// The speakers of the page are the channels that the destination of a context takes, which the page learns once its first context exists and again whenever the devices or the output of the context change, and which it rounds down to the channels of a layout of the mixer. Until then they are two, so the first output of the app plays stereo and the engine opens it again with every speaker once the page knows them.
 class HaylenPageAudio {
+    static kLayoutChannels = [8, 6, 4, 2, 1];
+
     constructor(page) {
         this.page = page;
         this.outputs = new Map();
         this.contexts = new Map();
+        this.routeChannels = 2;
     }
 
     // Browsers offer AudioWorklet only to pages served over https or from localhost, and some keep the `AudioWorkletNode` constructor elsewhere while their contexts have no `audioWorklet`. Such pages run without sound, and the engine logs why.
@@ -2676,8 +2680,34 @@ class HaylenPageAudio {
             shared.ran = shared.ran || context.state === "running";
             this.reportLocks();
         };
+        context.onsinkchange = () => this.measureRoute(context);
         this.contexts.set(sampleRate, shared);
+        this.measureRoute(context);
         return shared;
+    }
+
+    getRouteChannels() {
+        return this.routeChannels;
+    }
+
+    // In the Worker mode the worker reads the speakers of the page from its state.
+    measureRoute(context) {
+        const available = context.destination.maxChannelCount;
+        const channels = HaylenPageAudio.kLayoutChannels.find((count) => count <= available) ?? 1;
+        if (channels === this.routeChannels) {
+            return;
+        }
+
+        this.routeChannels = channels;
+        if (this.page.worker !== null) {
+            this.page.worker.setState({ audioChannels: channels });
+        }
+    }
+
+    measureRoutes() {
+        for (const shared of this.contexts.values()) {
+            this.measureRoute(shared.context);
+        }
     }
 
     static reportFailure(action) {
@@ -2716,6 +2746,7 @@ class HaylenPageAudio {
         const options = { channels: output.channels, capacity: output.bufferedFrames, reportFrames: output.blockFrames };
         const context = output.shared.context;
         const channel = new MessageChannel();
+        context.destination.channelCount = output.channels;
         output.node = new AudioWorkletNode(context, "haylen-audio", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [output.channels], processorOptions: options });
         output.node.port.postMessage(channel.port1, [channel.port1]);
         output.node.connect(context.destination);
@@ -2847,9 +2878,14 @@ class HaylenPageAudio {
         }
     }
 
+    // Speakers that the person plugs in or takes away change the channels of the default output of every context. Pages served over plain "http" have no list of devices, and no audio either.
     follow() {
         for (const type of ["pointerdown", "touchend", "keydown"]) {
             window.addEventListener(type, () => this.unlock(), { capture: true, passive: true });
+        }
+
+        if (navigator.mediaDevices) {
+            navigator.mediaDevices.addEventListener("devicechange", () => this.measureRoutes());
         }
     }
 }
@@ -4784,7 +4820,7 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), audioSupported: page.audio.isSupported(), audioLocks: [], gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), audioSupported: page.audio.isSupported(), audioLocks: [], audioChannels: page.audio.getRouteChannels(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(new URL("haylen-worker.js", script));
         this.thread.onmessage = (event) => this.receive(event.data);

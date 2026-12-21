@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/platform/AudioMixProvider.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
@@ -16,7 +17,7 @@
 
 namespace haylen::audio {
 
-// One opening of the audio output of the platform, `haylen.platform.AudioOutput`, as the custom backend of a miniaudio context, which holds it as its user data. The device of that context opens one playback of the output, lends it the mix through `haylen.platform.AudioMix` and converts the mix to the format the playback reports.
+// One opening of the audio output of the platform, `haylen.platform.AudioOutput`, as the custom backend of a miniaudio context, which holds it as its user data. The device of that context opens one playback of the output, lends it the mix through `haylen.platform.AudioMix` and converts the mix to the format the playback reports, whose channels play the speakers of the named layout of their count.
 class HostedOutput final {
   public:
     HostedOutput(platform::AudioOutputClient value, OutputSettings::Latency outputLatency) noexcept;
@@ -52,6 +53,7 @@ class HostedOutput final {
     };
 
     [[nodiscard]] static platform::AudioOutputClient::Latency toContract(OutputSettings::Latency value) noexcept;
+    [[nodiscard]] static std::optional<ChannelLayout::Kind> toLayout(std::uint32_t channels) noexcept;
     static ma_result initContext(ma_context* context, const ma_context_config* config, ma_backend_callbacks* callbacks);
     static ma_result initDevice(ma_device* device, const ma_device_config* config, ma_device_descriptor* descriptor, ma_device_descriptor* capture);
     static ma_result uninitDevice(ma_device* device);

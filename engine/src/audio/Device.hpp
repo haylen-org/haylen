@@ -29,6 +29,9 @@ class Device final {
     // The period of the device at low latency, which takes the lead over the default of the platform.
     static constexpr ma_uint32 kLowLatencyPeriodMilliseconds = 5;
 
+    // The most channels that a mix plays, those of 7.1, which a mix that follows the output asks the route for.
+    static constexpr std::uint32_t kMaxChannels = 8;
+
     // Why the system did not open or start the output.
     enum class Problem : std::uint8_t {
         NoDevice,
@@ -113,7 +116,7 @@ class Device final {
         return reported;
     }
 
-    // Opens the output again when the mix follows its layout and the route of the output now has other speakers than it opened with, so the mix takes the new layout once the output answers.
+    // Opens the output again when the route of the output now has other speakers than it opened with and the mix would play other channels on them, or, where neither the route nor the output reports the channels of the route, when the mix follows the output and the device now plays other channels, so the mix takes the new layout once the output answers.
     void followRoute();
 
     // Queues an event from any thread.
@@ -129,7 +132,7 @@ class Device final {
         std::vector<Mixer::DeviceEvent> events;
     };
 
-    // One opening of the context and the device, through the audio output of the host where it gives one. The thread that opens them shares it with the device until it finished, and an opening that the device gave up closes on that thread once the system answers.
+    // One opening of the context and the device, through the audio output of the host where it gives one, with the channels of the route when it opened, 0 where neither the route nor the output reports them. The thread that opens them shares it with the device until it finished, and an opening that the device gave up closes on that thread once the system answers.
     struct Connection {
         std::shared_ptr<Shared> shared;
         ma_context context{};
@@ -138,6 +141,7 @@ class Device final {
         bool finished = false;
         bool abandoned = false;
         bool opened = false;
+        std::uint32_t routeChannels = 0;
         std::optional<HostedOutput> hosted;
         std::optional<Refusal> refusal;
     };
@@ -149,6 +153,8 @@ class Device final {
     // Opens the context and the device of the connection, and closes them at once when the device gave the opening up meanwhile.
     static void open(Connection& target, const Mixer::Setup& setup);
     [[nodiscard]] static std::optional<Refusal> initialize(Connection& target, const Mixer::Setup& setup);
+    static void requestRoute(Connection& target, const Mixer::Setup& setup);
+    [[nodiscard]] static std::uint32_t getChannelLimit(const Mixer::Setup& setup);
     [[nodiscard]] static Refusal refuse(ma_result result);
     [[nodiscard]] static Problem toProblem(ma_result result) noexcept;
     [[nodiscard]] static std::string_view describe(Problem problem) noexcept;
@@ -159,9 +165,13 @@ class Device final {
     void take();
     void disconnect() noexcept;
     void checkFailure();
+    void checkRoute();
+    [[nodiscard]] std::uint32_t getRouteChannels() const noexcept;
+    [[nodiscard]] bool hasOtherRoute() const noexcept;
     void apply();
 
     Mixer::Setup setup;
+    std::uint32_t channelLimit = kMaxChannels;
     std::shared_ptr<Shared> shared = std::make_shared<Shared>();
     std::shared_ptr<Connection> opening;
     std::shared_ptr<Connection> connection;

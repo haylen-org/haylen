@@ -79,6 +79,11 @@ class AudioOutputTest : public haylen::audio::MixerFixture {
             auto* playback = new TestPlayback(request);
             return playback->getClient();
         }
+
+        // The output plays the channels that the stereo mix of the tests asks for, on two speakers.
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return 2;
+        }
     };
 
     // The output outlives every test, since an opening that a hang abandons ends on a worker of the job system after its mixer.

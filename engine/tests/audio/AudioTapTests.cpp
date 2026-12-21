@@ -102,6 +102,11 @@ class AudioTapTest : public MixerFixture {
             return playback->getClient();
         }
 
+        // The output plays the channels that the stereo mix of the tests asks for, on two speakers.
+        [[nodiscard]] std::uint32_t getRouteChannels() noexcept override {
+            return 2;
+        }
+
       private:
         std::vector<float>& played;
         std::mutex& mutex;

@@ -1550,6 +1550,7 @@ elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
     src/runtime/apple/Accessibility.mm
     src/runtime/apple/AccessibilitySettings.mm
+    src/runtime/apple/AudioRoute.mm
     src/runtime/apple/BackgroundAudio.mm
     src/runtime/apple/BackgroundTaskFrames.mm
     src/runtime/apple/BackgroundTime.mm

@@ -1,6 +1,8 @@
 #include "audio/Device.hpp"
 
+#include <algorithm>
 #include <array>
+#include <exception>
 #include <thread>
 #include <utility>
 
@@ -11,7 +13,7 @@
 
 namespace haylen::audio {
 
-Device::Device(const Mixer::Setup& value) : setup(value) {
+Device::Device(const Mixer::Setup& value) : setup(value), channelLimit(getChannelLimit(value)) {
     if (setup.device) {
         connect(true);
     }
@@ -88,6 +90,7 @@ void Device::restart() {
 
 void Device::update(float deltaSeconds) {
     checkFailure();
+    checkRoute();
 
     if (opening == nullptr) {
         return;
@@ -123,8 +126,43 @@ void Device::checkFailure() {
     disconnect();
 }
 
+// The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, so the device opens again once they leave the mix with other channels. The system output reports the changes of its route itself.
+void Device::checkRoute() {
+    if (connection == nullptr || !connection->hosted || !hasOtherRoute()) {
+        return;
+    }
+
+    restart();
+}
+
+std::uint32_t Device::getRouteChannels() const noexcept {
+    return setup.output.isPresent() ? setup.output.getRouteChannels() : setup.route.getChannels();
+}
+
+// The mix plays the channels of its layout or those of the route, whichever are fewer, so a route with other speakers matters once the mix would play other channels on them.
+bool Device::hasOtherRoute() const noexcept {
+    if (connection->routeChannels == 0) {
+        return false;
+    }
+
+    const std::uint32_t channels = getRouteChannels();
+    return std::min(channels, channelLimit) != std::min(connection->routeChannels, channelLimit);
+}
+
 void Device::followRoute() {
-    if (setup.layout || connection == nullptr) {
+    if (connection == nullptr) {
+        return;
+    }
+
+    if (connection->routeChannels != 0) {
+        if (hasOtherRoute()) {
+            restart();
+        }
+
+        return;
+    }
+
+    if (setup.layout) {
         return;
     }
 
@@ -226,6 +264,12 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
         return refuse(result);
     }
 
+    if (hosted) {
+        target.routeChannels = setup.output.getRouteChannels();
+    } else if (setup.route.isPresent()) {
+        requestRoute(target, setup);
+    }
+
     // A mix with a layout of its own names its speakers, which the device converts to those of the output, and a mix that follows the output asks for the channels of the output itself.
     std::array<ma_channel, MA_MAX_CHANNELS> map{};
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
@@ -260,6 +304,20 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
     }
 
     return std::nullopt;
+}
+
+// An audio session that opens fewer channels than its route has opens the channels of the layout of the mix, or every channel of the route for a mix that follows the output, once the context activated the session.
+void Device::requestRoute(Connection& target, const Mixer::Setup& setup) {
+    target.routeChannels = setup.route.getChannels();
+    try {
+        setup.route.request(std::min(target.routeChannels, getChannelLimit(setup)));
+    } catch (const std::exception& error) {
+        core::Log::warning("The system did not let the audio output play every channel that the app asked for, so it plays fewer. {}", error.what());
+    }
+}
+
+std::uint32_t Device::getChannelLimit(const Mixer::Setup& setup) {
+    return setup.layout ? ChannelLayout(*setup.layout).getChannels() : kMaxChannels;
 }
 
 Device::Refusal Device::refuse(ma_result result) {

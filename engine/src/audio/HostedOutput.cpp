@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <exception>
+#include <format>
+#include <span>
 #include <string_view>
 
+#include "audio/ChannelMap.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::audio {
@@ -49,6 +52,23 @@ platform::AudioOutputClient::Latency HostedOutput::toContract(OutputSettings::La
     return static_cast<platform::AudioOutputClient::Latency>(value);
 }
 
+std::optional<ChannelLayout::Kind> HostedOutput::toLayout(std::uint32_t channels) noexcept {
+    switch (channels) {
+    case 1:
+        return ChannelLayout::Kind::Mono;
+    case 2:
+        return ChannelLayout::Kind::Stereo;
+    case 4:
+        return ChannelLayout::Kind::Quad;
+    case 6:
+        return ChannelLayout::Kind::Surround51;
+    case 8:
+        return ChannelLayout::Kind::Surround71;
+    default:
+        return std::nullopt;
+    }
+}
+
 ma_result HostedOutput::initContext(ma_context*, const ma_context_config*, ma_backend_callbacks* callbacks) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, MA_ERROR, [&]() -> ma_result {
@@ -61,7 +81,7 @@ ma_result HostedOutput::initContext(ma_context*, const ma_context_config*, ma_ba
     // clang-format on
 }
 
-// The playback plays in the format it reports, and the device converts the mix of the engine to it.
+// The playback plays in the format it reports, and the device converts the mix of the engine to it. A playback of a channel count that no named layout has plays no speakers that the engine knows, so the output refuses it.
 ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* config, ma_device_descriptor* descriptor, ma_device_descriptor*) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, MA_ERROR, [&]() -> ma_result {
@@ -79,11 +99,19 @@ ma_result HostedOutput::initDevice(ma_device* device, const ma_device_config* co
         }
 
         const platform::AudioPlaybackClient::Format format = self.playback.getFormat();
+        const std::optional<ChannelLayout::Kind> layout = toLayout(format.channels);
+        if (!layout) {
+            self.refusal = std::format("The audio output of the platform opened {} channels, which no layout of the mixer plays. Open 1, 2, 4, 6 or 8 channels.", format.channels);
+            self.playback.release();
+            self.playback = {};
+            return MA_FORMAT_NOT_SUPPORTED;
+        }
+
         self.mix.prepare(format);
         descriptor->format = ma_format_f32;
         descriptor->sampleRate = format.sampleRate;
         descriptor->channels = format.channels;
-        ma_channel_map_init_standard(ma_standard_channel_map_default, descriptor->channelMap, MA_MAX_CHANNELS, format.channels);
+        ChannelMap::write(ChannelLayout(*layout), std::span(descriptor->channelMap, MA_MAX_CHANNELS));
         descriptor->periodSizeInFrames = format.periodFrames;
         descriptor->periodCount = format.periods;
         return MA_SUCCESS;

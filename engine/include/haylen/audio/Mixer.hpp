@@ -29,6 +29,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "haylen/platform/AudioRouteClient.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -113,7 +114,7 @@ class Mixer final {
         RouteChanged,
     };
 
-    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device.
+    // A mixer with a device plays in real time through the audio device of the platform. A mixer without one mixes only when `render` asks, or, when it keeps time, mixes the time of each update into silence, as a device that nobody hears would play it. Hosts give the device the audio output of their platform, `haylen.platform.AudioOutput`, where the audio library of the engine knows none of the system, such as the output of the page in browsers or the output of a port. The mix plays in the layout, which the output converts to the speakers it has, such as 5.1 mixed down to the two channels of headphones, and without a layout the mix follows the layout that the output reports each time it opens, in stereo until then and for a mixer without a device. Hosts give the device the route of their system output, `haylen.platform.AudioRoute`, where the audio session opens fewer channels than the route has unless the app asks for them, such as on iOS, and the device asks for the channels of the layout, or for every channel of the route without one, and opens again once a change of the route leaves it with other speakers.
     struct Setup {
         bool device = true;
         bool keepsTime = false;
@@ -123,6 +124,7 @@ class Mixer final {
         Session session{};
         OutputSettings::Latency latency = OutputSettings::Latency::Balanced;
         platform::AudioOutputClient output{};
+        platform::AudioRouteClient route{};
     };
 
     // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest. The low-frequency send from 0 to 1 plays that share of the voice through the low-frequency channel of a layout that has one.

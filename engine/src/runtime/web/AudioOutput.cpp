@@ -2,6 +2,7 @@
 
 #include <emscripten/emscripten.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <span>
@@ -11,6 +12,10 @@
 // clang-format off
 EM_JS(int, haylen_js_audio_supported, (), {
     return Module.haylenRuntime.mixer.isSupported() ? 1 : 0;
+});
+
+EM_JS(int, haylen_js_audio_route_channels, (), {
+    return Module.haylenRuntime.mixer.getRouteChannels();
 });
 
 EM_JS(void, haylen_js_audio_open, (void* device, int channels, int sampleRate, int blockFrames, int bufferedFrames), {
@@ -42,9 +47,15 @@ platform::AudioPlaybackClient AudioOutput::open(const platform::AudioOutputClien
     }
 
     const std::uint32_t bufferedFrames = request.sampleRate * kBufferedMilliseconds / 1000;
-    const platform::AudioPlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = request.channels == 0 ? kOutputChannels : request.channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
+    const std::uint32_t route = getRouteChannels();
+    const std::uint32_t channels = request.channels == 0 ? route : std::min(request.channels, route);
+    const platform::AudioPlaybackClient::Format format{.sampleRate = request.sampleRate, .channels = channels, .periodFrames = kBlockFrames, .periods = bufferedFrames / kBlockFrames};
     auto* playback = new PagePlayback(mix, format, bufferedFrames);
     return playback->getClient();
+}
+
+std::uint32_t AudioOutput::getRouteChannels() noexcept {
+    return static_cast<std::uint32_t>(haylen_js_audio_route_channels());
 }
 
 void AudioOutput::render(void* playback, float* samples, std::uint32_t frames) noexcept {
