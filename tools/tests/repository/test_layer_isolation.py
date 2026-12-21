@@ -1,11 +1,12 @@
 import re
+from pathlib import PurePosixPath
 
 from haylen.core.repository import Repository
 from tests.support.engine_sources import EngineSources
 
 
 class LayerIsolationTest:
-    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract."""
+    """The engine reaches SDL only through its platform layer and each graphics API only through its GPU device, so the Lua API never changes with the platform or the graphics API that draws, Recast and Detour stay behind the navigation of 3D, the 3D node tree reaches the other contexts of 3D only through component types, and 2D, 3D and the GPU layers under them stay apart, so each dimension builds on the GPU layers alone and never on the other, while the folders without a dimension reach none but through the plugins and Lua modules that wire a dimension in and the UI that draws through 2D graphics, and the storage includes no other subsystem, whose settings reach it as sections of the settings store, while the library of the engine compiles no code of a platform and includes no header of the runtime of the platforms, which reaches the engine only through the setup of each engine and the services of the contract."""
 
     BACKEND = re.compile(r"engine/(src|tests)/3d/physics/jolt/")
     JOLT = re.compile(r"#\s*include\s*<Jolt/")
@@ -13,6 +14,8 @@ class LayerIsolationTest:
     ENGINE_SOURCES = re.compile(r"set\(HAYLEN_ENGINE_SOURCES\n(.*?)\n\)|list\(APPEND HAYLEN_ENGINE_SOURCES ([^)]*)\)", re.DOTALL)
     SYSTEM_APIS = ("posix", "windows", "web")
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
+    # The folders whose code only the runtime of one platform compiles, while the folders `posix`, `windows` and `web` of a context hold the code of the system interface that the build picks.
+    PLATFORM_FOLDERS = frozenset({"android", "apple", "headless", "linux", "sdl", "worker"})
 
     def test_only_the_platform_layer_of_sdl_reaches_sdl(self):
         library = re.compile(r'#\s*(include|import)\s*[<"]SDL3/|\bSDL_\w+\s*\(')
@@ -166,6 +169,27 @@ class LayerIsolationTest:
                 for system in LayerIsolationTest.SYSTEM_APIS:
                     names.add("engine/" + word.strip('"').replace("${HAYLEN_SYSTEM_API}", system))
         return sorted(name for name in names if name.startswith("engine/src/"))
+
+    @staticmethod
+    def platform_sources(sources: list[str]) -> list[str]:
+        """The sources among those of the library of the engine that hold the code of a platform: a source of the runtime in `engine/src/runtime/`, a source of Objective-C or a source in a folder of one platform."""
+        return [name for name in sources if name.startswith("engine/src/runtime/") or name.endswith((".m", ".mm")) or LayerIsolationTest.PLATFORM_FOLDERS & set(PurePosixPath(name).parts)]
+
+    def test_the_engine_library_compiles_no_code_of_a_platform(self):
+        sources = LayerIsolationTest.engine_sources((Repository.ENGINE / "CMakeLists.txt").read_text(encoding="utf-8"))
+        assert len(sources) > 1000
+        compiled = LayerIsolationTest.platform_sources(sources)
+        assert compiled == [], f"The library of the engine compiles these sources of a platform, which belong in the runtime of their platform in `engine/src/runtime/`: {compiled}."
+
+    def test_the_scan_finds_a_source_of_a_platform_in_the_engine_library(self):
+        sources = [
+            "engine/src/content/posix/StoreFile.cpp",
+            "engine/src/platform/native/web/LibraryLoader.cpp",
+            "engine/src/runtime/web/AudioOutput.cpp",
+            "engine/src/net/linux/Network.cpp",
+            "engine/src/platform/apple/HaylenBridge.mm",
+        ]
+        assert LayerIsolationTest.platform_sources(sources) == ["engine/src/runtime/web/AudioOutput.cpp", "engine/src/net/linux/Network.cpp", "engine/src/platform/apple/HaylenBridge.mm"]
 
     @staticmethod
     def reaches_the_runtime(sources: dict[str, str], roots: list[str]) -> list[str]:
