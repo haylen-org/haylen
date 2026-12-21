@@ -1419,6 +1419,7 @@
             {"name": "workArea", "type": "rect", "documentation": "The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it."},
             {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the display."},
             {"name": "refreshRate", "type": "f32", "documentation": "The frames per second of the display, or 0 when the plugin does not know them."},
+            {"name": "headroom", "type": "f32", "documentation": "The brightest light that the display shows now as a multiple of the white of standard content, 1 for a display of standard range, or 0 when the plugin does not know it, which counts as 1."},
             {"name": "appearance", "type": "enum<Appearance>", "documentation": "Whether the display shows light or dark colors."},
             {"name": "surfaceKind", "type": "enum<SurfaceKind>", "documentation": "What the native handle of the surface is."},
             {"name": "surface", "type": "u64", "documentation": "The native handle of the surface, which the plugin keeps alive until it removes the display."}
@@ -1904,6 +1905,7 @@
             {"name": "workArea", "type": "rect", "documentation": "The part of the bounds that the bars and docks of the system leave free."},
             {"name": "scale", "type": "f32", "documentation": "The pixels in each point."},
             {"name": "refreshRate", "type": "f32", "documentation": "The refreshes per second, or 0 where the system does not tell."},
+            {"name": "headroom", "type": "f32", "documentation": "The brightest light that the display shows now as a multiple of the white of standard content, which is 1 for a display of standard range and where the system does not tell."},
             {"name": "primary", "type": "bool", "documentation": "Whether the system calls it the primary display."},
             {"name": "modes", "type": "list<struct<Mode>>", "documentation": "The modes for exclusive fullscreen, or none where the platform has no such fullscreen."}
           ]

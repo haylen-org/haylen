@@ -48,11 +48,16 @@ Display DisplaysService::toDisplay(const DisplaysClient::Description& descriptio
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs a scale above 0, the pixels in a point of the display.", description.id));
     }
 
+    const bool knowsHeadroom = description.headroom != 0.0F;
+    if (knowsHeadroom && (description.headroom < 1.0F || !std::isfinite(description.headroom))) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs a headroom of 1 or more, the brightest light that it shows as a multiple of the white of standard content, or 0 when the plugin does not know it.", description.id));
+    }
+
     if (description.bounds.width <= 0.0F || description.bounds.height <= 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs bounds with an area.", description.id));
     }
 
-    Display display{.id = std::string(description.id), .name = std::string(description.name), .bounds = description.bounds, .workArea = description.workArea, .scale = description.scale, .refreshRate = description.refreshRate};
+    Display display{.id = std::string(description.id), .name = std::string(description.name), .bounds = description.bounds, .workArea = description.workArea, .scale = description.scale, .refreshRate = description.refreshRate, .headroom = knowsHeadroom ? description.headroom : 1.0F};
     display.plugin = std::string(description.plugin);
     if (description.appearance == DisplaysClient::Appearance::Light) {
         display.appearance = Theme::Light;

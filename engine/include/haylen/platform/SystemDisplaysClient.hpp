@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3d2e87cc7f6227a00945cb96fe7e00d0905ecb96058a7565647a24cb51a6849e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e6e9a13bdb0d2df94a18aa1f837adffb8228d714bc20b920374caa19a76f7610`.
 #pragma once
 
 #include <cstdint>
@@ -53,6 +53,7 @@ class SystemDisplaysClient final {
         math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
+        float headroom{};
         bool primary{};
         std::span<const HaylenPlatformSystemDisplaysMode> modes{};
         const HaylenStruct* next = nullptr;
@@ -67,6 +68,7 @@ class SystemDisplaysClient final {
             result.workArea = core::ContractValues::toC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
+            result.headroom = value.headroom;
             result.primary = value.primary;
             result.modes = value.modes.data();
             result.modesCount = value.modes.size();
@@ -80,6 +82,7 @@ class SystemDisplaysClient final {
             result.workArea = core::ContractValues::fromC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
+            result.headroom = value.headroom;
             result.primary = value.primary;
             result.modes = value.modesCount == 0 ? std::span<const HaylenPlatformSystemDisplaysMode>() : std::span<const HaylenPlatformSystemDisplaysMode>(value.modes, value.modesCount);
             result.next = value.header.next;

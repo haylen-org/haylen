@@ -47,7 +47,7 @@ NSString* Displays::getId(UIScreen* screen) {
     return known;
 }
 
-// The work area of the screen that shows the window of the app leaves out the safe area of the window, and the one of another screen the edges that a TV may crop, which UIKit compensates for. UIKit gives screens no names, and each mode of a screen is a size of its pixels at the rate that the screen shows.
+// The work area of the screen that shows the window of the app leaves out the safe area of the window, and the one of another screen the edges that a TV may crop, which UIKit compensates for. UIKit gives screens no names, each mode of a screen is a size of its pixels at the rate that the screen shows, and the headroom is the brightest light that the screen shows now above the white of standard content.
 Display Displays::describe(UIScreen* screen) {
     const CGRect bounds = screen.bounds;
     UIEdgeInsets insets = UIEdgeInsetsZero;
@@ -62,6 +62,10 @@ Display Displays::describe(UIScreen* screen) {
     const CGRect work = UIEdgeInsetsInsetRect(bounds, insets);
     const auto rate = static_cast<float>(screen.maximumFramesPerSecond);
     const auto scale = static_cast<float>(screen.scale);
+    float headroom = 1.0F;
+    if (@available(iOS 16.0, tvOS 16.0, *)) {
+        headroom = static_cast<float>(screen.currentEDRHeadroom);
+    }
 
     std::vector<Display::Mode> modes;
 #if !TARGET_OS_TV
@@ -72,7 +76,7 @@ Display Displays::describe(UIScreen* screen) {
         }
     }
 #endif
-    return {.id = getId(screen).UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .scale = scale, .refreshRate = rate, .primary = screen == UIScreen.mainScreen, .modes = std::move(modes)};
+    return {.id = getId(screen).UTF8String, .bounds = {0.0F, 0.0F, static_cast<float>(bounds.size.width), static_cast<float>(bounds.size.height)}, .workArea = {static_cast<float>(work.origin.x), static_cast<float>(work.origin.y), static_cast<float>(work.size.width), static_cast<float>(work.size.height)}, .scale = scale, .refreshRate = rate, .headroom = headroom, .primary = screen == UIScreen.mainScreen, .modes = std::move(modes)};
 }
 
 std::vector<Display> Displays::getDisplays() {

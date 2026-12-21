@@ -12,6 +12,9 @@ import android.view.Surface;
 import android.view.WindowInsets;
 import androidx.core.content.ContextCompat;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,6 +26,9 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
 
     private final Context context;
     private final DisplayManager manager;
+    // The displays whose headroom the class follows, from Android 14, which tells a change of the headroom apart from the other changes of a display.
+    private final Set<Integer> followed = new HashSet<>();
+    private final Consumer<Display> headroomChanged = display -> report();
 
     HaylenDisplays(Context context) {
         this.context = context;
@@ -31,17 +37,44 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
 
     void register() {
         manager.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
+        for (Display display : manager.getDisplays()) {
+            followHeadroom(display);
+        }
+
         report();
     }
 
     @Override
     public void onDisplayAdded(int displayId) {
+        Display display = manager.getDisplay(displayId);
+        if (display != null) {
+            followHeadroom(display);
+        }
+
         report();
     }
 
     @Override
     public void onDisplayRemoved(int displayId) {
+        followed.remove(displayId);
         report();
+    }
+
+    private void followHeadroom(Display display) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !display.isHdrSdrRatioAvailable() || !followed.add(display.getDisplayId())) {
+            return;
+        }
+
+        display.registerHdrSdrRatioChangedListener(ContextCompat.getMainExecutor(context), headroomChanged);
+    }
+
+    // The headroom is the ratio of the brightest light of the display to the white of standard content, which Android tells from Android 14 on displays that know it.
+    private static float getHeadroom(Display display) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !display.isHdrSdrRatioAvailable()) {
+            return 1.0f;
+        }
+
+        return Math.max(display.getHdrSdrRatio(), 1.0f);
     }
 
     @Override
@@ -104,6 +137,7 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
             .put("workArea", new JSONArray().put(left).put(top).put(width - left - right).put(height - top - bottom))
             .put("scale", density)
             .put("refreshRate", display.getRefreshRate())
+            .put("headroom", getHeadroom(display))
             .put("primary", display.getDisplayId() == Display.DEFAULT_DISPLAY)
             .put("modes", modes);
     }

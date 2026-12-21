@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `04378f446f1f79ae3617678b973167053720dfb60acf0465a6ba32c4acfd0e02`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6a8014cd00c9319db2994bca09b59261b462bf6d93ca3425cf456b0d02b9e6f5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -404,6 +404,7 @@ typedef struct HaylenPlatformDisplaysDescription {
     HaylenRect workArea;
     float scale;
     float refreshRate;
+    float headroom;
     uint32_t appearance;
     uint32_t surfaceKind;
     uint64_t surface;
@@ -623,6 +624,7 @@ typedef struct HaylenPlatformSystemDisplaysDisplay {
     HaylenRect workArea;
     float scale;
     float refreshRate;
+    float headroom;
     bool primary;
     const HaylenPlatformSystemDisplaysMode* modes;
     size_t modesCount;

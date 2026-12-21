@@ -22,7 +22,7 @@
 namespace haylen::lua::platform {
 
 void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& display) {
-    lua_createtable(L, 0, 11);
+    lua_createtable(L, 0, 12);
     lua::Stack::push(L, display.id);
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, display.name);
@@ -35,6 +35,8 @@ void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& 
     lua_setfield(L, -2, "scale");
     lua::Stack::push(L, display.refreshRate);
     lua_setfield(L, -2, "refreshRate");
+    lua::Stack::push(L, display.headroom);
+    lua_setfield(L, -2, "headroom");
     lua::Stack::push(L, display.primary);
     lua_setfield(L, -2, "primary");
     lua::Stack::push(L, haylen::core::EnumNames<haylen::platform::Display::Origin>::name(display.origin));

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 85 of the contract.
+The engine follows version 86 of the contract.
 
 ## The context content
 
@@ -2123,6 +2123,7 @@ What a display tells, with the surface that the engine draws its output into.
 | `workArea` | `rect` | The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it. |
 | `scale` | `f32` | The pixels in a point of the display. |
 | `refreshRate` | `f32` | The frames per second of the display, or 0 when the plugin does not know them. |
+| `headroom` | `f32` | The brightest light that the display shows now as a multiple of the white of standard content, 1 for a display of standard range, or 0 when the plugin does not know it, which counts as 1. |
 | `appearance` | `enum<Appearance>` | Whether the display shows light or dark colors. |
 | `surfaceKind` | `enum<SurfaceKind>` | What the native handle of the surface is. |
 | `surface` | `u64` | The native handle of the surface, which the plugin keeps alive until it removes the display. |
@@ -2456,6 +2457,7 @@ A display of the device.
 | `workArea` | `rect` | The part of the bounds that the bars and docks of the system leave free. |
 | `scale` | `f32` | The pixels in each point. |
 | `refreshRate` | `f32` | The refreshes per second, or 0 where the system does not tell. |
+| `headroom` | `f32` | The brightest light that the display shows now as a multiple of the white of standard content, which is 1 for a display of standard range and where the system does not tell. |
 | `primary` | `bool` | Whether the system calls it the primary display. |
 | `modes` | `list<struct<Mode>>` | The modes for exclusive fullscreen, or none where the platform has no such fullscreen. |
 

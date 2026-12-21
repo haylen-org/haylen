@@ -1,6 +1,8 @@
 #include "runtime/windows/Desktop.hpp"
 
+#include <dxgi1_6.h>
 #include <shellscalingapi.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cmath>
@@ -95,7 +97,7 @@ void Desktop::setFrame(const math::Rect2D& value) {
     SetWindowPos(window, nullptr, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections and whose friendly name the settings of Windows show. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
+// The paths of the display configuration join the source that a monitor of the desktop draws from to the monitor itself, whose device path stays the same across runs and reconnections, whose friendly name the settings of Windows show and whose SDR white the settings of high dynamic range set. A source without a path, such as the display of a remote session, keeps the name of its device as its id, and a monitor without a friendly name keeps it as its name.
 Desktop::Identity Desktop::identify(std::wstring_view device) {
     Identity identity{.id = core::WideText::toUtf8(device), .name = core::WideText::toUtf8(device)};
     UINT32 pathCount = 0;
@@ -129,10 +131,45 @@ Desktop::Identity Desktop::identify(std::wstring_view device) {
             identity.name = core::WideText::toUtf8(target.monitorFriendlyDeviceName);
         }
 
+        // Windows gives the SDR white in thousandths of 80 nits.
+        DISPLAYCONFIG_SDR_WHITE_LEVEL white{};
+        white.header = {.type = DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL, .size = static_cast<UINT32>(sizeof(white)), .adapterId = path.targetInfo.adapterId, .id = path.targetInfo.id};
+        if (DisplayConfigGetDeviceInfo(&white.header) == ERROR_SUCCESS) {
+            identity.sdrWhite = static_cast<float>(white.SDRWhiteLevel) / 1000.0F * 80.0F;
+        }
+
         return identity;
     }
 
     return identity;
+}
+
+// A monitor shows light above the white of standard content only while Windows drives it in high dynamic range, whose output DXGI describes in the color space of Rec. 2100 with the peak brightness of the monitor in nits, and the headroom is that peak over the SDR white.
+float Desktop::getHeadroom(HMONITOR monitor, float sdrWhite) {
+    Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+    if (sdrWhite <= 0.0F || FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) {
+        return 1.0F;
+    }
+
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+    for (UINT adapterIndex = 0; factory->EnumAdapters1(adapterIndex, &adapter) != DXGI_ERROR_NOT_FOUND; ++adapterIndex) {
+        Microsoft::WRL::ComPtr<IDXGIOutput> output;
+        for (UINT outputIndex = 0; adapter->EnumOutputs(outputIndex, &output) != DXGI_ERROR_NOT_FOUND; ++outputIndex) {
+            Microsoft::WRL::ComPtr<IDXGIOutput6> described;
+            DXGI_OUTPUT_DESC1 description{};
+            if (FAILED(output.As(&described)) || FAILED(described->GetDesc1(&description)) || description.Monitor != monitor) {
+                continue;
+            }
+
+            if (description.ColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020) {
+                return 1.0F;
+            }
+
+            return std::max(description.MaxLuminance / sdrWhite, 1.0F);
+        }
+    }
+
+    return 1.0F;
 }
 
 // The modes of a monitor in true color, each size and rate once.
@@ -168,7 +205,7 @@ BOOL CALLBACK Desktop::addDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
         const auto toPoints = [scale](const RECT& area) { return math::Rect2D{static_cast<float>(area.left) / scale, static_cast<float>(area.top) / scale, static_cast<float>(area.right - area.left) / scale, static_cast<float>(area.bottom - area.top) / scale}; };
         Identity identity = identify(info.szDevice);
         const float monitorScale = getScale(monitor);
-        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
+        found.displays.push_back({.id = std::move(identity.id), .name = std::move(identity.name), .bounds = toPoints(info.rcMonitor), .workArea = toPoints(info.rcWork), .scale = monitorScale, .refreshRate = rate, .headroom = getHeadroom(monitor, identity.sdrWhite), .primary = (info.dwFlags & MONITORINFOF_PRIMARY) != 0, .modes = getModes(info.szDevice, monitorScale)});
         return TRUE;
     });
     // clang-format on

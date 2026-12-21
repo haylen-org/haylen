@@ -4,7 +4,7 @@ This guide explains how Haylen sees the displays of a device: the monitors of a 
 
 ## What a display is
 
-A display is a surface that the device shows pictures on. Each one has an id, a name, its whole area in `bounds`, the part that apps may use in `workArea`, the pixels in a point in `scale`, the frames per second it shows in `refreshRate`, and the modes it can run in. One display is primary: the main monitor of a desktop, or the built-in screen of a phone or a tablet.
+A display is a surface that the device shows pictures on. Each one has an id, a name, its whole area in `bounds`, the part that apps may use in `workArea`, the pixels in a point in `scale`, the frames per second it shows in `refreshRate`, the brightest light it shows above the white of standard content in `headroom`, and the modes it can run in. One display is primary: the main monitor of a desktop, or the built-in screen of a phone or a tablet.
 
 The app runs in one window, which one display shows. The function `display.current()` returns that display. On a desktop it is the display that holds most of the window.
 
@@ -38,17 +38,17 @@ The work area leaves out what the system keeps for itself: the taskbar of Window
 
 ## Where the displays come from
 
-| Platform | Source | Refresh rate and modes |
-| --- | --- | --- |
-| macOS | The screens of AppKit and the displays of Core Graphics. | The most frames per second of the screen, and every mode that the desktop can run in, the ones of low resolution included. |
-| Windows | The monitors of the desktop and the display configuration, which gives the friendly name and the device path. | The rate of the current mode, and every mode in true color. |
-| Linux | The monitors of RandR through X11, and their first output, also through XWayland in a Wayland session. A Wayland session without X11 reads the outputs that the compositor announces through SDL. The name of such a display is the description of its output, or the model of its monitor when the compositor gives no description, so two monitors of one model may share it, and a compositor names a virtual output as it likes, as sway calls `HEADLESS-1` "Headless output 2". Its scale is the pixels in a point of the output. | The rate of the mode of the output, and its modes in pixels. |
-| iOS and iPadOS | The screen of the device, and the screen of every scene of the app, such as the scene that UIKit connects for an external display, or a window that Stage Manager moved to an external display. | The most frames per second of the screen, and the sizes of its modes. |
-| tvOS | The TV. | The most frames per second of the screen. tvOS lists no modes. |
-| visionOS | The window of the app in the space around the person, with its size in points, the scale of its traits and its safe area as the work area, since visionOS shows apps in windows and has no screens. | None, since visionOS tells neither. |
-| Mac Catalyst | The screen of the window. | As on iPadOS. |
-| Android | The display manager, which reports the built-in screen, external displays, cast screens and the secondary screens of a device. | The rate of the display and its modes. |
-| Web | The screen of the page, and every screen of the device once the person allows it through the Window Management API. | None, since browsers tell neither. |
+| Platform | Source | Refresh rate and modes | Headroom |
+| --- | --- | --- | --- |
+| macOS | The screens of AppKit and the displays of Core Graphics. | The most frames per second of the screen, and every mode that the desktop can run in, the ones of low resolution included. | The current headroom of extended dynamic range of the screen, which grows once a window asks for extended range and follows the brightness of the screen. |
+| Windows | The monitors of the desktop and the display configuration, which gives the friendly name and the device path. | The rate of the current mode, and every mode in true color. | The peak brightness of the monitor that DXGI tells over the SDR white of the settings of Windows, while Windows drives the monitor in high dynamic range, and 1 otherwise. |
+| Linux | The monitors of RandR through X11, and their first output, also through XWayland in a Wayland session. A Wayland session without X11 reads the outputs that the compositor announces through SDL. The name of such a display is the description of its output, or the model of its monitor when the compositor gives no description, so two monitors of one model may share it, and a compositor names a virtual output as it likes, as sway calls `HEADLESS-1` "Headless output 2". Its scale is the pixels in a point of the output. | The rate of the mode of the output, and its modes in pixels. | 1, since neither X11 nor SDL tells it. |
+| iOS and iPadOS | The screen of the device, and the screen of every scene of the app, such as the scene that UIKit connects for an external display, or a window that Stage Manager moved to an external display. | The most frames per second of the screen, and the sizes of its modes. | The current headroom of extended dynamic range of the screen, from iOS 16. |
+| tvOS | The TV. | The most frames per second of the screen. tvOS lists no modes. | The current headroom of extended dynamic range of the TV, from tvOS 16. |
+| visionOS | The window of the app in the space around the person, with its size in points, the scale of its traits and its safe area as the work area, since visionOS shows apps in windows and has no screens. | None, since visionOS tells neither. | 1, since visionOS tells no headroom of what shows the window. |
+| Mac Catalyst | The screen of the window. | As on iPadOS. | As on iPadOS. |
+| Android | The display manager, which reports the built-in screen, external displays, cast screens and the secondary screens of a device. | The rate of the display and its modes. | The ratio of the brightest light to the white of standard content, from Android 14 on displays that tell it, and 1 otherwise. |
+| Web | The screen of the page, and every screen of the device once the person allows it through the Window Management API. | None, since browsers tell neither. | 1, since browsers tell only whether a screen has high dynamic range. |
 
 ## Following the changes
 

@@ -21,6 +21,7 @@ void Displays::receive(std::string_view json, int windowDisplay) {
             .workArea = {work[0].get<float>(), work[1].get<float>(), work[2].get<float>(), work[3].get<float>()},
             .scale = item.at("scale").get<float>(),
             .refreshRate = item.at("refreshRate").get<float>(),
+            .headroom = item.at("headroom").get<float>(),
             .primary = item.at("primary").get<bool>(),
         });
         for (const core::Json& mode : item.at("modes")) {

@@ -31,7 +31,7 @@ function(haylen_link_runtime_platform target scope)
     list(TRANSFORM frameworks PREPEND "-framework ")
     target_link_libraries(${target} ${scope} ${frameworks})
   elseif(HAYLEN_PLATFORM STREQUAL "windows")
-    target_link_libraries(${target} ${scope} shell32 shcore shlwapi ole32 oleaut32 advapi32 uuid dwrite mfplat mfreadwrite mfuuid uiautomationcore)
+    target_link_libraries(${target} ${scope} shell32 shcore shlwapi ole32 oleaut32 advapi32 uuid dxgi dwrite mfplat mfreadwrite mfuuid uiautomationcore)
   elseif(HAYLEN_PLATFORM STREQUAL "android")
     target_link_libraries(${target} ${scope} ${HAYLEN_ANDROID_LIBRARIES})
     # Java finds the native sides of GameActivity and of the runtime through JNI entries that nothing in the library references, so every library that links the runtime takes the entry of GameActivity and `JNI_OnLoad`, whose file holds every JNI entry of the runtime.

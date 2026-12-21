@@ -47,9 +47,11 @@ class Desktop final {
     };
 
     // The id and the name of a monitor.
+    // The SDR white is the brightness in nits that Windows gives the white of standard content on a display of high dynamic range, or 0 where it gives none.
     struct Identity {
         std::string id;
         std::string name;
+        float sdrWhite = 0.0F;
     };
 
     [[nodiscard]] static HWND getWindow();
@@ -58,6 +60,7 @@ class Desktop final {
     [[nodiscard]] static RECT toOuterFrame(HWND window, RECT content);
     [[nodiscard]] static Identity identify(std::wstring_view device);
     [[nodiscard]] static std::vector<Display::Mode> getModes(const wchar_t* device, float scale);
+    [[nodiscard]] static float getHeadroom(HMONITOR monitor, float sdrWhite);
     static BOOL CALLBACK addDisplay(HMONITOR monitor, HDC context, LPRECT area, LPARAM list);
     static LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 

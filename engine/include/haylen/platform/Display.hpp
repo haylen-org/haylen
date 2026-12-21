@@ -15,7 +15,7 @@
 
 namespace haylen::platform {
 
-// A display that the device shows pictures on: a monitor of a desktop, the screen of a phone, a tablet or a TV, an external display attached to one, or a screen that a browser lets the page see. The id stays the same while the display stays connected, and across runs where the platform knows the display again, while the place of the display in the list changes as others connect and disconnect. The bounds cover the whole display and the work area is the part apps may use, without the taskbar, the Dock, the menu bar or the bars of the system, both in points. The displays of a desktop share its points, with y down from the top left corner of the primary display, while each display of a platform without a desktop has its own points from its top left corner. The scale is the number of pixels in a point, and a refresh rate of 0 means that the platform does not tell it. A display comes from the system, or from a plugin that shows the app on a surface of its own, such as the car display of CarPlay, which names the plugin and may tell whether it shows light or dark colors.
+// A display that the device shows pictures on: a monitor of a desktop, the screen of a phone, a tablet or a TV, an external display attached to one, or a screen that a browser lets the page see. The id stays the same while the display stays connected, and across runs where the platform knows the display again, while the place of the display in the list changes as others connect and disconnect. The bounds cover the whole display and the work area is the part apps may use, without the taskbar, the Dock, the menu bar or the bars of the system, both in points. The displays of a desktop share its points, with y down from the top left corner of the primary display, while each display of a platform without a desktop has its own points from its top left corner. The scale is the number of pixels in a point, a refresh rate of 0 means that the platform does not tell it, and the headroom is the brightest light that the display shows now as a multiple of the white of standard content, 1 for a display of standard range and where the platform does not tell it. A display comes from the system, or from a plugin that shows the app on a surface of its own, such as the car display of CarPlay, which names the plugin and may tell whether it shows light or dark colors.
 struct Display {
     enum class Origin : std::uint8_t {
         System,
@@ -38,6 +38,7 @@ struct Display {
     math::Rect2D workArea;
     float scale = 1.0F;
     float refreshRate = 0.0F;
+    float headroom = 1.0F;
     bool primary = false;
     std::vector<Mode> modes{};
     Origin origin = Origin::System;

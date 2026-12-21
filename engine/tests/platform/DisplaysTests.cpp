@@ -84,7 +84,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     fixture.engine().getEvents().on<Outputs::OutputHidden>([&heard](const Outputs::OutputHidden&, core::EventBus::Event&) { heard.emplace_back("hidden"); }, {.owner = owner.getLifetime()});
     fixture.engine().getEvents().on<Outputs::OutputClosed>([&heard](const Outputs::OutputClosed& event, core::EventBus::Event&) { heard.push_back("closed " + std::to_string(static_cast<int>(event.ending))); }, {.owner = owner.getLifetime()});
 
-    // The display joins the list in the next frame, after the displays of the system, with its plugin and its appearance.
+    // The display joins the list in the next frame, after the displays of the system, with its plugin, its appearance and the headroom of standard range, which its plugin does not know.
     provider->client().add(describe());
     EXPECT_EQ(fixture.engine().getDisplays().find("test.car.dash"), nullptr);
     fixture.frames(1);
@@ -93,6 +93,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     EXPECT_EQ(display->origin, Display::Origin::Plugin);
     EXPECT_EQ(display->plugin, "test.car");
     EXPECT_EQ(display->appearance, std::optional(Theme::Dark));
+    EXPECT_EQ(display->headroom, 1.0F);
     EXPECT_EQ(fixture.engine().getDisplays().getAll().back().id, "test.car.dash");
 
     // An output on it shows in the next frame on the surface of the display, in its pixels, with its work area and its appearance.
@@ -139,6 +140,16 @@ TEST_F(DisplaysTest, RefusesDisplaysAndInputThatItCannotTakeWithTheReason) {
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The display \"other.dash\" of the plugin \"test.car\" needs an id that starts with \"test.car.\".");
+    }
+
+    DisplaysClient::Description dim = describe();
+    dim.headroom = 0.5F;
+    try {
+        provider->client().add(dim);
+        FAIL() << "A display whose brightest light is below the white of standard content was added.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The display \"test.car.dash\" needs a headroom of 1 or more, the brightest light that it shows as a multiple of the white of standard content, or 0 when the plugin does not know it.");
     }
 
     provider->client().add(describe());

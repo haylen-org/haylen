@@ -116,7 +116,7 @@ std::vector<Display::Mode> Desktop::getModes(CGDirectDisplayID display) {
     return modes;
 }
 
-// The visible frame of a screen leaves out the menu bar and the Dock. The panels of laptops report no refresh rate in their modes, so the rate of a display is the most frames per second that its screen shows.
+// The visible frame of a screen leaves out the menu bar and the Dock. The panels of laptops report no refresh rate in their modes, so the rate of a display is the most frames per second that its screen shows. The headroom is the brightest light that the screen shows now above the white of standard content, which grows once a window asks for extended range and follows the brightness of the screen.
 std::vector<Display> Desktop::getDisplays() {
     NSArray<NSScreen*>* screens = NSScreen.screens;
     std::vector<Display> displays;
@@ -129,7 +129,7 @@ std::vector<Display> Desktop::getDisplays() {
             mode.refreshRate = mode.refreshRate > 0.0F ? mode.refreshRate : rate;
         }
 
-        displays.push_back({.id = getDisplayId(screen), .name = screen.localizedName.UTF8String, .bounds = toDesktop(screen.frame), .workArea = toDesktop(screen.visibleFrame), .scale = static_cast<float>(screen.backingScaleFactor), .refreshRate = rate, .primary = screen == screens.firstObject, .modes = std::move(modes)});
+        displays.push_back({.id = getDisplayId(screen), .name = screen.localizedName.UTF8String, .bounds = toDesktop(screen.frame), .workArea = toDesktop(screen.visibleFrame), .scale = static_cast<float>(screen.backingScaleFactor), .refreshRate = rate, .headroom = static_cast<float>(screen.maximumExtendedDynamicRangeColorComponentValue), .primary = screen == screens.firstObject, .modes = std::move(modes)});
     }
 
     return displays;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `16a628c7e9991dc06f3e1501a1be6b9fc0c3e2cde85134b848aa2fc48a18c95b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `52afec6cb0bd979027d5b1e5249e8f72fefce120c1fe8b4a9ba2bd91242ef8c3`.
 #pragma once
 
 #include <array>
@@ -62,6 +62,7 @@ class DisplaysClient final {
         math::Rect2D workArea{};
         float scale{};
         float refreshRate{};
+        float headroom{};
         DisplaysClient::Appearance appearance{};
         DisplaysClient::SurfaceKind surfaceKind{};
         std::uint64_t surface{};
@@ -78,6 +79,7 @@ class DisplaysClient final {
             result.workArea = core::ContractValues::toC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
+            result.headroom = value.headroom;
             result.appearance = static_cast<std::uint32_t>(value.appearance);
             result.surfaceKind = static_cast<std::uint32_t>(value.surfaceKind);
             result.surface = value.surface;
@@ -92,6 +94,7 @@ class DisplaysClient final {
             result.workArea = core::ContractValues::fromC(value.workArea);
             result.scale = value.scale;
             result.refreshRate = value.refreshRate;
+            result.headroom = value.headroom;
             result.appearance = static_cast<DisplaysClient::Appearance>(value.appearance);
             result.surfaceKind = static_cast<DisplaysClient::SurfaceKind>(value.surfaceKind);
             result.surface = value.surface;

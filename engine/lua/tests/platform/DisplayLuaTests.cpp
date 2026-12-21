@@ -22,7 +22,7 @@ class DisplayLuaTest : public ::testing::Test {
     // A primary display with a menu bar and a slower one to its right.
     [[nodiscard]] static std::vector<haylen::platform::Display> twoDisplays() {
         return {
-            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 25.0F, 1920.0F, 1055.0F}, .scale = 2.0F, .refreshRate = 120.0F, .primary = true, .modes = {{.width = 3840, .height = 2160, .refreshRate = 120.0F, .scale = 2.0F}}},
+            {.id = "main-id", .name = "main", .bounds = {0.0F, 0.0F, 1920.0F, 1080.0F}, .workArea = {0.0F, 25.0F, 1920.0F, 1055.0F}, .scale = 2.0F, .refreshRate = 120.0F, .headroom = 4.0F, .primary = true, .modes = {{.width = 3840, .height = 2160, .refreshRate = 120.0F, .scale = 2.0F}}},
             {.id = "side-id", .name = "side", .bounds = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .workArea = {1920.0F, 0.0F, 1280.0F, 1024.0F}, .scale = 1.0F, .refreshRate = 60.0F, .modes = {{.width = 1280, .height = 1024, .refreshRate = 60.0F}, {.width = 1024, .height = 768, .refreshRate = 75.0F}}},
         };
     }
@@ -53,7 +53,7 @@ TEST_F(DisplayLuaTest, ListsTheDisplaysWithTheirModes) {
     fixture.device().setDisplays(twoDisplays());
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
     fixture.runLua("display = require('haylen.display') window = require('haylen.window')");
-    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect2D(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 true");
+    EXPECT_EQ(fixture.lua("local all = display.list() return #all .. ' ' .. all[1].id .. ' ' .. all[1].name .. ' ' .. tostring(all[1].workArea) .. ' ' .. all[1].scale .. ' ' .. all[1].refreshRate .. ' ' .. all[1].headroom .. ' ' .. all[2].headroom .. ' ' .. tostring(all[1].primary)"), "2 main-id main Rect2D(0.0, 25.0, 1920.0, 1055.0) 2.0 120.0 4.0 1.0 true");
     EXPECT_EQ(fixture.lua("local side = display.list()[2] return tostring(side.bounds) .. ' ' .. tostring(side.primary) .. ' ' .. #side.modes .. ' ' .. side.modes[2].width .. 'x' .. side.modes[2].height .. ' ' .. side.modes[2].refreshRate .. ' ' .. side.modes[2].scale"), "Rect2D(1920.0, 0.0, 1280.0, 1024.0) false 2 1024x768 75.0 1.0");
 
     // The display of the window holds most of it, and a window placed by the id of a display lands there.
