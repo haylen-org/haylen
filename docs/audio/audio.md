@@ -108,18 +108,46 @@ end
 audio.play(audio.newSound(table.concat(samples), {format = 'float32', sampleRate = rate, channels = 1}))
 ```
 
-### Audio streams of plugins
+### Audio streams
 
-A plugin can feed an audio stream that the app plays as a voice. The native part of the plugin fills the stream, such as from a microphone, a speech synthesizer or a radio of the network. The stream works like this:
+An audio stream plays samples that arrive while it plays. The app makes one with [`audio.newStream`](../lua-api/audio.md#audionewstreamoptions) and fills it itself, such as a synthesizer, a tracker or audio that the app decodes. A plugin can also feed one, which its native part fills from a microphone, a speech synthesizer or a radio of the network. The stream works like this:
 
-- Native code pushes samples from any thread into a lock-free ring of the stream, in its own sample rate, channels and format.
+- The producer pushes samples into a lock-free ring of the stream, in its own sample rate and channels. A script pushes the samples of a frame in one call of `stream:push`, from a float buffer or a data view, never one call for each sample. Native code pushes from any thread, one thread at a time, in floats or 16-bit integers.
 - The voice reads the ring on the audio thread. It turns the samples into floats, resamples them to the rate of the mixer and spreads them over its channels.
 - A voice that finds fewer samples than it needs plays silence for the rest and counts an underrun. It never ends by itself.
 - The voice takes the options of `audio.play` that make sense for a live stream. So it plays through a bus, follows the pause through its process mode, takes effects and can be positional. A loop, a start time and a pitch variation mean nothing for it.
-- The ring has one reader, so a new voice of a stream takes it over from the voice that played it before.
+- The ring has one reader, so a new voice of a stream takes it over from the voice that played it before. It has one producer too, so a script pushes only into the streams it made.
 - The app can also read the newest samples into a float buffer, such as for a level meter.
 
-The [`haylen.bridge` reference](../lua-api/bridge.md#audiostream) describes the Lua side, and the [plugin guide](../platform/plugins.md#streams) shows how native code pushes samples.
+A script keeps the ring ahead of the voice by filling, in every frame, the room that the voice made: `capacity - buffered` frames. The ring is the latency of the stream, so a capacity of a tenth of a second plays a change of the synthesizer within that time and survives a frame that comes that late.
+
+```lua
+local audio = require('haylen.audio')
+local collections = require('haylen.collections')
+
+local scene = require('haylen.scene')
+
+local stream = audio.newStream({sampleRate = 48000, capacity = 4800})
+local block = collections.newFloatBuffer(stream.capacity)
+local phase = 0
+
+scene.push({
+    enter = function(self)
+        self.voice = stream:play({bus = 'sfx'})
+    end,
+    update = function(self, dt)
+        -- Fills the room in the ring with a square wave of 220 hertz.
+        local frames = stream.capacity - stream.buffered
+        for index = 1, frames do
+            block[index] = phase < 0.5 and 0.2 or -0.2
+            phase = (phase + 220 / stream.sampleRate) % 1
+        end
+        stream:push(block, frames)
+    end,
+})
+```
+
+The [`haylen.audio` reference](../lua-api/audio.md#audiostream) describes the Lua side, and the [plugin guide](../platform/plugins.md#streams) shows how native code pushes samples.
 
 ### Sound formats of plugins
 

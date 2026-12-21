@@ -161,6 +161,8 @@ TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {
     EXPECT_EQ(streams.openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 3200), audio);
     EXPECT_EQ(streams.findAudio("stream-tests", "registry"), audio);
     EXPECT_EQ(audio->getCapacity(), 1600U);
+    EXPECT_TRUE(streams.holdsAudio(*audio));
+    EXPECT_FALSE(streams.holdsAudio(AudioStream(16000, 1, AudioStream::Format::Int16, 1600)));
     EXPECT_THROW((void)streams.openAudio("stream-tests", "registry", 16000, 2, AudioStream::Format::Int16, 1600), std::invalid_argument);
     EXPECT_THROW((void)streams.openAudio("stream-tests", "", 16000, 1, AudioStream::Format::Int16, 1600), std::invalid_argument);
     EXPECT_THROW((void)streams.openAudio("stream-tests", "silent", 16000, 1, AudioStream::Format::Int16, 0), std::invalid_argument);

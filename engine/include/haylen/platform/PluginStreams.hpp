@@ -24,6 +24,9 @@ class PluginStreams final {
     std::shared_ptr<AudioStream> openAudio(std::string_view plugin, std::string_view name, std::uint32_t sampleRate, std::uint32_t channels, AudioStream::Format format, std::size_t capacityFrames);
     [[nodiscard]] std::shared_ptr<AudioStream> findAudio(std::string_view plugin, std::string_view name);
 
+    // Tells whether the stream is one that a native part opened, which only that native code pushes into.
+    [[nodiscard]] bool holdsAudio(const AudioStream& stream);
+
   private:
     // Plugin ids have no dots, so the id and the name joined by a dot, like the methods of plugins, name one stream.
     [[nodiscard]] static std::string makeKey(std::string_view plugin, std::string_view name);

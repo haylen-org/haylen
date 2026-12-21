@@ -347,70 +347,11 @@ Returns the [`ExternalTexture`](graphics.md#externaltexture) of the video stream
 
 ### handle:audioStream(name)
 
-Returns the [`AudioStream`](#audiostream) `name` that the native part of the plugin opened, or `nil` until the native part opens it.
+Returns the [`AudioStream`](audio.md#audiostream) `name` that the native part of the plugin opened, or `nil` until the native part opens it. The native part pushes its samples, so the app plays and reads the stream, and its `push` raises an error.
 
 ### handle:openScreenAsync(name, input, options)
 
 Opens the screen `name` of the plugin, which covers the app until it ends, and returns a promise that the result of the screen settles. The [screens](#screens) section lists its options and codes.
-
-## AudioStream
-
-An `AudioStream`, named `haylen.AudioStream` in messages, plays the samples that the native part of a plugin pushes, such as a microphone, a synthesized voice or decoded network audio. Get one with [`handle:audioStream(name)`](#handleaudiostreamname). The native part pushes samples into a ring from any thread, and the stream plays as a voice of [`haylen.audio`](audio.md). The voice resamples the stream to the rate of the mixer. It plays silence where samples have not arrived, and it counts each read that found the ring short as an underrun. It never ends by itself, so `voice:stop()` ends it. Two values of the same stream are equal with `==`.
-
-### stream:play(options)
-
-Starts a voice that plays the stream and returns its [`Voice`](audio.md#voice). The table `options` takes the options of [`audio.play`](audio.md#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode` and `effects`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
-
-### stream:read(buffer)
-
-Copies the newest samples that native code pushed into a float buffer of [`haylen.collections`](collections.md#float-buffers). The samples are interleaved by channel, in whole frames, oldest first from the first value. The method returns how many values it wrote, which is fewer while less has arrived. Use it for level meters and waveforms, whether a voice plays the stream or not.
-
-### Properties
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `sampleRate` | integer | The sample rate of the stream in hertz. |
-| `channels` | integer | The number of channels of the stream. |
-| `underruns` | integer | How many reads of its voices found fewer samples than they needed, since samples started to arrive. |
-
-The properties are read-only.
-
-```lua
-local haylen = require('haylen')
-local collections = require('haylen.collections')
-local bridge = require('haylen.bridge')
-local scene = require('haylen.scene')
-
-local microphone = bridge.plugin('mic-kit')
-local samples = collections.newFloatBuffer(1024)
-
-scene.push({
-    enter = function(self)
-        haylen.spawn(function()
-            microphone:callAsync('start'):await()
-            self.stream = microphone:audioStream('input')
-            self.voice = self.stream:play({bus = 'sfx', volume = 0.8})
-            print(self.stream.sampleRate .. ' Hz, ' .. self.stream.channels .. ' channels.')
-        end, {owner = self})
-    end,
-    update = function(self, dt)
-        if self.stream then
-            local count = self.stream:read(samples)
-            local peak = 0
-            for index = 1, count do
-                peak = math.max(peak, math.abs(samples[index]))
-            end
-            self.level = peak
-            self.dropouts = self.stream.underruns
-        end
-    end,
-    exit = function(self)
-        if self.voice then
-            self.voice:stop()
-        end
-    end,
-})
-```
 
 ## Bytes
 

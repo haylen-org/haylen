@@ -1,5 +1,6 @@
 #include "haylen/platform/PluginStreams.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace haylen::platform {
@@ -57,6 +58,11 @@ std::shared_ptr<AudioStream> PluginStreams::findAudio(std::string_view plugin, s
     const std::scoped_lock lock(mutex);
     const auto found = audios.find(key);
     return found != audios.end() ? found->second : nullptr;
+}
+
+bool PluginStreams::holdsAudio(const AudioStream& stream) {
+    const std::scoped_lock lock(mutex);
+    return std::ranges::any_of(audios, [&stream](const auto& entry) { return entry.second.get() == &stream; });
 }
 
 } // namespace haylen::platform

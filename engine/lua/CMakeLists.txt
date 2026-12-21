@@ -167,6 +167,7 @@ set(HAYLEN_LUA_SOURCES
   src/assets/ScriptedSource.cpp
   src/assets/ScriptedType.cpp
   src/audio/AudioBinding.cpp
+  src/audio/AudioStreamBinding.cpp
   src/audio/EffectBinding.cpp
   src/audio/HrtfSetBinding.cpp
   src/audio/TapBinding.cpp

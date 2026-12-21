@@ -78,6 +78,46 @@ async.spawn(function()
 end)
 ```
 
+#### audio.newStream(options)
+
+Makes an [`AudioStream`](#audiostream) that the app fills with samples while it plays, such as a synthesizer, a tracker or audio that the app decodes itself. The app pushes the samples of a frame in one call of [`stream:push`](#streampushsamples-frames), never one call for each sample, and the stream plays as a voice with a bus, effects and a position. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sampleRate` | integer | `48000` | The samples of each channel in one second, from `8000` to `192000`. The voice resamples them to the rate of the mixer. |
+| `channels` | integer | `1` | The channels of each frame, from `1` to `8`. |
+| `capacity` | integer | A fifth of a second | The frames that the ring of the stream holds. A larger ring survives a slow frame, and a smaller one plays what the app pushes sooner. |
+
+A rate, a channel count or a capacity outside its range raises an error that names the range, and any other key raises `Unknown option "<key>".`.
+
+```lua
+local audio = require('haylen.audio')
+local collections = require('haylen.collections')
+local scene = require('haylen.scene')
+
+local stream = audio.newStream({sampleRate = 48000, channels = 1, capacity = 4800})
+local block = collections.newFloatBuffer(4800)
+local phase = 0
+
+scene.push({
+    enter = function(self)
+        self.voice = stream:play({bus = 'sfx', volume = 0.5})
+    end,
+    update = function(self, dt)
+        -- Fills the room that the voice made since the last frame with a sine wave of 440 hertz.
+        local frames = stream.capacity - stream.buffered
+        for index = 1, frames do
+            block[index] = math.sin(phase) * 0.3
+            phase = phase + 2 * math.pi * 440 / stream.sampleRate
+        end
+        stream:push(block, frames)
+    end,
+    exit = function(self)
+        self.voice:stop()
+    end,
+})
+```
+
 #### audio.play(sound, options)
 
 Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options` is optional.
@@ -1047,7 +1087,7 @@ end)
 
 ## Voice
 
-A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that [`audio.play`](#audioplaysound-options), [`audio.playMusic`](#audioplaymusicsound-options) and the `play` of an [audio stream](bridge.md#audiostream) return. The handle stays valid once the voice ended: its properties then read `0`, `false`, `'inherit'`, `nil` or an empty list, and its setters and methods do nothing, so an app never has to check a voice before it stops it. Two handles of the same voice compare equal with `==`. Reading a member that a voice does not have raises `The type "haylen.Voice" has no member "<name>".`.
+A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that [`audio.play`](#audioplaysound-options), [`audio.playMusic`](#audioplaymusicsound-options) and the `play` of an [`AudioStream`](#audiostream) return. The handle stays valid once the voice ended: its properties then read `0`, `false`, `'inherit'`, `nil` or an empty list, and its setters and methods do nothing, so an app never has to check a voice before it stops it. Two handles of the same voice compare equal with `==`. Reading a member that a voice does not have raises `The type "haylen.Voice" has no member "<name>".`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1342,6 +1382,83 @@ local audio = require('haylen.audio')
 local tap = audio.tapMaster()
 tap:close()
 print(tap.closed)
+```
+
+## AudioStream
+
+An `AudioStream`, named `haylen.AudioStream` in messages, plays samples that arrive while it plays. The app makes one with [`audio.newStream`](#audionewstreamoptions) and fills it itself, and the native part of a plugin feeds the one that [`handle:audioStream(name)`](bridge.md#handleaudiostreamname) returns, such as a microphone, a synthesized voice or decoded network audio. The samples wait in a ring, and the stream plays as a voice. The voice resamples the stream to the rate of the mixer. It plays silence where samples have not arrived, and it counts each read that found the ring short as an underrun. It never ends by itself, so `voice:stop()` ends it. Two values of the same stream are equal with `==`.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `sampleRate` | integer | The sample rate of the stream in hertz. |
+| `channels` | integer | The number of channels of the stream. |
+| `capacity` | integer | The frames that the ring holds. |
+| `buffered` | integer | The frames that wait in the ring for the voice, so `capacity - buffered` is the room for the next push. |
+| `underruns` | integer | How many reads of its voices found fewer samples than they needed, since samples started to arrive. |
+
+The properties are read-only.
+
+### stream:push(samples, frames)
+
+Pushes the first `frames` frames of `samples` into the ring and returns how many frames fit. The value `samples` is a float buffer of [`haylen.collections`](collections.md#float-buffers) or a [data view](bridge.md#data-views) of 32-bit floats, interleaved by channel, which the stream reads in place. Without `frames`, it pushes every whole frame of the samples. Frames that do not fit while the ring is full are dropped. Only a stream of `audio.newStream` takes samples from the app, since the ring takes one producer at a time.
+
+- Samples that are neither a float buffer nor a data view raise `An audio stream takes its samples from a float buffer or a data view of floats.`.
+- More frames than the samples hold raise `The samples hold <whole> whole frames of <channels> channels, so they have no <frames> frames to push.`.
+- A stream of a plugin raises `The native part of its plugin pushes the samples of this audio stream, so a script only reads it. Make a stream that a script pushes into with "audio.newStream".`.
+
+```lua
+local audio = require('haylen.audio')
+local collections = require('haylen.collections')
+
+local stream = audio.newStream({channels = 2, capacity = 2048})
+local block = collections.newFloatBuffer(2 * 256)
+block:fill(0.1, 1, #block)
+print(stream:push(block), stream.buffered)
+```
+
+### stream:play(options)
+
+Starts a voice that plays the stream and returns its [`Voice`](#voice). The table `options` takes the options of [`audio.play`](#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `lowFrequencySend`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode`, `effects` and `panningModel`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
+
+### stream:read(buffer)
+
+Copies the newest samples of the stream into a float buffer of [`haylen.collections`](collections.md#float-buffers). The samples are interleaved by channel, in whole frames, oldest first from the first value. The method returns how many values it wrote, which is fewer while less has arrived. Use it for level meters and waveforms, whether a voice plays the stream or not.
+
+```lua
+local haylen = require('haylen')
+local collections = require('haylen.collections')
+local bridge = require('haylen.bridge')
+local scene = require('haylen.scene')
+
+local microphone = bridge.plugin('mic-kit')
+local samples = collections.newFloatBuffer(1024)
+
+scene.push({
+    enter = function(self)
+        haylen.spawn(function()
+            microphone:callAsync('start'):await()
+            self.stream = microphone:audioStream('input')
+            self.voice = self.stream:play({bus = 'sfx', volume = 0.8})
+            print(self.stream.sampleRate .. ' Hz, ' .. self.stream.channels .. ' channels.')
+        end, {owner = self})
+    end,
+    update = function(self, dt)
+        if self.stream then
+            local count = self.stream:read(samples)
+            local peak = 0
+            for index = 1, count do
+                peak = math.max(peak, math.abs(samples[index]))
+            end
+            self.level = peak
+            self.dropouts = self.stream.underruns
+        end
+    end,
+    exit = function(self)
+        if self.voice then
+            self.voice:stop()
+        end
+    end,
+})
 ```
 
 ## AudioZone

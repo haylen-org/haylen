@@ -93,6 +93,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   audio/AnalyzerLuaTests.cpp
   audio/AudioLuaTests.cpp
   audio/AudioOutputTests.cpp
+  audio/AudioStreamLuaTests.cpp
   audio/AudioTapLuaTests.cpp
   audio/BinauralLuaTests.cpp
   audio/MixerLuaTests.cpp

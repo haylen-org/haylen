@@ -15,5 +15,6 @@ return {
         {code = 'AUD-011', dimension = '2d', title = 'Seeking a long track', description = 'A streamed Ogg Vorbis track of two and a half minutes that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on.', module = 'seeking'},
         {code = 'AUD-013', dimension = '2d', title = 'Spectrum and waveform', description = 'The spectrum of the music or of the whole output as bars on a scale of octaves and its newest samples as a waveform, from an analyzer effect with its size and smoothing.', module = 'analyzer'},
         {code = 'AUD-014', dimension = '2d', title = 'Sound around the head', description = 'A crackling fire that circles the head of the listener, rises above and below it or passes close to the ears, through the responses of the ears or panned to the speakers, with the direction and the distance it plays from.', module = 'binaural'},
+        {code = 'AUD-015', dimension = '2d', title = 'Synthesizer', description = 'A synthesizer that a script runs while it plays: plucked notes of a chosen wave from the keys or a melody, written into an audio stream once a frame and played through a low-pass filter, with the newest samples of the stream as a waveform and what every push took.', module = 'synthesizer'},
     },
 }
