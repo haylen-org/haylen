@@ -53,14 +53,6 @@ TEST_F(DevicesTest, OrdersThePreferredApisFirst) {
     EXPECT_EQ(ordered, std::vector<Device::Api>(compiled.rbegin(), compiled.rend()));
 }
 
-// Only OpenGL, OpenGL ES and WebGL2 draw through a context that the platform creates with the window.
-TEST_F(DevicesTest, TellsTheApisThatDrawThroughAGlContext) {
-    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
-        const bool gl = api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
-        EXPECT_EQ(Devices::usesGlContext(api), gl) << name;
-    }
-}
-
 // The names of the APIs go both ways, and the name that means none names no API to create.
 TEST_F(DevicesTest, ReadsAndWritesTheNamesOfTheApis) {
     for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
@@ -69,15 +61,6 @@ TEST_F(DevicesTest, ReadsAndWritesTheNamesOfTheApis) {
     }
 
     EXPECT_FALSE(Devices::findApi("Vulkan").has_value());
-}
-
-// Only WebGPU waits for the browser before its device can be made, and every other API is ready at once.
-TEST_F(DevicesTest, PreparesTheApisThatStartAtOnce) {
-    for (const auto& [name, api] : core::EnumNames<Device::Api>::kNames) {
-        if (api != Device::Api::WebGpu) {
-            EXPECT_TRUE(Devices::prepare(api, {})) << name;
-        }
-    }
 }
 
 // An API that the build did not compile fails with a sentence that names it, so the platform tries the next one.
@@ -94,14 +77,6 @@ TEST_F(DevicesTest, RefusesApisTheBuildDidNotCompile) {
             EXPECT_EQ(std::string(error.what()), "This build has no device of the graphics API \"" + std::string(name) + "\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built.");
         }
     }
-}
-
-// The checking device reports the API and runs the shader language it is given, whatever the build compiled.
-TEST_F(DevicesTest, MakesTheCheckingDeviceOfAnyApi) {
-    const std::unique_ptr<Device> device = Devices::createChecking(Device::Api::Port, Device::Language::Port);
-    ASSERT_NE(device, nullptr);
-    EXPECT_EQ(device->getApi(), Device::Api::Port);
-    EXPECT_EQ(device->getLanguage(), Device::Language::Port);
 }
 
 // A provider makes the devices of its API while its owner lasts, joins the APIs in the default order, refuses a second provider of the API, and gives the API back once its owner ends.

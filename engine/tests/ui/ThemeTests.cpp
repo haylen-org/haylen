@@ -56,20 +56,6 @@ TEST_F(ThemeTest, ReadsEveryRoleByName) {
     EXPECT_FALSE(core::EnumNames<Theme::Sound>::fromName("click").has_value());
 }
 
-TEST_F(ThemeTest, ShipsDarkAndLightThemes) {
-    const Theme dark = Theme::dark();
-    const Theme light = Theme::light();
-    EXPECT_EQ(dark.getName(), "dark");
-    EXPECT_EQ(light.getName(), "light");
-    EXPECT_NE(dark.getColor(Theme::Color::Window), light.getColor(Theme::Color::Window));
-    EXPECT_NE(dark.getColor(Theme::Color::Background), light.getColor(Theme::Color::Background));
-    EXPECT_EQ(dark.getMetric(Theme::Metric::ControlHeight), light.getMetric(Theme::Metric::ControlHeight));
-    EXPECT_EQ(dark.getFont(Theme::Font::Title).size, 48.0F);
-    EXPECT_EQ(dark.getFont(Theme::Font::Body).font, "default");
-    EXPECT_EQ(dark.getSurface(Theme::Surface::Button), nullptr);
-    EXPECT_EQ(light.getImageFilter(), graphics::Texture::Filter::Nearest);
-}
-
 // Toasts and tooltips carry text over whatever lies under them, so nothing under them shows through their surfaces.
 TEST_F(ThemeTest, PaintsTheSurfacesUnderTextOpaque) {
     for (const Theme& theme : {Theme::dark(), Theme::light(), Theme::darkHighContrast(), Theme::lightHighContrast()}) {

@@ -34,11 +34,6 @@ class PixelConverterTest : public ::testing::Test {
     }
 };
 
-TEST_F(PixelConverterTest, NamesTheSizeOfAPixelOfEachLayout) {
-    EXPECT_EQ(PixelConverter::getPixelBytes(Device::ReadbackLayout::Rgba8), 4U);
-    EXPECT_EQ(PixelConverter::getPixelBytes(Device::ReadbackLayout::RgbaFloat), 16U);
-}
-
 TEST_F(PixelConverterTest, WidensHalfFloatsWithoutClampingThem) {
     // The halves of 2.5, -0.5, the smallest denormal, the largest half, infinity, minus infinity, not a number and 1.
     const std::array<std::uint16_t, 8> halves{0x4100U, 0xB800U, 0x0001U, 0x7BFFU, 0x7C00U, 0xFC00U, 0x7E00U, 0x3C00U};

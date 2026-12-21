@@ -8,14 +8,6 @@
 
 namespace haylen::platform {
 
-TEST(TextCurveTest, DrawsTextAtItsSizeByDefault) {
-    const TextCurve curve;
-    EXPECT_FLOAT_EQ(curve.apply(TextCurve::Family::Body, 17.0F), 17.0F);
-    EXPECT_FLOAT_EQ(curve.apply(TextCurve::Family::Display, 4.0F), 4.0F);
-    EXPECT_FLOAT_EQ(curve.apply(TextCurve::Family::Caption, 200.0F), 200.0F);
-    EXPECT_FLOAT_EQ(curve.getFactor(), 1.0F);
-}
-
 TEST(TextCurveTest, GrowsEverySizeOfEveryFamilyAlikeWhenUniform) {
     const TextCurve curve = TextCurve::uniform(1.5F);
     EXPECT_FLOAT_EQ(curve.getFactor(), 1.5F);

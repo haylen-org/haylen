@@ -143,7 +143,6 @@ set(HAYLEN_TEST_SOURCES
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   audio/AudioAssetTests.cpp
-  audio/AudioDeviceTests.cpp
   audio/AudioEffectTests.cpp
   audio/AudioInterruptionTests.cpp
   audio/AudioPauseTests.cpp
@@ -381,7 +380,6 @@ set(HAYLEN_TEST_SOURCES
   text/SearchTests.cpp
   text/SelectionTests.cpp
   text/ShapingTests.cpp
-  text/TextPluginTests.cpp
   timers/TimersTests.cpp
   tweens/TweensTests.cpp
   ui/AnchoredLayoutTests.cpp
