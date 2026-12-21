@@ -14,9 +14,9 @@ local Loading = haylen.class('Loading', SceneTest)
 
 Loading.code = [[
 scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView(), loadingDelay = 0.2, minimumLoadingTime = 0.6})
-scene.spawn(self, function()
+haylen.spawn(function()
     if scene.preloadAsync(card, 'preloaded'):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
-end)
+end, {owner = self})
 events.on('sceneLoadFailed', function(failure)
     scene.push(ErrorCard(failure.error))
     return true
@@ -111,14 +111,14 @@ function Loading:preloadAsync()
     local card = self:card('Preloaded', {caption = 'It loaded while the test kept running'})
     self.preloading = card
     self:set('preload', {enabled = false})
-    self:spawn(function()
+    haylen.spawn(function()
         local loaded = scene.preloadAsync(card, 'preloaded'):await()
         self.preloading = nil
         self:set('preload', {enabled = true})
         if loaded then
             scene.push(card, {effect = 'crossFade', duration = 0.5})
         end
-    end)
+    end, {owner = self})
 end
 
 -- The load fails halfway, the test stays on top, and a listener of `sceneLoadFailed` takes the message and routes to a card that shows it.

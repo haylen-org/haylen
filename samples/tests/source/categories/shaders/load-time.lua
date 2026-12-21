@@ -6,7 +6,6 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 
 local Results = require('harness.results')
 local Test = require('harness.test')
@@ -66,7 +65,7 @@ function LoadTime:enter()
     self:frame{code = LoadTime.code, hint = 'Leave and open the test again to measure shaders the app already holds, whose first frame costs nothing extra.'}
     self.results:set('load', 'waiting', 'Shader files', string.format('Loading %d shaders.', #LoadTime.shaders))
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local started = datetime.now():millis()
         local loads = {}
         for index, entry in ipairs(LoadTime.shaders) do
@@ -82,7 +81,7 @@ function LoadTime:enter()
         end
         self.loadFrames = haylen.frameIndex() - self.started
         self.results:set('load', 'info', 'Shader files', string.format('%d shaders loaded in %.0f ms over %d %s.', #self.materials, datetime.now():millis() - started, self.loadFrames, self.loadFrames == 1 and 'frame' or 'frames'))
-    end)
+    end, {owner = self})
 end
 
 -- The profiler describes the frame before, so the frame that first drew the shaders is measured one frame later.

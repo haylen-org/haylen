@@ -91,12 +91,12 @@ async.spawn(function()
 end)
 )", "The task failed after it waited.", 4},
     FailingCode{"ownedTask", R"(local async = require('async')
-local scene = require('haylen.scene')
+local haylen = require('haylen')
 owner = {}
-scene.spawn(owner, function()
+haylen.spawn(function()
     async.sleep(1):await()
     error('The owned task failed.')
-end)
+end, {owner = owner})
 )", "The owned task failed.", 6},
     FailingCode{"timer", R"(local timer = require('haylen.timer')
 timer.after(0.01, function()

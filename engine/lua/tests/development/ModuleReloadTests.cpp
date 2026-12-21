@@ -280,9 +280,8 @@ return M
 TEST_F(ModuleReloadTest, KeepsOldBodiesOfRuntimeClosures) {
     start({{"source/level.lua", R"(
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
-local Level = haylen.class('Level', scene.Scene)
+local Level = haylen.class('Level')
 function Level:enter()
     timer.every(0.01, function() mark = 'v1' end, {owner = self})
     timer.every(0.01, function() self:tick() end, {owner = self})
@@ -294,9 +293,8 @@ return Level
 
     edit({{"source/level.lua", R"(
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
-local Level = haylen.class('Level', scene.Scene)
+local Level = haylen.class('Level')
 function Level:enter()
     timer.every(0.01, function() mark = 'v2' end, {owner = self})
     timer.every(0.01, function() self:tick() end, {owner = self})

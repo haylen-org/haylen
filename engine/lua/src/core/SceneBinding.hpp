@@ -13,7 +13,7 @@ struct lua_State;
 
 namespace haylen::lua::core {
 
-// Installs `haylen.scene`: the scene stack with transitions, the transition effects that scripts add by name, loading views, preloads and completion promises, the load context that load hooks receive, the `listen` and `spawn` helpers that tie listeners and tasks to an owner, and the `Scene` base class for scenes written with `haylen.class`.
+// Installs `haylen.scene`: the scene stack with transitions, the transition effects that scripts add by name, loading views, preloads and completion promises, and the load context that load hooks receive.
 class SceneBinding final {
   public:
     static void install(lua_State* L);
@@ -57,8 +57,6 @@ class SceneBinding final {
     static int loadingViewOpacity(lua_State* L);
     static int state(lua_State* L);
     static int sceneLoadProgress(lua_State* L);
-    static int listen(lua_State* L);
-    static int spawn(lua_State* L);
     static int loadProgress(lua_State* L);
     static int loadPreload(lua_State* L);
     static int loadParameters(lua_State* L);

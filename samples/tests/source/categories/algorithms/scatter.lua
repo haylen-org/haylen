@@ -90,13 +90,13 @@ end
 function Scatter:scatter()
     self.request = (self.request or 0) + 1
     local request, started = self.request, haylen.elapsed()
-    self:spawn(function()
+    haylen.spawn(function()
         local points = procedural2d.scatterAsync(self:describe()):await()
         if points and request == self.request then
             self.points = points
             self.latency = (haylen.elapsed() - started) * 1000
         end
-    end)
+    end, {owner = self})
 end
 
 function Scatter:update(dt)

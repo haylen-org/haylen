@@ -19,7 +19,7 @@ Sockets.excerpts = {
     {'Server', [[
 local listener = socket.tcp.listen('127.0.0.1', 0):await()
 local port = listener.port
-self:spawn(function()
+haylen.spawn(function()
     local peer = listener:accept():await()
     while true do
         local data = peer:receive():await()
@@ -29,7 +29,7 @@ self:spawn(function()
         peer:send('Echo: ' .. data):await()
     end
     peer:close():await()
-end)]]},
+end, {owner = self})]]},
     {'Client', [[
 local client = socket.tcp.connect('127.0.0.1', port, {timeoutMs = 1000}):await()
 client:setNoDelay(true):await()
@@ -79,7 +79,7 @@ function Sockets:serve(listener)
     local served = {}
     served.ended, served.resolveEnded = async.deferred()
     served.stopped, served.resolveStopped = async.deferred()
-    self:spawn(function()
+    haylen.spawn(function()
         while true do
             local peer, failure = listener:accept():await()
             if not peer then
@@ -100,7 +100,7 @@ function Sockets:serve(listener)
             peer:close():await()
             served.resolveEnded()
         end
-    end)
+    end, {owner = self})
     return served
 end
 

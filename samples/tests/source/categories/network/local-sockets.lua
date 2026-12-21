@@ -50,13 +50,13 @@ end
 
 -- Echoes every byte of every client until the listener closes.
 function LocalSockets:serve(listener)
-    self:spawn(function()
+    haylen.spawn(function()
         while true do
             local peer = listener:accept():await()
             if not peer then
                 return
             end
-            self:spawn(function()
+            haylen.spawn(function()
                 local open <close> = ModuleTest.closing(peer)
                 while true do
                     local data = peer:receive():await()
@@ -65,9 +65,9 @@ function LocalSockets:serve(listener)
                     end
                     peer:send(data):await()
                 end
-            end)
+            end, {owner = self})
         end
-    end)
+    end, {owner = self})
 end
 
 -- Sends a stream larger than any single read in awaited pieces while another task reads the echo, so the sends wait whenever the peer falls behind.
@@ -88,7 +88,7 @@ function LocalSockets:stream(port)
     data = table.concat(data)
     local received, reads = {}, 0
     local done, finish = async.deferred()
-    self:spawn(function()
+    haylen.spawn(function()
         local total = 0
         while total < #data do
             local piece = client:receive():await()
@@ -100,7 +100,7 @@ function LocalSockets:stream(port)
             reads = reads + 1
         end
         finish()
-    end)
+    end, {owner = self})
 
     local started = datetime.now():millis()
     for offset = 1, #data, LocalSockets.pieceSize do
@@ -163,7 +163,7 @@ function LocalSockets:burst()
 
     local numbers = {}
     local done, finish = async.deferred()
-    self:spawn(function()
+    haylen.spawn(function()
         while #numbers < LocalSockets.datagrams do
             local packet = receiver:recvFrom():await()
             if not packet or #packet.data ~= LocalSockets.datagramSize then
@@ -172,7 +172,7 @@ function LocalSockets:burst()
             numbers[#numbers + 1] = string.unpack('>I4', packet.data)
         end
         finish()
-    end)
+    end, {owner = self})
 
     local started = datetime.now():millis()
     local filler = string.rep('d', LocalSockets.datagramSize - 4)

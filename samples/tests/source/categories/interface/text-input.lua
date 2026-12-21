@@ -1,4 +1,5 @@
 -- Text fields edit through a hidden native field of the platform, which brings the on-screen keyboard, input methods, dictation and native paste, and the UI moves above the keyboard. The plain keyboard types without a text field.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -45,12 +46,12 @@ function TextInput:enter()
         focus = 'plain',
         content = {self:columns()},
     }
-    self:listen('keyboardShown', function(frame)
+    events.on('keyboardShown', function(frame)
         self:record(string.format('Keyboard shown, top at %.0f, %.0f x %.0f', frame.y, frame.width, frame.height))
-    end)
-    self:listen('keyboardHidden', function()
+    end, {owner = self})
+    events.on('keyboardHidden', function()
         self:record('Keyboard hidden')
-    end)
+    end, {owner = self})
 end
 
 function TextInput:exit()

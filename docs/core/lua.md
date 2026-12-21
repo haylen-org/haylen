@@ -271,7 +271,7 @@ print(ana:describe()) -- Ana has 100 health.
 print(ana:is(Unit)) -- true
 ```
 
-The [`haylen.class`](../lua-api/haylen.md#haylenclassname-parent-) reference lists every member of a class, such as `super`, `is` and `include`. The table `scene.Scene` of [`haylen.scene`](../lua-api/scene.md#scene) is a class to build scenes on.
+The [`haylen.class`](../lua-api/haylen.md#haylenclassname-parent-) reference lists every member of a class, such as `super`, `is` and `include`.
 
 ## Owners
 
@@ -361,7 +361,7 @@ async.spawn(function()
 end)
 ```
 
-`:await()` works only inside a task. Code at the top level of `source/main.lua` or in a scene hook starts one with `async.spawn`. The `load` hook of a scene already runs in a task. For a task that belongs to a scene, use `scene.spawn(owner, fn)` of [`haylen.scene`](../lua-api/scene.md#scenespawnowner-fn): the task stops for good when its owner, such as its scene, goes away.
+`:await()` works only inside a task. Code at the top level of `source/main.lua` or in a scene hook starts one with `async.spawn`. The `load` hook of a scene already runs in a task. For a task that belongs to a scene, use [`haylen.spawn(fn, {owner})`](../lua-api/haylen.md#haylenspawnfn-options): the task stops for good when its owner, such as its scene, goes away.
 
 ### When tasks resume
 
@@ -608,13 +608,13 @@ The player checks `haylen.json`, `source/`, `content/` and the `plugin.json` and
 The error screen tells how a fix applies.
 
 - An error of code that runs again every frame can resume. Such code is an `update` hook, a timer, a listener, a reload or its `reloaded` hook. Saving the fix reloads the module, and the app runs on from where it stopped, with its state. The screen announces it with `Save a fix to resume the app.`. A resumed app may hold state that the failed frame left half updated, and `R` always gives a clean start.
-- An error of a step of the lifecycle stopped that step half way, so saving any file restarts the app. The screen announces it with `Saving a file of the app restarts it.`. Such steps are the start of the app, `source/main.lua`, a scene `load`, `enter`, `exit`, `unload`, `pause` or `resume`, an autoload `start` or `stop`, and a task of `async.spawn`, `async.run` or `scene.spawn` that failed.
+- An error of a step of the lifecycle stopped that step half way, so saving any file restarts the app. The screen announces it with `Saving a file of the app restarts it.`. Such steps are the start of the app, `source/main.lua`, a scene `load`, `enter`, `exit`, `unload`, `pause` or `resume`, an autoload `start` or `stop`, and a task of `async.spawn`, `async.run` or `haylen.spawn` that failed.
 
 ### What a reload cannot change
 
 A reload keeps state, but it cannot rewrite code that already runs or that the app built while it ran.
 
-- A coroutine suspended in old code, such as a loop of `scene.spawn`, runs the old body of its function until it returns. Its calls through tables and the shared variables of the module reach the new code. A scene restarts such loops in its `reloaded` hook.
+- A coroutine suspended in old code, such as a loop of `haylen.spawn`, runs the old body of its function until it returns. Its calls through tables and the shared variables of the module reach the new code. A scene restarts such loops in its `reloaded` hook.
 - An anonymous function created at run time, such as `function() self:fire() end` inside `enter`, keeps its old body. Its calls through `self`, module tables and module variables reach the new code.
 - Fields that a constructor sets in `init` keep their old values in existing objects, because `init` does not run again. A renamed field or variable starts from its initial value.
 - A value that a module computed from another module when it loaded stays old until the module reloads or computes it again in its `reloaded` hook.

@@ -55,7 +55,7 @@ JSON read back becomes plain Lua values. Objects become tables with string keys,
 
 The functions without a suffix work on the frame thread. They return once the disk work is done. Small files on local storage take little time, so these functions suit settings, small saves and loads at the start of a scene. A large file or slow storage holds up the frame, and the player sees a hitch.
 
-The functions whose names end in `Async` do the same work on the I/O pool. They return at once with a promise of the `async` module of Varn. Call `:await()` on it inside a task, such as one that `async.spawn` or `scene.spawn` starts. It returns the result, or `nil` and the error message. The [Lua guide](../core/lua.md#asynchronous-code) explains tasks and promises.
+The functions whose names end in `Async` do the same work on the I/O pool. They return at once with a promise of the `async` module of Varn. Call `:await()` on it inside a task, such as one that `async.spawn` or [`haylen.spawn`](haylen.md#haylenspawnfn-options) starts. It returns the result, or `nil` and the error message. The [Lua guide](../core/lua.md#asynchronous-code) explains tasks and promises.
 
 - Arguments of the wrong type and values that cannot become JSON raise at once.
 - Every other failure rejects the promise with the message that the function without `Async` raises. That covers a path that leaves the folder, a bad slot name and a missing file.

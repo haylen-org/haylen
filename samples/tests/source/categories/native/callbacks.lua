@@ -36,13 +36,13 @@ end
 function Callbacks:run()
     self:free()
     self.checks:clear()
-    self:spawn(function()
+    haylen.spawn(function()
         if native.available() then
             self:runLibrary()
         else
             self:runPage()
         end
-    end)
+    end, {owner = self})
 end
 
 -- The checks that need the library, which fail together when it does not load.

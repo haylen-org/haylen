@@ -1,6 +1,7 @@
 -- The function `accessibility.settings` reads the accessibility settings of the system and `accessibilitySettingsChanged` announces every change. The UI scales its text and switches its theme by itself, and two icons slide with tweens, one that keeps its motion and one that skips it under reduced motion.
 local accessibility = require('haylen.accessibility')
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local tween = require('haylen.tween')
@@ -65,11 +66,11 @@ function Settings:enter()
         controls = rows,
     }
     self:show(settings)
-    self:listen('accessibilitySettingsChanged', function(changed)
+    events.on('accessibilitySettingsChanged', function(changed)
         self.changes = self.changes + 1
         self:show(changed)
         self:set('events', {text = string.format('The system changed a setting %d %s.', self.changes, self.changes == 1 and 'time' or 'times')})
-    end)
+    end, {owner = self})
     self:slide()
 end
 

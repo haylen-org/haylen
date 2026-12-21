@@ -62,10 +62,10 @@ function ModelFiles:readAll()
     for pane, path in ipairs(ModelFiles.files) do
         local started = datetime.now():millis()
         if self.background then
-            self:spawn(function()
+            haylen.spawn(function()
                 local document, failure = gltf.readAsync(path):await()
                 self:show(pane, document, failure, datetime.now():millis() - started, 'readAsync')
-            end)
+            end, {owner = self})
         else
             local done, document = pcall(gltf.read, path)
             self:show(pane, done and document or nil, not done and document or nil, datetime.now():millis() - started, 'read')

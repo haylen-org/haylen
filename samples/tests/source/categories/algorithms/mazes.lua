@@ -56,14 +56,14 @@ function Mazes:generate()
     self.request = (self.request or 0) + 1
     local request, started = self.request, haylen.elapsed()
     local options = {width = kWidth, height = kHeight, algorithm = self.algorithm, seed = self.seed}
-    self:spawn(function()
+    haylen.spawn(function()
         local maze = procedural2d.mazeAsync(options):await()
         if maze == nil or request ~= self.request then
             return
         end
         self.latency = (haylen.elapsed() - started) * 1000
         self:show(maze)
-    end)
+    end, {owner = self})
 end
 
 -- Draws the tiles of the maze and walks it with A* on a navigation grid of the same tiles.

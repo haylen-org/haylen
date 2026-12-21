@@ -1,6 +1,5 @@
 -- The root screen: the filter of the tests by their dimension, the categories by section, a search by code or title over every test of the filter, the last test opened and the automatic run of every test.
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
@@ -8,7 +7,7 @@ local catalog = require('harness.catalog')
 local Category = require('harness.category')
 local navigation = require('harness.navigation')
 
-local Menu = haylen.class('Menu', scene.Scene)
+local Menu = haylen.class('Menu')
 
 Menu.columns = 4
 Menu.filterWidth = 480

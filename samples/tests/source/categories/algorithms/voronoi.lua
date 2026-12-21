@@ -58,12 +58,12 @@ function Voronoi:rebuild()
     profiler.endScope()
     self.request = (self.request or 0) + 1
     local request, points = self.request, self.points
-    self:spawn(function()
+    haylen.spawn(function()
         local cells = procedural2d.voronoiAsync(points, kBounds):await()
         if cells and request == self.request then
             self.cells = cells
         end
-    end)
+    end, {owner = self})
 end
 
 function Voronoi:relax()
@@ -71,12 +71,12 @@ function Voronoi:relax()
         return
     end
     local from = self.points
-    self:spawn(function()
+    haylen.spawn(function()
         local to = procedural2d.relaxAsync(from, kBounds, 1):await()
         if to and self.points == from then
             self.moves = {from = from, to = to, time = 0}
         end
-    end)
+    end, {owner = self})
 end
 
 -- Points glide to their relaxed places, and the diagram follows them every frame.

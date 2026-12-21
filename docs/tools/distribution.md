@@ -916,7 +916,7 @@ Both kinds of app ship a working call of the [platform bridge](../platform/platf
 | Web | JavaScript, in `Module.preRun` of `native/web/app.js`. | The page, which loads it after the loader through `platforms.web.scripts`. |
 | Windows, Linux | No native handler in a Lua app, so the call fails with the code `noHandler` and the app shows its message. A C++ app answers in `registerDesktopHandlers` of `src/App.cpp`. | The engine handler of the C++ app. |
 
-The Lua side is `Home:greet` of `source/main.lua`. It listens with `bridge.on` and calls with `bridge.callAsync` inside `scene.spawn`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which listens with `Bridge::on` and calls with `Bridge::call`. The desktop player holds no native code of the app, so there the call fails with `noHandler` too.
+The Lua side is `Home:greet` of `source/main.lua`. It listens with `bridge.on` and calls with `bridge.callAsync` inside `haylen.spawn`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which listens with `Bridge::on` and calls with `Bridge::call`. The desktop player holds no native code of the app, so there the call fails with `noHandler` too.
 
 To replace the example with real code, rename the method and the event in the app and in each handler, change what they do and add more handlers next to them, with the APIs that the [platform bridge guide](../platform/platform-bridge.md) describes for each language. An app that needs no native code deletes the handlers, the call and the keys of `platforms` that name them.
 

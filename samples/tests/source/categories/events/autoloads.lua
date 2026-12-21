@@ -1,5 +1,6 @@
 -- Autoloads: the player data that `haylen.json` loads before `main.lua`, shared by this test, a shop scene and the coin counter it draws in the corner of this test, and a jukebox added at run time with `haylen.autoload`.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -45,7 +46,7 @@ end
 function Autoloads:enter()
     self.journal = Journal()
     self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
-    self:listen('autoloadStarted', function(info) self.journal:add('The event "autoloadStarted" names "' .. info.name .. '".', Test.accent) end)
+    events.on('autoloadStarted', function(info) self.journal:add('The event "autoloadStarted" names "' .. info.name .. '".', Test.accent) end, {owner = self})
     self:frame({
         hint = 'Earn coins here and spend them in the shop. The autoload draws the coin counter in the corner of this test, and the shop reads the same coins.',
         code = kCode,

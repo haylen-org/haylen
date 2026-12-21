@@ -457,8 +457,6 @@ A class has these members.
 | `Class:include(mixin)` | Adds a mixin later and returns the class. A mixin with a function `included(class)` hears about it, and that function is not copied. A mixin that is not a table raises `bad argument #1 to 'include' (table expected, got <type>)`. |
 | `tostring(Class)`, `tostring(object)` | Read `class <name>` and `<name>: <address>`. |
 
-The table `scene.Scene` of [`haylen.scene`](scene.md#scene) is a class to build scenes on.
-
 ```lua
 local haylen = require('haylen')
 

@@ -106,7 +106,7 @@ function Tiles:bake()
     self.bakes = (self.bakes or 0) + 1
     local ticket = self.bakes
     local size = self.tileSize
-    self:spawn(function()
+    haylen.spawn(function()
         local mesh = navigation3d.buildAsync(self:geometry(self.bridged), {agentRadius = 0.5, cellSize = 0.25, tileSize = size}):await()
         if ticket ~= self.bakes then
             return
@@ -115,7 +115,7 @@ function Tiles:bake()
         self.work = string.format('Baked %d tiles in %.2f s', mesh.tileCount, self.workTime)
         self.workTime = nil
         self:showMesh()
-    end)
+    end, {owner = self})
 end
 
 -- Takes the bridge down or builds it again, and rebuilds the tiles that its box touches from the new geometry.
@@ -129,7 +129,7 @@ function Tiles:setBridge(bridged)
     local area = m.box3dFromCenter(Tiles.bridge.center, {4, 1, 8})
     self.work = 'Rebuilding the tiles of the bridge'
     self.workTime = 0
-    self:spawn(function()
+    haylen.spawn(function()
         mesh:rebuildAsync(self:geometry(bridged), area):await()
         if mesh ~= self.mesh then
             return
@@ -137,7 +137,7 @@ function Tiles:setBridge(bridged)
         self.work = string.format('Rebuilt the tiles of the bridge in %.2f s', self.workTime)
         self.workTime = nil
         self:showMesh()
-    end)
+    end, {owner = self})
 end
 
 function Tiles:setTileSize(size)

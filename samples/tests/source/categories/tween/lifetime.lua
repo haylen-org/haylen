@@ -19,7 +19,7 @@ target = nil
 collectgarbage()  -- The tween stops before it writes again.]]
 
 -- A transparent scene over the test that owns a spinning tween and a GUI, both of which end when it unloads.
-local Child = haylen.class('Child', scene.Scene)
+local Child = haylen.class('Child')
 Child.transparent = true
 
 function Child:enter()

@@ -383,18 +383,18 @@ TEST(SceneLuaTest, SpawnedTasksNeverResumeOnceTheirSceneUnloaded) {
         async = require('async')
         bridge = require('haylen.bridge')
         log = {}
-        Level = haylen.class('Level', scene.Scene)
+        Level = haylen.class('Level')
         function Level:enter()
-            self:spawn(function()
+            haylen.spawn(function()
                 local guard <close> = setmetatable({}, {__close = function() log[#log + 1] = 'closed' end})
                 log[#log + 1] = 'waiting'
                 bridge.callAsync('test.hold'):await()
                 log[#log + 1] = 'resumed'
-            end)
-            scene.spawn(self, function()
+            end, {owner = self})
+            haylen.spawn(function()
                 async.sleep(1):await()
                 log[#log + 1] = 'quick'
-            end)
+            end, {owner = self})
         end
         level = Level()
         scene.push(level)
@@ -417,13 +417,13 @@ TEST(SceneLuaTest, SpawnedTasksNeverResumeOnceTheirSceneUnloaded) {
     fixture.runLua(R"(
         log = {}
         scene.push({enter = function(self)
-            scene.spawn(self, function()
+            haylen.spawn(function()
                 local guard <close> = setmetatable({}, {__close = function() log[#log + 1] = 'closed' end})
                 log[#log + 1] = 'clearing'
                 scene.clear()
                 async.sleep(1):await()
                 log[#log + 1] = 'after clear'
-            end)
+            end, {owner = self})
         end})
     )");
     // clang-format on
@@ -437,16 +437,15 @@ TEST(SceneLuaTest, SpawnedTasksNeverResumeOnceTheirSceneUnloaded) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     // A task that ends its own scene and returns before any wait runs to its end.
-    fixture.runLua("log = {} scene.push({enter = function(self) scene.spawn(self, function() scene.clear() log[#log + 1] = 'returned' end) end})");
+    fixture.runLua("log = {} scene.push({enter = function(self) haylen.spawn(function() scene.clear() log[#log + 1] = 'returned' end, {owner = self}) end})");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' ' .. scene.size()"), "returned 0");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     // An error in a task reaches the error screen with the stack of the task.
-    fixture.runLua("scene.spawn({}, function() async.sleep(1):await() error('the task broke') end)");
+    fixture.runLua("haylen.spawn(function() async.sleep(1):await() error('the task broke') end, {owner = {}})");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string(fixture.engine().getError()->what()).find("the task broke"), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.spawn(3, function() end)").find("An owner must be a table or a userdata"), std::string::npos);
 }
 
 // The task lets go of its coroutine when it ends its own scene, and the module that the task then requires collects garbage on the main thread while the coroutine still runs.
@@ -459,13 +458,13 @@ TEST(SceneLuaTest, ATaskThatEndsItsSceneKeepsRunningThroughACollection) {
         async = require('async')
         log = {}
         scene.push({enter = function(self)
-            scene.spawn(self, function()
+            haylen.spawn(function()
                 scene.clear()
                 haylen.autoload('collector')
                 log[#log + 1] = 'collected'
                 async.sleep(1):await()
                 log[#log + 1] = 'resumed'
-            end)
+            end, {owner = self})
         end})
     )");
     // clang-format on
@@ -480,10 +479,10 @@ TEST(SceneLuaTest, ATaskThatEndsItsSceneStillReportsItsErrors) {
     fixture.runLua(R"(
         scene = require('haylen.scene')
         scene.push({enter = function(self)
-            scene.spawn(self, function()
+            haylen.spawn(function()
                 scene.clear()
                 error('the task broke after the clear')
-            end)
+            end, {owner = self})
         end})
     )");
     // clang-format on
@@ -500,10 +499,10 @@ TEST(SceneLuaTest, AFailingCloseOfACancelledTaskShowsTheError) {
             scene = require('haylen.scene')
             async = require('async')
             owner = {}
-            scene.spawn(owner, function()
+            haylen.spawn(function()
                 local guard <close> = setmetatable({}, {__close = function() error('the guard broke') end})
                 async.sleep(1000):await()
-            end)
+            end, {owner = owner})
         )");
         // clang-format on
         fixture.frames(1);
@@ -521,12 +520,12 @@ TEST(SceneLuaTest, AFailingCloseOfACancelledTaskShowsTheError) {
         scene = require('haylen.scene')
         async = require('async')
         owner = {}
-        scene.spawn(owner, function()
+        haylen.spawn(function()
             local guard <close> = setmetatable({}, {__close = function()
                 error(setmetatable({}, {__tostring = function() return 'The guard broke with a table.' end}))
             end})
             async.sleep(1000):await()
-        end)
+        end, {owner = owner})
     )");
     // clang-format on
     fixture.frames(1);

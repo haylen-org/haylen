@@ -336,10 +336,10 @@ function CarChecks.run(owner, display)
     CarChecks.checkMap(owner)
     CarChecks.checkLabels(owner)
     CarChecks.checkZoom()
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         CarChecks.checkButtons(display)
         CarChecks.checkDraws(display)
-    end)
+    end, {owner = owner})
 end
 
 return CarChecks

@@ -3,7 +3,6 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Panels = require('categories.sprites.panels')
@@ -57,9 +56,9 @@ function VectorImages:enter()
         controls = {ui.checkbox{id = 'moving', text = 'Turn and grow the icons', checked = true, onChange = function(event) self.moving = event.checked end}},
         focus = 'moving',
     }
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self.raster = self.icons[3]:rasterizeAsync(4):await()
-    end)
+    end, {owner = self})
 end
 
 -- Picks the layout that draws the cards larger in the play area.

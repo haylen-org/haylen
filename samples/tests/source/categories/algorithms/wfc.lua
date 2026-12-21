@@ -90,7 +90,7 @@ function Wfc:generate()
     self.request = (self.request or 0) + 1
     local request, started = self.request, haylen.elapsed()
     local options = {tiles = #kTiles, allow = self.allow, weights = kWeights, width = kColumns, height = kRows, periodic = self.periodic, fixed = self.fixed, seed = self.seed, attempts = 20}
-    self:spawn(function()
+    haylen.spawn(function()
         local map = procedural2d.waveFunctionCollapseAsync(options):await()
         if request ~= self.request then
             return
@@ -100,7 +100,7 @@ function Wfc:generate()
         if map then
             self:paint(map)
         end
-    end)
+    end, {owner = self})
 end
 
 function Wfc:update(dt)

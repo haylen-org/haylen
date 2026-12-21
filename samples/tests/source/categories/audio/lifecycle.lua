@@ -1,5 +1,6 @@
 -- Interruptions and lifecycle: a track plays while every audio event, app state change and interruption of the platform shows as it happens, with the state of the output and the lifecycle options that mute or halt the app when it is not active.
 local audio = require('haylen.audio')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -45,15 +46,15 @@ function Lifecycle:enter()
     })
     for _, name in ipairs(kOrder) do
         self.counts[name] = 0
-        self:listen(name, function()
+        name:connect(function()
             self.counts[name] = self.counts[name] + 1
             self.log:add(self.clock, string.format('The event "%s" arrived %s, in the app state "%s".', name, audio.interrupted() and 'while an interruption holds the sound' or 'with the sound free', haylen.appState()), kEvents[name])
-        end)
+        end, {owner = self})
     end
-    self:listen('audioUnlocked', function() self.log:add(self.clock, 'The browser let the sound play after the first click, tap or key on the page.', Test.muted) end)
+    events.on('audioUnlocked', function() self.log:add(self.clock, 'The browser let the sound play after the first click, tap or key on the page.', Test.muted) end, {owner = self})
     -- The engine publishes the interruptions of the platform before it turns them into the audio events.
     for _, name in ipairs({'interruptionBegan', 'interruptionEnded'}) do
-        self:listen(name, function() self.log:add(self.clock, 'The platform sent "' .. name .. '".', Test.muted) end)
+        name:connect(function() self.log:add(self.clock, 'The platform sent "' .. name .. '".', Test.muted) end, {owner = self})
     end
     audio.playMusic(sounds.track(sounds.tracks[1].path), {fade = 1, volume = 0.7})
     self.log:add(0, string.format('The test started the calm loop in the app state "%s".', haylen.appState()), Test.ink)

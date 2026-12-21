@@ -87,7 +87,7 @@ end
 function Http:request(method, url, send)
     self:set('state', {text = 'Waiting for the answer', tone = 'information'})
     self:set('request', {text = method .. ' ' .. url})
-    self:spawn(function()
+    haylen.spawn(function()
         local started = readout.millis()
         local ok, response, failure = pcall(function()
             return send():await()
@@ -112,7 +112,7 @@ function Http:request(method, url, send)
         self:set('timing', {text = string.format('%s, %s', elapsed, readout.bytes(#response.body))})
         self:set('body', {text = readout.body(response.body)})
         self:set('headers', {rows = rows})
-    end)
+    end, {owner = self})
 end
 
 return Http

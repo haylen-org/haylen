@@ -23,24 +23,24 @@ The images, sounds and maps of the app itself never need these modules. The engi
 
 App code never runs on another thread. Every result, event and failure of the network reaches Lua on the frame thread. It arrives during the poll of the event loop at the start of a frame, or with the events of the frame. So every callback may change scenes, sprites and the UI.
 
-The functions of `http` and `socket` return promises. A promise is a value that settles later with a result or an error. A task waits for it with `:await()`, which returns the result, or `nil` and the error message. Start a task with `scene.spawn(owner, fn)`, which ends the task for good when its owner ends, such as the scene that started it. Use `async.spawn(fn)` for a task that belongs to nobody. A WebSocket reports through listeners instead, which `socket:on` adds.
+The functions of `http` and `socket` return promises. A promise is a value that settles later with a result or an error. A task waits for it with `:await()`, which returns the result, or `nil` and the error message. Start a task with `haylen.spawn(fn, {owner})`, which ends the task for good when its owner ends, such as the scene that started it. Use `async.spawn(fn)` for a task that belongs to nobody. A WebSocket reports through listeners instead, which `socket:on` adds.
 
 ```lua
+local haylen = require('haylen')
 local http = require('http')
-local scene = require('haylen.scene')
 
 local leaderboard = {}
 
 function leaderboard:enter()
     -- The task ends with the scene, so it never touches a scene that is gone.
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local response, failure = http.client.get('https://api.example.com/scores', {timeoutSeconds = 10}):await()
         if not response then
             print('The scores did not load: ' .. failure)
             return
         end
         self.scores = response.json()
-    end)
+    end, {owner = self})
 end
 
 return leaderboard
@@ -152,7 +152,7 @@ A download with `resume = true` keeps its partial file when it fails, together w
 local http = require('http')
 local storage = require('haylen.storage')
 
--- Runs inside a task, such as one of `scene.spawn`. Each try continues where the one before it stopped.
+-- Runs inside a task, such as one of `haylen.spawn`. Each try continues where the one before it stopped.
 local function fetchPack()
     for _ = 1, 3 do
         local done = http.client.download({
@@ -175,7 +175,7 @@ The option `bodyFile` sends a file as the body of a request, read from the disk 
 local http = require('http')
 local storage = require('haylen.storage')
 
--- Runs inside a task, such as one of `scene.spawn`.
+-- Runs inside a task, such as one of `haylen.spawn`.
 local function uploadReplay()
     return http.client.request({
         url = 'https://game.example.com/replays',
@@ -523,14 +523,15 @@ Every kind of connection has its own way to stop waiting.
 
 - A socket of `haylen.net` fails an attempt that has not opened after `connectTimeout` seconds, `10` by default. The opening of the connection, the TLS handshake and the upgrade request share that time. With the option `reconnect` the socket then tries again on its own. A socket with an `owner` closes with code `1000` when the owner ends, such as the scene that opened it.
 - A request of `http.client` ends at its `timeoutSeconds` deadline, which counts from the connection to the last byte of the body, as the [Lua guide](../core/lua.md#asynchronous-code) details.
-- A controller of `http.client.controller()` cancels every request of `http.client` that names it in its option `controller`, at once, when the app calls `controller:cancel()`. A controller in a to-be-closed variable, `local scope <close> = http.client.controller()`, cancels them when its scope ends. A task of `scene.spawn` that stops because its owner ended closes its variables, so a request made with such a controller ends with the scene that started it, and a download removes its partial file.
-- The function `async.timeout(promise, ms)` stops waiting for any promise at a deadline of the app, and a task of `scene.spawn` stops for good when its owner ends and never resumes. Neither of them cancels a request by itself: without a controller, the request runs to its end, and nobody receives its answer.
+- A controller of `http.client.controller()` cancels every request of `http.client` that names it in its option `controller`, at once, when the app calls `controller:cancel()`. A controller in a to-be-closed variable, `local scope <close> = http.client.controller()`, cancels them when its scope ends. A task of `haylen.spawn` that stops because its owner ended closes its variables, so a request made with such a controller ends with the scene that started it, and a download removes its partial file.
+- The function `async.timeout(promise, ms)` stops waiting for any promise at a deadline of the app, and a task of `haylen.spawn` stops for good when its owner ends and never resumes. Neither of them cancels a request by itself: without a controller, the request runs to its end, and nobody receives its answer.
 - The option `timeoutMs` of `socket.tcp.connect(host, port, {timeoutMs = 1000})` fails a connection that takes longer, the lookup of its host name included.
 - A `receive` of the `socket` module has no timeout of its own. A task waits for it with `async.timeout` and closes the socket when the peer stays silent, which rejects the pending `receive` with `The socket was closed.`.
 - A server that `listen` returned closes with `server:close()`. With `server:close({graceful = true})` it first lets the requests in flight finish. Either way its port is free again at once.
 - A listener of the `socket` module closes with `listener:close()`, which rejects a pending `accept` with `The listener was closed.`.
 
 ```lua
+local haylen = require('haylen')
 local http = require('http')
 local scene = require('haylen.scene')
 local storage = require('haylen.storage')
@@ -539,7 +540,7 @@ local shop = {}
 
 function shop:enter()
     -- The download belongs to the scene: leaving it closes the controller, which cancels the download.
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local scope <close> = http.client.controller()
         local done = http.client.download({
             url = 'https://cdn.example.com/shop/catalog.bin',
@@ -549,7 +550,7 @@ function shop:enter()
         if done then
             print('The catalog is ready.')
         end
-    end)
+    end, {owner = self})
 end
 ```
 

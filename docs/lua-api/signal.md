@@ -157,7 +157,7 @@ print(steps, stepped.emissionCount, stepped.name) -- 1 2 stepped
 
 ## Connection
 
-A `Connection`, named `haylen.Connection` in messages, stands for one listener that something registered. The method `sig:connect` returns it, and so do [`events.on`](events.md#eventsonname-fn-options), [`scene.listen`](scene.md#scenelistenowner-source-fn-options), [`socket:on`](net.md#socketonevent-listener-options) and the other functions of the engine that add a listener. Reading a member that it does not have raises `The type "haylen.Connection" has no member "<name>".`, and writing any property other than `blocked` raises `The type "haylen.Connection" has no writable property "<name>".`.
+A `Connection`, named `haylen.Connection` in messages, stands for one listener that something registered. The method `sig:connect` returns it, and so do [`events.on`](events.md#eventsonname-fn-options), [`socket:on`](net.md#socketonevent-listener-options) and the other functions of the engine that add a listener. Reading a member that it does not have raises `The type "haylen.Connection" has no member "<name>".`, and writing any property other than `blocked` raises `The type "haylen.Connection" has no writable property "<name>".`.
 
 ### connection:disconnect()
 

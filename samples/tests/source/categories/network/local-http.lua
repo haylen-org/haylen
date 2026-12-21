@@ -3,7 +3,6 @@ local async = require('async')
 local datetime = require('datetime')
 local haylen = require('haylen')
 local http = require('http')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 
 local localServer = require('categories.standard-modules.local-server')
@@ -32,10 +31,10 @@ end
 async.all(requests):await()
 async.timeout(http.client.get(url .. '/slow'), 300):await()]]},
     {'Owners', [[
-scene.spawn(holder, function()
+haylen.spawn(function()
     http.client.get(url .. '/slow'):await()
     print('Never runs once the holder ended.')
-end)]]},
+end, {owner = holder})]]},
 }
 
 function LocalHttp:run()
@@ -110,13 +109,13 @@ function LocalHttp:startOwned(url)
     local owned = {started = datetime.now():millis()}
     self.results:set('owner', 'waiting', 'Ended with its owner', 'Waiting on "/slow" in a task that a table owns.')
     local holder = {}
-    scene.spawn(holder, function()
+    haylen.spawn(function()
         local closing <close> = setmetatable({}, {__close = function()
             owned.closedAt = datetime.now():millis()
         end})
         http.client.get(url .. '/slow'):await()
         owned.resumed = true
-    end)
+    end, {owner = holder})
     holder = nil
     collectgarbage()
     collectgarbage()

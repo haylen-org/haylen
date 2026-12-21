@@ -62,13 +62,13 @@ function Caves:generate()
     end
     self.request = (self.request or 0) + 1
     local request = self.request
-    self:spawn(function()
+    haylen.spawn(function()
         local cave = promise:await()
         if cave and request == self.request then
             self.latency = (haylen.elapsed() - started) * 1000
             self:show(cave)
         end
-    end)
+    end, {owner = self})
 end
 
 -- The walls are painted stone and the floor painted earth, each cave tinted apart, with a shadow that the walls cast on the floor below them.

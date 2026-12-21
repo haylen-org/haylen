@@ -248,15 +248,15 @@ TEST(EventsLuaTest, ScenesListenForAsLongAsTheyLive) {
         events = require('haylen.events')
         changed = signal.new()
         heard = {}
-        Level = haylen.class('Level', scene.Scene)
+        Level = haylen.class('Level')
         function Level:enter()
-            self:listen(changed, function(value) heard[#heard + 1] = 'signal ' .. value end)
-            self:listen('score', function(value) heard[#heard + 1] = 'event ' .. value end)
+            changed:connect(function(value) heard[#heard + 1] = 'signal ' .. value end, {owner = self})
+            events.on('score', function(value) heard[#heard + 1] = 'event ' .. value end, {owner = self})
             timer.every(0.1, function() heard[#heard + 1] = 'tick' end, {owner = self, count = 50})
         end
         level = Level()
         plain = {}
-        scene.listen(plain, 'score', function(value) heard[#heard + 1] = 'plain ' .. value end, {priority = 1})
+        events.on('score', function(value) heard[#heard + 1] = 'plain ' .. value end, {owner = plain, priority = 1})
         scene.push(level)
     )");
     // clang-format on
@@ -269,8 +269,6 @@ TEST(EventsLuaTest, ScenesListenForAsLongAsTheyLive) {
     fixture.runLua("changed:emit(3) events.emit('score', 4)");
     fixture.frames(10, 0.02);
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "plain 4");
-    EXPECT_NE(fixture.lua("scene.listen({}, 5, function() end)").find("signal or event name expected"), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.listen(3, 'x', function() end)").find("An owner must be a table or a userdata"), std::string::npos);
 }
 
 TEST(EventsLuaTest, OwnerFunctionsDoNotKeepTheirOwnerAlive) {

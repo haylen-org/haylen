@@ -1,4 +1,4 @@
--- Deadlines and cancellation with Varn's "async" module: "async.timeout" gives up waiting while the work goes on, "task.cancel()" stops a task for good and closes its to-be-closed variables, and a task of "scene.spawn" ends with its owner.
+-- Deadlines and cancellation with Varn's "async" module: "async.timeout" gives up waiting while the work goes on, "task.cancel()" stops a task for good and closes its to-be-closed variables, and a task of "haylen.spawn" ends with its owner.
 local async = require('async')
 local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
@@ -36,10 +36,10 @@ timer.waitAsync(0.1):await()
 task.cancel()]]},
     {'A task with an owner', [[
 local owner = {}
-scene.spawn(owner, function()
+haylen.spawn(function()
     timer.waitAsync(0.3):await()
     resumed = true
-end)
+end, {owner = owner})
 owner = nil
 collectgarbage()]]},
 }
@@ -113,10 +113,10 @@ function Cancellation:owner()
     local resumed = false
     local lane = self:lane('A task of 300 ms whose owner went away at once', 300, 0)
     local owner = {}
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         timer.waitAsync(0.3):await()
         resumed = true
-    end)
+    end, {owner = owner})
     owner = nil
     collectgarbage()
     lane.stopped = datetime.now():millis()

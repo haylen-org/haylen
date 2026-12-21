@@ -61,7 +61,7 @@ function OnDemand:open(path)
         self:set('synchronous', {tone = 'danger', title = 'Refused', message = tostring(failure)})
     end
     self:set('asynchronous', {text = 'Loading', tone = 'warning'})
-    self:spawn(function()
+    haylen.spawn(function()
         local map, err = assets.loadAsync(path):await()
         if not map then
             self:set('asynchronous', {text = 'Failed', tone = 'danger'})
@@ -73,7 +73,7 @@ function OnDemand:open(path)
         self:set('local', {text = string.format('The map "%s" is on the device now.', map.name)})
         self:set('maps', {items = self:items(), selected = path})
         self:log('Loaded %s on demand.', path)
-    end)
+    end, {owner = self})
 end
 
 function OnDemand:draw(area)

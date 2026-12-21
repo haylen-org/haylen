@@ -395,6 +395,7 @@ The properties are read-only.
 Calls `listener(timestamp)` whenever the texture receives a frame, and returns a connection. The only event is `'frame'`, and any other name raises `Unknown external texture event "<name>". External textures report "frame".`. The table `options` may hold an `owner`, like the listeners of [`haylen.events`](events.md#owners). A listener without one belongs to the module that adds it at its top level.
 
 ```lua
+local haylen = require('haylen')
 local graphics2d = require('haylen.graphics2d')
 local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
@@ -403,11 +404,11 @@ local camera = bridge.plugin('camera-kit')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             camera:callAsync('start', {facing = 'back'}):await()
             self.preview = camera:videoStream('preview')
             self.preview:on('frame', function(timestamp) self.lastFrame = timestamp end, {owner = self})
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         if self.preview then

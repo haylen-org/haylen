@@ -1,5 +1,6 @@
 -- Loudness and output: thirty explosions at once with the limiter of the master bus on and off and the gain it takes away, the threshold of the limiter, and the state and the latency of the output with the event that tells when a browser lets the sound play.
 local audio = require('haylen.audio')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local timer = require('haylen.timer')
@@ -38,7 +39,7 @@ function Output:enter()
     for index = 1, kSamples do
         self.history[index] = 0
     end
-    self:listen('audioUnlocked', function() self.unlocks = self.unlocks + 1 end)
+    events.on('audioUnlocked', function() self.unlocks = self.unlocks + 1 end, {owner = self})
     -- A first burst goes off a moment after the test opens, so the graph shows what the limiter takes away.
     timer.after(0.8, function() self:explode() end, {owner = self})
     self:frame({

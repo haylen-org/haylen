@@ -162,7 +162,7 @@ An owner is a table or a userdata, such as a scene, an autoload, a GUI or a game
 - Without the option `owner`, a listener belongs to the default owner. In development, a listener that a module adds while its top level runs belongs to that module, so a [reload](hot-reload.md) of the module ends it. Otherwise the listener lives until it disconnects or the app stops.
 - An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
 
-The function [`scene.listen(owner, source, fn, options)`](scene.md#scenelistenowner-source-fn-options) of `haylen.scene` subscribes with an owner in one call, and scenes built on `scene.Scene` call it as `self:listen(name, fn)`. Every engine function that registers a listener, a task or a job takes the same option, such as `signal:connect`, `timer.after`, `tween.to`, `jobs.spawn`, `socket:on` and `debug.addMonitor`.
+A scene hands itself over as the `owner`. Every engine function that registers a listener, a task or a job takes the same option, such as `signal:connect`, `timer.after`, `tween.to`, `jobs.spawn`, `haylen.spawn`, `socket:on` and `debug.addMonitor`.
 
 ```lua
 local events = require('haylen.events')

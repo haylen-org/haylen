@@ -52,7 +52,7 @@ end
 
 function PlatformHandlers:run()
     self.checks:clear()
-    self:spawn(function()
+    haylen.spawn(function()
         local checks = self.checks
         local greeting, message, failure = platformHandlers.greet('Lua'):await()
         if failure and failure.code == 'noHandler' then
@@ -97,7 +97,7 @@ function PlatformHandlers:run()
             end
             return 'The ' .. self.stopped[#self.stopped] .. ' handler stopped after the timeout.'
         end)
-    end)
+    end, {owner = self})
 end
 
 function PlatformHandlers:update(dt)

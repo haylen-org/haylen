@@ -119,7 +119,7 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
-local Level = haylen.class('Level', scene.Scene)
+local Level = haylen.class('Level')
 
 function Level:enter()
     self.score = 0

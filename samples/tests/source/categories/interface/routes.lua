@@ -1,4 +1,5 @@
 -- Routes of links in a small app inside the region of the test: the links of the scheme of the native demo plugin open a place in the tab of places with the places under it, a chat as the detail of the split of messages and a new post as a sheet. A link that no route matches leaves the app as it is, the buttons go to the same routes from code, and the state of the navigation reads back as the locations the router keeps for the next start.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
@@ -85,9 +86,9 @@ function Routes:enter()
         self:report('No route matches "' .. event.url .. '", so the app stays as it is.')
     end}
     -- A link from outside reaches the router on its own, so the status tells where it went once the router opened it.
-    self:listen('linkOpened', function(link)
+    events.on('linkOpened', function(link)
         self:tellOpened(link.url)
-    end)
+    end, {owner = self})
     self:report('Open a link.')
 end
 

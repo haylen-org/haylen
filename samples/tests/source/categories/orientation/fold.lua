@@ -1,5 +1,6 @@
 -- Folds and dual screens: a harbor map and its instruments laid out around the fold, on either side of a book or a hinge and above and below a tabletop, and together when nothing separates the window. The radio buttons simulate each posture on any screen, and the fold of the device shows the fold that the device reports, which Android does through Jetpack WindowManager and browsers through the Viewport Segments API.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -36,10 +37,10 @@ function Folds:enter()
     self.boat = assets.texture('interface/images/boat-top.png', {filter = 'linear'})
     -- The test opens on a book, so a fold shows from the first frame.
     window.setFoldSimulation('book')
-    self:listen('windowFoldChanged', function(change)
+    events.on('windowFoldChanged', function(change)
         self.changes = self.changes + 1
         self:log('The fold changed to the posture "%s" with %d segments.', change.posture, #change.segments)
-    end)
+    end, {owner = self})
     self:frame{
         hint = 'The map and the instruments move to each side of the fold. Fold or turn a foldable device, or pick a simulated fold.',
         code = Folds.code,

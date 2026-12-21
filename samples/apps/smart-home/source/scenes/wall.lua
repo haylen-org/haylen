@@ -1,6 +1,6 @@
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Home = require('home')
@@ -8,7 +8,7 @@ local Panel = require('panel')
 local Speaker = require('speaker')
 local Views = require('views')
 
-local Wall = haylen.class('Wall', scene.Scene)
+local Wall = haylen.class('Wall')
 
 function Wall:load(context)
     assets.defineGroup('smart-home', {'icons/'})
@@ -27,8 +27,8 @@ function Wall:enter()
     self.home.onNotice = function(text)
         ui.showMessage{style = 'banner', text = text, tone = 'information', indicator = 'icon', owner = self}
     end
-    self:listen('windowResized', function() self.panel:layout() end)
-    self:listen('windowSafeAreaChanged', function() self.panel:layout() end)
+    events.on('windowResized', function() self.panel:layout() end, {owner = self})
+    events.on('windowSafeAreaChanged', function() self.panel:layout() end, {owner = self})
     if haylen.platform == 'headless' then
         require('tour').start(self)
     end

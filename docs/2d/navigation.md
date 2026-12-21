@@ -409,9 +409,10 @@ A long search on a large map can take longer than a frame. Every expensive opera
 
 A grid copies its cells once for background work and shares the copy between calls until a cell changes. So many units that ask for paths in the same frame copy the grid once.
 
-Start the work with [`scene.spawn`](../lua-api/scene.md#scenespawnowner-fn), and the task ends with the scene that owns it. A path that arrives after the scene left never touches a unit that is gone.
+Start the work with [`haylen.spawn`](../lua-api/haylen.md#haylenspawnfn-options) and the scene as its `owner`, and the task ends with the scene. A path that arrives after the scene left never touches a unit that is gone.
 
 ```lua
+local haylen = require('haylen')
 local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
@@ -420,11 +421,11 @@ local level = {}
 function level:enter()
     self.grid = navigation2d.newGrid(1024, 1024)
     self.unit = {x = 0, y = 0}
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local path = self.grid:findPathAsync(0, 0, 1000, 900, {jumpPoint = true}):await()
         self.unit.path = path
         print(path and #path or 'No path.')
-    end)
+    end, {owner = self})
 end
 
 scene.push(level)

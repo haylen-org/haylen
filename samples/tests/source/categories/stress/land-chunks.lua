@@ -4,7 +4,6 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local jobs = require('haylen.jobs')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 
 local Lathe = require('categories.stress.lathe')
 
@@ -177,7 +176,7 @@ function LandChunks:build(chunkX, chunkZ, distance)
     local generation, size, scale = self.generation, LandChunks.size, LandChunks.scale
     self.building[key] = true
     self.buildCount = self.buildCount + 1
-    scene.spawn(self.owner, function()
+    haylen.spawn(function()
         local heights, failure = self.noise:sampleGridAsync({columns = size + 3, rows = size + 3, x = (chunkX * size - 1) / scale, y = (chunkZ * size - 1) / scale, step = 1 / scale, octaves = LandChunks.octaves}):await()
         if not heights then
             error(failure, 0)
@@ -191,7 +190,7 @@ function LandChunks:build(chunkX, chunkZ, distance)
             self.building[key] = nil
             self:bake(key, chunkX, chunkZ, data)
         end
-    end)
+    end, {owner = self.owner})
 end
 
 -- The vertices of a chunk from the heights of its grid and a border of one sample around it, with the normal of the slope and the color of the height at each, its skirt and the places of its trees.

@@ -1,7 +1,6 @@
 local accessibility = require('haylen.accessibility')
 local haylen = require('haylen')
 local log = require('haylen.log')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -146,7 +145,7 @@ function Tour.checkSettings(cockpit)
 end
 
 function Tour.start(cockpit)
-    scene.spawn(cockpit, function()
+    haylen.spawn(function()
         local enabled = accessibility.treeEnabled()
         accessibility.setTreeEnabled(true)
         Tour.checkRoutes()
@@ -158,7 +157,7 @@ function Tour.start(cockpit)
         accessibility.setTreeEnabled(enabled)
         log.info('Dashboard tour passed.')
         haylen.quit()
-    end)
+    end, {owner = cockpit})
 end
 
 return Tour

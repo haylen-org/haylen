@@ -76,7 +76,7 @@ function NavMesh:build()
     end
     self.mesh, self.path = nil, nil
     local rocks, started = self.rocks, haylen.elapsed()
-    self:spawn(function()
+    haylen.spawn(function()
         local mesh = navigation2d.buildNavMeshAsync(kBoundary, rocks):await()
         if mesh == nil or rocks ~= self.rocks then
             return
@@ -87,7 +87,7 @@ function NavMesh:build()
         local x, y = mesh:closestPoint(660, 330)
         self.goal = {x, y}
         self:route()
-    end)
+    end, {owner = self})
 end
 
 function NavMesh:route()

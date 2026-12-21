@@ -42,11 +42,11 @@ function Home:greet()
         self.greetings = event.count
         self:showGreeting()
     end, {owner = self})
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local answer, message = bridge.callAsync('app.greet', {name = 'Lua'}):await()
         self.answer = answer and answer.message or ('The native code did not answer: ' .. message)
         self:showGreeting()
-    end)
+    end, {owner = self})
 end
 
 function Home:showGreeting()

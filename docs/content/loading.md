@@ -227,6 +227,7 @@ The function `scene.preloadAsync(scene, parameters)` runs the `load` hook of a s
 
 ```lua
 -- The file `source/scenes/map.lua`.
+local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
 
@@ -235,12 +236,12 @@ local asia = require('scenes.asia')
 local map = {}
 
 function map:enter()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local loaded, err = scene.preloadAsync(asia):await()
         if loaded == nil then
             log.warning('Asia could not load ahead of time: ' .. err)
         end
-    end)
+    end, {owner = self})
 end
 
 function map:travel()
@@ -325,20 +326,20 @@ The function [`content.prefetchAsync(group)`](../lua-api/content.md#contentprefe
 
 ```lua
 -- The file `source/scenes/europe.lua`.
+local haylen = require('haylen')
 local content = require('haylen.content')
-local scene = require('haylen.scene')
 
 local europe = {}
 
 function europe:enter()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local done, err = content.prefetchAsync('asia', function(progress)
             self.asiaProgress = progress.receivedBytes / math.max(progress.totalBytes, 1)
         end, {owner = self}):await()
         if not done then
             print('Asia downloads when the player goes there: ' .. err)
         end
-    end)
+    end, {owner = self})
 end
 
 return europe

@@ -1,9 +1,8 @@
 # 📖 `haylen.scene`
 
-The module `haylen.scene` manages the stack of scenes of an app. A scene is one screen of the app, such as the title screen, a level, a pause menu or a dialog. Use this module to push, replace and pop scenes, to load them with progress, to play transitions between them and to tie listeners and tasks to a scene. The [lifecycle guide](../core/lifecycle.md#scene-lifecycle) explains how a change runs step by step, and the [Lua guide](../core/lua.md#scenes) shows how to write a scene.
+The module `haylen.scene` manages the stack of scenes of an app. A scene is one screen of the app, such as the title screen, a level, a pause menu or a dialog. Use this module to push, replace and pop scenes, to load them with progress, and to play transitions between them. The [lifecycle guide](../core/lifecycle.md#scene-lifecycle) explains how a change runs step by step, and the [Lua guide](../core/lua.md#scenes) shows how to write a scene.
 
 ```lua
-local scene = require('haylen.scene')
 ```
 
 ## Scene tables
@@ -36,7 +35,7 @@ The visible scenes are the top scene and every scene below it, down to the first
 
 A wrong `processMode` raises `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".`. The functions `push`, `replace` and `preload` check it at once. A field that turns wrong later stops the app with the same message.
 
-Everything that a scene owns ends when the scene unloads. That covers the task of a `load` that has not finished, the tasks of [`scene.spawn`](#scenespawnowner-fn), the listeners of [`scene.listen`](#scenelistenowner-source-fn-options), and the timers, tweens, event listeners, signal connections and GUIs created with the scene as their `owner`. The tasks stop for good and close their to-be-closed variables. So no callback or task of a scene runs once the scene is gone, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain.
+Everything that a scene owns ends when the scene unloads. That covers the task of a `load` that has not finished, and the tasks, timers, tweens, event listeners, signal connections and GUIs created with the scene as their `owner`, as [owners](#owners) shows. The tasks stop for good and close their to-be-closed variables. So no callback or task of a scene runs once the scene is gone, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain.
 
 A table is one scene for as long as the engine holds it, so the same table cannot be on the stack twice. A table whose scene unloaded may be pushed again, and then it loads again.
 
@@ -452,6 +451,7 @@ A preload that its owner, its cancellation or [`scene.clear`](#sceneclear) gives
 A later `push` or `replace` of the scene takes it at once, or waits only for the rest of its load. The scene keeps the `parameters` of its preload. So a change that brings it with `parameters` stops the app with `A preloaded scene keeps the "parameters" of its preload.`. Preloading a scene that is loading, loaded or on the stack raises `The scene is already loaded or on the stack.`.
 
 ```lua
+local haylen = require('haylen')
 local timer = require('haylen.timer')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
@@ -466,10 +466,10 @@ local level = {
 -- The title stays on the screen, draws the progress of the level and starts it once it loaded.
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             scene.preloadAsync(level, 'Slot 1'):await()
             scene.replace(level, {duration = 0.4})
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         graphics2d.beginScreen()
@@ -784,90 +784,30 @@ scene.push({
 
 ## Owners
 
-An owner is a table or a userdata that ends what it holds when it ends. A scene ends when it unloads, a GUI when it is unmounted, and any other owner when the garbage collector frees it, at the end of that frame. These functions tie a listener or a task to an owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. An `owner` of another type raises `An owner must be a table or a userdata, not <type>.`.
-
-### scene.listen(owner, source, fn, options)
-
-Connects `fn` for as long as `owner` lives, and returns the [`Connection`](signal.md#connection). The argument `source` is a signal of [`haylen.signal`](signal.md), which `fn` then listens to like `sig:connect`, or the name of an event of [`haylen.events`](events.md), which `fn` then listens to like `events.on`. The table `options` is optional and takes the options of that function: `priority`, `once` and `deferred` for a signal, and `channel`, `priority`, `once` and `filter` for an event. An `owner` key in it is ignored, since the first argument is the owner. Any other `source` raises `bad argument #2 to 'listen' (signal or event name expected, got <type>)`.
-
-```lua
-local events = require('haylen.events')
-local scene = require('haylen.scene')
-local signal = require('haylen.signal')
-local timer = require('haylen.timer')
-
-local scoreChanged = signal.new('scoreChanged')
-
-local hud = {}
-function hud:enter()
-    scene.listen(self, scoreChanged, function(score) print('The score is ' .. score .. '.') end)
-    scene.listen(self, 'playerDied', function() print('The game is over.') end, {once = true})
-end
-
-scene.push(hud)
-timer.after(0.1, function()
-    scoreChanged:emit(120)
-    events.emit('playerDied')
-end)
-```
-
-### scene.spawn(owner, fn)
-
-Runs `fn` as a task that `owner` holds, and returns nothing. Like a task of `async.spawn`, it may wait on promises with `:await()`, and an error it raises reaches the error screen with the stack of the task. When the owner ends, such as a scene that unloads, the task stops for good, the way `task.cancel()` of `async` stops a task. It never resumes, even when a promise it waits for settles later, and its to-be-closed variables close. A task that ends its own owner stops at its next wait, and an error it raises before then still reaches the error screen. A `fn` that is not a function raises `bad argument #2 to 'spawn' (function expected, got <type>)`.
-
-A task of `async.spawn` belongs to nobody, and it runs to its end unless `task.cancel()` of its handle stops it. The [Lua guide](../core/lua.md#asynchronous-code) explains tasks and promises.
+A scene table is an owner: what it owns ends when the scene unloads, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Every function that registers a listener or starts a task takes the scene in its option `owner`, such as [`events.on`](events.md#eventsonname-fn-options), [`sig:connect`](signal.md#sigconnectfn-options), [`timer.after`](timer.md#timerafterseconds-callback-options) and [`haylen.spawn`](haylen.md#haylenspawnfn-options). A task that the scene owns stops for good when the scene unloads, so it never resumes, even when a promise it waits for settles later, and its to-be-closed variables close.
 
 ```lua
 local bridge = require('haylen.bridge')
+local events = require('haylen.events')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
+local signal = require('haylen.signal')
+
+local scoreChanged = signal.new('scoreChanged')
 
 local profile = {}
 
 function profile:enter()
-    scene.spawn(self, function()
+    scoreChanged:connect(function(score) print('The score is ' .. score .. '.') end, {owner = self})
+    events.on('playerDied', function() print('The game is over.') end, {owner = self, once = true})
+    haylen.spawn(function()
         local account = bridge.callAsync('profile.load', {id = 'me'}):await()
         -- This line never runs when the player left the profile before the answer came.
         self.name = account and account.name
-    end)
+    end, {owner = self})
 end
 
 scene.push(profile)
-```
-
-## Scene
-
-The table `scene.Scene` is a [class](../core/lua.md#classes) to build scenes on with `haylen.class`. Its instances are ordinary scene tables with two more methods, which use the scene as the owner.
-
-### level:listen(source, fn, options)
-
-Calls `scene.listen(level, source, fn, options)` and returns its `Connection`.
-
-### level:spawn(fn)
-
-Calls `scene.spawn(level, fn)`.
-
-```lua
-local events = require('haylen.events')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-local Level = haylen.class('Level', scene.Scene)
-
-function Level:init(name)
-    self.name = name
-end
-
-function Level:enter()
-    self:listen('checkpoint', function(id) print('The ' .. self.name .. ' reached checkpoint ' .. id .. '.') end)
-    self:spawn(function()
-        timer.waitAsync(1):await()
-        print('The ' .. self.name .. ' has run for a second.')
-    end)
-end
-
-scene.push(Level('Forest'))
-timer.after(0.1, function() events.emit('checkpoint', 2) end)
 ```
 
 ## Events
@@ -982,9 +922,6 @@ These messages come from the functions and methods of the module.
 | `A transition effect needs an "exitProgress" between 0 and 1.` | The `exitProgress` of a custom effect is out of range. |
 | `bad argument #1 to 'popTo' (expected a non-negative integer)` | The `level` of `popTo` is negative. |
 | `The scene is already loaded or on the stack.` | The scene of `preloadAsync` is loading, loaded or on the stack. |
-| `An owner must be a table or a userdata, not <type>.` | The owner of `listen` or `spawn` is another type. |
-| `bad argument #2 to 'listen' (signal or event name expected, got <type>)` | The source of `listen` is neither a signal nor a string. |
-| `bad argument #2 to 'spawn' (function expected, got <type>)` | The function of `spawn` is not a function. |
 | `A load progress runs from 0 to 1.` | The value of `context:progress` is out of range. |
 | `The asset group "<name>" is not defined.` | The method `context:preloadAsync` names a group that does not exist. |
 | `The scene load is over.` | The method `context:preloadAsync` ran after the load ended. |

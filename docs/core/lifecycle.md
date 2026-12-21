@@ -568,6 +568,7 @@ Assets, sockets and engine objects announce their life as events as well.
 - **Objects.** The debug statistics count objects by type: every userdata type exported to Lua, and engine resources such as textures, fonts, sounds, bodies, emitters, GUIs and tweens. While object events are on, every creation and destruction also publishes `objectCreated` or `objectDestroyed` with the type name, queued for the end of the frame. Turn them on with `debug.setObjectEvents(true)` or `debug.objectEvents` in `haylen.json`. They are off by default, because a busy app creates many objects every frame.
 
 ```lua
+local haylen = require('haylen')
 local debugging = require('haylen.debug')
 local events = require('haylen.events')
 
@@ -891,9 +892,9 @@ print(haylen.autoloads.music == music)
 
 ## Subscription scopes
 
-A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `ui.mount`, `ui.onEvent`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preloadAsync`.
+A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `haylen.spawn`, `ui.mount`, `ui.onEvent`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preloadAsync`.
 
-The function `scene.spawn(owner, fn)` runs a task that the owner holds. The task stops for good with its owner, so it never resumes, even when a promise it waits for settles later.
+The function `haylen.spawn(fn, {owner})` runs a task that the owner holds. The task stops for good with its owner, so it never resumes, even when a promise it waits for settles later.
 
 | Owner | Ends |
 | --- | --- |
@@ -903,7 +904,7 @@ The function `scene.spawn(owner, fn)` runs a task that the owner holds. The task
 
 The owner holds the functions of its listeners, and the event bus does not hold the owner. So a function may refer to its owner without keeping it alive.
 
-The function `scene.listen(owner, signalOrName, fn, options)` connects to a signal or listens to an event in one call. A scene built on `scene.Scene` with `haylen.class` calls it as `self:listen(signalOrName, fn, options)`. A timer or a tween that inherits its process mode follows the mode of its owner too.
+A scene passes itself as the owner, such as `events.on(name, fn, {owner = self})`. A timer or a tween that inherits its process mode follows the mode of its owner too.
 
 Without an `owner`, these functions take a default owner. In development, the default is the module whose top level is running, so a [reload](lua.md#hot-reload) of the module ends what it registered. Anywhere else, what they register has no owner and lasts until the app removes it.
 
@@ -916,11 +917,11 @@ local timer = require('haylen.timer')
 
 local healthChanged = signal.new('healthChanged')
 
-local Arena = haylen.class('Arena', scene.Scene)
+local Arena = haylen.class('Arena')
 
 function Arena:enter()
-    self:listen(healthChanged, function(health) print('The health is ' .. health .. '.') end)
-    self:listen('waveStarted', function(wave) print('Wave ' .. wave .. ' started.') end)
+    healthChanged:connect(function(health) print('The health is ' .. health .. '.') end, {owner = self})
+    events.on('waveStarted', function(wave) print('Wave ' .. wave .. ' started.') end, {owner = self})
     timer.every(0.25, function() print('The arena ticks.') end, {owner = self, count = 2})
 end
 

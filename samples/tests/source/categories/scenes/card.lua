@@ -9,7 +9,7 @@ local viewport = require('haylen.viewport')
 
 local Scenery = require('categories.effects.scenery')
 
-local Card = haylen.class('Card', scene.Scene)
+local Card = haylen.class('Card')
 
 -- The landscape is a world of 1920 by 1080 around the origin, which the card covers its area with.
 Card.world = {1920, 1080}

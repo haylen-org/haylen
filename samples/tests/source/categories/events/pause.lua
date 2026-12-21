@@ -1,5 +1,6 @@
 -- Pause: a pause menu in the `whenPaused` mode pauses the game, which stops the coins that bounce over a meadow and the pausable timer of the test while a timer in the `always` mode keeps counting, and both scenes hear `paused` and `unpaused`.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -75,8 +76,8 @@ function Pause:enter()
     self.worldShape = function() graphics2d.drawShape(self.world, {radius = 18}) end
     timer.every(0.5, function() self.ticks.pausable = self.ticks.pausable + 1 end, {owner = self})
     timer.every(0.5, function() self.ticks.always = self.ticks.always + 1 end, {owner = self, processMode = 'always'})
-    self:listen('paused', function() self.journal:add('The event "paused" reaches its listeners.', Test.warm) end)
-    self:listen('unpaused', function() self.journal:add('The event "unpaused" reaches its listeners.', Test.warm) end)
+    events.on('paused', function() self.journal:add('The event "paused" reaches its listeners.', Test.warm) end, {owner = self})
+    events.on('unpaused', function() self.journal:add('The event "unpaused" reaches its listeners.', Test.warm) end, {owner = self})
     self:frame({
         hint = 'Open the pause menu with the button, P or the start button, and close it the same way.',
         code = kCode,

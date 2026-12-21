@@ -64,7 +64,7 @@ function WorldMap:generate()
     local options = {seed = self.options.seed, sea = self.options.sea, islands = self.options.islands, towns = self.options.towns}
     local started = haylen.elapsed()
     local promise = jobs.spawn(function() return WorldMap.build(options) end, {owner = self}).promise
-    self:spawn(function()
+    haylen.spawn(function()
         local world = promise:await()
         if world and request == self.request then
             world.milliseconds = (haylen.elapsed() - started) * 1000
@@ -73,7 +73,7 @@ function WorldMap:generate()
             self.world = world
             self:log('World %d: %d%% land, %d rivers, %d towns, ready in %.0f ms.', options.seed, world.land, #world.rivers, #world.towns, world.milliseconds)
         end
-    end)
+    end, {owner = self})
 end
 
 -- Builds the whole world for the options, checking in with the job budget after every row.

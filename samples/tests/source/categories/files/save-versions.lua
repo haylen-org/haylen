@@ -1,4 +1,5 @@
 -- Save versions: a slot written by version 1 of a game read by version 3 through two migrations, the version, revision and backup of every write, the export of a slot and its import as another device with and without newer progress, and the event of every write.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local storage = require('haylen.storage')
 local ui = require('haylen.ui')
@@ -20,9 +21,9 @@ local kCopy = 'versions-copy'
 
 function SaveVersions:enter()
     self.history = Activity(self, 'history', 'Write the slot as version 1 to begin.')
-    self:listen('saveSlotWritten', function(info)
+    events.on('saveSlotWritten', function(info)
         self:note(string.format('Event "saveSlotWritten" for "%s", revision %d, version %d.', info.slot, info.revision, info.version))
-    end)
+    end, {owner = self})
     self:frame{
         code = SaveVersions.code,
         hint = 'Write a slot as version 1, then read it as version 3, damage it, and move it to another device.',

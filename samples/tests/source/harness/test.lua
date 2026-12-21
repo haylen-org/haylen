@@ -4,7 +4,6 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local log = require('haylen.log')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
@@ -13,7 +12,7 @@ local catalog = require('harness.catalog')
 local code = require('harness.code')
 local navigation = require('harness.navigation')
 
-local Test = haylen.class('Test', scene.Scene)
+local Test = haylen.class('Test')
 
 Test.panelWidth = 460
 Test.stageColor = '#FF181D26'

@@ -1,4 +1,5 @@
 -- The function `window.orientation` reads how the screen is turned, and `windowOrientationChanged` announces every turn, next to `windowResized` and `windowSafeAreaChanged`. The project starts locked to landscape, so the test lets the screen turn while it shows.
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local tween = require('haylen.tween')
@@ -48,17 +49,17 @@ function Current:enter()
             ui.label{id = 'events', text = 'Turn the screen or resize the window.', color = 'textMuted'},
         },
     }
-    self:listen('windowOrientationChanged', function(event)
+    events.on('windowOrientationChanged', function(event)
         self:record('The screen turned to ' .. event.orientation)
         self:set('orientation', {text = 'Orientation "' .. event.orientation .. '"'})
         tween.to(self.phone, 0.5, {angle = event.orientation == 'portrait' and 0 or -math.pi / 2}, {ease = 'backOut', owner = self, overwrite = true})
-    end)
-    self:listen('windowResized', function(event)
+    end, {owner = self})
+    events.on('windowResized', function(event)
         self:record(string.format('The window became %.0f by %.0f', event.width, event.height))
-    end)
-    self:listen('windowSafeAreaChanged', function(safe)
+    end, {owner = self})
+    events.on('windowSafeAreaChanged', function(safe)
         self:record(string.format('The safe area became %.0f by %.0f', safe.width, safe.height))
-    end)
+    end, {owner = self})
 end
 
 function Current:exit()

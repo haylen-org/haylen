@@ -1,7 +1,7 @@
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
@@ -14,7 +14,7 @@ local Media = require('media')
 local Panels = require('panels')
 local Style = require('style')
 
-local Cockpit = haylen.class('Cockpit', scene.Scene)
+local Cockpit = haylen.class('Cockpit')
 
 local iconNames = {'haylen', 'weather', 'thermometer', 'wifi', 'bluetooth', 'flag', 'bolt', 'tyre', 'leaf', 'traction', 'lane', 'cruise', 'trip', 'wheel', 'car', 'coolant'}
 
@@ -46,8 +46,8 @@ function Cockpit:enter()
     self.canvas = {debugDrawings = false}
     self.backdrop = {pivotX = 0, pivotY = 0}
     self:layOut()
-    self:listen('windowResized', function() self:layOut() end)
-    self:listen('windowSafeAreaChanged', function() self:layOut() end)
+    events.on('windowResized', function() self:layOut() end, {owner = self})
+    events.on('windowSafeAreaChanged', function() self:layOut() end, {owner = self})
     if haylen.platform == 'headless' then
         require('tour').start(self)
     end

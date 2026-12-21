@@ -1,5 +1,6 @@
 -- The status of the content and its update events. A release with a content server checks its channel, downloads newer content in the background and plays it from the next start, and when nothing can download, offline or with a server that fails, it keeps playing the content on the device, which the events and "content.error" explain. A release whose downloaded content was damaged falls back to earlier content and tells the app with "contentRecovered". In development the app plays its folder, which has no updates, so a check raises.
 local content = require('haylen.content')
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -61,9 +62,9 @@ function Updates:enter()
         focus = 'check',
     }
     for _, name in ipairs(Updates.events) do
-        self:listen(name, function(event)
+        name:connect(function(event)
             self:note(string.format('The event "%s" arrived', name), tostring(event and (event.code or event.reason or event.generation) or 'Without a payload'))
-        end)
+        end, {owner = self})
     end
 end
 
@@ -95,7 +96,7 @@ function Updates:check()
         self:note('The check raised', tostring(promise))
         return
     end
-    self:spawn(function()
+    haylen.spawn(function()
         local update, err = promise:await()
         if err then
             self:note('The check failed, and the app keeps playing its content', tostring(err))
@@ -104,7 +105,7 @@ function Updates:check()
         else
             self:note('The app plays the newest content')
         end
-    end)
+    end, {owner = self})
 end
 
 function Updates:note(text, detail)

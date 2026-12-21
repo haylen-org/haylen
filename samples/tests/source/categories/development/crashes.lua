@@ -1,5 +1,6 @@
 -- Crashes and breadcrumbs: breadcrumbs that the event bus publishes for plugins, the report of the native crash that ended the last run, and a button that crashes the app natively so the next start shows its report. The panel holds the report of the last crash, and the card beside it the kept breadcrumbs with their time and data.
 local debugging = require('haylen.debug')
+local events = require('haylen.events')
 local haylen = require('haylen')
 local localization = require('haylen.localization')
 local timer = require('haylen.timer')
@@ -20,10 +21,10 @@ function Crashes:enter()
     self.heard = 0
     self.presses = 0
     self.crumbs = LogCard(self, 'crumbs', 'Breadcrumbs', 'The breadcrumbs of this run show here.')
-    self:listen('breadcrumbAdded', function()
+    events.on('breadcrumbAdded', function()
         self.heard = self.heard + 1
         self:set('heard', {text = self.heard == 1 and 'The event "breadcrumbAdded" arrived once.' or string.format('The event "breadcrumbAdded" arrived %d times.', self.heard)})
-    end)
+    end, {owner = self})
     local crash = debugging.lastCrash()
     local report
     if haylen.platform == 'web' then

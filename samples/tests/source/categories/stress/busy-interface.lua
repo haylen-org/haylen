@@ -228,7 +228,7 @@ function BusyInterface:fillLists(count)
     self.readout:set('itemCount', 'selected', tostring(count))
     local generation = (self.listGeneration or 0) + 1
     self.listGeneration = generation
-    self:spawn(function()
+    haylen.spawn(function()
         local vessels, failure = jobs.spawn(function() return self.port:vessels(count) end, {owner = self}).promise:await()
         if not vessels then
             error(failure, 0)
@@ -248,7 +248,7 @@ function BusyInterface:fillLists(count)
                 action()
             end
         end
-    end)
+    end, {owner = self})
 end
 
 -- Runs `action` once the lists hold the items of the last fill, at once when they already do, since the jobs of a fill may still run.

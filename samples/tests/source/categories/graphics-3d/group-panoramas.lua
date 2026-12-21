@@ -136,7 +136,7 @@ function GroupPanoramas:capture(kind)
     local layout = kind == 'cube' and 'cube' or 'equirectangular'
     local camera = kind == 'stereo' and self.eyes or self.center
     local size = kind == 'cube' and 128 or 256
-    self:spawn(function()
+    haylen.spawn(function()
         local photo, failure = graphics3d.capturePanoramaAsync(self:renderWorld(), camera, {layout = layout, size = size, owner = self}):await()
         self.capturing = false
         if not photo then
@@ -149,7 +149,7 @@ function GroupPanoramas:capture(kind)
         self.boardMaterial.emissiveTexture = self.panorama
         self:fitBoard(self.aspect)
         self.summary = string.format('Panorama of %d by %d pixels from %d tiles', photo.image.width, photo.image.height, photo.tiles)
-    end)
+    end, {owner = self})
 end
 
 -- The panes of the group turn together, the left one a turn of a pane to the left of the middle one and the right one a turn to its right.

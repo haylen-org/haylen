@@ -1,5 +1,6 @@
 -- Gamepads: a live card for each of the eight gamepads with its sticks, triggers, shoulders, d-pad and face buttons labeled as the gamepad labels them, the connect and disconnect events, rumbles of both motors, and the dead zone that every stick and axis shares.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -49,8 +50,8 @@ function Gamepads:enter()
         end
     end
     self.silhouette = assets.texture('input/gamepad.png', {filter = 'linear'})
-    self:listen('gamepadConnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' connects: ' .. pad.name .. '.', Test.green) end)
-    self:listen('gamepadDisconnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' disconnects: ' .. pad.name .. '.', Test.red) end)
+    events.on('gamepadConnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' connects: ' .. pad.name .. '.', Test.green) end, {owner = self})
+    events.on('gamepadDisconnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' disconnects: ' .. pad.name .. '.', Test.red) end, {owner = self})
     self:frame({
         code = Gamepads.code,
         hint = 'Plug in up to eight gamepads. A browser shows a gamepad once one of its buttons is pressed. A tap on the B button shows on the card, and holding it for a second goes back.',

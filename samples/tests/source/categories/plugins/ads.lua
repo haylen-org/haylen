@@ -1,4 +1,5 @@
 -- The fake ads of an SDK: a full-screen ad and a rewarded ad, each a screen of the plugin, so the engine covers the app while it shows and the app stands still, stays silent and hears "appInactive" and "appActive" around it. The rewarded ad grants its reward with "adRewarded" when the person watches it to the end, which fills the purse of the test.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -15,11 +16,11 @@ local result = demo.showRewardedAsync():await()]]
 function Ads:enter()
     self.coins = 0
     self.shownAds = 0
-    self:listen('appInactive', function()
+    events.on('appInactive', function()
         if haylen.appCovered() and self.showing then
             self.results:set('covered', 'pass', 'The app is covered while the ad shows', 'The app became inactive with "haylen.appCovered()" returning true.')
         end
-    end)
+    end, {owner = self})
     self:frame{
         hint = 'Show the full-screen ad and the rewarded ad, and watch or skip.',
         focus = 'interstitial',

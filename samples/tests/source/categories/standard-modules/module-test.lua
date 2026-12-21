@@ -53,11 +53,11 @@ function ModuleTest:start()
     self.running = true
     self.results:clear()
     self:set('run', {text = 'Running…', enabled = false})
-    self:spawn(function()
+    haylen.spawn(function()
         self:run()
         self.running = false
         self:set('run', {text = 'Run again', enabled = true})
-    end)
+    end, {owner = self})
 end
 
 function ModuleTest:run()

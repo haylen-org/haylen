@@ -1,13 +1,12 @@
 -- The tests of one category that the filter of the menu shows, each with its code, its title, the mark of its dimension and its description, and a mark on the tests that cannot run on this platform.
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
 local navigation = require('harness.navigation')
 
-local Category = haylen.class('Category', scene.Scene)
+local Category = haylen.class('Category')
 
 Category.buttonWidth = 560
 

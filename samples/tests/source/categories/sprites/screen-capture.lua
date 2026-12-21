@@ -73,7 +73,7 @@ function ScreenCapture:resize(area)
 end
 
 function ScreenCapture:capture()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local started = haylen.frameIndex()
         local shot = graphics.captureScreenAsync():await()
         local frames = haylen.frameIndex() - started
@@ -82,7 +82,7 @@ function ScreenCapture:capture()
         local back = graphics.decodeImage(storage.readText(ScreenCapture.path))
         self.shot = graphics.newTexture(shot, {filter = 'linear', mipmaps = true})
         self.message = string.format('Captured %d by %d pixels %d %s later, saved %.0f KB as a PNG file and read it back at %d by %d.', shot.width, shot.height, frames, frames == 1 and 'frame' or 'frames', #png / 1024, back.width, back.height)
-    end)
+    end, {owner = self})
 end
 
 function ScreenCapture:update(dt)

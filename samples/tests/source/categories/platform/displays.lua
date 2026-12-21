@@ -85,10 +85,10 @@ function Displays:cover(exclusive)
         self:set('answer', {text = answer})
         return
     end
-    self:spawn(function()
+    haylen.spawn(function()
         local _, message = answer:await()
         self:set('answer', {text = message or string.format('Fullscreen on "%s"%s.', other.name ~= '' and other.name or other.id, exclusive and lowest and string.format(' at %d by %d', lowest.width, lowest.height) or '')})
-    end)
+    end, {owner = self})
 end
 
 -- The window shrinks and grows back in turns. A desktop moves and sizes the window, visionOS sizes the window that is its one display, and a window that fills its screen keeps its size.
@@ -101,10 +101,10 @@ end
 
 -- A browser lists every screen once the person lets the page see them, which the request asks for.
 function Displays:request()
-    self:spawn(function()
+    haylen.spawn(function()
         local _, message = display.requestEveryScreenAsync():await()
         self:set('answer', {text = message or string.format('The app sees %s.', Displays.count(#display.list(), 'display'))})
-    end)
+    end, {owner = self})
 end
 
 -- A count with its noun, such as "1 mode" or "2 modes".

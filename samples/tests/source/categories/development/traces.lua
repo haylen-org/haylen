@@ -17,12 +17,12 @@ Traces.path = 'traces/test-project.json'
 Traces.asset = 'development/settings.json'
 Traces.code = [[
 debugging.startTrace({frames = 60})
-scene.spawn(self, function()
+haylen.spawn(function()
     assets.loadAsync('development/settings.json'):await()  -- Shows as read, decode and create spans.
     while debugging.tracing() do timer.waitAsync(0.05):await() end
     local trace = debugging.stopTraceAsync('traces/test-project.json'):await()  -- Written on the I/O pool.
     print(trace.path, trace.spans, trace.dropped, debugging.frame().gpuMilliseconds)
-end)]]
+end, {owner = self})]]
 -- The kinds of spans that the bars compare, by the names of their spans or the step that starts the name of a load.
 Traces.kinds = {
     {name = 'frame', text = 'Frames'},
@@ -76,7 +76,7 @@ function Traces:record()
     debugging.startTrace({frames = 60})
     self:set('state', {text = 'Recording 60 frames', tone = 'warning'})
     local message = net.encodeMessagePack({frames = {1, 2, 3, 4, 5, 6, 7, 8}})
-    self:spawn(function()
+    haylen.spawn(function()
         for _ = 1, 8 do
             net.decodeMessagePackAsync(message):await()
         end
@@ -86,7 +86,7 @@ function Traces:record()
         end
         local trace = debugging.stopTraceAsync(Traces.path):await()
         self:report(trace)
-    end)
+    end, {owner = self})
 end
 
 -- The kind of a span: its name, or `load` for a step of a load, whose name is the step and the path.

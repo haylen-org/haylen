@@ -107,7 +107,7 @@ function Errors:try(case)
     end
     self:set(case.id .. '-state', {text = 'Sending', tone = 'information'})
     self:set(case.id .. '-outcome', {text = 'Waiting for the answer.', color = 'textMuted'})
-    self:spawn(function()
+    haylen.spawn(function()
         local started = readout.millis()
         local response, failure = case.run()
         local state, answer = 'No response', string.format('No response came back, only the reason: %s', tostring(failure))
@@ -116,7 +116,7 @@ function Errors:try(case)
         end
         self:set(case.id .. '-state', {text = state, tone = tone})
         self:set(case.id .. '-outcome', {text = string.format('%s It took %d ms.', answer:match('[.!?]$') and answer or answer .. '.', readout.millis() - started), color = 'text'})
-    end)
+    end, {owner = self})
 end
 
 return Errors

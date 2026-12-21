@@ -31,13 +31,13 @@ end
 
 function Calls:run()
     self.checks:clear()
-    self:spawn(function()
+    haylen.spawn(function()
         if native.available() then
             self:runLibrary()
         else
             self:runPage()
         end
-    end)
+    end, {owner = self})
 end
 
 -- The checks that call into the library, which have nothing to call when it did not load.

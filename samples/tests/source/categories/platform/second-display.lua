@@ -59,7 +59,7 @@ end
 
 -- A browser shows the app every screen only once the person allows it, so a click that the browser hides screens for only asks for them. A browser opens the window of an output only right after a click, and the time the person spends on the prompt uses that click up, so the output opens at the next click. The external display of an iPhone or an iPad of iOS 27 reaches the app through "window.externalDisplays" of the "haylen.json" of the project.
 function SecondDisplay:open()
-    self:spawn(function()
+    haylen.spawn(function()
         if display.unlisted() then
             local _, message = display.requestEveryScreenAsync():await()
             self:set('answer', {text = message or 'The app sees every display now. Click again to open the scoreboard.'})

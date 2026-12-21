@@ -1,5 +1,6 @@
 -- Players: a seat for the keyboard and the touch controls and one for each of the eight gamepads, each with an action map that reads only its own devices. A gamepad joins its seat with its start or south button, the seat lights with its own presses, and a seat whose gamepad disconnects waits for it.
 local assets = require('haylen.assets')
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -37,18 +38,18 @@ function Players:enter()
     for pad = 1, kSeats - 1 do
         self.seats[#self.seats + 1] = {title = 'Gamepad ' .. pad, pad = pad, map = input.newActionMap({keyboard = false, mouse = false, virtual = false, gamepad = pad, actions = document}), joined = false, x = 0, y = 0, facing = 1, moving = false}
     end
-    self:listen('gamepadDisconnected', function(event)
+    events.on('gamepadDisconnected', function(event)
         local seat = self.seats[event.gamepad + 1]
         if seat and seat.joined then
             seat.waiting = true
         end
-    end)
-    self:listen('gamepadConnected', function(event)
+    end, {owner = self})
+    events.on('gamepadConnected', function(event)
         local seat = self.seats[event.gamepad + 1]
         if seat then
             seat.waiting = false
         end
-    end)
+    end, {owner = self})
     self:frame({
         code = Players.code,
         hint = 'Press start or south on a gamepad to join its seat. Each seat moves with its own devices only.',

@@ -222,6 +222,7 @@ The settings also take two keys of the call, which `navigation3d.build` does not
 | `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
+local haylen = require('haylen')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
@@ -230,10 +231,10 @@ local level = {}
 function level:enter()
     local geometry = navigation3d.newGeometry()
     geometry:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-50, 0, -50}, spacing = 100})
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self.mesh = navigation3d.buildAsync(geometry, {tileSize = 24}):await()
         print(self.mesh.tileCount)
-    end)
+    end, {owner = self})
 end
 
 scene.push(level)
@@ -388,6 +389,7 @@ The optional table `options` takes:
 | `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
+local haylen = require('haylen')
 local assets = require('haylen.assets')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
@@ -402,9 +404,9 @@ function level:enter()
 end
 
 function level:wallFell()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self.mesh:rebuildAsync(self.geometry, m.box3d({-2, -1, -10}, {2, 4, 10})):await()
-    end)
+    end, {owner = self})
 end
 
 scene.push(level)
@@ -648,6 +650,7 @@ The settings also take two keys of the call, which `navigation3d.buildVolume` do
 | `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
+local haylen = require('haylen')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
@@ -658,10 +661,10 @@ function reef:enter()
     local geometry = navigation3d.newGeometry()
     geometry:addBox(m.obb3d({0, -0.5, 0}, nil, {80, 0.5, 80}))
     geometry:addVolume({m.vec3(-80, 0, -80), m.vec3(-80, 0, 80), m.vec3(80, 0, 80), m.vec3(80, 0, -80)}, 0, 20, {area = 'water'})
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self.water = navigation3d.buildVolumeAsync(geometry, {bounds = m.box3d({-80, 0, -80}, {80, 20, 80})}):await()
         print(self.water.cellCount)
-    end)
+    end, {owner = self})
 end
 
 scene.push(reef)
@@ -695,6 +698,7 @@ The options also take two keys of the call, which `volume:findPath` does not tak
 | `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
+local haylen = require('haylen')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
@@ -706,10 +710,10 @@ local sky = navigation3d.buildVolume(hills, {cellSize = 1, bounds = m.box3d({-20
 local flight = {}
 
 function flight:enter()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local path = sky:findPathAsync({-150, 20, -150}, {150, 30, 150}):await()
         print(path and path.length)
-    end)
+    end, {owner = self})
 end
 
 scene.push(flight)

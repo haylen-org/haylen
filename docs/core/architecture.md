@@ -76,7 +76,7 @@ The Lua layer lives in `engine/lua/`. Its public toolkit of bindings, with `lua:
 
 The folders of `engine/lua/src/` that are no context hold the parts of Lua alone:
 
-- `runtime/` holds the implementation of the binding toolkit and the runtime of the scripts of an app. `Environment` routes `require` to the `source/` folder of the package and to the `source/` folders of its plugins. `ScriptedScene` and `ScriptedLoadingView` stand behind Lua scenes and loading views, and `Task` runs the cancellable coroutines of load hooks and `scene.spawn`. `Owners` ties listeners, tasks and GUIs to their owner. The folder also holds `Autoloads`, `Jobs` with the binding of `haylen.jobs`, and `Config`, the `lua` section of `haylen.json`.
+- `runtime/` holds the implementation of the binding toolkit and the runtime of the scripts of an app. `Environment` routes `require` to the `source/` folder of the package and to the `source/` folders of its plugins. `ScriptedScene` and `ScriptedLoadingView` stand behind Lua scenes and loading views, and `Task` runs the cancellable coroutines of load hooks and `haylen.spawn`. `Owners` ties listeners, tasks and GUIs to their owner. The folder also holds `Autoloads`, `Jobs` with the binding of `haylen.jobs`, and `Config`, the `lua` section of `haylen.json`.
 - `modules/` holds the Lua modules that install each `haylen.<module>`, in the namespace `haylen::lua::modules`, such as `Physics2DModule`.
 - `debug/`, `development/` and `plugins/` hold the debugger, the execution budget and the reload of modules.
 - `player/` holds `ApplicationFactory.cpp`, the Lua player, which defines `core::Application::create` and `core::Application::configureProcess` for every Lua app.
@@ -813,7 +813,7 @@ C++ code that keeps a Lua value alive uses `lua::Reference`. Userdata keep their
 
 Scenes own what they create. The `SceneManager` drives every change as one pipeline of phases, start, load, cover, hold and reveal, and every scene through the states of `core::Scene::State`, from its `load` with a `core::SceneLoad` to its `unload`, as the [lifecycle guide](lifecycle.md#scene-lifecycle) describes.
 
-When a scene unloads, its `Lifetime` and its `ConnectionScope` end in C++. In Lua, `lua::Owners` releases everything that the scene table owns: first the tasks of its load hook and of `scene.spawn`, so none of its code resumes, then its GUIs, listeners, timers and tweens.
+When a scene unloads, its `Lifetime` and its `ConnectionScope` end in C++. In Lua, `lua::Owners` releases everything that the scene table owns: first the tasks of its load hook and the tasks of `haylen.spawn` that it owns, so none of its code resumes, then its GUIs, listeners, timers and tweens.
 
 A `lua::Task` runs a Lua function in a coroutine of its own and cancels it through Varn, the way `task.cancel()` cancels a task of `async.spawn`. No promise resumes the coroutine again, and Varn closes it, which runs its to-be-closed variables. That happens at once when the task waits, and right after its next await when the task cancels itself. A job of `haylen.jobs` that waits for anything but `jobs.checkpoint` ends the same way.
 

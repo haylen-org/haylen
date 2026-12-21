@@ -1,4 +1,5 @@
 -- The function `ui.setSafeAreaVisible` shades the screen outside the safe area, outlines it and prints its insets over everything, and `windowSafeAreaChanged` reports every move of the safe area.
+local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
@@ -46,9 +47,9 @@ function DebugOverlay:enter()
             ui.card{grow = 1, gap = 12, ui.sectionTitle{text = 'The device'}, ui.spacer{id = 'preview', grow = 1}},
         }},
     }
-    self:listen('windowSafeAreaChanged', function()
+    events.on('windowSafeAreaChanged', function()
         self.changes = self.changes + 1
-    end)
+    end, {owner = self})
 end
 
 function DebugOverlay:exit()

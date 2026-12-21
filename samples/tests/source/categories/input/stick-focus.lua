@@ -49,14 +49,14 @@ function StickFocus:enter()
                     ui.label{id = 'events', text = 'The buttons of controllers reach the app as the platform hands them.', color = 'textMuted'},
                     ui.label{id = 'slot', text = 'The virtual controller has taken no gamepad yet.', color = 'textMuted'},
                     ui.label{id = 'others', text = 'No other gamepad is connected.', color = 'textMuted'},
-                    ui.button{id = 'reconnect', text = 'Connect the controller again', onClick = function() self:spawn(function() self:reconnect() end) end},
+                    ui.button{id = 'reconnect', text = 'Connect the controller again', onClick = function() haylen.spawn(function() self:reconnect() end, {owner = self}) end},
                 },
             },
         },
     }
-    self:spawn(function()
+    haylen.spawn(function()
         self:showController()
-    end)
+    end, {owner = self})
 end
 
 function StickFocus:exit()

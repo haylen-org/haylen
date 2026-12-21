@@ -465,6 +465,7 @@ A plugin that produces video or audio without pause, such as a camera, a video d
 Opening a stream again returns the same stream, whose handle stays valid for good. Opening it with another format fails. The web page has one thread, so its pushes and the mixing of its voices take turns on the thread of the page. On Android a stream opens only once the first activity loaded the engine library. So a plugin opens its streams when the app asks for them, not in `onLoad`. The methods of the Android streams throw an `IllegalArgumentException` for arguments they cannot take, and an `IllegalStateException` for samples of the other format or for a bitmap pushed into a stream of the format `BGRA8`.
 
 ```lua
+local haylen = require('haylen')
 local graphics2d = require('haylen.graphics2d')
 local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
@@ -473,10 +474,10 @@ local camera = bridge.plugin('camera-kit')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             camera:callAsync('start'):await()
             self.preview = camera:videoStream('preview')
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         if self.preview then

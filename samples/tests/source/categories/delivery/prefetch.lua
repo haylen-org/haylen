@@ -72,7 +72,7 @@ function Prefetch:prefetch()
         held = held + (content.isLocal(path) and 1 or 0)
     end
     self:set('before', {text = string.format('Before the prefetch, %d of the %d tracks are on the device.', held, #Prefetch.paths)})
-    self:spawn(function()
+    haylen.spawn(function()
         local done, err = content.prefetchAsync(Prefetch.paths, function(progress)
             local share = progress.totalBytes > 0 and progress.receivedBytes / progress.totalBytes or 1
             self:set('progress', {value = share})
@@ -87,7 +87,7 @@ function Prefetch:prefetch()
         self:showTracks()
         local track = assets.json(Prefetch.paths[1])
         self:set('result', {tone = 'success', title = 'Every track is on the device', message = string.format('The track "%s" with %d notes now loads synchronously.', track.name, #track.notes)})
-    end)
+    end, {owner = self})
 end
 
 return Prefetch

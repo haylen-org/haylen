@@ -25,7 +25,7 @@ runner.settleSeconds = 0.25
 runner.dimensionWords = {all = '', ['2d'] = '2D ', ['3d'] = '3D '}
 
 -- The screen under the tests while they run, with the progress, and the failures once every test ran.
-local Progress = haylen.class('Progress', scene.Scene)
+local Progress = haylen.class('Progress')
 
 function Progress:enter()
     window.setBackLeavesApp(false)

@@ -11,11 +11,11 @@ local GpuCaptures = haylen.class('GpuCaptures', Test)
 
 GpuCaptures.code = [[
 print(debugging.gpuCaptureTool())  -- 'metalFrameCapture', 'renderDoc', 'pix' or 'none'.
-scene.spawn(self, function()
+haylen.spawn(function()
     local capture, message, failure = debugging.captureGpuAsync({frames = 1}):await()
     if capture then print(capture.path, capture.tool, capture.frames)
     else print(failure.code, message) end  -- 'unsupported' says what is missing.
-end)]]
+end, {owner = self})]]
 -- The name of each capture tool, what it writes and which debugger opens it.
 GpuCaptures.tools = {
     metalFrameCapture = {name = 'Metal frame capture', text = 'The frame capture of Metal writes a ".gputrace" document, which Xcode opens.'},
@@ -48,14 +48,14 @@ function GpuCaptures:enter()
 end
 
 function GpuCaptures:capture(frames)
-    self:spawn(function()
+    haylen.spawn(function()
         local capture, message, failure = debugging.captureGpuAsync({frames = frames}):await()
         if capture then
             self.captures:add(string.format('Captured %d %s with "%s"', capture.frames, capture.frames == 1 and 'frame' or 'frames', capture.tool), capture.path)
             return
         end
         self.captures:add(string.format('No capture, "%s"', failure.code), message, 'danger')
-    end)
+    end, {owner = self})
 end
 
 return GpuCaptures

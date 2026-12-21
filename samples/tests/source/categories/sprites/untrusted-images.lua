@@ -3,7 +3,6 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Panels = require('categories.sprites.panels')
@@ -48,12 +47,12 @@ function UntrustedImages:enter()
         },
         focus = 'size',
     }
-    scene.spawn(self, function()
+    haylen.spawn(function()
         -- The pixels of a large transparent image inflate far past the one pixel that the header then declares.
         local large = graphics.newImage(1024, 1024):encodePngAsync():await()
         self.inflating = UntrustedImages.withSize(large, 1, 1)
         self:decodeAll()
-    end)
+    end, {owner = self})
 end
 
 function UntrustedImages:resize(area)
@@ -66,14 +65,14 @@ function UntrustedImages:decodeAll()
     local files = {self.picture, self.lying, self.inflating}
     local maxSize = self.maxSize
     for index, bytes in ipairs(files) do
-        scene.spawn(self, function()
+        haylen.spawn(function()
             local image, failure = graphics.decodeImageAsync(bytes, {maxSize = maxSize}):await()
             if maxSize ~= self.maxSize then
                 return
             end
             self.pictures[index] = image and {texture = graphics.newTexture(image, {filter = 'linear'}), width = image.width, height = image.height} or {failure = tostring(failure)}
             self:report()
-        end)
+        end, {owner = self})
     end
 end
 

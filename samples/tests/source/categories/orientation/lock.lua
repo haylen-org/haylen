@@ -46,10 +46,10 @@ function Lock:enter()
                 ui.segmentedControl{id = 'lock', items = {{id = 'portrait', text = 'Portrait'}, {id = 'landscape', text = 'Landscape'}, {id = 'any', text = 'Any'}}, selected = self.lock, onChange = function(event)
                     self.lock = event.value
                     self.answer = 'The system has not answered yet.'
-                    self:spawn(function()
+                    haylen.spawn(function()
                         local _, refusal = window.lockOrientationAsync(event.value):await()
                         self.answer = refusal or 'The system took the lock.'
-                    end)
+                    end, {owner = self})
                     tween.to(self.phone, 0.45, {angle = Lock.angles[event.value]}, {ease = 'backOut', owner = self, overwrite = true})
                 end},
                 ui.toggle{id = 'fullscreen', text = 'Fullscreen', checked = self.fullscreen, onChange = function(event)

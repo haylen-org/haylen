@@ -119,7 +119,7 @@ function Download:stream()
     end
     self:begin('Streaming')
     local chunks = {}
-    self:spawn(function()
+    haylen.spawn(function()
         local done, failure = http.client.stream({url = self.choice.url, timeoutSeconds = 30, onResponse = function(status, headers)
             self.answer = status
             self.expected = tonumber(headers['content-length'])
@@ -134,7 +134,7 @@ function Download:stream()
         else
             self:finish(table.concat(chunks))
         end
-    end)
+    end, {owner = self})
 end
 
 function Download:fetch()
@@ -142,7 +142,7 @@ function Download:fetch()
         return
     end
     self:begin('Fetching')
-    self:spawn(function()
+    haylen.spawn(function()
         local response, failure = http.client.get(self.choice.url, {timeoutSeconds = 30}):await()
         if response == nil then
             self:finish(nil, failure)
@@ -152,7 +152,7 @@ function Download:fetch()
             self.received = #response.body
             self:finish(response.body)
         end
-    end)
+    end, {owner = self})
 end
 
 return Download

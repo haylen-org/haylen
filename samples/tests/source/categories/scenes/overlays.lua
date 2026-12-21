@@ -14,7 +14,7 @@ local Scenery = require('categories.effects.scenery')
 local Overlays = haylen.class('Overlays', SceneTest)
 
 Overlays.code = [[
-local Overlay = haylen.class('Overlay', scene.Scene)
+local Overlay = haylen.class('Overlay')
 function Overlay:init() self.transparent = true end  -- The scenes below keep rendering.
 function Overlay:enter() self.gui = ui.mount(ui.card{ui.label{text = 'A dialog'}}, {owner = self}) end
 function Overlay:update(dt) if input.pressed('back') then scene.pop() end end  -- Only the top scene updates.
@@ -26,7 +26,7 @@ Overlays.ground = 400
 Overlays.feet = 248 / 256
 
 -- An overlay that shows a GUI of its own over the play area of the test, a bar along its top like a HUD or a card that dims what is below like a dialog, cascaded by its depth.
-local Overlay = haylen.class('Overlay', scene.Scene)
+local Overlay = haylen.class('Overlay')
 
 function Overlay:init(depth, kind, stage)
     self.depth = depth

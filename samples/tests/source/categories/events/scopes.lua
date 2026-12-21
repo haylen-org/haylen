@@ -18,9 +18,9 @@ local Scopes = haylen.class('Scopes', EventsTest)
 
 local kCode = [[
 -- In "Arena:enter", with the arena as the owner of everything:
-self:listen(self.wave, onWave)
-self:listen('waveStarted', onWave)
-self:spawn(function() ... end)
+self.wave:connect(onWave, {owner = self})
+events.on('waveStarted', onWave, {owner = self})
+haylen.spawn(function() ... end, {owner = self})
 timer.every(0.5, tick, {owner = self})
 tween.to(glow, 1, {value = 1}, {owner = self})  -- All of it ends when the arena unloads.]]
 
@@ -47,14 +47,14 @@ function Arena:enter()
         ui.label{id = 'ticks', text = 'Timer ticks 0'},
         ui.button{id = 'wave', text = 'Start a wave', onClick = self.startWave},
     }, self.place)
-    self:listen(self.wave, function(number)
+    self.wave:connect(function(number)
         board:pulse('signal')
         journal:add('The arena hears wave ' .. number .. ' on the signal.', Test.green)
-    end)
-    self:listen('waveStarted', function(number)
+    end, {owner = self})
+    events.on('waveStarted', function(number)
         board:pulse('event')
         journal:add('The arena hears wave ' .. number .. ' on the bus.', Test.green)
-    end)
+    end, {owner = self})
     timer.every(0.5, function()
         self.ticks = self.ticks + 1
         board:pulse('timer')
@@ -64,13 +64,13 @@ function Arena:enter()
         board.tweenValue = self.glow.value
         self.gui:set('glow', {value = self.glow.value})
     end})
-    self:spawn(function()
+    haylen.spawn(function()
         while true do
             timer.waitAsync(1):await()
             board:pulse('task')
             journal:add('The arena task wakes up.', Test.muted)
         end
-    end)
+    end, {owner = self})
     board:arenaOpened()
     journal:add('The arena enters and registers everything with itself as the owner.', Test.accent)
 end
@@ -91,7 +91,7 @@ function Scopes:enter()
     end
     self.tweenValue = 0
     self.baseline = debugging.stats().counts
-    self:listen(self.wave, function(number) self.journal:add('The test hears wave ' .. number .. ' on the signal.') end)
+    self.wave:connect(function(number) self.journal:add('The test hears wave ' .. number .. ' on the signal.') end, {owner = self})
     self:frame({
         hint = 'Open the arena, start waves from inside it, close it and start another wave: only the test still hears it.',
         code = kCode,

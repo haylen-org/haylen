@@ -42,7 +42,7 @@ function Diagnostics:enter()
     self.health = signal.new('demo.health')
     self.score:connect(function() end, {owner = self})
     self.health:connect(function() end, {owner = self})
-    self:listen('demoPing', function() end)
+    events.on('demoPing', function() end, {owner = self})
     self:frame({
         hint = 'Add listeners and emit to see the counts grow, then drop an owner and compare the counts before and after the collection.',
         code = kCode,

@@ -26,11 +26,11 @@ TEST_F(YieldTest, PassesThroughTasksAndThePromisesTheyReturn) {
     // clang-format off
     fixture.runLua(R"(
         async = require('async')
-        scene = require('haylen.scene')
+        haylen = require('haylen')
         owner = {}
         finished, caught = 0, 0
         for round = 1, 200 do
-            scene.spawn(owner, function()
+            haylen.spawn(function()
                 local ok = pcall(function()
                     async.sleep(0):await()
                     error('A failure after a yield.')
@@ -40,7 +40,7 @@ TEST_F(YieldTest, PassesThroughTasksAndThePromisesTheyReturn) {
                     async.yield():await()
                     finished = finished + 1
                 end)
-            end)
+            end, {owner = owner})
         end
     )");
     // clang-format on
@@ -48,7 +48,7 @@ TEST_F(YieldTest, PassesThroughTasksAndThePromisesTheyReturn) {
     EXPECT_EQ(fixture.lua("return caught"), "200");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    fixture.runLua("scene.spawn(owner, function() async.yield():await() error('The task failed after a yield.', 0) end)");
+    fixture.runLua("haylen.spawn(function() async.yield():await() error('The task failed after a yield.', 0) end, {owner = owner})");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_EQ(fixture.engine().getError()->getMessage(), "The task failed after a yield.");
 }

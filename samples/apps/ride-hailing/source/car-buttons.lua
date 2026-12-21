@@ -3,7 +3,6 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 
 local Style = require('style')
 
@@ -100,7 +99,7 @@ function CarButtons:render()
 
     local read = graphics.readTargetAsync(target)
     local scale = self.scale
-    scene.spawn(self.owner, function()
+    haylen.spawn(function()
         local atlas = read:await()
         local images = {}
         for row, style in ipairs(CarButtons.styles) do
@@ -111,7 +110,7 @@ function CarButtons:render()
             end
         end
         self.car.setButtonImagesAsync(scale, images)
-    end)
+    end, {owner = self.owner})
 end
 
 -- Draws one button in its cell, in points of the cell: a map button as a round badge with a soft shadow and a bold outline under its glyph, and a button of the bar as its glyph alone.

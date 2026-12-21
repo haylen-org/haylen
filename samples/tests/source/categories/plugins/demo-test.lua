@@ -50,7 +50,7 @@ end
 -- Runs `body` as a task of the test when the native part runs here, and otherwise only shows that it is missing.
 function DemoTest:act(body)
     if self.native then
-        self:spawn(body)
+        haylen.spawn(body, {owner = self})
     end
 end
 

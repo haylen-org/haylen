@@ -1,4 +1,5 @@
 -- What the engine reports about the platform, the graphics API, the window, the visible and safe areas, the orientation and the pointer, with fullscreen, the on-screen keyboard, keeping the screen on and a simulated safe area to change, a picture of the screen with its safe area and keyboard, and the window, keyboard and network events as they happen.
+local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -63,9 +64,9 @@ function Window:enter()
     self.previewCamera.anchor = 'topLeft'
     ui.setImage(Window.preview, self.previewTarget)
     for _, name in ipairs(Window.events) do
-        self:listen(name, function(value)
+        name:connect(function(value)
             self:record(name, value)
-        end)
+        end, {owner = self})
     end
 
     local rows = {}

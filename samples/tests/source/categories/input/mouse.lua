@@ -78,7 +78,7 @@ function Mouse:setMode(mode)
     if mode == 'locked' then
         self.aimX, self.aimY = self.area.width * 0.5, self.area.height * 0.5
     end
-    self:spawn(function()
+    haylen.spawn(function()
         local _, refusal = window.setMouseModeAsync(mode):await()
         if refusal then
             self.journal:add(refusal, Test.red)
@@ -86,7 +86,7 @@ function Mouse:setMode(mode)
             return
         end
         self.journal:add(string.format('The mouse is in the mode "%s".', mode), Test.green)
-    end)
+    end, {owner = self})
 end
 
 -- The mouse stands on the left, the cursor zones in three columns next to it and the log on the right.

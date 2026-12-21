@@ -26,7 +26,7 @@ Results and events reach Lua on the frame thread, at the start of a frame, befor
 
 ### bridge.callAsync(method, payload, options)
 
-Calls the method named `method` and returns a promise at once. The table `payload` holds the parameters, and it defaults to an empty object. Inside a coroutine, such as one that `async.spawn`, `scene.spawn` or [`haylen.spawn`](haylen.md#haylenspawnfn-options) starts, `promise:await()` returns the result, or `nil`, the message and the [failure](#failures) of the call. Pass the promise to the combinators of `async`, such as `async.all` and `async.race`.
+Calls the method named `method` and returns a promise at once. The table `payload` holds the parameters, and it defaults to an empty object. Inside a coroutine, such as one that `async.spawn` or [`haylen.spawn`](haylen.md#haylenspawnfn-options) starts, `promise:await()` returns the result, or `nil`, the message and the [failure](#failures) of the call. Pass the promise to the combinators of `async`, such as `async.all` and `async.race`.
 
 The result never arrives during `bridge.callAsync` itself. It arrives at the start of a later frame. Every call gets an id that is unique in the whole process. So an answer that comes after the app restarted, such as after a hot reload, never answers a call of the new app, and the engine drops it.
 
@@ -65,14 +65,14 @@ local bridge = require('haylen.bridge')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 
-local Shop = haylen.class('Shop', scene.Scene)
+local Shop = haylen.class('Shop')
 
 function Shop:enter()
     self.downloads = haylen.newCancellation()
-    self:spawn(function()
+    haylen.spawn(function()
         local levels = bridge.callAsync('store.downloadLevels', {pack = 2}, {owner = self, cancel = self.downloads}):await()
         print(levels and #levels or 'No levels.')
-    end)
+    end, {owner = self})
 end
 
 function Shop:stopDownloads()
@@ -407,6 +407,7 @@ Copies the newest samples that native code pushed into a float buffer of [`hayle
 The properties are read-only.
 
 ```lua
+local haylen = require('haylen')
 local audio = require('haylen.audio')
 local collections = require('haylen.collections')
 local bridge = require('haylen.bridge')
@@ -417,12 +418,12 @@ local samples = collections.newFloatBuffer(1024)
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             microphone:callAsync('start'):await()
             self.stream = microphone:audioStream('input')
             self.voice = self.stream:play({bus = 'sfx', volume = 0.8})
             print(self.stream.sampleRate .. ' Hz, ' .. self.stream.channels .. ' channels.')
-        end)
+        end, {owner = self})
     end,
     update = function(self, dt)
         if self.stream then

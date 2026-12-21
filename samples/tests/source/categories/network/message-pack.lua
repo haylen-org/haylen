@@ -68,10 +68,10 @@ function MessagePack:decodeLarge()
     end
     local bytes = net.encodeMessagePack({frames = frames})
     local started = datetime.now():millis()
-    self:spawn(function()
+    haylen.spawn(function()
         local value = net.decodeMessagePackAsync(bytes):await()
         self:note('Off the frame', 'information', string.format('Decoded %d bytes into %d frames on the task pool in %d ms.', #bytes, #value.frames, datetime.now():millis() - started))
-    end)
+    end, {owner = self})
 end
 
 function MessagePack:decodeBroken()

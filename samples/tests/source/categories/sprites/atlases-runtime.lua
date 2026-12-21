@@ -5,7 +5,6 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Panels = require('categories.sprites.panels')
@@ -95,7 +94,7 @@ function RuntimeAtlases:enter()
     }
 
     -- The images load and compose on the task pool, and the atlas packs there too.
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local builder = animation2d.newAtlasBuilder()
         local images = {}
         for _, name in ipairs(RuntimeAtlases.images) do
@@ -111,7 +110,7 @@ function RuntimeAtlases:enter()
         badge = badge:blitAsync(parts, 8, 251, {source = RuntimeAtlases.ribbon, blend = true}):await()
         badge:bleed()
         self.badge = graphics.newTexture(badge, {filter = 'linear', mipmaps = true})
-    end)
+    end, {owner = self})
 end
 
 -- Picks the layout that draws the cards larger in the play area and lays the grass of the meadow under its card.

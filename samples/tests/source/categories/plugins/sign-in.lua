@@ -41,9 +41,9 @@ function SignIn:enter()
             self:showAccount(user)
             self.results:set('changed', 'pass', 'The event "userChanged" follows the account', user and string.format('Signed in as "%s".', user.name) or 'Signed out.')
         end)
-        self:spawn(function()
+        haylen.spawn(function()
             self:showAccount(demo.currentUserAsync():await())
-        end)
+        end, {owner = self})
     end
 end
 

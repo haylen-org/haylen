@@ -1,4 +1,5 @@
 -- A socket reports `open`, `message`, `error`, `disconnect`, `reconnecting` and `close` to its own listeners, and the event bus hears `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` from every socket, together with `networkOnline` and `networkOffline` where the platform reports the network. The function `net.openSocketCount` counts the sockets the engine keeps alive.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local net = require('haylen.net')
 local ui = require('haylen.ui')
@@ -118,9 +119,9 @@ function Events:enter()
         }},
     }
     for _, name in ipairs(Events.busEvents) do
-        self:listen(name, function(...)
+        name:connect(function(...)
             self:record('bus', name, table.pack(...))
-        end)
+        end, {owner = self})
     end
     self:open(services.echo, nil)
     self:open(services.unreachable, Events.failing)

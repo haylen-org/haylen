@@ -74,11 +74,11 @@ function Events:listenLoaded()
         Events.loaded.connectedAt = connectedAt
         self:showLoaded(name)
     end)
-    self:spawn(function()
+    haylen.spawn(function()
         if not DemoTest.waitFor(function() return Events.loaded.payload ~= nil end, Events.loadedWait) then
             self.results:set('loaded', 'info', name, 'The native part sends it once, when it loads with the process, so it reached an earlier app before this one restarted.')
         end
-    end)
+    end, {owner = self})
 end
 
 function Events:showLoaded(name)

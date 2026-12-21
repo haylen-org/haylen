@@ -55,7 +55,7 @@ LibraryHandlers.handlerChecks = {'An event from a thread of the library', 'An an
 function LibraryHandlers:run()
     self.ready = nil
     self.checks:clear()
-    self:spawn(function()
+    haylen.spawn(function()
         local checks = self.checks
         local started
         if native.available() then
@@ -114,7 +114,7 @@ function LibraryHandlers:run()
             end
             return 'The cancel failed the call with the code "cancelled", and the library heard of it.'
         end)
-    end)
+    end, {owner = self})
 end
 
 return LibraryHandlers

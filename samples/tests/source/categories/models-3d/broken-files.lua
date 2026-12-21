@@ -90,12 +90,12 @@ function BrokenFiles:read()
         return
     end
     self:show(path, nil, nil)
-    self:spawn(function()
+    haylen.spawn(function()
         local document, failure = gltf.readAsync(path):await()
         if path == self.path then
             self:show(path, document, failure)
         end
-    end)
+    end, {owner = self})
 end
 
 -- Shows the model of a document that read, or the red crate and the sentence of the reader.

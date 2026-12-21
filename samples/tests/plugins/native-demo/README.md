@@ -262,17 +262,18 @@ The method `startVideo` opens the video stream `island` and draws the picture in
 
 ```lua
 local async = require('async')
+local haylen = require('haylen')
 local demo = require('native-demo')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             if demo.startVideoAsync():await() then
                 self.video = demo.videoStream()
             end
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         if self.video then

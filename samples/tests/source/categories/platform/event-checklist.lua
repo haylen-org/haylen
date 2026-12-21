@@ -1,4 +1,5 @@
 -- Event checklist: every event that comes from the platform, marked as it fires with its count and its last value, the state the app holds already, and the events this platform never sends with the reason, so each one can be checked live on every platform.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local system = require('haylen.system')
 local ui = require('haylen.ui')
@@ -60,9 +61,9 @@ function EventChecklist:enter()
             ui.row{gap = 12, ui.label{text = name, font = 'monospace', grow = 1}, ui.badge{id = name .. '-state', text = text, tone = tone}},
             ui.label{id = name, text = detail, font = 'caption', color = 'textMuted'},
         }
-        self:listen(name, function(value)
+        name:connect(function(value)
             self:record(name, value)
-        end)
+        end, {owner = self})
     end
 
     self:frame{

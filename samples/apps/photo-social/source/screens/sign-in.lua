@@ -1,6 +1,5 @@
 -- The sheet that signs the person in: the email and the password, the button that sends them, a spinner while the sign-in service answers and the reason when it fails. It hands back the email of the account that signed in.
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Account = require('account')
@@ -55,7 +54,7 @@ function SignIn:submit()
     end
 
     self:showBusy(true)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local account, problem = Account.signIn(self, email, self.password)
         self:showBusy(false)
         if not account then
@@ -63,7 +62,7 @@ function SignIn:submit()
             return
         end
         self.presentation:dismiss({result = account.email})
-    end)
+    end, {owner = self})
 end
 
 function SignIn:showBusy(busy)

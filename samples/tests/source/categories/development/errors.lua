@@ -54,10 +54,10 @@ function Errors.raise.enter()
 end
 
 function Errors.raise.task(self)
-    self:spawn(function()
+    haylen.spawn(function()
         timer.waitAsync(0.01):await()
         error('A task of the scene failed after it waited.')
-    end)
+    end, {owner = self})
 end
 
 function Errors.raise.async()

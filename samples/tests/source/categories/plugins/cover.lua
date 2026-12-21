@@ -1,4 +1,5 @@
 -- The plugin shows a native screen over the whole app and covers the app while it shows. The covered app is inactive, halted and muted, so `haylen.appCovered()` is true, its updates stop and the engine draws its covered state once and keeps it on screen, `appInactive` arrives when the screen shows and `appActive` once Close ends the cover.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
 
@@ -22,8 +23,8 @@ Cover.rows = {
 
 function Cover:enter()
     self.updates = 0
-    self:listen('appInactive', function() self:changed('appInactive') end)
-    self:listen('appActive', function() self:changed('appActive') end)
+    events.on('appInactive', function() self:changed('appInactive') end, {owner = self})
+    events.on('appActive', function() self:changed('appActive') end, {owner = self})
     self:frame{
         hint = 'Show the native screen, wait a moment and close it.',
         focus = 'show',

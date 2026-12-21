@@ -4,7 +4,7 @@ local haylen = require('haylen')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
-local Overlay = haylen.class('Overlay', scene.Scene)
+local Overlay = haylen.class('Overlay')
 
 Overlay.transparent = true
 Overlay.transition = {effect = 'crossFade', duration = 0.25}

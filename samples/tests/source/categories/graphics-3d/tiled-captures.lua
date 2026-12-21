@@ -89,7 +89,7 @@ function TiledCaptures:capture()
     self.capturing = true
     local width, height = self:captureSize()
     self:status(string.format('Capturing %d by %d pixels', width, height))
-    self:spawn(function()
+    haylen.spawn(function()
         local shot, failure = graphics3d.captureAsync(self:renderWorld(), self:eye(), {width = width, height = height, tileSize = self.tileSize, owner = self}):await()
         self.capturing = false
         if not shot then
@@ -104,7 +104,7 @@ function TiledCaptures:capture()
             self:log('Change: %s', change)
         end
         self:status(string.format('Captured %d by %d pixels in %d tiles, %d changes', shot.image.width, shot.image.height, shot.tiles, #shot.changes))
-    end)
+    end, {owner = self})
 end
 
 -- The loupe takes the part of the capture around the point of the view it shows that fills a quarter of the play area at the pixels of the capture, kept inside the capture, and takes it again when the play area changes its size, so it never stretches.

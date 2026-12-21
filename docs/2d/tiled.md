@@ -366,6 +366,7 @@ A world larger than memory keeps only the maps near the camera. This works well 
 Load a map when its area comes within a margin of the visible area. Forget it once it is farther than a larger margin. Then a camera that moves back and forth along an edge never loads the same map again and again.
 
 ```lua
+local haylen = require('haylen')
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local m = require('haylen.math')
@@ -387,11 +388,11 @@ scene.push({
         for _, entry in ipairs(entries) do
             if not loaded[entry] and not loading[entry] and near(entry, 512) then
                 loading[entry] = true
-                scene.spawn(self, function()
+                haylen.spawn(function()
                     local data = assets.loadAsync(entry.path):await()
                     loading[entry] = nil
                     loaded[entry] = data and graphics2d.newTileMapRenderer(tiled.newMap(data))
-                end)
+                end, {owner = self})
             elseif loaded[entry] and not near(entry, 1024) then
                 loaded[entry] = nil
             end

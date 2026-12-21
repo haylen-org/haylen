@@ -93,7 +93,7 @@ function FlowField:request()
     end
     local grid, goal, started = self.grid, self.wanted, haylen.elapsed()
     self.pending = true
-    self:spawn(function()
+    haylen.spawn(function()
         local field = grid:flowFieldAsync({goal}):await()
         self.pending = false
         if field == nil or grid ~= self.grid then
@@ -102,7 +102,7 @@ function FlowField:request()
         self.field, self.goal = field, goal
         self.latency = (haylen.elapsed() - started) * 1000
         self:pointArrows()
-    end)
+    end, {owner = self})
 end
 
 function FlowField:update(dt)

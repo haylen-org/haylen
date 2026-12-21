@@ -50,7 +50,7 @@ function Dungeon:generate()
     self.request = (self.request or 0) + 1
     local request, started = self.request, haylen.elapsed()
     local description = {method = options.method, width = kColumns, height = kRows, minimumRoomSize = 4, maximumRoomSize = math.tointeger(options.size), minimumLeafSize = math.tointeger(options.size) + 2, maximumRooms = 18, seed = options.seed}
-    self:spawn(function()
+    haylen.spawn(function()
         local dungeon, failure = procedural2d.dungeonAsync(description):await()
         if request ~= self.request then
             return
@@ -61,7 +61,7 @@ function Dungeon:generate()
             self.dungeon = dungeon
             self:paint(dungeon)
         end
-    end)
+    end, {owner = self})
 end
 
 function Dungeon:update(dt)

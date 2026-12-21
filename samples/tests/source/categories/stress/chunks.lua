@@ -1,10 +1,10 @@
 -- The chunks of the world of the test "Streamed map" around the camera. Every frame it wants the chunks the camera sees and a ring around them, builds the missing ones nearest first, a few at a time, and unloads the chunks that fell far behind. A build scatters the decorations on a worker thread with "scatterAsync", makes the sprite fields in a job of "haylen.jobs" and bakes them into two static batches, one for the tiles and one for the decorations, so a loaded chunk draws with two draw calls and uploads nothing.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
 local jobs = require('haylen.jobs')
 local m = require('haylen.math')
 local procedural2d = require('haylen.procedural2d')
-local scene = require('haylen.scene')
 
 local Terrain = require('categories.stress.terrain')
 
@@ -102,7 +102,7 @@ function Chunks:build(chunkX, chunkY)
     local terrain, generation = self.terrain, self.generation
     self.building[chunkKey] = true
     self.buildCount = self.buildCount + 1
-    scene.spawn(self.owner, function()
+    haylen.spawn(function()
         local points, failure = procedural2d.scatterAsync(terrain:scatterOptions(chunkX, chunkY)):await()
         if not points then
             error(failure, 0)
@@ -116,7 +116,7 @@ function Chunks:build(chunkX, chunkY)
             self.building[chunkKey] = nil
             self:bake(chunkKey, chunkX, chunkY, fields)
         end
-    end)
+    end, {owner = self.owner})
 end
 
 function Chunks:bake(chunkKey, chunkX, chunkY, fields)

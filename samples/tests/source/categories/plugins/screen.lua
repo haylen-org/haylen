@@ -1,4 +1,5 @@
 -- The plugin opens a screen of its own, a UIKit controller or an AppKit sheet on Apple platforms, an AndroidX activity on Android, a popup page on the web and a native window over the window of the app on the desktops, and its answer reaches the call. Apple platforms add the same question in SwiftUI. The engine covers the app before the screen shows, so the app is inactive, halted and muted, and it draws nothing under the opaque screen. A second screen fails with `busy` while one shows, and a timer of the app gives a screen up while it shows, which closes it. A screen whose app restarts before it ends, the redirect screen of the web, whose page loads again, and the screen of an Android app whose process ended under it reach the next app as `screenRestored` with the state the app gave.
+local events = require('haylen.events')
 local haylen = require('haylen')
 local bridge = require('haylen.bridge')
 local timer = require('haylen.timer')
@@ -31,8 +32,8 @@ Screen.rows = {
 }
 
 function Screen:enter()
-    self:listen('appInactive', function() self:covered() end)
-    self:listen('appActive', function() self:uncovered() end)
+    events.on('appInactive', function() self:covered() end, {owner = self})
+    events.on('appActive', function() self:uncovered() end, {owner = self})
     self:frame{
         hint = 'Open the screen and answer it, then restart under it. The menu offers this test again after the restart.',
         checksTitle = 'Screens of the plugin',

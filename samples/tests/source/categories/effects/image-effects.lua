@@ -75,7 +75,7 @@ function ImageEffects:apply()
         effects[#effects + 1] = {effect = 'invert'}
     end
     self.waiting = self.waiting + 1
-    self:spawn(function()
+    haylen.spawn(function()
         local picture = self.picture:applyAsync(effects):await()
         local sprite = self.sprite:applyAsync({{effect = 'outline', color = '#FF1E2A44', thickness = values.outline}, {effect = 'outline', color = '#FFFFD54F', thickness = values.outline > 0 and 1 or 0}}):await()
         self.waiting = self.waiting - 1
@@ -83,7 +83,7 @@ function ImageEffects:apply()
             self.result = graphics.newTexture(picture, {filter = 'linear'})
             self.outlined = graphics.newTexture(sprite, {filter = 'linear'})
         end
-    end)
+    end, {owner = self})
 end
 
 function ImageEffects:update(dt)

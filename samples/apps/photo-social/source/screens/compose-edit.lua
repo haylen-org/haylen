@@ -1,6 +1,5 @@
 -- The second step of a new post: the picture with its crop and filter, a switch between the whole picture and a close crop, and the filters, each shown on the middle of the picture.
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Compose = require('compose')
@@ -25,10 +24,10 @@ function ComposeEdit:action()
 end
 
 function ComposeEdit:start()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         Compose.prepare():await()
         self:showPreview(true)
-    end)
+    end, {owner = self})
 end
 
 function ComposeEdit:layoutChanged(wide)
@@ -74,9 +73,9 @@ function ComposeEdit:change(key, value)
         self.gui:set('preview', {image = Compose.look()})
         return
     end
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self:showPreview(Compose.render():await())
-    end)
+    end, {owner = self})
 end
 
 function ComposeEdit:showPreview(ready)

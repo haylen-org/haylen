@@ -7,7 +7,6 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Lathe = require('categories.stress.lathe')
@@ -258,7 +257,7 @@ end
 
 -- Bakes the navigation mesh of the square on the task pool, then fills the crowd with the walkers that the panel asks for.
 function Crowd:bake()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local mesh, failure = navigation3d.buildAsync(self.geometry, {cellSize = 0.25, agentRadius = 0.3, agentHeight = 1.5, agentMaxClimb = 0.3, tileSize = 40}):await()
         if not mesh then
             error(failure, 0)
@@ -266,7 +265,7 @@ function Crowd:bake()
         self.square = mesh
         self.crowd = navigation3d.newCrowd(mesh, {maxAgents = Crowd.maximum, maxAgentRadius = 0.35})
         self:setCount(self.wanted)
-    end)
+    end, {owner = self})
 end
 
 -- A point of the square that a walker can reach.

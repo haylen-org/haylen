@@ -1,7 +1,6 @@
 local accessibility = require('haylen.accessibility')
 local haylen = require('haylen')
 local log = require('haylen.log')
-local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -158,7 +157,7 @@ function Tour.checkDevices(wall)
 end
 
 function Tour.start(wall)
-    scene.spawn(wall, function()
+    haylen.spawn(function()
         local enabled = accessibility.treeEnabled()
         accessibility.setTreeEnabled(true)
         local panel, home = wall.panel, wall.home
@@ -178,7 +177,7 @@ function Tour.start(wall)
         accessibility.setTreeEnabled(enabled)
         log.info('The Haylen Home tour verified the scenes, lighting, climate, security, energy and devices.')
         haylen.quit()
-    end)
+    end, {owner = wall})
 end
 
 return Tour

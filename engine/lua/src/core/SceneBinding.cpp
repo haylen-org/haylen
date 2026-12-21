@@ -11,12 +11,10 @@
 #include <utility>
 #include <vector>
 
-#include "core/ClassBinding.hpp"
 #include "core/EventsBinding.hpp"
 #include "core/ScriptedLoadingView.hpp"
 #include "core/ScriptedScene.hpp"
 #include "core/ScriptedTransition.hpp"
-#include "core/SignalBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -33,7 +31,6 @@
 #include "haylen/lua/VariantConverter.hpp"
 #include "modules/SceneModule.hpp"
 #include "runtime/Owners.hpp"
-#include "runtime/Task.hpp"
 
 namespace haylen::lua {
 
@@ -318,40 +315,6 @@ int SceneBinding::sceneLoadProgress(lua_State* L) {
     return 2;
 }
 
-// Connects a function to a signal, or subscribes it to a named event, for as long as the owner lives: `scene.listen(owner, signalOrName, fn, options)`. A scene owner ends it when it unloads.
-int SceneBinding::listen(lua_State* L) {
-    lua::Owners::checkOwner(L, 1);
-    const int options = lua_isnoneornil(L, 4) ? 0 : 4;
-    if (lua_type(L, 2) == LUA_TSTRING) {
-        lua::Userdata::emplace<haylen::core::Connection>(L, EventsBinding::subscribe(L, 2, 3, options, 1));
-        return 1;
-    }
-
-    if (!SignalBinding::isSignal(L, 2)) {
-        return luaL_typeerror(L, 2, "signal or event name");
-    }
-
-    lua::Userdata::emplace<haylen::core::Connection>(L, SignalBinding::connect(L, 2, 3, options, 1));
-    return 1;
-}
-
-// Runs a function as a task that the owner holds, with `spawn(owner, fn)`: it waits on promises like a task of `async.spawn`, its errors reach the error screen with its stack, and it never resumes once the owner is released or collected.
-int SceneBinding::spawn(lua_State* L) {
-    lua::Owners::checkOwner(L, 1);
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    lua_State* main = lua::Runtime::getMainThread(L);
-    // clang-format off
-    lua::Task::start(L, 2, 0, 1, [main](const std::optional<haylen::core::AppError>& error) {
-        if (error) {
-            const haylen::core::Engine::PhaseScope scope(lua::Runtime::getEngine(main), haylen::core::Engine::Phase::Lifecycle);
-            lua::Runtime::reportError(main, *error);
-        }
-    });
-    // clang-format on
-
-    return 0;
-}
-
 // Reports the progress of the work the scene does itself with `context:progress(value, message)`.
 int SceneBinding::loadProgress(lua_State* L) {
     haylen::core::SceneLoad& load = lua::Userdata::check<haylen::core::SceneLoad>(L, 1);
@@ -436,20 +399,9 @@ std::shared_ptr<haylen::core::TransitionEffect> SceneBinding::makeEffect(const l
 
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
-
-    // The `Scene` base class gives scenes built with `haylen.class` the `listen` and `spawn` methods.
-    ClassBinding::push(L);
-    lua_pushliteral(L, "Scene");
-    lua_call(L, 1, 1);
-    for (const char* name : {"listen", "spawn"}) {
-        lua_getfield(L, -2, name);
-        lua_setfield(L, -2, name);
-    }
-
-    lua_setfield(L, -2, "Scene");
     return 1;
 }
 

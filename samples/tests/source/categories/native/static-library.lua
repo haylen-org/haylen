@@ -37,7 +37,7 @@ StaticLibrary.libraryChecks = {'The symbol table', 'Text from the linked copy', 
 
 function StaticLibrary:run()
     self.checks:clear()
-    self:spawn(function()
+    haylen.spawn(function()
         local checks = self.checks
         local lib
         if not checks:run('The linked library', function()
@@ -61,7 +61,7 @@ function StaticLibrary:run()
         checks:run('Integers', function()
             return 'The call "native_test_add(2, 3)" returned ' .. expect(lib.native_test_add(2, 3), 5, 'the sum') .. '.'
         end)
-    end)
+    end, {owner = self})
 end
 
 function StaticLibrary:update(dt)

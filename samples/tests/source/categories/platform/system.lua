@@ -70,9 +70,9 @@ function System:enter()
     self.lines = {}
     self.logged = 0
     for _, name in ipairs(System.events) do
-        self:listen(name, function(data)
+        name:connect(function(data)
             self:record(string.format('Event "%s"', name), System.describeEvent(name, data))
-        end)
+        end, {owner = self})
     end
     local rows = {}
     for index, field in ipairs(System.fields) do
@@ -122,7 +122,7 @@ function System:copy()
     local summary = string.format('%s, %s', self.device.deviceModel or 'Unknown model', self.device.os)
     local frame = haylen.frameIndex()
     self:record('Copying the device', '"' .. summary .. '"')
-    self:spawn(function()
+    haylen.spawn(function()
         local _, message, failure = system.writeClipboardAsync(summary):await()
         local frames = haylen.frameIndex() - frame
         if failure then
@@ -130,12 +130,12 @@ function System:copy()
             return
         end
         self:record('The clipboard took the text', string.format('It answered after %d frames.', frames))
-    end)
+    end, {owner = self})
 end
 
 -- A platform that asks the person before an app reads the clipboard answers "denied" with the sentence of its own failure.
 function System:paste()
-    self:spawn(function()
+    haylen.spawn(function()
         local text, message, failure = system.readClipboardAsync():await()
         if failure then
             self:record(string.format('The read failed with "%s"', failure.code), message)
@@ -146,7 +146,7 @@ function System:paste()
             return
         end
         self:record('The clipboard was read', string.format('It holds %d bytes of text.', #text))
-    end)
+    end, {owner = self})
 end
 
 -- The value of each field for people, with the fields the platform does not report marked so.

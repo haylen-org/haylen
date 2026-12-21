@@ -1,5 +1,6 @@
 -- The first screen: it preloads the menu, whose load brings in what the menus need.
 local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local art = require('systems.art')
@@ -12,14 +13,14 @@ function boot.new()
 end
 
 function boot:enter()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         self.menu = require('scenes.menu').new()
         local loaded, failure = scene.preloadAsync(self.menu):await()
         if not loaded then
             error(failure, 0)
         end
         scene.replace(self.menu, {duration = 0.8, color = '#FF1B1E2B'})
-    end)
+    end, {owner = self})
 end
 
 function boot:render()
