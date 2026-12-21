@@ -215,7 +215,7 @@ The resume state is not a save. It brings back a place, never progress, so the p
 
 ## From C++
 
-The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the resume store of the app, which keeps each of its sections in a `storage::ResumeState`. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
+The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the sections of the settings and the resume store of the app, which keeps each of its sections in a `storage::ResumeState`. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
 
 Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a `core::JobSystem::Result` with the value or the sentence of the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
 
@@ -251,15 +251,17 @@ class Progress final {
 
 ### Settings of the subsystems
 
-The settings that the person changes in the engine, such as the volume of each audio bus, the fullscreen of the window and the bindings of the actions, live in the preferences under one key for each subsystem: `audio`, `window` and `input`. Each subsystem adds its section to the `storage::SettingsStore`, the service `haylen.storage.Settings`, and turns its state into JSON and back itself, so the storage knows none of them and a plugin adds its own settings the same way. [`preferences.capture`](../lua-api/preferences.md) and [`preferences.apply`](../lua-api/preferences.md) run every section.
+The settings that the person changes in the engine, such as the volume of each audio bus, the fullscreen of the window and the bindings of the actions, live in the preferences under one key for each subsystem: `audio`, `window` and `input`. Each subsystem adds its section to the service `haylen.storage.SettingsSections` and turns its state into JSON and back itself, so the storage knows none of them, and a plugin of any language adds its own settings the same way. A section of C++ is a `storage::JsonSettingsSection`, whose capture and apply work on JSON values, and a plugin of another language implements the interface `haylen.storage.SettingsSection` with JSON text. [`preferences.capture`](../lua-api/preferences.md) and [`preferences.apply`](../lua-api/preferences.md) run every section.
 
 ```cpp
-#include <tuple>
+#include <optional>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/storage/SettingsStore.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
 
 namespace haylen::app {
 
@@ -268,27 +270,32 @@ class CameraPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override {
         definition.setId("camera-settings");
         definition.setName("Camera settings");
+        definition.require(storage::SettingsSectionsClient::kName, sectionsObject);
     }
 
-    void start(core::Engine& engine) override {
-        storage::SettingsStore& settings = engine.getService<storage::SettingsStore>();
+    void start(core::Engine&) override {
         // clang-format off
-        std::ignore = settings.add("camera", {
-            .capture = [this](core::Json stored) {
-                stored["fieldOfView"] = fieldOfView;
-                return stored;
-            },
-            .apply = [this](const core::Json& stored) {
-                const core::Json value = storage::SettingsStore::readField(stored, "camera", "fieldOfView", core::Json::value_t::number_float);
-                if (!value.is_null()) {
-                    fieldOfView = value.get<double>();
-                }
-            },
-        }, getLifetime());
+        settings.emplace("camera", [this](core::Json stored) {
+            stored["fieldOfView"] = fieldOfView;
+            return stored;
+        }, [this](const core::Json& stored) {
+            const core::Json value = storage::JsonSettingsSection::readField(stored, "camera", "fieldOfView", core::Json::value_t::number_float);
+            if (!value.is_null()) {
+                fieldOfView = value.get<double>();
+            }
+        });
         // clang-format on
+        settings->add(storage::SettingsSectionsClient(sectionsObject));
+    }
+
+    void stop(core::Engine&) override {
+        settings->remove();
+        settings.reset();
     }
 
   private:
+    HaylenObject sectionsObject{};
+    std::optional<storage::JsonSettingsSection> settings;
     double fieldOfView = 60.0;
 };
 
@@ -302,7 +309,7 @@ Plugins of every language reach the storage through three services of the [plugi
 | Service | What it does |
 | --- | --- |
 | `haylen.storage.Preferences` | Reads, writes and removes a preference by its key, with the value as JSON text. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. |
-| `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
+| `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
 
 A plugin replaces the resume store when it provides `haylen.storage.ResumeStore` and the app chooses it, such as one that keeps the state in the storage of a platform. The scripts and the navigation then keep their state there, and the storage folder holds no file of it.

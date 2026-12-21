@@ -15,7 +15,7 @@
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/MemoryReader.hpp"
-#include "haylen/storage/SettingsStore.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
 
 namespace haylen::plugins {
 
@@ -24,6 +24,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.setName("Audio");
     definition.provide(*this);
     definition.provide(decoders);
+    definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&AudioPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&AudioPlugin::update>(core::Stages::kUpdate);
 }
@@ -69,9 +70,10 @@ void AudioPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) { handleDeviceEvent(engine, audio::Mixer::DeviceEvent::InterruptionEnded); }, first));
     listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
 
-    if (storage::SettingsStore* settings = engine.findService<storage::SettingsStore>()) {
-        storage::SettingsStore::Section section{.capture = [&output](core::Json stored) { return captureBuses(output, std::move(stored)); }, .apply = [&output](const core::Json& stored) { applyBuses(output, stored); }};
-        listeners.add(settings->add("audio", std::move(section), getLifetime()));
+    const storage::SettingsSectionsClient sections(sectionsObject);
+    if (sections.isPresent()) {
+        settings.emplace("audio", [&output](core::Json stored) { return captureBuses(output, std::move(stored)); }, [&output](const core::Json& stored) { applyBuses(output, stored); });
+        settings->add(sections);
     }
 }
 
@@ -86,8 +88,8 @@ audio::Sound AudioPlugin::readSound(assets::Manager::Request& request) const {
 }
 
 core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stored) {
-    core::Json volumes = storage::SettingsStore::readField(stored, "audio", "volume", core::Json::value_t::object);
-    core::Json muted = storage::SettingsStore::readField(stored, "audio", "muted", core::Json::value_t::object);
+    core::Json volumes = storage::JsonSettingsSection::readField(stored, "audio", "volume", core::Json::value_t::object);
+    core::Json muted = storage::JsonSettingsSection::readField(stored, "audio", "muted", core::Json::value_t::object);
     if (volumes.is_null()) {
         volumes = core::Json::object();
     }
@@ -107,15 +109,15 @@ core::Json AudioPlugin::captureBuses(const audio::Mixer& source, core::Json stor
 }
 
 void AudioPlugin::applyBuses(audio::Mixer& target, const core::Json& stored) {
-    const core::Json volumes = storage::SettingsStore::readField(stored, "audio", "volume", core::Json::value_t::object);
-    const core::Json muted = storage::SettingsStore::readField(stored, "audio", "muted", core::Json::value_t::object);
+    const core::Json volumes = storage::JsonSettingsSection::readField(stored, "audio", "volume", core::Json::value_t::object);
+    const core::Json muted = storage::JsonSettingsSection::readField(stored, "audio", "muted", core::Json::value_t::object);
     for (const std::string& bus : target.getBuses()) {
-        const core::Json volume = volumes.is_null() ? core::Json() : storage::SettingsStore::readField(volumes, "audio.volume", bus, core::Json::value_t::number_float);
+        const core::Json volume = volumes.is_null() ? core::Json() : storage::JsonSettingsSection::readField(volumes, "audio.volume", bus, core::Json::value_t::number_float);
         if (!volume.is_null()) {
             target.setBusVolume(bus, core::JsonNumber::toFloat(volume));
         }
 
-        const core::Json mute = muted.is_null() ? core::Json() : storage::SettingsStore::readField(muted, "audio.muted", bus, core::Json::value_t::boolean);
+        const core::Json mute = muted.is_null() ? core::Json() : storage::JsonSettingsSection::readField(muted, "audio.muted", bus, core::Json::value_t::boolean);
         if (!mute.is_null()) {
             target.setBusMuted(bus, mute.get<bool>());
         }
@@ -134,6 +136,10 @@ void AudioPlugin::stop(core::Engine&) {
     listeners.clear();
     deviceConnection.disconnect();
     mixer = nullptr;
+    if (settings) {
+        settings->remove();
+        settings.reset();
+    }
 }
 
 void AudioPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

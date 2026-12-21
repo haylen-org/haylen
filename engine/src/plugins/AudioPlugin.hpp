@@ -1,14 +1,18 @@
 #pragma once
 
+#include <optional>
+
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Decoders.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
 
 namespace haylen::plugins {
 
@@ -44,6 +48,8 @@ class AudioPlugin final : public core::Plugin {
     core::ScopedConnection deviceConnection;
     audio::Mixer::OutputState outputState = audio::Mixer::OutputState::Unavailable;
     const audio::Mixer* mixer = nullptr;
+    HaylenObject sectionsObject{};
+    std::optional<storage::JsonSettingsSection> settings;
 };
 
 } // namespace haylen::plugins

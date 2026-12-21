@@ -41,6 +41,7 @@ namespace haylen::plugins {
 
 void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<ViewportPlugin>());
+    set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<InputPlugin>(host.getTextInput()));
     set.addBuiltIn(std::make_unique<TimersPlugin>());
     set.addBuiltIn(std::make_unique<TweensPlugin>());
@@ -62,7 +63,6 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
-    set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<Physics2DPlugin>());

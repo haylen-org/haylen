@@ -1,14 +1,13 @@
 #include "haylen/plugins/PlatformPlugin.hpp"
 
 #include <algorithm>
-#include <tuple>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/ExternalTextures.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/storage/SettingsStore.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
 
@@ -18,16 +17,18 @@ void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
     definition.setName("Platform");
     definition.provide(*this);
+    definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
 }
 
 void PlatformPlugin::start(core::Engine& engine) {
     platform::BridgeRelay::attach(engine.getPlatform());
     platform::AccessibilityRelay::attach(engine.getAccessibility());
 
-    if (storage::SettingsStore* settings = engine.findService<storage::SettingsStore>()) {
+    const storage::SettingsSectionsClient sections(sectionsObject);
+    if (sections.isPresent()) {
         platform::Window& window = engine.getWindow();
-        storage::SettingsStore::Section section{.capture = [&window](core::Json stored) { return captureWindow(window, std::move(stored)); }, .apply = [&window](const core::Json& stored) { applyWindow(window, stored); }};
-        std::ignore = settings->add("window", std::move(section), getLifetime());
+        settings.emplace("window", [&window](core::Json stored) { return captureWindow(window, std::move(stored)); }, [&window](const core::Json& stored) { applyWindow(window, stored); });
+        settings->add(sections);
     }
 }
 
@@ -38,7 +39,7 @@ core::Json PlatformPlugin::captureWindow(const platform::Window& window, core::J
 
 // A platform that keeps the window as it is, such as a browser that wants a gesture of the person first, leaves it as it is and says why.
 void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& stored) {
-    const core::Json fullscreen = storage::SettingsStore::readField(stored, "window", "fullscreen", core::Json::value_t::boolean);
+    const core::Json fullscreen = storage::JsonSettingsSection::readField(stored, "window", "fullscreen", core::Json::value_t::boolean);
     if (fullscreen.is_null()) {
         return;
     }
@@ -56,6 +57,10 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
 void PlatformPlugin::stop(core::Engine& engine) {
     platform::AccessibilityRelay::detach(engine.getAccessibility());
     platform::BridgeRelay::detach(engine.getPlatform());
+    if (settings) {
+        settings->remove();
+        settings.reset();
+    }
 
     for (const Watched& entry : watched) {
         entry.stream->getExternalTexture()->detach();

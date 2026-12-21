@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 
-#include <exception>
 #include <functional>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -17,13 +17,13 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/storage/JsonSettingsSection.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/PreferencesClient.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/ResumeStoreProvider.hpp"
 #include "haylen/storage/SettingsSectionProvider.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
-#include "haylen/storage/SettingsStore.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
@@ -66,24 +66,20 @@ class StorageServicesTest : public ::testing::Test {
         MemoryStore& store;
     };
 
-    // A section of the settings of a plugin, which keeps its level next to what the preferences hold under its key.
-    class LevelSection final : public SettingsSectionProvider {
-      public:
-        [[nodiscard]] std::string_view capture(std::string_view stored) override {
-            core::Json value = core::Json::parse(stored);
-            value["level"] = level;
-            captured = value.dump();
-            return captured;
-        }
-
-        void apply(std::string_view stored) override {
-            applied = core::Json::parse(stored);
-        }
-
-        int level = 3;
-        std::string captured;
-        core::Json applied;
-    };
+    // The section of a plugin that the engine does not know, which keeps the field of view of a camera.
+    [[nodiscard]] JsonSettingsSection makeCamera() {
+        // clang-format off
+        return JsonSettingsSection("camera", [this](core::Json stored) {
+            stored["fieldOfView"] = fieldOfView;
+            return stored;
+        }, [this](const core::Json& stored) {
+            const core::Json value = JsonSettingsSection::readField(stored, "camera", "fieldOfView", core::Json::value_t::number_float);
+            if (!value.is_null()) {
+                fieldOfView = value.get<double>();
+            }
+        });
+        // clang-format on
+    }
 
     // A section that captures a list where the preferences keep an object.
     class ListSection final : public SettingsSectionProvider {
@@ -100,6 +96,7 @@ class StorageServicesTest : public ::testing::Test {
     }
 
     MemoryStore store;
+    double fieldOfView = 60.0;
     // clang-format off
     test::EngineFixture fixture{{{"haylen.json", R"({"name": "Services", "identifier": "com.haylen.app.services"})"}}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {
         set.add(std::make_unique<MemoryStorePlugin>(store));
@@ -122,41 +119,94 @@ TEST_F(StorageServicesTest, KeepsTheResumeStateInThePluginThatReplacesTheStore) 
     EXPECT_FALSE(fixture.engine().getStorage().exists("resume/navigation.json"));
 }
 
-// A plugin keeps its settings in a section that it adds under its owner, which the settings capture and apply with those of the engine until the owner ends.
-TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionThatAPluginAdds) {
+// A plugin keeps its settings in a section that it adds under its owner, next to the keys of the app that share its prefix, and the section ends with its owner, so the plugin that goes takes its settings with it.
+TEST_F(StorageServicesTest, CapturesAndAppliesTheSectionOfAPluginWithTheKeysOfTheApp) {
     fixture.frames(1);
     const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
-    SettingsStore& settings = fixture.engine().getService<SettingsStore>();
     const HaylenOwner owner = lifetimes.create({});
-    LevelSection section;
-    const HaylenHandle handle = sections.add("levels", section.getClient(), owner);
+    JsonSettingsSection camera = makeCamera();
+    camera.add(sections, owner);
 
-    getPreferences().set("levels.name", "forest");
-    settings.capture(getPreferences());
-    EXPECT_EQ(getPreferences().get("levels"), core::Json::parse(R"({"level": 3, "name": "forest"})"));
-    settings.apply(getPreferences());
-    EXPECT_EQ(section.applied, core::Json::parse(R"({"level": 3, "name": "forest"})"));
+    getPreferences().set("camera.shake", true);
+    fieldOfView = 75.0;
+    sections.capture();
+    EXPECT_EQ(getPreferences().get("camera"), (core::Json{{"fieldOfView", 75.0}, {"shake", true}}));
+    fieldOfView = 60.0;
+    sections.apply();
+    EXPECT_EQ(fieldOfView, 75.0);
 
     lifetimes.end(owner);
-    section.level = 7;
-    settings.capture(getPreferences());
-    EXPECT_EQ(getPreferences().get("levels.level"), 3);
-    EXPECT_THROW(sections.remove(handle), core::ContractError);
+    fieldOfView = 90.0;
+    sections.capture();
+    EXPECT_EQ(getPreferences().get("camera.fieldOfView"), 75.0);
+    EXPECT_THROW(camera.remove(), core::ContractError);
+
+    JsonSettingsSection next = makeCamera();
+    next.add(sections);
+    next.remove();
 }
 
-// A section that captures text that is no JSON object fails the capture with the key it was added under, before the preferences change.
+TEST_F(StorageServicesTest, RefusesASectionThatCannotOwnItsKey) {
+    fixture.frames(1);
+    const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
+    JsonSettingsSection camera = makeCamera();
+    camera.add(sections);
+    JsonSettingsSection second = makeCamera();
+    try {
+        second.add(sections);
+        FAIL() << "A second section of one key must be refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The settings section \"camera\" already exists. Each key of the preferences has one section.");
+    }
+
+    EXPECT_THROW(std::ignore = sections.add("", second.getClient(), 0), core::ContractError);
+    EXPECT_THROW(std::ignore = sections.add("camera.lens", second.getClient(), 0), core::ContractError);
+    EXPECT_THROW(JsonSettingsSection("lens", {}, {}), std::invalid_argument);
+    camera.remove();
+}
+
+// A stored value of the wrong type stops the capture or the apply before any section runs, with a sentence that names the preference.
+TEST_F(StorageServicesTest, NamesThePreferenceThatHoldsAValueOfTheWrongType) {
+    fixture.frames(1);
+    const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
+    JsonSettingsSection camera = makeCamera();
+    camera.add(sections);
+    getPreferences().set("camera", 5);
+    try {
+        sections.apply();
+        FAIL() << "A section that is not an object must be refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_STREQ(error.what(), "The preference \"camera\" has a value of the wrong type. It holds settings of the engine, which are an object.");
+    }
+
+    getPreferences().set("camera", core::Json{{"fieldOfView", "wide"}});
+    try {
+        sections.apply();
+        FAIL() << "A field of the wrong type must be refused.";
+    } catch (const core::ContractError& error) {
+        EXPECT_STREQ(error.what(), "The preference \"camera.fieldOfView\" has a value of the wrong type.");
+    }
+
+    EXPECT_EQ(fieldOfView, 60.0);
+    camera.remove();
+}
+
+// A section that captures text that is no JSON object fails the capture with the key it was added under.
 TEST_F(StorageServicesTest, RefusesASectionThatCapturesNoObject) {
     fixture.frames(1);
     ListSection section;
     const auto sections = fixture.engine().getClient<SettingsSectionsClient>();
-    std::ignore = sections.add("list", section.getClient(), 0);
+    const HaylenHandle handle = sections.add("list", section.getClient(), 0);
     try {
-        fixture.engine().getService<SettingsStore>().capture(getPreferences());
+        sections.capture();
         FAIL() << "The capture took a section that is not an object.";
-    } catch (const std::exception& error) {
+    } catch (const core::ContractError& error) {
         EXPECT_STREQ(error.what(), "The text that the settings section \"list\" captured is not a JSON object.");
     }
+
+    sections.remove(handle);
 }
 
 // The preferences of the app reach a plugin as JSON text, and a value that is not JSON is refused with the key it was meant for.

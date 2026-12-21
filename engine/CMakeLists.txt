@@ -865,12 +865,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/storage/Preferences.cpp
+  src/storage/JsonSettingsSection.cpp
   src/storage/PreferencesService.cpp
   src/storage/ResumeState.cpp
   src/storage/ResumeStoreService.cpp
   src/storage/SaveSlots.cpp
   src/storage/SettingsSectionsService.cpp
-  src/storage/SettingsStore.cpp
   src/storage/StoragePlugin.cpp
   src/storage/StoredJson.cpp
   src/storage/UserStorage.cpp

@@ -143,7 +143,7 @@ class LayerIsolationTest:
         assert reaching == [], f"These files of the storage include a header of another subsystem, which should add a section to the settings store instead: {reaching}."
 
     def test_the_scan_finds_a_file_of_the_storage_that_reaches_another_subsystem(self):
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/SettingsStore.cpp", '#include "haylen/audio/Mixer.hpp"') == ["haylen/audio/Mixer.hpp"]
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/Preferences.cpp", '#include "haylen/audio/Mixer.hpp"') == ["haylen/audio/Mixer.hpp"]
         assert LayerIsolationTest.reaches_another_subsystem("engine/include/haylen/storage/Preferences.hpp", '#include "haylen/platform/Window.hpp"') == ["haylen/platform/Window.hpp"]
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/plugins/AudioPlugin.cpp", '#include "haylen/audio/Mixer.hpp"') == []

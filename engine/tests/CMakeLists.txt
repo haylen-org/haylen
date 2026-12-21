@@ -360,7 +360,6 @@ set(HAYLEN_TEST_SOURCES
   platform/worker/KeysTests.cpp
   scenes/ScenesTests.cpp
   storage/AsyncStorageTests.cpp
-  storage/SettingsStoreTests.cpp
   storage/StoragePluginTests.cpp
   storage/StorageServicesTests.cpp
   storage/StorageTests.cpp

@@ -92,6 +92,20 @@
           "parameters": [
             {"name": "section", "type": "handle<SettingsSection>", "documentation": "The handle of the section."}
           ]
+        },
+        {
+          "name": "capture",
+          "documentation": "Stores the state of every section in the preferences under its key, which reach the disk on their next save. Every key is checked before any section runs, so a key that holds no object leaves the preferences as they were.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": []
+        },
+        {
+          "name": "apply",
+          "documentation": "Hands every section what the preferences hold under its key, with the same check as `capture`.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": []
         }
       ]
     },
