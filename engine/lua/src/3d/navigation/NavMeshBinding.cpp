@@ -15,6 +15,7 @@
 #include "3d/navigation/NavigationOptions.hpp"
 #include "3d/navigation/QueryFilterBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -24,7 +25,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/Navigation3DPlugin.hpp"
 
 namespace haylen::lua::navigation3d {
 
@@ -33,7 +33,7 @@ haylen::navigation3d::NavMesh& NavMeshBinding::check(lua_State* L) {
 }
 
 void NavMeshBinding::push(lua_State* L, std::shared_ptr<haylen::navigation3d::NavMesh> mesh) {
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Navigation3DPlugin>().track(mesh);
+    lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(mesh);
     lua::Userdata::emplace<haylen::navigation3d::NavMesh>(L, std::move(mesh));
 }
 
@@ -69,7 +69,7 @@ void NavMeshBinding::settleBuild(haylen::core::Engine& engine, const lua::Promis
     }
 
     auto mesh = std::make_shared<haylen::navigation3d::NavMesh>(std::move(*result.value));
-    engine.getService<haylen::plugins::Navigation3DPlugin>().track(mesh);
+    engine.getService<haylen::navigation3d::Navigation3DPlugin>().track(mesh);
     promise.resolveWith([mesh](lua_State* state) { lua::Userdata::emplace<haylen::navigation3d::NavMesh>(state, mesh); });
 }
 

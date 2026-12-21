@@ -1,4 +1,4 @@
-#include "haylen/plugins/Navigation3DPlugin.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 
 #include <memory>
 
@@ -7,7 +7,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
 
-namespace haylen::plugins {
+namespace haylen::navigation3d {
 
 void Navigation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.navigation3d");
@@ -19,12 +19,12 @@ void Navigation3DPlugin::define(core::PluginDefinition& definition) {
 
 void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
-    engine.getAssets().addType<std::shared_ptr<navigation3d::NavMesh>, std::shared_ptr<navigation3d::NavMesh>, navigation3d::NavMesh>({
+    engine.getAssets().addType<std::shared_ptr<NavMesh>, std::shared_ptr<NavMesh>, NavMesh>({
         .name = "navMesh3d",
         .extensions = {".navmesh"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return std::make_shared<navigation3d::NavMesh>(navigation3d::NavMesh::decode(request.bytes, request.path)); },
-        .finalize = [this](std::shared_ptr<navigation3d::NavMesh> decoded, const assets::Manager::Request&) {
+        .decode = [](assets::Manager::Request& request) { return std::make_shared<NavMesh>(NavMesh::decode(request.bytes, request.path)); },
+        .finalize = [this](std::shared_ptr<NavMesh> decoded, const assets::Manager::Request&) {
             track(decoded);
             return decoded;
         },
@@ -34,7 +34,7 @@ void Navigation3DPlugin::start(core::Engine& engine) {
 
 void Navigation3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     core::JobSystem& jobs = engine.getJobs();
-    meshes.forEach([&jobs](navigation3d::NavMesh& mesh) { mesh.update(&jobs); });
+    meshes.forEach([&jobs](NavMesh& mesh) { mesh.update(&jobs); });
 }
 
 void Navigation3DPlugin::stop(core::Engine&) {
@@ -48,11 +48,11 @@ void Navigation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin:
 }
 
 bool Navigation3DPlugin::isMoving() const {
-    return meshes.any([](const navigation3d::NavMesh& mesh) { return !mesh.isUpToDate(); });
+    return meshes.any([](const NavMesh& mesh) { return !mesh.isUpToDate(); });
 }
 
-void Navigation3DPlugin::track(const std::shared_ptr<navigation3d::NavMesh>& mesh) {
+void Navigation3DPlugin::track(const std::shared_ptr<NavMesh>& mesh) {
     meshes.add(mesh);
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::navigation3d

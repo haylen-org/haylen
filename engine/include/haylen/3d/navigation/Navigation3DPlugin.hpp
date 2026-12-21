@@ -7,7 +7,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
-namespace haylen::plugins {
+namespace haylen::navigation3d {
 
 // Registers the `navMesh3d` asset type for `.navmesh` files, which are checked and assembled on a worker thread. It follows the navigation meshes that the app holds and starts the rebuilds of their tiles at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits.
 class Navigation3DPlugin final : public core::Plugin {
@@ -22,13 +22,13 @@ class Navigation3DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    void track(const std::shared_ptr<navigation3d::NavMesh>& mesh);
+    void track(const std::shared_ptr<NavMesh>& mesh);
 
   private:
     // Whether the tiles of a mesh wait for their rebuild.
     [[nodiscard]] bool isMoving() const;
 
-    LiveObjects<navigation3d::NavMesh> meshes;
+    plugins::LiveObjects<NavMesh> meshes;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::navigation3d

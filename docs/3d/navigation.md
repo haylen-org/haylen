@@ -225,7 +225,7 @@ The command `haylen engine bench --suite algorithms` times the parts of 3D navig
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry`, `BuildSettings`, `NavMesh` with its queries, obstacles, links and rebuilds, `QueryFilter`, `Obstacle`, `Link`, `Crowd`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `plugins::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry`, `BuildSettings`, `NavMesh` with its queries, obstacles, links and rebuilds, `QueryFilter`, `Obstacle`, `Link`, `Crowd`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
 #include "haylen/3d/navigation/Crowd.hpp"
