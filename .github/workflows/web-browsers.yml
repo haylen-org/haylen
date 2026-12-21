@@ -1,6 +1,6 @@
 name: Web Browsers
 
-# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
+# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -54,6 +54,33 @@ jobs:
         uses: ./.github/actions/engine-sdk
         with:
           platform: web
+
+  # The dynamic runtime of the web SDK, the player of a web editor, which joins the web SDK as a slice of its own, and the side module of the engine part of the demo plugin of the test project, whose imports the packaging checks against what the runtime exports.
+  web-dynamic-sdk:
+    name: Web Dynamic Runtime
+    needs: [web-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          emscripten: "true"
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: web-sdk
+      - name: Build the dynamic runtime
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web --dynamic-runtime
+      - name: Package the engine part of the demo plugin for the web
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} plugin package samples/tests/plugins/native-demo --target web --output build/plugin-packages/native-demo
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
 
   # The start of the protected web release of the test project in the headless Chrome of the runner.
   web-apps:

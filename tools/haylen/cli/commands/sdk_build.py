@@ -28,10 +28,15 @@ class SdkBuildCommand(Command):
             dest="architectures",
             help="An architecture to build, which repeats. The default architectures of the targets otherwise.",
         )
+        parser.add_argument(
+            "--dynamic-runtime",
+            action="store_true",
+            help="Build the dynamic runtime of the web SDK, the player of a web editor that loads the engine parts of plugins, as a slice of its own next to the slices that apps link.",
+        )
         parser.add_argument("--output", help='The folder to install the SDK into instead of the build folder of the checkout, such as a folder that "HAYLEN_SDK_PATH" names.')
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         output = Path(arguments.output).expanduser().resolve() if arguments.output else None
         architectures = tuple(arguments.architectures) if arguments.architectures else None
-        manifest = SdkBuilder(session.context, session.registry).build(tuple(arguments.targets), Configuration(arguments.config), architectures, output)
+        manifest = SdkBuilder(session.context, session.registry).build(tuple(arguments.targets), Configuration(arguments.config), architectures, output, dynamic_runtime=arguments.dynamic_runtime)
         return {**manifest.describe(), "folder": str(manifest.folder)}

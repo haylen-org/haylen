@@ -1,10 +1,12 @@
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.configuration import Configuration
+from haylen.model.operation import Operation
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 
@@ -16,8 +18,10 @@ class SdkBuilder:
         self.context = context
         self.registry = registry
 
-    def build(self, targets: tuple[str, ...], configuration: Configuration, architectures: tuple[str, ...] | None, output: Path | None, reason: str = "") -> SdkManifest:
-        """Builds the SDK of backend targets that one engine port serves, in some architectures or the default ones of the targets, and says in its step why it builds when a reason is given."""
+    def build(
+        self, targets: tuple[str, ...], configuration: Configuration, architectures: tuple[str, ...] | None, output: Path | None, reason: str = "", *, dynamic_runtime: bool = False
+    ) -> SdkManifest:
+        """Builds the SDK of backend targets that one engine port serves, in some architectures or the default ones of the targets, or with `dynamic_runtime` the slice of the dynamic runtime of a port that declares it, and says in its step why it builds when a reason is given."""
         matches = [self.registry.port_for(self.registry.target(name)) for name in targets]
         ports = {port.name: port for port, _ in matches}
         if len(ports) != 1:
@@ -25,6 +29,8 @@ class SdkBuilder:
             raise MissingToolchainError(f"The targets belong to the engine ports {names}. Build the SDK of each port with a command of its own.")
         port = next(iter(ports.values()))
         port_targets = tuple(target.name for _, target in matches)
+        if dynamic_runtime and Operation.DYNAMIC_RUNTIME not in port.description.operations:
+            raise UnsupportedTargetError(f'The engine port "{port.description.name}" builds no dynamic runtime, which only the web SDK holds for web editors. Leave out "--dynamic-runtime".')
 
         for name in port_targets:
             report = port.port.check_environment(name)
@@ -32,7 +38,7 @@ class SdkBuilder:
                 lines = "\n".join(f"  {problem}" for problem in report.missing)
                 raise MissingToolchainError(f'This machine lacks what the engine port "{port.description.name}" needs to build "{name}":\n{lines}')
         folder = output or Repository.SDKS / f"{port.description.name}-{configuration.value.lower()}"
-        request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder)
+        request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder, dynamic_runtime)
 
         names = ", ".join(f'"{name}"' for name in port_targets)
         self.context.terminal.step(f'Building the engine SDK of {names} with the engine port "{port.description.name}" in the "{configuration.value}" configuration')

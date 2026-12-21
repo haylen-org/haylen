@@ -323,7 +323,7 @@ Result: `id` and `folder`.
 haylen plugin package <plugin> --target <name> [--target <name> ...] [--architecture <name> ...] --output <folder>
 ```
 
-Writes into `--output`, a folder outside the plugin, a copy of a plugin whose engine part ships as prebuilt binaries instead of its source, so a closed plugin reaches apps without its code. The copy holds every file of the plugin but the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them with `prebuilt`. The backend of each `--target` builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, for each `--architecture`, or for the default architectures of the target without one. Each binary is checked before it is written, and a later run for other targets into the same folder adds their binaries to the ones of the same plugin version and contract version. The [distribution guide](../tools/distribution.md#prebuilt-engine-parts) describes the binaries of each target and the rules they keep.
+Writes into `--output`, a folder outside the plugin, a copy of a plugin whose engine part ships as prebuilt binaries instead of its source, so a closed plugin reaches apps without its code. The copy holds every file of the plugin but the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them with `prebuilt`. The backend of each `--target` builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, for each `--architecture`, or for the default architectures of the target without one. The side module of the web needs the dynamic runtime in the web SDK, which `sdk build --target web --dynamic-runtime` builds. Each binary is checked before it is written, and a later run for other targets into the same folder adds their binaries to the ones of the same plugin version and contract version. The [distribution guide](../tools/distribution.md#prebuilt-engine-parts) describes the binaries of each target and the rules they keep.
 
 Result: `id`, `folder`, `contract`, the version of the plugin contract that the binaries run on, and `slices`, the binaries as `haylen-engine-part.json` lists them.
 
@@ -441,10 +441,10 @@ Result: `devices`, each with `backend`, `identifier`, `name`, `kind`, `system`, 
 ### sdk build
 
 ```sh
-haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--output <folder>]
+haylen sdk build --target <name> [--target <name>...] [--config Debug|Release] [--architecture <name>...] [--dynamic-runtime] [--output <folder>]
 ```
 
-Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration.
+Builds the engine for one or more targets with the engine port that serves them, and installs the SDK that apps build against. It is the command that compiles the engine for apps, and the app commands that build run it themselves for an SDK that is missing or stale. Every target must belong to one port, the configuration is `Release` by default, and the SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder. Building a target later adds its slice to an SDK of the same engine sources and configuration. With `--dynamic-runtime`, the engine port builds instead the slice of its dynamic runtime, which only the web has: the player of a web editor, which loads the engine parts of plugins, as [loading the engine parts of plugins](../tools/build.md#loading-the-engine-parts-of-plugins) describes. No app build takes that slice, and `plugin package --target web` needs it.
 
 | Target | SDK |
 | --- | --- |
@@ -486,12 +486,12 @@ SDKs  2
   build/sdk/web-release      web 0.0.1      Release        1       ● Current
 
 build/sdk/android-release  1
-  System   Environment  Architectures  Toolchain          From  Graphics APIs
-  android  device       arm64-v8a      ndk-30.0.16248370  27    vulkan, openGlEs
+  System   Environment  Linkage  Architectures  Toolchain          From  Graphics APIs
+  android  device       static   arm64-v8a      ndk-30.0.16248370  27    vulkan, openGlEs
 
 build/sdk/web-release  1
-  System   Environment  Architectures  Toolchain          From  Graphics APIs
-  web      device       wasm32         emscripten-7.0.0   0     webGpu, webGl2
+  System   Environment  Linkage  Architectures  Toolchain          From  Graphics APIs
+  web      device       static   wasm32         emscripten-7.0.0   0     webGpu, webGl2
 ```
 
 An SDK that this version of Haylen cannot use, such as one that an older version built or one whose manifest is damaged, shows with a cross as built by an older Haylen or unreadable, and a group under it says what happened and the command that builds it again. No command stops on such an SDK: it holds no slice that a build takes, like an SDK of other engine sources, so the app commands build its targets again when they need them.

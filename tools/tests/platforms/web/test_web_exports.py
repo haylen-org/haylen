@@ -26,7 +26,7 @@ class WebExportsTest:
         assert WebExports.read(path) == frozenset({"malloc", "memcpy"})
 
     def test_asks_to_build_the_sdk_again_without_the_list(self, tmp_path: Path):
-        with pytest.raises(BuildError, match="haylen sdk build --target web"):
+        with pytest.raises(BuildError, match="haylen sdk build --target web --dynamic-runtime"):
             WebExports.read(tmp_path / WebExports.FILE)
 
     def test_takes_the_imports_that_the_runtime_exports_or_the_dynamic_linker_gives(self, tmp_path: Path):

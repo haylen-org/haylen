@@ -25,6 +25,7 @@ class SdkListCommand(Command):
     SLICE_COLUMNS = (
         Terminal.Column("System"),
         Terminal.Column("Environment"),
+        Terminal.Column("Linkage"),
         Terminal.Column("Architectures", shrink=2),
         Terminal.Column("Toolchain"),
         Terminal.Column("From"),
@@ -69,4 +70,4 @@ class SdkListCommand(Command):
 
     @staticmethod
     def slice_row(entry: SdkSlice) -> tuple[str, ...]:
-        return (entry.system, entry.environment.value, ", ".join(entry.architectures), entry.toolchain, entry.minimum_system_version, ", ".join(entry.graphics_apis))
+        return (entry.system, entry.environment.value, entry.linkage.value, ", ".join(entry.architectures), entry.toolchain, entry.minimum_system_version, ", ".join(entry.graphics_apis))

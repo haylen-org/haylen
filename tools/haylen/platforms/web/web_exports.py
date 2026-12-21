@@ -7,7 +7,7 @@ from haylen.native.engine_part_symbols import EnginePartSymbols
 
 
 class WebExports:
-    """The list of the symbols that the dynamic runtime of the web SDK exports to the side modules of the engine parts of plugins: every symbol that a static library of its tree needs and that no library of the tree defines, which is what the engine and its dependencies take from the C and C++ libraries of Emscripten. A prebuilt engine part reaches the engine through the tables of the plugin contract alone, so the C and C++ libraries are all that a side module imports from the runtime, and the link of the runtime exports each listed symbol that it defines. The list sits in the web SDK, where `haylen plugin package` checks the imports of every side module against it."""
+    """The list of the symbols that the dynamic runtime of the web SDK exports to the side modules of the engine parts of plugins: every symbol that a static library of its tree needs and that no library of the tree defines, which is what the engine and its dependencies take from the C and C++ libraries of Emscripten. A prebuilt engine part reaches the engine through the tables of the plugin contract alone, so the C and C++ libraries are all that a side module imports from the runtime, and the link of the runtime exports each listed symbol that it defines. The list sits in the slice of the dynamic runtime of the web SDK, where `haylen plugin package` checks the imports of every side module against it."""
 
     FILE = "haylen-dynamic-exports.txt"
     # The imports of a side module that the dynamic linker of Emscripten gives every module itself: its memory, its table, the bases of its data and functions, the stack pointer and the tags of C++ exceptions and of `longjmp`.
@@ -33,7 +33,7 @@ class WebExports:
     @staticmethod
     def read(path: Path) -> frozenset[str]:
         if not path.is_file():
-            raise BuildError(f'The web SDK lacks the list of the exports of its dynamic runtime, `{Repository.shown(path)}`. Build the SDK again with "haylen sdk build --target web".')
+            raise BuildError(f'The web SDK lacks the list of the exports of its dynamic runtime, `{Repository.shown(path)}`. Build it again with "haylen sdk build --target web --dynamic-runtime".')
         return frozenset(line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
 
     @staticmethod

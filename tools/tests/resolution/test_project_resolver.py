@@ -350,6 +350,12 @@ class ProjectResolverTest:
         assert 'is built in the "Debug" configuration, not in "Release".' in raised.value.message
         assert "is built from other engine sources than the ones of this checkout." in raised.value.message
 
+    def test_the_slice_of_a_dynamic_runtime_never_serves_an_app(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        fixture.sdk(linkage="dynamic")
+        with pytest.raises(IncompatibleSdkError, match=re.escape('No installed SDK holds the engine for "fake" on "arm64".')):
+            fixture.resolve(fixture.app({}))
+
     def test_an_sdk_without_the_capabilities_of_the_backend_does_not_serve(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         fixture.sdk(capabilities=())

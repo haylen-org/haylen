@@ -15,3 +15,4 @@ class Operation(StrEnum):
     CHECK = "check"
     PREBUILD = "prebuild"
     JOIN = "join"
+    DYNAMIC_RUNTIME = "dynamicRuntime"

@@ -985,7 +985,7 @@ Each family of devices has a workflow of its own in `.github/workflows/`, which 
 | `apple-devices.yml` | Apple Devices | `apple-ui`, `apple-gpu`, `visionos-ui` and `apple-apps`, with the slices `ios-simulator`, `tvos-simulator` and `visionos-simulator` of `apple-simulator-sdk`, the slices `macos`, `catalyst`, `ios`, `tvos` and `visionos` of `apple-sdk`, `macos-sdk` and `web-sdk` |
 | `carplay.yml` | CarPlay | `carplay-ui`, with the slice `ios-simulator` of `apple-simulator-sdk` |
 | `desktop-devices.yml` | Desktop Devices | `test-project`, `linux-apps`, `windows-apps`, `macos-gpu` and `macos-ui`, with `linux-sdk`, `windows-sdk`, `macos-sdk` and the slices `macos` and `catalyst` of `apple-sdk` |
-| `web-browsers.yml` | Web Browsers | `web-apps`, the protected web release of the test project in the headless Chrome of the runner, with `linux-sdk` and `web-sdk` |
+| `web-browsers.yml` | Web Browsers | `web-apps`, the protected web release of the test project in the headless Chrome of the runner, with `linux-sdk` and `web-sdk`, and `web-dynamic-sdk`, the dynamic runtime of web editors with the side module of the demo plugin of the test project |
 
 An XR platform beyond those of Apple and Android gets a workflow of its own once the engine runs on it.
 

@@ -74,6 +74,7 @@ class ToolingFixture:
         minimum: str = "1.0",
         architectures: tuple[str, ...] = ("arm64", "x86_64"),
         capabilities: tuple[str, ...] = ("dynamicLibraries",),
+        linkage: str = "static",
     ) -> SdkManifest:
         folder = self.folder / "sdk" / f"sdk-{len(self.sdks)}"
         slices = [
@@ -89,6 +90,7 @@ class ToolingFixture:
                 "capabilities": list(capabilities),
                 "libraries": {"haylen": "lib/libhaylen.a", "haylen-runtime": "lib/libhaylen-runtime.a", "haylen-lua": "lib/libhaylen-lua.a", "haylen-player": "lib/haylen-player.o"},
                 "files": {"shaders": "share/haylen/shaders"},
+                "linkage": linkage,
             }
             for architecture in architectures
         ]

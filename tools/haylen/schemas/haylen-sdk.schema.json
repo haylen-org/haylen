@@ -36,7 +36,8 @@
                         "required": ["haylen", "haylen-lua"],
                         "additionalProperties": {"type": "string", "minLength": 1}
                     },
-                    "files": {"type": "object", "additionalProperties": {"type": "string"}}
+                    "files": {"type": "object", "additionalProperties": {"type": "string"}},
+                    "linkage": {"enum": ["static", "dynamic"], "description": "How the engine of the slice runs: \"static\", linked into the apps that build against it, which a slice without the key is, or \"dynamic\", the dynamic runtime of a web editor, which loads the engine parts of plugins as side modules and which no app build takes."}
                 }
             }
         },

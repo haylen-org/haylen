@@ -12,7 +12,7 @@ from haylen.model.target import Target
 
 @dataclass(frozen=True)
 class SdkSelector:
-    """Chooses the SDK slice of a target after the requirements of the plugins are known and before the project is generated. A slice serves a target only when its system, environment, architecture, binary interface, toolchain and configuration match, it was built from the current engine sources, it runs on the oldest system the app supports and it holds the graphics APIs the app asks for. The selector never builds: the commands that build apps build a missing SDK once the rest of the project resolved, and the error says which SDK to build."""
+    """Chooses the SDK slice of a target after the requirements of the plugins are known and before the project is generated. A slice serves a target only when its system, environment, architecture, binary interface, toolchain and configuration match, it was built from the current engine sources, it runs on the oldest system the app supports and it holds the graphics APIs the app asks for, and only the slices that apps link serve a target, never the slice of a dynamic runtime. The selector never builds: the commands that build apps build a missing SDK once the rest of the project resolved, and the error says which SDK to build."""
 
     manifests: tuple[SdkManifest, ...]
     revision: str
@@ -22,7 +22,12 @@ class SdkSelector:
         reasons: list[str] = []
         for manifest in self.manifests:
             for candidate in manifest.slices:
-                if candidate.system != target.system or candidate.environment is not target.environment or target.architecture not in candidate.architectures:
+                if (
+                    candidate.linkage is not SdkSlice.Linkage.STATIC
+                    or candidate.system != target.system
+                    or candidate.environment is not target.environment
+                    or target.architecture not in candidate.architectures
+                ):
                     continue
                 reason = SdkSelector.mismatch(manifest, candidate, target, engine_configuration, minimum_system_version, graphics_apis, self.revision)
                 if reason is None:
@@ -40,7 +45,12 @@ class SdkSelector:
             if manifest.configuration is not engine_configuration or manifest.revision != self.revision:
                 continue
             for candidate in manifest.slices:
-                built = (candidate.system, candidate.environment, candidate.abi, candidate.toolchain) == (target.system, target.environment, target.abi, target.toolchain)
+                built = candidate.linkage is SdkSlice.Linkage.STATIC and (candidate.system, candidate.environment, candidate.abi, candidate.toolchain) == (
+                    target.system,
+                    target.environment,
+                    target.abi,
+                    target.toolchain,
+                )
                 if built and target.architecture in candidate.architectures:
                     return False
         return True

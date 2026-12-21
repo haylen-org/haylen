@@ -61,7 +61,7 @@ else()
   set(HAYLEN_SYSTEM_API "posix")
 endif()
 
-# The web SDK holds a second player, the dynamic runtime, which the precompiled runtime of a web editor runs and which loads the side modules of the engine parts of plugins through the dynamic linking of Emscripten. Its tree compiles every object of the engine and its dependencies as position-independent code, which a main module needs, while the runtimes of built apps link their plugins in and keep the static link.
+# On request, the web SDK holds a second player in a slice of its own, the dynamic runtime, which the precompiled runtime of a web editor runs and which loads the side modules of the engine parts of plugins through the dynamic linking of Emscripten. Its tree compiles every object of the engine and its dependencies as position-independent code, which a main module needs, while the runtimes of built apps link their plugins in and keep the static link.
 option(HAYLEN_WEB_DYNAMIC_RUNTIME "Build the dynamic runtime of the web SDK, which loads the side modules of plugins" OFF)
 if(HAYLEN_WEB_DYNAMIC_RUNTIME AND NOT EMSCRIPTEN)
   message(FATAL_ERROR "The dynamic runtime is a runtime of the web, so only a tree of Emscripten builds it.")

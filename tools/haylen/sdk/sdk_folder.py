@@ -42,7 +42,7 @@ class SdkFolder:
         return folder
 
     def save(self, added: SdkSlice, tools: tuple[HostTool, ...]) -> SdkManifest:
-        """Writes the manifest with the slices that stay and the slice that the port built now, which replaces a kept slice of the same system, environment and architectures, and the host tools of that slice."""
+        """Writes the manifest with the slices that stay and the slice that the port built now, which replaces a kept slice of the same system, environment, linkage and architectures, and the host tools of that slice."""
         kept = self.kept()
         slices = [entry for entry in kept.slices if not SdkFolder.replaces(added, entry)] if kept else []
         names = {(tool.name, tool.system, tool.architecture) for tool in tools}
@@ -63,4 +63,4 @@ class SdkFolder:
 
     @staticmethod
     def replaces(added: SdkSlice, kept: SdkSlice) -> bool:
-        return added.system == kept.system and added.environment is kept.environment and bool(set(added.architectures) & set(kept.architectures))
+        return added.system == kept.system and added.environment is kept.environment and added.linkage is kept.linkage and bool(set(added.architectures) & set(kept.architectures))

@@ -29,6 +29,8 @@ class CiJobsTest:
     MAC_VARIABLE = "vars.HAYLEN_MAC_RUNNER != ''"
     CARPLAY_RUNNER = "haylen-carplay"
     GITHUB = Repository.ROOT / ".github"
+    DYNAMIC_RUNTIME = "--dynamic-runtime"
+    BROWSERS = "web-browsers.yml"
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
     KEY = re.compile(r"^(?:- )?(?P<key>[A-Za-z0-9_-]+):")
     STEP_NAME = re.compile(r"^(?:- )?name: (?P<name>.+)$")
@@ -217,6 +219,11 @@ class CiJobsTest:
             assert not elsewhere, f'These jobs of the engine take a runner of another platform for the platform "{platform}": {", ".join(elsewhere)}.'
         unshared = [job for job, fields in jobs.items() if "all" not in CiJobsTest.PLATFORM.findall(fields["if"])]
         assert not unshared, f"These jobs of the engine leave out a run of every platform: {', '.join(unshared)}."
+
+    def test_the_dynamic_runtime_of_the_web_builds_only_in_the_workflow_of_the_browsers(self):
+        # Only a web editor runs the dynamic runtime, which compiles the engine a second time, so the engine of a push builds the web SDK that apps link alone.
+        building = [path.name for path in CiJobsTest.workflows() for line in path.read_text(encoding="utf-8").splitlines() if "sdk build" in line and CiJobsTest.DYNAMIC_RUNTIME in line]
+        assert building == [CiJobsTest.BROWSERS], f"These workflows build the dynamic runtime of the web instead of the one of the browsers alone: {', '.join(building)}."
 
     def test_the_apps_and_the_devices_run_only_in_the_workflows_of_their_families(self):
         engine = [job for job, text in CiJobsTest.read_job_texts(CiJobsTest.WORKFLOW).items() if any(word in text for word in CiJobsTest.APP_WORDS)]
