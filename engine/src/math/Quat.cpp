@@ -115,7 +115,7 @@ Quat Quat::getInverse() const {
 }
 
 float Quat::getAngle() const noexcept {
-    return 2.0F * std::atan2(Vec3{x, y, z}.getLength(), std::fabs(w));
+    return 2.0F * Math::atan2(Vec3{x, y, z}.getLength(), std::fabs(w));
 }
 
 Vec3 Quat::getAxis() const {
@@ -137,50 +137,50 @@ Vec3 Quat::toEuler(EulerOrder order) const noexcept {
     case EulerOrder::Xyz: {
         const float middle = std::clamp(element(1, 3), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::atan2(-element(2, 3), element(3, 3)), std::asin(middle), std::atan2(-element(1, 2), element(1, 1))};
+            return {Math::atan2(-element(2, 3), element(3, 3)), Math::asin(middle), Math::atan2(-element(1, 2), element(1, 1))};
         }
 
-        return {std::atan2(element(3, 2), element(2, 2)), std::asin(middle), 0.0F};
+        return {Math::atan2(element(3, 2), element(2, 2)), Math::asin(middle), 0.0F};
     }
     case EulerOrder::Yxz: {
         const float middle = std::clamp(element(2, 3), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::asin(-middle), std::atan2(element(1, 3), element(3, 3)), std::atan2(element(2, 1), element(2, 2))};
+            return {Math::asin(-middle), Math::atan2(element(1, 3), element(3, 3)), Math::atan2(element(2, 1), element(2, 2))};
         }
 
-        return {std::asin(-middle), std::atan2(-element(3, 1), element(1, 1)), 0.0F};
+        return {Math::asin(-middle), Math::atan2(-element(3, 1), element(1, 1)), 0.0F};
     }
     case EulerOrder::Zxy: {
         const float middle = std::clamp(element(3, 2), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::asin(middle), std::atan2(-element(3, 1), element(3, 3)), std::atan2(-element(1, 2), element(2, 2))};
+            return {Math::asin(middle), Math::atan2(-element(3, 1), element(3, 3)), Math::atan2(-element(1, 2), element(2, 2))};
         }
 
-        return {std::asin(middle), 0.0F, std::atan2(element(2, 1), element(1, 1))};
+        return {Math::asin(middle), 0.0F, Math::atan2(element(2, 1), element(1, 1))};
     }
     case EulerOrder::Zyx: {
         const float middle = std::clamp(element(3, 1), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::atan2(element(3, 2), element(3, 3)), std::asin(-middle), std::atan2(element(2, 1), element(1, 1))};
+            return {Math::atan2(element(3, 2), element(3, 3)), Math::asin(-middle), Math::atan2(element(2, 1), element(1, 1))};
         }
 
-        return {0.0F, std::asin(-middle), std::atan2(-element(1, 2), element(2, 2))};
+        return {0.0F, Math::asin(-middle), Math::atan2(-element(1, 2), element(2, 2))};
     }
     case EulerOrder::Yzx: {
         const float middle = std::clamp(element(2, 1), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::atan2(-element(2, 3), element(2, 2)), std::atan2(-element(3, 1), element(1, 1)), std::asin(middle)};
+            return {Math::atan2(-element(2, 3), element(2, 2)), Math::atan2(-element(3, 1), element(1, 1)), Math::asin(middle)};
         }
 
-        return {0.0F, std::atan2(element(1, 3), element(3, 3)), std::asin(middle)};
+        return {0.0F, Math::atan2(element(1, 3), element(3, 3)), Math::asin(middle)};
     }
     case EulerOrder::Xzy: {
         const float middle = std::clamp(element(1, 2), -1.0F, 1.0F);
         if (std::fabs(middle) < kPole) {
-            return {std::atan2(element(3, 2), element(2, 2)), std::atan2(element(1, 3), element(1, 1)), std::asin(-middle)};
+            return {Math::atan2(element(3, 2), element(2, 2)), Math::atan2(element(1, 3), element(1, 1)), Math::asin(-middle)};
         }
 
-        return {std::atan2(-element(2, 3), element(3, 3)), 0.0F, std::asin(-middle)};
+        return {Math::atan2(-element(2, 3), element(3, 3)), 0.0F, Math::asin(-middle)};
     }
     }
 
@@ -239,10 +239,10 @@ Quat Quat::slerp(const Quat& from, const Quat& to, float t) noexcept {
         return nlerp(from, end, t);
     }
 
-    const float angle = std::acos(cosine);
-    const float sine = std::sin(angle);
-    const float fromWeight = std::sin((1.0F - t) * angle) / sine;
-    const float toWeight = std::sin(t * angle) / sine;
+    const float angle = Math::acos(cosine);
+    const float sine = Math::sin(angle);
+    const float fromWeight = Math::sin((1.0F - t) * angle) / sine;
+    const float toWeight = Math::sin(t * angle) / sine;
     const Quat blended{from.x * fromWeight + end.x * toWeight, from.y * fromWeight + end.y * toWeight, from.z * fromWeight + end.z * toWeight, from.w * fromWeight + end.w * toWeight};
     const float length = blended.getLength();
     return {blended.x / length, blended.y / length, blended.z / length, blended.w / length};

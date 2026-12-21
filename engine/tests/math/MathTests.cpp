@@ -49,6 +49,35 @@ TEST(MathTest, GivesTheNearestFloatOfTheArcsine) {
     }
 }
 
+// The arccosine and the arctangent round to the nearest float of the exact value in every range where they change their method, and the axes and the infinities take the angles of the C library.
+TEST(MathTest, GivesTheNearestFloatOfTheArccosineAndTheArctangent) {
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::acos(0.25F)), 0x3FA8B807U);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::acos(-0.7F)), 0x4016280AU);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::atan2(1.0F, 2.0F)), 0x3EED6338U);
+    EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::atan2(-3.0F, -0.5F)), 0xBFDE3372U);
+    EXPECT_EQ(Math::acos(1.0F), 0.0F);
+    EXPECT_TRUE(std::isnan(Math::acos(-1.5F)));
+    for (int step = -1000; step <= 1000; ++step) {
+        const float value = static_cast<float>(step) / 1000.0F;
+        EXPECT_EQ(Math::acos(value), static_cast<float>(std::acos(static_cast<double>(value)))) << value;
+    }
+
+    for (int row = -40; row <= 40; ++row) {
+        for (int column = -40; column <= 40; ++column) {
+            const float y = static_cast<float>(row) * 0.37F;
+            const float x = static_cast<float>(column) * 0.29F;
+            EXPECT_EQ(Math::atan2(y, x), static_cast<float>(std::atan2(static_cast<double>(y), static_cast<double>(x)))) << y << " " << x;
+        }
+    }
+
+    const float infinity = std::numeric_limits<float>::infinity();
+    for (const float y : {0.0F, -0.0F, 1.0F, -1.0F, infinity, -infinity}) {
+        for (const float x : {0.0F, -0.0F, 1.0F, -1.0F, infinity, -infinity}) {
+            EXPECT_EQ(std::bit_cast<std::uint32_t>(Math::atan2(y, x)), std::bit_cast<std::uint32_t>(static_cast<float>(std::atan2(static_cast<double>(y), static_cast<double>(x))))) << y << " " << x;
+        }
+    }
+}
+
 TEST(MathTest, ExponentialReachesInfinityAndZeroAtTheEndsOfTheFloats) {
     EXPECT_EQ(Math::exp(100.0F), std::numeric_limits<float>::infinity());
     EXPECT_EQ(Math::exp(-200.0F), 0.0F);

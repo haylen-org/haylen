@@ -194,6 +194,7 @@ TEST_F(MathLuaTest, ProvidesScalarHelpers) {
     EXPECT_EQ(lua("return m.saturate(1.5) .. ' ' .. m.saturate(-2) .. ' ' .. m.saturate(0.25)"), "1.0 0.0 0.25");
     EXPECT_EQ(lua("return m.sin(0) .. ' ' .. m.cos(0) .. ' ' .. m.exp(0) .. ' ' .. m.asin(0)"), "0.0 1.0 1.0 0.0");
     EXPECT_EQ(lua("return tostring(m.approximately(m.asin(0.5), m.pi / 6) and m.asin(2) ~= m.asin(2))"), "true");
+    EXPECT_EQ(lua("return tostring(m.approximately(m.acos(0.5), m.pi / 3) and m.acos(-1) == m.pi and m.approximately(m.atan2(1, -1), 3 * m.pi / 4))"), "true");
     EXPECT_EQ(lua("return tostring(m.approximately(m.sin(m.pi / 6), 0.5) and m.approximately(m.cos(m.pi / 3), 0.5) and m.approximately(m.exp(1), 2.7182817))"), "true");
     EXPECT_EQ(lua("return m.ease({steps = 16777216}, 0.5)"), "0.5");
     EXPECT_NE(lua("return m.ease({steps = 16777217}, 0.5)").find("A steps curve needs between 1 and 16777216 steps."), std::string::npos);

@@ -491,9 +491,9 @@ scene.push({
 })
 ```
 
-#### m.sin(radians), m.cos(radians), m.asin(value) and m.exp(power)
+#### m.sin(radians), m.cos(radians), m.asin(value), m.acos(value), m.atan2(y, x) and m.exp(power)
 
-Return the sine and the cosine of an angle, the angle whose sine is a value and e raised to a power, like `math.sin`, `math.cos`, `math.asin` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The arcsine of a value outside `-1` to `1` is not a number. The physics, the easing curves of `m.ease` and of tweens, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
+Return the sine and the cosine of an angle, the angle whose sine or cosine is a value, the angle of the point `(x, y)` from the positive x axis, from `-m.pi` to `m.pi`, and e raised to a power, like `math.sin`, `math.cos`, `math.asin`, `math.acos`, `math.atan` with two values and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The arcsine and the arccosine of a value outside `-1` to `1` are not a number. The physics, the easing curves of `m.ease` and of tweens, the motions of tweens, `m.dampFactor`, the angles and rotations of vectors and the quaternions that `m.quat` builds, blends with `slerp` and turns into angles use them too.
 
 ```lua
 local m = require('haylen.math')
@@ -502,6 +502,7 @@ local heading = 0.25
 local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
 print(m.exp(0)) -- 1.0
 print(m.asin(1)) -- 1.5707963705063
+print(m.atan2(1, 0)) -- 1.5707963705063
 ```
 
 #### m.radians(degrees)

@@ -418,7 +418,7 @@ print(measured == m.vec3(1, 2, 3), measured:approximately({1, 2, 3})) -- false t
 
 ## The same result on every platform
 
-The sine, the cosine, the arcsine and the exponential of the C library may differ in their last bit from one system to another, while the functions `m.sin`, `m.cos`, `m.asin` and `m.exp`, `math::Math::sin`, `cos`, `asin` and `exp` in C++, give the same float on every platform. The engine computes with them whatever feeds its 3D physics and every easing curve, so a world steps to the same state everywhere and a tween of a simulation writes the same values on every machine, as the [physics guide](../3d/physics.md#determinism) explains. A game whose players step one world on different devices computes what it feeds the world with them too.
+The sine, the cosine, the arcsines, the arctangent and the exponential of the C library may differ in their last bit from one system to another, while the functions `m.sin`, `m.cos`, `m.asin`, `m.acos`, `m.atan2` and `m.exp`, `math::Math::sin`, `cos`, `asin`, `acos`, `atan2` and `exp` in C++, give the same float on every platform. The engine computes with them whatever feeds its 3D physics, every easing curve, the motions of tweens, the angles and rotations of vectors and the blends and angles of quaternions, so a world steps to the same state everywhere and a tween of a simulation writes the same values on every machine, as the [physics guide](../3d/physics.md#determinism) explains. A game whose players step one world on different devices computes what it feeds the world with them too.
 
 ```lua
 local m = require('haylen.math')

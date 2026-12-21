@@ -195,7 +195,7 @@ Variant TweenMotion::shakeOffsetAt(const Variant& strength, int index) const {
 
     const math::Vec2 reach = strength.getVec2();
     const float angle = hash(seed, 0U) * math::Math::kTau + static_cast<float>(index) * math::Math::kPi + (random * 2.0F - 1.0F) * math::Math::radians(amount);
-    return Variant::fromVec2(math::Vec2{std::cos(angle) * reach.x, std::sin(angle) * reach.y} * decay);
+    return Variant::fromVec2(math::Vec2{math::Math::cos(angle) * reach.x, math::Math::sin(angle) * reach.y} * decay);
 }
 
 Variant TweenMotion::shakeOffset(const Variant& strength, float progress) const {
@@ -229,7 +229,7 @@ Variant TweenMotion::evaluate(const Variant& from, const Variant& to, float prog
     case Kind::Shake:
         return VariantMath::add(from, shakeOffset(to, progress));
     case Kind::Punch: {
-        float wave = std::sin(progress * static_cast<float>(count) * math::Math::kPi) * (1.0F - progress);
+        float wave = math::Math::sin(progress * static_cast<float>(count) * math::Math::kPi) * (1.0F - progress);
         if (wave < 0.0F) {
             wave *= amount;
         }

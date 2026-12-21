@@ -4,6 +4,8 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/math/Math.hpp"
+
 namespace haylen::math {
 
 struct Vec2 {
@@ -60,7 +62,7 @@ struct Vec2 {
         return std::sqrt(getLengthSquared());
     }
     [[nodiscard]] float getAngle() const noexcept {
-        return std::atan2(y, x);
+        return Math::atan2(y, x);
     }
     [[nodiscard]] constexpr bool isZero() const noexcept {
         return x == 0.0F && y == 0.0F;
@@ -89,8 +91,8 @@ struct Vec2 {
     }
 
     [[nodiscard]] Vec2 rotated(float radians) const noexcept {
-        const float sine = std::sin(radians);
-        const float cosine = std::cos(radians);
+        const float sine = Math::sin(radians);
+        const float cosine = Math::cos(radians);
         return {x * cosine - y * sine, x * sine + y * cosine};
     }
 
@@ -104,7 +106,7 @@ struct Vec2 {
     }
 
     [[nodiscard]] static Vec2 fromAngle(float radians, float magnitude = 1.0F) noexcept {
-        return {std::cos(radians) * magnitude, std::sin(radians) * magnitude};
+        return {Math::cos(radians) * magnitude, Math::sin(radians) * magnitude};
     }
 
     [[nodiscard]] static constexpr float dot(Vec2 lhs, Vec2 rhs) noexcept {

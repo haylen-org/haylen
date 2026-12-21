@@ -1,5 +1,7 @@
 #include "haylen/math/Math.hpp"
 
+#include <array>
+#include <cstddef>
 #include <limits>
 
 namespace haylen::math {
@@ -55,6 +57,95 @@ float Math::asin(float value) noexcept {
     const double root = std::sqrt(half);
     const double angle = kQuarterHigh - (2.0 * (root + root * asinRatio(half)) - kQuarterLow);
     return static_cast<float>(input < 0.0 ? -angle : angle);
+}
+
+// The arccosine takes the same ratio as the arcsine, near zero from a quarter turn and near either end from the square root of half the distance to that end.
+float Math::acos(float value) noexcept {
+    static constexpr double kQuarterHigh = 1.57079632679489655800e+00;
+    static constexpr double kQuarterLow = 6.12323399573676603587e-17;
+    static constexpr double kHalfTurn = 3.14159265358979311600e+00;
+
+    if (std::isnan(value) || value > 1.0F || value < -1.0F) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+
+    const double input = value;
+    if (std::fabs(input) < 0.5) {
+        return static_cast<float>(kQuarterHigh - (input - (kQuarterLow - input * asinRatio(input * input))));
+    }
+
+    if (input < 0.0) {
+        const double half = (1.0 + input) * 0.5;
+        const double root = std::sqrt(half);
+        return static_cast<float>(kHalfTurn - 2.0 * (root + (root * asinRatio(half) - kQuarterLow)));
+    }
+
+    const double half = (1.0 - input) * 0.5;
+    const double root = std::sqrt(half);
+    return static_cast<float>(2.0 * (root + root * asinRatio(half)));
+}
+
+// The quadrant of the point turns the arctangent of the ratio of its coordinates, and the axes and the infinities take the angles that the C library gives them.
+float Math::atan2(float y, float x) noexcept {
+    static constexpr double kQuarter = 1.57079632679489655800e+00;
+    static constexpr double kHalfTurn = 3.14159265358979311600e+00;
+
+    if (std::isnan(y) || std::isnan(x)) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+
+    const bool left = std::signbit(x);
+    if (y == 0.0F) {
+        return left ? static_cast<float>(std::copysign(kHalfTurn, static_cast<double>(y))) : y;
+    }
+
+    const double up = std::fabs(static_cast<double>(y));
+    const double across = std::fabs(static_cast<double>(x));
+    double angle = 0.0;
+    if (std::isinf(up) && std::isinf(across)) {
+        angle = kQuarter * 0.5;
+    } else if (std::isinf(up) || across == 0.0) {
+        angle = kQuarter;
+    } else if (!std::isinf(across)) {
+        angle = atanPositive(up / across);
+    }
+
+    const double turned = left ? kHalfTurn - angle : angle;
+    return static_cast<float>(std::copysign(turned, static_cast<double>(y)));
+}
+
+// The value moves near one of the points 0, 0.5, 1 and 1.5, or past them to the inverse, whose arctangents are known, and a rational approximation gives the arctangent of the rest.
+double Math::atanPositive(double value) noexcept {
+    static constexpr std::array<double, 4> kKnownHigh{4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00};
+    static constexpr std::array<double, 4> kKnownLow{2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17};
+    static constexpr std::array<double, 11> kTerms{3.33333333333329318027e-01, -1.99999999998764832476e-01, 1.42857142725034663711e-01, -1.11111104054623557880e-01, 9.09088713343650656196e-02, -7.69187620504482999495e-02, 6.66107313738753120669e-02, -5.83357013379057348645e-02, 4.97687799461593236017e-02, -3.65315727442169155270e-02, 1.62858201153657823623e-02};
+
+    int known = -1;
+    double rest = value;
+    if (value >= 2.4375) {
+        known = 3;
+        rest = -1.0 / value;
+    } else if (value >= 1.1875) {
+        known = 2;
+        rest = (value - 1.5) / (1.0 + 1.5 * value);
+    } else if (value >= 0.6875) {
+        known = 1;
+        rest = (value - 1.0) / (value + 1.0);
+    } else if (value >= 0.4375) {
+        known = 0;
+        rest = (2.0 * value - 1.0) / (2.0 + value);
+    }
+
+    const double square = rest * rest;
+    const double fourth = square * square;
+    const double even = square * (kTerms[0] + fourth * (kTerms[2] + fourth * (kTerms[4] + fourth * (kTerms[6] + fourth * (kTerms[8] + fourth * kTerms[10])))));
+    const double odd = fourth * (kTerms[1] + fourth * (kTerms[3] + fourth * (kTerms[5] + fourth * (kTerms[7] + fourth * kTerms[9]))));
+    if (known < 0) {
+        return rest - rest * (even + odd);
+    }
+
+    const auto index = static_cast<std::size_t>(known);
+    return kKnownHigh[index] - ((rest * (even + odd) - kKnownLow[index]) - rest);
 }
 
 double Math::asinRatio(double square) noexcept {
