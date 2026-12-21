@@ -276,6 +276,7 @@ set(HAYLEN_TEST_SOURCES
   net/HttpClientTests.cpp
   net/NetRedrawTests.cpp
   net/SocketTests.cpp
+  net/SocketsServiceTests.cpp
   net/WebSocketProtocolTests.cpp
   net/WebSocketTests.cpp
   platform/AccessibilityServiceTests.cpp

@@ -331,7 +331,7 @@ A large message decodes off the frame thread with `net.decodeMessagePackAsync(by
 
 ### Events of the event bus
 
-Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen.
+Every socket also publishes `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` on [`haylen.events`](../lua-api/events.md#engine-events), so one listener can follow every connection of the app, such as a status icon in the corner of the screen. Plugins of every language hear the same events through the service `haylen.net.Sockets` of the plugin contract, which the [contract reference](../reference/contract.md#haylennetsockets) lists with their fields and with `getOpenSocketCount`, the count of the sockets that have not closed yet. In C++ they are the types `SocketsClient::WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `haylen/net/SocketsClient.hpp`.
 
 ## TCP and UDP sockets
 

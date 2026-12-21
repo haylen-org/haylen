@@ -5,11 +5,10 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
-#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/TypesClient.hpp"
 
 namespace haylen::net {
 
@@ -17,6 +16,9 @@ void NetPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.net");
     definition.setName("Network");
     definition.provide(*this);
+    definition.provide(SocketsClient::kName, getObject());
+    definition.require(core::TypesClient::kName, typesObject);
+    definition.require(core::EventsClient::kName, eventsObject);
     definition.require(platform::NetworkClient::kName, networkObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::WebSocketsClient::kName, webSocketsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&NetPlugin::requestFrames>(core::Stages::kPlatform);
@@ -24,11 +26,11 @@ void NetPlugin::define(core::PluginDefinition& definition) {
 }
 
 void NetPlugin::start(core::Engine& engine) {
-    core::TypeRegistry& types = engine.getTypes();
-    types.add<WebSocketConnected>();
-    types.add<WebSocketDisconnected>();
-    types.add<WebSocketReconnecting>();
-    events = &engine.getEvents();
+    const core::TypesClient types(typesObject);
+    connectedType = SocketsClient::WebSocketConnected::addType(types);
+    disconnectedType = SocketsClient::WebSocketDisconnected::addType(types);
+    reconnectingType = SocketsClient::WebSocketReconnecting::addType(types);
+    events = core::EventsClient(eventsObject);
     jobs = &engine.getJobs();
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
@@ -41,10 +43,7 @@ std::shared_ptr<WebSocket> NetPlugin::connectWebSocket(std::string url, WebSocke
 
     options.platformWebSockets = webSockets;
     auto socket = std::make_shared<WebSocket>(*jobs, std::move(url), std::move(options));
-    if (events != nullptr) {
-        publishEvents(*socket);
-    }
-
+    publishEvents(*socket);
     sockets.push_back(socket);
     return socket;
 }
@@ -59,13 +58,20 @@ std::shared_ptr<Socket> NetPlugin::connectSocket(std::string host, int port, Soc
     return socket;
 }
 
-// The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the event bus.
+// The socket drops these listeners when it closes, and the plugin drops them when it stops, so they never outlive the events of the engine.
 void NetPlugin::publishEvents(WebSocket& socket) {
-    core::EventBus* bus = events;
     const std::string url = socket.getUrl();
-    socket.opened.connect([bus, url, &socket] { bus->emit(WebSocketConnected{.url = url, .protocol = socket.getProtocol()}); });
-    socket.disconnected.connect([bus, url](int code, std::string_view reason) { bus->emit(WebSocketDisconnected{.url = url, .code = code, .reason = reason}); });
-    socket.reconnecting.connect([bus, url](int attempt, float delay) { bus->emit(WebSocketReconnecting{.url = url, .attempt = attempt, .delay = delay}); });
+    // clang-format off
+    socket.opened.connect([this, url, &socket] {
+        (void)SocketsClient::WebSocketConnected::emit(events, connectedType, {.url = url, .protocol = socket.getProtocol(), .next = nullptr}, "");
+    });
+    socket.disconnected.connect([this, url](int code, std::string_view reason) {
+        (void)SocketsClient::WebSocketDisconnected::emit(events, disconnectedType, {.url = url, .code = code, .reason = reason, .next = nullptr}, "");
+    });
+    socket.reconnecting.connect([this, url](int attempt, float delay) {
+        (void)SocketsClient::WebSocketReconnecting::emit(events, reconnectingType, {.url = url, .attempt = attempt, .delay = delay, .next = nullptr}, "");
+    });
+    // clang-format on
 }
 
 void NetPlugin::stop(core::Engine&) {
@@ -82,7 +88,6 @@ void NetPlugin::stop(core::Engine&) {
 
     sockets.clear();
     tcpSockets.clear();
-    events = nullptr;
 }
 
 // Listeners run during the pump, so the sockets are pumped from a copy, and sockets they open wait for the next frame. The copy keeps its memory from frame to frame.

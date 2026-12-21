@@ -17,6 +17,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketLink.hpp"
+#include "haylen/net/SocketsClient.hpp"
 #include "net/MessagePackBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -231,7 +232,7 @@ int NetBinding::getBufferedAmount(lua_State* L) {
 }
 
 int NetBinding::openSocketCount(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().getOpenSocketCount());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getClient<haylen::net::SocketsClient>().getOpenSocketCount());
     return 1;
 }
 

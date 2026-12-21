@@ -16,7 +16,7 @@
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
-#include "haylen/net/NetPlugin.hpp"
+#include "haylen/net/SocketsClient.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Context.hpp"
 
@@ -86,7 +86,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.voices = engine.getService<haylen::audio::AudioPlugin>().getMixer().getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
-    counts.sockets = engine.getService<net::NetPlugin>().getOpenSocketCount();
+    counts.sockets = static_cast<std::size_t>(engine.getClient<net::SocketsClient>().getOpenSocketCount());
     counts.bodies2d = aliveOf("PhysicsBody2D");
     counts.bodies3d = aliveOf("PhysicsBody3D");
     counts.contacts2d = aliveOf("PhysicsContact2D");

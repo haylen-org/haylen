@@ -1,0 +1,87 @@
+{
+  "context": "net",
+  "documentation": "The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus.",
+  "luaModules": [
+    "haylen.net"
+  ],
+  "services": [
+    {
+      "name": "Sockets",
+      "kind": "singleton",
+      "documentation": "The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops.",
+      "events": [
+        {
+          "name": "WebSocketConnected",
+          "documentation": "A WebSocket connected, at its first connection or after it reconnected.",
+          "fields": [
+            {
+              "name": "url",
+              "type": "string",
+              "documentation": "The address of the WebSocket."
+            },
+            {
+              "name": "protocol",
+              "type": "string",
+              "documentation": "The subprotocol that the server picked, which is empty when it picked none."
+            }
+          ]
+        },
+        {
+          "name": "WebSocketDisconnected",
+          "documentation": "A WebSocket lost its connection, because either side closed it or the network failed.",
+          "fields": [
+            {
+              "name": "url",
+              "type": "string",
+              "documentation": "The address of the WebSocket."
+            },
+            {
+              "name": "code",
+              "type": "i32",
+              "documentation": "The close code, such as `1000` for a normal close or `1006` for a connection that dropped without one."
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "documentation": "The reason that the side that closed gave, which may be empty."
+            }
+          ]
+        },
+        {
+          "name": "WebSocketReconnecting",
+          "documentation": "A WebSocket that reconnects waits before its next attempt.",
+          "fields": [
+            {
+              "name": "url",
+              "type": "string",
+              "documentation": "The address of the WebSocket."
+            },
+            {
+              "name": "attempt",
+              "type": "i32",
+              "documentation": "The number of the next attempt, from 1."
+            },
+            {
+              "name": "delay",
+              "type": "f32",
+              "documentation": "The wait before the attempt, in seconds."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getOpenSocketCount",
+          "documentation": "Counts the WebSockets and the TCP sockets that have not closed yet.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u64",
+            "documentation": "The number of open sockets."
+          }
+        }
+      ]
+    }
+  ]
+}

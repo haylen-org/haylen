@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 64 of the contract.
+The engine follows version 65 of the contract.
 
 ## The context core
 
@@ -974,6 +974,49 @@ A registry service. The sources of texts that plugins add to the catalog, whose 
 | `add(name: string, source: object<CatalogSource>, owner: owner)` | `handle<CatalogSource>` | `frame` | `invalid`, `stale` | Adds a source under an owner, whose end removes the source with its texts. The engine asks the source for the current and the fallback language at once. |
 | `remove(source: handle<CatalogSource>)` | Nothing | `frame` | `stale` | Removes a source with its texts, so the texts under them show again. |
 | `deliver(source: handle<CatalogSource>, language: string, texts: string)` | Nothing | `frame` | `invalid`, `stale` | Hands the catalog the texts of a language from a source, which replace what the source delivered for that language before. The texts are read as a language file of the package is read, and they show from the next frame when the language is the current or the fallback language, while the texts of any other language wait until it becomes one. |
+
+## The context net
+
+The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets and the TCP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.net`.
+
+### `haylen.net.Sockets`
+
+A singleton service. The sockets of one engine, which the plugin keeps alive until they close and closes when the app stops. The C++ layer calls it through `net::SocketsClient` and implements it through `net::SocketsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getOpenSocketCount()` | `u64` | `frame` | None | Counts the WebSockets and the TCP sockets that have not closed yet. |
+
+#### The event `Sockets.WebSocketConnected` of net
+
+A WebSocket connected, at its first connection or after it reconnected.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The address of the WebSocket. |
+| `protocol` | `string` | The subprotocol that the server picked, which is empty when it picked none. |
+
+#### The event `Sockets.WebSocketDisconnected` of net
+
+A WebSocket lost its connection, because either side closed it or the network failed.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The address of the WebSocket. |
+| `code` | `i32` | The close code, such as `1000` for a normal close or `1006` for a connection that dropped without one. |
+| `reason` | `string` | The reason that the side that closed gave, which may be empty. |
+
+#### The event `Sockets.WebSocketReconnecting` of net
+
+A WebSocket that reconnects waits before its next attempt.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The address of the WebSocket. |
+| `attempt` | `i32` | The number of the next attempt, from 1. |
+| `delay` | `f32` | The wait before the attempt, in seconds. |
 
 ## The context platform
 
