@@ -34,7 +34,7 @@
 #include "gpu/d3d12/GpuTimer.hpp"
 #include "gpu/d3d12/MipmapGenerator.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
-#include "gpu/d3d12/UploadRing.hpp"
+#include "gpu/d3d12/UploadMemory.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/Swapchain.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
@@ -112,7 +112,7 @@ class Device final : public gpu::Device {
     // DXGI paces the swapchains through their frame latency waitable objects, which the wait for the display waits on, so the platform plays the frames itself.
     [[nodiscard]] bool paceWindow(int framesPerSecond, std::function<void()> due) override;
 
-    // Releases the objects that the GPU finished with, the upload pages of the pool beyond one for every frame in flight and the blocks of buffers that hold no buffer.
+    // Releases the objects that the GPU finished with, the upload chunks that the last frames left empty and the blocks of buffers that hold no buffer.
     void trim() override;
     void resizeSurface(const Surface::Size& size) override;
     void detachSurface() override;
@@ -132,6 +132,7 @@ class Device final : public gpu::Device {
     static constexpr std::string_view kMissingCaptureTool = "Neither PIX nor RenderDoc is loaded into the app. Launch the app from PIX for a GPU capture, or from RenderDoc through its \"Launch Application\" panel or \"renderdoccmd capture\", which load them before the graphics API starts, and capture again.";
 
     static constexpr UINT kTextureHeapSize = 16 * 1024;
+    static constexpr std::size_t kUploadChunkSize = std::size_t{4} << 20U;
     static constexpr UINT kUniformAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
     static constexpr D3D12_RESOURCE_STATES kShaderResource = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     static constexpr std::size_t kTables = 4;
@@ -311,7 +312,7 @@ class Device final : public gpu::Device {
     void moveLevel(const ImageRecord& image, int mipLevel, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE writeTextureTable(D3D12_CPU_DESCRIPTOR_HANDLE view);
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> makeBufferResource(D3D12_HEAP_TYPE heap, UINT64 size, D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags, std::string_view label);
-    [[nodiscard]] UploadRing::Allocation stageBytes(std::span<const std::byte> data);
+    [[nodiscard]] UploadMemory::Arena::Allocation stageBytes(std::span<const std::byte> data);
     [[nodiscard]] static bool isWrittenBetweenPasses(const BufferRules::Description& description) noexcept;
     [[nodiscard]] static D3D12_RESOURCE_STATES getReadState(const BufferUsage& usage) noexcept;
     [[nodiscard]] D3D12_RESOURCE_STATES getListState(const BufferRecord& record) const noexcept;
@@ -355,7 +356,10 @@ class Device final : public gpu::Device {
     std::unique_ptr<DescriptorHeap> depthViews;
     std::unique_ptr<DescriptorRing> textureTables;
     std::unique_ptr<DescriptorRing> samplerTables;
-    std::unique_ptr<UploadRing> uploads;
+    std::unique_ptr<UploadMemory> uploadMemory;
+    std::unique_ptr<UploadMemory::Arena> uploads;
+    // The slots whose upload chunks a trim releases once the frame in flight that fills them finished.
+    std::array<bool, kFramesInFlight> trims{};
     std::unique_ptr<BufferArena> bufferArena;
     std::unique_ptr<RootSignatures> rootSignatures;
     std::unique_ptr<MipmapGenerator> mipmaps;
