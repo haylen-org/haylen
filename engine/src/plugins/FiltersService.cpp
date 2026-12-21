@@ -1,6 +1,5 @@
 #include "plugins/FiltersService.hpp"
 
-#include <algorithm>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -46,7 +45,7 @@ input::FilterClient::Input FiltersService::describe(const platform::Event& event
     const bool provided = !event.display.empty();
     const bool finger = event.touchCount > 0;
     const math::Vec2 point = finger ? event.touches[0].position : event.position;
-    const std::string_view typeName = std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, Type>::second)->first;
+    const std::string_view typeName = core::EnumNames<Type>::name(event.type);
     input::FilterClient::Input result{
         .type = core::EnumNames<input::EventType>::fromName(typeName).value(),
         .key = {},
