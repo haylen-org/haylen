@@ -20,6 +20,7 @@
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/TargetId.hpp"
 
 struct ImGuiWindow;
 
@@ -75,22 +76,22 @@ class FocusNavigator final {
 
     void beginDraw();
     void beginGui(const Gui& gui);
-    void enter(const Component& component, ImGuiID node, const math::Rect& bounds);
+    void enter(const Component& component, TargetId node, const math::Rect& bounds);
     void leave();
 
     // Registers an item of the component being drawn as a place the focus can go, unless it or a node around it cannot take the focus or it is disabled. A target outside the clip of its window did not show, so a direction or accept while it has the focus brings it into view first.
-    void addTarget(ImGuiID item, const math::Rect& bounds);
-    void addPlayArea(ImGuiID item, const math::Rect& bounds);
+    void addTarget(TargetId item, const math::Rect& bounds);
+    void addPlayArea(TargetId item, const math::Rect& bounds);
     void endDraw();
 
     // Makes the component being drawn a collection that scrolls itself: its targets form a scope that answers paging and the wraps along its axis, and a move that enters it from outside lands on `preferred` when that target is registered.
-    void beginCollection(const math::Rect& bounds, bool horizontal, ImGuiID preferred);
+    void beginCollection(const math::Rect& bounds, bool horizontal, TargetId preferred);
 
     // Takes the paging the player asked of the collection being drawn this frame.
     [[nodiscard]] std::optional<Paging> takePaging();
 
     // The target to bring into view this frame, because the focus moved to it or the player asked to see it again.
-    [[nodiscard]] ImGuiID getReveal() const noexcept {
+    [[nodiscard]] TargetId getReveal() const noexcept {
         return reveal;
     }
 
@@ -99,26 +100,26 @@ class FocusNavigator final {
     void leaveCell() noexcept;
 
     // Registers the focused target of an item whose cell does not draw, at the place the item would take, so the focus stays on the item.
-    void addProxyTarget(ImGuiID item, const math::Rect& bounds);
+    void addProxyTarget(TargetId item, const math::Rect& bounds);
 
     [[nodiscard]] std::size_t getTargetCount() const noexcept {
         return building.targets.size();
     }
-    [[nodiscard]] ImGuiID getTargetId(std::size_t index) const noexcept {
+    [[nodiscard]] TargetId getTargetId(std::size_t index) const noexcept {
         return building.targets[index].id;
     }
 
     // Act on a target of the last frame as a screen reader asks, after `update` and before the GUIs draw: give it the focus, press it as accept does, or hand it a direction it uses itself, such as right to raise a slider. Each returns whether the target is there.
-    bool focusTarget(ImGuiID item);
-    bool pressTarget(ImGuiID item);
-    bool stepTarget(ImGuiID item, FocusDirection direction);
+    bool focusTarget(TargetId item);
+    bool pressTarget(TargetId item);
+    bool stepTarget(TargetId item, FocusDirection direction);
 
     // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
     [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect& view, bool horizontal, double current, double maximum);
 
     // Returns the focused target among the targets registered since `first`, or nothing.
-    [[nodiscard]] std::optional<ImGuiID> findFocusedSince(std::size_t first) const;
-    [[nodiscard]] bool hasTargetSince(std::size_t first, ImGuiID item) const;
+    [[nodiscard]] std::optional<TargetId> findFocusedSince(std::size_t first) const;
+    [[nodiscard]] bool hasTargetSince(std::size_t first, TargetId item) const;
 
     // Gives the focus to the first target registered since `first` and returns whether there is one.
     bool focusFirstSince(std::size_t first);
@@ -135,10 +136,10 @@ class FocusNavigator final {
     }
 
     // Gives the focus to an item of the window being drawn, as a script or a component asks. The ring shows when the player already navigates, last used a gamepad or has no pointer device.
-    void focus(ImGuiID item, const math::Rect& bounds);
+    void focus(TargetId item, const math::Rect& bounds);
 
     // Gives the focus to an item of the window being drawn that a pointer pressed, the way a click focuses an item: its window comes to the front, nothing scrolls into view, and the ring stays hidden until the player navigates.
-    void focusPressed(ImGuiID item, const math::Rect& bounds);
+    void focusPressed(TargetId item, const math::Rect& bounds);
     void clear();
 
     // Drops the control a GUI keeps for when it draws again, once the GUI is unmounted, and lets go of the GUI in the frames drawn so far, which may outlive it.
@@ -159,7 +160,7 @@ class FocusNavigator final {
     [[nodiscard]] bool isRingVisible() const noexcept {
         return ringVisible;
     }
-    [[nodiscard]] bool isRingShown(ImGuiID item) const;
+    [[nodiscard]] bool isRingShown(TargetId item) const;
 
     // Whether the player pressed `uiCancel` this frame for a window that closes with it, such as a dismissible dialog or a closable window: the topmost popup, or the window with the focus while no popup is open. The window being asked answers cancel, so the app actions leave the next press to it.
     [[nodiscard]] bool answerCancel(const ImGuiWindow* window);
@@ -202,7 +203,7 @@ class FocusNavigator final {
     }
 
     // Takes the direction the focused component uses itself this frame, such as left and right on a slider.
-    [[nodiscard]] std::optional<FocusDirection> takeDirection(ImGuiID node);
+    [[nodiscard]] std::optional<FocusDirection> takeDirection(TargetId node);
 
     // What the keyboard, a gamepad or a remote does to an item through the focus in a frame: whether accept pressed it and whether accept still holds it down.
     struct Activation {
@@ -211,21 +212,21 @@ class FocusNavigator final {
     };
 
     // Takes the activation of an item of the window being drawn, which accept presses while the item has the focus and holds until accept goes up, and gives the item the focus when it takes it. A disabled item takes nothing.
-    [[nodiscard]] Activation takeActivation(ImGuiID item, bool takesFocus);
+    [[nodiscard]] Activation takeActivation(TargetId item, bool takesFocus);
 
     // The target with the focus, which the navigator keeps itself, or 0, and whether accept pressed a target in this frame, for the items that answer accept without taking it, such as the rows of a list.
-    [[nodiscard]] ImGuiID getFocusedTarget() const noexcept {
+    [[nodiscard]] TargetId getFocusedTarget() const noexcept {
         return focusId;
     }
-    [[nodiscard]] bool isActivated(ImGuiID item) const noexcept {
+    [[nodiscard]] bool isActivated(TargetId item) const noexcept {
         return item != 0 && activatedId == item;
     }
 
     // Takes whether the player moved the focus to a node with the keyboard, a gamepad or a remote in the last frame, which the node answers with the sound of the focus while it draws.
-    [[nodiscard]] bool takeArrival(ImGuiID node) noexcept;
+    [[nodiscard]] bool takeArrival(TargetId node) noexcept;
 
     // Takes the first event waiting for a node, in the order they came, or nothing once none waits.
-    [[nodiscard]] std::optional<Notice> takeNotice(ImGuiID node) noexcept;
+    [[nodiscard]] std::optional<Notice> takeNotice(TargetId node) noexcept;
 
     // The GUI and the node id that hold the focus, or nothing. The GUI is only compared, never read, since it may have been unmounted.
     [[nodiscard]] const Gui* getFocusedGui() const noexcept;
@@ -240,7 +241,7 @@ class FocusNavigator final {
 
   private:
     struct Node {
-        ImGuiID id = 0;
+        TargetId id = 0;
         const Gui* gui = nullptr;
         NodeHandle handle;
         std::string name;
@@ -252,18 +253,18 @@ class FocusNavigator final {
     };
 
     struct Scope {
-        ImGuiID id = 0;
+        TargetId id = 0;
         math::Rect bounds;
         bool trap = false;
         FocusWrap wrap = FocusWrap::None;
         std::optional<std::size_t> parent;
         bool collection = false;
         bool horizontal = false;
-        ImGuiID preferred = 0;
+        TargetId preferred = 0;
     };
 
     struct Target {
-        ImGuiID id = 0;
+        TargetId id = 0;
         ImGuiWindow* window = nullptr;
         math::Rect bounds;
         std::size_t node = 0;
@@ -275,7 +276,7 @@ class FocusNavigator final {
     struct GuiEntry {
         const Gui* gui = nullptr;
         ImGuiWindow* window = nullptr;
-        ImGuiID root = 0;
+        TargetId root = 0;
     };
 
     // Everything one frame of drawing registered.
@@ -291,7 +292,7 @@ class FocusNavigator final {
     // A component being drawn, with the node and the scope its targets belong to.
     struct Level {
         const Component* component = nullptr;
-        ImGuiID id = 0;
+        TargetId id = 0;
         bool focusable = true;
         bool ring = true;
         std::optional<std::size_t> node{};
@@ -311,9 +312,9 @@ class FocusNavigator final {
     [[nodiscard]] static std::uint8_t toBit(FocusDirection direction) noexcept;
     [[nodiscard]] static bool wrapsAlong(FocusWrap wrap, FocusDirection direction) noexcept;
     [[nodiscard]] static bool isSameSpace(const Gui* first, const Gui* second) noexcept;
-    void setFocus(ImGuiID item, ImGuiWindow* window);
+    void setFocus(TargetId item, ImGuiWindow* window);
 
-    [[nodiscard]] const Target* find(const Frame& frame, ImGuiID item) const noexcept;
+    [[nodiscard]] const Target* find(const Frame& frame, TargetId item) const noexcept;
     [[nodiscard]] const Target* findNamed(const Gui* gui, std::string_view name) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findTrap(std::optional<std::size_t> scope) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findWrap(std::optional<std::size_t> scope, std::optional<std::size_t> trap, FocusDirection direction) const noexcept;
@@ -321,7 +322,7 @@ class FocusNavigator final {
     [[nodiscard]] bool isPeer(const Target& source, const Target& target) const noexcept;
     [[nodiscard]] const Target* search(const Target& source, const math::Rect& from, std::optional<std::size_t> scope, FocusDirection direction) const;
     [[nodiscard]] const Target* searchAround(const Target& source, FocusDirection direction);
-    [[nodiscard]] ImGuiID getTrapId(const Frame& frame, const Target& target) const noexcept;
+    [[nodiscard]] TargetId getTrapId(const Frame& frame, const Target& target) const noexcept;
     [[nodiscard]] bool hasTargets(const Gui* gui) const noexcept;
     [[nodiscard]] const Target* findPlayArea(const Target* source) const noexcept;
     [[nodiscard]] const Target* findControl(const Target& playArea) const noexcept;
@@ -330,7 +331,7 @@ class FocusNavigator final {
     [[nodiscard]] bool takeRevealing(const Target& current, bool accept);
     [[nodiscard]] bool takePageAction(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld, const Target& current);
 
-    void addItem(ImGuiID item, const math::Rect& bounds, bool play, bool shown);
+    void addItem(TargetId item, const math::Rect& bounds, bool play, bool shown);
     [[nodiscard]] std::size_t addNode(const Level& level);
     void switchFocus(const Target* source);
     void move(const Target& source, FocusDirection direction);
@@ -344,30 +345,30 @@ class FocusNavigator final {
     void restore();
     void unpark();
     void focusPopup();
-    void notify(ImGuiID node, Notice notice);
+    void notify(TargetId node, Notice notice);
 
     Frame drawn;
     Frame building;
     std::vector<Level> levels;
     const Gui* currentGui = nullptr;
-    std::vector<ImGuiID> history;
+    std::vector<TargetId> history;
 
     // The control that had the focus in each GUI that stopped drawing its controls, such as the GUI of a covered scene.
-    std::vector<std::pair<const Gui*, ImGuiID>> parked;
-    std::vector<std::pair<ImGuiID, Notice>> notices;
-    std::optional<std::pair<ImGuiID, FocusDirection>> pendingDirection;
-    std::optional<std::pair<ImGuiID, Paging>> pendingPaging;
-    ImGuiID reveal = 0;
+    std::vector<std::pair<const Gui*, TargetId>> parked;
+    std::vector<std::pair<TargetId, Notice>> notices;
+    std::optional<std::pair<TargetId, FocusDirection>> pendingDirection;
+    std::optional<std::pair<TargetId, Paging>> pendingPaging;
+    TargetId reveal = 0;
 
     // The target that the focus moved to once the GUIs drew, which the next frame brings into view.
-    ImGuiID revealNext = 0;
+    TargetId revealNext = 0;
 
     // How far the areas that scrolled the target to show in this frame moved it, which shows from the next frame on.
     math::Vec2 revealMoved;
 
     // Whether the navigation of the player moved the focus in this frame, and the node it moved to in the last one.
     bool navigated = false;
-    ImGuiID arrival = 0;
+    TargetId arrival = 0;
 
     // The collection and the item of the cell being drawn, whose targets take their names.
     const Component* cellOwner = nullptr;
@@ -376,13 +377,13 @@ class FocusNavigator final {
     std::vector<const ImGuiWindow*> cancelWindows;
 
     // The target with the focus, the target that accept pressed in this frame and the one it holds until it goes up, and the item that ImGui edited when the last frame ended.
-    ImGuiID focusId = 0;
-    ImGuiID activatedId = 0;
-    ImGuiID heldId = 0;
-    ImGuiID editedAtEnd = 0;
-    ImGuiID focusedItem = 0;
-    ImGuiID returnControl = 0;
-    ImGuiID focusedNode = 0;
+    TargetId focusId = 0;
+    TargetId activatedId = 0;
+    TargetId heldId = 0;
+    TargetId editedAtEnd = 0;
+    TargetId focusedItem = 0;
+    TargetId returnControl = 0;
+    TargetId focusedNode = 0;
     const Gui* focusedGui = nullptr;
     NodeHandle focusedHandle;
     std::string focusedName;
@@ -392,7 +393,7 @@ class FocusNavigator final {
     math::Rect focusedBounds;
     int popupsAtEnd = 0;
     ImGuiWindow* popupAtEnd = nullptr;
-    ImGuiID activeAtEnd = 0;
+    TargetId activeAtEnd = 0;
     input::InputDevice lastInput = input::InputDevice::KeyboardMouse;
     bool pointerAvailable = true;
     bool ringVisible = false;
