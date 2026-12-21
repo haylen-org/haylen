@@ -22,9 +22,9 @@ class NodeBinding final {
   public:
     // How the module of a dimension pushes and finds the userdata of its nodes and trees, which it hands over as it installs.
     struct Classes {
-        void (*emplaceNode)(lua_State* L, const haylen::nodes::Node& node) = nullptr;
-        haylen::nodes::Node* (*testNode)(lua_State* L, int index) = nullptr;
-        haylen::nodes::NodeTree* (*testTree)(lua_State* L, int index) = nullptr;
+        void (*emplaceNode)(lua_State* L, const haylen::nodes::Node& node);
+        haylen::nodes::Node* (*testNode)(lua_State* L, int index);
+        haylen::nodes::NodeTree* (*testTree)(lua_State* L, int index);
     };
 
     // Builds a node of a dimension from the table of its properties at the index under the parent, or at the root for an invalid parent. It reads the keys of its dimension with `name`, `enabled` and `tags` and refuses any other key but those of `kAddedFields`.
