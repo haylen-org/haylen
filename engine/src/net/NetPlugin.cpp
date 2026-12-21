@@ -10,16 +10,16 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/NamedRegistry.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
 #include "haylen/net/TransportsClient.hpp"
-#include "net/NamedRegistry.hpp"
 
 namespace haylen::net {
 
-NetPlugin::NetPlugin() : transports(std::make_unique<NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)) {}
+NetPlugin::NetPlugin() : transports(std::make_unique<core::NamedRegistry<TransportsProvider, TransportClient>>("transport", "store-network.Relay", TransportsClient::kName)), matchmakers(std::make_unique<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>>("matchmaker", "store-network.Lobbies", MatchmakersClient::kName)), authenticators(std::make_unique<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>>("authenticator", "store-network.Account", AuthenticatorsClient::kName)) {}
 
 NetPlugin::~NetPlugin() = default;
 

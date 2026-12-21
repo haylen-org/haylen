@@ -35,9 +35,11 @@
 #include "haylen/platform/WebSocketsClient.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 
-namespace haylen::net {
-
+namespace haylen::core {
 template <typename Provider, typename Client> class NamedRegistry;
+} // namespace haylen::core
+
+namespace haylen::net {
 
 // Opens WebSockets, TCP sockets and UDP sockets and delivers their events at the start of every frame. The plugin keeps each socket alive until it closes, so an app can hold on to its listeners alone, and it closes whatever is still open when the app stops. Every socket publishes the events `WebSocketConnected`, `WebSocketDisconnected` and `WebSocketReconnecting` of `SocketsClient` with its address, and plugins of every language count the sockets through `haylen.net.Sockets`.
 // The plugin ends the connections of its WebSocket and WebTransport servers and its UDP sessions when the app stops, and an app that redraws on change updates once something reached one of them.
@@ -122,9 +124,9 @@ class NetPlugin : public core::Plugin, public SocketsProvider {
     HaylenObject typesObject{};
     HaylenObject eventsObject{};
     HaylenObject lifetimesObject{};
-    std::unique_ptr<NamedRegistry<TransportsProvider, TransportClient>> transports;
-    std::unique_ptr<NamedRegistry<MatchmakersProvider, MatchmakerClient>> matchmakers;
-    std::unique_ptr<NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>> authenticators;
+    std::unique_ptr<core::NamedRegistry<TransportsProvider, TransportClient>> transports;
+    std::unique_ptr<core::NamedRegistry<MatchmakersProvider, MatchmakerClient>> matchmakers;
+    std::unique_ptr<core::NamedRegistry<AuthenticatorsProvider, AuthenticatorClient>> authenticators;
     core::EventsClient events;
     std::uint32_t connectedType = 0;
     std::uint32_t disconnectedType = 0;

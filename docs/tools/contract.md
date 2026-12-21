@@ -226,6 +226,17 @@ class Painters final : public haylen::core::Plugin, public haylen::test::Painter
 const HaylenHandle handle = painters.add(brush.getClient(), owner);
 ```
 
+A registry whose entries code finds by name, such as the transports, the matchmakers and the authenticators of the network, derives its provider from the header-only `core::NamedRegistry` of `haylen/core/NamedRegistry.hpp`. It takes the noun of an entry and an example name for its sentences, refuses a name that does not start with the id of a plugin and a dot and a name that an entry already holds, and finds an entry by name with `find`. Its `resolve` gives the entry with a `core::Lifetime` that ends when the entry leaves, by `remove` or by the end of its owner, so code that keeps an entry fails with a sentence once the entry is gone instead of calling an object that left.
+
+```cpp
+haylen::core::NamedRegistry<haylen::net::TransportsProvider, haylen::net::TransportClient> transports{"transport", "store-network.Relay", haylen::net::TransportsClient::kName};
+
+const auto relay = transports.resolve("store-network.Relay");
+if (relay.lifetime.isEnded()) {
+    // The transport left the registry after it was found.
+}
+```
+
 ## The description of the tests
 
 The folder `engine/tests/data/contract/description` holds a description of the tests of the engine, the context `test` with the registry `haylen.test.Painters`, its interface `Painter` and its event `Painted`, which proves the events and the registries that the generator writes. The command `haylen engine contract` writes its layers into `engine/tests/data/contract/include`, which only the engine tests include, and grows its own version in its `contract.json`, while it writes neither the version header nor the reference page of the contract.
