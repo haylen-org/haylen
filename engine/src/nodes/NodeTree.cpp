@@ -426,12 +426,12 @@ void NodeTree::removeTagId(std::uint32_t index, std::uint32_t id) noexcept {
 
     std::vector<std::uint32_t>& members = tagMembers[id];
     const std::uint32_t place = entry->second;
-    const std::uint32_t moved = members.back();
-    members[place] = moved;
+    const std::uint32_t last = members.back();
+    members[place] = last;
     members.pop_back();
-    if (moved != index) {
-        std::vector<std::pair<std::uint32_t, std::uint32_t>>& movedTags = details[moved].tags;
-        std::ranges::find(movedTags, id, &std::pair<std::uint32_t, std::uint32_t>::first)->second = place;
+    if (last != index) {
+        std::vector<std::pair<std::uint32_t, std::uint32_t>>& lastTags = details[last].tags;
+        std::ranges::find(lastTags, id, &std::pair<std::uint32_t, std::uint32_t>::first)->second = place;
     }
 
     *entry = tags.back();
