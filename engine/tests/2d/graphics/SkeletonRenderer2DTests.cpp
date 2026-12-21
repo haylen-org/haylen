@@ -21,7 +21,7 @@ class SkeletonRenderer2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static std::shared_ptr<animation2d::SkeletonData> makeData(test::EngineFixture& fixture) {
         auto atlas = std::make_shared<animation2d::SpriteAtlas>(animation2d::SpriteAtlas::parse(nlohmann::ordered_json::parse(test::SkeletonFiles::kAtlas), fixture.engine().getGraphics().createTexture(graphics::Image(64, 96))));
-        return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(core::Json::parse(test::SkeletonFiles::kSkeleton), atlas));
+        return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(core::Json::parse(test::SkeletonFiles::kSkeleton), "hero.skeleton", atlas));
     }
 };
 

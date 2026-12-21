@@ -141,20 +141,23 @@ A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [
 
 Every key of a timeline has `time` and a `curve` toward the next key: `'linear'`, the default, `'stepped'`, the name of an [easing](tween.md#easing), or four numbers of a cubic Bezier curve. Events at the time 0 of a looping animation fire each time it wraps.
 
-Errors name the part at fault, such as these:
+Errors name the file and the part at fault, such as these, where `<file>` is the path of the file, or `animation2d.newSkeletonData` for a description table:
 
-- `A skeleton file needs "atlas", the path of the atlas of its attachments.` and `A skeleton file has the unknown key "<key>".`
-- `A skeleton needs at least one bone.` and `The bone "<name>" needs a parent, since only the first bone is the root.`
-- `The bone "arm" names the unknown bone "torso".`
-- `Every bone of a skeleton needs a name of its own, and "<name>" is empty or taken.`, and the same for slots.
-- `The slot "<name>" has the unknown blend mode "<blend>".` and `The slot "<name>" has the blend mode "<blend>", which mixes with what lies below and blends groups alone.`
-- `The slot "<name>" starts with the attachment "<attachment>", which no skin has.`
-- `The frame "cape" of the attachment "cape" of the slot "cape" does not exist in the atlas of the skeleton.`
-- `The key "triangles" of the attachment "cape" of the slot "cape" must be a list of whole numbers from 0 to 4294967295.`
-- `The keys of the rotate of the bone "root" in the animation "walk" must follow each other in time.`
-- `Every draw order key in the animation "walk" lists every slot once.` and `The draw order keys in the animation "walk" must follow each other in time.`
-- `The bone "<name>" in the animation "<animation>" has the unknown timeline "<timeline>". Bones take "rotate", "translate" and "scale".`, and the same for slots, which take `"attachment"` and `"color"`.
-- A key of the wrong type raises an error such as `The key "<key>" of the bone "<name>" must be a number.`
+- `The file "<file>" lacks the key "atlas".` and `The file "<file>" has the unknown key "<key>". It takes "atlas", "bones", "slots", "skins", "ik", "transform" or "animations".`
+- `The skeleton "<file>" needs at least one bone.` and `The bone "<name>" of "<file>" needs a parent, since only the first bone is the root.`
+- `The bone "arm" of "<file>" names the unknown bone "torso".`, and the same for the slots, skins, weights, constraints and animations that name a bone or a slot, and `The animation "<animation>" of "<file>" names the unknown inverse kinematics constraint "<name>".`
+- `The key "bones[1].name" of "<file>" needs a name that is not empty and that no other bone has, not "root".`, and the same for slots.
+- `The slot "<name>" of "<file>" has the blend mode "<blend>", which mixes with what lies below and blends groups alone.`
+- `The slot "<name>" of "<file>" starts with the attachment "<attachment>", which no skin has.`
+- `The frame "cape" of the attachment "cape" of the slot "cape" of "<file>" does not exist in the atlas of the skeleton.`
+- `The mesh attachment "cape" of the slot "cape" of "<file>" needs three vertices or more, one pair of texture coordinates for each and whole triangles.` and `A triangle of the attachment "cape" of the slot "cape" of "<file>" refers to a vertex that does not exist.`
+- `The keys of the rotate of the bone "root" in the animation "walk" of "<file>" must follow each other in time.`
+- `Every draw order key in the animation "walk" of "<file>" lists every slot once.` and `The draw order keys in the animation "walk" of "<file>" must follow each other in time.`
+- `The key "animations.walk.bones.root" of "<file>" has the unknown key "spin". It takes "rotate", "translate" or "scale".`, and the same for slots, which take `"attachment"` and `"color"`.
+- `The key "<key>" of "<file>" needs a number, not <value>.`, and the same for the other kinds of value, such as `true or false`, `a text`, `a color such as "#RRGGBB" or "#AARRGGBB"` or `a whole number from 0 to 4294967295` for an item of `triangles`, whose path names its items, such as `bones[0].x`.
+- `The key "<key>" of "<file>" needs "region", "mesh", "point" or "boundingBox", not <value>.` for a `type`, and the same for a `blend` with the blend modes.
+- `The key "<key>" of "<file>" needs "linear", "stepped", the name of an easing or four numbers of a Bezier curve, not <value>.` for a `curve`.
+- A mistake of the JSON syntax of a file names the file with the line and the column of the mistake.
 
 ```json
 {

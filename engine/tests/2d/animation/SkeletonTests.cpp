@@ -25,7 +25,7 @@ class SkeletonTest : public ::testing::Test {
   protected:
     [[nodiscard]] static std::shared_ptr<SkeletonData> makeData(test::EngineFixture& fixture, const char* document = test::SkeletonFiles::kSkeleton) {
         auto atlas = std::make_shared<SpriteAtlas>(SpriteAtlas::parse(nlohmann::ordered_json::parse(test::SkeletonFiles::kAtlas), fixture.engine().getGraphics().createTexture(haylen::graphics::Image(64, 96))));
-        return std::make_shared<SkeletonData>(SkeletonData::parse(haylen::core::Json::parse(document), atlas));
+        return std::make_shared<SkeletonData>(SkeletonData::parse(haylen::core::Json::parse(document), "hero.skeleton", atlas));
     }
 
     [[nodiscard]] static std::size_t findBone(const Skeleton& skeleton, std::string_view name) {
@@ -196,22 +196,31 @@ TEST_F(SkeletonTest, ExplainsBadFiles) {
         return std::string();
     };
     // clang-format on
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}, {"name": "arm", "parent": "torso"}]})"), "The bone \"arm\" names the unknown bone \"torso\".");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root", "attachment": "x"}]})"), "The slot \"a\" starts with the attachment \"x\", which no skin has.");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "animations": {"walk": {"bones": {"root": {"spin": []}}}}})"), "The bone \"root\" in the animation \"walk\" has the unknown timeline \"spin\". Bones take \"rotate\", \"translate\" and \"scale\".");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "animations": {"walk": {"bones": {"root": {"rotate": [{"time": 1}, {"time": 0}]}}}}})"), "The keys of the rotate of the bone \"root\" in the animation \"walk\" must follow each other in time.");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}], "skins": {"default": {"a": {"x": {"frame": "missing"}}}}})"), "The frame \"missing\" of the attachment \"x\" of the slot \"a\" does not exist in the atlas of the skeleton.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}, {"name": "arm", "parent": "torso"}]})"), "The bone \"arm\" of \"hero.skeleton\" names the unknown bone \"torso\".");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root", "attachment": "x"}]})"), "The slot \"a\" of \"hero.skeleton\" starts with the attachment \"x\", which no skin has.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "animations": {"walk": {"bones": {"root": {"spin": []}}}}})"), "The key \"animations.walk.bones.root\" of \"hero.skeleton\" has the unknown key \"spin\". It takes \"rotate\", \"translate\" or \"scale\".");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "animations": {"walk": {"bones": {"root": {"rotate": [{"time": 1}, {"time": 0}]}}}}})"), "The keys of the rotate of the bone \"root\" in the animation \"walk\" of \"hero.skeleton\" must follow each other in time.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}], "skins": {"default": {"a": {"x": {"frame": "missing"}}}}})"), "The frame \"missing\" of the attachment \"x\" of the slot \"a\" of \"hero.skeleton\" does not exist in the atlas of the skeleton.");
 
-    for (const char* triangles : {"[-1, 1, 2]", "[0, 1, 2.5]", "[0, 1, 4294967296]"}) {
-        const std::string mesh = R"({"bones": [{"name": "root"}], "slots": [{"name": "cape", "bone": "root"}], "skins": {"default": {"cape": {"cape": {"type": "mesh", "vertices": [0, 0, 10, 0, 10, 10], "uvs": [0, 0, 1, 0, 1, 1], "triangles": )" + std::string(triangles) + "}}}}}";
-        EXPECT_NE(error(mesh.c_str()).find("The key \"triangles\" of "), std::string::npos) << triangles;
-        EXPECT_NE(error(mesh.c_str()).find(" must be a list of whole numbers from 0 to 4294967295."), std::string::npos) << triangles;
+    const std::string mesh = R"({"bones": [{"name": "root"}], "slots": [{"name": "cape", "bone": "root"}], "skins": {"default": {"cape": {"cape": {"type": "mesh", "vertices": [0, 0, 10, 0, 10, 10], "uvs": [0, 0, 1, 0, 1, 1], "triangles": )";
+    EXPECT_EQ(error((mesh + "[-1, 1, 2]}}}}}").c_str()), "The key \"skins.default.cape.cape.triangles[0]\" of \"hero.skeleton\" needs a whole number from 0 to 4294967295, not -1.");
+    EXPECT_EQ(error((mesh + "[0, 1, 2.5]}}}}}").c_str()), "The key \"skins.default.cape.cape.triangles[2]\" of \"hero.skeleton\" needs a whole number, not 2.5.");
+    EXPECT_EQ(error((mesh + "[0, 1, 4294967296]}}}}}").c_str()), "The key \"skins.default.cape.cape.triangles[2]\" of \"hero.skeleton\" needs a whole number from 0 to 4294967295, not 4294967296.");
+    EXPECT_EQ(error((mesh + "[0, 1, 3]}}}}}").c_str()), "A triangle of the attachment \"cape\" of the slot \"cape\" of \"hero.skeleton\" refers to a vertex that does not exist.");
+
+    EXPECT_EQ(error(R"({"bones": []})"), "The skeleton \"hero.skeleton\" needs at least one bone.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "bonus": 1})"), "The file \"hero.skeleton\" has the unknown key \"bonus\". It takes \"atlas\", \"bones\", \"slots\", \"skins\", \"ik\", \"transform\" or \"animations\".");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}, {"name": "b", "bone": "root"}], "animations": {"swap": {"drawOrder": [{"order": ["a", "a"]}]}}})"), "Every draw order key in the animation \"swap\" of \"hero.skeleton\" lists every slot once.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}], "animations": {"swap": {"drawOrder": [{"time": 1, "order": ["a"]}, {"time": 0, "order": ["a"]}]}}})"), "The draw order keys in the animation \"swap\" of \"hero.skeleton\" must follow each other in time.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "glow", "bone": "root", "blend": "softLight"}]})"), "The slot \"glow\" of \"hero.skeleton\" has the blend mode \"softLight\", which mixes with what lies below and blends groups alone.");
+    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "animations": {"walk": {"bones": {"root": {"rotate": [{"curve": "wobbly"}]}}}}})"), "The key \"animations.walk.bones.root.rotate[0].curve\" of \"hero.skeleton\" needs \"linear\", \"stepped\", the name of an easing or four numbers of a Bezier curve, not \"wobbly\".");
+
+    try {
+        (void)SkeletonData::atlasPath(haylen::core::Json::parse(R"({"bones": []})"), "hero.skeleton");
+        ADD_FAILURE() << "A skeleton file without an atlas was read.";
+    } catch (const std::invalid_argument& failure) {
+        EXPECT_STREQ(failure.what(), "The file \"hero.skeleton\" lacks the key \"atlas\".");
     }
-
-    EXPECT_EQ(error(R"({"bones": []})"), "A skeleton needs at least one bone.");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}, {"name": "b", "bone": "root"}], "animations": {"swap": {"drawOrder": [{"order": ["a", "a"]}]}}})"), "Every draw order key in the animation \"swap\" lists every slot once.");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "a", "bone": "root"}], "animations": {"swap": {"drawOrder": [{"time": 1, "order": ["a"]}, {"time": 0, "order": ["a"]}]}}})"), "The draw order keys in the animation \"swap\" must follow each other in time.");
-    EXPECT_EQ(error(R"({"bones": [{"name": "root"}], "slots": [{"name": "glow", "bone": "root", "blend": "softLight"}]})"), "The slot \"glow\" has the blend mode \"softLight\", which mixes with what lies below and blends groups alone.");
 }
 
 } // namespace haylen::animation2d

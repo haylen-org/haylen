@@ -9,6 +9,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -63,13 +64,14 @@ void Animation2DPlugin::start(core::Engine& engine) {
         .options = textureOptions,
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [](assets::Manager::Request& request) {
-            DecodedSkeleton decoded{.document = core::Json::parse(request.bytes.begin(), request.bytes.end())};
-            decoded.atlasPath = io::Path::join(io::Path::directory(request.path), animation2d::SkeletonData::atlasPath(decoded.document));
+            const std::string text(request.bytes.begin(), request.bytes.end());
+            DecodedSkeleton decoded{.document = core::JsonReader::parse(text, request.path)};
+            decoded.atlasPath = io::Path::join(io::Path::directory(request.path), animation2d::SkeletonData::atlasPath(decoded.document, request.path));
             return decoded;
         },
         .finalize = [&manager](DecodedSkeleton decoded, const assets::Manager::Request& request) {
             const auto atlas = manager.load<std::shared_ptr<animation2d::SpriteAtlas>>("spriteAtlas2d", decoded.atlasPath, request.options);
-            return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(decoded.document, atlas));
+            return std::make_shared<animation2d::SkeletonData>(animation2d::SkeletonData::parse(decoded.document, request.path, atlas));
         },
         .dependencies = [](const DecodedSkeleton& decoded, const assets::Manager::Request& request) {
             return std::vector<assets::Manager::Dependency>{{.type = "spriteAtlas2d", .path = decoded.atlasPath, .options = request.options}};

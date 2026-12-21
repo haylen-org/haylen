@@ -108,11 +108,11 @@ class SkeletonData final {
         math::Vec2 offset{};
     };
 
-    // Reads the JSON of a `.skeleton` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names what is wrong, such as an unknown bone or a malformed timeline.
-    [[nodiscard]] static SkeletonData parse(const core::Json& document, std::shared_ptr<const SpriteAtlas> frames);
+    // Reads the JSON of a `.skeleton` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names the file and what is wrong, such as an unknown bone or a malformed timeline. The file is how people know the document, such as its path in the package.
+    [[nodiscard]] static SkeletonData parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas> frames);
 
     // Returns the path of the atlas a `.skeleton` file names, relative to the file.
-    [[nodiscard]] static std::string atlasPath(const core::Json& document);
+    [[nodiscard]] static std::string atlasPath(const core::Json& document, std::string_view file);
 
     [[nodiscard]] const std::vector<Bone>& getBones() const noexcept {
         return bones;
