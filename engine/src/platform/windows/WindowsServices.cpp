@@ -5,6 +5,7 @@
 #include <knownfolders.h>
 #include <shlobj.h>
 
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -57,7 +58,18 @@ void WindowsServices::provide(RuntimePlugin& runtime) {
     const auto userData = std::make_shared<UserDataService>(&WindowsServices::getUserDataDirectory, nullptr, nullptr);
     const auto displays = std::make_shared<SystemDisplaysService>(&WindowsDesktop::getDisplays, &WindowsDesktop::getWindowDisplayId, &WindowsDesktop::getFrame);
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &WindowsDesktop::setStyle});
-    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = [window](const WindowStyle& value) { window->setStyle(value); }, .background = &WindowsServices::setWindowBackground, .frame = &WindowsDesktop::setFrame, .passthrough = &WindowsDesktop::setPassthrough, .drag = &WindowsDesktop::startDrag, .watch = &WindowsDesktop::watch, .update = &WindowsDesktop::update, .nativeWindow = &WindowsServices::getNativeWindow});
+    const auto windowsDesktop = std::make_shared<WindowsDesktop>();
+    // clang-format off
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{
+        .style = [window](const WindowStyle& value) { window->setStyle(value); },
+        .background = &WindowsServices::setWindowBackground,
+        .frame = &WindowsDesktop::setFrame,
+        .passthrough = [windowsDesktop](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { windowsDesktop->setPassthrough(mode, regions); },
+        .drag = &WindowsDesktop::startDrag,
+        .watch = [windowsDesktop] { windowsDesktop->watch(); },
+        .update = [windowsDesktop] { windowsDesktop->update(); },
+        .nativeWindow = &WindowsServices::getNativeWindow});
+    // clang-format on
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&sdl::Runtime::getPlayingTextInput);

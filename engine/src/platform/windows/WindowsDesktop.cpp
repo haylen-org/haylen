@@ -19,13 +19,6 @@
 
 namespace haylen::platform {
 
-WNDPROC WindowsDesktop::sdlProcedure = nullptr;
-Window::Passthrough WindowsDesktop::passthrough = Window::Passthrough::Off;
-std::vector<math::Polygon::Outline>& WindowsDesktop::regions = *new std::vector<math::Polygon::Outline>();
-math::Vec2 WindowsDesktop::pointer{};
-bool WindowsDesktop::pointerInside = false;
-bool WindowsDesktop::clickThrough = false;
-
 HWND WindowsDesktop::getWindow() {
     return static_cast<HWND>(NativeWindow::getHandle());
 }
@@ -226,8 +219,11 @@ void WindowsDesktop::startDrag() {
     PostMessageW(getWindow(), kStartDragMessage, 0, 0);
 }
 
+// The window keeps the desktop in a property, which its procedure reads, before the procedure stands in front of the one of SDL.
 void WindowsDesktop::watch() {
-    sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(getWindow(), GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
+    const HWND window = getWindow();
+    SetPropW(window, kProperty, this);
+    sdlProcedure = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&windowProcedure)));
 }
 
 void WindowsDesktop::update() {
@@ -257,7 +253,7 @@ void WindowsDesktop::update() {
     }
 }
 
-bool WindowsDesktop::isOverRegion(math::Vec2 pixel) {
+bool WindowsDesktop::isOverRegion(math::Vec2 pixel) const {
     return std::ranges::any_of(regions, [pixel](const math::Polygon::Outline& region) { return math::Geometry2D::contains(region, pixel); });
 }
 
@@ -273,50 +269,51 @@ void WindowsDesktop::followPointer(math::Vec2 pixel, bool inside) {
 }
 
 LRESULT CALLBACK WindowsDesktop::windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    // clang-format off
-    return BoundaryGuard::run(__func__, 0, [&]() -> LRESULT {
-        switch (message) {
-        case kStartDragMessage: {
-            if (GetAsyncKeyState(VK_LBUTTON) >= 0) {
-                return 0;
-            }
+    const auto* desktop = static_cast<const WindowsDesktop*>(GetPropW(window, kProperty));
+    return BoundaryGuard::run(__func__, 0, [&] { return desktop->handle(window, message, wParam, lParam); });
+}
 
-            ReleaseCapture();
-            SendMessageW(window, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
-
-            // The move loop keeps the release of the button, which the backend and the app still need to hear.
-            POINT cursor{};
-            GetCursorPos(&cursor);
-            ScreenToClient(window, &cursor);
-            PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(static_cast<WORD>(cursor.x), static_cast<WORD>(cursor.y)));
+LRESULT WindowsDesktop::handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const {
+    switch (message) {
+    case kStartDragMessage: {
+        if (GetAsyncKeyState(VK_LBUTTON) >= 0) {
             return 0;
         }
-        case WM_MOVE:
-            Player::postEvent({.type = Event::Type::WindowMoved});
-            break;
-        case WM_DISPLAYCHANGE:
-        case WM_DPICHANGED:
+
+        ReleaseCapture();
+        SendMessageW(window, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+
+        // The move loop keeps the release of the button, which the backend and the app still need to hear.
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        ScreenToClient(window, &cursor);
+        PostMessageW(window, WM_LBUTTONUP, 0, MAKELPARAM(static_cast<WORD>(cursor.x), static_cast<WORD>(cursor.y)));
+        return 0;
+    }
+    case WM_MOVE:
+        Player::postEvent({.type = Event::Type::WindowMoved});
+        break;
+    case WM_DISPLAYCHANGE:
+    case WM_DPICHANGED:
+        Player::postEvent({.type = Event::Type::DisplaysChanged});
+        break;
+    case WM_SETTINGCHANGE:
+        if (wParam == SPI_SETWORKAREA) {
             Player::postEvent({.type = Event::Type::DisplaysChanged});
-            break;
-        case WM_SETTINGCHANGE:
-            if (wParam == SPI_SETWORKAREA) {
-                Player::postEvent({.type = Event::Type::DisplaysChanged});
-            }
-
-            break;
-        case WM_GETOBJECT:
-            if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
-                return *answered;
-            }
-
-            break;
-        default:
-            break;
         }
 
-        return CallWindowProcW(sdlProcedure, window, message, wParam, lParam);
-    });
-    // clang-format on
+        break;
+    case WM_GETOBJECT:
+        if (const std::optional<LRESULT> answered = WindowsAccessibility::answer(window, wParam, lParam)) {
+            return *answered;
+        }
+
+        break;
+    default:
+        break;
+    }
+
+    return CallWindowProcW(sdlProcedure, window, message, wParam, lParam);
 }
 
 } // namespace haylen::platform

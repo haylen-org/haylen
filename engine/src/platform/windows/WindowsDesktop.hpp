@@ -16,7 +16,7 @@
 
 namespace haylen::platform {
 
-// The desktop window of Windows. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers and starts drags between frames, while the changes of the system reach the observers through `WindowsMessages`.
+// The desktop window of Windows, which the desktop service holds for the process. Desktop points are pixels divided by the scale of the primary display, which sizes the window of `haylen.json` too. Only a layered window lets clicks through, so passthrough follows the mouse every frame and makes the window transparent to clicks outside the regions, while the app keeps hearing the mouse move. The window procedure of SDL gets a procedure in front of it that reports moves and display changes, answers the screen readers and starts drags between frames, while the changes of the system reach the observers through `WindowsMessages`.
 class WindowsDesktop final {
   public:
     static void setStyle(const WindowStyle& value);
@@ -24,13 +24,17 @@ class WindowsDesktop final {
     static void setFrame(const math::Rect& value);
     [[nodiscard]] static std::vector<Display> getDisplays();
     [[nodiscard]] static std::string getWindowDisplayId();
-    static void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
     static void startDrag();
-    static void watch();
-    static void update();
+
+    void setPassthrough(Window::Passthrough mode, std::span<const math::Polygon::Outline> value);
+    void watch();
+    void update();
 
   private:
     static constexpr UINT kStartDragMessage = WM_APP + 1;
+
+    // The property of the window that leads its procedure to the desktop that watches it.
+    static constexpr const wchar_t* kProperty = L"haylen.desktop";
 
     struct DisplayList {
         std::vector<Display> displays{};
@@ -43,24 +47,26 @@ class WindowsDesktop final {
         std::string name;
     };
 
-    static WNDPROC sdlProcedure;
-    static Window::Passthrough passthrough;
-    static std::vector<math::Polygon::Outline>& regions;
-    static math::Vec2 pointer;
-    static bool pointerInside;
-    static bool clickThrough;
-
     [[nodiscard]] static HWND getWindow();
     [[nodiscard]] static float getScale(HMONITOR monitor);
     [[nodiscard]] static float getDesktopScale();
     [[nodiscard]] static RECT toOuterFrame(HWND window, RECT content);
-    [[nodiscard]] static bool isOverRegion(math::Vec2 pixel);
-    static void setClickThrough(bool value);
-    static void followPointer(math::Vec2 pixel, bool inside);
     [[nodiscard]] static Identity identify(std::wstring_view device);
     [[nodiscard]] static std::vector<Display::Mode> getModes(const wchar_t* device, float scale);
     static BOOL CALLBACK addDisplay(HMONITOR monitor, HDC context, LPRECT area, LPARAM list);
     static LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+    [[nodiscard]] bool isOverRegion(math::Vec2 pixel) const;
+    void setClickThrough(bool value);
+    void followPointer(math::Vec2 pixel, bool inside);
+    [[nodiscard]] LRESULT handle(HWND window, UINT message, WPARAM wParam, LPARAM lParam) const;
+
+    WNDPROC sdlProcedure = nullptr;
+    Window::Passthrough passthrough = Window::Passthrough::Off;
+    std::vector<math::Polygon::Outline> regions;
+    math::Vec2 pointer{};
+    bool pointerInside = false;
+    bool clickThrough = false;
 };
 
 } // namespace haylen::platform
