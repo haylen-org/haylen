@@ -418,6 +418,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GuiHandoverTests.cpp
   ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
+  ui/InspectorTests.cpp
   ui/LabelTests.cpp
   ui/LayerTests.cpp
   ui/LayoutEngineTests.cpp

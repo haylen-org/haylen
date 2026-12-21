@@ -70,7 +70,7 @@ class PropertyEditors final {
     static constexpr std::string_view kText = "text";
 
     // The fields of the row of a tool around an editor, which no editor binds.
-    static constexpr std::array<std::string_view, 3> kRowFields{"label", "unit", "editable"};
+    static constexpr std::array<std::string_view, 4> kRowFields{"label", "unit", "hasUnit", "editable"};
 
     PropertyEditors();
     ~PropertyEditors();

@@ -1,6 +1,6 @@
 # 🧰 Tools
 
-This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, and the command palette, which finds a command by a few of its letters and runs it from the keyboard. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
+This guide covers the kinds of `haylen.ui` that tools and editors are built from: the data grid, which shows a list of any length in columns that the person filters, sorts, resizes, moves, pins and edits in place, the tree table, which shows nested items in the same columns and loads the children of an item when it opens, the timeline, which lays clips and keys along tracks of time under a playhead, the chart, which plots series of numbers that the person reads, zooms and pans, the command palette, which finds a command by a few of its letters and runs it from the keyboard, and the inspector, which edits the properties of an object in the editor of each type with undo and redo. The [reference](../lua-api/ui.md#uidatagridproperties) lists every property, event and error of each kind.
 
 ## Data grids
 
@@ -220,6 +220,54 @@ local gui = ui.mount(ui.commandPalette{id = 'commands', autofocus = true, recent
 end, onDismiss = function()
     print('The person closed the palette.')
 end})
+```
+
+## Inspectors
+
+An [`inspector`](../lua-api/ui.md#uiinspectorproperties) shows the properties of one object in rows, as the panel of an editor that shows what the person picked. The app describes each property with a `name`, a `type`, such as `number`, `color` or `choice`, and optionally a `label`, a `group`, a range, a `unit`, `readOnly` and the `choices` of a choice, and gives the values by name in `values`. Properties of one group follow a section title of the group, and every row holds its label, the editor of its type and its unit.
+
+The editor of each row comes from the property editors of the engine, which the inspector picks the same way for every row:
+
+- The newest editor that the app added for the name of the property, such as `background`, comes first.
+- Then comes the newest editor of the type of the property, which covers numbers, booleans, strings, choices, colors, vectors, quaternions and the values of [styles](styles.md), and the types of the app.
+- A type that no editor takes shows its value as JSON text.
+
+A change in an editor writes the new value into `values` and reports `edit` with the name of the property, and the app applies the value to its object. A change that makes no value, such as a number field left empty, shows the value of the property again. Each change is a step of undo, and the changes of one property that follow each other within half a second are one step, so a whole drag of a slider undoes at once. The commands `undo` and `redo` step back and forth, and each step reports `edit` with the action `undo` or `redo` and whether another step is left, so a menu or a command palette turns its own Undo and Redo on and off. Setting `properties` again, such as when the person picks another object, forgets the steps.
+
+```lua
+local ui = require('haylen.ui')
+
+local boat = {speed = 2, tint = '#ff8800'}
+
+local gui = ui.mount(ui.column{
+    ui.inspector{id = 'inspector', height = 300, properties = {
+        {name = 'speed', type = 'number', group = 'Motion', min = 0, max = 10, unit = 'm/s'},
+        {name = 'tint', type = 'color', group = 'Look'},
+    }, values = boat, onEdit = function(event)
+        local values = event.gui:get('inspector').values
+        boat[event.property] = values[event.property]
+        event.gui:set('undo', {enabled = event.canUndo})
+    end},
+    ui.button{id = 'undo', text = 'Undo', enabled = false, onClick = function(event)
+        event.gui:command('inspector', 'undo')
+    end},
+})
+```
+
+A type of the app, or a property that needs a control of its own, gets its editor with [`ui.addPropertyEditor`](../lua-api/ui.md#uiaddpropertyeditordefinition). The editor is the template of a cell with two functions: `show` writes the fields that the cell binds from the value, and `read` turns a change of a field back into a value, or refuses it with a sentence. The editor lasts until its connection disconnects or its owner ends, and the inspectors that show it change editors at once. A C++ plugin adds its editors the same way through the `ui::PropertyEditors` of `ComponentRegistry::getPropertyEditors`, which the editors of the engine use too.
+
+```lua
+local ui = require('haylen.ui')
+
+-- Shows the property "volume", a number from 0 to 1, as a slider of percents.
+ui.addPropertyEditor{property = 'volume',
+    cell = ui.slider{min = 0, max = 100, step = 1, grow = 1, bind = {value = 'percent'}},
+    show = function(field, value)
+        return {percent = value * 100}
+    end,
+    read = function(field, current, changed, value)
+        return value / 100
+    end}
 ```
 
 ## Kinds of your own

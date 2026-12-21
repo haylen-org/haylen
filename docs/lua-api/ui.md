@@ -29,7 +29,7 @@ scene.push({
 
 ## Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 70 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 71 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -62,6 +62,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`icon`](#uiiconproperties) | [Indicators](#indicators) | A small square picture that a theme color can tint. |
 | [`image`](#uiimageproperties) | [Indicators](#indicators) | A picture that fits its bounds. |
 | [`imageButton`](#uiimagebuttonproperties) | [Buttons](#buttons) | A picture that works as a button. |
+| [`inspector`](#uiinspectorproperties) | [Tools](#tools) | The properties of an object in groups, each in the editor of its type, with undo and redo. |
 | [`keyCapture`](#uikeycaptureproperties) | [Inputs](#inputs) | A field that records the next key or button as a binding. |
 | [`label`](#uilabelproperties) | [Text](#text) | Text in one of the theme fonts. |
 | [`list`](#uilistproperties) | [Lists and grids](#lists-and-grids) | Rows of items, which the player can also drag. |
@@ -1819,7 +1820,7 @@ end})
 
 ## Tools
 
-Tools kinds build editors, such as the editor of a cutscene, a level or a sound, and the palette that runs their commands. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
+Tools kinds build editors, such as the editor of a cutscene, a level or a sound, the inspector that edits the properties of what they pick and the palette that runs their commands. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
 
 ### ui.timeline(properties)
 
@@ -1926,6 +1927,106 @@ end})
 
 gui:set('commands', {query = 'bu'})
 print(gui:get('commands').recent[1])
+```
+
+### ui.inspector(properties)
+
+An inspector shows the properties of an object in rows, each with its label in the `labelWidth` on the side where the UI starts and the editor of its type after it, as the panel of an editor that shows what the person picked. Properties of one `group` follow a section title of the group, and a property with a `unit` shows it after its editor. The inspector fills the width it gets and keeps the height that its common properties give it, and its rows scroll under the wheel, the trackpad and a finger, fading along the edges past which they continue.
+
+The editor of a row comes from the property editors of the engine: the newest editor that [`ui.addPropertyEditor`](#uiaddpropertyeditordefinition) added for the name of the property, then the newest one for its type, and the editor of JSON text for a type that no editor takes. The engine gives every type below an editor.
+
+| Type | Value | Editor |
+| --- | --- | --- |
+| `bool` | boolean | A toggle. |
+| `integer` | integer | A number field of whole numbers. |
+| `number` | number | A slider over the range, when the property has one, and a number field. |
+| `string` | string | A text field. |
+| `choice` | one of `choices` | A combo of the choices. |
+| `color` | color string, such as `'#ff8800'` | A color field. |
+| `vec2`, `vec3`, `vec4`, `quat` | list of 2, 3 or 4 numbers | A number field for each component. |
+| `paint`, `edges`, `corners`, `shadow`, `border` | the value of a style, as [styles](#styles) writes it | The fields of the parts of the value. |
+
+A change of an editor writes the new value into `values` and reports `edit`, once a frame. A change that makes no value, such as a component left empty, shows the value of the property again. The changes of one property that follow each other within half a second make one step of undo, so a drag of a slider undoes at once. The commands `undo` and `redo` of [`gui:command`](#guicommandid-name-arguments) step back and forth through the edits, and setting `properties` again forgets them. Screen readers read the inspector as a scroll area, with the label of each row and then the controls of its editor.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `properties` | list of properties | empty | The properties that the rows show, in their order, at most 1000. |
+| `values` | table | empty | The value of each property by its name, which must fit its type. A property without a value shows its editor empty. The person changes it through the editors. |
+| `labelWidth` | number from 0 to 10000 | `160` | The width of the labels of the rows, in design units. |
+
+A property is a table with a `name` unique in the inspector, which does not start with `#`, a `type`, an optional `label` text, which is the name without it, an optional `group` text, `readOnly`, `true` for a value that its editor shows and the person cannot change, an optional range of `min` and `max` with an optional `step`, an optional `unit` string and, for a property of the type `choice`, its `choices`, a list of strings.
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `edit` | `property`, `action`, `canUndo`, `canRedo` | The value of the property changed by an editor, with the action `'edit'`, or by an undo or a redo, with the action `'undo'` or `'redo'`. The fields `canUndo` and `canRedo` tell whether the commands have a step to take. |
+
+The inspector checks its properties and values:
+
+- Properties that are not a list raise `The property "properties" of an "inspector" must be a list of properties.`, and more than 1000 properties raise `The property "properties" of an "inspector" holds more than 1000 properties.`.
+- A property without a name raises `The property "properties" of an "inspector" must hold objects with a non-empty string name.`, a repeated name raises `The property "properties" of an "inspector" names the property "<name>" more than once.`, and a name that starts with `#` raises `The property "properties" of an "inspector" names the property "<name>", but names that start with "#" belong to the engine.`.
+- A property without a type raises `The property "properties" of an "inspector" gives the property "<name>" no type, such as "number" or "color".`, and a property of the type `choice` without choices raises `The property "properties" of an "inspector" gives the property "<name>" of the type "choice" no "choices".`.
+- A `readOnly` that is not a boolean raises `The property "properties" of an "inspector" gives the property "<name>" a "readOnly" that is not a boolean.`, a unit that is not a string raises `The property "properties" of an "inspector" gives the property "<name>" a unit that is not a string.`, and choices that are not a list of strings raise `The property "properties" of an "inspector" gives the property "<name>" choices that are not a list of strings.`.
+- A `min`, `max` or `step` that is not a number raises `The property "properties" of an "inspector" gives the property "<name>" a "<key>" that is not a number.`, one of `min` and `max` without the other raises `The property "properties" of an "inspector" gives the property "<name>" one end of a range, so give it both "min" and "max".`, and a `min` above the `max` or a negative `step` raises `The property "properties" of an "inspector" gives the property "<name>" a range whose "min" is above its "max" or whose "step" is negative.`.
+- An unknown key raises `Unknown key "<key>" in "inspector.properties".`.
+- Values that are not a table of names raise `The property "values" of an "inspector" must map the names of properties to their values.`, and a value that does not fit the type of its property raises `The property "values" of an "inspector" gives the property "<name>" a value that its type "<type>" does not take.`.
+- The commands `undo` and `redo` with arguments raise `The "undo" command of an "inspector" takes no arguments.` or `The "redo" command of an "inspector" takes no arguments.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.inspector{id = 'boat', height = 400, properties = {
+    {name = 'speed', type = 'number', group = 'Motion', min = 0, max = 10, unit = 'm/s'},
+    {name = 'heading', type = 'number', group = 'Motion', min = 0, max = 360, step = 1, unit = '°'},
+    {name = 'sail', type = 'choice', group = 'Look', choices = {'white', 'red', 'striped'}},
+    {name = 'tint', type = 'color', group = 'Look'},
+    {name = 'name', type = 'string', group = 'Look', readOnly = true},
+}, values = {speed = 2, heading = 90, sail = 'white', tint = '#ff8800', name = 'Gull'},
+onEdit = function(event)
+    print('The ' .. event.property .. ' is now ' .. tostring(event.gui:get('boat').values[event.property]) .. '.')
+end})
+
+gui:command('boat', 'undo')
+```
+
+### ui.addPropertyEditor(definition)
+
+Adds an editor that inspectors use for the values of a type, or for the values of the properties of one name, and returns a [`Connection`](signal.md#connection) that removes it. The editor lasts until the connection disconnects or its owner ends, and the inspectors that show it change to the editor before it at once. The newest editor of a name or a type comes first, so an editor of an app takes the place of an editor of the engine.
+
+The definition takes these keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `type` | string | The type whose values the editor shows, such as `'number'` or a type of the app, such as `'percent'`. Give either `type` or `property`. |
+| `property` | string | The name of the properties whose values the editor shows, whatever their type. |
+| `cell` | node table | The template of the cell of the editor, whose nodes bind the fields that `show` returns with `bind`. It binds none of the fields of the row around it, `label`, `unit`, `hasUnit` and `editable`. |
+| `show` | function | Called as `show(field, value)` with the field and the value of a row, and returns the table of the fields that the cell binds. |
+| `read` | function | Called as `read(field, current, changed, value)` when the person changed the field `changed` of the cell to `value`, and returns the new value of the property. A return of `nil` and a sentence refuses the change, and the row shows the current value again. |
+| `accepts` | function | Optional. Called as `accepts(field, value)`, and returns whether the editor shows the value, so the editor before it shows the values it leaves. |
+| `owner` | table or userdata | Optional. The owner that the editor ends with, the [default owner](events.md#owners) without it. |
+
+The `field` table holds the `name` and the `type` of the property, `readOnly`, and the `min`, `max`, `step`, `unit` and `choices` that the property has. The functions run on the frame thread while the inspector lays out its rows and reads a change, so they compute their result and keep away from slow work.
+
+These errors can happen:
+
+- A definition without a cell raises `A property editor needs the node table of its cell in "cell".`, and one without `show` or `read` raises `A property editor needs the functions "show" and "read".`.
+- A definition with both `type` and `property`, or neither, raises `A property editor edits either the values of a type or the values of a property, so give it one of "type" and "property".`.
+- A cell that binds a field of the row raises `The template of a property editor binds the field "<field>", which belongs to the row of the tool around it.`.
+- A `show` that returns no table raises `The "show" function of the property editor of "<name>" must return a table of the fields of its cell.` on the error screen.
+
+```lua
+local ui = require('haylen.ui')
+
+-- Shows every number of the type "percent" as a slider from 0 to 100 over a value from 0 to 1.
+local editor = ui.addPropertyEditor{type = 'percent',
+    cell = ui.slider{min = 0, max = 100, step = 1, grow = 1, bind = {value = 'percent'}},
+    show = function(field, value)
+        return {percent = value * 100}
+    end,
+    read = function(field, current, changed, value)
+        return value / 100
+    end}
+
+ui.mount(ui.inspector{id = 'sound', height = 200, properties = {{name = 'volume', type = 'percent'}}, values = {volume = 0.8}})
 ```
 
 ## Settings
@@ -4451,7 +4552,7 @@ ui.mount(card)
 
 ### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 70 kinds of this page, and the kinds that C++ plugins register.
+Returns a sorted list of the names of every component kind: the 71 kinds of this page, and the kinds that C++ plugins register.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5647,8 +5748,9 @@ Sends the command `name` to the node `id`. The table `arguments` is optional, an
 - The command `'focus'` moves the keyboard, gamepad and remote focus to the node. The focus ring stays visible when the player was already navigating. It shows at once when the player last used a gamepad or has no pointer device. A mouse or touch player sees it only once they start navigating. The first accept also counts as navigating: it shows the ring and presses the focused node.
 - The command `'open'` opens a `contextMenu` below its child, as a right click would.
 - The command `'scrollTo'` scrolls a `scroll` to a place, as described below.
+- The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits.
 
-These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable` and a `richText` with links. Some of them choose an entry:
+These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
 
 - A radio group, a list, a tree and a slot grid focus their selected entry. They focus their first entry that can be picked when none is selected, or when the selected one cannot take the focus, such as an item of a closed branch.
 - An accordion focuses its first header.

@@ -1,0 +1,167 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/tools/PropertyEditors.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class InspectorTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    // A number with a range and a unit, a color and a read-only text, in two groups.
+    // clang-format off
+    static constexpr const char* kInspector = R"({"kind": "inspector", "id": "inspector", "height": 400, "properties": [
+        {"name": "speed", "type": "number", "group": "Motion", "min": 0, "max": 10, "unit": "m/s"},
+        {"name": "tint", "type": "color", "group": "Look"},
+        {"name": "title", "type": "string", "group": "Look", "readOnly": true}
+    ], "values": {"speed": 2, "tint": "#ff8800", "title": "Boat"}})";
+    // clang-format on
+
+    std::shared_ptr<Gui> mountInspector(const std::string& inspector = kInspector) {
+        auto gui = mount(R"({"kind": "column", "children": [)" + inspector + "]}");
+        frames(2);
+        return gui;
+    }
+
+    // Changes a field of the editor of a row as the cell of the row does when the person changes its control.
+    void change(const Gui& gui, std::size_t row, std::string_view field, const core::Json& value) {
+        gui.getCollection("inspector").getSource()->setValue(row, field, value);
+        frames(1);
+    }
+
+    [[nodiscard]] static core::Json getValues(const Gui& gui) {
+        const std::optional<core::Json> properties = gui.getProperties("inspector");
+        EXPECT_TRUE(properties.has_value());
+        return properties ? properties->at("values") : core::Json();
+    }
+
+    [[nodiscard]] std::string problem(const std::string& properties) {
+        try {
+            (void)getUi().createGui(core::Json::parse(R"({"kind": "inspector", )" + properties + "}"));
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return "no error";
+    }
+};
+
+// Every group starts with a row of its name, and each property shows in the editor of its type.
+TEST_F(InspectorTest, ShowsTheRowsOfGroupsAndProperties) {
+    auto gui = mountInspector();
+    const auto& source = *gui->getCollection("inspector").getSource();
+    ASSERT_EQ(source.getCount(), 5U);
+    EXPECT_EQ(source.getId(0), "#group/Motion");
+    EXPECT_EQ(source.getId(1), "speed");
+    EXPECT_EQ(source.getId(2), "#group/Look");
+    EXPECT_EQ(source.getId(3), "tint");
+    EXPECT_EQ(source.getId(4), "title");
+
+    core::Json value;
+    source.readValue(1, "unit", value);
+    EXPECT_EQ(value, "m/s");
+    source.readValue(1, "max", value);
+    EXPECT_EQ(value, 10.0);
+    source.readValue(4, "editable", value);
+    EXPECT_EQ(value, false);
+}
+
+// An edit changes the value at once and reports it, quick edits of one property take one undo, and redo applies them again.
+TEST_F(InspectorTest, MergesQuickEditsOfOnePropertyIntoOneUndo) {
+    auto gui = mountInspector();
+    change(*gui, 1, "value", 3.0);
+    change(*gui, 1, "value", 4.0);
+    EXPECT_EQ(getValues(*gui).at("speed"), 4.0);
+    EXPECT_EQ(findLastEvent("inspector:edit").value, (core::Json{{"property", "speed"}, {"action", "edit"}, {"canUndo", true}, {"canRedo", false}}));
+
+    gui->command(getUi().getContext(), "inspector", "undo", core::Json::object());
+    frames(1);
+    EXPECT_EQ(getValues(*gui).at("speed"), 2);
+    EXPECT_EQ(findLastEvent("inspector:edit").value, (core::Json{{"property", "speed"}, {"action", "undo"}, {"canUndo", false}, {"canRedo", true}}));
+
+    gui->command(getUi().getContext(), "inspector", "redo", core::Json::object());
+    frames(1);
+    EXPECT_EQ(getValues(*gui).at("speed"), 4.0);
+}
+
+// Edits further apart than the time of a merge, or of another property, each take an undo of their own.
+TEST_F(InspectorTest, KeepsSlowEditsAndOtherPropertiesApart) {
+    auto gui = mountInspector();
+    change(*gui, 1, "value", 3.0);
+    frames(40);
+    change(*gui, 1, "value", 5.0);
+    change(*gui, 3, "value", "#FF0000FF");
+
+    gui->command(getUi().getContext(), "inspector", "undo", core::Json::object());
+    frames(1);
+    EXPECT_EQ(getValues(*gui).at("speed"), 5.0);
+    EXPECT_NE(getValues(*gui).at("tint"), "#FF0000FF");
+
+    gui->command(getUi().getContext(), "inspector", "undo", core::Json::object());
+    frames(1);
+    EXPECT_EQ(getValues(*gui).at("speed"), 3.0);
+}
+
+// A read-only property keeps its value, and a change that its editor cannot read shows the value as it was.
+TEST_F(InspectorTest, KeepsTheValueOfChangesThatMakeNoValue) {
+    auto gui = mountInspector();
+    change(*gui, 4, "value", "Ship");
+    change(*gui, 1, "value", "fast");
+    EXPECT_EQ(getValues(*gui).at("title"), "Boat");
+    EXPECT_EQ(getValues(*gui).at("speed"), 2);
+    EXPECT_EQ(std::ranges::count(getEventNames(), "inspector:edit"), 0);
+
+    core::Json value;
+    gui->getCollection("inspector").getSource()->readValue(1, "value", value);
+    EXPECT_EQ(value, 2.0);
+}
+
+// The editor that a plugin adds for a property shows it instead of the editor of its type, and leaves with its owner.
+TEST_F(InspectorTest, ShowsAPropertyWithTheEditorOfAPlugin) {
+    std::optional<core::LifetimeSource> owner(std::in_place);
+    PropertyEditors& editors = getUi().getComponents().getPropertyEditors();
+    // clang-format off
+    const PropertyEditors::Editor percent{
+        .cell = {{"kind", "slider"}, {"min", 0}, {"max", 100}, {"bind", {{"value", "percent"}}}},
+        .show = [](const PropertyEditors::Field&, const core::Variant& value, core::Json& fields) { fields["percent"] = value.getNumber() * 10.0; },
+        .read = [](const PropertyEditors::Field&, const core::Variant&, std::string_view, const core::Json& value) { return core::Variant::fromNumber(value.get<double>() / 10.0); },
+        .accepts = {},
+    };
+    // clang-format on
+    const core::Connection connection = editors.add({.type = {}, .property = "speed"}, percent, owner->getLifetime());
+
+    auto gui = mountInspector();
+    core::Json value;
+    gui->getCollection("inspector").getSource()->readValue(1, "percent", value);
+    EXPECT_EQ(value, 20.0);
+    change(*gui, 1, "percent", 70.0);
+    EXPECT_EQ(getValues(*gui).at("speed"), 7.0);
+
+    owner.reset();
+    frames(2);
+    gui->getCollection("inspector").getSource()->readValue(1, "percent", value);
+    EXPECT_TRUE(value.is_null());
+}
+
+TEST_F(InspectorTest, RefusesPropertiesAndValuesThatDoNotFit) {
+    EXPECT_EQ(problem(R"("properties": [{"name": "speed"}])"), "The property \"properties\" of an \"inspector\" gives the property \"speed\" no type, such as \"number\" or \"color\".");
+    EXPECT_EQ(problem(R"("properties": [{"name": "speed", "type": "number", "min": 1}])"), "The property \"properties\" of an \"inspector\" gives the property \"speed\" one end of a range, so give it both \"min\" and \"max\".");
+    EXPECT_EQ(problem(R"("properties": [{"name": "mode", "type": "choice"}])"), "The property \"properties\" of an \"inspector\" gives the property \"mode\" of the type \"choice\" no \"choices\".");
+    EXPECT_EQ(problem(R"("properties": [{"name": "speed", "type": "number"}], "values": {"speed": "fast"})"), "The property \"values\" of an \"inspector\" gives the property \"speed\" a value that its type \"number\" does not take.");
+}
+
+} // namespace haylen::ui

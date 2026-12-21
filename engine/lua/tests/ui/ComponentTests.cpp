@@ -22,6 +22,8 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
@@ -443,6 +445,46 @@ TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
     key(haylen::input::Key::Enter);
     EXPECT_EQ(getLuaFixture().lua("local palette = gui:get('palette') return ran .. ' ' .. palette.query .. ' ' .. #palette.recent .. ' ' .. palette.recent[1]"), "stop s 1 stop");
     EXPECT_NE(getLuaFixture().lua("gui:set('palette', {commands = {{id = 'save'}}})").find("The property \"commands\" of a \"commandPalette\" gives the command \"save\" no text."), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
+// A property editor of a script shows the value of its property in its cell, reads the changes of its cell back, refuses a change with a sentence and leaves when it disconnects.
+TEST_F(ComponentTest, ShowsTheValuesOfAnInspectorWithAPropertyEditorOfLua) {
+    // clang-format off
+    getLuaFixture().runLua(R"(
+        ui = require('haylen.ui')
+        editor = ui.addPropertyEditor{property = 'speed', cell = ui.slider{min = 0, max = 100, bind = {value = 'percent'}},
+            show = function(field, value)
+                shown = field.name .. ' ' .. field.unit
+                return {percent = value * 10}
+            end,
+            read = function(field, current, changed, value)
+                if value > 90 then
+                    return nil, 'The speed is too high.'
+                end
+                return value / 10
+            end}
+    )");
+    auto gui = mount(R"({"kind": "inspector", "id": "inspector", "height": 300, "properties": [{"name": "speed", "type": "number", "unit": "m/s"}], "values": {"speed": 2}})");
+    // clang-format on
+    frames(2);
+    haylen::ui::CollectionSource& source = *gui->getCollection("inspector").getSource();
+    haylen::core::Json value;
+    source.readValue(0, "percent", value);
+    EXPECT_EQ(value, 20.0);
+    EXPECT_EQ(getLuaFixture().lua("return shown"), "speed m/s");
+
+    source.setValue(0, "percent", 70.0);
+    frames(1);
+    source.setValue(0, "percent", 95.0);
+    frames(1);
+    EXPECT_EQ(gui->getProperties("inspector")->at("values").at("speed"), 7.0);
+
+    getLuaFixture().runLua("editor:disconnect()");
+    frames(2);
+    source.readValue(0, "percent", value);
+    EXPECT_TRUE(value.is_null());
+    EXPECT_NE(getLuaFixture().lua("return select(2, pcall(ui.addPropertyEditor, {type = 'percent', show = print, read = print}))").find("A property editor needs the node table of its cell in \"cell\"."), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 

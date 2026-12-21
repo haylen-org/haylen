@@ -1014,6 +1014,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/text/RichText.cpp
   src/ui/components/text/SectionTitle.cpp
   src/ui/components/tools/CommandPalette.cpp
+  src/ui/components/tools/Inspector.cpp
   src/ui/components/tools/Timeline.cpp
   src/ui/components/touch/PointerTracker.cpp
   src/ui/components/touch/TouchButton.cpp
@@ -1117,6 +1118,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Surfaces.cpp
   src/ui/Theme.cpp
   src/ui/tools/BuiltInEditors.cpp
+  src/ui/tools/EditorValue.cpp
   src/ui/tools/FuzzyMatch.cpp
   src/ui/tools/GuiInspector.cpp
   src/ui/tools/PropertyEditors.cpp

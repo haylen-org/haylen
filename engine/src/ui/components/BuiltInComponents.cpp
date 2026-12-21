@@ -68,6 +68,7 @@
 #include "ui/components/text/RichText.hpp"
 #include "ui/components/text/SectionTitle.hpp"
 #include "ui/components/tools/CommandPalette.hpp"
+#include "ui/components/tools/Inspector.hpp"
 #include "ui/components/tools/Timeline.hpp"
 #include "ui/components/touch/TouchButton.hpp"
 #include "ui/components/touch/TouchStick.hpp"
@@ -136,6 +137,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<Chart>("chart");
     registry.add<Timeline>("timeline");
     registry.add<CommandPalette>("commandPalette");
+    registry.add<Inspector>("inspector");
     registry.add<SettingsForm>("settingsForm");
     registry.add<SettingsRow>("settingsRow");
     registry.add<SettingsActions>("settingsActions");

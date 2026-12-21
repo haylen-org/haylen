@@ -58,6 +58,7 @@
 #include "ui/InspectorBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
+#include "ui/PropertyEditorBinding.hpp"
 #include "ui/TransformBinding.hpp"
 
 namespace haylen::lua {
@@ -215,6 +216,11 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
 
     lua_settop(L, base);
     return json;
+}
+
+haylen::core::Json UiBinding::convertTemplate(lua_State* L, int index) {
+    std::size_t count = 0;
+    return convertNode(L, index, 0, 0, count);
 }
 
 // Converts the types of a collection, whose templates are node tables without handlers. Values of any other shape go to the collection as they are, which reports what is wrong with them.
@@ -1486,6 +1492,7 @@ int UiBinding::open(lua_State* L) {
         {"themes", &lua::Binding::native<&themes>},
         {"loadTheme", &lua::Binding::native<&loadTheme>},
         {"addTheme", &lua::Binding::native<&addTheme>},
+        {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},
         {"themeFont", &lua::Binding::native<&themeFont>},
