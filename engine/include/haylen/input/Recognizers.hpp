@@ -41,6 +41,9 @@ class Recognizers final {
     // Tells every recognizer to drop what it tracks. A cancel that follows another with no update between them does nothing, such as the loss of the focus and the inactive app that one switch of apps brings.
     void cancel() noexcept;
 
+    // Drops every recognizer without cancelling it, and the gestures they emitted.
+    void clear() noexcept;
+
     [[nodiscard]] std::span<const Gesture> getGestures() const noexcept {
         return gestures;
     }

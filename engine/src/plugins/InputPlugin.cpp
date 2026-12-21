@@ -92,9 +92,9 @@ void InputPlugin::applyActions(const core::Json& stored) {
     }
 }
 
-// The listeners hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and the sensors of the gamepads stop with the app.
+// The listeners, filters, recognizers and sets of glyphs hold values of the scripts of the app, which they let go of before the plugin that runs the scripts closes their runtime, and the sensors of the gamepads stop with the app.
 void InputPlugin::stop(core::Engine&) {
-    input.removeListeners();
+    input.removeAll();
     gamepadMotion.clear();
 }
 

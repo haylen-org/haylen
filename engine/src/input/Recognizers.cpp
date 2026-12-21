@@ -97,6 +97,12 @@ void Recognizers::cancel() noexcept {
     emitted.clear();
 }
 
+void Recognizers::clear() noexcept {
+    entries.clear();
+    gestures.clear();
+    emitted.clear();
+}
+
 bool Recognizers::isNamed(std::string_view type) const noexcept {
     // clang-format off
     return std::ranges::any_of(entries, [type](const std::shared_ptr<Entry>& entry) {

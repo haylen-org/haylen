@@ -31,6 +31,9 @@ class Filters final {
     // Lets go of every press that a filter holds, which the engine does when the window loses the focus, since the platform may never report their releases.
     void releaseAll() noexcept;
 
+    // Drops every filter and every press it holds.
+    void clear() noexcept;
+
   private:
     struct Entry final : core::Connection::Link {
         Filter filter;

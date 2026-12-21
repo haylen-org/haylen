@@ -33,6 +33,10 @@ class GlyphSets final {
     // Returns the path of the image asset of the glyph of a control, or an empty text when no set has one.
     [[nodiscard]] std::string find(const Request& request);
 
+    void clear() noexcept {
+        entries.clear();
+    }
+
   private:
     struct Entry final : core::Connection::Link {
         GlyphSet set;
