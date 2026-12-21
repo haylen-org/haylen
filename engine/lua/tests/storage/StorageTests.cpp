@@ -10,8 +10,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <variant>
 #include <vector>
 
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/StoragePlugin.hpp"
@@ -327,8 +330,11 @@ TEST(StorageLuaTest, TheOwnerOrTheCancellationGivesUpAQueuedOperation) {
     test::LuaFixture fixture;
     std::promise<void> gate;
     std::shared_future<void> opened = gate.get_future().share();
-    fixture.engine().getService<haylen::plugins::StoragePlugin>().queueOperation([opened] { static_cast<void>(opened.wait_for(std::chrono::seconds(10))); });
     // clang-format off
+    std::ignore = fixture.engine().getStorage().queue([opened] {
+        static_cast<void>(opened.wait_for(std::chrono::seconds(10)));
+        return std::monostate{};
+    }, [](const haylen::core::JobSystem::Result<std::monostate>&) {}, haylen::storage::UserStorage::Durability::Atomic, {});
     fixture.runLua(R"(
         storage, async, haylen = require('haylen.storage'), require('async'), require('haylen')
         failures = {}
