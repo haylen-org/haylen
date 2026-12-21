@@ -225,6 +225,10 @@ void Variant::throwWrongKind(Kind expected) const {
     throw std::invalid_argument(std::format("Expected a value of the kind \"{}\", but got one of the kind \"{}\".", core::EnumNames<Kind>::name(expected), core::EnumNames<Kind>::name(getKind())));
 }
 
+void Variant::throwWrongItem(std::size_t index, Kind expected, std::string_view reason) {
+    throw std::invalid_argument(std::format("Every item of the list must be a value of the kind \"{}\", and item {} is not. {}", core::EnumNames<Kind>::name(expected), index + 1, reason));
+}
+
 void Variant::throwOutOfRange(std::int64_t value) {
     throw std::invalid_argument(std::format("The integer {} is out of the range that this value takes.", value));
 }

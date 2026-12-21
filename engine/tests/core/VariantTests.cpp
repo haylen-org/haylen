@@ -13,6 +13,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "support/AllocationTracker.hpp"
@@ -98,6 +99,29 @@ TEST(VariantTest, HoldsListsAndMapsOfValues) {
 
     EXPECT_EQ(core::EnumNames<Variant::Kind>::fromName("list"), Variant::Kind::List);
     EXPECT_EQ(core::EnumNames<Variant::Kind>::name(Variant::Kind::Map), "map");
+}
+
+// A vector of a type that a kind holds is a list, such as the points of a curve, and every item of a list that reads as a vector must be of its item type.
+TEST(VariantTest, HoldsVectorsAsLists) {
+    struct Unknown {};
+    static_assert(Variant::kindOf<std::vector<math::Vec2>>() == Variant::Kind::List);
+    static_assert(Variant::kindOf<std::vector<std::vector<float>>>() == Variant::Kind::List);
+    static_assert(!Variant::kindOf<std::vector<Unknown>>().has_value());
+
+    const std::vector<math::Vec2> curve{{0.0F, 1.0F}, {0.5F, 0.8F}, {1.0F, 0.6F}};
+    const Variant list = Variant::of(curve);
+    ASSERT_EQ(list.getKind(), Variant::Kind::List);
+    EXPECT_EQ(list.getList()[2].getVec2(), (math::Vec2{1.0F, 0.6F}));
+    EXPECT_EQ(list.to<std::vector<math::Vec2>>(), curve);
+    EXPECT_EQ(Variant::fromList({Variant::fromInteger(2), Variant::fromNumber(0.5)}).to<std::vector<double>>(), (std::vector<double>{2.0, 0.5}));
+
+    try {
+        (void)Variant::fromList({Variant::fromVec2({0.0F, 1.0F}), Variant::fromString("flat")}).to<std::vector<math::Vec2>>();
+        FAIL() << "A list with a string reads as a list of points.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "Every item of the list must be a value of the kind \"vec2\", and item 2 is not. Expected a value of the kind \"vec2\", but got one of the kind \"string\".");
+    }
+    EXPECT_THROW((void)Variant::fromVec2({0.0F, 1.0F}).to<std::vector<math::Vec2>>(), std::invalid_argument);
 }
 
 // Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.
