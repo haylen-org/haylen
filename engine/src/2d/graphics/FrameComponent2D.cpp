@@ -23,6 +23,7 @@ void FrameComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::wrap>("wrap", {.flags = saved});
     type.field<&Settings::source>("source", {.flags = saved});
     type.field<&Settings::borders>("borders", {.flags = saved});
+    type.field<&Settings::pieces>("pieces", {.flags = saved});
     type.field<&Settings::fill>("fill", {.flags = saved});
     type.field<&Settings::size>("size", {.flags = animated});
     type.field<&Settings::pivot>("pivot", {.flags = saved});
@@ -62,6 +63,10 @@ void FrameComponent2D::Pool::apply(std::size_t index) {
         throw std::invalid_argument("A frame component needs a size of at least 0 and a positive border scale.");
     }
 
+    if (!settings.pieces.empty() && settings.pieces.size() != kPieces) {
+        throw std::invalid_argument("The pieces of a frame component are nine rectangles, row by row from the top-left corner.");
+    }
+
     NodeTextures2D::resolve(assets, entry.slice.texture, settings.texture, settings.filter, settings.wrap);
     cut(entry);
 }
@@ -73,11 +78,25 @@ void FrameComponent2D::Pool::cut(Entry& entry) {
         return;
     }
 
-    const math::Rect source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
-    const math::Insets borders{.left = settings.borders.x, .top = settings.borders.y, .right = settings.borders.z, .bottom = settings.borders.w};
-    NineSlice slice = NineSlice::fromBorders(entry.slice.texture, source, borders);
+    NineSlice slice = settings.pieces.empty() ? cutBorders(entry.slice.texture, settings) : cutPieces(entry.slice.texture, settings);
     slice.fill = settings.fill;
     entry.slice = std::move(slice);
+}
+
+NineSlice FrameComponent2D::Pool::cutBorders(const graphics::Texture& texture, const Settings& settings) {
+    const math::Rect source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
+    const math::Insets borders{.left = settings.borders.x, .top = settings.borders.y, .right = settings.borders.z, .bottom = settings.borders.w};
+    return NineSlice::fromBorders(texture, source, borders);
+}
+
+NineSlice FrameComponent2D::Pool::cutPieces(const graphics::Texture& texture, const Settings& settings) {
+    std::array<math::Rect, kPieces> regions{};
+    for (std::size_t piece = 0; piece < kPieces; ++piece) {
+        const math::Vec4& region = settings.pieces[piece];
+        regions[piece] = math::Rect{region.x, region.y, region.z, region.w};
+    }
+
+    return NineSlice::fromPieces(texture, regions);
 }
 
 void FrameComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {

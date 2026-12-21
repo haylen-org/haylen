@@ -30,13 +30,14 @@ namespace haylen::graphics2d {
 // The `frame2d` component type of 2D nodes: a nine-slice frame of a size around its pivot, whose pieces turn and scale with its node like sprites.
 class FrameComponent2D final : public nodes::ComponentType {
   public:
-    // The values of a frame. The texture loads by its package path with its filter and wrap, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, and the borders that cut it are `left`, `top`, `right` and `bottom`.
+    // The values of a frame. The texture loads by its package path with its filter and wrap, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, and the borders that cut it are `left`, `top`, `right` and `bottom`. Nine pieces, each `x`, `y`, `width` and `height` row by row from the top-left corner, take the place of the source and the borders, such as the pieces that an atlas packs apart.
     struct Settings {
         std::string texture{};
         graphics::Texture::Filter filter = graphics::Texture::Filter::Nearest;
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
         math::Vec4 source{};
         math::Vec4 borders{};
+        std::vector<math::Vec4> pieces{};
         NineSlice::Fill fill = NineSlice::Fill::Stretch;
         math::Vec2 size{};
         math::Vec2 pivot{0.5F, 0.5F};
@@ -69,7 +70,7 @@ class FrameComponent2D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Loads the texture and cuts the slice, and throws `std::invalid_argument` for a negative size, a border scale that is not positive and borders that do not fit inside the source.
+        // Loads the texture and cuts the slice, and throws `std::invalid_argument` for a negative size, a border scale that is not positive, borders that do not fit inside the source and pieces that are not nine.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(Phase phase, const Batch& batch) override;
@@ -81,6 +82,8 @@ class FrameComponent2D final : public nodes::ComponentType {
 
       private:
         static void cut(Entry& entry);
+        [[nodiscard]] static NineSlice cutBorders(const graphics::Texture& texture, const Settings& settings);
+        [[nodiscard]] static NineSlice cutPieces(const graphics::Texture& texture, const Settings& settings);
 
         assets::Manager& assets;
         std::vector<Entry> entries;
@@ -111,6 +114,7 @@ class FrameComponent2D final : public nodes::ComponentType {
     [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
+    static constexpr std::size_t kPieces = 9;
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     assets::Manager& assets;

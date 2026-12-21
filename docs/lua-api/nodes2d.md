@@ -86,7 +86,7 @@ A block of text in a font at its node, whose world color multiplies the colors o
 
 ### frame2d
 
-A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, and borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice).
+A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice), and pieces that are not nine raise `The pieces of a frame component are nine rectangles, row by row from the top-left corner.`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -94,6 +94,7 @@ A nine-slice frame of a size around its pivot, whose pieces turn and scale with 
 | `filter`, `wrap` | string | `'nearest'`, `'clamp'` | The filter and the wrap of the texture. |
 | `source` | Vec4 | all of the texture | The part of the texture that the borders cut. |
 | `borders` | Vec4 | `(0, 0, 0, 0)` | The `left`, `top`, `right` and `bottom` borders in texture pixels. |
+| `pieces` | list of Vec4 | `{}` | Nine rectangles of `x`, `y`, `width` and `height`, row by row from the top-left corner, such as the pieces that an atlas packs apart, which take the place of `source` and `borders` when the list is not empty. |
 | `fill` | string | `'stretch'` | How the middle fills, `'stretch'` or `'tile'`. |
 | `size` | Vec2 | `(0, 0)` | The size of the frame. |
 | `pivot` | Vec2 | `(0.5, 0.5)` | The point of the frame at its node. |

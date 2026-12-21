@@ -129,6 +129,32 @@ TEST_F(NodeDrawer2DTest, RefusesFramesThatTheirTextureCannotCut) {
     EXPECT_TRUE(frame.isValid());
 }
 
+// Nine pieces that an atlas packs apart take the place of the source and the borders, and each piece draws as a sprite.
+TEST_F(NodeDrawer2DTest, CutsFramesFromNinePieces) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
+    const nodes2d::Node2D node = tree->add({});
+    core::Json pieces = core::Json::array();
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            pieces.push_back({static_cast<float>(column) * 6.0F, static_cast<float>(row) * 6.0F, 4.0F, 4.0F});
+        }
+    }
+
+    core::Json eight = pieces;
+    eight.erase(eight.size() - 1);
+    EXPECT_THROW((void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", eight}}), std::invalid_argument);
+    (void)add(node, "frame2d", {{"texture", "units/tank.png"}, {"pieces", pieces}, {"size", {64.0F, 32.0F}}});
+
+    Camera camera;
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+        getGraphics().getRenderer().beginWorld(camera);
+        (void)getGraphics().drawTree(*tree);
+    });
+    // clang-format on
+    EXPECT_EQ(stats.sprites, 9U);
+}
+
 // The particles of an emitter are born at the world place of their node and advance with the frames while the node is on.
 TEST_F(NodeDrawer2DTest, PlaysParticlesAtTheirNode) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getNodes().createTree<nodes2d::NodeTree2D>();
