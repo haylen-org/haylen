@@ -43,7 +43,7 @@ class AssetTypesTest:
             owner = AssetTypesTest.owner(types)
             if not AssetTypesTest.PLUGIN_SOURCE.fullmatch(path) or context is None:
                 wrong.append(f'{path} adds the asset type "{name}" outside the source of a plugin')
-            elif owner not in (context, AssetTypesTest.CORE_VALUES.get(context)):
+            elif owner is None or owner not in (context, AssetTypesTest.CORE_VALUES.get(context)):
                 wrong.append(f'{path} adds the asset type "{name}" of the context "{owner}" in the plugin "haylen.{context}"')
         assert wrong == [], f"These asset types are added outside the plugin that owns their value: {sorted(wrong)}."
 
