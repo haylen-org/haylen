@@ -16,6 +16,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/FrameRules.hpp"
+#include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -174,7 +175,7 @@ class NullDevice final : public Device {
 
     // How many images exist now, so a test sees that a part of the engine keeps none it does not need.
     [[nodiscard]] std::size_t getImageCount() const noexcept {
-        return images.size();
+        return static_cast<std::size_t>(images.size());
     }
 
     void resizeSurface(const Surface::Size& size) override;
@@ -262,11 +263,21 @@ class NullDevice final : public Device {
     }
 
     [[nodiscard]] const ProgramRecord& getProgramRecord(Program program) const {
-        return programs.at(program.id);
+        const ProgramRecord* record = programs.find(program.id);
+        if (record == nullptr) {
+            throw ContractError(ContractError::Rule::MissingObject);
+        }
+
+        return *record;
     }
 
     [[nodiscard]] const SamplerDesc& getSamplerDesc(Sampler sampler) const {
-        return samplers.at(sampler.id).desc;
+        const SamplerState* state = samplers.find(sampler.id);
+        if (state == nullptr) {
+            throw ContractError(ContractError::Rule::MissingObject);
+        }
+
+        return state->desc;
     }
 
     // Loses the device, as a reset of the GPU or a driver that fails does, so `isLost` answers `true` from then on.
@@ -303,6 +314,12 @@ class NullDevice final : public Device {
         SamplerRules::Description description{};
     };
 
+    // An image with the ids of its views, which go with it.
+    struct ImageState {
+        ImageRules::Description description{};
+        std::vector<std::uint64_t> views;
+    };
+
     // A copy that finishes the second time it is mapped, as if the GPU took a frame, with bytes of zero.
     class Staging final : public MappedReadback::Staging {
       public:
@@ -317,7 +334,7 @@ class NullDevice final : public Device {
         bool started = false;
     };
 
-    static void requireRoom(std::size_t used, int size, std::string_view message);
+    static void requireRoom(int used, int size, std::string_view message);
     void writeStream(BufferState& state, std::size_t offset, std::size_t size);
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);
     [[nodiscard]] const BufferState& getBuffer(Buffer buffer) const;
@@ -327,16 +344,15 @@ class NullDevice final : public Device {
     void checkSurface(const Surface& surface) const;
     static void checkSize(const Surface::Size& size);
 
-    std::unordered_map<std::uint64_t, BufferState> buffers;
-    std::unordered_map<std::uint64_t, ImageRules::Description> images;
-    std::unordered_map<std::uint64_t, SamplerState> samplers;
-    std::unordered_map<std::uint64_t, ProgramRecord> programs;
-    std::unordered_map<std::uint64_t, PipelineState> pipelines;
+    HandleTable<BufferState> buffers{"buffer"};
+    HandleTable<ImageState> images{"image"};
+    HandleTable<SamplerState> samplers{"sampler"};
+    HandleTable<ProgramRecord> programs{"program"};
+    HandleTable<PipelineState> pipelines{"pipeline"};
     Language language = Language::None;
     Api api = Api::None;
     Capabilities features;
     int preparedPrograms = 0;
-    std::uint64_t nextId = 1;
 
     // The frame that records, counted from 1, and the order of its calls.
     std::uint64_t frame = 1;

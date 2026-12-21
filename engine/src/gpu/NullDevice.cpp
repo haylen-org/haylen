@@ -55,8 +55,8 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     return capabilities;
 }
 
-void NullDevice::requireRoom(std::size_t used, int size, std::string_view message) {
-    if (used >= static_cast<std::size_t>(size)) {
+void NullDevice::requireRoom(int used, int size, std::string_view message) {
+    if (used >= size) {
         throw std::runtime_error(std::vformat(message, std::make_format_args(size)));
     }
 }
@@ -83,11 +83,11 @@ std::optional<double> NullDevice::getGpuFrameSeconds() const noexcept {
 
 void NullDevice::readPools(std::vector<Pool>& pools) const {
     pools.assign({
-        {.name = "images", .used = static_cast<int>(images.size()), .size = kImagePoolSize},
-        {.name = "buffers", .used = static_cast<int>(buffers.size()), .size = kBufferPoolSize},
-        {.name = "samplers", .used = static_cast<int>(samplers.size()), .size = kSamplerPoolSize},
-        {.name = "programs", .used = static_cast<int>(programs.size()), .size = kProgramPoolSize},
-        {.name = "pipelines", .used = static_cast<int>(pipelines.size()), .size = kPipelinePoolSize},
+        {.name = "images", .used = images.size(), .size = kImagePoolSize},
+        {.name = "buffers", .used = buffers.size(), .size = kBufferPoolSize},
+        {.name = "samplers", .used = samplers.size(), .size = kSamplerPoolSize},
+        {.name = "programs", .used = programs.size(), .size = kProgramPoolSize},
+        {.name = "pipelines", .used = pipelines.size(), .size = kPipelinePoolSize},
     });
 }
 
@@ -98,35 +98,32 @@ bool NullDevice::isLost() const noexcept {
 Device::Buffer NullDevice::makeBuffer(const BufferDesc& desc) {
     const BufferRules::Description description = BufferRules::check(desc, features);
     requireRoom(buffers.size(), kBufferPoolSize, "The graphics device has no room for another buffer. At most {} baked sprite batches and draw buffers can exist at once.");
-    const std::uint64_t id = nextId++;
-    buffers.emplace(id, BufferState{.description = description});
-    return {id};
+    return {buffers.add(BufferState{.description = description})};
 }
 
 Device::Image NullDevice::makeImage(const ImageDesc& desc) {
     const ImageRules::Description description = ImageRules::check(desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
-    const std::uint64_t id = nextId++;
-    images.emplace(id, description);
-    return {id};
+    return {images.add(ImageState{.description = description, .views = {}})};
 }
 
+// The image keeps the id of the view, and holds room for it before the view exists, so a view that the table holds always joins its image.
 Device::Image NullDevice::makeView(const ViewDesc& desc) {
     const ImageRules::Description description = ImageRules::checkView(getImage(desc.image), desc, features);
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
-    const std::uint64_t id = nextId++;
-    images.emplace(id, description);
-    return {id};
+    ImageState& image = images.get(desc.image.id);
+    image.views.reserve(image.views.size() + 1);
+    const std::uint64_t view = images.add(ImageState{.description = description, .views = {}});
+    image.views.push_back(view);
+    return {view};
 }
 
 Device::Sampler NullDevice::makeSampler(const SamplerDesc& desc) {
     const SamplerRules::Description description = SamplerRules::check(desc, features);
     requireRoom(samplers.size(), kSamplerPoolSize, "The graphics device has no room for another sampler. At most {} samplers can exist at once.");
-    const std::uint64_t id = nextId++;
     SamplerState state{.desc = desc, .description = description};
     state.desc.label = {};
-    samplers.emplace(id, state);
-    return {id};
+    return {samplers.add(std::move(state))};
 }
 
 Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
@@ -147,23 +144,15 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
     }
 
     requireRoom(programs.size(), kProgramPoolSize, "The graphics device has no room for another shader. At most {} shader programs can exist at once.");
-    const std::uint64_t id = nextId++;
-    programs.emplace(id, std::move(program));
-    return {id};
+    return {programs.add(std::move(program))};
 }
 
 Device::Pipeline NullDevice::makePipeline(const PipelineDesc& desc) {
-    const auto program = programs.find(desc.program.id);
-    if (program == programs.end()) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    const PipelineState state{.description = PipelineRules::check(desc, program->second.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask};
+    const ProgramRecord& program = programs.get(desc.program.id);
+    PipelineState state{.description = PipelineRules::check(desc, program.slots, features), .firstMask = desc.colors.empty() ? ColorMask::None : desc.colors.front().writeMask};
 
     requireRoom(pipelines.size(), kPipelinePoolSize, "The graphics device has no room for another pipeline. At most {} pipelines can exist at once.");
-    const std::uint64_t id = nextId++;
-    pipelines.emplace(id, state);
-    return {id};
+    return {pipelines.add(std::move(state))};
 }
 
 void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
@@ -171,63 +160,62 @@ void NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
 }
 
 void NullDevice::destroy(Buffer buffer) noexcept {
-    const auto found = buffers.find(buffer.id);
-    if (found != buffers.end()) {
-        spare += found->second.description.size;
-        buffers.erase(found);
+    if (const std::optional<BufferState> removed = buffers.remove(buffer.id)) {
+        spare += removed->description.size;
     }
 }
 
 // Destroying an image destroys its views with it, while a view holds no memory of its own.
 void NullDevice::destroy(Image image) noexcept {
-    const auto found = images.find(image.id);
-    if (found == images.end()) {
+    const std::optional<ImageState> removed = images.remove(image.id);
+    if (!removed) {
         return;
     }
 
-    const ImageRules::Description& desc = found->second;
-    if (!desc.isView()) {
-        spare += ImageInfo::getRegionBytes(desc.format, desc.width, desc.height) * static_cast<std::size_t>(desc.layers);
-        std::erase_if(images, [image](const auto& entry) { return entry.second.viewed == image; });
+    const ImageRules::Description& desc = removed->description;
+    if (desc.isView()) {
+        if (ImageState* viewed = images.find(desc.viewed.id)) {
+            std::erase(viewed->views, image.id);
+        }
+
+        return;
     }
 
-    images.erase(image.id);
+    spare += ImageInfo::getRegionBytes(desc.format, desc.width, desc.height) * static_cast<std::size_t>(desc.layers);
+    for (const std::uint64_t view : removed->views) {
+        images.remove(view).reset();
+    }
 }
 
 void NullDevice::destroy(Sampler sampler) noexcept {
-    samplers.erase(sampler.id);
+    samplers.remove(sampler.id).reset();
 }
 
 void NullDevice::destroy(Program program) noexcept {
-    programs.erase(program.id);
+    programs.remove(program.id).reset();
 }
 
 void NullDevice::destroy(Pipeline pipeline) noexcept {
     rules.destroy(pipeline);
-    pipelines.erase(pipeline.id);
+    pipelines.remove(pipeline.id).reset();
 }
 
 NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) {
-    const auto found = buffers.find(buffer.id);
-    if (found == buffers.end()) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    return found->second;
+    return buffers.get(buffer.id);
 }
 
 const NullDevice::BufferState& NullDevice::getBuffer(Buffer buffer) const {
-    const auto found = buffers.find(buffer.id);
-    if (found == buffers.end()) {
+    const BufferState* state = buffers.find(buffer.id);
+    if (state == nullptr) {
         throw ContractError(ContractError::Rule::MissingObject);
     }
 
-    return found->second;
+    return *state;
 }
 
 const ImageRules::Description* NullDevice::findImage(Image image) const noexcept {
-    const auto found = images.find(image.id);
-    return found == images.end() ? nullptr : &found->second;
+    const ImageState* state = images.find(image.id);
+    return state == nullptr ? nullptr : &state->description;
 }
 
 const ImageRules::Description& NullDevice::getImage(Image image) const {
@@ -353,29 +341,25 @@ void NullDevice::applyScissor(const math::Rect& pixels) {
 
 void NullDevice::applyPipeline(Pipeline pipeline) {
     rules.requirePass();
-    const auto found = pipelines.find(pipeline.id);
-    if (found == pipelines.end()) {
-        throw ContractError(ContractError::Rule::MissingObject);
-    }
-
-    rules.applyPipeline(pipeline, found->second.description);
-    currentFrame.passes[recordedPasses - 1].masks.push_back(found->second.firstMask);
+    const PipelineState& state = pipelines.get(pipeline.id);
+    rules.applyPipeline(pipeline, state.description);
+    currentFrame.passes[recordedPasses - 1].masks.push_back(state.firstMask);
 }
 
 // A buffer that the bindings bind counts as bound in the frame, which no write of a stream buffer may follow.
 void NullDevice::applyBindings(const Bindings& bindings) {
     const auto bindBuffer = [this](Buffer buffer) -> const BufferRules::Description* {
-        const auto found = buffers.find(buffer.id);
-        if (found == buffers.end()) {
+        BufferState* state = buffers.find(buffer.id);
+        if (state == nullptr) {
             return nullptr;
         }
 
-        found->second.boundFrame = frame;
-        return &found->second.description;
+        state->boundFrame = frame;
+        return &state->description;
     };
     const auto findSampler = [this](Sampler sampler) -> const SamplerRules::Description* {
-        const auto found = samplers.find(sampler.id);
-        return found == samplers.end() ? nullptr : &found->second.description;
+        const SamplerState* state = samplers.find(sampler.id);
+        return state == nullptr ? nullptr : &state->description;
     };
     rules.applyBindings(bindings, features, bindBuffer, [this](Image image) { return findImage(image); }, findSampler);
 }
