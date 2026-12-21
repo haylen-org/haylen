@@ -441,6 +441,7 @@ set(HAYLEN_TEST_SOURCES
   ui/style/ComponentStyleTests.cpp
   ui/style/EffectsTests.cpp
   ui/style/StyleKeyTests.cpp
+  ui/style/StyleWriterTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/ThemeTests.cpp
   ui/TimePickerTests.cpp

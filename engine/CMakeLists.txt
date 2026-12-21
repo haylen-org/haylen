@@ -1091,6 +1091,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/style/StyleKey.cpp
   src/ui/style/StyleReader.cpp
   src/ui/style/StyleResolver.cpp
+  src/ui/style/StyleWriter.cpp
   src/ui/style/TextStyle.cpp
   src/ui/Surfaces.cpp
   src/ui/Theme.cpp
