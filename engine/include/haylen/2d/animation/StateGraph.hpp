@@ -14,7 +14,7 @@
 
 namespace haylen::animation2d {
 
-// The states of an animated character and the rules that move between them, checked once: parameters (numbers, booleans, triggers and vectors), states that play an animation or pick one from a directional set by a vector parameter, and transitions with a condition, an exit time and a fade, from a state or from any state. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them without running scripts.
+// The states of an animated character and the rules that move between them, checked once: parameters (numbers, booleans, triggers and vectors), states that play an animation or pick one from a directional set by a vector parameter, and transitions with a condition, an exit time and a fade, from a state or from any state. Conditions compare parameters with numbers and join them with `and`, `or` and `not`, parsed once, so a player evaluates them in C++, while a condition that they cannot express reads a parameter that a source of the player sets on `StateGraphPlayer::updating`.
 class StateGraph final {
   public:
     enum class Kind : std::uint8_t {

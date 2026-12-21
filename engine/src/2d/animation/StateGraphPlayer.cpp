@@ -185,6 +185,7 @@ void StateGraphPlayer::enter(std::string_view state) {
 }
 
 void StateGraphPlayer::update(float deltaSeconds) {
+    updating.emit(deltaSeconds);
     stateTime += deltaSeconds;
     const StateGraph::State& state = graph->getStates()[current];
     if (state.by) {

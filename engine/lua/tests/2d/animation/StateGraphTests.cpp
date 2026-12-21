@@ -196,4 +196,38 @@ TEST_F(StateGraphTest, PlaysGraphsFromLua) {
     EXPECT_EQ(fixture.lua("local animation2d = require('haylen.animation2d') local ok, message = pcall(animation2d.newStateGraph, {states = {a = {animation = 'a'}}, transitions = {{to = 'b'}}}) return message:match('The transition.*')"), "The transition 1 goes to the unknown state \"b\".");
 }
 
+// A source of parameters of Lua runs once at the start of every update, before the update reads a parameter, until its connection ends.
+TEST_F(StateGraphTest, RunsTheSourcesOfParametersOfLuaOncePerUpdate) {
+    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 16, 0xFFFFFFFFU);
+    test::LuaFixture fixture({{"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.graph.json", R"({"parameters": {"tired": false}, "states": {"idle": {"animation": "idle"}, "rest": {"animation": "rest"}}, "transitions": [{"from": "idle", "to": "rest", "when": "tired"}, {"from": "rest", "to": "idle", "when": "not tired"}]})"}});
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local animation2d = require('haylen.animation2d')
+        local assets = require('haylen.assets')
+        local sheet = assets.texture('hero.png')
+        local animator = animation2d.newAnimator()
+        animator:add('idle', animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16}))
+        animator:add('rest', animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16}))
+        player = animation2d.newStateGraph('hero.graph.json'):newPlayer(animator)
+        stamina = 1
+        calls = 0
+        source = player:on('update', function(seconds)
+            calls = calls + 1
+            stamina = stamina - seconds
+            player:set('tired', stamina < 0.5)
+        end, {owner = player})
+        player:update(0.25)
+        local first = player.state
+        player:update(0.5)
+        local second = player.state
+        source:disconnect()
+        stamina = 1
+        player:update(0.25)
+        return first .. ' ' .. second .. ' ' .. player.state .. ' ' .. calls
+    )"), "idle rest rest 2");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.on, player, 'tick', function() end) return message:match('Unknown.*')"), "Unknown state graph player event \"tick\". Players report \"stateChanged\" and \"update\".");
+    EXPECT_NE(fixture.lua("player:on('update', function() error('The source failed.') end, {owner = player}) player:update(0.1)").find("The source failed."), std::string::npos);
+}
+
 } // namespace haylen::lua::animation2d

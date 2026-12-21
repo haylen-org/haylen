@@ -216,6 +216,14 @@ On each update, a player takes at most one transition. It tries the transitions 
 - Its exit time has passed. The exit time is the share of one pass of the animation of the state that must have played. With `atEnd = true` the state waits for the end of its animation.
 - Its condition holds. A transition consumes the triggers its condition reads, so one press fires one attack.
 
+Conditions compare parameters with numbers and join them with `and`, `or` and `not`, which the player evaluates in C++ without a call of Lua. A condition that this grammar cannot express, such as whether a ray finds the ground, comes from a source of parameters: a listener of `player:on('update', ...)` that runs at the start of every update and sets a parameter that the condition reads. A source costs one call of Lua for each player in each update, never one for each animation, frame or bone, and it ends with its owner or its connection, so the conditions of the graph stay the fast path.
+
+```lua
+player:on('update', function(seconds)
+    player:set('grounded', world:raycast(hero.x, hero.y, hero.x, hero.y + 4) ~= nil)
+end, {owner = self})
+```
+
 A directional state picks the animation of the direction its vector points to, in screen coordinates where `{0, 1}` points down. It takes four or eight directions. To avoid flicker on the diagonals, it keeps its direction while the vector stays a little past the edge of the sector, within a quarter of half a sector. It also keeps its direction while the vector is zero, so a character that stops keeps facing the same way. A turn keeps the time of the animation, so the steps of a walk stay in rhythm.
 
 ```lua

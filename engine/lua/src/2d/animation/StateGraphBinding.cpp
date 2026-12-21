@@ -186,48 +186,23 @@ int StateGraphBinding::animation(lua_State* L) {
     return 1;
 }
 
-// A player that changes state while Lua moves it calls the listener on that call, so an error reaches its caller, and otherwise the main thread reports the error.
-void StateGraphBinding::notifyStateChanged(const lua::Owners::Function& function, lua_State* main, std::string_view from, std::string_view to) {
-    if (moving != nullptr) {
-        callStateChanged(function, moving, from, to, false);
-        return;
-    }
-
-    lua::Runtime::runReporting(main, [&] { callStateChanged(function, main, from, to, true); });
-}
-
-void StateGraphBinding::callStateChanged(const lua::Owners::Function& function, lua_State* state, std::string_view from, std::string_view to, bool reported) {
-    if (!function.push(state)) {
-        return;
-    }
-
-    lua::Stack::push(state, from);
-    lua::Stack::push(state, to);
-
-    if (reported) {
-        lua::Runtime::protectedCall(state, 2, 0);
-        return;
-    }
-
-    lua_call(state, 2, 0);
-}
-
-// Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner.
 int StateGraphBinding::on(lua_State* L) {
     haylen::animation2d::StateGraphPlayer& player = lua::Userdata::check<haylen::animation2d::StateGraphPlayer>(L, 1);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
-    if (event != "stateChanged") {
-        return luaL_error(L, "Unknown state graph player event \"%s\". Players report \"stateChanged\".", std::string(event).c_str());
+    if (event != "stateChanged" && event != "update") {
+        return luaL_error(L, "Unknown state graph player event \"%s\". Players report \"stateChanged\" and \"update\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
     lua_State* main = lua::Runtime::getMainThread(L);
+    haylen::core::Connection connection;
+    if (event == "update") {
+        connection = player.updating.connect([function = listener.function, main](float seconds) { notify(*function, main, seconds); }, {.owner = listener.lifetime});
+    } else {
+        connection = player.stateChanged.connect([function = listener.function, main](std::string_view from, std::string_view to) { notify(*function, main, from, to); }, {.owner = listener.lifetime});
+    }
 
-    // clang-format off
-    haylen::core::Connection connection = player.stateChanged.connect([function = listener.function, main](std::string_view from, std::string_view to) {
-        notifyStateChanged(*function, main, from, to);
-    }, {.owner = listener.lifetime});
-    // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));
     return 1;
 }

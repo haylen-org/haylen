@@ -6,6 +6,8 @@
 
 #include "haylen/2d/animation/StateGraph.hpp"
 #include "haylen/2d/animation/StateGraphPlayer.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "runtime/Owners.hpp"
 
@@ -42,8 +44,30 @@ class StateGraphBinding final {
     inline static lua_State* moving = nullptr;
 
     template <typename Move> static void move(lua_State* L, Move&& body);
-    static void notifyStateChanged(const lua::Owners::Function& function, lua_State* main, std::string_view from, std::string_view to);
-    static void callStateChanged(const lua::Owners::Function& function, lua_State* state, std::string_view from, std::string_view to, bool reported);
+
+    // A listener that a player calls while Lua moves it runs on that call with the arguments, so its error reaches its caller, and otherwise the main thread reports the error.
+    template <typename... Arguments> static void notify(const lua::Owners::Function& function, lua_State* main, const Arguments&... arguments) {
+        if (moving != nullptr) {
+            call(function, moving, false, arguments...);
+            return;
+        }
+
+        lua::Runtime::runReporting(main, [&] { call(function, main, true, arguments...); });
+    }
+
+    template <typename... Arguments> static void call(const lua::Owners::Function& function, lua_State* state, bool reported, const Arguments&... arguments) {
+        if (!function.push(state)) {
+            return;
+        }
+
+        (lua::Stack::push(state, arguments), ...);
+        if (reported) {
+            lua::Runtime::protectedCall(state, sizeof...(Arguments), 0);
+            return;
+        }
+
+        lua_call(state, sizeof...(Arguments), 0);
+    }
 
     static int states(lua_State* L);
     static int parameters(lua_State* L);

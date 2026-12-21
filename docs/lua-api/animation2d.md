@@ -803,7 +803,7 @@ print(legs.state, arms.state)
 
 ## StateGraphPlayer
 
-A `StateGraphPlayer` keeps the parameter values and the state of one character. It switches the animations of its target and never advances it, so the app updates its animator or batch as usual. Parameters are stored by index and conditions are evaluated in C++, so only the changes of state reach Lua.
+A `StateGraphPlayer` keeps the parameter values and the state of one character. It switches the animations of its target and never advances it, so the app updates its animator or batch as usual. Parameters are stored by index and the conditions of the graph are evaluated in C++, so a player that has no source of parameters of Lua calls Lua only for its changes of state.
 
 ### Properties
 
@@ -835,7 +835,12 @@ Enters a state at once, from its start. A state the graph lacks raises `The stat
 
 ### player:on(event, listener, options)
 
-Listens to `'stateChanged'`, which calls the listener with the state left and the state entered, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown state graph player event "<event>". Players report "stateChanged".`
+Listens to an event of the player and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown state graph player event "<event>". Players report "stateChanged" and "update".`
+
+| Event | Listener | When |
+| --- | --- | --- |
+| `stateChanged` | `function(from, to)` | The player left the state `from` and entered the state `to`. |
+| `update` | `function(seconds)` | An update starts, before it reads a parameter. The listener is a source of parameters, which sets with `player:set` the parameters of a condition that the conditions of the graph cannot express, such as a value that a query of the world finds. It runs once for each update of the player, never for each animation, frame or bone, so its cost is one call of Lua for each player in each update. |
 
 ```lua
 local animation2d = require('haylen.animation2d')

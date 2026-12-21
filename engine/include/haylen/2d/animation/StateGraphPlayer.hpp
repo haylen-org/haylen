@@ -44,7 +44,7 @@ class StateGraphPlayer final {
     [[nodiscard]] bool getBoolean(std::string_view name) const;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const;
 
-    // Takes at most one transition and keeps the direction of a directional state in step with its vector. The time counts how long the state has lasted.
+    // Emits `updating` for the sources of parameters, then takes at most one transition and keeps the direction of a directional state in step with its vector. The time counts how long the state has lasted.
     void update(float deltaSeconds);
 
     // Enters a state at once, from its start. Throws `std::invalid_argument` for a state the graph lacks.
@@ -65,6 +65,9 @@ class StateGraphPlayer final {
 
     // Emits the state left and the state entered.
     core::Signal<std::string_view, std::string_view> stateChanged;
+
+    // Emits the seconds of each update before the update reads a parameter, so code that computes a condition the graph cannot express sets its parameters there, once per update of the player.
+    core::Signal<float> updating;
 
   private:
     [[nodiscard]] const StateGraph::Parameter& find(std::string_view name, StateGraph::Kind kind) const;
