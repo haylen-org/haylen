@@ -32,8 +32,8 @@
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "platform/Player.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
@@ -81,7 +81,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");
     const haylen::math::Vec2 before = font->measure("Hello", {.size = 32.0F});
-    const int uiFontSize = engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
+    const int uiFontSize = engine.getService<haylen::ui::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize;
     haylen::core::Json report;
     const haylen::core::Connection connection = engine.getService<haylen::platform::HotReloadPlugin>().reloaded.connect([&report](const haylen::platform::HotReloadPlugin::Report& value) { report = value.toJson(); });
 
@@ -100,7 +100,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     EXPECT_EQ(font->getRevision(), 1U);
     EXPECT_EQ(engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf"), font);
     EXPECT_NE(font->measure("Hello", {.size = 32.0F}).x, before.x);
-    EXPECT_NE(engine.getService<haylen::plugins::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
+    EXPECT_NE(engine.getService<haylen::ui::UiPlugin>().getBackend().getFont("title")->Sources[0]->FontDataSize, uiFontSize);
     EXPECT_EQ(fixture.lua("return string.format('%.1f', beep.duration)"), "1.0");
 }
 

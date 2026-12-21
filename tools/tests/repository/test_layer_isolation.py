@@ -146,5 +146,5 @@ class LayerIsolationTest:
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/Preferences.cpp", '#include "haylen/audio/Mixer.hpp"') == ["haylen/audio/Mixer.hpp"]
         assert LayerIsolationTest.reaches_another_subsystem("engine/include/haylen/storage/Preferences.hpp", '#include "haylen/platform/Window.hpp"') == ["haylen/platform/Window.hpp"]
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/UserStorage.cpp", '#include "content/StoreFile.hpp"\n#include "haylen/core/Json.hpp"') == []
-        assert LayerIsolationTest.reaches_another_subsystem("engine/src/plugins/UiPlugin.cpp", '#include "haylen/audio/Mixer.hpp"') == []
+        assert LayerIsolationTest.reaches_another_subsystem("engine/src/ui/UiPlugin.cpp", '#include "haylen/audio/Mixer.hpp"') == []
         assert LayerIsolationTest.reaches_another_subsystem("engine/src/storage/StoragePlugin.cpp", '#include "haylen/platform/BackgroundHoldsClient.hpp"') == []

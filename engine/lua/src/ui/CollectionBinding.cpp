@@ -16,11 +16,11 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "toolkit/StackScope.hpp"
 #include "ui/ScriptedItemSource.hpp"
 #include "ui/ScriptedPageSource.hpp"
@@ -198,7 +198,7 @@ void CollectionBinding::push(lua_State* L, const std::shared_ptr<haylen::ui::Gui
 std::shared_ptr<haylen::ui::Gui> CollectionBinding::checkGui(lua_State* L) {
     const Handle& handle = lua::Userdata::check<Handle>(L, 1);
     std::shared_ptr<haylen::ui::Gui> gui = handle.gui.lock();
-    if (!gui || !lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().isMounted(*gui)) {
+    if (!gui || !lua::Runtime::getEngine(L).getService<haylen::ui::UiPlugin>().isMounted(*gui)) {
         luaL_error(L, "The GUI is not mounted.");
     }
 
@@ -636,14 +636,14 @@ int CollectionBinding::cellCommand(lua_State* L) {
     const auto part = lua::Stack::read<std::string_view>(L, 2);
     const auto name = lua::Stack::read<std::string_view>(L, 3);
     const haylen::core::Json arguments = lua_isnoneornil(L, 4) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 4);
-    cell.command(lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getContext(), part, name, arguments);
+    cell.command(lua::Runtime::getEngine(L).getService<haylen::ui::UiPlugin>().getContext(), part, name, arguments);
     return 0;
 }
 
 // Returns where the cell or a part of it drew in the last frame, in the design coordinates of screen canvases like `gui:bounds`, or `nil`.
 int CollectionBinding::cellBounds(lua_State* L) {
     haylen::ui::CollectionCell& cell = checkCell(L);
-    const haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getContext();
+    const haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::ui::UiPlugin>().getContext();
     std::optional<std::string_view> part;
     if (!lua_isnoneornil(L, 2)) {
         part = lua::Stack::read<std::string_view>(L, 2);

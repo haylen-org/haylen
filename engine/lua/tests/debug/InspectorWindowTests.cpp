@@ -14,8 +14,8 @@
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 

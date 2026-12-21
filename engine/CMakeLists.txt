@@ -865,7 +865,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics3DPlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
-  src/plugins/UiPlugin.cpp
   src/plugins/VideoPlugin.cpp
   src/scenes/PluginScene.cpp
   src/scenes/SceneTypesService.cpp
@@ -1115,6 +1114,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/tools/PropertyEditors.cpp
   src/ui/tools/UndoStack.cpp
   src/ui/Typography.cpp
+  src/ui/UiPlugin.cpp
   src/ui/Widgets.cpp
   src/viewport/ViewportPlugin.cpp
   src/viewport/ViewportService.cpp

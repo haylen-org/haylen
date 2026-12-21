@@ -9,17 +9,15 @@
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Screen.hpp"
 
-namespace haylen::plugins {
-class UiPlugin;
-}
-
 namespace haylen::ui {
+
+class UiPlugin;
 
 // The screen of an alert or an action sheet that the navigation presents. An alert shows a dialog card with its actions as its answers, and an action sheet a column of buttons across its width with the cancel action last. Choosing an action dismisses the presentation with the id of the action as its result, and a person who dismisses it another way chooses its cancel action.
 class AlertScreen final : public Screen {
   public:
     // Throws `std::invalid_argument` for no actions, an action without an id, a repeated id and more than one cancel action.
-    AlertScreen(plugins::UiPlugin& plugin, Navigation::Alert shown);
+    AlertScreen(UiPlugin& plugin, Navigation::Alert shown);
 
     [[nodiscard]] const Navigation::Alert& getAlert() const noexcept {
         return alert;
@@ -36,7 +34,7 @@ class AlertScreen final : public Screen {
     [[nodiscard]] std::vector<const Navigation::Alert::Action*> getOrderedActions() const;
     void choose(const std::string& id);
 
-    plugins::UiPlugin& ui;
+    UiPlugin& ui;
     Navigation::Alert alert;
     core::ScopedConnection events;
 };

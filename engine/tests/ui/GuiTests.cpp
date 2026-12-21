@@ -15,10 +15,10 @@
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -296,7 +296,7 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
 }
 
 TEST(UiPluginTest, RequiresAStartedEngine) {
-    plugins::UiPlugin plugin;
+    ui::UiPlugin plugin;
     EXPECT_THROW((void)plugin.getBackend(), std::logic_error);
     EXPECT_THROW((void)plugin.getContext(), std::logic_error);
     EXPECT_THROW(plugin.mount(plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Idle"})"))), std::logic_error);
@@ -309,7 +309,7 @@ TEST(UiPluginTest, RequiresAStartedEngine) {
 
 TEST(UiPluginTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
     test::EngineFixture fixture;
-    plugins::UiPlugin& plugin = fixture.engine().getService<plugins::UiPlugin>();
+    ui::UiPlugin& plugin = fixture.engine().getService<ui::UiPlugin>();
     core::LifetimeSource owner;
     const std::shared_ptr<Gui> owned = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Owned"})"));
     const std::shared_ptr<Gui> kept = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Kept"})"));

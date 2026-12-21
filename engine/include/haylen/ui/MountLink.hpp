@@ -4,18 +4,15 @@
 
 #include "haylen/core/Connection.hpp"
 
-namespace haylen::plugins {
-class UiPlugin;
-}
-
 namespace haylen::ui {
 
 class Gui;
+class UiPlugin;
 
 // Ties a mounted GUI to the owner it was mounted with: disconnecting unmounts the GUI and blocking hides it, and the link ends once the GUI is unmounted.
 class MountLink final : public core::Connection::Link {
   public:
-    MountLink(plugins::UiPlugin& owner, std::weak_ptr<Gui> value);
+    MountLink(UiPlugin& owner, std::weak_ptr<Gui> value);
 
     void disconnect() override;
     [[nodiscard]] bool isConnected() const noexcept override;
@@ -23,7 +20,7 @@ class MountLink final : public core::Connection::Link {
     [[nodiscard]] bool isBlocked() const noexcept override;
 
   private:
-    plugins::UiPlugin& plugin;
+    UiPlugin& plugin;
     std::weak_ptr<Gui> gui;
 };
 

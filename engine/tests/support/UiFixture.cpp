@@ -25,8 +25,8 @@ UiFixture::UiFixture(std::unique_ptr<EngineFixture> engineFixture) : fixture(std
     // clang-format on
 }
 
-plugins::UiPlugin& UiFixture::getUi() {
-    return getEngine().getService<plugins::UiPlugin>();
+ui::UiPlugin& UiFixture::getUi() {
+    return getEngine().getService<ui::UiPlugin>();
 }
 
 std::shared_ptr<ui::Gui> UiFixture::mount(const std::string& json, ui::Placement placement, int layer) {
@@ -57,11 +57,11 @@ std::string UiFixture::labels(int count) {
     return list;
 }
 
-ui::DrawListPlayer::Drawn UiFixture::inspect(plugins::UiPlugin& ui) {
+ui::DrawListPlayer::Drawn UiFixture::inspect(ui::UiPlugin& ui) {
     return ui.getBackend().inspect();
 }
 
-bool UiFixture::hasClip(plugins::UiPlugin& ui, const math::Rect& area, float tolerance) {
+bool UiFixture::hasClip(ui::UiPlugin& ui, const math::Rect& area, float tolerance) {
     const ui::DrawListPlayer::Drawn drawn = inspect(ui);
     for (const math::Rect& clip : drawn.clips) {
         const bool near = std::fabs(clip.x - area.x) <= tolerance && std::fabs(clip.y - area.y) <= tolerance && std::fabs(clip.getRight() - area.getRight()) <= tolerance && std::fabs(clip.getBottom() - area.getBottom()) <= tolerance;
@@ -73,7 +73,7 @@ bool UiFixture::hasClip(plugins::UiPlugin& ui, const math::Rect& area, float tol
     return false;
 }
 
-ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(plugins::UiPlugin& ui, std::string_view content) {
+ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(ui::UiPlugin& ui, std::string_view content) {
     const ui::DrawListPlayer::Drawn drawn = inspect(ui);
     for (const ui::DrawListPlayer::DrawnText& text : drawn.texts) {
         if (text.content == content) {
@@ -202,7 +202,7 @@ const math::Rect& UiFixture::getBounds(const ui::Gui& gui, std::string_view id) 
     return getComponent(gui, id).getBounds();
 }
 
-const ImDrawData& UiFixture::getDrawData(plugins::UiPlugin& ui) {
+const ImDrawData& UiFixture::getDrawData(ui::UiPlugin& ui) {
     ui.getBackend().makeCurrent();
     const ImDrawData* data = ImGui::GetDrawData();
     if (data == nullptr) {

@@ -7,19 +7,19 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/platform/Accessibility.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "ui/AlertScreen.hpp"
 #include "ui/MessageContent.hpp"
 
 namespace haylen::ui {
 
 // clang-format off
-Navigation::Navigation(core::Engine& owner, plugins::UiPlugin& plugin) : engine(owner), ui(plugin) {
+Navigation::Navigation(core::Engine& owner, UiPlugin& plugin) : engine(owner), ui(plugin) {
     linkConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::LinkOpened>([this](const core::Engine::LinkOpened& link, core::EventBus::Event&) {
         launchLink = link.url;
     }));

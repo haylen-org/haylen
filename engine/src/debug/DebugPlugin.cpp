@@ -35,9 +35,9 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "ui/layers/DebugLayer.hpp"
 
@@ -450,7 +450,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     }
 
     // The windows of the debug tools draw in the debug layer of the UI, on top of every other layer, which also hands them the input that lands on them.
-    plugins::UiPlugin& uiPlugin = engine.getService<plugins::UiPlugin>();
+    ui::UiPlugin& uiPlugin = engine.getService<ui::UiPlugin>();
     ui::Backend& backend = uiPlugin.getBackend();
     ui::DebugLayer& layer = uiPlugin.getDebugLayer();
     backend.makeCurrent();

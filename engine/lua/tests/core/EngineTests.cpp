@@ -40,8 +40,8 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/LinkRelay.hpp"
@@ -365,7 +365,7 @@ TEST_F(EngineTest, PublishesWindowAndGamepadChanges) {
 TEST_F(EngineTest, DrawsNothingWhileTheWindowHasNoArea) {
     test::LuaFixture fixture({{"source/main.lua", "count = 0 sizes = {} require('haylen.events').on('windowResized', function(event) sizes[#sizes + 1] = string.format('%dx%d', event.width, event.height) end) require('haylen.ui').mount(require('haylen.ui').column{require('haylen.ui').button{text = 'Play'}}) require('haylen.scene').push({update = function() count = count + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
-    const ImGuiContext& imgui = *engine.getService<haylen::plugins::UiPlugin>().getBackend().getImGuiContext();
+    const ImGuiContext& imgui = *engine.getService<haylen::ui::UiPlugin>().getBackend().getImGuiContext();
     fixture.frames(2);
     const int drawnFrames = imgui.FrameCount;
     const haylen::math::Rect mapped = engine.getViewport().getPixelRect();

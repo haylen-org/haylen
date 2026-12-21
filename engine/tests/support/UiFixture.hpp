@@ -13,9 +13,9 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordedEvent.hpp"
@@ -43,7 +43,7 @@ class UiFixture {
     [[nodiscard]] EngineFixture& getFixture() noexcept {
         return *fixture;
     }
-    [[nodiscard]] plugins::UiPlugin& getUi();
+    [[nodiscard]] ui::UiPlugin& getUi();
 
     std::shared_ptr<ui::Gui> mount(const std::string& json, ui::Placement placement = ui::Placement::Screen, int layer = 0);
     void frames(int count = 1);
@@ -75,20 +75,20 @@ class UiFixture {
     [[nodiscard]] static std::string labels(int count);
 
     // What the draw lists of the GUIs drew in the last frame, in UI coordinates after the transforms and tints of their nodes.
-    [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(plugins::UiPlugin& ui);
+    [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(ui::UiPlugin& ui);
 
     // Whether a draw list of the last frame replayed inside a clip cut to the area, within a distance, in UI coordinates.
-    [[nodiscard]] static bool hasClip(plugins::UiPlugin& ui, const math::Rect& area, float tolerance = 0.0F);
+    [[nodiscard]] static bool hasClip(ui::UiPlugin& ui, const math::Rect& area, float tolerance = 0.0F);
 
     // The first text of the last frame whose characters are the content, which throws when none drew, so a test never reads a text that is missing.
-    [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(plugins::UiPlugin& ui, std::string_view content);
+    [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(ui::UiPlugin& ui, std::string_view content);
 
     // The component of a GUI with an id, which throws when the GUI holds none, so a test never reads a component that is missing.
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);
     [[nodiscard]] const math::Rect& getBounds(const ui::Gui& gui, std::string_view id) const;
 
     // What the UI drew in its last frame, which throws before the UI drew, so a test never reads a frame that is missing.
-    [[nodiscard]] static const ImDrawData& getDrawData(plugins::UiPlugin& ui);
+    [[nodiscard]] static const ImDrawData& getDrawData(ui::UiPlugin& ui);
     [[nodiscard]] bool isFocused(const ui::Gui& gui, std::string_view id);
 
     // The id of the collection item that holds the focus, empty outside collections.

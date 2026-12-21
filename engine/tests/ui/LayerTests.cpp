@@ -14,7 +14,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/layers/LayerStack.hpp"

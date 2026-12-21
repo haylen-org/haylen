@@ -25,7 +25,7 @@ Every app defines the static function `haylen::core::Application::create()`, whi
 
 ## Source layout
 
-Public headers live in `engine/include/haylen/<module>/`, and the code that implements them lives in `engine/src/<module>/`, with the same folder names. The namespace of a context follows its folder. So `engine/include/haylen/core/Engine.hpp` declares `haylen::core::Engine`, and `engine/include/haylen/plugins/UiPlugin.hpp` declares `haylen::plugins::UiPlugin`.
+Public headers live in `engine/include/haylen/<module>/`, and the code that implements them lives in `engine/src/<module>/`, with the same folder names. The namespace of a context follows its folder. So `engine/include/haylen/core/Engine.hpp` declares `haylen::core::Engine`, and `engine/include/haylen/ui/UiPlugin.hpp` declares `haylen::ui::UiPlugin`.
 
 Everything specific to 2D sits under a `2d` folder on both sides. Each folder under `2d` maps to a namespace with the suffix `2d`, which is also the name of its Lua module. So `engine/include/haylen/2d/graphics/Renderer2D.hpp` declares `haylen::graphics2d::Renderer2D`.
 
@@ -70,7 +70,7 @@ This table names the main classes of each folder. The headers of a folder list a
 | `3d/nodes` | The retained tree of 3D nodes: `NodeTree3D` with its contiguous arrays of transforms, its updates of the changed subtrees on the job system, the `Node3D` handles that watch it, `NodeProperties3D` and `Inheritance3D`, the parts of its parent that a node takes. |
 | `3d/spatial` | The spatial structures `HashGrid`, `Octree`, `AabbTree`, `Bvh` and `KdTree`, the `MeshBvh` of the triangles of a mesh, `BvhNodes`, the nodes and walks that the hierarchies share, and `GridRay`, the walk of the cells of a grid of boxes. |
 
-The Lua layer lives in `engine/lua/`. Its public toolkit of bindings, with `lua::Application`, `lua::Module` and `lua::ScriptPlugin`, lives in `engine/lua/include/haylen/lua/`, and the projects that extend the engine use it. The sources of its headers sit in `engine/lua/src/toolkit/`, one for each header, next to the private helpers of every binding, and `engine/lua/src/runtime/` holds only the runtime of the scripts of an app: its environment, its autoloads, its jobs, the owners of what scripts register, its settings and its errors. The folders of the layer mirror the contexts of `engine/src/`, so the binding of a module sits in the folder of its context, such as `engine/lua/src/2d/physics/Physics2DBinding.cpp`, in the namespace `haylen::lua::<context>`, such as `haylen::lua::physics2d::Physics2DBinding`. Plugins that apps construct or reference have public headers in `engine/include/haylen/plugins/`, such as `UiPlugin.hpp`, or in the folder of their subsystem, such as `engine/include/haylen/audio/AudioPlugin.hpp`. The other plugins keep their headers in the folder and namespace of their subsystem, such as `engine/src/timers/TimersPlugin.hpp` in `haylen::timers`.
+The Lua layer lives in `engine/lua/`. Its public toolkit of bindings, with `lua::Application`, `lua::Module` and `lua::ScriptPlugin`, lives in `engine/lua/include/haylen/lua/`, and the projects that extend the engine use it. The sources of its headers sit in `engine/lua/src/toolkit/`, one for each header, next to the private helpers of every binding, and `engine/lua/src/runtime/` holds only the runtime of the scripts of an app: its environment, its autoloads, its jobs, the owners of what scripts register, its settings and its errors. The folders of the layer mirror the contexts of `engine/src/`, so the binding of a module sits in the folder of its context, such as `engine/lua/src/2d/physics/Physics2DBinding.cpp`, in the namespace `haylen::lua::<context>`, such as `haylen::lua::physics2d::Physics2DBinding`. Plugins that apps construct or reference have public headers in `engine/include/haylen/plugins/`, such as `Graphics2DPlugin.hpp`, or in the folder of their subsystem, such as `engine/include/haylen/ui/UiPlugin.hpp`. The other plugins keep their headers in the folder and namespace of their subsystem, such as `engine/src/timers/TimersPlugin.hpp` in `haylen::timers`.
 
 The folders of `engine/lua/src/` that are no context hold the parts of Lua alone:
 
@@ -238,7 +238,7 @@ The `ui` plugin draws and hears the interface as a stack of layers, `ui::LayerSt
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 
 // A canvas under the GUIs of the app that the person paints on where no control lies, with dots as large as the pressure of a pen.
@@ -283,7 +283,7 @@ class PaintLayer final : public haylen::ui::Layer {
 };
 
 void PaintPlugin::start(haylen::core::Engine& engine) {
-    engine.getService<haylen::plugins::UiPlugin>().addLayer(std::make_shared<PaintLayer>(), getLifetime());
+    engine.getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PaintLayer>(), getLifetime());
 }
 ```
 

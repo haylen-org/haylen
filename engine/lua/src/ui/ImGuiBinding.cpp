@@ -21,11 +21,11 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 
@@ -33,7 +33,7 @@ namespace haylen::lua::ui {
 
 // Every call happens between the frame start and the UI render, which is where scenes update and draw.
 haylen::ui::Backend& ImGuiBinding::requireFrame(lua_State* L) {
-    haylen::ui::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getBackend();
+    haylen::ui::Backend& backend = lua::Runtime::getEngine(L).getService<haylen::ui::UiPlugin>().getBackend();
     if (!backend.isFrameActive()) {
         luaL_error(L, "The module \"haylen.imgui\" can only be used while a frame is running.");
     }
@@ -69,7 +69,7 @@ void ImGuiBinding::paintBars(lua_State* L, bool visible) {
         return;
     }
 
-    haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::plugins::UiPlugin>().getContext();
+    haylen::ui::Context& context = lua::Runtime::getEngine(L).getService<haylen::ui::UiPlugin>().getContext();
     const ImGuiContext& state = *GImGui;
     window.DrawList->PushClipRect(window.OuterRectClipped.Min, window.OuterRectClipped.Max);
 

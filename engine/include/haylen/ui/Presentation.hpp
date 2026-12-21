@@ -19,15 +19,12 @@
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 
-namespace haylen::plugins {
-class UiPlugin;
-}
-
 namespace haylen::ui {
 
 class Navigation;
 class PresentationView;
 class Screen;
+class UiPlugin;
 
 // A screen presented over what the app shows, which starts a flow of its own, such as a new post, a checkout or a picker. A modal presentation takes the input and the focus of everything under it until it leaves, and a sheet that is not modal leaves them to the app, such as the queue of a player that stays open while the person browses. The presented flow may return a value to whoever presented it, which the presentation keeps as its result once it leaves. A sheet rises from the bottom on a surface of the theme panel color. On a compact screen it fills the width and rests at one of its detents, such as half the screen or nearly all of it, which a drag on its grabber or its empty surface moves between, and a drag below its lowest detent dismisses it. On a wide screen a form sheet floats as a card in the middle and a page sheet rests at its detents along the bottom with a bounded width. A full screen presentation covers the whole screen, a dialog fades in over the dimmed screen and draws its own card, a drawer slides in from the start edge, and a popover floats next to the control it points at with an arrow, or becomes a sheet on a compact screen.
 class Presentation final : public std::enable_shared_from_this<Presentation> {
@@ -207,7 +204,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     friend class NavigationLink;
     friend class PresentationView;
     friend class Router;
-    friend class plugins::UiPlugin;
+    friend class UiPlugin;
 
     enum class Phase : std::uint8_t {
         Arriving,

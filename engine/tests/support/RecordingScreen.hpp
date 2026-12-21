@@ -6,16 +6,16 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 
 namespace haylen::test {
 
 // Screen that builds its GUI from a JSON tree and writes every hook it receives to a shared log as `name:hook`. Its back hook keeps it while `keeping` is set.
 class RecordingScreen final : public ui::Screen {
   public:
-    RecordingScreen(plugins::UiPlugin& owner, std::string label, std::vector<std::string>& entries, std::string json = R"({"kind": "button", "id": "open", "text": "Open", "align": "stretch"})") : ui(owner), name(std::move(label)), log(entries), tree(std::move(json)) {}
+    RecordingScreen(ui::UiPlugin& owner, std::string label, std::vector<std::string>& entries, std::string json = R"({"kind": "button", "id": "open", "text": "Open", "align": "stretch"})") : ui(owner), name(std::move(label)), log(entries), tree(std::move(json)) {}
 
     [[nodiscard]] std::shared_ptr<ui::Gui> build(core::Engine&, ui::Placement placement) override {
         record("build");
@@ -62,7 +62,7 @@ class RecordingScreen final : public ui::Screen {
         log.push_back(name + ":" + hook);
     }
 
-    plugins::UiPlugin& ui;
+    ui::UiPlugin& ui;
     std::string name;
     std::vector<std::string>& log;
     std::string tree;

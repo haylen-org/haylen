@@ -37,8 +37,8 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/RecordingScene.hpp"
@@ -597,7 +597,7 @@ TEST(StatsTest, DrawsEverySectionOfTheOverlay) {
     fixture.frames(2);
 
     // The closed sections open as a click on their headers would open them.
-    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
     ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
     ASSERT_NE(window, nullptr);
     window->StateStorage.SetInt(window->GetID("Content"), 1);
@@ -641,7 +641,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
 
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
-    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
     ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
     ASSERT_NE(window, nullptr);
     window->StateStorage.SetInt(window->GetID("Content"), 1);
@@ -661,7 +661,7 @@ TEST(StatsTest, GivesTheDrawingsOfTheOverlayIdsOfTheirOwn) {
     plugin.setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
-    haylen::ui::Backend& backend = fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend();
+    haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
     std::size_t conflicts = 0;
     // clang-format off
     const auto hover = [&](float x, float y) {
@@ -719,7 +719,7 @@ TEST(StatsTest, DrawsTheDebugWindowsInTheirOwnColorsWhateverTheTheme) {
     fixture.engine().getService<haylen::debug::DebugPlugin>().setStatsMode(haylen::debug::StatsDisplay::Mode::Full);
     fixture.frames(2);
 
-    fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    fixture.engine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
     const ImGuiWindow* window = ImGui::FindWindowByName("Statistics");
     ASSERT_NE(window, nullptr);
     const ImU32 theme = ImGui::GetColorU32(ImGuiCol_WindowBg);

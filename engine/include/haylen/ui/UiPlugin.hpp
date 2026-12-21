@@ -57,9 +57,6 @@ class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
 class TextHandlesView;
-} // namespace haylen::ui
-
-namespace haylen::plugins {
 
 // Runs the app UI: the layer stack with the GUIs the app mounts, which Dear ImGui still draws in the ImGui layer, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
 class UiPlugin final : public core::Plugin {
@@ -444,4 +441,4 @@ class UiPlugin final : public core::Plugin {
     core::ConnectionScope listeners;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::ui

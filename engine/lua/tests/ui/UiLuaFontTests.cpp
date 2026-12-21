@@ -7,8 +7,8 @@
 #include <imgui.h>
 
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -58,7 +58,7 @@ TEST_F(UiLuaFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The theme font \"body\" must set \"bold\" to \"true\" or \"false\"."), std::string::npos);
 
     // ImGui draws with the TrueType faces of the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
-    const haylen::ui::Backend& backend = fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend();
+    const haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
     const int story = backend.getFont("story")->Sources[0]->FontDataSize;
     fixture.runLua("cover = {} graphics.addFontFamily('story', assets.font('fonts/bold.ttf'), {owner = cover})");
     fixture.frames(2);
@@ -141,7 +141,7 @@ TEST_F(UiLuaFontTest, SizesFontRolesByTheirEmSquare) {
     EXPECT_EQ(fixture.lua("return ui.themeFont('caption').size"), "24.0");
 
     // The windows of ImGui draw the body at its size too, which ImGui measures from ascent to descent.
-    haylen::ui::Backend& backend = fixture.engine().getService<haylen::plugins::UiPlugin>().getBackend();
+    haylen::ui::Backend& backend = fixture.engine().getService<haylen::ui::UiPlugin>().getBackend();
     backend.makeCurrent();
     EXPECT_NEAR(ImGui::GetStyle().FontSizeBase, 24.0F * 2400.0F / 2048.0F, 0.01F);
 }

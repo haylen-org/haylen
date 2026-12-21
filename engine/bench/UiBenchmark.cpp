@@ -16,7 +16,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionItems.hpp"
@@ -83,7 +83,7 @@ class UiBenchmark final {
     }})";
 
     template <typename TypeOf> static void measure(core::Engine& engine, BenchmarkGpu& gpu, const char* name, const char* definition, TypeOf typeOf, std::string_view boundType) {
-        auto& plugin = engine.getService<plugins::UiPlugin>();
+        auto& plugin = engine.getService<ui::UiPlugin>();
         const std::shared_ptr<ui::Gui> gui = plugin.createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + definition + "]}"), ui::Placement::Screen);
         plugin.mount(gui);
         ui::Collection& collection = gui->getCollection("items");

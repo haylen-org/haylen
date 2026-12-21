@@ -4,16 +4,16 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/MountLink.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::ui {
 
 TEST(MountLinkTest, UnmountsAndHidesItsGui) {
     test::EngineFixture fixture;
-    plugins::UiPlugin& plugin = fixture.engine().getService<plugins::UiPlugin>();
+    ui::UiPlugin& plugin = fixture.engine().getService<ui::UiPlugin>();
     std::shared_ptr<Gui> gui = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "hello"})"));
     plugin.mount(gui);
     auto link = std::make_shared<MountLink>(plugin, gui);

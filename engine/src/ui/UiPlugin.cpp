@@ -1,4 +1,4 @@
-#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 
 #include <algorithm>
 #include <array>
@@ -85,7 +85,7 @@
 #include "ui/layers/DebugLayer.hpp"
 #include "ui/layers/ImGuiLayer.hpp"
 
-namespace haylen::plugins {
+namespace haylen::ui {
 
 void UiPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.ui");
@@ -178,7 +178,7 @@ void UiPlugin::start(core::Engine& engine) {
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
     };
-    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<TextPlugin>().getRegistry());
+    context = std::make_unique<ui::Context>(*backend, focus, drag, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), std::move(sources), engine.getService<haylen::plugins::TextPlugin>().getRegistry());
     // clang-format on
 
     for (const auto& [name, theme] : themes) {
@@ -1690,4 +1690,4 @@ bool UiPlugin::isUsingKeyboard() const {
     return backend != nullptr && router.isUsingKeyboard();
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::ui

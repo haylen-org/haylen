@@ -25,11 +25,11 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
@@ -63,8 +63,8 @@ class TextInputTest : public ::testing::Test {
     haylen::core::Engine& getEngine() {
         return fixture.engine();
     }
-    haylen::plugins::UiPlugin& getUi() {
-        return getEngine().getService<haylen::plugins::UiPlugin>();
+    haylen::ui::UiPlugin& getUi() {
+        return getEngine().getService<haylen::ui::UiPlugin>();
     }
     haylen::platform::HeadlessTextInput& getInput() {
         return fixture.device().getPlatformTextInput();

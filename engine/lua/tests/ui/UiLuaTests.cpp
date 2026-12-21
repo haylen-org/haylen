@@ -18,8 +18,8 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "support/AllocationTracker.hpp"
@@ -185,10 +185,10 @@ TEST_F(UiLuaTest, PublishesMountsAndEndsWhatGuisOwn) {
     EXPECT_NE(ticks, "0");
 
     // GUIs mounted from C++ reach C++ listeners with their pointer and Lua listeners with a table without a GUI.
-    haylen::plugins::UiPlugin& plugin = getEngine().getService<haylen::plugins::UiPlugin>();
+    haylen::ui::UiPlugin& plugin = getEngine().getService<haylen::ui::UiPlugin>();
     std::shared_ptr<haylen::ui::Gui> received;
     // clang-format off
-    const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::plugins::UiPlugin::GuiMounted>([&](const haylen::plugins::UiPlugin::GuiMounted& mounted, haylen::core::EventBus::Event&) {
+    const haylen::core::ScopedConnection listener(getEngine().getEvents().on<haylen::ui::UiPlugin::GuiMounted>([&](const haylen::ui::UiPlugin::GuiMounted& mounted, haylen::core::EventBus::Event&) {
         received = mounted.gui;
     }));
     // clang-format on
@@ -409,7 +409,7 @@ TEST_F(UiLuaTest, SwitchesThemesAndReadsInputCapture) {
 TEST_F(UiLuaTest, AnswersWhetherALayerOfAPluginUsesThePointerAndTheKeyboard) {
     fixture.runLua("ui = require('haylen.ui')");
     haylen::core::LifetimeSource owner;
-    getEngine().getService<haylen::plugins::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
+    getEngine().getService<haylen::ui::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
     pointer(haylen::platform::Event::Type::MouseMove, {200.0F, 200.0F});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
@@ -771,7 +771,7 @@ TEST_F(UiLuaTest, ShowsTheToolWindowsOfDearImGui) {
     fixture.runLua("imgui = require('haylen.imgui') require('haylen.scene').push({ui = function() imgui.showDemoWindow() imgui.showMetricsWindow() end})");
     fixture.frames(2);
     ASSERT_EQ(getEngine().getError(), nullptr) << getEngine().getError()->what();
-    getEngine().getService<haylen::plugins::UiPlugin>().getBackend().makeCurrent();
+    getEngine().getService<haylen::ui::UiPlugin>().getBackend().makeCurrent();
     EXPECT_NE(ImGui::FindWindowByName("Dear ImGui Demo"), nullptr);
     EXPECT_NE(ImGui::FindWindowByName("Dear ImGui Metrics/Debugger"), nullptr);
 }

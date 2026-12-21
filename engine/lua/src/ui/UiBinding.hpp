@@ -10,7 +10,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/UiPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -47,7 +47,7 @@ class UiBinding final {
     // Returns the GUI of the method that runs, the userdata at index 1, or raises an error for any other value.
     [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
 
-    [[nodiscard]] static haylen::plugins::UiPlugin& getPlugin(lua_State* L);
+    [[nodiscard]] static haylen::ui::UiPlugin& getPlugin(lua_State* L);
 
   private:
     // The registry keeps one entry per mounted GUI, keyed by the GUI address: its userdata and the handlers of its nodes by id and event name.
@@ -113,7 +113,7 @@ class UiBinding final {
     static int setTheme(lua_State* L);
     static int themeToken(lua_State* L);
     static int setForcedColors(lua_State* L);
-    [[nodiscard]] static haylen::plugins::UiPlugin::ThemeTransition readTransition(lua_State* L, int index, const haylen::ui::Theme& theme);
+    [[nodiscard]] static haylen::ui::UiPlugin::ThemeTransition readTransition(lua_State* L, int index, const haylen::ui::Theme& theme);
     [[nodiscard]] static float readThemeDuration(lua_State* L, int index, const haylen::ui::Theme& theme);
     [[nodiscard]] static haylen::ui::Theme::Bezier readThemeEasing(lua_State* L, int index, const haylen::ui::Theme& theme);
     static void pushTypeStyle(lua_State* L, const haylen::ui::Theme::TypeStyle& type);
