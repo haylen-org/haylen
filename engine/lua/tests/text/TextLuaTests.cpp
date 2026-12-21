@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/graphics/RichTextBinding.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/graphics/Texture.hpp"
