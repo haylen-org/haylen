@@ -7,7 +7,7 @@
 
 #include "support/LuaFixture.hpp"
 
-namespace haylen::lua::io {
+namespace haylen::lua::assets {
 
 TEST(PackageLuaTest, ListingAssetsNeverLeavesTheContentFolder) {
     test::LuaFixture fixture({{"content/maps/island.tmj", "{}"}});
@@ -24,4 +24,4 @@ TEST(PackageLuaTest, ReadsAssetsInRanges) {
     EXPECT_NE(fixture.lua("return require('haylen.assets').fileSize('levels/missing.bin')").find("was not found."), std::string::npos);
 }
 
-} // namespace haylen::lua::io
+} // namespace haylen::lua::assets
