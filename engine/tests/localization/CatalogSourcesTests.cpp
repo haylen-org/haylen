@@ -153,9 +153,8 @@ TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
     Remote remote;
     const HaylenHandle source = sources.add("test.remote", remote.getClient(), 0);
 
-    const std::string broken = refusalOf([&] { sources.deliver(source, "en", R"({"hello": )"); });
-    EXPECT_NE(broken.find(R"(The texts of "en" from the catalog source "test.remote")"), std::string::npos) << broken;
-    EXPECT_NE(broken.find("line 1"), std::string::npos) << broken;
+    EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"hello": )"); }), R"(The localization table of "en" from the catalog source "test.remote" is not valid JSON, since it ends before its last value is complete.)");
+    EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"hello": ])"); }), R"(The localization table of "en" from the catalog source "test.remote" is not valid JSON. Check line 1, column 11.)");
 
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "pt_br", "[]"); }), R"(The localization table of "pt-BR" must be a JSON object.)");
     EXPECT_EQ(refusalOf([&] { sources.deliver(source, "en", R"({"@direction": "sideways"})"); }), R"(The "@direction" of the localization table of "en" must be "leftToRight" or "rightToLeft".)");
