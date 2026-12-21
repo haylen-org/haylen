@@ -45,6 +45,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.hook<&ScriptPlugin::lateUpdate>(haylen::core::Stages::kLateUpdate);
     definition.hook<&ScriptPlugin::render>(haylen::core::Stages::kRender);
     definition.hook<&ScriptPlugin::ui>(haylen::core::Stages::kUi);
+    definition.hook<&ScriptPlugin::overlay>(haylen::core::Stages::kOverlay, {.before = {"haylen.content", "haylen.platform.return-hold", "haylen.debug"}, .after = {}});
 }
 
 ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
@@ -200,6 +201,15 @@ void ScriptPlugin::ui(haylen::core::Engine&, const haylen::core::Plugin::StageCo
     if (view.current) {
         autoloads->ui();
     }
+}
+
+// The autoloads draw above every view and its transition once in each frame that draws, under the update screen, the hold of a launched app and the debug tools, and an app that failed draws none.
+void ScriptPlugin::overlay(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
+    if (engine.getError() != nullptr) {
+        return;
+    }
+
+    autoloads->overlay();
 }
 
 void ScriptPlugin::requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {

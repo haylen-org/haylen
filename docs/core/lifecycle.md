@@ -646,7 +646,7 @@ scene.replace(game, {duration = 1, loading = view, loadingDelay = 0.2, minimumLo
                                                                                                    sceneEnterTransitionFinished game
 ```
 
-While the screen stays covered, the effect draws at its switch point with the last frame of the outgoing scenes and no scene at all. So the transition itself is the loading screen when the change has no loading view, and waiting costs almost no GPU work. The drawing of the plugins, the autoloads and the GUIs of no scene goes with the current scenes: into the outgoing image during the out phase, over the covered frame while the screen stays covered, and into the incoming image during the in phase. An effect that shows both scenes keeps the GUIs of no scene on the screen above it instead.
+While the screen stays covered, the effect draws at its switch point with the last frame of the outgoing scenes and no scene at all. So the transition itself is the loading screen when the change has no loading view, and waiting costs almost no GPU work. The drawing of the plugins, the autoloads and the GUIs of no scene goes with the current scenes: into the outgoing image during the out phase, over the covered frame while the screen stays covered, and into the incoming image during the in phase. An effect that shows both scenes keeps the GUIs of no scene on the screen above it instead. The hook `overlay` of an autoload always draws on the screen above the effect, so what it shows, such as a clock or a frame counter, never moves with the scenes.
 
 Once the load is done and the loading view stayed its minimum time, the view fades out into the covered frame over `loadingFadeOut` seconds, `0.25` by default. So the in phase starts from the covered frame without a cut. During the fade, the view, the autoloads and the GUIs draw over the covered frame into an image of their own. The effect blends that image over the covered frame with the opacity that is left. A `loadingFadeOut` of `0` takes the view away at once. A view over the current scenes goes away at once too, since the scenes under it keep running. That is the case before an effect that shows both scenes, or in a change without an effect.
 
@@ -808,6 +808,7 @@ Autoloads are Lua modules that load before the first scene and live for the whol
 | `update` | Once per frame, before the scenes update, when its process mode runs. |
 | `lateUpdate` | Once per frame, after the top scene got `lateUpdate`, when its process mode runs. |
 | `render`, `ui` | Every frame, after the scenes of the same pass. |
+| `overlay` | Once in each frame that draws, above every view and its transition, under the update screen, the hold of a launched app and the debug tools. It skips the frames of an app that shows the error screen. |
 | `stop` | When the app stops, after the scenes left, from the last autoload to the first. Every autoload stops even when an earlier one fails, and the first failure shows afterwards. |
 
 How autoloads are added and named:
@@ -857,6 +858,24 @@ return {
     processMode = 'always',
     start = function(self) print('The music starts.') end,
 }
+```
+
+```lua
+-- The file `source/state/clock.lua`, which shows the play time above every scene and every transition.
+local graphics2d = require('haylen.graphics2d')
+
+local clock = {seconds = 0}
+
+function clock:update(dt)
+    self.seconds = self.seconds + dt
+end
+
+function clock:overlay()
+    graphics2d.beginScreen()
+    graphics2d.drawText(nil, string.format('Time %d s', math.floor(self.seconds)), 24, 24)
+end
+
+return clock
 ```
 
 ```lua

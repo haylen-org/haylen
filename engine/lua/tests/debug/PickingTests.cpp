@@ -45,6 +45,9 @@ class PickingTest : public ::testing::Test, public test::LuaUiFixture {
                         cover:draw()
                     end
                     tree:draw()
+                    if extra then
+                        extra()
+                    end
                 end,
             })
             debug.setInspectorVisible(true)
@@ -155,6 +158,25 @@ TEST_F(PickingTest, PicksWhatDrawsOnTopAndClearsOnEmptySpace) {
 
     tap(screenOf({40.0F, 20.0F}));
     EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == box)"), "true");
+}
+
+// A draw of the app that names a value with its option "pick" offers itself to the pick, which selects that value.
+TEST_F(PickingTest, SelectsTheValuesThatDrawsNameWithPick) {
+    // clang-format off
+    getFixture().runLua(R"(
+        door, coin = {}, {}
+        extra = function()
+            graphics2d.drawRect({100, -60, 20, 20}, '#FFFFFFFF', {pick = door})
+            graphics2d.draw(graphics.whiteTexture(), 0, -80, {width = 16, height = 16, pick = coin})
+        end
+    )");
+    // clang-format on
+    frames();
+    tap(screenOf({110.0F, -50.0F}));
+    EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == door)"), "true");
+
+    tap(screenOf({0.0F, -80.0F}));
+    EXPECT_EQ(getFixture().lua("return tostring(debug.selected() == coin)"), "true");
 }
 
 // With the pick off, a press reaches the app and selects nothing.

@@ -114,6 +114,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.newMaterial(shader, uniforms)`](#graphics2dnewmaterialshader-uniforms) | A material | [Material](#material) |
 | [`graphics2d.stats()`](#graphics2dstats) | The counters of the renderer | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.drawn()`](#graphics2ddrawn) | The quads and text blocks of the open canvas | [Statistics and inspection](#statistics-and-inspection) |
+| [`graphics2d.addCanvasOverlay(fn, options)`](#graphics2daddcanvasoverlayfn-options) | A connection | [Statistics and inspection](#statistics-and-inspection) |
 
 ## Draw order
 
@@ -4535,6 +4536,44 @@ scene.push({
 })
 ```
 
+### graphics2d.addCanvasOverlay(fn, options)
+
+Draws over every canvas just before it closes and returns a [`Connection`](signal.md), which ends the overlay with its `owner` too. The function `fn(kind)` runs once for each canvas of the frame, the canvases of the UI included, with the kind of the canvas, `'world'`, `'screen'` or `'target'`, and draws in the coordinates of that canvas with the clips, the tints and the layer offsets of the canvas cleared. It suits a tool that marks every canvas, such as a grid of the world or the outline of what each canvas covers, the way the debug drawings of the engine do. An overlay never runs while another overlay draws.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | The default owner | The table or userdata whose end ends the overlay. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+-- Every world canvas shows the axes of the world through its own camera.
+local axes = {}
+graphics2d.addCanvasOverlay(function(kind)
+    if kind == 'world' then
+        graphics2d.drawLine(-1000, 0, 1000, 0, 2, '#FFFF4040')
+        graphics2d.drawLine(0, -1000, 0, 1000, 2, '#FF40FF40')
+    end
+end, {owner = axes})
+```
+
+### Picks of the inspector
+
+In development, a press on the screen picks what the app draws under it for the inspector of [`haylen.debug`](debug.md), which then shows it under its root `selected` and moves, scales and turns it with its handles. Sprites and the nodes of trees offer themselves, and any other draw takes part through its option `pick`, which names the table or the userdata that the pick selects, such as the object of the app that the draw shows. The functions [`draw`](#graphics2ddrawtexture-x-y-options), [`drawVector`](#graphics2ddrawvectorimage-x-y-options), [`drawShape`](#graphics2ddrawshaperect-options) and [`drawRect`](#graphics2ddrawrectrect-color-order), in its `order` table, take the option. The draw offers the rectangle that it covers, and the inspector edits the fields of the value, such as `x`, `y`, `rotation`, `scaleX` and `scaleY`, the way it edits a sprite. The option costs nothing while no pick runs, so a shipped app keeps it. Another type than a table or a userdata raises `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` while a pick runs.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local door = {x = 300, y = 200, width = 60, height = 120}
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({door.x, door.y, door.width, door.height}, '#FF8A5A30', {pick = door})
+    end,
+})
+```
+
 ## Errors
 
 These messages come from the functions and methods of the module, besides the errors of options that [values](#values) lists.
@@ -4542,6 +4581,7 @@ These messages come from the functions and methods of the module, besides the er
 | Message | Cause |
 | --- | --- |
 | `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.` | A draw or a canvas query ran without an open canvas. |
+| `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` | The option `pick` of a draw holds another type while a pick runs. |
 | `A camera viewport needs a positive width and height.` | The viewport of the camera of a canvas is empty. |
 | `World canvases only support a clear color with lighting or post-processing.` | A world canvas without `ambientLight` or `postProcess` got a `clear` color. |
 | `Screen canvases do not support lighting or post-processing.` | A screen canvas got `ambientLight` or `postProcess`. |

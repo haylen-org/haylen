@@ -131,6 +131,34 @@ TEST(SceneLuaTest, CustomEffectsThatShowBothScenesExitTheLeavingScenesAtTheirExi
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// An effect that a script names takes the direction and the color of every change that asks for it by name, until its connection ends.
+TEST(SceneLuaTest, PlaysTheEffectsThatScriptsNameWithTheDirectionAndColorOfEachChange) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        scene = require('haylen.scene')
+        made = {}
+        draws = 0
+        blinds = scene.addEffect('blinds', function(options)
+            made[#made + 1] = options.direction .. ' ' .. options.color.r
+            return {switchProgress = 0.5, render = function() draws = draws + 1 end}
+        end)
+        scene.push({})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    fixture.runLua("scene.push({}, {duration = 1, effect = 'blinds', direction = 'up', color = '#FF0000'})");
+    fixture.frames(3, 0.1);
+    EXPECT_EQ(fixture.lua("return table.concat(made, ', ') .. ' | ' .. draws"), "up 1.0 | 3");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_NE(fixture.lua("scene.addEffect('blinds', function() end)").find("Another transition effect already has the name \"blinds\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.addEffect('empty', function() end) scene.pop({duration = 1, effect = 'empty'})").find("The factory of a transition effect must return the table of the effect."), std::string::npos);
+
+    fixture.runLua("blinds:disconnect()");
+    EXPECT_NE(fixture.lua("scene.pop({duration = 1, effect = 'blinds'})").find("unknown value 'blinds'"), std::string::npos);
+}
+
 TEST(SceneLuaTest, PlaysBuiltInEffectsWithBothScenesAlive) {
     test::LuaFixture fixture;
     // clang-format off

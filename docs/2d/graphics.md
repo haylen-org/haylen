@@ -1348,9 +1348,9 @@ Maps of the Tiled editor draw through `graphics2d::TileMapRenderer2D::draw(rende
 
 ## Debug drawings
 
-The method `Renderer2D::addCanvasOverlay(overlay)` runs a function in every canvas just before it closes, with the clips and layer offsets of the canvas cleared. So the overlay draws over what the canvas holds, in its own coordinates, and `Renderer2D::getCanvasKind()` tells the kind of canvas it runs in. The method `Renderer2D::visitDrawn(visitor)` hands it every textured quad and block of text the canvas holds, which Lua reads with `graphics2d.drawn()`.
+The method `Renderer2D::addCanvasOverlay(overlay)` runs a function in every canvas just before it closes, with the clips and layer offsets of the canvas cleared, and Lua adds one with [`graphics2d.addCanvasOverlay(fn, {owner})`](../lua-api/graphics2d.md#graphics2daddcanvasoverlayfn-options), whose function receives the kind of the canvas. So the overlay draws over what the canvas holds, in its own coordinates, and `Renderer2D::getCanvasKind()` tells the kind of canvas it runs in. The method `Renderer2D::visitDrawn(visitor)` hands it every textured quad and block of text the canvas holds, which Lua reads with `graphics2d.drawn()`.
 
-The [debug drawings](../lua-api/debug.md#drawings) of the engine draw through these methods. They draw the shapes of physics worlds in world and render target canvases. The method `Renderer2D::drawBounds(font, color, labelSize)` outlines every textured quad and text block that the open canvas holds, and names each sprite after the path of the texture it was loaded from.
+The [debug drawings](../lua-api/debug.md#drawings) of the engine draw through these methods. The method `Renderer2D::offerPick(tag, placement, layer)` offers a draw to the pick of the inspector, which Lua draws take through their option [`pick`](../lua-api/graphics2d.md#picks-of-the-inspector). They draw the shapes of physics worlds in world and render target canvases. The method `Renderer2D::drawBounds(font, color, labelSize)` outlines every textured quad and text block that the open canvas holds, and names each sprite after the path of the texture it was loaded from.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1365,6 +1365,14 @@ scene.push({
         end
     end,
 })
+
+-- Every screen canvas, those of other scenes and of the UI included, shows its bounds.
+graphics2d.addCanvasOverlay(function(kind)
+    if kind == 'screen' then
+        local bounds = graphics2d.canvasBounds()
+        graphics2d.drawRectOutline({bounds.x, bounds.y, bounds.width, bounds.height}, 2, '#FF40C0FF')
+    end
+end)
 ```
 
 ## Performance guidance

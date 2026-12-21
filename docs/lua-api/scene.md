@@ -397,6 +397,43 @@ scene.push({name = 'map'})
 scene.replace({name = 'battle', enter = function() print('The battle begins.') end}, {duration = 0.8, ease = 'quadInOut', effect = door})
 ```
 
+### scene.addEffect(name, factory, options)
+
+Names an effect of a script, so every change asks for it by `name` in the option `effect`, like a built-in effect, and takes its `direction` and its `color`. It returns a [`Connection`](signal.md), and the name stays taken until the connection or the `owner` of the options ends. The function `factory(options)` runs for every change that names the effect, with the `direction` and the `color` of the change in `options`, `'left'` and black by default, and returns the table of the effect, which takes the fields and the `render` method of a [custom effect](#custom-effects).
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+-- Bars of the color of the change close over the outgoing scene, from the side that `direction` names, and open over the incoming one.
+local horizontal = {left = true, right = true}
+scene.addEffect('blinds', function(options)
+    return {
+        render = function(self, progress, outgoing, incoming)
+            graphics2d.beginScreen()
+            local area = graphics2d.canvasBounds()
+            local image = progress < 0.5 and outgoing or incoming
+            graphics2d.draw(image, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
+            local cover = 1 - math.abs(progress * 2 - 1)
+            for bar = 0, 7 do
+                if horizontal[options.direction] then
+                    local height = area.height / 8
+                    graphics2d.drawRect({area.x, area.y + bar * height, area.width, height * cover}, options.color)
+                else
+                    local width = area.width / 8
+                    graphics2d.drawRect({area.x + bar * width, area.y, width * cover, area.height}, options.color)
+                end
+            end
+        end,
+    }
+end)
+
+scene.push({name = 'title'})
+scene.replace({name = 'level'}, {duration = 0.6, effect = 'blinds', direction = 'up', color = '#FF203040'})
+```
+
+Another effect that already has the name raises `Another transition effect already has the name "<name>". Give the effect another name.`, and a factory that returns no table raises `The factory of a transition effect must return the table of the effect.` when a change names the effect.
+
 ## Loading
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
@@ -937,6 +974,8 @@ These messages come from the functions and methods of the module.
 | `The loading delay, the minimum loading time and the loading fade-out cannot be negative.` | The option `loadingDelay`, `minimumLoadingTime` or `loadingFadeOut` is below `0`. |
 | `A custom transition effect takes no color or direction.` | A custom effect came with the option `color` or `direction`. |
 | `The transition effect must be the name of a built-in effect or a table with a "render" method.` | The option `effect` is neither a string nor a table. |
+| `Another transition effect already has the name "<name>". Give the effect another name.` | The name of `addEffect` belongs to another effect. |
+| `The factory of a transition effect must return the table of the effect.` | The factory of an effect of `addEffect` returned something other than a table. |
 | `A transition effect needs a "render" method.` | A custom effect has no `render` method. |
 | `A transition effect needs a "switchProgress" between 0 and 1.` | The `switchProgress` of a custom effect is out of range. |
 | `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` | A custom effect with a `switchProgress` above `0` has an `exitProgress`. |

@@ -155,6 +155,17 @@ TEST_F(Graphics2DLuaTest, ListsTheTexturedQuadsAndTextOfTheOpenCanvas) {
     EXPECT_NE(render("graphics2d.drawn()").find("No canvas is active"), std::string::npos);
 }
 
+// An overlay of a script draws in every canvas just before it closes, in the coordinates of the canvas, until its connection ends.
+TEST_F(Graphics2DLuaTest, DrawsOverlaysInEveryCanvasUntilTheirConnectionEnds) {
+    lua("kinds = {} overlay = graphics2d.addCanvasOverlay(function(kind) if recording then kinds[#kinds + 1] = kind graphics2d.drawRect({0, 0, 4, 4}, '#FFFF0000') end end)");
+    EXPECT_EQ(render("recording = true graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.beginScreen() graphics2d.beginScreen() recording = false"), "nil");
+    EXPECT_EQ(lua("return table.concat(kinds, ' ')"), "world screen");
+
+    lua("kinds = {} overlay:disconnect()");
+    EXPECT_EQ(render("recording = true graphics2d.beginScreen() graphics2d.beginScreen() recording = false"), "nil");
+    EXPECT_EQ(lua("return #kinds"), "0");
+}
+
 TEST_F(Graphics2DLuaTest, DrawsBatchesAndStaticBatches) {
     lua("batch = graphics2d.newSpriteBatch(hero) batch:reserve(8)");
     EXPECT_EQ(lua("return batch:add({x = 1, y = 2}) .. batch:add({x = 3, y = 4, color = '#FFFFFF'}) .. batch:size()"), "122");

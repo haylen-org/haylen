@@ -68,20 +68,23 @@ int SpriteBinding::draw(lua_State* L) {
     return 0;
 }
 
-// The sprite covers the rectangle of its size around its pivot, placed by its position, rotation and scale, as the renderer draws it, and its position lives in the coordinates of the canvas.
 void SpriteBinding::offerPick(lua_State* L, haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::Sprite& sprite) {
     const std::uint64_t owner = lua::debug::PickRegistry::ownerOf(&sprite);
     if (renderer.isPickSearching()) {
         lua::debug::PickRegistry::remember(L, 1, owner, nullptr);
     }
 
-    const haylen::math::Vec2 source = sprite.source.isEmpty() ? sprite.texture.getSize() : sprite.source.getSize();
-    const haylen::math::Vec2 size = sprite.size.isZero() ? source : sprite.size;
+    const haylen::math::Vec2 natural = sprite.source.isEmpty() ? sprite.texture.getSize() : sprite.source.getSize();
+    renderer.offerPick({.owner = owner}, place(sprite, natural), sprite.order.layer);
+}
+
+haylen::debug::Picking::Placement SpriteBinding::place(const haylen::graphics2d::Sprite& sprite, haylen::math::Vec2 naturalSize) {
+    const haylen::math::Vec2 size = sprite.size.isZero() ? naturalSize : sprite.size;
     const haylen::math::Rect area{-sprite.pivot.x * size.x, -sprite.pivot.y * size.y, size.x, size.y};
     const haylen::math::Transform2D placed = haylen::math::Transform2D::compose(sprite.position, sprite.rotation, sprite.scale);
     haylen::debug::Picking::Placement placement{.position = sprite.position, .rotation = sprite.rotation, .scale = sprite.scale};
     placement.outline = {placed.apply(area.getMin()), placed.apply({area.getRight(), area.y}), placed.apply(area.getMax()), placed.apply({area.x, area.getBottom()})};
-    renderer.offerPick({.owner = owner}, placement, sprite.order.layer);
+    return placement;
 }
 
 void SpriteBinding::install(lua_State* L) {

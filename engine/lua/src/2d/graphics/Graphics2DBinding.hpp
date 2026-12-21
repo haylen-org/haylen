@@ -14,8 +14,11 @@
 #include "haylen/2d/graphics/SpriteData.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/debug/Picking.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
@@ -26,6 +29,10 @@ class FloatBuffer;
 
 namespace haylen::text {
 class Font;
+}
+
+namespace haylen::math {
+struct Rect;
 }
 
 namespace haylen::lua::graphics2d {
@@ -41,6 +48,32 @@ class Graphics2DBinding final {
     static void readShapeField(lua_State* L, std::string_view key, haylen::graphics2d::Shape& shape);
 
   private:
+    // The overlay that a script added to every canvas, which leaves the renderer once its connection or its owner ends. The overlay holds its link, so the link lives as long as the renderer keeps the overlay.
+    class OverlayLink final : public haylen::core::Connection::Link {
+      public:
+        explicit OverlayLink(haylen::graphics2d::Renderer2D& value) noexcept : renderer(&value) {}
+
+        void setId(std::uint64_t value) noexcept {
+            id = value;
+        }
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return renderer != nullptr;
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+
+      private:
+        haylen::graphics2d::Renderer2D* renderer;
+        std::uint64_t id = 0;
+        bool blocked = false;
+    };
+
+    static constexpr std::array<std::string_view, 1> kPickFields{"pick"};
     static constexpr std::array<std::string_view, 7> kCanvasFields{"sort", "order", "visibilityMask", "ambientLight", "clear", "postProcess", "debugDrawings"};
     static constexpr std::array<std::string_view, 5> kFadeFields{"length", "left", "top", "right", "bottom"};
     static constexpr std::array<std::string_view, 8> kImageBlendFields{"pattern", "progress", "center", "cellSize", "blockSize", "color", "reversed", "angle"};
@@ -84,6 +117,18 @@ class Graphics2DBinding final {
     static int newNineSlice(lua_State* L);
     static int newParallax(lua_State* L);
     static int blendCameras(lua_State* L);
+
+    // Pushes the value of the option `pick` of the options at index and returns its index while the inspector picks, or returns 0 and pushes nothing.
+    [[nodiscard]] static int pushPick(lua_State* L, int options);
+
+    // Offers what a draw drew to the pick of the inspector under the value at index, which it pops.
+    static void offerPick(lua_State* L, int value, const haylen::debug::Picking::Placement& placement, int layer);
+
+    // Where a rectangle turned around its center draws for the picking of the inspector, whose position is the corner of the rectangle that its `x` and `y` name.
+    [[nodiscard]] static haylen::debug::Picking::Placement placeRect(const haylen::math::Rect& rect, float rotation);
+
+    static int addCanvasOverlay(lua_State* L);
+    static void runOverlay(const lua::Owners::Function& function, const OverlayLink& link, lua_State* L, haylen::graphics2d::Renderer2D& renderer);
 
     static int beginWorld(lua_State* L);
     static int beginScreen(lua_State* L);

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "haylen/debug/Picking.hpp"
+#include "haylen/math/Vec2.hpp"
+
 struct lua_State;
 
 namespace haylen::graphics2d {
@@ -13,6 +16,9 @@ namespace haylen::lua::graphics2d {
 class SpriteBinding final {
   public:
     static void install(lua_State* L);
+
+    // Where a sprite draws for the picking of the inspector: the rectangle of its size, or of the natural size when it names none, around its pivot, placed by its position, rotation and scale in the coordinates of the canvas.
+    [[nodiscard]] static haylen::debug::Picking::Placement place(const haylen::graphics2d::Sprite& sprite, haylen::math::Vec2 naturalSize);
 
   private:
     // Pushes a material or a texture of the sprite, or nil for an empty one, and reads one back, where nil empties it.

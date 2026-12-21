@@ -1,6 +1,6 @@
 # 📖 `haylen.log`
 
-The module `haylen.log` writes messages to the engine log, each with a level that tells how serious it is. Lines from scripts, from the engine and from the `log` module of Varn go through one logger, so they appear together in one place on every platform. Use it for messages that help you follow what the app does. To stop the app and show the error screen instead, use [`haylen.reportError`](haylen.md#haylenreporterrormessage).
+The module `haylen.log` writes messages to the engine log, each with a level that tells how serious it is, and hands the lines of the log to the sinks that an app adds. Lines from scripts, from the engine and from the `log` module of Varn go through one logger, so they appear together in one place on every platform. Use it for messages that help you follow what the app does. To stop the app and show the error screen instead, use [`haylen.reportError`](haylen.md#haylenreporterrormessage).
 
 ```lua
 local log = require('haylen.log')
@@ -100,6 +100,32 @@ log.debug('This line shows only on other platforms.')
 log.warning('This line shows everywhere.')
 ```
 
+### log.addSink(fn, options)
+
+Adds a sink that hears the lines that the log writes, from scripts, from the engine and from other threads alike, and returns its [`Connection`](signal.md). The log writes lines on any thread, so the sink keeps them and calls `fn(lines)` once in each frame that has new lines, on the frame thread. The list `lines` holds every line since the last call, in the order the log wrote them, each a table with its `level` and its `message`. A sink suits a log screen inside the app or a script that sends its errors on to a server.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | The default owner | The table or userdata whose end ends the sink. |
+| `level` | `'debug'` | The lowest level that the sink hears. The current level of the log still drops the lines below it first. |
+
+A sink that is blocked through its connection drops the lines that arrive meanwhile. The function runs on the frame thread like the rest of the app, so it may write to the log, and the lines it writes reach it in the next frame.
+
+```lua
+local log = require('haylen.log')
+
+-- The newest twenty problems, which a screen of the app lists.
+local console = {problems = {}}
+log.addSink(function(lines)
+    for _, line in ipairs(lines) do
+        table.insert(console.problems, line.level .. ': ' .. line.message)
+        if #console.problems > 20 then
+            table.remove(console.problems, 1)
+        end
+    end
+end, {owner = console, level = 'warning'})
+```
+
 ## C++
 
 C++ code writes to the same log through `haylen::core::Log`. Its methods `debug`, `info`, `warning` and `error` format the message with `std::format`, and `Log::setLevel` is the same level as `log.setLevel`. The method `Log::addListener` receives every line that the log writes, from any thread.
@@ -122,4 +148,5 @@ class MapLoader final {
 | Message | Cause |
 | --- | --- |
 | `bad argument #1 to 'setLevel' (unknown value '<value>')` | The level of `log.setLevel` is not one of the four names. |
+| `Unknown option "<key>".` | The options of `log.addSink` hold a key that it does not take. |
 | `'__tostring' must return a string` | A `__tostring` metamethod of an argument returned something other than a string. |

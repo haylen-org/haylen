@@ -487,6 +487,35 @@ TEST(AutoloadTest, HearsNoInputWhileTheErrorScreenShows) {
     EXPECT_EQ(fixture.lua("return #heard"), "1");
 }
 
+// An autoload draws its overlay once in each frame, also while a transition covers the scenes, and draws none once the error screen shows.
+TEST(AutoloadTest, DrawsItsOverlayInEveryFrameUntilTheErrorScreenShows) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["clock"]}})"},
+        {"source/clock.lua", R"(
+            local graphics2d = require('haylen.graphics2d')
+            overlays = 0
+            return {overlay = function()
+                graphics2d.beginScreen()
+                graphics2d.drawRect({0, 0, 10, 10}, '#FFFFFF')
+                overlays = overlays + 1
+            end}
+        )"},
+        {"source/main.lua", "scene = require('haylen.scene') scene.push({})"},
+    });
+    // clang-format on
+    fixture.frames(1);
+    fixture.runLua("overlays = 0 scene.push({}, {duration = 1, effect = 'fade'})");
+    fixture.frames(3, 0.1);
+    EXPECT_EQ(fixture.lua("return overlays .. ' ' .. tostring(scene.transitioning())"), "3 true");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    fixture.engine().reportError("The level broke.");
+    fixture.runLua("overlays = 0");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return overlays"), "0");
+}
+
 TEST(AutoloadTest, StopsEveryAutoloadWhenOneFails) {
     // clang-format off
     test::LuaFixture fixture({

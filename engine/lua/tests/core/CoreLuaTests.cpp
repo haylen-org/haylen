@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -254,6 +255,40 @@ TEST(CoreLuaTest, WritesLogsAtTheCurrentLevel) {
     EXPECT_EQ(lines[3].first, haylen::core::Log::Level::Debug);
     EXPECT_NE(lines[3].second.find("visible"), std::string::npos);
     EXPECT_NE(fixture.lua("log.setLevel('loud')").find("bad argument #1 to 'setLevel' (unknown value 'loud')"), std::string::npos);
+}
+
+// The lines of the log reach a sink in one list once in each frame, from scripts, from C++ and from other threads alike, at its level or above.
+TEST(CoreLuaTest, HandsTheLinesOfTheLogToSinksOnceInEachFrame) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        log = require('haylen.log')
+        batches = {}
+        sink = log.addSink(function(lines)
+            local levels, messages = {}, {}
+            for _, line in ipairs(lines) do
+                levels[#levels + 1] = line.level
+                messages[#messages + 1] = line.message
+            end
+            batches[#batches + 1] = {levels = table.concat(levels, ','), messages = table.concat(messages, ',')}
+        end, {level = 'warning'})
+    )");
+    // clang-format on
+    fixture.runLua("log.info('quiet') log.warning('first')");
+    haylen::core::Log::write(haylen::core::Log::Level::Error, "second");
+    std::thread([] { haylen::core::Log::write(haylen::core::Log::Level::Warning, "third"); }).join();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return #batches .. ' ' .. batches[1].levels"), "1 warning,error,warning");
+    const std::string messages = fixture.lua("return batches[1].messages");
+    EXPECT_LT(messages.find("first"), messages.find("second"));
+    EXPECT_LT(messages.find("second"), messages.find("third"));
+    EXPECT_EQ(messages.find("quiet"), std::string::npos);
+
+    fixture.runLua("sink:disconnect() log.error('unheard')");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return #batches"), "1");
+    EXPECT_NE(fixture.lua("log.addSink(function() end, {level = 'loud'})").find("unknown value 'loud'"), std::string::npos);
+    EXPECT_NE(fixture.lua("log.addSink(function() end, {every = true})").find("Unknown option \"every\"."), std::string::npos);
 }
 
 TEST(CoreLuaTest, SchedulesTimersOnTheFrameClock) {

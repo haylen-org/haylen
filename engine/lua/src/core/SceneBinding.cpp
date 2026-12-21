@@ -24,12 +24,14 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "modules/SceneModule.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Task.hpp"
 
@@ -394,9 +396,47 @@ int SceneBinding::loadParameters(lua_State* L) {
     return 1;
 }
 
+// Names an effect with `addEffect(name, factory, {owner})`, where `factory(options)` receives the `direction` and `color` of a change that names the effect and returns the table of the effect, which takes the fields of a custom effect.
+int SceneBinding::addEffect(lua_State* L) {
+    std::string name(lua::Stack::read<std::string_view>(L, 1));
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    // clang-format off
+    haylen::core::Connection connection = engine.getService<haylen::core::SceneManager>().addEffect(std::move(name), [factory = listener.function, main](const haylen::core::TransitionEffect::Options& options) {
+        return makeEffect(*factory, main, options);
+    }, listener.lifetime);
+    // clang-format on
+    engine.getService<lua::ScriptPlugin>().getModule<lua::modules::SceneModule>().getEffects().add(connection);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+std::shared_ptr<haylen::core::TransitionEffect> SceneBinding::makeEffect(const lua::Owners::Function& factory, lua_State* L, const haylen::core::TransitionEffect::Options& options) {
+    if (!factory.push(L)) {
+        return nullptr;
+    }
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, options.direction);
+    lua_setfield(L, -2, "direction");
+    lua::Stack::push(L, options.color);
+    lua_setfield(L, -2, "color");
+    lua::Runtime::protectedCall(L, 1, 1);
+
+    if (!lua_istable(L, -1)) {
+        lua_pop(L, 1);
+        throw std::invalid_argument("The factory of a transition effect must return the table of the effect.");
+    }
+
+    auto effect = std::make_shared<lua::core::ScriptedTransition>(L, -1);
+    lua_pop(L, 1);
+    return effect;
+}
+
 int SceneBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {nullptr, nullptr},
+        {"push", &lua::Binding::native<&push>}, {"replace", &lua::Binding::native<&replace>}, {"pop", &lua::Binding::native<&pop>}, {"popTo", &lua::Binding::native<&popTo>}, {"popToRoot", &lua::Binding::native<&popToRoot>}, {"preloadAsync", &lua::Binding::native<&preloadAsync>}, {"clear", &lua::Binding::native<&clear>}, {"size", &size}, {"top", &top}, {"at", &lua::Binding::native<&at>}, {"list", &list}, {"transitioning", &transitioning}, {"loadingViewOpacity", &loadingViewOpacity}, {"state", &lua::Binding::native<&state>}, {"loadProgress", &lua::Binding::native<&sceneLoadProgress>}, {"listen", &lua::Binding::native<&listen>}, {"spawn", &lua::Binding::native<&spawn>}, {"addEffect", &lua::Binding::native<&addEffect>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
 

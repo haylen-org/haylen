@@ -1,16 +1,19 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <span>
 #include <string_view>
 
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/TransitionEffect.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::core {
 
-// Installs `haylen.scene`: the scene stack with transitions, loading views, preloads and completion promises, the load context that load hooks receive, the `listen` and `spawn` helpers that tie listeners and tasks to an owner, and the `Scene` base class for scenes written with `haylen.class`.
+// Installs `haylen.scene`: the scene stack with transitions, the transition effects that scripts add by name, loading views, preloads and completion promises, the load context that load hooks receive, the `listen` and `spawn` helpers that tie listeners and tasks to an owner, and the `Scene` base class for scenes written with `haylen.class`.
 class SceneBinding final {
   public:
     static void install(lua_State* L);
@@ -32,6 +35,11 @@ class SceneBinding final {
     // Returns the completion of a change or a preload, which calls the `onComplete` of the options at index, when there are some, and settles the promise it pushes onto the stack.
 
     static void pushScene(lua_State* L, const haylen::core::Scene& scene);
+
+    static int addEffect(lua_State* L);
+
+    // Makes the effect of a factory of Lua for the options of a change, or nothing once the owner of the factory is gone.
+    [[nodiscard]] static std::shared_ptr<haylen::core::TransitionEffect> makeEffect(const lua::Owners::Function& factory, lua_State* L, const haylen::core::TransitionEffect::Options& options);
     static void pushLoadFailure(lua_State* L, const haylen::core::SceneManager::SceneLoadFailed& failure);
 
     static int push(lua_State* L);

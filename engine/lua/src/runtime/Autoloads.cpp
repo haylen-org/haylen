@@ -189,6 +189,12 @@ void Autoloads::ui() {
     }
 }
 
+void Autoloads::overlay() {
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        call(entries[index], "overlay");
+    }
+}
+
 // Every autoload stops even when an earlier one fails, and the first failure is raised again at the end.
 void Autoloads::stop(haylen::core::Engine& engine) {
     const haylen::core::Engine::PhaseScope scope(engine, haylen::core::Engine::Phase::Lifecycle);

@@ -952,7 +952,7 @@ A bar at the top of the safe area shows the buttons `Move`, `Rotate` and `Scale`
 
 Every drag sets `selected.x`, `selected.y`, `selected.rotation`, `selected.scaleX` or `selected.scaleY`, the path of the other edits of the inspector, so the setters of Lua check each value and the line of the window says what the drag set. A node keeps its position, rotation and scale in the space of its parent, and the handles move it there. The handles stay inside the safe area.
 
-These draws can be picked: sprites that draw with [`sprite:draw()`](graphics2d.md#spritedraw), and the nodes of [node trees](nodes2d.md) that show a sprite, text or a frame, in world and screen canvases that reach the screen. Of the draws under the press, the one of the later canvas wins, then the one of the higher layer and then the one that drew last. Nothing of the pick runs outside development, and while the pick is off, no draw offers itself.
+These draws can be picked: sprites that draw with [`sprite:draw()`](graphics2d.md#spritedraw), the nodes of [node trees](nodes2d.md) that show a sprite, text or a frame, and the draws that name a value with their option [`pick`](graphics2d.md#picks-of-the-inspector), in world and screen canvases that reach the screen. Of the draws under the press, the one of the later canvas wins, then the one of the higher layer and then the one that drew last. Nothing of the pick runs outside development, and while the pick is off, no draw offers itself.
 
 ```lua
 local debug = require('haylen.debug')

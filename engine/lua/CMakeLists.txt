@@ -162,6 +162,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/FloatBufferBinding.cpp
   src/core/JobsBinding.cpp
   src/core/LogBinding.cpp
+  src/core/LogSinks.cpp
   src/core/SceneBinding.cpp
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedScene.cpp
