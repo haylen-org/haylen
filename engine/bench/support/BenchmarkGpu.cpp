@@ -5,7 +5,7 @@
 #include <format>
 #include <string_view>
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "platform/headless/HeadlessDevice.hpp"

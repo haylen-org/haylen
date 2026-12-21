@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu {
 

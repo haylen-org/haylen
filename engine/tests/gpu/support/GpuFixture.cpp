@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "support/Environment.hpp"
 #include "support/EventLoop.hpp"
 

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 
 namespace haylen::platform {

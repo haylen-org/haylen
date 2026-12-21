@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "core/EmbeddedFiles.hpp"
-#include "gpu/Devices.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
@@ -40,6 +39,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Gradient.hpp"

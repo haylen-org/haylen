@@ -10,11 +10,11 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/GpuApi.hpp"
 #include "haylen/platform/GpuSurface.hpp"

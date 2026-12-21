@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "CounterPlugin.h"
-#include "gpu/Devices.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Application.hpp"
@@ -36,6 +35,7 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/io/Package.hpp"

@@ -16,12 +16,12 @@
 #include <variant>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"

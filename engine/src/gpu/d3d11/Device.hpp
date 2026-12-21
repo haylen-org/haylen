@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/Devices.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
@@ -34,6 +33,7 @@
 #include "gpu/direct3d/WideText.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::direct3d {
 class ShaderCompiler;

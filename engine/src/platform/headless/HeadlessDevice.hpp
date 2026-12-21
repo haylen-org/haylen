@@ -16,10 +16,10 @@
 #include <utility>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"

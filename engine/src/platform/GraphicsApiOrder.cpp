@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::platform {
 

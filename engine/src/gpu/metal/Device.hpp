@@ -5,9 +5,9 @@
 #include <memory>
 #include <optional>
 
-#include "gpu/Devices.hpp"
 #include "gpu/PassRules.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::metal {
 

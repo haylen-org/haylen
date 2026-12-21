@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 #if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
 #include "support/OffscreenGlContext.hpp"

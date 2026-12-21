@@ -6,8 +6,8 @@
 #include <string_view>
 #include <utility>
 
-#include "gpu/Devices.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 

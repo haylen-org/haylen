@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/Devices.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
@@ -36,6 +35,7 @@
 #include "gpu/webgpu/Swapchain.hpp"
 #include "gpu/webgpu/UploadRing.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::webgpu {

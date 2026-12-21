@@ -17,7 +17,6 @@
 #include <vk_mem_alloc.h>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/Devices.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
@@ -35,6 +34,7 @@
 #include "gpu/vulkan/Swapchain.hpp"
 #include "gpu/vulkan/UploadMemory.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::gpu::vulkan {
 

@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
-#include "gpu/Devices.hpp"
 #include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
@@ -35,6 +34,7 @@
 #include "gpu/opengl/UniformRing.hpp"
 #include "gpu/opengl/UploadRing.hpp"
 #include "gpu/opengl/VertexArray.hpp"
+#include "haylen/gpu/Devices.hpp"
 #if !defined(__EMSCRIPTEN__)
 #include "gpu/renderdoc/Capturer.hpp"
 #endif

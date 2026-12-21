@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/Devices.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "graphics/ResourceGraveyard.hpp"
@@ -18,6 +17,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Devices.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
 

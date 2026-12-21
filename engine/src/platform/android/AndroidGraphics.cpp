@@ -1,6 +1,6 @@
 #include "platform/android/AndroidGraphics.hpp"
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::platform {
 

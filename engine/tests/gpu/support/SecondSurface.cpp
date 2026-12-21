@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 #if defined(_WIN32)
 #include <windows.h>

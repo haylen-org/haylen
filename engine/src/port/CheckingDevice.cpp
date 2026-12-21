@@ -1,6 +1,6 @@
 #include "haylen/port/CheckingDevice.hpp"
 
-#include "gpu/Devices.hpp"
+#include "haylen/gpu/Devices.hpp"
 
 namespace haylen::port {
 
