@@ -20,7 +20,7 @@
 
 namespace haylen::text {
 
-// Text written in BBCode markup, laid out with a font family and animated by effects and a typewriter reveal. Layouts are cached by width and scale, and each frame applies the effects and the reveal to a copy of the layout. Effects run while that copy is built, so a method that changes or lays out the text throws `std::logic_error` when an effect of the same text calls it.
+// Text written in BBCode markup, laid out with a font family and animated by effects and a typewriter reveal. Layouts are cached by width and scale, and each frame applies the effects and the reveal to a copy of the layout in storage that the next frame reuses, so a frame of effects allocates nothing once the text has drawn. Effects run while that copy is built, so a method that changes or lays out the text throws `std::logic_error` when an effect of the same text calls it.
 class RichText final {
   public:
     RichText(std::string markup, RichTextOptions textOptions, std::shared_ptr<RichTextRegistry> textRegistry);
@@ -108,6 +108,7 @@ class RichText final {
     [[nodiscard]] const std::vector<float>& getRevealTimes();
     [[nodiscard]] std::size_t countRevealed(float clock);
     void applyEffects(Layout& moved);
+    void gatherRun(const Layout& moved, std::size_t effect);
 
     std::string source;
     RichTextDocument document;
@@ -118,6 +119,9 @@ class RichText final {
     std::list<CachedLayout> layouts;
     std::vector<float> revealTimes;
     std::vector<std::size_t> effectStarts;
+    std::vector<Effect::Glyph> glyphStates;
+    std::vector<Effect::Glyph> runGlyphs;
+    std::vector<std::size_t> runSlots;
     Layout frame;
     std::optional<std::size_t> visibleCharacters;
     std::uint64_t builds = 0;

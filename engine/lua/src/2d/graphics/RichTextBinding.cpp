@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/FloatBufferBinding.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -158,73 +159,158 @@ int RichTextBinding::measureRichText(lua_State* L) {
     return 2;
 }
 
-// The glyph table holds `index` and `character` counted from 1, `char`, `codePoint`, `x` and `y` on the baseline, `time`, `offsetX`, `offsetY`, `color` and `visible`.
-void RichTextBinding::pushEffectGlyph(lua_State* L, const haylen::text::Effect::Glyph& glyph) {
-    lua_createtable(L, 0, 12);
-    const std::array<std::pair<const char*, double>, 5> numbers{{{"x", glyph.position.x}, {"y", glyph.position.y}, {"time", glyph.time}, {"offsetX", glyph.offset.x}, {"offsetY", glyph.offset.y}}};
-    for (const auto& [name, value] : numbers) {
-        lua_pushnumber(L, value);
+// Every buffer counts its glyphs from 1 like a Lua array, and `index` and `character` count from 1 too.
+void RichTextBinding::reserveRun(lua_State* L, ScriptedEffect& effect, std::size_t count) {
+    if (count <= effect.capacity) {
+        return;
+    }
+
+    effect.capacity = std::max(count, effect.capacity * 2);
+    const std::array<std::pair<const char*, std::shared_ptr<haylen::core::FloatBuffer>*>, 12> channels{{{"index", &effect.index}, {"character", &effect.character}, {"codePoint", &effect.codePoint}, {"x", &effect.x}, {"y", &effect.y}, {"offsetX", &effect.offsetX}, {"offsetY", &effect.offsetY}, {"red", &effect.red}, {"green", &effect.green}, {"blue", &effect.blue}, {"alpha", &effect.alpha}, {"visible", &effect.visible}}};
+    effect.run.push(L);
+    for (const auto& [name, channel] : channels) {
+        *channel = std::make_shared<haylen::core::FloatBuffer>(effect.capacity);
+        lua::Userdata::emplace<haylen::core::FloatBuffer>(L, *channel);
         lua_setfield(L, -2, name);
     }
 
-    lua_pushinteger(L, static_cast<lua_Integer>(glyph.index + 1));
-    lua_setfield(L, -2, "index");
-    lua_pushinteger(L, static_cast<lua_Integer>(glyph.character + 1));
-    lua_setfield(L, -2, "character");
-    std::string character;
-    haylen::core::Utf8::append(character, glyph.codePoint);
-    lua::Stack::push(L, character);
-    lua_setfield(L, -2, "char");
-    lua_pushinteger(L, static_cast<lua_Integer>(glyph.codePoint));
-    lua_setfield(L, -2, "codePoint");
-    lua::Stack::push(L, glyph.color);
-    lua_setfield(L, -2, "color");
-    lua::Stack::push(L, glyph.visible);
-    lua_setfield(L, -2, "visible");
+    lua_pop(L, 1);
 }
 
-// The attributes of the tag come with numbers as numbers.
-void RichTextBinding::pushEffectAttributes(lua_State* L, const haylen::text::Effect::Parameters& parameters) {
-    lua_createtable(L, 0, static_cast<int>(parameters.getValues().size()));
+void RichTextBinding::writeRun(const ScriptedEffect& effect, const haylen::text::Effect::Run& run) {
+    for (std::size_t slot = 0; slot < run.glyphs.size(); ++slot) {
+        const haylen::text::Effect::Glyph& glyph = run.glyphs[slot];
+        effect.index->getValues()[slot] = static_cast<float>(glyph.index + 1);
+        effect.character->getValues()[slot] = static_cast<float>(glyph.character + 1);
+        effect.codePoint->getValues()[slot] = static_cast<float>(glyph.codePoint);
+        effect.x->getValues()[slot] = glyph.position.x;
+        effect.y->getValues()[slot] = glyph.position.y;
+        effect.offsetX->getValues()[slot] = glyph.offset.x;
+        effect.offsetY->getValues()[slot] = glyph.offset.y;
+        effect.red->getValues()[slot] = glyph.color.r;
+        effect.green->getValues()[slot] = glyph.color.g;
+        effect.blue->getValues()[slot] = glyph.color.b;
+        effect.alpha->getValues()[slot] = glyph.color.a;
+        effect.visible->getValues()[slot] = glyph.visible ? 1.0F : 0.0F;
+    }
+}
+
+void RichTextBinding::readRun(const ScriptedEffect& effect, const haylen::text::Effect::Run& run) {
+    for (std::size_t slot = 0; slot < run.glyphs.size(); ++slot) {
+        haylen::text::Effect::Glyph& glyph = run.glyphs[slot];
+        glyph.offset = {effect.offsetX->getValues()[slot], effect.offsetY->getValues()[slot]};
+        glyph.color = {effect.red->getValues()[slot], effect.green->getValues()[slot], effect.blue->getValues()[slot], effect.alpha->getValues()[slot]};
+        glyph.visible = effect.visible->getValues()[slot] != 0.0F;
+    }
+}
+
+// Clearing the keys of the tag before keeps the slots of the table, so tags with the same attributes refill it without growing it.
+void RichTextBinding::fillAttributes(lua_State* L, const haylen::text::Effect::Parameters& parameters) {
+    const int table = lua_gettop(L);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        lua_pop(L, 1);
+        lua_pushvalue(L, -1);
+        lua_pushnil(L);
+        lua_rawset(L, table);
+    }
+
     for (const auto& [key, value] : parameters.getValues()) {
         if (lua_stringtonumber(L, value.c_str()) == 0) {
             lua::Stack::push(L, value);
         }
 
-        lua_setfield(L, -2, key.c_str());
+        lua_setfield(L, table, key.c_str());
     }
 }
 
-// The effect takes the glyph table and the attributes of its tag, and the glyph reads back the fields the effect may change.
-void RichTextBinding::runEffect(lua_State* main, const lua::Owners::Function& function, haylen::text::Effect::Glyph& glyph, const haylen::text::Effect::Parameters& parameters) {
+// The function takes the run table and the attributes of the tag, and the glyphs read back the fields that the function may change.
+void RichTextBinding::runEffect(lua_State* main, ScriptedEffect& effect, const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
     // clang-format off
     lua::Runtime::protectedRun(main, [&](lua_State* L) {
-        if (!function.push(L)) {
+        if (!effect.function->push(L)) {
             return;
         }
 
-        pushEffectGlyph(L, glyph);
-        const int table = lua_gettop(L);
-        pushEffectAttributes(L, parameters);
-        lua_pushvalue(L, table);
-        lua_insert(L, 1);
+        reserveRun(L, effect, run.glyphs.size());
+        writeRun(effect, run);
+
+        effect.run.push(L);
+        lua_pushinteger(L, static_cast<lua_Integer>(run.glyphs.size()));
+        lua_setfield(L, -2, "count");
+        lua_pushnumber(L, static_cast<lua_Number>(run.time));
+        lua_setfield(L, -2, "time");
+        effect.attributes.push(L);
+        fillAttributes(L, parameters);
         lua_call(L, 2, 0);
-        lua::Table::readField(L, 1, "offsetX", glyph.offset.x);
-        lua::Table::readField(L, 1, "offsetY", glyph.offset.y);
-        lua::Table::readField(L, 1, "color", glyph.color);
-        lua::Table::readField(L, 1, "visible", glyph.visible);
+
+        readRun(effect, run);
     });
     // clang-format on
 }
 
-// Registers a Lua effect with `registerTextEffect(name, function(glyph, attributes) ... end, {owner = owner})`, which runs for every glyph inside `[name]` each frame, and returns the connection that removes it. The effect ends with its owner, or with the default owner.
+// Reads `{keys = {{time = 0, offsetX = 0, offsetY = 0, color = 'white', easing = 'linear'}, ...}, stagger = 0, loop = true}`.
+haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int index) {
+    lua::Table::checkFields(L, index, {kKeyframeFields});
+    haylen::text::KeyframeEffect::Options options;
+    lua::Table::readField(L, index, "stagger", options.stagger);
+    lua::Table::readField(L, index, "loop", options.loop);
+
+    lua_getfield(L, index, "keys");
+    lua::Table::requireType(L, "keys", LUA_TTABLE);
+    const int keys = lua_gettop(L);
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, keys));
+    for (lua_Integer item = 1; item <= count; ++item) {
+        lua_rawgeti(L, keys, item);
+        lua::Table::requireItemType(L, "keys", item, LUA_TTABLE);
+        const int key = lua_gettop(L);
+        lua::Table::checkFields(L, key, {kKeyFields});
+        haylen::text::KeyframeEffect::Key read;
+        lua::Table::readField(L, key, "time", read.time);
+        lua::Table::readField(L, key, "offsetX", read.offset.x);
+        lua::Table::readField(L, key, "offsetY", read.offset.y);
+        lua::Table::readField(L, key, "color", read.color);
+        lua::Table::readField(L, key, "easing", read.easing);
+        options.keys.push_back(read);
+        lua_pop(L, 1);
+    }
+
+    lua_pop(L, 1);
+    return haylen::text::KeyframeEffect(std::move(options));
+}
+
+// Registers an effect with `registerTextEffect(name, effect, {owner = owner})` and returns the connection that removes it. A function runs once for each `[name]` tag and frame over the glyphs of the tag, and a table of keys plays without Lua. The effect ends with its owner, or with the default owner.
 int RichTextBinding::registerTextEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
+    if (lua_istable(L, 2)) {
+        const lua::Owners::Listener owner = lua::Owners::readOwner(L, 3);
+        haylen::text::KeyframeEffect keyframes = readKeyframes(L, 2);
+        // clang-format off
+        haylen::core::Connection connection = getRegistry(L)->registerEffect(std::move(name), [keyframes = std::move(keyframes)](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
+            keyframes.apply(run, parameters);
+        });
+        // clang-format on
+        lua::Owners::pushConnection(L, owner, std::move(connection));
+        return 1;
+    }
+
+    if (!lua_isfunction(L, 2)) {
+        return luaL_typeerror(L, 2, "function or table");
+    }
+
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 2, 3);
+    auto effect = std::make_shared<ScriptedEffect>();
+    effect->function = listener.function;
+    lua_newtable(L);
+    effect->run = lua::Reference(L, -1);
+    lua_newtable(L);
+    effect->attributes = lua::Reference(L, -1);
+    lua_pop(L, 2);
+
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    haylen::core::Connection connection = getRegistry(L)->registerEffect(std::move(name), [main, function = listener.function](haylen::text::Effect::Glyph& glyph, const haylen::text::Effect::Parameters& parameters) {
-        runEffect(main, *function, glyph, parameters);
+    haylen::core::Connection connection = getRegistry(L)->registerEffect(std::move(name), [main, effect](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
+        runEffect(main, *effect, run, parameters);
     });
     // clang-format on
     lua::Owners::pushConnection(L, listener, std::move(connection));

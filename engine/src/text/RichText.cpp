@@ -294,7 +294,7 @@ std::optional<std::string> RichText::getHintAt(math::Vec2 point) {
     return std::nullopt;
 }
 
-// Effects see every glyph of their tag, counted from the first character inside the tag, even one that draws nothing, such as a space or an image, and apply from the outermost tag in.
+// Effects see every glyph of their tag, counted from the first character inside the tag, even one that draws nothing, such as a space or an image. Each effect runs once over the glyphs of its tag, from the outermost tag in, so an inner effect sees what the outer one changed.
 void RichText::applyEffects(Layout& moved) {
     if (effectStarts.size() != effects.size()) {
         effectStarts.assign(effects.size(), 0);
@@ -309,22 +309,52 @@ void RichText::applyEffects(Layout& moved) {
         }
     }
 
-    for (Layout::Glyph& glyph : moved.glyphs) {
-        const std::vector<std::size_t>& tags = document.styles[glyph.style].effects;
-        if (tags.empty()) {
+    glyphStates.resize(moved.glyphs.size());
+    for (std::size_t slot = 0; slot < moved.glyphs.size(); ++slot) {
+        const Layout::Glyph& glyph = moved.glyphs[slot];
+        glyphStates[slot] = {.character = glyph.character, .codePoint = glyph.codePoint, .position = {glyph.position.x, glyph.baseline}, .color = glyph.color};
+    }
+
+    for (std::size_t effect = 0; effect < effects.size(); ++effect) {
+        gatherRun(moved, effect);
+        if (runGlyphs.empty()) {
             continue;
         }
 
-        Effect::Glyph moving{.character = glyph.character, .codePoint = glyph.codePoint, .position = {glyph.position.x, glyph.baseline}, .time = time, .color = glyph.color};
-        for (const std::size_t effect : tags) {
-            moving.index = glyph.character - std::min(effectStarts[effect], glyph.character);
-            effects[effect](moving, parameters[effect]);
+        effects[effect]({.glyphs = runGlyphs, .time = time}, parameters[effect]);
+        for (std::size_t member = 0; member < runSlots.size(); ++member) {
+            glyphStates[runSlots[member]] = runGlyphs[member];
+        }
+    }
+
+    for (std::size_t slot = 0; slot < moved.glyphs.size(); ++slot) {
+        Layout::Glyph& glyph = moved.glyphs[slot];
+        if (document.styles[glyph.style].effects.empty()) {
+            continue;
         }
 
-        glyph.position += moving.offset;
-        glyph.baseline += moving.offset.y;
-        glyph.color = moving.color;
-        glyph.visible = moving.visible;
+        const Effect::Glyph& state = glyphStates[slot];
+        glyph.position += state.offset;
+        glyph.baseline += state.offset.y;
+        glyph.color = state.color;
+        glyph.visible = state.visible;
+    }
+}
+
+// Collects the glyphs inside the tag of the effect, with their index counted from the start of the tag, into the storage that every frame reuses.
+void RichText::gatherRun(const Layout& moved, std::size_t effect) {
+    runGlyphs.clear();
+    runSlots.clear();
+    for (std::size_t slot = 0; slot < moved.glyphs.size(); ++slot) {
+        const std::vector<std::size_t>& tags = document.styles[moved.glyphs[slot].style].effects;
+        if (std::find(tags.begin(), tags.end(), effect) == tags.end()) {
+            continue;
+        }
+
+        Effect::Glyph& state = glyphStates[slot];
+        state.index = state.character - std::min(effectStarts[effect], state.character);
+        runSlots.push_back(slot);
+        runGlyphs.push_back(state);
     }
 }
 

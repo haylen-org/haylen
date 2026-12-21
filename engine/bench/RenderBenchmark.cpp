@@ -60,6 +60,7 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
@@ -937,13 +938,23 @@ class RenderBenchmark final {
     // Blocks of markup with colors, styles and an effect that moves every character every frame.
     static void measureRichText(core::Engine& engine, BenchmarkGpu& gpu) {
         const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<plugins::TextPlugin>().getRegistry();
+        measureBlocks(engine, gpu, "Rich text, 20 blocks with a wave", "A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.");
+
+        const text::KeyframeEffect hop({.keys = {{.time = 0.0F}, {.time = 0.25F, .offset = {0.0F, -8.0F}}, {.time = 0.5F}, {.time = 1.0F}}, .stagger = 0.05F});
+        const core::Connection hopping = registry->registerEffect("hop", [hop](const text::Effect::Run& run, const text::Effect::Parameters& parameters) { hop.apply(run, parameters); });
+        measureBlocks(engine, gpu, "Rich text, 20 blocks hopping by keys", "[hop]A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and letters that hop in a block that wraps its lines.[/hop]");
+    }
+
+    // Draws 20 blocks of the markup every frame, each moved forward by the time of a frame.
+    static void measureBlocks(core::Engine& engine, BenchmarkGpu& gpu, std::string_view name, const std::string& markup) {
+        const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<plugins::TextPlugin>().getRegistry();
         std::vector<std::unique_ptr<text::RichText>> blocks;
         for (int index = 0; index < 20; ++index) {
-            blocks.push_back(std::make_unique<text::RichText>("A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.", text::RichTextOptions{.family = engine.getService<text::FontLibrary>().getDefaultFamily(), .size = 22.0F, .maxWidth = 420.0F}, registry));
+            blocks.push_back(std::make_unique<text::RichText>(markup, text::RichTextOptions{.family = engine.getService<text::FontLibrary>().getDefaultFamily(), .size = 22.0F, .maxWidth = 420.0F}, registry));
         }
 
         // clang-format off
-        measure(engine, gpu, "Rich text, 20 blocks with a wave", [&blocks](core::Engine& current) {
+        measure(engine, gpu, name, [&blocks](core::Engine& current) {
             graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
             renderer.beginScreen();
 

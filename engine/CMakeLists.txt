@@ -896,6 +896,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Gradient.cpp
   src/text/HighlightRules.cpp
   src/text/History.cpp
+  src/text/KeyframeEffect.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
   src/text/LineHeights.cpp

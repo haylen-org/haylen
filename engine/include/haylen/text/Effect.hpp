@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -12,19 +13,24 @@
 
 namespace haylen::text {
 
-// An animation that rich text runs on every glyph inside its tag each frame, such as `[wave amp=20 freq=5]`. The built-in effects are `wave`, `shake`, `tornado`, `fade`, `rainbow` and `pulse`.
+// An animation that rich text runs over the glyphs inside its tag each frame, such as `[wave amp=20 freq=5]`. An effect runs once for each tag and frame over every glyph of the tag. The built-in effects are `wave`, `shake`, `tornado`, `fade`, `rainbow` and `pulse`.
 class Effect final {
   public:
-    // What an effect sees of one glyph, and the offset, color and visibility it may change. The index counts the characters inside the tag and the character counts them in the whole text. The position is the pen position on the baseline, and the time is the seconds the text has run.
+    // What an effect sees of one glyph, and the offset, color and visibility it may change. The index counts the characters inside the tag and the character counts them in the whole text. The position is the pen position on the baseline.
     struct Glyph {
         std::size_t index = 0;
         std::size_t character = 0;
         char32_t codePoint = 0;
         math::Vec2 position{};
-        float time = 0.0F;
         math::Vec2 offset{};
         math::Color color = math::Color::white();
         bool visible = true;
+    };
+
+    // The glyphs of one tag in one frame, in the order of the text, and the seconds the text has run. The glyphs live in storage that the text reuses every frame.
+    struct Run {
+        std::span<Glyph> glyphs;
+        float time = 0.0F;
     };
 
     // The attributes of an effect tag, where a value given as `[name=value]` is the attribute named `value`. Numbers and colors are read once, when the markup is set, rather than for every glyph.
@@ -52,14 +58,14 @@ class Effect final {
         std::map<std::string, math::Color, std::less<>> colors;
     };
 
-    using Function = std::function<void(Glyph& glyph, const Parameters& parameters)>;
+    using Function = std::function<void(const Run& run, const Parameters& parameters)>;
 
-    static void wave(Glyph& glyph, const Parameters& parameters);
-    static void shake(Glyph& glyph, const Parameters& parameters);
-    static void tornado(Glyph& glyph, const Parameters& parameters);
-    static void fade(Glyph& glyph, const Parameters& parameters);
-    static void rainbow(Glyph& glyph, const Parameters& parameters);
-    static void pulse(Glyph& glyph, const Parameters& parameters);
+    static void wave(const Run& run, const Parameters& parameters);
+    static void shake(const Run& run, const Parameters& parameters);
+    static void tornado(const Run& run, const Parameters& parameters);
+    static void fade(const Run& run, const Parameters& parameters);
+    static void rainbow(const Run& run, const Parameters& parameters);
+    static void pulse(const Run& run, const Parameters& parameters);
 
   private:
     // Positions along the line shift the phase of the moving effects, one full turn every this many pixels times tau.

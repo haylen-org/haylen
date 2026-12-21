@@ -3656,37 +3656,54 @@ print(width, height)
 
 ### graphics2d.registerTextEffect(name, effect, options)
 
-Registers a text effect that runs as `[name]...[/name]` in rich text, in `haylen.graphics2d` and in `ui.richText`, and returns a [`Connection`](signal.md#connection) that removes it. Every frame, `effect(glyph, attributes)` runs once for each glyph inside the tag. The optional `options` table takes `owner`, a table or a userdata, and the effect ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none, such as the module that registered it. Any other key raises `Unknown option "<key>".`. The table `glyph` holds these fields:
+Registers a text effect that runs as `[name]...[/name]` in rich text, in `haylen.graphics2d` and in `ui.richText`, and returns a [`Connection`](signal.md#connection) that removes it. The effect is a function or a table of keys. Every frame, it runs once for each tag over every glyph of the tag. The optional `options` table takes `owner`, a table or a userdata, and the effect ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none, such as the module that registered it. Any other key raises `Unknown option "<key>".`.
 
-| Field | Meaning |
+A function runs as `effect(run, attributes)`. The table `run` holds `count`, the number of glyphs of the tag, `time`, the seconds the text has run, and one [`FloatBuffer`](collections.md#floatbuffer) for each field of the glyphs, whose values count from 1 up to `count`:
+
+| Buffer | Meaning |
 | --- | --- |
 | `index` | The place of the glyph, counted from 1 over every character inside the tag, spaces and images included. |
 | `character` | The place of its character, counted from 1 in the whole text. |
-| `char`, `codePoint` | The character as a string and as a code point. |
+| `codePoint` | The code point of the character. |
 | `x`, `y` | The pen position of the glyph on the baseline. |
-| `time` | The seconds the text has run. |
-| `offsetX`, `offsetY`, `color`, `visible` | The fields that the effect changes. |
+| `offsetX`, `offsetY` | The offset of the glyph, which the effect changes. |
+| `red`, `green`, `blue`, `alpha` | The color of the glyph from 0 to 1, which the effect changes. |
+| `visible` | 1 when the glyph shows and 0 when it hides, which the effect changes. |
 
-The table `attributes` holds the attributes of the tag, with numbers as numbers, and `[name=value]` as `attributes.value`.
+The table `attributes` holds the attributes of the tag, with numbers as numbers, and `[name=value]` as `attributes.value`. The run, its buffers and the attributes table are the same tables every frame, and the buffers grow only for a tag longer than any before, so a frame of the effect allocates nothing.
 
-Registering a name again replaces the effect, whose connection ends. Once the connection ends, markup can no longer name the effect, while rich text that took it before keeps it until its owner ends, and a blocked connection runs nothing for the effect. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These names raise an error:
+A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `easing`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
+
+Registering a name again replaces the effect, whose connection ends. Once the connection ends, markup can no longer name the effect, while rich text that took it before keeps it until its owner ends, and a blocked connection runs nothing for the effect. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
 
 | Error | Cause |
 | --- | --- |
 | `A text effect name must be a single word, not "<name>".` | The name has spaces or is empty. |
 | `The name "<name>" belongs to a rich text tag, so no effect can take it.` | The name is a tag, such as `b` or `color`. |
 | `The name "<name>" belongs to a built-in text effect, so no other effect can take it.` | The name is `wave`, `shake`, `tornado`, `fade`, `rainbow` or `pulse`. |
-| `bad argument #2 to 'registerTextEffect' (function expected, got <type>)` | The effect is not a function. |
+| `bad argument #2 to 'registerTextEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
+| `A keyframe text effect needs at least one key.` | The list `keys` is empty. |
+| `The keys of a keyframe text effect need times of zero or more seconds, in order.` | A key has a negative time or an earlier time than the key before it. |
+| `The stagger of a keyframe text effect must be zero or more seconds.` | The stagger is negative. |
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-graphics2d.registerTextEffect('bounce', function(glyph, attributes)
+graphics2d.registerTextEffect('bounce', function(run, attributes)
     local height = attributes.height or 8
-    glyph.offsetY = glyph.offsetY - math.abs(math.sin(glyph.time * 6 + glyph.index * 0.5)) * height
+    for glyph = 1, run.count do
+        local lift = math.abs(math.sin(run.time * 6 + run.index[glyph] * 0.5)) * height
+        run.offsetY[glyph] = run.offsetY[glyph] - lift
+    end
 end)
 
-local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce]', {size = 64})
+graphics2d.registerTextEffect('rise', {
+    stagger = 0.05,
+    loop = false,
+    keys = {{time = 0, offsetY = 20, color = '#00FFFFFF', easing = 'cubicOut'}, {time = 0.4}},
+})
+
+local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Level 2[/rise]', {size = 64})
 ```
 
 ### graphics2d.registerTextIcon(name, texture, options)

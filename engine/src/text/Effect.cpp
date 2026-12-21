@@ -89,56 +89,68 @@ float Effect::randomAngle(std::size_t character, std::int64_t step) noexcept {
     return static_cast<float>(hash >> 40U) / static_cast<float>(1U << 24U) * math::Math::kTau;
 }
 
-void Effect::wave(Glyph& glyph, const Parameters& parameters) {
+void Effect::wave(const Run& run, const Parameters& parameters) {
     const float amplitude = parameters.getNumber("amp", 20.0F);
     const float frequency = parameters.getNumber("freq", 5.0F);
-    glyph.offset.y += std::sin(frequency * glyph.time + glyph.position.x / kPhaseSpan) * amplitude / 10.0F;
-}
-
-// Each character jumps to a new random offset `rate` times a second, easing there over the first half of the step.
-void Effect::shake(Glyph& glyph, const Parameters& parameters) {
-    const float rate = std::max(parameters.getNumber("rate", 20.0F), 0.001F);
-    const float level = parameters.getNumber("level", 5.0F);
-    const double steps = static_cast<double>(glyph.time) * static_cast<double>(rate);
-    const double whole = std::floor(steps);
-    const auto step = static_cast<std::int64_t>(std::fmod(whole, kShakeSteps));
-    const auto blend = static_cast<float>(std::min((steps - whole) * 2.0, 1.0));
-    const float previous = randomAngle(glyph.character, step - 1);
-    const float current = randomAngle(glyph.character, step);
-    const math::Vec2 from{std::sin(previous), std::cos(previous)};
-    const math::Vec2 to{std::sin(current), std::cos(current)};
-    glyph.offset += (from + (to - from) * blend) * (level / 10.0F);
-}
-
-void Effect::tornado(Glyph& glyph, const Parameters& parameters) {
-    const float radius = parameters.getNumber("radius", 10.0F);
-    const float frequency = parameters.getNumber("freq", 1.0F);
-    const float phase = frequency * glyph.time + glyph.position.x / kPhaseSpan;
-    glyph.offset += math::Vec2{std::sin(phase), std::cos(phase)} * radius;
-}
-
-void Effect::fade(Glyph& glyph, const Parameters& parameters) {
-    const float start = parameters.getNumber("start", 0.0F);
-    const float length = std::max(parameters.getNumber("length", 10.0F), 1.0F);
-    const auto index = static_cast<float>(glyph.index);
-    if (index >= start) {
-        glyph.color.a *= std::max(1.0F - (index - start) / length, 0.0F);
+    for (Glyph& glyph : run.glyphs) {
+        glyph.offset.y += std::sin(frequency * run.time + glyph.position.x / kPhaseSpan) * amplitude / 10.0F;
     }
 }
 
-void Effect::rainbow(Glyph& glyph, const Parameters& parameters) {
+// Each character jumps to a new random offset `rate` times a second, easing there over the first half of the step.
+void Effect::shake(const Run& run, const Parameters& parameters) {
+    const float rate = std::max(parameters.getNumber("rate", 20.0F), 0.001F);
+    const float level = parameters.getNumber("level", 5.0F);
+    const double steps = static_cast<double>(run.time) * static_cast<double>(rate);
+    const double whole = std::floor(steps);
+    const auto step = static_cast<std::int64_t>(std::fmod(whole, kShakeSteps));
+    const auto blend = static_cast<float>(std::min((steps - whole) * 2.0, 1.0));
+    for (Glyph& glyph : run.glyphs) {
+        const float previous = randomAngle(glyph.character, step - 1);
+        const float current = randomAngle(glyph.character, step);
+        const math::Vec2 from{std::sin(previous), std::cos(previous)};
+        const math::Vec2 to{std::sin(current), std::cos(current)};
+        glyph.offset += (from + (to - from) * blend) * (level / 10.0F);
+    }
+}
+
+void Effect::tornado(const Run& run, const Parameters& parameters) {
+    const float radius = parameters.getNumber("radius", 10.0F);
+    const float frequency = parameters.getNumber("freq", 1.0F);
+    for (Glyph& glyph : run.glyphs) {
+        const float phase = frequency * run.time + glyph.position.x / kPhaseSpan;
+        glyph.offset += math::Vec2{std::sin(phase), std::cos(phase)} * radius;
+    }
+}
+
+void Effect::fade(const Run& run, const Parameters& parameters) {
+    const float start = parameters.getNumber("start", 0.0F);
+    const float length = std::max(parameters.getNumber("length", 10.0F), 1.0F);
+    for (Glyph& glyph : run.glyphs) {
+        const auto index = static_cast<float>(glyph.index);
+        if (index >= start) {
+            glyph.color.a *= std::max(1.0F - (index - start) / length, 0.0F);
+        }
+    }
+}
+
+void Effect::rainbow(const Run& run, const Parameters& parameters) {
     const float frequency = std::max(parameters.getNumber("freq", 1.0F), 0.0F);
     const float saturation = parameters.getNumber("sat", 0.8F);
     const float value = parameters.getNumber("val", 0.8F);
     const float speed = parameters.getNumber("speed", 1.0F);
-    glyph.color = math::Color::fromHsv(frequency * std::fabs(glyph.time * speed + glyph.position.x / kPhaseSpan), saturation, value, glyph.color.a);
+    for (Glyph& glyph : run.glyphs) {
+        glyph.color = math::Color::fromHsv(frequency * std::fabs(run.time * speed + glyph.position.x / kPhaseSpan), saturation, value, glyph.color.a);
+    }
 }
 
-void Effect::pulse(Glyph& glyph, const Parameters& parameters) {
+void Effect::pulse(const Run& run, const Parameters& parameters) {
     const float frequency = std::max(parameters.getNumber("freq", 1.0F), 0.001F);
     const math::Color tint = parameters.getColor("color", math::Color{1.0F, 1.0F, 1.0F, 0.25F});
-    const float amount = ease(pingPong(glyph.time, 1.0F / frequency) * frequency, parameters.getNumber("ease", -2.0F));
-    glyph.color = math::Color::lerp(glyph.color, glyph.color * tint, amount);
+    const float amount = ease(pingPong(run.time, 1.0F / frequency) * frequency, parameters.getNumber("ease", -2.0F));
+    for (Glyph& glyph : run.glyphs) {
+        glyph.color = math::Color::lerp(glyph.color, glyph.color * tint, amount);
+    }
 }
 
 } // namespace haylen::text

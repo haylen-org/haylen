@@ -57,7 +57,7 @@ class Owners final {
         Reference previous;
     };
 
-    // A listener that a binding registers: its owner on the stack, or 0 without one, the lifetime its connection ends with and its function.
+    // A listener that a binding registers: its owner on the stack, or 0 without one, the lifetime its connection ends with and its function, which a registration without a Lua function leaves empty.
     struct Listener {
         int owner = 0;
         haylen::core::Lifetime lifetime;
@@ -69,6 +69,9 @@ class Owners final {
 
     // Reads a listener from the function at `function` and the optional `{owner = owner}` table at `options`, taking the default owner without one, which it pushes, or the value at `fallback` when there is no default owner either, or none with a `fallback` of 0.
     [[nodiscard]] static Listener readListener(lua_State* L, int function, int options, int fallback = 0);
+
+    // Reads the owner of a registration without a Lua function from the optional `{owner = owner}` table at `options` the way `readListener` does, and leaves the function of the listener empty.
+    [[nodiscard]] static Listener readOwner(lua_State* L, int options, int fallback = 0);
 
     // Ends the connection of the listener with its owner and pushes the connection, which the binding returns.
     static void pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection);

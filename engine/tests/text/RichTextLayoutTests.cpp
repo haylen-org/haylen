@@ -17,6 +17,7 @@
 #include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
@@ -282,7 +283,14 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     EXPECT_NEAR(glyphOf(moved, U'w').position.y - w.position.y, std::sin(2.0F * 0.25F + w.position.x / 50.0F) * 5.0F, 0.001F);
     EXPECT_FLOAT_EQ(glyphOf(moved, U's').position.y, glyphOf(laid, U's').position.y);
 
-    registry()->registerEffect("everyOther", [](Effect::Glyph& glyph, const Effect::Parameters& parameters) { glyph.visible = glyph.index % static_cast<std::size_t>(parameters.getNumber("step", 2.0F)) == 0; });
+    // clang-format off
+    registry()->registerEffect("everyOther", [](const Effect::Run& run, const Effect::Parameters& parameters) {
+        const auto step = static_cast<std::size_t>(parameters.getNumber("step", 2.0F));
+        for (Effect::Glyph& glyph : run.glyphs) {
+            glyph.visible = glyph.index % step == 0;
+        }
+    });
+    // clang-format on
     RichText skipping = make("[everyOther]abcd[/everyOther][fade start=0 length=4]wxyz[/fade]");
     const Layout& skipped = skipping.getFrame();
     EXPECT_TRUE(glyphOf(skipped, U'a').visible);
@@ -308,14 +316,24 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
 
     RichText broken = make("[wave amp=loud]x[/wave]");
     EXPECT_THROW((void)broken.getFrame(), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("wave", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("b", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("gradient", [](Effect::Glyph&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->registerEffect("wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->registerEffect("b", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->registerEffect("gradient", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
 
     // An effect whose owner ended reads as absent for new markup and frees its name for the next registration, and the text that took it shows plain glyphs from its next frame, while an effect without an owner stays until its connection ends.
     core::LifetimeSource owner;
-    const core::Connection hiding = registry()->registerEffect("hide", [](Effect::Glyph& glyph, const Effect::Parameters&) { glyph.visible = false; }, owner.getLifetime());
-    core::Connection unowned = registry()->registerEffect("blank", [](Effect::Glyph& glyph, const Effect::Parameters&) { glyph.visible = false; });
+    // clang-format off
+    const core::Connection hiding = registry()->registerEffect("hide", [](const Effect::Run& run, const Effect::Parameters&) {
+        for (Effect::Glyph& glyph : run.glyphs) {
+            glyph.visible = false;
+        }
+    }, owner.getLifetime());
+    core::Connection unowned = registry()->registerEffect("blank", [](const Effect::Run& run, const Effect::Parameters&) {
+        for (Effect::Glyph& glyph : run.glyphs) {
+            glyph.visible = false;
+        }
+    });
+    // clang-format on
     RichText hidden = make("[hide]ab[/hide][blank]cd[/blank]");
     EXPECT_FALSE(glyphOf(hidden.getFrame(), U'a').visible);
     EXPECT_FALSE(glyphOf(hidden.getFrame(), U'c').visible);
@@ -329,11 +347,66 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     EXPECT_TRUE(unowned.isConnected());
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
 
-    const core::Connection again = registry()->registerEffect("hide", [](Effect::Glyph&, const Effect::Parameters&) {});
+    const core::Connection again = registry()->registerEffect("hide", [](const Effect::Run&, const Effect::Parameters&) {});
     EXPECT_NE(registry()->findEffect("hide"), nullptr);
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
     unowned.disconnect();
     EXPECT_EQ(registry()->findEffect("blank"), nullptr);
+}
+
+// An effect runs once for each tag and frame over every glyph of the tag, and a frame of effects allocates nothing once the text has drawn.
+TEST_F(RichTextLayoutTest, RunsEachEffectOnceOverTheGlyphsOfItsTag) {
+    std::size_t runs = 0;
+    std::size_t glyphs = 0;
+    // clang-format off
+    const core::Connection tallying = registry()->registerEffect("tally", [&runs, &glyphs](const Effect::Run& run, const Effect::Parameters&) {
+        ++runs;
+        glyphs += run.glyphs.size();
+    });
+    // clang-format on
+    RichText tallied = make("[tally]ab[/tally] [tally]cde[/tally]");
+    static_cast<void>(tallied.getFrame());
+    EXPECT_EQ(runs, 2U);
+    EXPECT_EQ(glyphs, 5U);
+
+    RichText moving = make("[wave][tally]abc[/tally][/wave] [shake]de[/shake] [rainbow]f[/rainbow]");
+    moving.update(1.0F / 60.0F);
+    static_cast<void>(moving.getFrame());
+    const test::AllocationTracker allocations;
+    for (int frame = 0; frame < 3; ++frame) {
+        moving.update(1.0F / 60.0F);
+        static_cast<void>(moving.getFrame());
+    }
+
+    EXPECT_EQ(allocations.getTotal(), 0U);
+}
+
+// A keyframe effect moves every glyph along its keys, each glyph later than the one before it by the stagger, multiplies its color, and plays faster with the attribute speed.
+TEST_F(RichTextLayoutTest, PlaysTheKeysOfAKeyframeEffect) {
+    const KeyframeEffect rising({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}}}, .stagger = 0.5F, .loop = false});
+    const KeyframeEffect looping({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}}}});
+    const core::Connection rise = registry()->registerEffect("rise", [rising](const Effect::Run& run, const Effect::Parameters& parameters) { rising.apply(run, parameters); });
+    const core::Connection loop = registry()->registerEffect("loop", [looping](const Effect::Run& run, const Effect::Parameters& parameters) { looping.apply(run, parameters); });
+
+    RichText text = make("[rise]ab[/rise][rise speed=2]c[/rise][loop]d[/loop]");
+    text.update(0.5F);
+    const Layout laid = text.getLayout();
+    const Layout& halfway = text.getFrame();
+    EXPECT_NEAR(glyphOf(halfway, U'a').position.y - glyphOf(laid, U'a').position.y, -5.0F, 0.001F);
+    EXPECT_NEAR(glyphOf(halfway, U'a').color.a, glyphOf(laid, U'a').color.a * 0.75F, 0.001F);
+    EXPECT_NEAR(glyphOf(halfway, U'b').position.y - glyphOf(laid, U'b').position.y, 0.0F, 0.001F);
+    EXPECT_NEAR(glyphOf(halfway, U'c').position.y - glyphOf(laid, U'c').position.y, -10.0F, 0.001F);
+    EXPECT_NEAR(glyphOf(halfway, U'd').position.y - glyphOf(laid, U'd').position.y, -5.0F, 0.001F);
+
+    text.update(1.0F);
+    const Layout& later = text.getFrame();
+    EXPECT_NEAR(glyphOf(later, U'a').position.y - glyphOf(laid, U'a').position.y, -10.0F, 0.001F);
+    EXPECT_NEAR(glyphOf(later, U'b').position.y - glyphOf(laid, U'b').position.y, -10.0F, 0.001F);
+    EXPECT_NEAR(glyphOf(later, U'd').position.y - glyphOf(laid, U'd').position.y, -5.0F, 0.001F);
+
+    EXPECT_THROW(KeyframeEffect(KeyframeEffect::Options{}), std::invalid_argument);
+    EXPECT_THROW(KeyframeEffect({.keys = {{.time = 1.0F}, {.time = 0.5F}}}), std::invalid_argument);
+    EXPECT_THROW(KeyframeEffect({.keys = {{.time = 0.0F}}, .stagger = -1.0F}), std::invalid_argument);
 }
 
 // The attributes of an effect take only finite numbers, so an infinite or undefined amplitude is reported like any other value that is no number.

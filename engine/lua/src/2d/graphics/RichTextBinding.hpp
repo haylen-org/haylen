@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -8,11 +9,14 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/Effect.hpp"
+#include "haylen/text/KeyframeEffect.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
@@ -61,10 +65,42 @@ class RichTextBinding final {
     [[nodiscard]] static haylen::math::Color readTint(lua_State* L, int index);
     static void readFonts(lua_State* L, std::vector<haylen::plugins::TextPlugin::FontName>& fontNames);
 
-    // Runs a Lua effect on one glyph, which reads and writes the fields of a glyph table and reads the attributes of its tag.
-    static void runEffect(lua_State* main, const lua::Owners::Function& function, haylen::text::Effect::Glyph& glyph, const haylen::text::Effect::Parameters& parameters);
-    static void pushEffectGlyph(lua_State* L, const haylen::text::Effect::Glyph& glyph);
-    static void pushEffectAttributes(lua_State* L, const haylen::text::Effect::Parameters& parameters);
+    // The Lua side of an effect that a function scripts: the function, the run table that it receives with a float buffer for each field of the glyphs, and the table of the attributes of the tag. Every run reuses them, so a frame allocates nothing once the buffers fit the longest run.
+    struct ScriptedEffect {
+        std::shared_ptr<lua::Owners::Function> function;
+        lua::Reference run;
+        lua::Reference attributes;
+        std::shared_ptr<haylen::core::FloatBuffer> index;
+        std::shared_ptr<haylen::core::FloatBuffer> character;
+        std::shared_ptr<haylen::core::FloatBuffer> codePoint;
+        std::shared_ptr<haylen::core::FloatBuffer> x;
+        std::shared_ptr<haylen::core::FloatBuffer> y;
+        std::shared_ptr<haylen::core::FloatBuffer> offsetX;
+        std::shared_ptr<haylen::core::FloatBuffer> offsetY;
+        std::shared_ptr<haylen::core::FloatBuffer> red;
+        std::shared_ptr<haylen::core::FloatBuffer> green;
+        std::shared_ptr<haylen::core::FloatBuffer> blue;
+        std::shared_ptr<haylen::core::FloatBuffer> alpha;
+        std::shared_ptr<haylen::core::FloatBuffer> visible;
+        std::size_t capacity = 0;
+    };
+
+    static constexpr std::array<std::string_view, 3> kKeyframeFields{"keys", "stagger", "loop"};
+    static constexpr std::array<std::string_view, 5> kKeyFields{"time", "offsetX", "offsetY", "color", "easing"};
+
+    // Runs a Lua effect once over the glyphs of a tag: the buffers of the run table take the glyphs, the function reads and writes them, and the glyphs read back their offset, color and visibility.
+    static void runEffect(lua_State* main, ScriptedEffect& effect, const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters);
+
+    // Makes the buffers of the run table hold at least `count` glyphs, growing them to twice their size or more.
+    static void reserveRun(lua_State* L, ScriptedEffect& effect, std::size_t count);
+    static void writeRun(const ScriptedEffect& effect, const haylen::text::Effect::Run& run);
+    static void readRun(const ScriptedEffect& effect, const haylen::text::Effect::Run& run);
+
+    // Fills the attributes table on top of the stack with the attributes of a tag, with numbers as numbers, after it forgot those of the tag before.
+    static void fillAttributes(lua_State* L, const haylen::text::Effect::Parameters& parameters);
+
+    // Reads the keys of an effect that the engine plays without Lua from the table at the index.
+    [[nodiscard]] static haylen::text::KeyframeEffect readKeyframes(lua_State* L, int index);
 
     static void pushGlyphs(lua_State* L, const haylen::text::Layout& frame);
     static void pushBoxes(lua_State* L, const haylen::text::Layout& frame);

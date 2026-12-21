@@ -63,9 +63,9 @@ core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Func
 
     registered = entry;
     // clang-format off
-    effects.insert_or_assign(std::move(name), [running = std::shared_ptr<const EffectEntry>(entry)](Effect::Glyph& glyph, const Effect::Parameters& parameters) {
+    effects.insert_or_assign(std::move(name), [running = std::shared_ptr<const EffectEntry>(entry)](const Effect::Run& run, const Effect::Parameters& parameters) {
         if (!running->blocked && !running->owner.isEnded()) {
-            running->effect(glyph, parameters);
+            running->effect(run, parameters);
         }
     });
     // clang-format on

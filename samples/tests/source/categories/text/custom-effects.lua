@@ -1,4 +1,4 @@
--- Custom effects: `graphics2d.registerTextEffect` adds a tag whose Lua function moves, colors and hides each glyph every frame from its index, its position and the time, and `graphics2d.registerTextIcon` adds images that `[icon]` shows inline.
+-- Custom effects: `graphics2d.registerTextEffect` adds a tag whose Lua function runs once a frame over float buffers of the glyphs of the tag and moves, colors and hides them from their index, their position and the time, or whose keys the engine plays without Lua, and `graphics2d.registerTextIcon` adds images that `[icon]` shows inline.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -10,11 +10,10 @@ local fonts = require('categories.text.fonts')
 local CustomEffects = haylen.class('CustomEffects', TextTest)
 
 CustomEffects.code = [[
-graphics2d.registerTextEffect('bounce', function(glyph, attributes)
-    glyph.offsetY = glyph.offsetY - math.abs(math.sin(glyph.time * 5 + glyph.index * 0.45)) * (attributes.height or 16)
-end)
+graphics2d.registerTextEffect('bounce', {stagger = 0.08, keys = {
+    {time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}}})
 graphics2d.registerTextIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}))
-local line = graphics2d.newRichText('[bounce height=20]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
+local line = graphics2d.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
 
 -- The text starts this far below its tag, and the tag and the text take this much height together.
 CustomEffects.textTop = 52
@@ -22,7 +21,7 @@ CustomEffects.block = 120
 
 CustomEffects.lines = {
     {'[ghost speed=2]', '[ghost speed=2]The ghost of the old keeper[/ghost]'},
-    {'[bounce height=20]', '[bounce height=20]Jump over the waves![/bounce]'},
+    {'[bounce speed=1.5]', '[bounce speed=1.5]Jump over the waves![/bounce]'},
     {'[glitch rate=8]', '[glitch rate=8]SIGNAL LOST, SIGNAL FOUND[/glitch]'},
     {'[heartbeat bpm=90]', '[heartbeat bpm=90]Low health[/heartbeat] [icon=heart]'},
     {'[drop cycle=4]', '[drop cycle=4]Treasure found[/drop] [icon=coin] [icon=coin]'},
@@ -31,57 +30,78 @@ CustomEffects.lines = {
     {'[sparkle rate=3]', '[sparkle rate=3]Golden crown[/sparkle] [icon=coin]'},
 }
 
--- A ghost fades along the word between a third and its full opacity and floats up as it shows.
-function CustomEffects.ghost(glyph, attributes)
-    local wave = 0.5 + 0.5 * math.sin(glyph.time * (attributes.speed or 2) + glyph.index * 0.6)
-    glyph.color = string.format('#%02XE0F0FF', math.floor((0.3 + 0.7 * wave) * 255))
-    glyph.offsetY = glyph.offsetY - wave * 8
-end
+-- Letters hop one after another and rest before the next hop, which the engine plays from these keys without Lua.
+CustomEffects.bounce = {
+    stagger = 0.08,
+    keys = {{time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}},
+}
 
--- Letters hop one after another, as high as the `height` attribute.
-function CustomEffects.bounce(glyph, attributes)
-    glyph.offsetY = glyph.offsetY - math.abs(math.sin(glyph.time * 5 + glyph.index * 0.45)) * (attributes.height or 16)
+-- A ghost fades along the word between a third and its full opacity and floats up as it shows.
+function CustomEffects.ghost(run, attributes)
+    local speed = attributes.speed or 2
+    for glyph = 1, run.count do
+        local wave = 0.5 + 0.5 * math.sin(run.time * speed + run.index[glyph] * 0.6)
+        run.red[glyph], run.green[glyph], run.blue[glyph] = 0xE0 / 255, 0xF0 / 255, 1
+        run.alpha[glyph] = 0.3 + 0.7 * wave
+        run.offsetY[glyph] = run.offsetY[glyph] - wave * 8
+    end
 end
 
 -- A glitch shakes the whole line sideways on some ticks, a few times a second, and flashes a run of glyphs cyan, so the letters keep their spacing.
-function CustomEffects.glitch(glyph, attributes)
-    local tick = math.floor(glyph.time * (attributes.rate or 8))
+function CustomEffects.glitch(run, attributes)
+    local tick = math.floor(run.time * (attributes.rate or 8))
     local noise = tick * 7919 % 97
     if noise >= 30 then
         return
     end
-    glyph.offsetX = glyph.offsetX + (noise % 3 - 1) * 5
     local start = tick * 104729 % 20
-    if glyph.index >= start and glyph.index < start + 4 then
-        glyph.color = '#FF40FFFF'
+    for glyph = 1, run.count do
+        run.offsetX[glyph] = run.offsetX[glyph] + (noise % 3 - 1) * 5
+        local index = run.index[glyph]
+        if index >= start and index < start + 4 then
+            run.red[glyph], run.green[glyph], run.blue[glyph], run.alpha[glyph] = 0x40 / 255, 1, 1, 1
+        end
     end
 end
 
 -- A sparkle twinkles each glyph to gold and back on a beat of its own.
-function CustomEffects.sparkle(glyph, attributes)
-    local beat = 0.5 + 0.5 * math.sin(glyph.time * (attributes.rate or 3) + glyph.index * 1.7)
-    glyph.color = string.format('#FFFF%02X%02X', math.floor(255 - beat * 54), math.floor(255 - beat * 195))
+function CustomEffects.sparkle(run, attributes)
+    local rate = attributes.rate or 3
+    for glyph = 1, run.count do
+        local beat = 0.5 + 0.5 * math.sin(run.time * rate + run.index[glyph] * 1.7)
+        run.red[glyph], run.alpha[glyph] = 1, 1
+        run.green[glyph] = (255 - beat * 54) / 255
+        run.blue[glyph] = (255 - beat * 195) / 255
+    end
 end
 
 -- A heartbeat reddens the word on each beat and lifts it.
-function CustomEffects.heartbeat(glyph, attributes)
-    local phase = (glyph.time * (attributes.bpm or 72) / 60) % 1
+function CustomEffects.heartbeat(run, attributes)
+    local phase = (run.time * (attributes.bpm or 72) / 60) % 1
     local beat = math.max(0, 1 - phase * 6)
-    glyph.color = string.format('#FFFF%02X%02X', math.floor(255 - beat * 200), math.floor(255 - beat * 200))
-    glyph.offsetY = glyph.offsetY - beat * 6
+    local fade = (255 - beat * 200) / 255
+    for glyph = 1, run.count do
+        run.red[glyph], run.green[glyph], run.blue[glyph], run.alpha[glyph] = 1, fade, fade, 1
+        run.offsetY[glyph] = run.offsetY[glyph] - beat * 6
+    end
 end
 
 -- Letters drop into place one by one and start over every few seconds.
-function CustomEffects.drop(glyph, attributes)
+function CustomEffects.drop(run, attributes)
     local cycle = attributes.cycle or 4
-    local elapsed = glyph.time % cycle - glyph.index * 0.08
-    glyph.visible = elapsed > 0
-    glyph.offsetY = glyph.offsetY - math.max(0, 1 - elapsed * 4) * 60
+    for glyph = 1, run.count do
+        local elapsed = run.time % cycle - run.index[glyph] * 0.08
+        run.visible[glyph] = elapsed > 0 and 1 or 0
+        run.offsetY[glyph] = run.offsetY[glyph] - math.max(0, 1 - elapsed * 4) * 60
+    end
 end
 
 -- A blink like a text cursor hides the glyphs half of the time.
-function CustomEffects.blink(glyph, attributes)
-    glyph.visible = math.floor(glyph.time * (attributes.rate or 2)) % 2 == 0
+function CustomEffects.blink(run, attributes)
+    local shown = math.floor(run.time * (attributes.rate or 2)) % 2 == 0 and 1 or 0
+    for glyph = 1, run.count do
+        run.visible[glyph] = shown
+    end
 end
 
 function CustomEffects:init(entry)
@@ -103,7 +123,7 @@ function CustomEffects:init(entry)
 end
 
 function CustomEffects:enter()
-    self:frame{code = CustomEffects.code, hint = 'Each effect is a few lines of Lua in "source/categories/text/custom-effects.lua". An effect sees the glyph index inside its tag, the character in the whole text, the pen position and the time, and the same time always gives the same picture.'}
+    self:frame{code = CustomEffects.code, hint = 'Each effect is a few lines of Lua in "source/categories/text/custom-effects.lua", which run once a frame over every glyph of the tag, and "bounce" is keys that play without Lua. The same time always gives the same picture.'}
 end
 
 function CustomEffects:update(dt)

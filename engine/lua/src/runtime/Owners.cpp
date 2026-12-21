@@ -152,6 +152,12 @@ haylen::core::Lifetime Owners::getLifetime(lua_State* L, int owner) {
 
 Owners::Listener Owners::readListener(lua_State* L, int function, int options, int fallback) {
     luaL_checktype(L, function, LUA_TFUNCTION);
+    Listener listener = readOwner(L, options, fallback);
+    listener.function = std::make_shared<Function>(L, function, listener.owner);
+    return listener;
+}
+
+Owners::Listener Owners::readOwner(lua_State* L, int options, int fallback) {
     Listener listener;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
@@ -177,7 +183,6 @@ Owners::Listener Owners::readListener(lua_State* L, int function, int options, i
         listener.lifetime = getLifetime(L, listener.owner);
     }
 
-    listener.function = std::make_shared<Function>(L, function, listener.owner);
     return listener;
 }
 
