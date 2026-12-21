@@ -816,6 +816,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebSocketServer.cpp
   src/net/WebSocketServerPeer.cpp
   src/net/WebSocketTransport.cpp
+  src/net/quic/QuicVarint.cpp
+  src/net/quic/WebTransportWire.cpp
   src/nodes/Component.cpp
   src/nodes/ComponentPool.cpp
   src/nodes/ComponentStore.cpp

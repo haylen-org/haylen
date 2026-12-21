@@ -303,6 +303,7 @@ set(HAYLEN_TEST_SOURCES
   net/WebSocketProtocolTests.cpp
   net/WebSocketServerTests.cpp
   net/WebSocketTests.cpp
+  net/quic/WebTransportWireTests.cpp
   nodes/NodeSerializerTests.cpp
   platform/AccessibilityServiceTests.cpp
   platform/AccessibilityTests.cpp
@@ -691,6 +692,13 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-message-framing-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-message-framing-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-message-framing-fuzzer)
+
+  add_executable(haylen-webtransport-wire-fuzzer fuzz/WebTransportWireFuzzer.cpp)
+  set_target_properties(haylen-webtransport-wire-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_include_directories(haylen-webtransport-wire-fuzzer PRIVATE "${HAYLEN_ENGINE_DIR}/src")
+  target_link_libraries(haylen-webtransport-wire-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-webtransport-wire-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-webtransport-wire-fuzzer)
 
   add_executable(haylen-highlight-rules-fuzzer fuzz/HighlightRulesFuzzer.cpp)
   set_target_properties(haylen-highlight-rules-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
