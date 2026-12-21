@@ -1,11 +1,14 @@
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 
+#include <array>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
 #include "3d/navigation/NavVolumeState3D.hpp"
+#include "3d/navigation/NavigationDrawing3D.hpp"
 #include "3d/navigation/VolumeBaker3D.hpp"
 #include "haylen/3d/navigation/VolumeSearch3D.hpp"
 
@@ -123,6 +126,25 @@ std::vector<NavVolume3D::Cell> NavVolume3D::getCells() const {
     }
 
     return cells;
+}
+
+// The label writes into a buffer on the stack, so a drawing of the volume allocates nothing.
+void NavVolume3D::debugDraw(const debug::DebugDrawClient& target) const {
+    const math::Vec3 center = (state->bounds.min + state->bounds.max) * 0.5F;
+    const math::Vec3 halfExtents = (state->bounds.max - state->bounds.min) * 0.5F;
+    NavigationDrawing3D::drawBox(target, center, halfExtents, 0.0F, NavigationDrawing3D::kRegular, NavigationDrawing3D::kBounds);
+
+    std::array<char, NavigationDrawing3D::kLabelLength> label{};
+    const auto written = std::format_to_n(label.data(), label.size(), "Agent radius {:.2f} m, {} cells", state->settings.agentRadius, state->cells.size());
+    const math::Vec3 top{center.x, state->bounds.max.y, center.z};
+    target.drawText(top, std::string_view(label.data(), written.out), NavigationDrawing3D::kLabelSize, NavigationDrawing3D::kLabel);
+
+    for (std::uint32_t cell = 0; cell < state->cells.size(); ++cell) {
+        const math::Box3D box = state->getCellBox(cell);
+        const std::uint8_t area = state->cells[cell].area;
+        const float thickness = area == kOpenArea ? NavigationDrawing3D::kThin : NavigationDrawing3D::kRegular;
+        NavigationDrawing3D::drawBox(target, (box.min + box.max) * 0.5F, (box.max - box.min) * 0.5F, 0.0F, thickness, NavigationDrawing3D::getAreaColor(area));
+    }
 }
 
 } // namespace haylen::navigation3d

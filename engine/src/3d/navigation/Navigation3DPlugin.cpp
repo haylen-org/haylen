@@ -50,6 +50,7 @@ void Navigation3DPlugin::stop(core::Engine&) {
     }
 
     meshes.clear();
+    volumes.clear();
     crowds.clear();
 }
 
@@ -67,6 +68,10 @@ void Navigation3DPlugin::track(const std::shared_ptr<NavMesh>& mesh) {
     meshes.add(mesh);
 }
 
+void Navigation3DPlugin::track(const std::shared_ptr<const NavVolume3D>& volume) {
+    volumes.add(volume);
+}
+
 void Navigation3DPlugin::track(const std::shared_ptr<Crowd>& crowd) {
     crowds.add(crowd);
 }
@@ -77,6 +82,7 @@ void Navigation3DPlugin::draw(debug::DebugDrawClient target) {
     }
 
     meshes.forEach([&target](const NavMesh& mesh) { mesh.debugDraw(target); });
+    volumes.forEach([&target](const NavVolume3D& volume) { volume.debugDraw(target); });
     crowds.forEach([&target](const Crowd& crowd) { crowd.debugDraw(target); });
 }
 

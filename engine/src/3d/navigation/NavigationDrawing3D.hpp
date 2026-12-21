@@ -28,6 +28,11 @@ class NavigationDrawing3D final {
     static constexpr math::Color kInvalid = math::Color::fromRgba8(255, 60, 60);
     static constexpr math::Color kPath = math::Color::fromRgba8(255, 230, 90);
     static constexpr math::Color kVelocity = math::Color::fromRgba8(120, 255, 120);
+    static constexpr math::Color kBounds = math::Color::fromRgba8(70, 150, 255);
+    // Labels draw in this color and size in points of the screen, with at most this many bytes of text.
+    static constexpr math::Color kLabel = math::Color::fromRgba8(240, 240, 240);
+    static constexpr float kLabelSize = 13.0F;
+    static constexpr std::size_t kLabelLength = 64;
 
     // The color of the inner edges of the polygons of an area, one hue for each area that repeats every eight areas, with the default area in a soft blue.
     [[nodiscard]] static math::Color getAreaColor(std::uint8_t area) noexcept;

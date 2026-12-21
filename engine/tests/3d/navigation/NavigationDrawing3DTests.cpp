@@ -2,12 +2,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "haylen/3d/graphics/DebugDraw3D.hpp"
 #include "haylen/3d/navigation/Crowd.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -15,7 +18,7 @@
 
 namespace haylen::navigation3d {
 
-// The `navigation3d` debug drawing: the edges, links and obstacles of a mesh, the agents of a crowd with their paths, and the drawer of the navigation plugin, which draws what the plugin follows only in views of 3D.
+// The `navigation3d` debug drawing: the edges, links and obstacles of a mesh, the cells of a volume, the agents of a crowd with their paths, and the drawer of the navigation plugin, which draws what the plugin follows only in views of 3D.
 class NavigationDrawing3DTest : public ::testing::Test {
   protected:
     // A floor of twenty meters with a wall across its middle and a gap at one end.
@@ -32,7 +35,19 @@ class NavigationDrawing3DTest : public ::testing::Test {
         return NavMesh::build(source, settings);
     }
 
-    // The lines that a mesh or a crowd draws alone.
+    // The open space over a floor of twenty meters, with water in its middle.
+    [[nodiscard]] static NavVolume3D buildVolume() {
+        SourceGeometry source;
+        source.addBox({.center = {0.0F, -0.5F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {10.0F, 0.5F, 10.0F}});
+        source.addVolume({.outline = {{-4.0F, 0.0F, -4.0F}, {-4.0F, 0.0F, 4.0F}, {4.0F, 0.0F, 4.0F}, {4.0F, 0.0F, -4.0F}}, .bottom = 0.0F, .top = 4.0F, .area = "water"});
+        NavVolume3D::Settings settings;
+        settings.cellSize = 1.0F;
+        settings.agentRadius = 0.5F;
+        settings.bounds = math::Box3D{{-10.0F, 0.0F, -10.0F}, {10.0F, 8.0F, 10.0F}};
+        return NavVolume3D::build(source, settings);
+    }
+
+    // The lines that a mesh, a volume or a crowd draws alone.
     template <typename Drawn> [[nodiscard]] static std::size_t countLines(const Drawn& drawn) {
         graphics3d::DebugDraw3D draw;
         draw.begin(math::Vec3::right(), math::Vec3::up());
@@ -61,6 +76,26 @@ TEST_F(NavigationDrawing3DTest, DrawsTheEdgesLinksAndObstaclesOfAMesh) {
     EXPECT_GT(countLines(mesh), edges + 12U);
 }
 
+// A volume draws the box it fills and the twelve edges of every open cell, thicker in an area other than `open`, under a label of the radius of its agent and its count of cells.
+TEST_F(NavigationDrawing3DTest, DrawsTheCellsOfAVolumeUnderItsLabel) {
+    const NavVolume3D volume = buildVolume();
+    graphics3d::DebugDraw3D draw;
+    draw.begin(math::Vec3::right(), math::Vec3::up());
+    volume.debugDraw(draw.getClient());
+    EXPECT_EQ(draw.getLines().size(), (volume.getCellCount() + 1U) * 12U);
+
+    std::size_t regular = 0;
+    for (const graphics3d::DebugDraw3D::Line& line : draw.getLines()) {
+        regular += line.style.thickness > 1.0F ? 1U : 0U;
+    }
+    EXPECT_GT(regular, 12U);
+
+    ASSERT_EQ(draw.getLabels().size(), 1U);
+    const std::string expected = std::format("Agent radius 0.50 m, {} cells", volume.getCellCount());
+    EXPECT_EQ(draw.getText(draw.getLabels()[0]), expected);
+    EXPECT_FLOAT_EQ(draw.getLabels()[0].position.y, volume.getBounds().max.y);
+}
+
 // An agent draws as a cylinder with its velocity, and an agent with a target draws its path and a cross at its target.
 TEST_F(NavigationDrawing3DTest, DrawsTheAgentsOfACrowdWithTheirPaths) {
     const NavMesh mesh = build();
@@ -75,15 +110,17 @@ TEST_F(NavigationDrawing3DTest, DrawsTheAgentsOfACrowdWithTheirPaths) {
     EXPECT_GT(countLines(crowd), standing * 2U + 2U);
 }
 
-// The plugin draws the meshes and crowds it follows into a view of 3D while the drawing is on, and nothing once they are gone.
+// The plugin draws the meshes, volumes and crowds it follows into a view of 3D while the drawing is on, and nothing once they are gone.
 TEST_F(NavigationDrawing3DTest, DrawsWhatThePluginFollowsWhileTheDrawingIsOn) {
     test::EngineFixture fixture;
     debug::DebugPlugin& debugging = fixture.engine().getService<debug::DebugPlugin>();
     Navigation3DPlugin& navigation = fixture.engine().getService<Navigation3DPlugin>();
     auto mesh = std::make_shared<NavMesh>(build());
+    auto volume = std::make_shared<const NavVolume3D>(buildVolume());
     auto crowd = std::make_shared<Crowd>(*mesh);
     static_cast<void>(crowd->addAgent({.position = {-5.0F, 0.0F, 5.0F}, .radius = 0.4F}));
     navigation.track(mesh);
+    navigation.track(volume);
     navigation.track(crowd);
 
     graphics3d::DebugDraw3D draw;
@@ -93,9 +130,11 @@ TEST_F(NavigationDrawing3DTest, DrawsWhatThePluginFollowsWhileTheDrawingIsOn) {
 
     debugging.setDrawing(Navigation3DPlugin::kDrawing, true);
     debugging.draw(draw.getClient());
-    EXPECT_EQ(draw.getLines().size(), countLines(*mesh) + countLines(*crowd));
+    EXPECT_EQ(draw.getLines().size(), countLines(*mesh) + countLines(*volume) + countLines(*crowd));
+    EXPECT_EQ(draw.getLabels().size(), 1U);
 
     crowd.reset();
+    volume.reset();
     mesh.reset();
     draw.begin(math::Vec3::right(), math::Vec3::up());
     debugging.draw(draw.getClient());

@@ -213,9 +213,9 @@ A volume never changes once baked, so its queries also run on the task pool: [`n
 
 ## Debug drawing
 
-The debug drawing `navigation3d` shows what the navigation knows over every view of 3D, so a person sees at once why an agent takes a path or stops short. The edges of the polygons of every mesh draw a few centimeters above the surface, faint inside an area and in one color for each area, white along the walls and blue between tiles. Each link draws a circle of its radius at each end and an arc from its start to its end, flat for a ladder, with a head at every end that it leads to. Each obstacle draws its cylinder or its box in red. Each agent of a crowd draws as a cylinder of its radius and height, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
+The debug drawing `navigation3d` shows what the navigation knows over every view of 3D, so a person sees at once why an agent takes a path or stops short. The edges of the polygons of every mesh draw a few centimeters above the surface, faint inside an area and in one color for each area, white along the walls and blue between tiles. Each link draws a circle of its radius at each end and an arc from its start to its end, flat for a ladder, with a head at every end that it leads to. Each obstacle draws its cylinder or its box in red. Each navigation volume draws the box it fills in blue with a label above it of the radius of its agent and its count of cells, and the edges of every open cell, faint in the area `open` and in the color of its area in the space of a marked volume, so the size of the cells shows where the open space comes close to the geometry. Each agent of a crowd draws as a cylinder of its radius and height, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
 
-The drawing shows the meshes that the app holds, the ones that `navigation3d.build`, `navigation3d.buildAsync`, `navigation3d.decode` and the `navMesh3d` assets make, and the crowds of `navigation3d.newCrowd`, for as long as the app keeps them. The key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
+The drawing shows the meshes that the app holds, the ones that `navigation3d.build`, `navigation3d.buildAsync`, `navigation3d.decode` and the `navMesh3d` assets make, the volumes of `navigation3d.buildVolume` and `navigation3d.buildVolumeAsync`, and the crowds of `navigation3d.newCrowd`, for as long as the app keeps them. A volume draws twelve lines for each of its cells, so a large volume of small cells can reach the most lines that a view draws in a frame, which the log says once. The key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
 
 ```lua
 local debugging = require('haylen.debug')
@@ -226,7 +226,7 @@ local crowd = navigation3d.newCrowd(mesh, {maxAgents = 50})
 debugging.setDrawing('navigation3d', true)
 ```
 
-A C++ app that makes its own meshes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh::debugDraw` and `Crowd::debugDraw`.
+A C++ app that makes its own meshes, volumes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh::debugDraw`, `NavVolume3D::debugDraw` and `Crowd::debugDraw`.
 
 ## Costs
 

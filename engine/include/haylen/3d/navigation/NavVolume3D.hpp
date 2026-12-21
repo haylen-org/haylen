@@ -12,6 +12,7 @@
 #include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/3d/navigation/SourceGeometry.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -111,6 +112,9 @@ class NavVolume3D final {
     [[nodiscard]] std::optional<RayHit> raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options = kDefaultQuery) const;
 
     [[nodiscard]] std::vector<Cell> getCells() const;
+
+    // Draws the box the voxels fill with a label of the radius of the agent and the count of cells above it, and the edges of every open cell in the color of its area, faint for the area `open`, in meters through a debug drawing of a view of 3D.
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
     // The options of a query that names none.
     static const QueryOptions kDefaultQuery;

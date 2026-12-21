@@ -17,6 +17,7 @@
 #include "3d/navigation/NavigationOptions.hpp"
 #include "3d/navigation/QueryFilterBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -36,7 +37,9 @@ ScriptedNavVolume3D& NavVolumeBinding::check(lua_State* L) {
 int NavVolumeBinding::build(lua_State* L) {
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
     const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2);
-    lua::Userdata::emplace<ScriptedNavVolume3D>(L, haylen::navigation3d::NavVolume3D::build(geometry, settings));
+    auto volume = std::make_shared<const haylen::navigation3d::NavVolume3D>(haylen::navigation3d::NavVolume3D::build(geometry, settings));
+    lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(volume);
+    lua::Userdata::emplace<ScriptedNavVolume3D>(L, std::move(volume));
     return 1;
 }
 
@@ -48,8 +51,8 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), settings, [promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
-        settleBuild(promise, std::move(result));
+    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
+        settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
     promise.tie(L, 2, "navigation3d.buildVolumeAsync");
@@ -57,9 +60,16 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
     return 1;
 }
 
-// Every coroutine that awaits the bake receives a volume of the same cells.
-void NavVolumeBinding::settleBuild(const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
-    promise.settle(std::move(result), [](lua_State* state, const haylen::navigation3d::NavVolume3D& volume) { lua::Userdata::emplace<ScriptedNavVolume3D>(state, volume); });
+// Every coroutine that awaits the bake receives the same volume.
+void NavVolumeBinding::settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
+    if (!result.isOk()) {
+        promise.reject(std::move(result.error));
+        return;
+    }
+
+    auto volume = std::make_shared<const haylen::navigation3d::NavVolume3D>(std::move(*result.value));
+    engine.getService<haylen::navigation3d::Navigation3DPlugin>().track(volume);
+    promise.resolveWith([volume](lua_State* state) { lua::Userdata::emplace<ScriptedNavVolume3D>(state, volume); });
 }
 
 void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
@@ -94,7 +104,7 @@ int NavVolumeBinding::findPath(lua_State* L) {
     ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
     haylen::navigation3d::NavVolume3D::Path path;
-    if (!self.search.findPath(self.volume, lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), path, options)) {
+    if (!self.search.findPath(*self.volume, lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), path, options)) {
         lua_pushnil(L);
         return 1;
     }
@@ -111,7 +121,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    self.volume.findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
+    self.volume->findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
         settlePath(promise, std::move(result));
     });
     // clang-format on
@@ -124,7 +134,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
 int NavVolumeBinding::findNearest(lua_State* L) {
     const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 3);
-    const std::optional<haylen::navigation3d::NavVolume3D::Location> found = self.volume.findNearest(lua::Stack::read<haylen::math::Vec3>(L, 2), options);
+    const std::optional<haylen::navigation3d::NavVolume3D::Location> found = self.volume->findNearest(lua::Stack::read<haylen::math::Vec3>(L, 2), options);
     if (!found) {
         lua_pushnil(L);
         return 1;
@@ -133,7 +143,7 @@ int NavVolumeBinding::findNearest(lua_State* L) {
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, found->position);
     lua_setfield(L, -2, "position");
-    pushArea(L, self.volume, found->area);
+    pushArea(L, *self.volume, found->area);
     lua_setfield(L, -2, "area");
     return 1;
 }
@@ -142,7 +152,7 @@ int NavVolumeBinding::findNearest(lua_State* L) {
 int NavVolumeBinding::raycast(lua_State* L) {
     const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
-    const std::optional<haylen::navigation3d::NavVolume3D::RayHit> hit = self.volume.raycast(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options);
+    const std::optional<haylen::navigation3d::NavVolume3D::RayHit> hit = self.volume->raycast(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options);
     if (!hit) {
         lua_pushnil(L);
         return 1;
@@ -163,19 +173,19 @@ int NavVolumeBinding::raycast(lua_State* L) {
 }
 
 int NavVolumeBinding::newFilter(lua_State* L) {
-    QueryFilterBinding::create(L, check(L).volume, 2);
+    QueryFilterBinding::create(L, *check(L).volume, 2);
     return 1;
 }
 
 // Returns the number of an area with `area(name)`.
 int NavVolumeBinding::area(lua_State* L) {
-    lua_pushinteger(L, check(L).volume.getArea(lua::Stack::read<std::string_view>(L, 2)));
+    lua_pushinteger(L, check(L).volume->getArea(lua::Stack::read<std::string_view>(L, 2)));
     return 1;
 }
 
 // Writes every open cell into a new float buffer, seven numbers for each cell: the smallest corner, the largest corner and the number of its area, such as to draw the volume.
 int NavVolumeBinding::cells(lua_State* L) {
-    const std::vector<haylen::navigation3d::NavVolume3D::Cell> all = check(L).volume.getCells();
+    const std::vector<haylen::navigation3d::NavVolume3D::Cell> all = check(L).volume->getCells();
     auto buffer = std::make_shared<haylen::core::FloatBuffer>(all.size() * 7);
     const std::span<float> values = buffer->getValues();
     for (std::size_t cell = 0; cell < all.size(); ++cell) {
@@ -188,22 +198,22 @@ int NavVolumeBinding::cells(lua_State* L) {
 }
 
 int NavVolumeBinding::cellCount(lua_State* L) {
-    lua::Stack::push(L, check(L).volume.getCellCount());
+    lua::Stack::push(L, check(L).volume->getCellCount());
     return 1;
 }
 
 int NavVolumeBinding::areas(lua_State* L) {
-    lua::Stack::push(L, check(L).volume.getAreas());
+    lua::Stack::push(L, check(L).volume->getAreas());
     return 1;
 }
 
 int NavVolumeBinding::bounds(lua_State* L) {
-    lua::Stack::push(L, check(L).volume.getBounds());
+    lua::Stack::push(L, check(L).volume->getBounds());
     return 1;
 }
 
 int NavVolumeBinding::settings(lua_State* L) {
-    NavigationOptions::pushVolumeSettings(L, check(L).volume.getSettings());
+    NavigationOptions::pushVolumeSettings(L, check(L).volume->getSettings());
     return 1;
 }
 

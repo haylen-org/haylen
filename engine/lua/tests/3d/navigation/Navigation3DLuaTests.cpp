@@ -179,16 +179,18 @@ TEST_F(Navigation3DLuaTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
 }
 
-// The meshes and crowds of Lua draw in the views of 3D under the drawing `navigation3d` while they live.
-TEST_F(Navigation3DLuaTest, DrawsItsMeshesAndCrowdsWhileTheDrawingIsOn) {
+// The meshes, volumes and crowds of Lua draw in the views of 3D under the drawing `navigation3d` while they live.
+TEST_F(Navigation3DLuaTest, DrawsItsMeshesVolumesAndCrowdsWhileTheDrawingIsOn) {
     fixture.runLua("mesh = navigation3d.build(room, settings) crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) crowd:addAgent({position = {-10, 0, 0}}) require('haylen.debug').setDrawing('navigation3d', true)");
+    fixture.runLua("volume = navigation3d.buildVolume(room, {cellSize = 1, bounds = m.box3d({-20, 0, -20}, {20, 4, 20})})");
     haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::graphics3d::DebugDraw3D draw;
     draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_GT(draw.getLines().size(), 0U);
+    EXPECT_EQ(draw.getLabels().size(), 1U);
 
-    fixture.runLua("mesh = nil crowd = nil collectgarbage() collectgarbage()");
+    fixture.runLua("mesh = nil crowd = nil volume = nil collectgarbage() collectgarbage()");
     draw.begin(haylen::math::Vec3::right(), haylen::math::Vec3::up());
     debugging.draw(draw.getClient());
     EXPECT_TRUE(draw.getLines().empty());
