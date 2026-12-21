@@ -5,28 +5,28 @@ local Look = require('categories.physics-2d.look')
 
 local Figure = {}
 
-local function cloth(fill, shade, light)
+function Figure.cloth(fill, shade, light)
     return Look.tint('wood', fill, shade, light)
 end
 
 -- Outfits in the colors of the heroes of the project.
 Figure.outfits = {
-    {shirt = cloth('#FF2F86F6', '#FF1E5FB8', '#FF96C6FF'), trousers = cloth('#FF3A3F6E', '#FF262A4E', '#FF6A70A0'), hair = '#FF5A3A22'},
-    {shirt = cloth('#FFFFC93C', '#FFD99A12', '#FFFFF0A0'), trousers = cloth('#FF2FB3C4', '#FF1E8494', '#FF9BE9F2'), hair = '#FF2A2238'},
-    {shirt = cloth('#FF9A6BE0', '#FF6E44B0', '#FFD6BEFF'), trousers = cloth('#FF5A6070', '#FF3E4250', '#FF8A90A0'), hair = '#FFE0A040'},
-    {shirt = cloth('#FFF0473E', '#FFB9302A', '#FFFF9A92'), trousers = cloth('#FF6A4A3A', '#FF4A3226', '#FF9A7A66'), hair = '#FF8A3A1E'},
+    {shirt = Figure.cloth('#FF2F86F6', '#FF1E5FB8', '#FF96C6FF'), trousers = Figure.cloth('#FF3A3F6E', '#FF262A4E', '#FF6A70A0'), hair = '#FF5A3A22'},
+    {shirt = Figure.cloth('#FFFFC93C', '#FFD99A12', '#FFFFF0A0'), trousers = Figure.cloth('#FF2FB3C4', '#FF1E8494', '#FF9BE9F2'), hair = '#FF2A2238'},
+    {shirt = Figure.cloth('#FF9A6BE0', '#FF6E44B0', '#FFD6BEFF'), trousers = Figure.cloth('#FF5A6070', '#FF3E4250', '#FF8A90A0'), hair = '#FFE0A040'},
+    {shirt = Figure.cloth('#FFF0473E', '#FFB9302A', '#FFFF9A92'), trousers = Figure.cloth('#FF6A4A3A', '#FF4A3226', '#FF9A7A66'), hair = '#FF8A3A1E'},
 }
 for _, outfit in ipairs(Figure.outfits) do
     outfit.shirt.detail, outfit.trousers.detail = nil, nil
-    outfit.farShirt = cloth(outfit.shirt.shade, outfit.shirt.shade, outfit.shirt.fill)
-    outfit.farTrousers = cloth(outfit.trousers.shade, outfit.trousers.shade, outfit.trousers.fill)
+    outfit.farShirt = Figure.cloth(outfit.shirt.shade, outfit.shirt.shade, outfit.shirt.fill)
+    outfit.farTrousers = Figure.cloth(outfit.trousers.shade, outfit.trousers.shade, outfit.trousers.fill)
     outfit.farShirt.detail, outfit.farTrousers.detail = nil, nil
 end
 
 -- The parts from the back to the front: the far arm and leg, the body and the head, then the near leg and arm.
 Figure.order = {'upperArmLeft', 'lowerArmLeft', 'upperLegLeft', 'lowerLegLeft', 'hips', 'chest', 'head', 'upperLegRight', 'lowerLegRight', 'upperArmRight', 'lowerArmRight'}
 
-local function materialOf(part, outfit)
+function Figure.materialOf(part, outfit)
     if part == 'head' then
         return 'skin'
     end
@@ -41,7 +41,7 @@ end
 function Figure.dress(doll, index)
     local outfit = Figure.outfits[(index - 1) % #Figure.outfits + 1]
     for part, body in pairs(doll:bodies()) do
-        Look.dress(body, materialOf(part, outfit))
+        Look.dress(body, Figure.materialOf(part, outfit))
         body.data.part = part
     end
     return outfit

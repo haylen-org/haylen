@@ -9,7 +9,7 @@ local hero = require('entities.hero')
 local quest = {}
 quest.__index = quest
 
-local function sweep(list)
+function quest.sweep(list)
     for index = #list, 1, -1 do
         if list[index].gone then
             table.remove(list, index)
@@ -169,8 +169,8 @@ function quest:update(dt, lane)
     for _, item in ipairs(self.coins) do
         item:update(dt)
     end
-    sweep(self.enemies)
-    sweep(self.coins)
+    quest.sweep(self.enemies)
+    quest.sweep(self.coins)
 end
 
 -- Adds the hero, the enemies and the coins to the regions that keep the mouse.

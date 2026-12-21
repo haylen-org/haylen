@@ -13,11 +13,11 @@ hud.__index = hud
 local tones = {['hud.fireOut'] = 'danger', ['hud.nightFalls'] = 'warning', ['hud.morning'] = 'success', ['hud.starving'] = 'danger'}
 
 -- A bar with its icon in front, the way every meter of the HUD reads.
-local function meter(id, icon, tone, visible)
+function hud.meter(id, icon, tone, visible)
     return ui.row{gap = 12, visible = visible, ui.icon{image = art.icon(icon), size = 44}, ui.progress{id = id, tone = tone, grow = 1}}
 end
 
-local function touchControls(class)
+function hud.touchControls(class)
     return ui.row{
         id = 'touch',
         align = 'stretch',
@@ -55,9 +55,9 @@ function hud.new(game, onPause)
                     ui.column{
                         grow = 1,
                         gap = 8,
-                        meter('health', 'heart', 'success'),
-                        meter('food', 'meat', 'warning'),
-                        meter('special', class.specialIcon, 'accent', class.specialCooldown > 0),
+                        hud.meter('health', 'heart', 'success'),
+                        hud.meter('food', 'meat', 'warning'),
+                        hud.meter('special', class.specialIcon, 'accent', class.specialCooldown > 0),
                     },
                 },
                 ui.row{gap = 12, ui.icon{image = art.icon('log'), size = 48}, ui.label{id = 'wood', font = 'button'}},
@@ -69,7 +69,7 @@ function hud.new(game, onPause)
                 gap = 8,
                 ui.row{gap = 12, ui.icon{id = 'phaseIcon', image = art.icon('sun'), size = 52}, ui.label{id = 'day', font = 'heading'}},
                 ui.label{id = 'phase'},
-                meter('fuel', 'fire', 'warning'),
+                hud.meter('fuel', 'fire', 'warning'),
                 ui.row{id = 'raiders', gap = 12, visible = false, ui.icon{image = art.icon('skull'), size = 40}, ui.label{id = 'raidersText', color = 'dangerText'}},
             },
             ui.button{id = 'pause', icon = art.icon('pause'), variant = 'icon', align = 'start', onClick = function()
@@ -78,7 +78,7 @@ function hud.new(game, onPause)
             end},
         },
         ui.spacer{grow = 1},
-        touchControls(class),
+        hud.touchControls(class),
     })
     self:update()
     return self

@@ -15,7 +15,7 @@ Style.color = {
     orange = '#FFFF8D2C',
 }
 
-local function gradient(width, height, options)
+function Style.gradient(width, height, options)
     local image = graphics.newImage(width, height)
     image:fillGradient(options)
     return graphics.newTexture(image, {filter = 'linear'})
@@ -23,20 +23,20 @@ end
 
 function Style.load()
     local vertical = math.pi * 0.5
-    Style.backdrop = gradient(4, 256, {angle = vertical, stops = {{0, '#FF050A18'}, {0.42, '#FF020A15'}, {0.79, '#FF020610'}, {1, '#FF050D1B'}}})
-    Style.panel = {texture = gradient(64, 128, {angle = 1.05, stops = {{0, '#FF163754'}, {0.24, '#FF071D34'}, {0.57, '#FF061424'}, {1, '#FF101A30'}}}), borderWidth = 1.7, borderColor = '#FF205485'}
-    Style.energyPanel = {texture = gradient(64, 128, {angle = 1.1, stops = {{0, '#FF0A2938'}, {0.28, '#FF05202B'}, {0.6, '#FF061624'}, {1, '#FF102C3F'}}}), borderWidth = 1.7, borderColor = '#FF155969'}
-    Style.consolePanel = {texture = gradient(96, 128, {angle = 1.28, stops = {{0, '#FF153F64'}, {0.24, '#FF0A253F'}, {0.72, '#FF061323'}, {1, '#FF121D36'}}}), borderWidth = 1.8, borderColor = '#FF286797'}
-    Style.routePanel = {texture = gradient(64, 128, {angle = vertical, stops = {{0, '#FF0C3054'}, {0.34, '#FF06213E'}, {1, '#FF08192F'}}}), borderWidth = 1.7, borderColor = '#FF195D99'}
-    Style.mapShade = {texture = gradient(4, 64, {angle = vertical, stops = {{0, '#FF0A2744'}, {0.42, '#EE092643'}, {1, '#00092643'}}})}
-    Style.tripPanel = {texture = gradient(64, 128, {angle = vertical, stops = {{0, '#FF08233D'}, {0.54, '#FF071529'}, {1, '#FF172852'}}}), borderWidth = 1.7, borderColor = '#FF3677BD'}
-    Style.glow = {kind = 'ellipse', texture = gradient(128, 128, {kind = 'radial', stops = {{0, '#FF396FC7'}, {0.5, '#77396FC7'}, {1, '#00396FC7'}}})}
-    Style.glowCyan = {kind = 'ellipse', texture = gradient(96, 96, {kind = 'radial', stops = {{0, '#C400F4FF'}, {0.42, '#5100BEFF'}, {1, '#0003AFFF'}}})}
-    Style.glowMagenta = {kind = 'ellipse', texture = gradient(96, 96, {kind = 'radial', stops = {{0, '#ADF935FF'}, {0.46, '#50BA25E9'}, {1, '#00BA25E9'}}})}
-    Style.face = {kind = 'ellipse', texture = gradient(128, 128, {kind = 'radial', stops = {{0, '#FF020610'}, {0.43, '#FF030815'}, {0.75, '#FF041020'}, {1, '#FF0B1631'}}})}
-    Style.battery = {texture = gradient(128, 4, {stops = {{0, '#FF00F17B'}, {1, '#FF00F3D0'}}})}
-    Style.marker = {kind = 'ellipse', texture = gradient(4, 64, {angle = vertical, stops = {{0, '#FF00B6FF'}, {0.52, '#FF0576EF'}, {1, '#FF004CBF'}}}), borderWidth = 1.5, borderColor = '#FF199DFF'}
-    Style.selection = {texture = gradient(96, 96, {kind = 'radial', center = {0.5, 0.85}, stops = {{0, '#FF9229E8'}, {0.36, '#FF492987'}, {1, '#FF172246'}}}), borderWidth = 1.5, borderColor = '#FF6460BC'}
+    Style.backdrop = Style.gradient(4, 256, {angle = vertical, stops = {{0, '#FF050A18'}, {0.42, '#FF020A15'}, {0.79, '#FF020610'}, {1, '#FF050D1B'}}})
+    Style.panel = {texture = Style.gradient(64, 128, {angle = 1.05, stops = {{0, '#FF163754'}, {0.24, '#FF071D34'}, {0.57, '#FF061424'}, {1, '#FF101A30'}}}), borderWidth = 1.7, borderColor = '#FF205485'}
+    Style.energyPanel = {texture = Style.gradient(64, 128, {angle = 1.1, stops = {{0, '#FF0A2938'}, {0.28, '#FF05202B'}, {0.6, '#FF061624'}, {1, '#FF102C3F'}}}), borderWidth = 1.7, borderColor = '#FF155969'}
+    Style.consolePanel = {texture = Style.gradient(96, 128, {angle = 1.28, stops = {{0, '#FF153F64'}, {0.24, '#FF0A253F'}, {0.72, '#FF061323'}, {1, '#FF121D36'}}}), borderWidth = 1.8, borderColor = '#FF286797'}
+    Style.routePanel = {texture = Style.gradient(64, 128, {angle = vertical, stops = {{0, '#FF0C3054'}, {0.34, '#FF06213E'}, {1, '#FF08192F'}}}), borderWidth = 1.7, borderColor = '#FF195D99'}
+    Style.mapShade = {texture = Style.gradient(4, 64, {angle = vertical, stops = {{0, '#FF0A2744'}, {0.42, '#EE092643'}, {1, '#00092643'}}})}
+    Style.tripPanel = {texture = Style.gradient(64, 128, {angle = vertical, stops = {{0, '#FF08233D'}, {0.54, '#FF071529'}, {1, '#FF172852'}}}), borderWidth = 1.7, borderColor = '#FF3677BD'}
+    Style.glow = {kind = 'ellipse', texture = Style.gradient(128, 128, {kind = 'radial', stops = {{0, '#FF396FC7'}, {0.5, '#77396FC7'}, {1, '#00396FC7'}}})}
+    Style.glowCyan = {kind = 'ellipse', texture = Style.gradient(96, 96, {kind = 'radial', stops = {{0, '#C400F4FF'}, {0.42, '#5100BEFF'}, {1, '#0003AFFF'}}})}
+    Style.glowMagenta = {kind = 'ellipse', texture = Style.gradient(96, 96, {kind = 'radial', stops = {{0, '#ADF935FF'}, {0.46, '#50BA25E9'}, {1, '#00BA25E9'}}})}
+    Style.face = {kind = 'ellipse', texture = Style.gradient(128, 128, {kind = 'radial', stops = {{0, '#FF020610'}, {0.43, '#FF030815'}, {0.75, '#FF041020'}, {1, '#FF0B1631'}}})}
+    Style.battery = {texture = Style.gradient(128, 4, {stops = {{0, '#FF00F17B'}, {1, '#FF00F3D0'}}})}
+    Style.marker = {kind = 'ellipse', texture = Style.gradient(4, 64, {angle = vertical, stops = {{0, '#FF00B6FF'}, {0.52, '#FF0576EF'}, {1, '#FF004CBF'}}}), borderWidth = 1.5, borderColor = '#FF199DFF'}
+    Style.selection = {texture = Style.gradient(96, 96, {kind = 'radial', center = {0.5, 0.85}, stops = {{0, '#FF9229E8'}, {0.36, '#FF492987'}, {1, '#FF172246'}}}), borderWidth = 1.5, borderColor = '#FF6460BC'}
 end
 
 function Style.registerTheme()

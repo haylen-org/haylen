@@ -14,15 +14,15 @@ local colorNames = {}
 for _, color in ipairs(Home.lightColors) do
     colorNames[color.id] = color.text
 end
-local function icon(name, size, color)
+function Page.icon(name, size, color)
     return ui.icon{image = '@home-' .. name, size = size or 27, color = color or 'accentText'}
 end
 
-local function title(name, text, trailing)
-    return ui.row{gap = 12, icon(name), ui.label{text = text, font = 'heading', grow = 1}, trailing}
+function Page.title(name, text, trailing)
+    return ui.row{gap = 12, Page.icon(name), ui.label{text = text, font = 'heading', grow = 1}, trailing}
 end
 
-local function card(children)
+function Page.card(children)
     children.style = Style.card
     children.gap = children.gap or 18
     children.padding = children.padding or 24
@@ -30,15 +30,15 @@ local function card(children)
     return ui.panel(children)
 end
 
-local function stat(id, query, symbol)
-    return card{
+function Page.stat(id, query, symbol)
+    return Page.card{
         gap = 9,
-        ui.row{gap = 10, icon(symbol, 25), ui.label{text = query, font = 'caption', color = 'textMuted', grow = 1}},
+        ui.row{gap = 10, Page.icon(symbol, 25), ui.label{text = query, font = 'caption', color = 'textMuted', grow = 1}},
         ui.label{id = id, text = '', font = 'heading', wrap = false, minScale = 0.8},
     }
 end
 
-local function control(options)
+function Page.control(options)
     if options.icon then
         options.icon = '@home-' .. options.icon
         options.iconColor = options.iconColor or 'text'
@@ -67,11 +67,11 @@ function Page:scenes()
                 lit = lit + room.lights
             end
         end
-        cards[index] = card{
+        cards[index] = Page.card{
             gap = 13,
-            ui.row{justify = 'center', icon(scene.icon, 49)},
+            ui.row{justify = 'center', Page.icon(scene.icon, 49)},
             ui.label{text = string.format('%d lights on · %.1f °C', lit, scene.target), font = 'caption', color = 'textMuted', textAlign = 'center'},
-            control{id = 'scene-' .. id, text = scene.text, height = 61, align = 'stretch',
+            Page.control{id = 'scene-' .. id, text = scene.text, height = 61, align = 'stretch',
                 accessibilityLabel = scene.text .. ' scene', onClick = function() self.home:applyScene(id) end},
         }
     end
@@ -104,15 +104,15 @@ function Page:thermostat()
         ui.label{text = '10°', font = 'caption', color = 'textMuted', anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 13, 9}},
         ui.label{text = '30°', font = 'caption', color = 'textMuted', anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 9, 13, 0}},
     }
-    return card{
+    return Page.card{
         minWidth = 320, grow = 1, gap = 13,
-        title('thermostat', 'Climate', ui.label{id = 'climate-mode', text = '', color = 'accentText', font = 'caption'}),
+        Page.title('thermostat', 'Climate', ui.label{id = 'climate-mode', text = '', color = 'accentText', font = 'caption'}),
         ui.row{justify = 'center', dial},
         ui.row{
             gap = 10,
-            control{id = 'cooler', icon = 'minus', width = 54, accessibilityLabel = 'Lower target temperature', onClick = function() home:adjustTemperature(-0.5) end},
+            Page.control{id = 'cooler', icon = 'minus', width = 54, accessibilityLabel = 'Lower target temperature', onClick = function() home:adjustTemperature(-0.5) end},
             ui.label{id = 'indoor', text = '', font = 'body', textAlign = 'center', grow = 1, wrap = false, minScale = 0.8},
-            control{id = 'warmer', icon = 'plus', width = 54, accessibilityLabel = 'Raise target temperature', onClick = function() home:adjustTemperature(0.5) end},
+            Page.control{id = 'warmer', icon = 'plus', width = 54, accessibilityLabel = 'Raise target temperature', onClick = function() home:adjustTemperature(0.5) end},
         },
         ui.segmentedControl{
             id = 'mode', items = modes, selected = home.climate.mode, align = 'stretch', accessibilityLabel = 'Climate mode',
@@ -123,15 +123,15 @@ function Page:thermostat()
     }
 end
 
-local function summaryRow(id, label, symbol)
+function Page.summaryRow(id, label, symbol)
     return ui.row{height = 57, gap = 12,
-        icon(symbol, 23),
+        Page.icon(symbol, 23),
         ui.label{text = label, grow = 1, font = 'body'},
         ui.label{id = id, text = '', font = 'caption', textAlign = 'end'},
     }
 end
 
-local function gridReading(grid)
+function Page.gridReading(grid)
     if math.abs(grid) < 0.05 then
         return 'Balanced'
     end
@@ -148,11 +148,11 @@ function Page:roomCard(room)
             ui.label{text = entry.text, font = 'caption', color = 'textMuted', accessibilityHidden = true},
         }
     end
-    return card{
+    return Page.card{
         gap = 19,
-        title(room.icon, room.text, ui.toggle{id = prefix .. 'on', accessibilityLabel = room.text .. ' lights', checked = room.on, onChange = function(event) self.home:setRoomPower(room, event.checked) end}),
+        Page.title(room.icon, room.text, ui.toggle{id = prefix .. 'on', accessibilityLabel = room.text .. ' lights', checked = room.on, onChange = function(event) self.home:setRoomPower(room, event.checked) end}),
         ui.panel{style = Style.inset, padding = {16, 17}, gap = 4,
-            ui.row{gap = 10, icon('bulb', 23), ui.label{id = prefix .. 'state', text = '', color = 'textMuted'}},
+            ui.row{gap = 10, Page.icon('bulb', 23), ui.label{id = prefix .. 'state', text = '', color = 'textMuted'}},
             ui.slider{id = prefix .. 'level', min = 0, max = 100, step = 1, value = room.level, align = 'stretch', accessibilityLabel = room.text .. ' brightness', onChange = function(event) self.home:setRoomLevel(room, event.value) end},
         },
         ui.row{gap = 7, minHeight = 103, children = swatches},
@@ -172,14 +172,14 @@ function Page:climate()
         gap = 20, lineGap = 20, wrap = true, alignItems = 'stretch',
         self:thermostat(),
         ui.column{grow = 1, minWidth = 300, gap = 18,
-            card{
-                title('drop', 'Room conditions'),
-                summaryRow('overview-outdoor', 'Outdoor', 'sun'),
-                summaryRow('overview-indoor', 'Indoor', 'thermostat'),
-                summaryRow('overview-humidity', 'Humidity', 'drop'),
+            Page.card{
+                Page.title('drop', 'Room conditions'),
+                Page.summaryRow('overview-outdoor', 'Outdoor', 'sun'),
+                Page.summaryRow('overview-indoor', 'Indoor', 'thermostat'),
+                Page.summaryRow('overview-humidity', 'Humidity', 'drop'),
             },
-            card{
-                title('thermostat', 'Temperature difference'),
+            Page.card{
+                Page.title('thermostat', 'Temperature difference'),
                 ui.label{id = 'temperature-gap', text = '', font = 'title'},
                 ui.label{text = 'Indoor temperature compared with target', font = 'caption', color = 'textMuted'},
             },
@@ -202,9 +202,9 @@ function Page:security()
         }
     end
     return ui.row{gap = 20, lineGap = 20, wrap = true, alignItems = 'stretch',
-        card{
+        Page.card{
             grow = 1, minWidth = 320,
-            title('shield', 'Locks and alarm'),
+            Page.title('shield', 'Locks and alarm'),
             ui.label{id = 'locked-count', text = '', font = 'title'},
             ui.label{text = 'Alarm mode', font = 'caption', color = 'textMuted'},
             ui.segmentedControl{id = 'alarm', items = alarms, selected = home.alarm, align = 'stretch', accessibilityLabel = 'Alarm mode', onChange = function(event)
@@ -214,9 +214,9 @@ function Page:security()
             ui.divider{},
             ui.column{gap = 4, children = locks},
         },
-        card{
+        Page.card{
             grow = 1, minWidth = 320,
-            title('bell', 'Entry activity'),
+            Page.title('bell', 'Entry activity'),
             ui.column{id = 'activity', gap = 10},
         },
     }
@@ -229,15 +229,15 @@ function Page:energy()
     end
     return ui.column{gap = 18,
         ui.grid{columns = 4, minColumnWidth = 192, gap = 12, alignItems = 'stretch',
-            stat('solar', 'Solar output', 'sun'), stat('usage', 'Household use', 'energy'),
-            stat('battery', 'Battery charge', 'battery'), stat('grid', 'Grid exchange', 'devices'),
+            Page.stat('solar', 'Solar output', 'sun'), Page.stat('usage', 'Household use', 'energy'),
+            Page.stat('battery', 'Battery charge', 'battery'), Page.stat('grid', 'Grid exchange', 'devices'),
         },
-        card{
-            title('energy', 'Today’s power'),
+        Page.card{
+            Page.title('energy', 'Today’s power'),
             ui.row{gap = 18, wrap = true,
-                ui.row{gap = 7, icon('sun', 21), ui.label{text = 'Solar profile', font = 'caption'}},
-                ui.row{gap = 7, icon('energy', 21, 'success'), ui.label{text = 'Household use', font = 'caption'}},
-                ui.row{gap = 7, icon('clock', 21, 'textMuted'), ui.label{text = 'Current time', font = 'caption'}},
+                ui.row{gap = 7, Page.icon('sun', 21), ui.label{text = 'Solar profile', font = 'caption'}},
+                ui.row{gap = 7, Page.icon('energy', 21, 'success'), ui.label{text = 'Household use', font = 'caption'}},
+                ui.row{gap = 7, Page.icon('clock', 21, 'textMuted'), ui.label{text = 'Current time', font = 'caption'}},
             },
             ui.image{image = '@home-power-chart', aspectRatio = 3.7, align = 'stretch', accessibilityLabel = 'Solar and household power across the simulated day'},
             ui.row{justify = 'spaceBetween', children = hours},
@@ -248,12 +248,12 @@ end
 function Page:devices()
     local home = self.home
     return ui.grid{columns = 3, minColumnWidth = 325, gap = 18, alignItems = 'stretch',
-        card{
-            title('speaker', 'Speaker'),
-            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', icon('speaker', 87, 'accentText')}},
+        Page.card{
+            Page.title('speaker', 'Speaker'),
+            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', Page.icon('speaker', 87, 'accentText')}},
             ui.label{text = 'Courtyard', font = 'heading'},
             ui.label{id = 'speaker-state', text = '', color = 'textMuted'},
-            control{id = 'playback', text = 'Play', icon = 'play', iconColor = 'onAccent', variant = 'primary', align = 'stretch', onClick = function()
+            Page.control{id = 'playback', text = 'Play', icon = 'play', iconColor = 'onAccent', variant = 'primary', align = 'stretch', onClick = function()
                 home.speaker.playing = not home.speaker.playing
                 home:customize()
             end},
@@ -262,32 +262,32 @@ function Page:devices()
                 home.speaker.volume = event.value
             end},
         },
-        card{
-            title('blinds', 'Blinds'),
-            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', icon('blinds', 87, 'success')}},
+        Page.card{
+            Page.title('blinds', 'Blinds'),
+            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', Page.icon('blinds', 87, 'success')}},
             ui.label{id = 'blinds-state', text = '', font = 'title'},
             ui.slider{id = 'blinds', min = 0, max = 100, step = 5, value = home.blinds, align = 'stretch', accessibilityLabel = 'Blinds position', onChange = function(event)
                 home.blinds = event.value
                 home:customize()
             end},
             ui.row{gap = 10,
-                control{text = 'Close', grow = 1, accessibilityLabel = 'Close blinds', onClick = function()
+                Page.control{text = 'Close', grow = 1, accessibilityLabel = 'Close blinds', onClick = function()
                     home.blinds = 0
                     home:customize()
                 end},
-                control{text = 'Open', grow = 1, accessibilityLabel = 'Open blinds', onClick = function()
+                Page.control{text = 'Open', grow = 1, accessibilityLabel = 'Open blinds', onClick = function()
                     home.blinds = 100
                     home:customize()
                 end},
             },
         },
-        card{
-            title('washer', 'Laundry'),
-            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', icon('washer', 87, 'success')}},
+        Page.card{
+            Page.title('washer', 'Laundry'),
+            ui.panel{height = 186, style = Style.inset, align = 'stretch', ui.row{grow = 1, justify = 'center', Page.icon('washer', 87, 'success')}},
             ui.label{id = 'washer-state', text = '', font = 'heading'},
             ui.label{id = 'washer-time', text = '', color = 'textMuted'},
             ui.progress{id = 'washer-progress', value = 0, accessibilityLabel = 'Wash cycle progress'},
-            control{id = 'washer-control', text = 'Pause cycle', align = 'stretch', onClick = function() home:toggleWasher() end},
+            Page.control{id = 'washer-control', text = 'Pause cycle', align = 'stretch', onClick = function() home:toggleWasher() end},
         },
     }
 end
@@ -354,7 +354,7 @@ function Page:updateSecurity()
         local rows = {}
         for index, entry in ipairs(home.activity) do
             rows[index] = ui.panel{style = Style.inset, padding = {12, 14},
-                ui.row{gap = 13, icon(entry.icon, 24),
+                ui.row{gap = 13, Page.icon(entry.icon, 24),
                     ui.column{gap = 2, grow = 1, ui.label{text = entry.title}, ui.label{text = entry.detail, font = 'caption', color = 'textMuted'}},
                     ui.label{text = Text.clock(entry.minute * 60), font = 'caption', color = 'textMuted'},
                 },
@@ -370,7 +370,7 @@ function Page:updateEnergy()
     self:show('solar', Text.format('%.1f kW', home:solar(), 0.1))
     self:show('usage', Text.format('%.1f kW', home:consumption(), 0.1))
     self:show('battery', Text.format('%.0f%%', home.battery * 100, 1))
-    self:show('grid', gridReading(grid))
+    self:show('grid', Page.gridReading(grid))
 end
 
 function Page:updateDevices()

@@ -21,7 +21,7 @@ tween.setTimeScale('enemies', 0.25)  -- Every tween tagged "enemies", even new o
 handle.timeScale = 2  -- One tween.
 haylen.setTimeScale(0.5)  -- The whole app, except tweens with "unscaled = true".]]
 
-local function slider(id, label, value, onChange)
+function TimeScale.slider(id, label, value, onChange)
     return ui.formField{label = label, ui.slider{id = id, min = 0, max = 3, value = value, step = 0.05, showValue = true, onChange = onChange}}
 end
 
@@ -41,9 +41,9 @@ function TimeScale:enter()
         controls = {
             ui.label{text = 'Each slider goes from 0 to 3 times the speed.', color = 'textMuted'},
             ui.column{gap = 28, align = 'stretch',
-                slider('enemies', 'Tag "enemies"', kEnemies, function(event) tween.setTimeScale('enemies', event.value) end),
-                slider('own', 'Own scale', kOwn, function(event) self.handles[4].timeScale = event.value end),
-                slider('app', 'Whole app', 1, function(event) haylen.setTimeScale(event.value) end),
+                TimeScale.slider('enemies', 'Tag "enemies"', kEnemies, function(event) tween.setTimeScale('enemies', event.value) end),
+                TimeScale.slider('own', 'Own scale', kOwn, function(event) self.handles[4].timeScale = event.value end),
+                TimeScale.slider('app', 'Whole app', 1, function(event) haylen.setTimeScale(event.value) end),
             },
         },
         focus = 'enemies',

@@ -20,7 +20,7 @@ Fallback.focus = 'fallback'
 Fallback.keys = {'extras.credits', 'extras.tip', 'extras.pirate', 'extras.secret', 'extras.nowhere'}
 
 -- Tells whether the file of a language defines a dotted key.
-local function defines(tag, key)
+function Fallback.defines(tag, key)
     local value = language.file(tag)
     for part in key:gmatch('[^.]+') do
         value = type(value) == 'table' and value[part] or nil
@@ -64,9 +64,9 @@ function Fallback:languageChanged()
     local current, fallback = localization.language(), localization.fallback()
     for _, key in ipairs(Fallback.keys) do
         local text, tone = 'Nowhere, so the key shows', 'danger'
-        if defines(current, key) then
+        if Fallback.defines(current, key) then
             text, tone = 'The current language, "' .. current .. '"', 'success'
-        elseif defines(fallback, key) then
+        elseif Fallback.defines(fallback, key) then
             text, tone = 'The fallback, "' .. fallback .. '"', 'warning'
         end
         self:set(key .. '-source', {text = text, tone = tone})

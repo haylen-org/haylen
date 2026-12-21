@@ -33,7 +33,7 @@ local kTiles = {
 local kWeights = {3, 3, 2, 4, 3, 2}
 
 -- Each tile touches itself and the tiles right before and after it in the chain, on every side. A rule lets its second tile sit on one side of its first, so every pair takes both orders.
-local function rules()
+function Wfc.rules()
     local allow = {}
     for tile = 0, #kTiles - 1 do
         for _, other in ipairs({tile, tile + 1}) do
@@ -80,7 +80,7 @@ function Wfc:enter()
     self.pin, self.periodic, self.seed, self.pins = 5, false, 2, 0
     self.art = Art()
     self.batch = graphics2d.newSpriteBatch(self.art.terrain)
-    self.allow = rules()
+    self.allow = Wfc.rules()
     self.fixed = spatial2d.newCellGrid(kColumns, kRows, -1)
     self.board = Board(kColumns, kRows, kCell)
     self:generate()

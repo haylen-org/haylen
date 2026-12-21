@@ -19,7 +19,7 @@ System.longest = 44
 -- The states of the battery in words, without the ones the platform keeps to itself.
 System.batteryStates = {charging = 'charging', discharging = 'on battery power', full = 'full', none = 'no battery'}
 
-local function describeBattery(battery)
+function System.describeBattery(battery)
     local state = System.batteryStates[battery.state]
     if not state then
         return 'Not reported'
@@ -34,7 +34,7 @@ end
 System.thermalStates = {nominal = 'Nominal', fair = 'Fair', serious = 'Serious', critical = 'Critical', unknown = 'Not reported'}
 
 -- Whether the power saving mode of the system is on, which some platforms do not tell.
-local function describePowerSaving(enabled)
+function System.describePowerSaving(enabled)
     if enabled == nil then
         return 'Not reported'
     end
@@ -43,7 +43,7 @@ end
 
 function System.describeEvent(name, data)
     if name == 'batteryChanged' then
-        return describeBattery(data)
+        return System.describeBattery(data)
     elseif name == 'powerSavingChanged' then
         return 'Power saving is now ' .. describePowerSaving(data.enabled):lower() .. '.'
     elseif name == 'thermalStateChanged' then
@@ -57,7 +57,7 @@ function System.describeEvent(name, data)
 end
 
 -- Shortens a long name, such as the renderer string of a browser, to what fits a row, and keeps the whole of it for the tooltip.
-local function shortened(text)
+function System.shortened(text)
     local renderer = text:match('^ANGLE %(.-,%s*(.-)%s*,') or text
     if #renderer > System.longest then
         return renderer:sub(1, System.longest - 1) .. '…'
@@ -157,14 +157,14 @@ function System:values()
         local value = device[field[1]]
         values[field[1]] = value ~= nil and tostring(value) or 'Not reported'
     end
-    values.gpuName = device.gpuName and shortened(device.gpuName) or 'Not reported'
+    values.gpuName = device.gpuName and System.shortened(device.gpuName) or 'Not reported'
     values.memoryBytes = device.memoryBytes and string.format('%.1f GB', device.memoryBytes / 2 ^ 30) or 'Not reported'
     local languages = system.languages()
     values.languages = #languages > 0 and table.concat(languages, ', ') or 'Not reported'
     values.theme = system.theme()
-    values.battery = describeBattery(system.battery())
+    values.battery = System.describeBattery(system.battery())
     values.timeZone = system.timeZone() or 'Not reported'
-    values.powerSaving = describePowerSaving(system.powerSaving())
+    values.powerSaving = System.describePowerSaving(system.powerSaving())
     values.thermalState = System.thermalStates[system.thermalState()]
     return values
 end

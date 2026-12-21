@@ -17,7 +17,7 @@ local hills = {
 }
 
 -- Flowers and stones sit at fixed places of the design space, so they stay put when the window changes its width.
-local function scatter(art)
+function stage.scatter(art)
     local random = m.random(11)
     local decorations = {}
     local x = -4000
@@ -29,7 +29,7 @@ local function scatter(art)
 end
 
 function stage.new(art, area)
-    local self = setmetatable({art = art, decorations = scatter(art)}, stage)
+    local self = setmetatable({art = art, decorations = stage.scatter(art)}, stage)
     self:layout(area)
     return self
 end

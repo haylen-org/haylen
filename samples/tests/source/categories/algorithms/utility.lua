@@ -41,7 +41,7 @@ local kHeight = 128
 local kPaths = {{-480, -60, 0, 60, 480, -60}, {-480, 300, 0, 60, 480, 300}}
 
 -- Needs score by curves: hunger grows urgent late, tiredness steadily and boredom early, and work appeals while every need is low.
-local function selector()
+function Utility.selector()
     local function need(name, curve)
         return {name = name, input = function(villager) return villager[name] end, curve = curve}
     end
@@ -76,7 +76,7 @@ function Utility:enter()
     self.places = assets.texture('algorithms/places.png', {filter = 'linear', mipmaps = true})
     self.grass = {source = self.art.sources.grass, width = 256, height = 256, pivotX = 0, pivotY = 0, layer = -10}
     self.random = m.random(103)
-    self.brain = selector()
+    self.brain = Utility.selector()
     self.villagers = {}
     for index = 1, 8 do
         self.villagers[index] = {x = self.random:range(-260, 260), y = self.random:range(-60, 160), hunger = self.random:nextFloat() * 0.6, tiredness = self.random:nextFloat() * 0.6, boredom = self.random:nextFloat() * 0.6, team = kTeams[index], facing = 1}

@@ -33,7 +33,7 @@ local kLaneMargin = 70
 local kSoil = 64
 
 -- Builds the classes of the test. The mixins write to the journal when a class includes them.
-local function defineClasses(journal)
+function Classes.defineClasses(journal)
     local Unit = haylen.class('Unit')
 
     function Unit:init(name, health, x)
@@ -95,7 +95,7 @@ end
 
 function Classes:enter()
     self.journal = Journal()
-    self.classes = defineClasses(self.journal)
+    self.classes = Classes.defineClasses(self.journal)
     self.units = {}
     self.time = 0
     self.backdrop = Backdrop()

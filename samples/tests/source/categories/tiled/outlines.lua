@@ -13,7 +13,7 @@ local kAnchors = {
     topleft = {0, 0}, top = {0.5, 0}, topright = {1, 0},
 }
 
-local function ellipse(width, height)
+function outlines.ellipse(width, height)
     local points = {}
     for index = 0, kRoundSegments - 1 do
         local angle = index / kRoundSegments * math.pi * 2
@@ -23,7 +23,7 @@ local function ellipse(width, height)
 end
 
 -- A capsule rounds the short sides of its rectangle into half circles.
-local function capsule(width, height)
+function outlines.capsule(width, height)
     local points = {}
     local radius = math.min(width, height) / 2
     local horizontal = width >= height
@@ -39,7 +39,7 @@ local function capsule(width, height)
     return points
 end
 
-local function tileAnchor(map, object)
+function outlines.tileAnchor(map, object)
     local name = map:tileInfo(object.gid).tileset
     for _, tileset in ipairs(map:tilesets()) do
         if tileset.name == name then
@@ -53,18 +53,18 @@ local function tileAnchor(map, object)
 end
 
 -- Returns the local points of an object and whether they close, or `nil` for points.
-local function localPoints(map, object)
+function outlines.localPoints(map, object)
     local shape, width, height = object.shape, object.width, object.height
     if shape == 'rectangle' or shape == 'text' then
         return {{0, 0}, {width, 0}, {width, height}, {0, height}}, true
     elseif shape == 'tile' then
-        local anchor = tileAnchor(map, object)
+        local anchor = outlines.tileAnchor(map, object)
         local left, top = -anchor[1] * width, -anchor[2] * height
         return {{left, top}, {left + width, top}, {left + width, top + height}, {left, top + height}}, true
     elseif shape == 'ellipse' then
-        return ellipse(width, height), true
+        return outlines.ellipse(width, height), true
     elseif shape == 'capsule' then
-        return capsule(width, height), true
+        return outlines.capsule(width, height), true
     elseif shape == 'polygon' or shape == 'polyline' then
         local points = {}
         for index, point in ipairs(object.points) do
@@ -76,7 +76,7 @@ end
 
 -- Returns the world points of the object, whether they close, and nothing for points. The arguments `dx` and `dy` add the offset of its layers.
 function outlines.of(map, object, dx, dy)
-    local points, closed = localPoints(map, object)
+    local points, closed = outlines.localPoints(map, object)
     if points == nil then
         return nil
     end

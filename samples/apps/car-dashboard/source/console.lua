@@ -43,11 +43,11 @@ function Console.removeIcons()
     end
 end
 
-local function icon(name, size)
+function Console.icon(name, size)
     return ui.icon{image = '@cockpit-' .. name, size = size, color = 'accentText'}
 end
 
-local function action(options)
+function Console.action(options)
     options.style = pickedStyle
     options.align = options.align or 'stretch'
     options.iconColor = 'text'
@@ -68,7 +68,7 @@ function Console:build()
         padding = {18, 23, 18, 23}, gap = 12,
         ui.row{
             height = 55, gap = 14,
-            icon(self.page, 34),
+            Console.icon(self.page, 34),
             ui.label{id = 'console-title', text = titles[self.page], font = 'title', grow = 1, wrap = false, minScale = 0.82},
             ui.button{icon = '@cockpit-close', accessibilityLabel = 'Close', width = 45, height = 44, style = glyph, variant = 'toolbar', onClick = self.home},
         },
@@ -81,7 +81,7 @@ function Console:navigation()
     local drive = self.drive
     local rows = {}
     for index, route in ipairs(Drive.routes) do
-        rows[index] = action{
+        rows[index] = Console.action{
             id = 'route-' .. index, text = route.name, icon = '@cockpit-flag', justify = 'start', height = 59,
             onClick = function()
                 drive:startRoute(index)
@@ -93,7 +93,7 @@ function Console:navigation()
         gap = 11,
         ui.row{
             gap = 10,
-            icon('navigation', 22),
+            Console.icon('navigation', 22),
             ui.label{id = 'active-route', text = '', font = 'caption', grow = 1},
         },
         table.unpack(rows),
@@ -108,7 +108,7 @@ function Console:music()
             style = surface, padding = 15,
             ui.row{
                 gap = 14,
-                icon('music', 44),
+                Console.icon('music', 44),
                 ui.column{
                     grow = 1, gap = 5,
                     ui.label{id = 'track', text = Media.tracks[media.index].name, font = 'heading'},
@@ -118,11 +118,11 @@ function Console:music()
         },
         ui.row{
             gap = 8,
-            action{icon = '@cockpit-previous', accessibilityLabel = 'Previous', width = 56, height = 55, onClick = function() media:changeTrack(-1) end},
-            action{id = 'play', text = 'Play', icon = '@cockpit-play', variant = 'primary', grow = 1, height = 55, onClick = function() media:toggleMusic() end},
-            action{icon = '@cockpit-next', accessibilityLabel = 'Next', width = 56, height = 55, onClick = function() media:changeTrack(1) end},
+            Console.action{icon = '@cockpit-previous', accessibilityLabel = 'Previous', width = 56, height = 55, onClick = function() media:changeTrack(-1) end},
+            Console.action{id = 'play', text = 'Play', icon = '@cockpit-play', variant = 'primary', grow = 1, height = 55, onClick = function() media:toggleMusic() end},
+            Console.action{icon = '@cockpit-next', accessibilityLabel = 'Next', width = 56, height = 55, onClick = function() media:changeTrack(1) end},
         },
-        ui.row{gap = 9, icon('volume', 22), ui.label{text = 'Volume', grow = 1, font = 'caption'}, ui.label{id = 'volume-value', text = '', font = 'caption'}},
+        ui.row{gap = 9, Console.icon('volume', 22), ui.label{text = 'Volume', grow = 1, font = 'caption'}, ui.label{id = 'volume-value', text = '', font = 'caption'}},
         ui.slider{id = 'volume', min = 0, max = 1, value = media.volume, step = 0.05, align = 'stretch', accessibilityLabel = 'Volume', onChange = function(event) media:setVolume(event.value) end},
     }
 end
@@ -131,7 +131,7 @@ function Console:phone()
     local media = self.media
     local contacts = {}
     for index, contact in ipairs(Media.contacts) do
-        contacts[index] = action{id = 'call-' .. index, text = 'Call ' .. contact, icon = '@cockpit-phone', justify = 'start', height = 50, onClick = function() media:dial(contact) end}
+        contacts[index] = Console.action{id = 'call-' .. index, text = 'Call ' .. contact, icon = '@cockpit-phone', justify = 'start', height = 50, onClick = function() media:dial(contact) end}
     end
     return ui.column{
         gap = 9,
@@ -139,7 +139,7 @@ function Console:phone()
             style = surface, padding = {11, 14},
             ui.row{
                 gap = 13,
-                icon('phone', 33),
+                Console.icon('phone', 33),
                 ui.column{
                     grow = 1, gap = 4,
                     ui.label{id = 'call-status', text = 'Select a contact', font = 'heading'},
@@ -148,7 +148,7 @@ function Console:phone()
             },
         },
         ui.column{gap = 8, table.unpack(contacts)},
-        action{id = 'hang-up', text = 'Hang up', variant = 'destructive', enabled = false, onClick = function() media:hangUp() end},
+        Console.action{id = 'hang-up', text = 'Hang up', variant = 'destructive', enabled = false, onClick = function() media:hangUp() end},
     }
 end
 
@@ -157,21 +157,21 @@ function Console:apps()
     return ui.column{
         gap = 11,
         ui.panel{style = surface, padding = 15, gap = 7,
-            ui.row{gap = 10, icon('trip', 29), ui.label{id = 'trip-status', text = '', font = 'heading'}},
+            ui.row{gap = 10, Console.icon('trip', 29), ui.label{id = 'trip-status', text = '', font = 'heading'}},
             ui.label{id = 'trip-details', text = '', font = 'caption'},
         },
-        action{text = 'Reset Trip A', icon = '@cockpit-reset', justify = 'start', height = 52, onClick = function() drive:resetTrip() end},
-        action{text = 'Restart route', icon = '@cockpit-navigation', justify = 'start', height = 52, onClick = function()
+        Console.action{text = 'Reset Trip A', icon = '@cockpit-reset', justify = 'start', height = 52, onClick = function() drive:resetTrip() end},
+        Console.action{text = 'Restart route', icon = '@cockpit-navigation', justify = 'start', height = 52, onClick = function()
             drive:startRoute(drive.routeIndex)
             self.home()
         end},
     }
 end
 
-local function setting(label, symbol, drive, field)
+function Console.setting(label, symbol, drive, field)
     return ui.row{
         gap = 11, height = 43,
-        icon(symbol, 24),
+        Console.icon(symbol, 24),
         ui.label{text = label, grow = 1, font = 'body', accessibilityHidden = true},
         ui.toggle{accessibilityLabel = label, checked = drive[field], onChange = function(event) drive[field] = event.checked end},
     }
@@ -182,20 +182,20 @@ function Console:settings()
     return ui.column{
         gap = 7,
         ui.panel{style = surface, padding = {4, 13}, gap = 0,
-            setting('Eco mode', 'leaf', drive, 'eco'),
+            Console.setting('Eco mode', 'leaf', drive, 'eco'),
             ui.divider{},
-            setting('Lane assist', 'lane', drive, 'laneAssist'),
+            Console.setting('Lane assist', 'lane', drive, 'laneAssist'),
             ui.divider{},
-            setting('Wet road', 'traction', drive, 'wet'),
+            Console.setting('Wet road', 'traction', drive, 'wet'),
             ui.divider{},
-            setting('Pause driving', 'pause', drive, 'paused'),
+            Console.setting('Pause driving', 'pause', drive, 'paused'),
         },
         ui.row{
             gap = 9, alignItems = 'center',
-            icon('cruise', 25),
+            Console.icon('cruise', 25),
             ui.label{id = 'cruise-speed', text = '', font = 'caption', grow = 1},
-            action{icon = '@cockpit-minus', width = 48, accessibilityLabel = 'Decrease cruise speed', onClick = function() drive:changeCruise(-5) end},
-            action{icon = '@cockpit-plus', width = 48, accessibilityLabel = 'Increase cruise speed', onClick = function() drive:changeCruise(5) end},
+            Console.action{icon = '@cockpit-minus', width = 48, accessibilityLabel = 'Decrease cruise speed', onClick = function() drive:changeCruise(-5) end},
+            Console.action{icon = '@cockpit-plus', width = 48, accessibilityLabel = 'Increase cruise speed', onClick = function() drive:changeCruise(5) end},
         },
     }
 end

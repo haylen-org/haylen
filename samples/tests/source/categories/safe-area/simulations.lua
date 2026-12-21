@@ -115,7 +115,7 @@ function Simulations:refresh()
     self:set('note', {text = custom and 'Step the insets to move the safe area.' or 'Pick "Custom insets" to edit them.'})
 end
 
-local function describe(simulation)
+function Simulations.describe(simulation)
     if simulation == nil then
         return 'This device reports its own safe area'
     end
@@ -134,7 +134,7 @@ function Simulations:update(dt)
     local points = Simulations.points()
     local cutouts = #viewport.cutouts()
     local counted = cutouts == 0 and 'no cutout' or (cutouts == 1 and 'one cutout' or string.format('%d cutouts', cutouts))
-    self:status(string.format('%s, which keeps the HUD %d points from the top, %d from the right, %d from the bottom and %d from the left, with %s over the window.', describe(viewport.safeAreaSimulation()), points.top, points.right, points.bottom, points.left, counted))
+    self:status(string.format('%s, which keeps the HUD %d points from the top, %d from the right, %d from the bottom and %d from the left, with %s over the window.', Simulations.describe(viewport.safeAreaSimulation()), points.top, points.right, points.bottom, points.left, counted))
     -- The safe area of the preview takes the insets the engine reports, scaled to the screen of the preview.
     local screen = self.gui:bounds('screen')
     if screen then

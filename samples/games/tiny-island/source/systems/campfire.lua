@@ -12,13 +12,13 @@ campfire.__index = campfire
 local fire = config.fire
 local segments = 40
 
-local function radiusFor(fuel)
+function campfire.radiusFor(fuel)
     return fire.minRadius + (fire.maxRadius - fire.minRadius) * fuel / fire.maxFuel
 end
 
 function campfire.new(world, x, y)
     local self = setmetatable({world = world, x = x, y = y, fuel = fire.startFuel}, campfire)
-    self.radius = radiusFor(self.fuel)
+    self.radius = campfire.radiusFor(self.fuel)
     self.flame = flame.new(x, y)
     self.crackle = sound.loop('ambient/fire-loop.ogg', 0.7)
     self.crackling = true
@@ -54,7 +54,7 @@ function campfire:update(dt, night)
     if self:lit() then
         self.fuel = math.max(0, self.fuel - (night and fire.nightBurn or fire.dayBurn) * dt)
     end
-    self.radius = self:lit() and radiusFor(self.fuel) or 0
+    self.radius = self:lit() and campfire.radiusFor(self.fuel) or 0
     self.flame:update(dt, self:lit())
 
     -- The crackle follows the flames, so it goes quiet while the fire is out and comes back when wood relights it.
@@ -80,7 +80,7 @@ function campfire:feed(count)
     local taken = math.min(count, room)
     if taken > 0 then
         self.fuel = math.min(fire.maxFuel, self.fuel + taken * fire.woodFuel)
-        self.radius = radiusFor(self.fuel)
+        self.radius = campfire.radiusFor(self.fuel)
     end
     return taken
 end

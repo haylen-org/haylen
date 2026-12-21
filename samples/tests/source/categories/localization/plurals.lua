@@ -22,7 +22,7 @@ Plurals.counts = {0, 1, 2, 3, 11, 21, 100}
 Plurals.categories = {'zero', 'one', 'two', 'few', 'many', 'other'}
 
 -- Names the text the count picks from the forms a language file gives the key.
-local function form(forms, count)
+function Plurals.form(forms, count)
     if count == 0 and forms.zero then
         return 'zero'
     end
@@ -87,7 +87,7 @@ function Plurals:languageChanged()
     local file = language.file(localization.language())
     for _, key in ipairs(Plurals.keys) do
         local forms = file.items[key]
-        local picked = form(forms, self.count)
+        local picked = Plurals.form(forms, self.count)
         self:set(key, {text = {key = 'items.' .. key, args = {count = self.count}}})
         for _, category in ipairs(Plurals.categories) do
             self:set(key .. '-' .. category, {visible = forms[category] ~= nil, tone = category == picked and 'accent' or 'neutral', solid = category == picked})

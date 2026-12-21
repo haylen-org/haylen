@@ -28,7 +28,7 @@ local kRest = {{-650, -330}, {650, 330}}
 local kArena = {-780, -410, 1560, 820}
 local kGuards = 4
 
-local function moveToward(board, target, dt, speed)
+function BehaviorTree.moveToward(board, target, dt, speed)
     local offset = m.vec2(target[1], target[2]) - board.position
     local distance = offset:length()
     local step = speed * dt
@@ -42,7 +42,7 @@ local function moveToward(board, target, dt, speed)
 end
 
 -- Sight needs the player in range and no wall on the segment between them.
-local function sees(board)
+function BehaviorTree.sees(board)
     local player = board.player
     if player == nil or board.position:distance(player) > kSight then
         return false
@@ -51,14 +51,14 @@ local function sees(board)
 end
 
 -- Every leaf finishes within its tick, so the tree starts over from the root each tick and a guard notices the intruder at once.
-local function tree()
+function BehaviorTree.tree()
     return ai.selector({
         ai.sequence({
-            ai.condition(sees),
+            ai.condition(BehaviorTree.sees),
             ai.action(function(board, dt)
                 board.state = 'Chasing'
                 board.energy = math.max(0, board.energy - dt * 0.12)
-                moveToward(board, {board.player.x, board.player.y}, dt, kSpeed * 1.5)
+                BehaviorTree.moveToward(board, {board.player.x, board.player.y}, dt, kSpeed * 1.5)
             end),
             ai.succeeder(ai.cooldown(ai.action(function(board) board.shouts = board.shouts + 1 end), 2)),
         }),
@@ -68,7 +68,7 @@ local function tree()
                 return board.resting
             end),
             ai.action(function(board, dt)
-                if moveToward(board, board.bed, dt, kSpeed) then
+                if BehaviorTree.moveToward(board, board.bed, dt, kSpeed) then
                     board.state = 'Resting'
                     board.energy = math.min(1, board.energy + dt * 0.35)
                     board.resting = board.energy < 1
@@ -88,7 +88,7 @@ local function tree()
         ai.action(function(board, dt)
             board.state = 'Patrolling'
             board.energy = math.max(0, board.energy - dt * 0.05)
-            if moveToward(board, board.posts[board.post], dt, kSpeed) then
+            if BehaviorTree.moveToward(board, board.posts[board.post], dt, kSpeed) then
                 board.post = board.post % #board.posts + 1
                 board.pause = 0.8
             end
@@ -142,7 +142,7 @@ function BehaviorTree:build()
     self.guards = {}
     for index, route in ipairs(posts) do
         local board = {position = m.vec2(route[1][1], route[1][2]), heading = 0, posts = route, post = 2, pause = 0, shouts = 0, resting = false, energy = 0.5 + index * 0.12, bed = kRest[index % 2 + 1], state = ''}
-        self.guards[index] = ai.newBehaviorTree(tree(), board)
+        self.guards[index] = ai.newBehaviorTree(BehaviorTree.tree(), board)
     end
 end
 

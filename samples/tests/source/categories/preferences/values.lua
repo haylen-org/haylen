@@ -35,7 +35,7 @@ Values.profile = {{'profile.name', 'Ana'}, {'profile.stats.coins', 120}, {'profi
 Values.unsavedCoins = 150
 
 -- Formats a Lua value as indented JSON, the way `preferences.json` holds it.
-local function show(value)
+function Values.show(value)
     if value == nil then
         return 'nil'
     end
@@ -43,7 +43,7 @@ local function show(value)
 end
 
 -- Turns the typed text into the value of its kind, or returns `nil` and why it cannot.
-local function parse(text, kind)
+function Values.parse(text, kind)
     if kind == 'number' then
         local number = tonumber(text)
         return number, number == nil and 'The value "' .. text .. '" is not a number.' or nil
@@ -65,7 +65,7 @@ local function parse(text, kind)
 end
 
 -- Tells why the playground leaves a group alone: the other tests of the category keep their settings in some groups, and the project keeps the last test opened in `tests`.
-local function reserved(group)
+function Values.reserved(group)
     if group == 'tests' then
         return 'The group "tests" keeps the last test the project opened, so this playground leaves it alone.'
     end
@@ -173,10 +173,10 @@ function Values:report(call, ...)
 end
 
 function Values:setValue()
-    local value, problem = parse(self.value, self.kind)
+    local value, problem = Values.parse(self.value, self.kind)
     local group = self.key:match('^[^.]*')
-    if reserved(group) then
-        problem = reserved(group)
+    if Values.reserved(group) then
+        problem = Values.reserved(group)
     elseif self.value == '' then
         problem = 'Type a value first. A key that names a group, such as "profile.stats", is read with Get.'
     end
@@ -192,7 +192,7 @@ end
 
 function Values:getValue()
     self:report(string.format('The call "preferences.get(\'%s\')" returned', self.key), function()
-        return show(preferences.get(self.key))
+        return Values.show(preferences.get(self.key))
     end)
 end
 
@@ -204,8 +204,8 @@ end
 
 function Values:removeValue()
     local group = self.key:match('^[^.]*')
-    if reserved(group) then
-        self:set('result', {text = reserved(group), color = 'dangerText'})
+    if Values.reserved(group) then
+        self:set('result', {text = Values.reserved(group), color = 'dangerText'})
         return
     end
     self:report(string.format('The call "preferences.remove(\'%s\')" returned', self.key), function()
@@ -231,7 +231,7 @@ end
 function Values:refresh()
     local dirty = preferences.dirty()
     self:set('dirty', {text = dirty and 'Unsaved changes' or 'Saved', tone = dirty and 'warning' or 'success'})
-    self:set('memory', {text = code.markup(show(preferences.values()))})
+    self:set('memory', {text = code.markup(Values.show(preferences.values()))})
     self:set('disk', {text = storage.exists('preferences.json') and code.markup(storage.readText('preferences.json')) or 'There is no "preferences.json" yet.'})
 end
 

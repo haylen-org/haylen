@@ -23,11 +23,11 @@ local dayPaint = {
     {'#FFBAFF71', '#FF57D456', '#3DA1FF6B'},
 }
 
-local function dialAngle(value)
+function Views.dialAngle(value)
     return firstAngle + sweep * math.max(0, math.min(1, (value - 10) / 20))
 end
 
-local function target(name, width, height)
+function Views.newTarget(name, width, height)
     local image = graphics.newRenderTarget(width, height, {filter = 'linear'})
     local camera = graphics2d.newCamera()
     camera.x, camera.y = width * 0.5, height * 0.5
@@ -35,23 +35,23 @@ local function target(name, width, height)
     return {id = name, camera = camera, image = image}
 end
 
-local function disc(x, y, radius)
+function Views.disc(x, y, radius)
     return {x - radius, y - radius, 2 * radius, 2 * radius}
 end
 
-local function dialLayer(colors, center, radius)
+function Views.dialLayer(colors, center, radius)
     return {kind = 'ellipse', softness = 4, texture = Style.texture({kind = 'radial', center = center, radius = radius, colors = colors}, 256, 256)}
 end
 
 function Views.new()
     local self = setmetatable({}, Views)
-    self.dial = target('@home-dial', dialSize, dialSize)
-    self.chart = target('@home-power-chart', chartWidth, chartHeight)
-    self.week = target('@home-week', weekWidth, weekHeight)
-    self.sun = target('@home-solar-path', sunWidth, sunHeight)
+    self.dial = Views.newTarget('@home-dial', dialSize, dialSize)
+    self.chart = Views.newTarget('@home-power-chart', chartWidth, chartHeight)
+    self.week = Views.newTarget('@home-week', weekWidth, weekHeight)
+    self.sun = Views.newTarget('@home-solar-path', sunWidth, sunHeight)
 
-    self.dialCase = dialLayer({'#FF465170', '#FF1F2739', '#FF101420'}, {0.38, 0.37}, 0.66)
-    self.dialFace = dialLayer({'#FF46506B', '#FF2C3448', '#FF1A202D'}, {0.42, 0.27}, 0.62)
+    self.dialCase = Views.dialLayer({'#FF465170', '#FF1F2739', '#FF101420'}, {0.38, 0.37}, 0.66)
+    self.dialFace = Views.dialLayer({'#FF46506B', '#FF2C3448', '#FF1A202D'}, {0.42, 0.27}, 0.62)
     self.dialFace.borderWidth, self.dialFace.borderColor = 3, '#FF3B465E'
     self.dialSweep = {kind = 'ellipse', softness = 4,
         texture = Style.texture({kind = 'conic', angle = firstAngle, stops = {
@@ -60,7 +60,7 @@ function Views.new()
     }
     self.ticks = {}
     for degree = 10, 30 do
-        local angle = dialAngle(degree)
+        local angle = Views.dialAngle(degree)
         local length = degree % 5 == 0 and 22 or 13
         local distance = radius + 40 + length * 0.5
         local x, y = center + math.cos(angle) * distance, center + math.sin(angle) * distance
@@ -76,7 +76,7 @@ function Views.new()
             glow = {radius = 22, softness = 42, color = paint[3]},
         }
     end
-    self.sunCore = dialLayer({'#FFFFEA86', '#FFFFBD3E', '#FFF9713E'}, {0.4, 0.28}, 0.68)
+    self.sunCore = Views.dialLayer({'#FFFFEA86', '#FFFFBD3E', '#FFF9713E'}, {0.4, 0.28}, 0.68)
     self.solar, self.indices, self.usage, self.solarPath = {}, {}, {}, {}
     for index = 1, 97 do
         self.solar[index * 2 - 1] = {x = 0, y = 0, color = '#A4FFB259'}
@@ -100,27 +100,27 @@ end
 function Views:drawDial(climate)
     local target = self.dial
     graphics2d.beginTarget(target.image, target.camera, clear)
-    graphics2d.drawShape(disc(center, center + 15, radius + 28), {kind = 'ellipse', color = '#C70B0D15', softness = 58})
-    graphics2d.drawShape(disc(center, center, radius + 25), self.dialCase)
+    graphics2d.drawShape(Views.disc(center, center + 15, radius + 28), {kind = 'ellipse', color = '#C70B0D15', softness = 58})
+    graphics2d.drawShape(Views.disc(center, center, radius + 25), self.dialCase)
     graphics2d.drawRing(center, center, radius + 5, 24, '#FF111620')
     graphics2d.drawArc(center, center, radius - 2, 15, firstAngle, firstAngle + sweep, '#FF323B51')
-    local targetAngle = dialAngle(climate.target)
+    local targetAngle = Views.dialAngle(climate.target)
     if climate.mode ~= 'off' then
-        local lower, middle, higher = dialAngle(19.7), dialAngle(21.5), dialAngle(26)
-        local rim = disc(center, center, radius + 7)
+        local lower, middle, higher = Views.dialAngle(19.7), Views.dialAngle(21.5), Views.dialAngle(26)
+        local rim = Views.disc(center, center, radius + 7)
         self.dialSweep.startAngle, self.dialSweep.sweep = firstAngle, lower - firstAngle
         graphics2d.drawShape(rim, self.dialSweep)
         self.dialSweep.startAngle, self.dialSweep.sweep = middle, higher - middle
         graphics2d.drawShape(rim, self.dialSweep)
     end
-    graphics2d.drawShape(disc(center, center, radius - 12), self.dialFace)
+    graphics2d.drawShape(Views.disc(center, center, radius - 12), self.dialFace)
     for _, tick in ipairs(self.ticks) do
         graphics2d.drawShape(tick.rect, tick.style)
     end
-    local current = dialAngle(climate.current)
+    local current = Views.dialAngle(climate.current)
     local dotRadius = radius - 2
     local x, y = center + math.cos(current) * dotRadius, center + math.sin(current) * dotRadius
-    graphics2d.drawShape(disc(x, y, 17), {kind = 'ellipse', color = '#FF1A2131', borderWidth = 3, borderColor = '#FF4E5B75', softness = 3})
+    graphics2d.drawShape(Views.disc(x, y, 17), {kind = 'ellipse', color = '#FF1A2131', borderWidth = 3, borderColor = '#FF4E5B75', softness = 3})
     graphics2d.drawEllipse(x, y, 5, 5, Style.color.sky)
     x, y = center + math.cos(targetAngle) * dotRadius, center + math.sin(targetAngle) * dotRadius
     graphics2d.drawEllipse(x, y, 10, 10, Style.color.ink)
@@ -154,7 +154,7 @@ function Views:drawWeek(home, selected)
     end
 end
 
-local function sunPoint(share)
+function Views.sunPoint(share)
     return 28 + (sunWidth - 56) * share, sunHeight - 29 - (sunHeight - 59) * math.sin(share * math.pi)
 end
 
@@ -164,7 +164,7 @@ function Views:drawSun(minute)
     local through = math.max(0, math.min(1, (minute % Home.minutesPerDay - Home.sunrise) / (Home.sunset - Home.sunrise)))
     local live = math.floor(through * 48)
     for step = 0, 48 do
-        local x, y = sunPoint(step / 48)
+        local x, y = Views.sunPoint(step / 48)
         self.solarPath[step * 2 + 1], self.solarPath[step * 2 + 2] = x, y
     end
     graphics2d.drawStroke(self.solarPath, self.sunStroke)
@@ -172,9 +172,9 @@ function Views:drawSun(minute)
         self.daylightStroke.count = live + 1
         graphics2d.drawStroke(self.solarPath, self.daylightStroke)
     end
-    local x, y = sunPoint(through)
-    graphics2d.drawShape(disc(x, y, 32), {kind = 'ellipse', color = '#53FFB146', softness = 42})
-    graphics2d.drawShape(disc(x, y, 21), self.sunCore)
+    local x, y = Views.sunPoint(through)
+    graphics2d.drawShape(Views.disc(x, y, 32), {kind = 'ellipse', color = '#53FFB146', softness = 42})
+    graphics2d.drawShape(Views.disc(x, y, 21), self.sunCore)
 end
 
 function Views:drawEnergy(home)

@@ -35,14 +35,14 @@ Scenery.clouds = {
 local textures = {}
 
 -- Loads a painted image once. The images drawn whole clamp at their edges, since their smaller copies would otherwise blend the opposite edge into a line along each side, and only the surfaces that repeat across a shape take `wrap = 'repeat'`.
-local function texture(name, path, wrap)
+function Scenery.texture(name, path, wrap)
     if not textures[name] then
         textures[name] = assets.texture(path, {filter = 'linear', wrap = wrap or 'clamp'})
     end
     return textures[name]
 end
 
-local function gradient(name, stops)
+function Scenery.gradient(name, stops)
     if not textures[name] then
         local image = graphics.newImage(4, 256)
         image:fillGradient({angle = math.pi / 2, stops = stops})
@@ -52,7 +52,7 @@ local function gradient(name, stops)
 end
 
 -- A band of rows of the ground strip, which strokes along terrain of any outline: the grass at its top or the layers of dirt under it. The band takes `Scenery.bandPadding` clear rows above and under it, because a stroke samples its texture up to its edges, where the texture repeats across the band. So neither edge takes the color of the other edge, even in the smaller copies that a far camera samples.
-local function band(name, top, height)
+function Scenery.band(name, top, height)
     if not textures[name] then
         local padding = Scenery.bandPadding
         local image = graphics.newImage(1076, height + padding * 2)
@@ -69,17 +69,17 @@ local cloudOptions = {source = {0, 0, 0, 0}, width = 0, height = 0, pivotX = 0, 
 local options = {width = 0, height = 0, pivotX = 0, pivotY = 0, color = '#FFFFFFFF', layer = 0}
 local surfaceOptions = {source = {0, 0, 0, 0}, width = 0, height = 0, pivotX = 0, pivotY = 0, color = '#FFFFFFFF', layer = 0}
 
-local function drawImage(image, x, y, width, height, color, layer)
+function Scenery.drawImage(image, x, y, width, height, color, layer)
     options.width, options.height, options.color, options.layer = width, height, color or '#FFFFFFFF', layer
     graphics2d.draw(image, x, y, options)
 end
 
 -- Repeats an image along the whole width the camera shows, from `x` with a scroll that moves it as far layers move.
-local function drawRow(image, y, width, height, scroll, color, layer)
+function Scenery.drawRow(image, y, width, height, scroll, color, layer)
     local bounds = graphics2d.canvasBounds()
     local first = math.floor((bounds.x - scroll) / width) * width + scroll
     for x = first, bounds.x + bounds.width, width do
-        drawImage(image, x, y, width, height, color, layer)
+        Scenery.drawImage(image, x, y, width, height, color, layer)
     end
 end
 
@@ -88,16 +88,16 @@ function Scenery.sky(camera, groundY, settings)
     settings = settings or {}
     local layer = settings.layer or -900
     local bounds = graphics2d.canvasBounds()
-    local sky = gradient('sky', {{0, Scenery.skyTop}, {1, Scenery.skyBottom}})
+    local sky = Scenery.gradient('sky', {{0, Scenery.skyTop}, {1, Scenery.skyBottom}})
     local top = math.min(bounds.y, groundY - 800)
-    drawImage(sky, bounds.x, top, bounds.width, groundY - top, nil, layer)
+    Scenery.drawImage(sky, bounds.x, top, bounds.width, groundY - top, nil, layer)
     area[1], area[2], area[3], area[4] = bounds.x, groundY, bounds.width, math.max(0, bounds.y + bounds.height - groundY)
     fillOrder.layer = layer
     graphics2d.drawRect(area, Scenery.skyBottom, fillOrder)
 
     local parallax = settings.parallax or 0
     local x = camera.position.x * parallax
-    local clouds = texture('clouds', 'camera-2d/clouds.png')
+    local clouds = Scenery.texture('clouds', 'camera-2d/clouds.png')
     local drift = x * 0.92 + haylen.elapsed() * 12
     local first = math.floor((bounds.x - drift - 400) / Scenery.cloudPeriod) * Scenery.cloudPeriod + drift
     for start = first, bounds.x + bounds.width, Scenery.cloudPeriod do
@@ -107,9 +107,9 @@ function Scenery.sky(camera, groundY, settings)
             graphics2d.draw(clouds, start + cloud.x, math.max(groundY + cloud.y, bounds.y + cloud.top), cloudOptions)
         end
     end
-    drawRow(texture('mountains', 'camera-2d/mountains.png'), groundY - 380, 820, 367, x * 0.85, '#80FFFFFF', layer + 1)
+    Scenery.drawRow(Scenery.texture('mountains', 'camera-2d/mountains.png'), groundY - 380, 820, 367, x * 0.85, '#80FFFFFF', layer + 1)
     if settings.hills ~= false then
-        drawRow(texture('hills', 'camera-2d/hills.png'), groundY - 300, 760, 373, x * 0.65, '#FFFFFFFF', layer + 3)
+        Scenery.drawRow(Scenery.texture('hills', 'camera-2d/hills.png'), groundY - 300, 760, 373, x * 0.65, '#FFFFFFFF', layer + 3)
     end
 end
 
@@ -122,11 +122,11 @@ function Scenery.ground(y, left, right, layer)
     local scale = Scenery.groundScale
     local width, height = 1076 * scale, 256 * scale
     local top = y - Scenery.groundSurface * scale
-    local image = texture('ground', 'camera-2d/ground.png')
+    local image = Scenery.texture('ground', 'camera-2d/ground.png')
     local first = math.floor(left / width) * width
     graphics2d.pushClip({left, bounds.y, right - left, bounds.height})
     for x = first, right, width do
-        drawImage(image, x, top, width, height, nil, layer)
+        Scenery.drawImage(image, x, top, width, height, nil, layer)
     end
     graphics2d.popClip()
     local soil = Scenery.surfaces.soil
@@ -134,11 +134,11 @@ function Scenery.ground(y, left, right, layer)
     local source = surfaceOptions.source
     source[1], source[2], source[3], source[4] = left / soil.scale, below / soil.scale, (right - left) / soil.scale, depth / soil.scale
     surfaceOptions.width, surfaceOptions.height, surfaceOptions.color, surfaceOptions.layer = right - left, depth, '#FFFFFFFF', layer
-    graphics2d.draw(texture('soil', soil.path, 'repeat'), left, below, surfaceOptions)
+    graphics2d.draw(Scenery.texture('soil', soil.path, 'repeat'), left, below, surfaceOptions)
 end
 
 -- A stroke along a surface runs from right to left, so the top of a band of the ground strip faces up.
-local function along(points, offset)
+function Scenery.along(points, offset)
     local flat = {}
     for index = #points, 1, -1 do
         flat[#flat + 1] = points[index][1]
@@ -148,15 +148,15 @@ local function along(points, offset)
 end
 
 -- Returns a stroke along `points` with the rows of the ground strip from `top` down `height` rows, whose middle row follows the points offset as far as that row lies below the grass surface.
-local function strip(points, name, top, height)
+function Scenery.strip(points, name, top, height)
     local scale = Scenery.groundScale
     local width = (height + Scenery.bandPadding * 2) * scale
-    return {surface = along(points, (top + height / 2 - Scenery.groundSurface) * scale), stroke = {width = width, texture = band(name, top, height), textureMode = 'tile', textureLength = 1076 * scale, join = 'round', layer = 0}}
+    return {surface = Scenery.along(points, (top + height / 2 - Scenery.groundSurface) * scale), stroke = {width = width, texture = Scenery.band(name, top, height), textureMode = 'tile', textureLength = 1076 * scale, join = 'round', layer = 0}}
 end
 
 -- Returns the painted grass along `points`, a list of `{x, y}` from left to right, which `Scenery.drawGrass` draws on top of ground of any material.
 function Scenery.newGrass(points)
-    local grass = strip(points, 'grass', 0, 124)
+    local grass = Scenery.strip(points, 'grass', 0, 124)
     grass.stroke.cap = 'round'
     return grass
 end
@@ -169,7 +169,7 @@ end
 -- Returns a mesh that fills a polygon, a list of `{x, y}`, with a painted surface of `Scenery.surfaces`, which repeats in world space so neighboring shapes meet without a seam.
 function Scenery.newSurface(points, name)
     local surface = Scenery.surfaces[name]
-    local image = texture(name, surface.path, 'repeat')
+    local image = Scenery.texture(name, surface.path, 'repeat')
     local units = image.width * surface.scale
     local vertices = {}
     for index, point in ipairs(points) do
@@ -180,7 +180,7 @@ end
 
 -- Returns the layers of dirt of the ground strip along a surface, a list of `{x, y}` from left to right, which `Scenery.drawLayers` draws under the grass.
 function Scenery.newLayers(points)
-    return strip(points, 'dirt', 112, 144)
+    return Scenery.strip(points, 'dirt', 112, 144)
 end
 
 function Scenery.drawLayers(layers, layer)
@@ -213,7 +213,7 @@ end
 local maskShape
 local maskOrder = {layer = 0}
 
-local function drawMaskShape()
+function Scenery.drawMaskShape()
     graphics2d.drawPolygon(maskShape, '#FFFFFFFF')
 end
 
@@ -224,13 +224,13 @@ function Scenery.drawPattern(name, color, layer)
     local source = surfaceOptions.source
     source[1], source[2], source[3], source[4] = bounds.x / surface.scale, bounds.y / surface.scale, bounds.width / surface.scale, bounds.height / surface.scale
     surfaceOptions.width, surfaceOptions.height, surfaceOptions.color, surfaceOptions.layer = bounds.width, bounds.height, color or '#FFFFFFFF', layer or 0
-    graphics2d.draw(texture(name, surface.path, 'repeat'), bounds.x, bounds.y, surfaceOptions)
+    graphics2d.draw(Scenery.texture(name, surface.path, 'repeat'), bounds.x, bounds.y, surfaceOptions)
 end
 
 -- Fills a shape that changes, a polygon or a list of outlines with holes, with a painted surface of `Scenery.surfaces` tinted by `color`, through a mask, so its edges stay smooth however the outline moves.
 function Scenery.drawSurface(shape, name, color, layer)
     maskShape, maskOrder.layer = shape, layer or 0
-    graphics2d.pushMask(drawMaskShape, maskOrder)
+    graphics2d.pushMask(Scenery.drawMaskShape, maskOrder)
     Scenery.drawPattern(name, color, 0)
     graphics2d.popMask()
     maskShape = nil
@@ -247,8 +247,8 @@ function Scenery.water(left, right, y, settings)
     local bounds = graphics2d.canvasBounds()
     local bottom = bounds.y + bounds.height + 40
     local alpha = settings.alpha or 0.85
-    local deep = gradient('water', {{0, '#FF38C2D2'}, {1, '#FF1C6E9A'}})
-    drawImage(deep, left, y, right - left, bottom - y, {1, 1, 1, alpha}, layer)
+    local deep = Scenery.gradient('water', {{0, '#FF38C2D2'}, {1, '#FF1C6E9A'}})
+    Scenery.drawImage(deep, left, y, right - left, bottom - y, {1, 1, 1, alpha}, layer)
     local time = haylen.elapsed()
     local step = 24
     local count = 0
@@ -285,10 +285,10 @@ local nebulae = {{0.2, 0.25, 900, '#33A070FF'}, {0.8, 0.7, 1100, '#2A40A0FF'}, {
 function Scenery.space(layer)
     layer = layer or -900
     local bounds = graphics2d.canvasBounds()
-    drawImage(gradient('space', {{0, '#FF121430'}, {0.6, '#FF1B1E4A'}, {1, '#FF28235A'}}), bounds.x, bounds.y, bounds.width, bounds.height, nil, layer)
+    Scenery.drawImage(Scenery.gradient('space', {{0, '#FF121430'}, {0.6, '#FF1B1E4A'}, {1, '#FF28235A'}}), bounds.x, bounds.y, bounds.width, bounds.height, nil, layer)
     for _, nebula in ipairs(nebulae) do
         local size = nebula[3]
-        drawImage(Scenery.glow(), bounds.x + bounds.width * nebula[1] - size / 2, bounds.y + bounds.height * nebula[2] - size / 2, size, size, nebula[4], layer + 1)
+        Scenery.drawImage(Scenery.glow(), bounds.x + bounds.width * nebula[1] - size / 2, bounds.y + bounds.height * nebula[2] - size / 2, size, size, nebula[4], layer + 1)
     end
 
     local time = haylen.elapsed()

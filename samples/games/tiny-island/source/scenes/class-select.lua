@@ -23,7 +23,7 @@ local stats = {
     {key = 'carry', value = 'capacity'},
 }
 
-local function classById(id)
+function classSelect.classById(id)
     for _, class in ipairs(classes) do
         if class.id == id then
             return class
@@ -107,7 +107,7 @@ function classSelect:exit()
 end
 
 function classSelect:select(id)
-    local class = classById(id) or classes[1]
+    local class = classSelect.classById(id) or classes[1]
     self.class = class
     self.backdrop:focus(class.id)
     self.backdrop:cheer(class.id)

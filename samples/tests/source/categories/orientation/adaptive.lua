@@ -16,7 +16,7 @@ if shape ~= self.shape then
     gui:replaceChildren('layout', {layout(shape)})  -- One column in portrait, two side by side in landscape.
 end]]
 
-local function tall()
+function Adaptive.tall()
     local visible = viewport.visibleRect()
     return visible.height > visible.width
 end
@@ -28,7 +28,7 @@ end
 
 function Adaptive:enter()
     window.lockOrientationAsync('any')
-    self.shape = tall() and 'portrait' or 'landscape'
+    self.shape = Adaptive.tall() and 'portrait' or 'landscape'
     self:frame{
         hint = 'Turn a phone or a tablet, or make a desktop window taller than wide: the "expand" policy shows more design units along the long side, and the screen lays itself out again.',
         code = Adaptive.code,
@@ -102,7 +102,7 @@ end
 
 function Adaptive:update(dt)
     Adaptive.super.update(self, dt)
-    local shape = tall() and 'portrait' or 'landscape'
+    local shape = Adaptive.tall() and 'portrait' or 'landscape'
     if shape ~= self.shape then
         self.shape = shape
         self.gui:replaceChildren('layout', {self:layout(shape)})

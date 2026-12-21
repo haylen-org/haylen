@@ -25,7 +25,7 @@ function SlotGrid:init(entry)
     self.chest = {{icon = 'gem', count = 1}, {icon = 'shield'}, {icon = 'star', count = 3}}
 end
 
-local function slots(grid, prefix, size)
+function SlotGrid.slots(grid, prefix, size)
     local list = {}
     for index = 1, size do
         local id = prefix .. '-' .. index
@@ -79,9 +79,9 @@ function SlotGrid:drop(event)
 end
 
 function SlotGrid:refresh()
-    self.gui:set('bag', {slots = slots(self.bag, 'bag', SlotGrid.bagSize)})
+    self.gui:set('bag', {slots = SlotGrid.slots(self.bag, 'bag', SlotGrid.bagSize)})
     self.gui:set('chest', {items = self:chestItems()})
-    self.hotbarGui:set('hotbar', {slots = slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize)})
+    self.hotbarGui:set('hotbar', {slots = SlotGrid.slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize)})
 end
 
 -- The hotbar is a GUI of its own above the hint line, and items still move between it and the frame.
@@ -96,7 +96,7 @@ function SlotGrid:enter()
         content = {layout.columns{
             justify = 'center',
             layout.section('Inventory', {
-                ui.slotGrid{id = 'bag', columns = 4, slots = slots(self.bag, 'bag', SlotGrid.bagSize), onDrop = onDrop, onSelect = function(event)
+                ui.slotGrid{id = 'bag', columns = 4, slots = SlotGrid.slots(self.bag, 'bag', SlotGrid.bagSize), onDrop = onDrop, onSelect = function(event)
                     local item = self.bag[event.item]
                     self:set('status', {text = item and 'Selected the ' .. item.icon .. ' in the inventory.' or 'Selected an empty slot of the inventory.'})
                 end, onDragStart = function(event)
@@ -112,7 +112,7 @@ function SlotGrid:enter()
     self.hotbarGui = ui.mount(ui.panel{id = 'hotbar-panel', anchor = 'bottom', padding = 12, onCancel = function()
         self:cancel()
     end,
-        ui.slotGrid{id = 'hotbar', columns = SlotGrid.hotbarSize, slotSize = 88, slots = slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize), onDrop = onDrop},
+        ui.slotGrid{id = 'hotbar', columns = SlotGrid.hotbarSize, slotSize = 88, slots = SlotGrid.slots(self.hotbar, 'hotbar', SlotGrid.hotbarSize), onDrop = onDrop},
     }, {owner = self})
     self:keepInRegion(self.hotbarGui, 'hotbar-panel', 24)
     self:set('status', {text = 'Drag an item to another slot, to the hotbar or into the chest.'})

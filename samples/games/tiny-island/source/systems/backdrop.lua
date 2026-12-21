@@ -16,7 +16,7 @@ local restRadius = 200
 -- Where the sheep graze, relative to the fire.
 local grazing = {{-430, 150, 1}, {-520, 60, -1}, {460, 170, -1}}
 
-local function figure(name, x, y, facing)
+function backdrop.figure(name, x, y, facing)
     local animator, character = art.newAnimator(name)
     local sprite = graphics2d.newSprite(character.atlas.texture, {x = x, y = y, scaleX = character.scale, scaleY = character.scale, flipHorizontal = facing < 0, layer = config.layer.entities, depth = y})
     return {x = x, y = y, animator = animator, sprite = sprite}
@@ -35,12 +35,12 @@ function backdrop.new()
         local angle = math.pi * (1.1 + 0.8 * (index - 1) / (#classes - 1))
         local x = self.fire.x + math.cos(angle) * restRadius * 1.3
         local y = self.fire.y + math.sin(angle) * restRadius + 40
-        local unit = figure(class.id, x, y, x > self.fire.x and -1 or 1)
+        local unit = backdrop.figure(class.id, x, y, x > self.fire.x and -1 or 1)
         self.units[class.id] = unit
         self.figures[#self.figures + 1] = unit
     end
     for _, spot in ipairs(grazing) do
-        self.figures[#self.figures + 1] = figure('sheep', self.fire.x + spot[1], self.fire.y + spot[2], spot[3])
+        self.figures[#self.figures + 1] = backdrop.figure('sheep', self.fire.x + spot[1], self.fire.y + spot[2], spot[3])
     end
 
     self.camera = graphics2d.newCamera()

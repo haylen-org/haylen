@@ -21,19 +21,19 @@ local loads = {
     {id = 'audio', text = 'Audio', icon = 'speaker', color = colors.violet, maximum = 0.03},
 }
 
-local function label(text, font, color)
+function Overview.label(text, font, color)
     return ui.label{text = text, font = font or 'body', color = color or 'text'}
 end
 
-local function icon(name, size, color)
+function Overview.icon(name, size, color)
     return ui.icon{image = '@home-' .. name, size = size, color = color and 'accentText' or nil, style = color and {colors = {accentText = color}} or nil}
 end
 
-local function display(id, size, text)
+function Overview.display(id, size, text)
     return ui.label{id = id, text = text or '', font = 'title', wrap = false, minScale = 0.7, style = {fonts = {title = {size = size, bold = true}}}}
 end
 
-local function surface(properties)
+function Overview.surface(properties)
     properties.style = properties.style or Style.card
     properties.padding = properties.padding or 22
     properties.gap = properties.gap or 14
@@ -41,7 +41,7 @@ local function surface(properties)
     return ui.panel(properties)
 end
 
-local function section(text, trail)
+function Overview.section(text, trail)
     return ui.row{gap = 10, ui.label{text = text, font = 'heading', grow = 1, minScale = 0.82}, trail}
 end
 
@@ -69,15 +69,15 @@ function Overview:hero()
     }
 end
 
-local function loadMeter(item)
+function Overview.loadMeter(item)
     return ui.row{gap = 11, height = 59,
         ui.panel{
             width = 51, height = 51, padding = 8,
             style = {colors = {panel = '#FF30384A'}, metrics = {panelRadius = 25}},
-            ui.row{justify = 'center', grow = 1, icon(item.icon, 27, item.color)},
+            ui.row{justify = 'center', grow = 1, Overview.icon(item.icon, 27, item.color)},
         },
         ui.column{gap = 3, grow = 1,
-            ui.row{gap = 8, label(item.text, 'caption'), ui.label{id = 'power-' .. item.id, text = '', font = 'caption', color = 'textMuted', grow = 1, textAlign = 'end'}},
+            ui.row{gap = 8, Overview.label(item.text, 'caption'), ui.label{id = 'power-' .. item.id, text = '', font = 'caption', color = 'textMuted', grow = 1, textAlign = 'end'}},
             ui.progress{id = 'meter-' .. item.id, value = 0, height = 7, accessibilityHidden = true, style = {colors = {accent = item.color}}},
         },
     }
@@ -94,18 +94,18 @@ function Overview:energy()
             end,
         }
     end
-    return surface{
+    return Overview.surface{
         minHeight = 609, gap = 14,
-        section('Energy use', ui.button{icon = '@home-chevron', variant = 'icon', accessibilityLabel = 'Open energy details', onClick = function() self.navigate('energy') end}),
+        Overview.section('Energy use', ui.button{icon = '@home-chevron', variant = 'icon', accessibilityLabel = 'Open energy details', onClick = function() self.navigate('energy') end}),
         ui.row{gap = 13, ui.label{id = 'energy-caption', text = '', font = 'caption', color = 'textMuted', grow = 1},
             ui.label{id = 'energy-total', text = '', font = 'heading'}},
-        surface{style = Style.inset, padding = {15, 13, 8, 13}, gap = 7,
+        Overview.surface{style = Style.inset, padding = {15, 13, 8, 13}, gap = 7,
             ui.image{image = '@home-week', height = 269, fit = 'fill', align = 'stretch', accessibilityLabel = 'Household energy use over five days'},
             ui.row{gap = 4, children = choices},
         },
         ui.grid{columns = 2, minColumnWidth = 144, gap = 13,
-            loadMeter(loads[1]), loadMeter(loads[2]),
-            loadMeter(loads[3]), loadMeter(loads[4]),
+            Overview.loadMeter(loads[1]), Overview.loadMeter(loads[2]),
+            Overview.loadMeter(loads[3]), Overview.loadMeter(loads[4]),
         },
     }
 end
@@ -124,54 +124,54 @@ function Overview:weather()
         }
     end
     local today = self.home:weather(0)
-    return surface{
+    return Overview.surface{
         minHeight = 534, gap = 14,
-        section('Weather', ui.label{id = 'clock', text = '', font = 'caption', color = 'textMuted'}),
+        Overview.section('Weather', ui.label{id = 'clock', text = '', font = 'caption', color = 'textMuted'}),
         ui.row{gap = 15, minHeight = 147,
             ui.icon{id = 'weather-now', image = '@home-' .. today.icon, size = 105, accessibilityHidden = true},
             ui.column{grow = 1, gap = 2,
-                display('outdoor', 63),
+                Overview.display('outdoor', 63),
                 ui.label{id = 'condition', text = '', font = 'caption', color = 'textMuted'},
             },
         },
-        surface{style = Style.inset, padding = {19, 13}, gap = 6, forecasts[1], ui.divider{}, forecasts[2], ui.divider{}, forecasts[3]},
+        Overview.surface{style = Style.inset, padding = {19, 13}, gap = 6, forecasts[1], ui.divider{}, forecasts[2], ui.divider{}, forecasts[3]},
     }
 end
 
 function Overview:sun()
-    return surface{
+    return Overview.surface{
         gap = 8,
-        section('Daylight'),
+        Overview.section('Daylight'),
         ui.image{image = '@home-solar-path', fit = 'fill', height = 102, align = 'stretch', accessibilityLabel = 'The sun’s path between sunrise and sunset'},
-        ui.row{justify = 'spaceBetween', gap = 8, label('Sunrise ' .. Text.clock(Home.sunrise * 60), 'caption', 'textMuted'), label('Sunset ' .. Text.clock(Home.sunset * 60), 'caption', 'textMuted')},
+        ui.row{justify = 'spaceBetween', gap = 8, Overview.label('Sunrise ' .. Text.clock(Home.sunrise * 60), 'caption', 'textMuted'), Overview.label('Sunset ' .. Text.clock(Home.sunset * 60), 'caption', 'textMuted')},
     }
 end
 
-local function sensor(id, name, color, symbol)
+function Overview.sensor(id, name, color, symbol)
     return ui.row{gap = 9, height = 58,
-        icon(symbol, 26, color),
-        ui.column{gap = 1, ui.label{id = id, text = '', font = 'heading', wrap = false}, label(name, 'caption', 'textMuted')},
+        Overview.icon(symbol, 26, color),
+        ui.column{gap = 1, ui.label{id = id, text = '', font = 'heading', wrap = false}, Overview.label(name, 'caption', 'textMuted')},
     }
 end
 
 function Overview:sensors()
-    return surface{style = Style.inset, padding = {16, 19, 16, 19}, gap = 12,
+    return Overview.surface{style = Style.inset, padding = {16, 19, 16, 19}, gap = 12,
         ui.grid{columns = 2, minColumnWidth = 110, gap = 9,
-            sensor('indoor', 'Indoor temperature', colors.coral, 'thermostat'),
-            sensor('humidity', 'Humidity', colors.sky, 'drop'),
-            sensor('battery', 'Battery', colors.violet, 'battery'),
-            sensor('lighting', 'Lights on', colors.orange, 'bulb'),
+            Overview.sensor('indoor', 'Indoor temperature', colors.coral, 'thermostat'),
+            Overview.sensor('humidity', 'Humidity', colors.sky, 'drop'),
+            Overview.sensor('battery', 'Battery', colors.violet, 'battery'),
+            Overview.sensor('lighting', 'Lights on', colors.orange, 'bulb'),
         },
     }
 end
 
 function Overview:music()
     local speaker = self.home.speaker
-    return surface{
+    return Overview.surface{
         style = Style.inset, padding = {15, 17, 14, 17}, gap = 4,
         ui.row{gap = 12,
             ui.image{image = '@home-track', width = 61, height = 61, radius = 11, accessibilityHidden = true},
-            ui.column{grow = 1, gap = 2, label('Courtyard', 'body'), ui.label{id = 'audio-state', text = '', font = 'caption', color = 'textMuted'}},
+            ui.column{grow = 1, gap = 2, Overview.label('Courtyard', 'body'), ui.label{id = 'audio-state', text = '', font = 'caption', color = 'textMuted'}},
             ui.button{variant = 'primary', id = 'audio-toggle', icon = '@home-play', style = playerStyle, iconColor = 'onAccent', width = 49, height = 49,
                 onClick = function()
                     speaker.playing = not speaker.playing
@@ -182,18 +182,18 @@ function Overview:music()
             accessibilityLabel = 'Track position',
             style = {colors = playerStyle.colors, metrics = {controlHeight = 40, sliderTrackHeight = 5, sliderKnobSize = 17}},
             onChange = function(event) speaker.seek = event.value end},
-        ui.row{justify = 'spaceBetween', ui.label{id = 'elapsed', text = '', font = 'caption', color = 'textMuted'}, label(Text.timestamp(speaker.length), 'caption', 'textMuted')},
+        ui.row{justify = 'spaceBetween', ui.label{id = 'elapsed', text = '', font = 'caption', color = 'textMuted'}, Overview.label(Text.timestamp(speaker.length), 'caption', 'textMuted')},
     }
 end
 
 function Overview:thermostat()
     local home = self.home
-    local function adjust(label, symbol, amount)
-        return ui.button{icon = '@home-' .. symbol, width = 58, height = 55, accessibilityLabel = label, onClick = function() home:adjustTemperature(amount) end}
+    local function adjust(name, symbol, amount)
+        return ui.button{icon = '@home-' .. symbol, width = 58, height = 55, accessibilityLabel = name, onClick = function() home:adjustTemperature(amount) end}
     end
-    return surface{
+    return Overview.surface{
         style = Style.group, padding = {16, 17, 18, 17}, gap = 10,
-        section('Temperature', ui.row{gap = 5,
+        Overview.section('Temperature', ui.row{gap = 5,
             ui.button{id = 'heat', icon = '@home-heat', variant = 'toolbar', width = 53, height = 51, accessibilityLabel = 'Heat mode', onClick = function() home:setClimateMode('heat') end},
             ui.button{id = 'cool', icon = '@home-snow', variant = 'toolbar', width = 53, height = 51, accessibilityLabel = 'Cool mode', onClick = function() home:setClimateMode('cool') end},
             ui.button{id = 'auto', text = 'Auto', variant = 'toolbar', height = 51, accessibilityLabel = 'Automatic climate mode', onClick = function() home:setClimateMode('auto') end},
@@ -207,8 +207,8 @@ function Overview:thermostat()
             ui.stack{width = 345, height = 345,
                 ui.image{image = '@home-dial', anchor = 'stretch', anchorTo = 'parent', fit = 'contain', accessibilityHidden = true},
                 ui.column{anchor = 'center', anchorTo = 'parent', alignItems = 'center', gap = 2,
-                    display('target', 63),
-                    label('Target temperature', 'caption', 'textMuted'),
+                    Overview.display('target', 63),
+                    Overview.label('Target temperature', 'caption', 'textMuted'),
                 },
                 ui.label{text = '10°', font = 'caption', color = 'textMuted', anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 36, 5}},
                 ui.label{text = '30°', font = 'caption', color = 'textMuted', anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 5, 36, 0}},
@@ -229,35 +229,35 @@ local deviceTones = {
     audio = {panel = '#FF694097', tint = '#FFE9C2FF'},
 }
 
-local function tileStyle(id, on)
+function Overview.tileStyle(id, on)
     return {colors = {panel = on and deviceTones[id].panel or colors.panel}, metrics = {panelRadius = 21}}
 end
 
-local function toggleTile(id, text, symbol, accessible, on, action)
-    return surface{
-        id = 'tile-' .. id, minHeight = 190, padding = 13, gap = 6, style = tileStyle(id, on),
+function Overview.toggleTile(id, text, symbol, accessible, on, action)
+    return Overview.surface{
+        id = 'tile-' .. id, minHeight = 190, padding = 13, gap = 6, style = Overview.tileStyle(id, on),
         ui.row{gap = 6, ui.label{id = 'state-' .. id, text = on and 'On' or 'Off', font = 'caption', grow = 1},
             ui.toggle{id = 'toggle-' .. id, checked = on, accessibilityLabel = accessible,
                 style = {colors = {accent = deviceTones[id].tint}, metrics = {toggleWidth = 61, toggleHeight = 28, toggleKnobInset = 3}},
                 onChange = function(event) action(event.checked) end}},
-        ui.row{justify = 'center', grow = 1, icon(symbol, 50, colors.ink)},
+        ui.row{justify = 'center', grow = 1, Overview.icon(symbol, 50, colors.ink)},
         ui.label{text = text, font = 'body', textAlign = 'center', wrap = false, minScale = 0.78},
     }
 end
 
 function Overview:devices()
     local home = self.home
-    return surface{
+    return Overview.surface{
         style = Style.group, padding = 16, gap = 11,
-        section('My devices', ui.button{icon = '@home-devices', variant = 'icon', accessibilityLabel = 'Open all devices', onClick = function() self.navigate('devices') end}),
+        Overview.section('My devices', ui.button{icon = '@home-devices', variant = 'icon', accessibilityLabel = 'Open all devices', onClick = function() self.navigate('devices') end}),
         ui.grid{columns = 2, gap = 11, alignItems = 'stretch',
-            toggleTile('lights', 'Lights', 'bulb', 'Toggle living room lights', home:room('living').on, function(on) home:setRoomPower(home:room('living'), on) end),
-            toggleTile('climate', 'Climate', 'thermostat', 'Toggle climate', home.climate.mode ~= 'off', function() home:toggleClimate() end),
-            toggleTile('blinds', 'Blinds', 'blinds', 'Toggle blinds', home.blinds > 0, function(open)
+            Overview.toggleTile('lights', 'Lights', 'bulb', 'Toggle living room lights', home:room('living').on, function(on) home:setRoomPower(home:room('living'), on) end),
+            Overview.toggleTile('climate', 'Climate', 'thermostat', 'Toggle climate', home.climate.mode ~= 'off', function() home:toggleClimate() end),
+            Overview.toggleTile('blinds', 'Blinds', 'blinds', 'Toggle blinds', home.blinds > 0, function(open)
                 home.blinds = open and 100 or 0
                 home:customize()
             end),
-            toggleTile('audio', 'Sound', 'speaker', 'Toggle speaker', home.speaker.playing, function(on)
+            Overview.toggleTile('audio', 'Sound', 'speaker', 'Toggle speaker', home.speaker.playing, function(on)
                 home.speaker.playing = on
                 home:customize()
             end),
@@ -271,10 +271,10 @@ function Overview:build()
             ui.column{grow = 1.60, minWidth = 381, gap = 16, self:hero(), self:energy()},
             ui.column{grow = 1, minWidth = 328, gap = 15, self:weather(), self:sun(), self:sensors(), self:music()},
             ui.column{grow = 0.95, minWidth = 390, gap = 16, self:thermostat(),
-                surface{style = Style.inset, padding = {14, 19}, gap = 9,
+                Overview.surface{style = Style.inset, padding = {14, 19}, gap = 9,
                     ui.row{gap = 12,
-                        ui.column{grow = 1, gap = 2, ui.label{id = 'door-status', text = '', font = 'heading'}, label('Doors locked', 'caption', 'textMuted')},
-                        ui.column{grow = 1, gap = 2, ui.label{id = 'washer', text = '', font = 'heading'}, label('Laundry', 'caption', 'textMuted')},
+                        ui.column{grow = 1, gap = 2, ui.label{id = 'door-status', text = '', font = 'heading'}, Overview.label('Doors locked', 'caption', 'textMuted')},
+                        ui.column{grow = 1, gap = 2, ui.label{id = 'washer', text = '', font = 'heading'}, Overview.label('Laundry', 'caption', 'textMuted')},
                     },
                 }, self:devices()},
         },
@@ -338,7 +338,7 @@ function Overview:showPower(load, kilowatts)
 end
 
 function Overview:showTile(id, on)
-    self.gui:set('tile-' .. id, {style = tileStyle(id, on)})
+    self.gui:set('tile-' .. id, {style = Overview.tileStyle(id, on)})
     self.gui:set('toggle-' .. id, {checked = on})
     self:show('state-' .. id, on and 'On' or 'Off')
 end

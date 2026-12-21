@@ -30,7 +30,7 @@ function Layouts:init(entry)
 end
 
 -- A box that shows where a node lands, with its name in its middle.
-local function box(text, properties)
+function Layouts.box(text, properties)
     local node = properties or {}
     node.padding = node.padding or 8
     node.justify = 'center'
@@ -38,7 +38,7 @@ local function box(text, properties)
     return ui.card(node)
 end
 
-local function choices(names)
+function Layouts.choices(names)
     local items = {}
     for index, name in ipairs(names) do
         items[index] = {id = name, text = Layouts.names[name]}
@@ -63,7 +63,7 @@ function Layouts:columns()
     local cells = {}
     for index = 1, 9 do
         local caption = Layouts.captions[index]
-        cells[index] = box(caption and 'Cell ' .. index .. '\n' .. caption or 'Cell ' .. index)
+        cells[index] = Layouts.box(caption and 'Cell ' .. index .. '\n' .. caption or 'Cell ' .. index)
     end
     return layout.columns{
         ui.column{grow = 1, gap = 24,
@@ -73,24 +73,24 @@ function Layouts:columns()
                     self:apply()
                 end},
                 ui.column{gap = 12, align = 'stretch',
-                    ui.formField{label = 'Justify', ui.stepper{id = 'justify', items = choices(Layouts.justify), selected = self.chosenJustify, onChange = function(event)
+                    ui.formField{label = 'Justify', ui.stepper{id = 'justify', items = Layouts.choices(Layouts.justify), selected = self.chosenJustify, onChange = function(event)
                         self.chosenJustify = event.value
                         self:apply()
                     end}},
-                    ui.formField{label = 'Align items', ui.stepper{id = 'align', items = choices(Layouts.align), selected = self.chosenAlign, onChange = function(event)
+                    ui.formField{label = 'Align items', ui.stepper{id = 'align', items = Layouts.choices(Layouts.align), selected = self.chosenAlign, onChange = function(event)
                         self.chosenAlign = event.value
                         self:apply()
                     end}},
                 },
-                ui.row{id = 'line', height = 120, gap = 8, padding = 8, box('Short', {width = 110, height = 44}), box('Tall', {width = 110, height = 100}), box('Own end', {width = 110, height = 44, align = 'end'})},
+                ui.row{id = 'line', height = 120, gap = 8, padding = 8, Layouts.box('Short', {width = 110, height = 44}), Layouts.box('Tall', {width = 110, height = 100}), Layouts.box('Own end', {width = 110, height = 44, align = 'end'})},
             }),
             layout.section('Growing within "minWidth" and "maxWidth"', {grow = 1,
-                ui.row{id = 'fill', gap = 8, box('At most 220', {grow = 1, maxWidth = 220}), box('At least 160', {grow = 1, minWidth = 160}), box('Grows twice', {grow = 2})},
+                ui.row{id = 'fill', gap = 8, Layouts.box('At most 220', {grow = 1, maxWidth = 220}), Layouts.box('At least 160', {grow = 1, minWidth = 160}), Layouts.box('Grows twice', {grow = 2})},
             }),
         },
         ui.column{grow = 1, gap = 24,
             layout.section('Margins and padding', {
-                ui.row{id = 'spaced', gap = 0, padding = {12, 24}, box('Margin 0'), box('Margin 24', {margin = 24}), box('Margin 0, 40', {margin = {0, 40}})},
+                ui.row{id = 'spaced', gap = 0, padding = {12, 24}, Layouts.box('Margin 0'), Layouts.box('Margin 24', {margin = 24}), Layouts.box('Margin 0, 40', {margin = {0, 40}})},
             }),
             layout.section('A row with "wrap"', {grow = 1, ui.row{id = 'tags', wrap = true, gap = 8, lineGap = 12, children = tags}}),
         },
@@ -99,12 +99,12 @@ function Layouts:columns()
             layout.section('A stack and "aspectRatio"', {grow = 1,
                 ui.row{id = 'shapes', gap = 12, align = 'start',
                     ui.stack{width = 180, height = 130, alignItems = 'center',
-                        box('Stretched', {align = 'stretch'}),
-                        box('Center', {width = 90}),
-                        box('End', {align = 'end', width = 64}),
+                        Layouts.box('Stretched', {align = 'stretch'}),
+                        Layouts.box('Center', {width = 90}),
+                        Layouts.box('End', {align = 'end', width = 64}),
                     },
-                    box('16 by 9', {aspectRatio = 16 / 9, height = 100}),
-                    box('Square', {aspectRatio = 1, height = 100}),
+                    Layouts.box('16 by 9', {aspectRatio = 16 / 9, height = 100}),
+                    Layouts.box('Square', {aspectRatio = 1, height = 100}),
                 },
             }),
         },

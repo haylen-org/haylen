@@ -19,7 +19,7 @@ events.on('batteryChanged', function(battery) print(battery.level, battery.charg
 EventChecklist.states = {active = 'appActive', inactive = 'appInactive', background = 'appBackground'}
 
 -- Mac Catalyst apps run the iOS platform on a Mac.
-local function platformName()
+function EventChecklist.platformName()
     if haylen.platform == 'ios' and system.info().os == 'macOs' then
         return 'catalyst'
     end
@@ -27,7 +27,7 @@ local function platformName()
 end
 
 -- Writes the value of an event in a few words.
-local function describe(value)
+function EventChecklist.describe(value)
     if type(value) ~= 'table' then
         return ''
     end
@@ -42,7 +42,7 @@ local function describe(value)
 end
 
 function EventChecklist:enter()
-    self.platform = platformName()
+    self.platform = EventChecklist.platformName()
     self.counts = {}
     local never = sources.never[self.platform] or {}
     local holding = EventChecklist.states[haylen.appState()]
@@ -74,7 +74,7 @@ end
 
 function EventChecklist:record(name, value)
     self.counts[name] = (self.counts[name] or 0) + 1
-    local detail = describe(value)
+    local detail = EventChecklist.describe(value)
     self:set(name .. '-state', {text = string.format('Fired %d %s', self.counts[name], self.counts[name] == 1 and 'time' or 'times'), tone = 'success'})
     self:set(name, {text = detail ~= '' and 'The last one came with ' .. detail .. '.' or 'The last one came without a value.'})
     self:log('The event "%s" fired%s.', name, detail ~= '' and ' with ' .. detail or '')

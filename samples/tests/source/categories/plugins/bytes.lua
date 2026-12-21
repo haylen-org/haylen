@@ -21,7 +21,7 @@ Bytes.picture = '@native-picture'
 Bytes.shown = 12
 
 -- Every byte value, with the zeros and the bytes that are no UTF-8, which text could never carry.
-local function everyByte()
+function Bytes.everyByte()
     local values = {}
     for value = 0, 255 do
         values[#values + 1] = string.char(value)
@@ -30,7 +30,7 @@ local function everyByte()
 end
 
 -- The first and the last bytes of some data in hexadecimal, around the count of the bytes between them.
-local function strip(data)
+function Bytes.strip(data)
     local function hex(first, last)
         return (data:sub(first, last):gsub('.', function(byte) return string.format('%02X ', byte:byte()) end))
     end
@@ -82,16 +82,16 @@ end
 
 function Bytes:echo()
     local name = 'The call "echoBytes" returns the bytes it received'
-    local data = everyByte()
+    local data = Bytes.everyByte()
     self.results:set('echo', 'waiting', name, string.format('Sending %d bytes.', #data))
-    self:set('sent', {text = strip(data)})
+    self:set('sent', {text = Bytes.strip(data)})
     local echoed, _, failure = demo.echoBytesAsync(data):await()
     if failure then
         self.results:failure('echo', name, failure)
         return
     end
     local same = echoed.data == data and echoed.size == #data
-    self:set('received', {text = strip(echoed.data)})
+    self:set('received', {text = Bytes.strip(echoed.data)})
     self.results:set('echo', same and 'pass' or 'fail', name, string.format('%s received %d bytes as a buffer and sent %d bytes back, %s, from 0 to 255 with zeros.', echoed.language, echoed.size, #echoed.data, same and 'the same ones' or 'but other ones'))
 end
 

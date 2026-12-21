@@ -27,7 +27,7 @@ Package.icons = {txt = 'files/icons/text.svg', json = 'files/icons/data.svg', bi
 Package.tiles = {[0] = '~', '.', '"', '^'}
 
 -- Reads the custom level format: the magic `HLVL`, a version, the width and height, then one byte per tile.
-local function readLevel(path)
+function Package.readLevel(path)
     local data = assets.bytes(path)
     local magic, version, width, height, offset = string.unpack('<c4I2I2I2', data)
     if magic ~= 'HLVL' then
@@ -52,7 +52,7 @@ Package.readers = {
     json = {call = "assets.json('%s')", read = function(path)
         return json.encode(assets.json(path), {pretty = true})
     end},
-    bin = {call = "assets.bytes('%s')", read = readLevel},
+    bin = {call = "assets.bytes('%s')", read = Package.readLevel},
 }
 
 function Package:init(entry)

@@ -39,7 +39,7 @@ cutscene:append(tween.to(hero, 0.25, {hop = 1}, {loopMode = 'yoyo', repeatCount 
 cutscene:insert('fight', tween.to(sky, 1, {light = 0.3})):insert(1, function() log('The door creaks') end)]]
 
 -- A sky texture that blends its stops from the top down.
-local function sky(stops)
+function Timelines.sky(stops)
     local image = graphics.newImage(4, 256)
     image:fillGradient({angle = math.pi / 2, stops = stops})
     return graphics.newTexture(image, {filter = 'linear'})
@@ -52,8 +52,8 @@ function Timelines:enter()
     self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear'})
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
     self.dummy = assets.texture('animation-2d/dummy.png', {filter = 'linear'})
-    self.day = sky({{0, '#FF5FB4EA'}, {1, '#FFCDEFFC'}})
-    self.dusk = sky({{0, '#FF2A2E5E'}, {0.7, '#FF8A5A8E'}, {1, '#FFF2A066'}})
+    self.day = Timelines.sky({{0, '#FF5FB4EA'}, {1, '#FFCDEFFC'}})
+    self.dusk = Timelines.sky({{0, '#FF2A2E5E'}, {0.7, '#FF8A5A8E'}, {1, '#FFF2A066'}})
     self:frame({
         hint = 'Restart, pause, reverse or jump to the "fight" label. Seeking never runs callbacks, and R or the X button restarts.',
         code = kCode,

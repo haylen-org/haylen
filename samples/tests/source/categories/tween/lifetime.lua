@@ -120,7 +120,7 @@ function Lifetime:update(dt)
 end
 
 -- A ghost where a collected target was, crossed out.
-local function collected(icon, x, y)
+function Lifetime.collected(icon, x, y)
     graphics2d.draw(icon, x, y, {width = 56, height = 56, color = m.color(1, 1, 1, 0.25), layer = 1})
     graphics2d.drawLine(x - 22, y - 22, x + 22, y + 22, 6, Test.red, {layer = 2})
     graphics2d.drawLine(x - 22, y + 22, x + 22, y - 22, 6, Test.red, {layer = 2})
@@ -137,10 +137,10 @@ function Lifetime:draw(area)
         sprite:draw()
     end
     if not plain and self.lastTable then
-        collected(self.gem, self.lastTable, tableLane.y + tableLane.height / 2)
+        Lifetime.collected(self.gem, self.lastTable, tableLane.y + tableLane.height / 2)
     end
     if not sprite and self.lastSprite then
-        collected(self.coin, self.lastSprite, spriteLane.y + spriteLane.height / 2)
+        Lifetime.collected(self.coin, self.lastSprite, spriteLane.y + spriteLane.height / 2)
     end
 end
 

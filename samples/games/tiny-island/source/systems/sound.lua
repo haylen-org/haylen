@@ -28,7 +28,7 @@ local effects = {
 
 local music = {menu = 'music/menu.mp3', day = 'music/day.mp3', gameOver = 'music/game-over.mp3', night = 'ambient/night.ogg'}
 
-local function load(file)
+function sound.load(file)
     return assets.load('audio/' .. file)
 end
 
@@ -41,11 +41,11 @@ function sound.play(name, x, y)
         options.x = x
         options.y = y
     end
-    return audio.play(load(file), options)
+    return audio.play(sound.load(file), options)
 end
 
 function sound.loop(file, volume)
-    return audio.play(load(file), {bus = 'ambience', volume = volume, loop = true, fadeIn = 1})
+    return audio.play(sound.load(file), {bus = 'ambience', volume = volume, loop = true, fadeIn = 1})
 end
 
 -- Crossfades to a music track, which streams from its encoded file instead of being decoded up front.

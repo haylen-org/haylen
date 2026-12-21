@@ -26,7 +26,7 @@ local packed
 local subsets = {}
 
 -- Returns what a promise gives, or raises its failure.
-local function awaited(promise)
+function art.awaited(promise)
     local value, failure = promise:await()
     if value == nil then
         error(failure, 0)
@@ -41,10 +41,10 @@ function art.pack()
     end
     local builder = animation2d.newAtlasBuilder()
     for _, path in ipairs(packedAtlases) do
-        local atlas = awaited(assets.loadAsync(path .. '.json', 'spriteAtlas2d', art.options))
-        builder:addAtlas(path .. '/', atlas, awaited(assets.loadAsync(path .. '.png', 'image')))
+        local atlas = art.awaited(assets.loadAsync(path .. '.json', 'spriteAtlas2d', art.options))
+        builder:addAtlas(path .. '/', atlas, art.awaited(assets.loadAsync(path .. '.png', 'image')))
     end
-    packed = awaited(builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}))
+    packed = art.awaited(builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}))
     assets.releaseUnused()
 end
 

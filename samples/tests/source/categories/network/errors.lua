@@ -45,7 +45,7 @@ Errors.cases = {
 }
 
 -- Describes a response in a badge and a sentence: its status and `ok` flag, or the error `json()` raised when the case reads the body as JSON.
-local function describe(case, response)
+function Errors.describe(case, response)
     if case.json then
         local ok, failure = pcall(response.json)
         return ok and 'JSON' or 'Not JSON', ok and 'The body was JSON after all.' or string.format('The status was %d, and "json()" raised: %s', response.status, tostring(failure))
@@ -112,7 +112,7 @@ function Errors:try(case)
         local response, failure = case.run()
         local state, answer = 'No response', string.format('No response came back, only the reason: %s', tostring(failure))
         if response then
-            state, answer = describe(case, response)
+            state, answer = Errors.describe(case, response)
         end
         self:set(case.id .. '-state', {text = state, tone = tone})
         self:set(case.id .. '-outcome', {text = string.format('%s It took %d ms.', answer:match('[.!?]$') and answer or answer .. '.', readout.millis() - started), color = 'text'})

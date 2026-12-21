@@ -21,7 +21,7 @@ Nested.first = 'story.chapters.first.title'
 Nested.keyStyle = {fonts = {body = {ligatures = false}}, metrics = {listRowHeight = 56}}
 Nested.pluralParts = {zero = true, one = true, two = true, few = true, many = true, other = true}
 
-local function isPlural(value)
+function Nested.isPlural(value)
     for part in pairs(value) do
         if not Nested.pluralParts[part] then
             return false
@@ -30,16 +30,16 @@ local function isPlural(value)
     return value.other ~= nil
 end
 
-local function count(group)
+function Nested.count(group)
     local keys = 0
     for _, value in pairs(group) do
-        keys = keys + ((type(value) == 'table' and not isPlural(value)) and count(value) or 1)
+        keys = keys + ((type(value) == 'table' and not Nested.isPlural(value)) and Nested.count(value) or 1)
     end
     return keys
 end
 
 -- Builds tree items from a language table, sorted by name with the story, which nests deepest, first, with the translation of every key as its caption and the size of every group.
-local function items(group, prefix)
+function Nested.items(group, prefix)
     local names = {}
     for name in pairs(group) do
         names[#names + 1] = name
@@ -54,8 +54,8 @@ local function items(group, prefix)
     for index, name in ipairs(names) do
         local key = prefix == '' and name or prefix .. '.' .. name
         local value = group[name]
-        if type(value) == 'table' and not isPlural(value) then
-            list[index] = {id = key, text = name, caption = string.format('A group of %d keys', count(value)), children = items(value, key)}
+        if type(value) == 'table' and not Nested.isPlural(value) then
+            list[index] = {id = key, text = name, caption = string.format('A group of %d keys', Nested.count(value)), children = Nested.items(value, key)}
         else
             list[index] = {id = key, text = name, caption = {key = key, args = {count = 3}}}
         end
@@ -64,7 +64,7 @@ local function items(group, prefix)
 end
 
 -- The value of a dotted key in the file of a language: a text, the forms of a plural, a group or `nil`.
-local function lookup(tag, key)
+function Nested.lookup(tag, key)
     local value = language.file(tag)
     for part in key:gmatch('[^.]+') do
         value = type(value) == 'table' and value[part] or nil
@@ -73,9 +73,9 @@ local function lookup(tag, key)
 end
 
 -- Reads a dotted key from the file of a language, with a plural form read for three.
-local function read(tag, key)
-    local value = lookup(tag, key)
-    if type(value) == 'table' and isPlural(value) then
+function Nested.read(tag, key)
+    local value = Nested.lookup(tag, key)
+    if type(value) == 'table' and Nested.isPlural(value) then
         return (value.few or value.other):gsub('{count}', '3')
     end
     return type(value) == 'string' and value or nil
@@ -92,7 +92,7 @@ function Nested:content()
     return {
         ui.panel{width = 760, align = 'stretch', gap = 12,
             ui.sectionTitle{text = 'The groups of "' .. language.folder .. '/en.json"'},
-            ui.scroll{grow = 1, height = 0, ui.tree{id = 'tree', items = items(language.file('en'), ''), expanded = {'story', 'story.chapters', 'story.chapters.first'}, selected = Nested.first, style = Nested.keyStyle, onSelect = function(event)
+            ui.scroll{grow = 1, height = 0, ui.tree{id = 'tree', items = Nested.items(language.file('en'), ''), expanded = {'story', 'story.chapters', 'story.chapters.first'}, selected = Nested.first, style = Nested.keyStyle, onSelect = function(event)
                 self:pick(event.item)
             end}},
         },
@@ -116,14 +116,14 @@ end
 function Nested:pick(key)
     self.key = key
     local has = localization.has(key)
-    local value = lookup('en', key)
-    local plural = type(value) == 'table' and isPlural(value)
+    local value = Nested.lookup('en', key)
+    local plural = type(value) == 'table' and Nested.isPlural(value)
     self:set('call', {text = string.format(plural and "localization.text('%s', {count = 3})" or "localization.text('%s')", key)})
     self:set('result', {text = has and {key = key, args = {count = 3}} or key})
     self:set('has', {text = has and 'A key' or 'A group', tone = has and 'success' or 'information'})
     self:set('hasText', {text = string.format('The call "localization.has" returns "%s"%s.', tostring(has), has and '' or ', and "localization.text" returns the group unchanged, since a group is not a key')})
     for _, tag in ipairs(language.tags) do
-        local text = read(tag, key)
+        local text = Nested.read(tag, key)
         self:set('in-' .. tag, {text = text or (has and 'This file lacks it, so the fallback language fills it in.' or 'A group in this file too.'), color = text and 'text' or 'textMuted', language = tag})
     end
 end

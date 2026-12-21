@@ -99,7 +99,7 @@ function room:load(context)
 end]]
 
 -- Writes a field of the table of an engine event for people: a scene by the name of its class in quotes, and a number without trailing zeros.
-local function fieldText(value, key)
+function Lifecycle.fieldText(value, key)
     local field = value[key]
     if key == 'scene' or key == 'from' or key == 'to' then
         if field == nil then
@@ -111,11 +111,11 @@ local function fieldText(value, key)
 end
 
 -- Writes what an engine event means, from its sentence and the fields of its table.
-local function describe(meaning, value)
+function Lifecycle.describe(meaning, value)
     if type(meaning) == 'function' then
         return meaning(value)
     end
-    return (meaning:gsub('%$(%a+)', function(key) return fieldText(value or {}, key) end))
+    return (meaning:gsub('%$(%a+)', function(key) return Lifecycle.fieldText(value or {}, key) end))
 end
 
 -- A scene that takes a while to load, reporting its progress to the loading view.

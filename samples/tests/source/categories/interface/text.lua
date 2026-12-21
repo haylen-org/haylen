@@ -16,7 +16,7 @@ ui.alert{tone = 'warning', title = 'Warning', message = 'Night is coming.'}]]
 
 Text.long = 'A long hint that wraps onto several lines because the label is narrower than its text.'
 
-local function roles()
+function Text.roles()
     local list = {gap = 6}
     for index, role in ipairs({'title', 'heading', 'button', 'body', 'caption', 'monospace'}) do
         list[index] = ui.label{text = 'Role "' .. role .. '"', font = role}
@@ -25,7 +25,7 @@ local function roles()
 end
 
 -- Each label names the theme color it is written in.
-local function colors()
+function Text.colors()
     local list = {gap = 6}
     for index, role in ipairs({'text', 'textMuted', 'accentText', 'successText', 'warningText', 'dangerText', 'informationText'}) do
         list[index] = ui.label{text = '"' .. role .. '"', color = role}
@@ -39,7 +39,7 @@ function Text:enter()
         code = Text.code,
         content = {layout.columns{
             ui.column{grow = 1, gap = 24,
-                layout.section('Font roles', roles()),
+                layout.section('Font roles', Text.roles()),
                 layout.section('Option "textAlign"', {gap = 10,
                     ui.panel{padding = {6, 20}, ui.label{text = 'Start', textAlign = 'start', align = 'stretch'}},
                     ui.panel{padding = {6, 20}, ui.label{text = 'Center', textAlign = 'center', align = 'stretch'}},
@@ -47,7 +47,7 @@ function Text:enter()
                 }),
             },
             ui.column{grow = 1, gap = 24,
-                layout.section('Theme colors', colors()),
+                layout.section('Theme colors', Text.colors()),
                 ui.pageHeader{title = 'Page header', caption = 'With a banner and centered text', banner = true, textAlign = 'center'},
             },
             ui.column{grow = 1, gap = 24,

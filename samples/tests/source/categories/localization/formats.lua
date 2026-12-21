@@ -24,7 +24,7 @@ Formats.counts = 25
 Formats.tones = {zero = 'neutral', one = 'accent', two = 'success', few = 'warning', many = 'danger', other = 'information'}
 Formats.categories = {'zero', 'one', 'two', 'few', 'many', 'other'}
 
-local function capitalized(word)
+function Formats.capitalized(word)
     return word:sub(1, 1):upper() .. word:sub(2)
 end
 
@@ -32,7 +32,7 @@ function Formats:enter()
     self.language = 'en'
     local legend = {ui.label{text = 'The colors of the categories', color = 'textMuted', margin = {0, 8, 0, 0}}}
     for _, category in ipairs(Formats.categories) do
-        legend[#legend + 1] = ui.badge{text = capitalized(category), tone = Formats.tones[category], solid = true}
+        legend[#legend + 1] = ui.badge{text = Formats.capitalized(category), tone = Formats.tones[category], solid = true}
     end
     self:frame{
         hint = 'Pick a language to see how it writes numbers, dates, lists and plural categories.',
@@ -81,7 +81,7 @@ function Formats:badges(prefix, ordinal)
     local badges = {}
     for count = 0, Formats.counts do
         local category = localization.pluralCategory(count, {ordinal = ordinal, language = self.language})
-        badges[#badges + 1] = ui.badge{id = prefix .. count, text = count, tone = Formats.tones[category], solid = true, tooltip = capitalized(category), align = 'stretch'}
+        badges[#badges + 1] = ui.badge{id = prefix .. count, text = count, tone = Formats.tones[category], solid = true, tooltip = Formats.capitalized(category), align = 'stretch'}
     end
     return badges
 end
@@ -109,7 +109,7 @@ function Formats:show()
     end
     local dates = {}
     for _, style in ipairs({'short', 'medium', 'long', 'full'}) do
-        dates[#dates + 1] = {id = style, cells = {capitalized(style), date({date = style})}}
+        dates[#dates + 1] = {id = style, cells = {Formats.capitalized(style), date({date = style})}}
     end
     dates[#dates + 1] = {id = 'time', cells = {'Time', date({date = false, time = true})}}
     dates[#dates + 1] = {id = 'both', cells = {'Date and time', date({date = 'medium', time = true})}}

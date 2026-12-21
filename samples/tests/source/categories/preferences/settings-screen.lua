@@ -26,13 +26,13 @@ SettingsScreen.windowed = {macos = true, windows = true, linux = true, web = tru
 SettingsScreen.controlWidth = 520
 SettingsScreen.scene = 'interface/images/landscape.png'
 
-local function text(key, args)
+function SettingsScreen.text(key, args)
     return {key = 'settings.' .. key, args = args}
 end
 
 -- Returns a row with a label and one control.
-local function row(key, control, caption)
-    return ui.settingsRow{label = text(key), caption = caption and text(caption), control}
+function SettingsScreen.row(key, control, caption)
+    return ui.settingsRow{label = SettingsScreen.text(key), caption = caption and SettingsScreen.text(caption), control}
 end
 
 -- The screen starts the way an app does, with the stored settings, and leaves the engine as it found it.
@@ -49,7 +49,7 @@ function SettingsScreen:enter()
                 ui.divider{},
                 ui.row{gap = 16,
                     ui.label{id = 'saveState', text = '', color = 'textMuted', grow = 1},
-                    ui.button{id = 'save', text = text('save'), variant = 'primary', onClick = function()
+                    ui.button{id = 'save', text = SettingsScreen.text('save'), variant = 'primary', onClick = function()
                         self:save()
                     end},
                 },
@@ -83,54 +83,54 @@ end
 function SettingsScreen:form()
     local width = SettingsScreen.controlWidth
     local form = {
-        ui.sectionTitle{text = text('game')},
-        row('difficulty', ui.segmentedControl{id = 'difficulty', width = width, selected = settings.get('game.difficulty'), items = {{id = 'easy', text = text('easy')}, {id = 'normal', text = text('normal')}, {id = 'hard', text = text('hard')}}, onChange = function(event)
+        ui.sectionTitle{text = SettingsScreen.text('game')},
+        SettingsScreen.row('difficulty', ui.segmentedControl{id = 'difficulty', width = width, selected = settings.get('game.difficulty'), items = {{id = 'easy', text = SettingsScreen.text('easy')}, {id = 'normal', text = SettingsScreen.text('normal')}, {id = 'hard', text = SettingsScreen.text('hard')}}, onChange = function(event)
             preferences.set('game.difficulty', event.value)
         end}),
-        row('language', ui.combo{id = 'language', width = width, selected = settings.get('game.language'), items = SettingsScreen.languages, onChange = function(event)
+        SettingsScreen.row('language', ui.combo{id = 'language', width = width, selected = settings.get('game.language'), items = SettingsScreen.languages, onChange = function(event)
             preferences.set('game.language', event.value)
             localization.setLanguage(event.value)
         end}, 'languageCaption'),
-        row('subtitles', ui.toggle{id = 'subtitles', checked = settings.get('game.subtitles'), onChange = function(event)
+        SettingsScreen.row('subtitles', ui.toggle{id = 'subtitles', checked = settings.get('game.subtitles'), onChange = function(event)
             preferences.set('game.subtitles', event.checked)
             self:preview()
         end}),
-        row('textSize', ui.stepper{id = 'textSize', width = width, selected = settings.get('game.textSize'), items = {{id = 'small', text = text('small')}, {id = 'medium', text = text('medium')}, {id = 'large', text = text('large')}}, onChange = function(event)
+        SettingsScreen.row('textSize', ui.stepper{id = 'textSize', width = width, selected = settings.get('game.textSize'), items = {{id = 'small', text = SettingsScreen.text('small')}, {id = 'medium', text = SettingsScreen.text('medium')}, {id = 'large', text = SettingsScreen.text('large')}}, onChange = function(event)
             preferences.set('game.textSize', event.value)
             self:preview()
         end}),
-        row('name', ui.textField{id = 'name', width = width, value = settings.get('game.playerName'), maxLength = 24, autocorrect = false, autocapitalize = 'words', returnKey = 'done', onChange = function(event)
+        SettingsScreen.row('name', ui.textField{id = 'name', width = width, value = settings.get('game.playerName'), maxLength = 24, autocorrect = false, autocapitalize = 'words', returnKey = 'done', onChange = function(event)
             preferences.set('game.playerName', event.value)
             self:preview()
         end}),
-        ui.sectionTitle{text = text('audio')},
-        row('master', ui.slider{id = 'master', value = audio.busVolume('master'), showValue = true, width = width, onChange = function(event)
+        ui.sectionTitle{text = SettingsScreen.text('audio')},
+        SettingsScreen.row('master', ui.slider{id = 'master', value = audio.busVolume('master'), showValue = true, width = width, onChange = function(event)
             self:engine(audio.setBusVolume, 'master', event.value)
         end}),
-        row('music', ui.slider{id = 'music', value = audio.busVolume('music'), showValue = true, width = width, onChange = function(event)
+        SettingsScreen.row('music', ui.slider{id = 'music', value = audio.busVolume('music'), showValue = true, width = width, onChange = function(event)
             self:engine(audio.setBusVolume, 'music', event.value)
         end}),
-        row('effects', ui.slider{id = 'effects', value = audio.busVolume('sfx'), showValue = true, width = width, onChange = function(event)
+        SettingsScreen.row('effects', ui.slider{id = 'effects', value = audio.busVolume('sfx'), showValue = true, width = width, onChange = function(event)
             self:engine(audio.setBusVolume, 'sfx', event.value)
         end}),
-        row('mute', ui.toggle{id = 'mute', checked = audio.busMuted('master'), onChange = function(event)
+        SettingsScreen.row('mute', ui.toggle{id = 'mute', checked = audio.busMuted('master'), onChange = function(event)
             self:engine(audio.setBusMuted, 'master', event.checked)
         end}),
     }
     if SettingsScreen.windowed[haylen.platform] then
-        form[#form + 1] = ui.sectionTitle{text = text('video')}
-        form[#form + 1] = row('fullscreen', ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
+        form[#form + 1] = ui.sectionTitle{text = SettingsScreen.text('video')}
+        form[#form + 1] = SettingsScreen.row('fullscreen', ui.toggle{id = 'fullscreen', checked = window.fullscreen(), onChange = function(event)
             self:engine(window.setFullscreenAsync, event.checked)
         end})
     end
     local rest = {
-        ui.sectionTitle{text = text('controls')},
-        row('jump', ui.keyCapture{id = 'jump', width = width, value = input.actionDefinition('jump').bindings[1], prompt = '…', onChange = function(event)
+        ui.sectionTitle{text = SettingsScreen.text('controls')},
+        SettingsScreen.row('jump', ui.keyCapture{id = 'jump', width = width, value = input.actionDefinition('jump').bindings[1], prompt = '…', onChange = function(event)
             local jump = input.actionDefinition('jump')
             jump.bindings[1] = event.value
             self:engine(input.defineAction, jump)
         end}),
-        row('invertY', ui.toggle{id = 'invertY', checked = settings.get('controls.invertY'), onChange = function(event)
+        SettingsScreen.row('invertY', ui.toggle{id = 'invertY', checked = settings.get('controls.invertY'), onChange = function(event)
             preferences.set('controls.invertY', event.checked)
         end}),
     }
@@ -155,7 +155,7 @@ function SettingsScreen:update(dt)
     local savedAt = preferences.get('settings.savedAt')
     if state ~= self.saveState or savedAt ~= self.savedAt then
         self.saveState, self.savedAt = state, savedAt
-        self:set('saveState', {text = text(state, {time = savedAt and os.date('%H:%M:%S', savedAt)}), color = state == 'unsaved' and 'warningText' or 'textMuted'})
+        self:set('saveState', {text = SettingsScreen.text(state, {time = savedAt and os.date('%H:%M:%S', savedAt)}), color = state == 'unsaved' and 'warningText' or 'textMuted'})
     end
 end
 

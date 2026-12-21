@@ -23,7 +23,7 @@ local kRow = 36
 local kFlash = 0.8
 
 -- Returns the row named `name`, or an empty row.
-local function find(rows, name)
+function Diagnostics.find(rows, name)
     for _, row in ipairs(rows) do
         if row.name == name then
             return row
@@ -81,10 +81,10 @@ function Diagnostics:dropOwner()
     local owner = {}
     self.score:connect(function() end, {owner = owner})
     events.on('demoPing', function() end, {owner = owner})
-    local held = find(events.topics(), 'demoPing').listeners
+    local held = Diagnostics.find(events.topics(), 'demoPing').listeners
     owner = nil
     collectgarbage()
-    local freed = find(events.topics(), 'demoPing')
+    local freed = Diagnostics.find(events.topics(), 'demoPing')
     self.note = string.format('The event "demoPing" had %d listeners with the owner and %d right after the collection, %d of them stale.', held, freed.listeners, freed.stale)
 end
 

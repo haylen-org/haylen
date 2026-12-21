@@ -23,7 +23,7 @@ function Indicators:init(entry)
     self.left = {sword = 0, potion = 0, gem = 0}
 end
 
-local function toneGrid(make)
+function Indicators.toneGrid(make)
     local nodes = {}
     for index, tone in ipairs(Indicators.tones) do
         nodes[index] = make(tone:sub(1, 1):upper() .. tone:sub(2), tone)
@@ -64,8 +64,8 @@ function Indicators:columns()
     return layout.columns{
         ui.column{grow = 1, gap = 24, align = 'stretch',
             layout.section('Component "badge"', {
-                toneGrid(function(text, tone) return ui.badge{text = text, tone = tone} end),
-                toneGrid(function(text, tone) return ui.badge{text = text, tone = tone, solid = true} end),
+                Indicators.toneGrid(function(text, tone) return ui.badge{text = text, tone = tone} end),
+                Indicators.toneGrid(function(text, tone) return ui.badge{text = text, tone = tone, solid = true} end),
             }),
             layout.section('Status and busy indicators', {grow = 1,
                 ui.row{gap = 24, ui.statusIndicator{text = 'Online'}, ui.statusIndicator{text = 'Away', tone = 'warning'}, ui.statusIndicator{text = 'Offline', tone = 'danger'}},

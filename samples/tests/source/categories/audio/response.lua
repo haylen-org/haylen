@@ -4,7 +4,7 @@ local response = {}
 local kSampleRate = 48000
 
 -- Returns the coefficients `b0`, `b1`, `b2`, `a0`, `a1` and `a2` of a filter kind at a cutoff, `q` and gain.
-local function coefficients(kind, cutoff, q, gain)
+function response.coefficients(kind, cutoff, q, gain)
     local w0 = 2 * math.pi * math.min(cutoff, kSampleRate * 0.49) / kSampleRate
     local cos, alpha = math.cos(w0), math.sin(w0) / (2 * q)
     local a = 10 ^ (gain / 40)
@@ -29,7 +29,7 @@ end
 
 -- Returns the gain in decibels that a filter applies at a frequency in hertz.
 function response.decibels(kind, cutoff, q, gain, frequency)
-    local b0, b1, b2, a0, a1, a2 = coefficients(kind, cutoff, q, gain)
+    local b0, b1, b2, a0, a1, a2 = response.coefficients(kind, cutoff, q, gain)
     local w = 2 * math.pi * frequency / kSampleRate
     local cos1, sin1, cos2, sin2 = math.cos(w), math.sin(w), math.cos(2 * w), math.sin(2 * w)
     local top = (b0 + b1 * cos1 + b2 * cos2) ^ 2 + (b1 * sin1 + b2 * sin2) ^ 2

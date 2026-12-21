@@ -22,7 +22,7 @@ demo.id = handle.id
 demo.version = handle.version
 
 -- Calls a method whose native part uses a capability that the system gates, the camera, the microphone, the location or notifications, and returns its answer, or `nil`, the message and the failure `{code, message, data}`, so it runs inside a task. Android gates them behind permissions of the manifest, which the plugin asks the person for through its screen `<capability>Permission` first: an Activity Result contract that shows the permission dialog of the system under the stable key `haylen.native-demo.<capability>Permission`, and that Android answers at once where the app holds the permissions already. Apple platforms and the web need no screen, since the native part asks the system itself, through the API of the capability, before it uses it. A refusal fails with the code `denied`.
-local function callWithAccess(capability, method, params)
+function demo.callWithAccess(capability, method, params)
     if haylen.platform == 'android' then
         local _, message, failure = handle:openScreenAsync(capability .. 'Permission', nil, {opaque = false}):await()
         if failure then
@@ -211,7 +211,7 @@ end
 
 -- Schedules a local notification of the plugin after `seconds`, once the person allowed notifications, and returns `{identifier, seconds, language}` inside a task, or `nil`, the message and the failure.
 function demo.notify(seconds)
-    return callWithAccess('notifications', 'notify', {seconds = seconds, title = 'Native Demo', body = 'Tap to open Haylen Tests.'})
+    return demo.callWithAccess('notifications', 'notify', {seconds = seconds, title = 'Native Demo', body = 'Tap to open Haylen Tests.'})
 end
 
 -- Calls `listener` with `{identifier, title, action, language}` when the person taps a notification of the plugin. The native part sends `notificationOpened` retained, so the tap that launched the app reaches the first listener.
@@ -246,7 +246,7 @@ function demo.startCamera(facing)
     if facing ~= nil and facing ~= 'front' and facing ~= 'back' then
         error(string.format('The facing of a camera is "front" or "back", or nil for the default camera, and not "%s".', tostring(facing)), 2)
     end
-    return callWithAccess('camera', 'startCamera', {facing = facing})
+    return demo.callWithAccess('camera', 'startCamera', {facing = facing})
 end
 
 function demo.stopCameraAsync()
@@ -265,7 +265,7 @@ end
 
 -- Starts the microphone, once the person allowed it, whose samples the native part pushes into the audio stream `microphone`, and returns `{sampleRate, channels, language}` inside a task, or `nil`, the message and the failure. The native part sends `microphoneLevel` with `{level, language}`, the level from 0 to 1, about ten times per second.
 function demo.startMicrophone()
-    return callWithAccess('microphone', 'startMicrophone')
+    return demo.callWithAccess('microphone', 'startMicrophone')
 end
 
 function demo.stopMicrophoneAsync()
@@ -283,7 +283,7 @@ end
 
 -- Asks the platform where the device is, once the person allowed the location, and returns `{latitude, longitude, accuracy, language}` inside a task, the accuracy in meters, or `nil`, the message and the failure.
 function demo.location()
-    return callWithAccess('location', 'location')
+    return demo.callWithAccess('location', 'location')
 end
 
 -- Shows a native map at the anchor `'top'` or `'bottom'` over the app, centered on the latitude and the longitude, and answers with `{anchor, latitude, longitude, drawnWith, language}`. Apple platforms show MapKit, and the other platforms draw a map of their own, as the view of a map SDK would.

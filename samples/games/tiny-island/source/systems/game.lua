@@ -27,7 +27,7 @@ local blaze = m.color('#FFFFB060')
 -- A fallen raider or sheep stays on the ground for its last animation and this many seconds more while it fades.
 local fadeTime = 0.8
 
-local function distanceSquared(ax, ay, bx, by)
+function game.distanceSquared(ax, ay, bx, by)
     return (bx - ax) ^ 2 + (by - ay) ^ 2
 end
 
@@ -73,7 +73,7 @@ function game:tendHerd(day)
     end
     local px, py = self.player:position()
     local spots = self.island:scatter(m.random(day * 31), config.sheep.spacing, function(point)
-        return distanceSquared(point.x, point.y, self.campfire.x, self.campfire.y) > 500 * 500 and distanceSquared(point.x, point.y, px, py) > 400 * 400
+        return game.distanceSquared(point.x, point.y, self.campfire.x, self.campfire.y) > 500 * 500 and game.distanceSquared(point.x, point.y, px, py) > 400 * 400
     end)
     for _ = 1, math.min(#spots, config.sheep.herd - living) do
         local spot = table.remove(spots, math.random(#spots))
@@ -177,12 +177,12 @@ function game:targets()
     return list
 end
 
-local function closest(list, x, y, reach, eligible)
+function game.closest(list, x, y, reach, eligible)
     local best, bestDistance = nil, reach * reach
     for _, target in ipairs(list) do
         if target.alive and eligible(target) then
             local tx, ty = target:position()
-            local d = distanceSquared(x, y, tx, ty)
+            local d = game.distanceSquared(x, y, tx, ty)
             if d < bestDistance then
                 best, bestDistance = target, d
             end
@@ -192,13 +192,13 @@ local function closest(list, x, y, reach, eligible)
 end
 
 function game:closestEnemy(x, y, reach)
-    return closest(self.enemies, x, y, reach, function(target)
+    return game.closest(self.enemies, x, y, reach, function(target)
         return not target.burnTime
     end)
 end
 
 function game:closestSheep(x, y, reach)
-    return closest(self.herd, x, y, reach, function()
+    return game.closest(self.herd, x, y, reach, function()
         return true
     end)
 end
@@ -207,7 +207,7 @@ function game:treeInReach(x, y, reach, facing)
     local best, bestDistance = nil, reach * reach
     for _, standing in ipairs(self.trees) do
         if standing:standing() then
-            local d = distanceSquared(x, y, standing.x, standing.y)
+            local d = game.distanceSquared(x, y, standing.x, standing.y)
             local inFront = (standing.x - x) * facing > -30
             if d < bestDistance and inFront then
                 best, bestDistance = standing, d
@@ -323,7 +323,7 @@ function game:strikePlayer(attacker, damage, reach)
     end
     local x, y = attacker:position()
     local px, py = self.player:position()
-    if distanceSquared(x, y, px, py) < reach * reach and not self.campfire:contains(px, py) then
+    if game.distanceSquared(x, y, px, py) < reach * reach and not self.campfire:contains(px, py) then
         self:hurtPlayer(damage, x, y)
     end
 end
@@ -331,7 +331,7 @@ end
 -- The smash of a brute hurts the player anywhere in a circle in front of it.
 function game:smash(attacker, x, y, radius, damage)
     local px, py = self.player:position()
-    if self.player.alive and distanceSquared(x, y, px, py) < radius * radius and not self.campfire:contains(px, py) then
+    if self.player.alive and game.distanceSquared(x, y, px, py) < radius * radius and not self.campfire:contains(px, py) then
         self:hurtPlayer(damage, attacker:position())
     end
 end
@@ -368,7 +368,7 @@ function game:explode(x, y, radius, damage, push, hostile)
     sound.play('explosion', x, y)
     if hostile then
         local px, py = self.player:position()
-        if self.player.alive and distanceSquared(x, y, px, py) < radius * radius then
+        if self.player.alive and game.distanceSquared(x, y, px, py) < radius * radius then
             self:hurtPlayer(damage, x, y)
         end
         return
@@ -382,7 +382,7 @@ function game:flash(x, y, radius)
 end
 
 function game:nearFire(x, y, reach)
-    return distanceSquared(x, y, self.campfire.x, self.campfire.y) < reach * reach
+    return game.distanceSquared(x, y, self.campfire.x, self.campfire.y) < reach * reach
 end
 
 -- Picks up the wood and meat the player walks over. Wood waits on the ground while the arms are full, and meat is eaten at once.
@@ -391,7 +391,7 @@ function game:collectPickups(collector)
     for index = #self.pickups, 1, -1 do
         local piece = self.pickups[index]
         local full = piece.kind == 'wood' and collector.wood >= collector.class.capacity
-        if piece.landed and not full and distanceSquared(x, y, piece.x, piece.y) < 64 * 64 then
+        if piece.landed and not full and game.distanceSquared(x, y, piece.x, piece.y) < 64 * 64 then
             table.remove(self.pickups, index)
             sound.play('pickup', x, y)
             if piece.kind == 'wood' then
@@ -431,7 +431,7 @@ function game:clearCircle()
 end
 
 -- Updates every living item of a list and drops the ones that fell, including those a blow of the player felled earlier in the frame.
-local function updateList(list, dt, ...)
+function game.updateList(list, dt, ...)
     for index = #list, 1, -1 do
         local item = list[index]
         if item.alive then
@@ -463,9 +463,9 @@ function game:update(dt)
         end
     end
     -- Raiders and sheep fall to blows, fire and arrows, and their bodies are gone, so they leave their lists for the fallen before anything reads them again.
-    updateList(self.enemies, dt, positions)
-    updateList(self.herd, dt)
-    updateList(self.projectiles, dt)
+    game.updateList(self.enemies, dt, positions)
+    game.updateList(self.herd, dt)
+    game.updateList(self.projectiles, dt)
     for index = #self.fallen, 1, -1 do
         local body = self.fallen[index]
         body.unit:animate(dt)

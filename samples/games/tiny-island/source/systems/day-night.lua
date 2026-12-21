@@ -7,7 +7,7 @@ dayNight.__index = dayNight
 local phases = {'dawn', 'day', 'dusk', 'night'}
 
 -- Blends from one color to another through a middle color, reaching the middle halfway through the phase.
-local function blend(from, middle, to, progress)
+function dayNight.blend(from, middle, to, progress)
     if progress < 0.5 then
         return from:lerp(middle, m.smoothstep(0, 0.5, progress))
     end
@@ -46,9 +46,9 @@ function dayNight:refresh()
 
     local colors = self.colors
     if self.phase == 'dawn' then
-        self.ambient = blend(colors.night, colors.dawn, colors.day, self.progress)
+        self.ambient = dayNight.blend(colors.night, colors.dawn, colors.day, self.progress)
     elseif self.phase == 'dusk' then
-        self.ambient = blend(colors.day, colors.dusk, colors.night, self.progress)
+        self.ambient = dayNight.blend(colors.day, colors.dusk, colors.night, self.progress)
     else
         self.ambient = colors[self.phase]
     end

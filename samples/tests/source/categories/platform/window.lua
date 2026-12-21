@@ -37,16 +37,16 @@ Window.previewSize = {640, 300}
 Window.kept = 30
 
 -- Writes an area in whole design units, the way the layout places things.
-local function rectText(rect)
+function Window.rectText(rect)
     return string.format('%.0f, %.0f, %.0f by %.0f', rect.x, rect.y, rect.width, rect.height)
 end
 
-local function yesNo(value)
+function Window.yesNo(value)
     return value and 'Yes' or 'No'
 end
 
 -- Marks a value of the API, such as a platform or an orientation name, as the writing of the project marks reserved words.
-local function quoted(value)
+function Window.quoted(value)
     return '"' .. tostring(value) .. '"'
 end
 
@@ -164,19 +164,19 @@ function Window:values()
     local designWidth, designHeight = viewport.designSize()
     local simulation = viewport.safeAreaSimulation()
     return {
-        platform = quoted(haylen.platform),
-        graphicsApi = quoted(haylen.graphicsApi),
+        platform = Window.quoted(haylen.platform),
+        graphicsApi = Window.quoted(haylen.graphicsApi),
         version = haylen.version,
         app = string.format('%s %s, %s', haylen.config.name, haylen.config.version, haylen.config.identifier),
         framebuffer = string.format('%.0f by %.0f pixels at a scale of %.2f', width, height, window.dpiScale()),
         design = string.format('%.0f by %.0f, scaling "%s"', designWidth, designHeight, viewport.scaling()),
-        visible = rectText(viewport.visibleRect()),
-        safe = rectText(viewport.safeRect()) .. (simulation and ', simulating "' .. simulation .. '"' or ''),
-        orientation = quoted(window.orientation()),
-        pointer = yesNo(window.hasPointerDevice()),
-        fullscreen = yesNo(window.fullscreen()),
-        screenOn = yesNo(window.keepScreenOn()),
-        state = quoted(haylen.appState()),
+        visible = Window.rectText(viewport.visibleRect()),
+        safe = Window.rectText(viewport.safeRect()) .. (simulation and ', simulating "' .. simulation .. '"' or ''),
+        orientation = Window.quoted(window.orientation()),
+        pointer = Window.yesNo(window.hasPointerDevice()),
+        fullscreen = Window.yesNo(window.fullscreen()),
+        screenOn = Window.yesNo(window.keepScreenOn()),
+        state = Window.quoted(haylen.appState()),
         keyboard = self.keyboard and 'Shown over ' .. rectText(self.keyboard) or 'Hidden',
         network = self.network,
     }

@@ -84,7 +84,7 @@ function Controls:update(dt)
     self.cabinTemperature = (self.zones[1].actual + self.zones[2].actual) * 0.5
 end
 
-local function button(nodes, layout, options, x, y, width, height)
+function Controls.button(nodes, layout, options, x, y, width, height)
     options.anchor = 'topLeft'
     options.anchorTo = 'parent'
     local bounds = layout:screenRect(x, y, width, height)
@@ -122,7 +122,7 @@ function Controls:build(layout)
             options.iconColor = false
         end
         local height = (index == 2 or index == 3) and 50 or 54
-        button(mapNodes, layout, options, mapX - 27, y - height * 0.5, 54, height)
+        Controls.button(mapNodes, layout, options, mapX - 27, y - height * 0.5, 54, height)
     end
 
     local bar = layout.dock
@@ -141,7 +141,7 @@ function Controls:build(layout)
             iconPlacement = 'top', style = dockStyle, autofocus = item.id == 'home',
             onClick = function() self:select(item.id) end,
         }
-        button(nodes, layout, options, x - width * 0.472, y - 36, width * 0.944, 76)
+        Controls.button(nodes, layout, options, x - width * 0.472, y - 36, width * 0.944, 76)
     end
 
     self:buildZone(nodes, layout, self.zones[1], layout.driver, false)
@@ -166,10 +166,10 @@ function Controls:buildZone(nodes, layout, zone, rect, mirrored)
     local up = {id = zone.id .. '-up', icon = 'icons/plus.svg', accessibilityLabel = 'Increase ' .. zone.label:lower() .. ' temperature', style = self.round, onClick = function() self:change(zone, 0.5) end}
     local seat = {id = zone.id .. '-seat', icon = 'icons/seat.svg', accessibilityLabel = zone.label .. ' seat heating', style = self.round, onClick = function() self:heatSeat(zone) end}
     local automatic = {id = zone.id .. '-auto', text = zone.automatic and 'AUTO' or 'OFF', accessibilityLabel = zone.label .. ' automatic climate', style = self.autoStyle, onClick = function() self:toggleClimate(zone) end}
-    button(nodes, layout, down, first - 27, y - 27, 54, 54)
-    button(nodes, layout, up, second - 27, y - 27, 54, 54)
-    button(nodes, layout, seat, seatX - 29, y - 30, 58, 47)
-    button(nodes, layout, automatic, center - 35, y + 12, 70, 30)
+    Controls.button(nodes, layout, down, first - 27, y - 27, 54, 54)
+    Controls.button(nodes, layout, up, second - 27, y - 27, 54, 54)
+    Controls.button(nodes, layout, seat, seatX - 29, y - 30, 58, 47)
+    Controls.button(nodes, layout, automatic, center - 35, y + 12, 70, 30)
 end
 
 function Controls:draw(layout)

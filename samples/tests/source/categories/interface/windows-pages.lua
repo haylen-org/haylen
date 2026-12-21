@@ -15,7 +15,7 @@ ui.accordion{multiple = true, items = {{id = 'food', text = 'Food'}, {id = 'tool
 ui.carousel{loop = true, interval = 5, dayPage, duskPage, nightPage}
 ui.scroll{axis = 'horizontal', snap = true, ui.row{gap = 24, children = levelCards}}]]
 
-local function levels()
+function WindowsPages.levels()
     local cards = {}
     for index = 1, 10 do
         cards[index] = ui.card{width = 240, gap = 6,
@@ -27,7 +27,7 @@ local function levels()
 end
 
 -- A page of the carousel: the landscape at a time of day, which a tint gives the light of that hour, kept clear of the arrows on the sides.
-local function page(tint, caption)
+function WindowsPages.page(tint, caption)
     return ui.column{gap = 8, padding = {0, 80}, ui.image{image = 'interface/images/landscape.png', tint = tint, height = 160, fit = 'cover', radius = 12, align = 'stretch'}, ui.label{text = caption, align = 'center'}}
 end
 
@@ -90,13 +90,13 @@ function WindowsPages:columns()
         ui.column{grow = 2, gap = 24,
             layout.section('Component "carousel"', {
                 ui.carousel{loop = true, interval = 5, onChange = function(event) self:report('The carousel shows page ' .. event.page .. '.') end,
-                    page('#FFFFFFFF', 'Day'),
-                    page('#FFFFB08A', 'Dusk'),
-                    page('#FF5A6AB8', 'Night'),
+                    WindowsPages.page('#FFFFFFFF', 'Day'),
+                    WindowsPages.page('#FFFFB08A', 'Dusk'),
+                    WindowsPages.page('#FF5A6AB8', 'Night'),
                 },
             }),
             layout.section('Component "scroll" with snapping', {
-                ui.scroll{axis = 'horizontal', snap = true, height = 140, ui.row{gap = 24, children = levels()}},
+                ui.scroll{axis = 'horizontal', snap = true, height = 140, ui.row{gap = 24, children = WindowsPages.levels()}},
             }),
         },
         ui.window{id = 'bag', title = 'Bag', closable = true,

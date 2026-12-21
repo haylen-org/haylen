@@ -21,18 +21,18 @@ function Charts.panel(rect)
     graphics2d.drawShape(rect, Charts.card)
 end
 
-local function inner(rect)
+function Charts.inner(rect)
     local padding = Charts.padding
     return rect.x + padding, rect.y + Charts.header, rect.width - padding * 2, rect.height - Charts.header - padding
 end
 
-local function label(text, x, y, anchor)
+function Charts.label(text, x, y, anchor)
     graphics2d.drawText(nil, text, x, y, {size = 17, color = Charts.text, anchor = anchor, layer = 2})
 end
 
 -- A line of `values` with the area under it, a dashed target level and four grid lines labeled with their values.
 function Charts.lineChart(rect, values, target)
-    local x, y, width, height = inner(rect)
+    local x, y, width, height = Charts.inner(rect)
     x, width = x + 44, width - 44
     if #values < 2 or width <= 0 or height <= 0 then
         return
@@ -48,7 +48,7 @@ function Charts.lineChart(rect, values, target)
     for line = 0, 3 do
         local lineY = y + height * line / 3
         graphics2d.drawLine(x, lineY, x + width, lineY, 1, Charts.grid, {layer = 1})
-        label(string.format('%.0f', high - (high - low) * line / 3), x - 8, lineY, {1, 0.5})
+        Charts.label(string.format('%.0f', high - (high - low) * line / 3), x - 8, lineY, {1, 0.5})
     end
     local targetY = y + height * (1 - (target - low) / (high - low))
     for dash = 0, width - 12, 18 do
@@ -72,7 +72,7 @@ end
 
 -- One bar for every value from 0 to 1, colored by the tone next to it.
 function Charts.barChart(rect, values, tones, names)
-    local x, y, width, height = inner(rect)
+    local x, y, width, height = Charts.inner(rect)
     height = height - 22
     local count = #values
     if count == 0 or width <= 0 or height <= 0 then
@@ -86,13 +86,13 @@ function Charts.barChart(rect, values, tones, names)
         local barHeight = math.max(2, height * m.clamp(value, 0, 1))
         graphics2d.drawRect({barX, y, bar, height}, Charts.grid, {layer = 1})
         graphics2d.drawRect({barX, y + height - barHeight, bar, barHeight}, Charts.tones[tones[index]], {layer = 2})
-        label(names[index], barX + bar / 2, y + height + 6, {0.5, 0})
+        Charts.label(names[index], barX + bar / 2, y + height + 6, {0.5, 0})
     end
 end
 
 -- A ring of the shares of `values` with the total and its caption, in its middle when the ring is large and beside it in a panel that is wide and low.
 function Charts.ringChart(rect, values, total, caption)
-    local x, y, width, height = inner(rect)
+    local x, y, width, height = Charts.inner(rect)
     local radius = math.min(width, height) / 2 - 12
     if radius <= 8 then
         return
@@ -118,11 +118,11 @@ function Charts.ringChart(rect, values, total, caption)
     end
     if beside then
         graphics2d.drawText(nil, total, centerX + radius + 24, centerY - 4, {size = 30, color = '#FFE6ECF2', anchor = {0, 1}, layer = 2})
-        label(caption, centerX + radius + 24, centerY + 4, {0, 0})
+        Charts.label(caption, centerX + radius + 24, centerY + 4, {0, 0})
         return
     end
     graphics2d.drawText(nil, total, centerX, centerY - 6, {size = 30, color = '#FFE6ECF2', anchor = {0.5, 0.5}, layer = 2})
-    label(caption, centerX, centerY + 18, {0.5, 0})
+    Charts.label(caption, centerX, centerY + 18, {0.5, 0})
 end
 
 return Charts

@@ -64,13 +64,13 @@ function Fields:update(dt)
 end
 
 -- The outline of a place a card passes, dashed so it never reads as a card.
-local function ghost(rect, color)
+function Fields.ghost(rect, color)
     local x, y, width, height = rect[1], rect[2], rect[3], rect[4]
     graphics2d.drawStroke({x, y, x + width, y, x + width, y + height, x, y + height}, {width = 3, color = color, closed = true, join = 'round', dashes = {12, 9}})
 end
 
 -- A card of the art style, as opaque as its color: a soft shadow, a body with a darker lower band and a dark outline, a light sheen along its top and its icon in the middle.
-local function card(rect, color, icon)
+function Fields.card(rect, color, icon)
     local x, y, width, height = rect[1], rect[2], rect[3], rect[4]
     local alpha = color.a
     graphics2d.drawShape({x + 4, y + 10, width, height}, {radius = 18, color = m.color(0, 0, 0, 0.35 * alpha), softness = 14})
@@ -86,15 +86,15 @@ function Fields:draw(area)
     local a, b = self.a, self.b
     graphics2d.drawText(nil, 'Nested paths', 80, 20, {size = 28, color = Test.ink})
     graphics2d.drawText(nil, 'One tween writes three fields inside nested tables and a vector.', 80, 56, {size = 19, color = Test.muted})
-    ghost(kStartA, '#FF5A6380')
-    ghost(kEndA, '#FF8FB0FF')
-    card({a.position.x, a.position.y, a.size.width, a.size.height}, a.style.color, self.gem)
+    Fields.ghost(kStartA, '#FF5A6380')
+    Fields.ghost(kEndA, '#FF8FB0FF')
+    Fields.card({a.position.x, a.position.y, a.size.width, a.size.height}, a.style.color, self.gem)
 
     graphics2d.drawText(nil, 'Five fields in one tween', 80, 330, {size = 28, color = Test.ink})
     graphics2d.drawText(nil, 'The position, the size and the color travel together.', 80, 366, {size = 19, color = Test.muted})
-    ghost(kStartB, '#FF5A6380')
-    ghost(kEndB, '#FFF2B23A')
-    card({b.x, b.y, b.width, b.height}, b.color, self.coin)
+    Fields.ghost(kStartB, '#FF5A6380')
+    Fields.ghost(kEndB, '#FFF2B23A')
+    Fields.card({b.x, b.y, b.width, b.height}, b.color, self.coin)
 end
 
 return Fields

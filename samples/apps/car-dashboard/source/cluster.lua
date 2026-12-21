@@ -22,14 +22,14 @@ local gearEdge = {borderWidth = 1.5, borderColor = '#FF164668'}
 local capGlow = {kind = 'ellipse', softness = 28}
 local roadIndices = {1, 2, 3, 1, 3, 4}
 
-local function gaugeAngle(fraction)
+function Cluster.gaugeAngle(fraction)
     -- The scale gives the lower speeds more of the dial.
     local middle = 100 / Drive.maxSpeed
     local progress = fraction <= middle and 0.5 * fraction / middle or 0.5 + 0.5 * (fraction - middle) / (1 - middle)
     return startAngle + sweep * progress
 end
 
-local function colorAt(position, alpha, brightness)
+function Cluster.colorAt(position, alpha, brightness)
     local first, last = spectrum[1], spectrum[#spectrum]
     for index = 2, #spectrum do
         if position <= spectrum[index][1] then
@@ -44,7 +44,7 @@ local function colorAt(position, alpha, brightness)
     return string.format('#%02X%02X%02X%02X', math.floor(alpha * 255), channel(2), channel(3), channel(4))
 end
 
-local function makeRing(x, y, radius, stopAngle, lit)
+function Cluster.makeRing(x, y, radius, stopAngle, lit)
     local vertices, indices = {}, {}
     local stepCount = math.max(1, math.ceil((stopAngle - startAngle) / math.rad(3)))
     for step = 0, stepCount do
@@ -55,7 +55,7 @@ local function makeRing(x, y, radius, stopAngle, lit)
             local alpha = lit and line[2] or line[2] * (0.29 + 0.55 * fraction)
             local brightness = lit and line[3] or line[3] * 0.83
             local edge = radius * line[1]
-            vertices[#vertices + 1] = {x = x + cosine * edge, y = y + sine * edge, color = colorAt(fraction, alpha, brightness)}
+            vertices[#vertices + 1] = {x = x + cosine * edge, y = y + sine * edge, color = Cluster.colorAt(fraction, alpha, brightness)}
         end
         if step > 0 then
             local first = (step - 1) * #ringLines
@@ -81,10 +81,10 @@ end
 
 function Cluster:layOut(gauge)
     local x, y, radius = gauge.x, gauge.y, gauge.radius
-    self.track = makeRing(x, y, radius, startAngle + sweep, false)
+    self.track = Cluster.makeRing(x, y, radius, startAngle + sweep, false)
     self.litSpeed = nil
     for speed = 0, Drive.maxSpeed, 10 do
-        local angle = gaugeAngle(speed / Drive.maxSpeed)
+        local angle = Cluster.gaugeAngle(speed / Drive.maxSpeed)
         local major = speed % 20 == 0
         local outer, inner = radius * 0.882, radius * (major and 0.809 or 0.845)
         local labelRadius = radius * (speed >= 100 and 0.711 or 0.733)
@@ -93,7 +93,7 @@ function Cluster:layOut(gauge)
             x1 = x + cosine * outer, y1 = y + sine * outer,
             x2 = x + cosine * inner, y2 = y + sine * inner,
             labelX = x + cosine * labelRadius, labelY = y + sine * labelRadius,
-            color = colorAt((angle - startAngle) / sweep, major and 0.88 or 0.52, 1),
+            color = Cluster.colorAt((angle - startAngle) / sweep, major and 0.88 or 0.52, 1),
             label = major and tostring(speed) or nil,
         }
     end
@@ -104,8 +104,8 @@ function Cluster:drawGauge(gauge, drive)
     local speed = math.min(Drive.maxSpeed, math.floor(drive.speed * 3.6 + 0.5))
     if self.litSpeed ~= speed then
         self.litSpeed = speed
-        self.litAngle = gaugeAngle(speed / Drive.maxSpeed)
-        self.litRing = speed > 0 and makeRing(x, y, radius, self.litAngle, true) or nil
+        self.litAngle = Cluster.gaugeAngle(speed / Drive.maxSpeed)
+        self.litRing = speed > 0 and Cluster.makeRing(x, y, radius, self.litAngle, true) or nil
     end
 
     local halo, face = radius * 1.28, radius * 0.864
@@ -225,7 +225,7 @@ function Cluster:drawStrip(strip, drive)
     Style.drawText('A', last, mid, 22, Style.color.muted, 0.5, 0.5, true)
 end
 
-local function railX(side, y, offset)
+function Cluster.railX(side, y, offset)
     local distance = (y - 419) / 252
     local inset = 12 + 60 * distance * distance + offset
     return side < 0 and inset or 1672 - inset
@@ -233,10 +233,10 @@ end
 
 function Cluster:railSegment(side, y1, y2, offset, width, top, bottom)
     local vertices = self.rail
-    vertices[1].x, vertices[1].y = railX(side, y1, offset), y1
-    vertices[2].x, vertices[2].y = railX(side, y1, offset + width), y1
-    vertices[3].x, vertices[3].y = railX(side, y2, offset + width), y2
-    vertices[4].x, vertices[4].y = railX(side, y2, offset), y2
+    vertices[1].x, vertices[1].y = Cluster.railX(side, y1, offset), y1
+    vertices[2].x, vertices[2].y = Cluster.railX(side, y1, offset + width), y1
+    vertices[3].x, vertices[3].y = Cluster.railX(side, y2, offset + width), y2
+    vertices[4].x, vertices[4].y = Cluster.railX(side, y2, offset), y2
     vertices[1].color, vertices[2].color = top, top
     vertices[3].color, vertices[4].color = bottom, bottom
     graphics2d.drawMesh(nil, vertices, roadIndices, self.roadOrder)

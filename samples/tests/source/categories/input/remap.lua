@@ -34,7 +34,7 @@ local kFaceTones = {south = 'success', east = 'danger', west = 'accent', north =
 local kChip = 34
 
 -- Returns the first binding of the list that belongs to the group, the keyboard and mouse or the gamepad.
-local function bindingOf(entry, group)
+function Remap.bindingOf(entry, group)
     local definition = input.actionDefinition(entry.action)
     for _, binding in ipairs(definition[entry.list] or {}) do
         if kGroups[binding:match('^(%w+):')] == group then
@@ -45,7 +45,7 @@ local function bindingOf(entry, group)
 end
 
 -- Returns the face button of a gamepad binding, such as "south" for "button:south", or nothing for another control.
-local function faceOf(binding)
+function Remap.faceOf(binding)
     local name = binding:match('^button:(%a+)$')
     return kFaceTones[name] and name or nil
 end
@@ -58,7 +58,7 @@ function Remap:enter()
     for index, entry in ipairs(controls.remappable) do
         local row = {gap = 16, ui.label{text = entry.title, width = 180}}
         for _, group in ipairs({'keyboard', 'gamepad'}) do
-            row[#row + 1] = ui.keyCapture{id = group .. index, value = bindingOf(entry, group), placeholder = 'None', prompt = 'Press a ' .. (group == 'keyboard' and 'key or button' or 'gamepad control'), sources = kSources[group], cancelWith = group == 'gamepad' and {'key:escape', 'button:start'} or nil, width = 260, onChange = function(event)
+            row[#row + 1] = ui.keyCapture{id = group .. index, value = Remap.bindingOf(entry, group), placeholder = 'None', prompt = 'Press a ' .. (group == 'keyboard' and 'key or button' or 'gamepad control'), sources = kSources[group], cancelWith = group == 'gamepad' and {'key:escape', 'button:start'} or nil, width = 260, onChange = function(event)
                 self:rebind(index, group, event.value)
             end}
         end
@@ -78,7 +78,7 @@ end
 
 -- Shows the letter or shape of the face button that the gamepad field of a row holds, or hides the badge for another control.
 function Remap:showFace(index)
-    local face = faceOf(bindingOf(controls.remappable[index], 'gamepad'))
+    local face = Remap.faceOf(Remap.bindingOf(controls.remappable[index], 'gamepad'))
     self:set('face' .. index, {visible = face ~= nil, text = face and prompts.faceLabels()[face] or '', tone = face and kFaceTones[face] or 'neutral'})
 end
 
@@ -107,8 +107,8 @@ function Remap:reset()
     controls.forget()
     self:loadActions(controls.defaults())
     for index, entry in ipairs(controls.remappable) do
-        self:set('keyboard' .. index, {value = bindingOf(entry, 'keyboard')})
-        self:set('gamepad' .. index, {value = bindingOf(entry, 'gamepad')})
+        self:set('keyboard' .. index, {value = Remap.bindingOf(entry, 'keyboard')})
+        self:set('gamepad' .. index, {value = Remap.bindingOf(entry, 'gamepad')})
         self:showFace(index)
     end
     self:set('saved', {text = self:savedText()})

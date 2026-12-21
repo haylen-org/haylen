@@ -11,7 +11,7 @@ enemy.__index = enemy
 
 local radii = {imp = 18, brute = 30, thrower = 22, bomber = 22}
 
-local function distance(ax, ay, bx, by)
+function enemy.distance(ax, ay, bx, by)
     local dx, dy = bx - ax, by - ay
     return math.sqrt(dx * dx + dy * dy)
 end
@@ -40,7 +40,7 @@ function enemy:goal()
     local x, y = self:position()
     if player.alive then
         local px, py = player:position()
-        if not fire:contains(px, py) and (not fire:lit() or distance(x, y, px, py) < config.enemies.aggroRange) then
+        if not fire:contains(px, py) and (not fire:lit() or enemy.distance(x, y, px, py) < config.enemies.aggroRange) then
             return px, py, player
         end
     end
@@ -163,7 +163,7 @@ function enemy:update(dt, neighbours)
 
     local x, y = self:position()
     local tx, ty, target = self:goal()
-    local range = distance(x, y, tx, ty)
+    local range = enemy.distance(x, y, tx, ty)
     self.cooldown = self.cooldown - dt
     if target and range <= self.kind.range and self.cooldown <= 0 and not unit.busy(self, 'attack') then
         self:attack(target)
@@ -176,7 +176,7 @@ function enemy:update(dt, neighbours)
     end
     local wx, wy = tx, ty
     if self.path and #self.path > 0 then
-        if distance(x, y, self.path[1].x, self.path[1].y) < 48 and #self.path > 1 then
+        if enemy.distance(x, y, self.path[1].x, self.path[1].y) < 48 and #self.path > 1 then
             table.remove(self.path, 1)
         end
         wx, wy = self.path[1].x, self.path[1].y

@@ -19,7 +19,7 @@ Updates.tones = {idle = 'neutral', checking = 'warning', downloading = 'warning'
 Updates.limit = 30
 
 -- A card with a caption over a value, whose label takes the id `id`.
-local function valueCard(id, caption)
+function Updates.valueCard(id, caption)
     return ui.card{grow = 1, minWidth = 200, gap = 6, align = 'stretch',
         ui.label{text = caption, font = 'caption', color = 'textMuted'},
         ui.label{id = id, text = '', font = 'heading'},
@@ -40,9 +40,9 @@ function Updates:enter()
             },
             ui.label{id = 'state', text = '', color = 'textMuted'},
             ui.row{wrap = true, gap = 16, alignItems = 'stretch',
-                valueCard('generation', 'Generation'),
-                valueCard('downloaded', 'Downloaded'),
-                valueCard('failure', 'Last error'),
+                Updates.valueCard('generation', 'Generation'),
+                Updates.valueCard('downloaded', 'Downloaded'),
+                Updates.valueCard('failure', 'Last error'),
             },
             ui.button{id = 'check', text = 'Check for an update', onClick = function()
                 self:check()

@@ -16,7 +16,7 @@ local kSamples = 160
 local kFamilies = {'sine', 'quad', 'cubic', 'quart', 'quint', 'expo', 'circ', 'back', 'elastic', 'bounce'}
 
 -- Every curve of the gallery with the text that writes it in code.
-local function curves()
+function Easing.curves()
     local list = {{name = 'Linear', curve = 'linear', code = "'linear'"}}
     for _, family in ipairs(kFamilies) do
         for _, variant in ipairs({'In', 'Out', 'InOut'}) do
@@ -36,7 +36,7 @@ local function curves()
 end
 
 function Easing:enter()
-    self.curves = curves()
+    self.curves = Easing.curves()
     local items = {}
     for index, entry in ipairs(self.curves) do
         entry.dot = {value = 0}

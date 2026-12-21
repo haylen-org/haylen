@@ -39,7 +39,7 @@ function Chunks.new(owner, texture, seed)
     return self
 end
 
-local function key(chunkX, chunkY)
+function Chunks.key(chunkX, chunkY)
     return chunkX * 65536 + chunkY
 end
 
@@ -80,7 +80,7 @@ function Chunks:stream(bounds)
     local missing = {}
     for chunkY = top, bottom do
         for chunkX = left, right do
-            local chunkKey = key(chunkX, chunkY)
+            local chunkKey = Chunks.key(chunkX, chunkY)
             if not self.loaded[chunkKey] and not self.building[chunkKey] then
                 missing[#missing + 1] = {x = chunkX, y = chunkY, distance = (chunkX - centerX) ^ 2 + (chunkY - centerY) ^ 2}
             end
@@ -98,7 +98,7 @@ end
 
 -- Builds one chunk in a task the owner holds, so nothing of it runs once the owner is gone.
 function Chunks:build(chunkX, chunkY)
-    local chunkKey = key(chunkX, chunkY)
+    local chunkKey = Chunks.key(chunkX, chunkY)
     local terrain, generation = self.terrain, self.generation
     self.building[chunkKey] = true
     self.buildCount = self.buildCount + 1
@@ -144,7 +144,7 @@ function Chunks:draw(bounds)
     local tiles, decorations = 0, 0
     for chunkY = top, bottom do
         for chunkX = left, right do
-            local chunk = self.loaded[key(chunkX, chunkY)]
+            local chunk = self.loaded[Chunks.key(chunkX, chunkY)]
             if chunk then
                 graphics2d.drawStatic(chunk.tiles, 0, 0, Chunks.tileOrder)
                 tiles = tiles + Terrain.chunkTiles * Terrain.chunkTiles
@@ -166,7 +166,7 @@ function Chunks:drawOutlines(bounds, time)
     local pulse = 0.35 + 0.25 * math.sin(time * 6)
     for chunkY = top, bottom do
         for chunkX = left, right do
-            local chunkKey = key(chunkX, chunkY)
+            local chunkKey = Chunks.key(chunkX, chunkY)
             local rect = {chunkX * size, chunkY * size, size, size}
             if self.building[chunkKey] then
                 graphics2d.drawRect(rect, m.color(1, 0.7, 0.2, pulse), {layer = 2})

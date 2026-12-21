@@ -16,7 +16,7 @@ accessibility.perform(element.id, 'increment')  accessibility.announce('The prof
 
 ScreenReader.shown = 14
 
-local function find(label)
+function ScreenReader.find(label)
     for _, element in ipairs(accessibility.elements()) do
         if element.label == label then
             return element
@@ -30,7 +30,7 @@ ScreenReader.states = {focused = 'focused', checked = 'on', selected = 'selected
 ScreenReader.roles = {group = 'Group', text = 'Text', heading = 'Heading', image = 'Image', button = 'Button', checkBox = 'Check box', switch = 'Switch', radioGroup = 'Radio group', radioButton = 'Radio', tabList = 'Tabs', tab = 'Tab', slider = 'Slider', textField = 'Field', comboBox = 'Combo', progressBar = 'Progress', list = 'List', dialog = 'Dialog', alert = 'Alert', playArea = 'Play area'}
 
 -- The value of an element and its states, the way the last column of the table reads them.
-local function describe(element)
+function ScreenReader.describe(element)
     local parts = {}
     if element.value ~= '' then
         parts[1] = element.value
@@ -84,7 +84,7 @@ function ScreenReader:enter()
 end
 
 function ScreenReader:act(label, action)
-    local element = find(label)
+    local element = ScreenReader.find(label)
     if element then
         accessibility.perform(element.id, action)
     end
@@ -116,7 +116,7 @@ function ScreenReader:update(dt)
             rows[#rows + 1] = ui.row{gap = 16, alignItems = 'start',
                 ui.label{text = ScreenReader.roles[element.role] or element.role, width = 140},
                 ui.label{text = element.label, grow = 1},
-                ui.label{text = describe(element), color = 'textMuted', width = 170, textAlign = 'end'},
+                ui.label{text = ScreenReader.describe(element), color = 'textMuted', width = 170, textAlign = 'end'},
             }
         end
         self.gui:replaceChildren('elements', rows)

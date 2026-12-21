@@ -22,7 +22,7 @@ graphics2d.drawPolygon(result, fill)  -- The holes stay open, and only the outli
 local kOperations = {{id = 'unite', text = 'Union'}, {id = 'subtract', text = 'Difference'}, {id = 'intersect', text = 'Intersection'}, {id = 'exclude', text = 'Exclusion'}}
 local kJoins = {{id = 'round', text = 'Round corners'}, {id = 'miter', text = 'Miter corners'}, {id = 'square', text = 'Square corners'}, {id = 'bevel', text = 'Bevel corners'}}
 
-local function star(x, y, points, outer, inner)
+function Polygons.star(x, y, points, outer, inner)
     local outline = {}
     for index = 0, points * 2 - 1 do
         local radius = index % 2 == 0 and outer or inner
@@ -33,7 +33,7 @@ local function star(x, y, points, outer, inner)
 end
 
 -- A ring is an outline with a hole wound the other way.
-local function ring(x, y, outer, inner)
+function Polygons.ring(x, y, outer, inner)
     local outside, inside = {}, {}
     for index = 0, 47 do
         local angle = index / 48 * math.pi * 2
@@ -56,7 +56,7 @@ function Polygons:enter()
         focus = 'operation',
     }
     self.options = {operation = 'subtract', offset = 0, join = 'round', pieces = false}
-    self.star = star(-120, 0, 7, 320, 150)
+    self.star = Polygons.star(-120, 0, 7, 320, 150)
     self.starStroke = Polygons.flat(self.star)
     self.center = {180, 40}
     self:combine()
@@ -69,7 +69,7 @@ end
 
 function Polygons:combine()
     local options = self.options
-    self.ring = ring(self.center[1], self.center[2], 220, 110)
+    self.ring = Polygons.ring(self.center[1], self.center[2], 220, 110)
     self.ringStrokes = {Polygons.flat(self.ring[1]), Polygons.flat(self.ring[2])}
     profiler.beginScope('polygonBooleans')
     local result = m.polygon[options.operation](self.star, self.ring)

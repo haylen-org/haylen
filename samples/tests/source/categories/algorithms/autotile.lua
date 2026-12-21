@@ -27,7 +27,7 @@ local kInset = 8
 local kRound = 16
 
 -- A corner Wang set of sixteen tiles, one per mix of water (1) and grass (2) on the four corners, in the `wangId` order of Tiled.
-local function cornerSet()
+function Autotile.cornerSet()
     local tiles = {}
     for id = 0, 15 do
         local topLeft, topRight, bottomRight, bottomLeft = (id & 1) ~= 0, (id & 2) ~= 0, (id & 4) ~= 0, (id & 8) ~= 0
@@ -54,7 +54,7 @@ function Autotile:enter()
     }
     self.mode, self.numbers = 'blob', true
     self.random = m.random(97)
-    self.set = cornerSet()
+    self.set = Autotile.cornerSet()
     self.board = Board(kColumns, kRows, kCell)
     self.art = Art()
     -- Each terrain covers the whole board once, and the masks show the parts of it the tiles pick.

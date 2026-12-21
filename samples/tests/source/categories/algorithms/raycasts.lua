@@ -51,29 +51,29 @@ local kModes = {
 }
 
 -- Every shape as the segments of its outline, inside the walls of the stage, which the segment casts, bounces and fans read.
-local function outline(points, closed, segments)
+function Raycasts.outline(points, closed, segments)
     for index = 1, #points - (closed and 0 or 1) do
         segments[#segments + 1] = {points[index], points[index % #points + 1]}
     end
 end
 
-local function allSegments()
+function Raycasts.allSegments()
     local segments = {}
     local x, y, w, h = kFrame[1], kFrame[2], kFrame[3], kFrame[4]
-    outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, segments)
+    Raycasts.outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, segments)
     for _, wall in ipairs(kWalls) do
         segments[#segments + 1] = wall
     end
     x, y, w, h = kRect[1], kRect[2], kRect[3], kRect[4]
-    outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, segments)
+    Raycasts.outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, segments)
     local circle = {}
     for index = 0, 23 do
         local angle = index / 24 * math.pi * 2
         circle[#circle + 1] = {kCircle.center[1] + math.cos(angle) * kCircle.radius, kCircle.center[2] + math.sin(angle) * kCircle.radius}
     end
-    outline(circle, true, segments)
-    outline(kPolygon, true, segments)
-    outline(kChain, false, segments)
+    Raycasts.outline(circle, true, segments)
+    Raycasts.outline(kPolygon, true, segments)
+    Raycasts.outline(kChain, false, segments)
     return segments
 end
 
@@ -87,10 +87,10 @@ function Raycasts:enter()
         focus = 'mode',
     }
     self.mode = 'closest'
-    self.segments = allSegments()
+    self.segments = Raycasts.allSegments()
     self.frameSegments = {}
     local x, y, w, h = kFrame[1], kFrame[2], kFrame[3], kFrame[4]
-    outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, self.frameSegments)
+    Raycasts.outline({{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}}, true, self.frameSegments)
     self.random = m.random(109)
     self.cells = spatial2d.newCellGrid(kGrid.columns, kGrid.rows)
     for _ = 1, 50 do

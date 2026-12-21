@@ -60,7 +60,7 @@ function Terrain:scatterOptions(chunkX, chunkY)
     }
 end
 
-local function classify(height, moisture)
+function Terrain.classify(height, moisture)
     if height < -0.3 then
         return Terrain.deepWater
     elseif height < -0.07 then
@@ -81,7 +81,7 @@ local function classify(height, moisture)
 end
 
 -- A small integer hash of a tile, which picks its variant and its quarter turn.
-local function hash(x, y)
+function Terrain.hash(x, y)
     local value = (x * 73856093) ~ (y * 19349663)
     return (value ~ (value >> 13)) & 0xFFFF
 end
@@ -112,14 +112,14 @@ function Terrain:build(chunkX, chunkY, points)
         for column = 1, tiles do
             local tileX = firstX + column - 1
             local height = heights[row * width + column + 1]
-            local kind = classify(height, moistureNoise:fractal(tileX * moistureScale, tileY * moistureScale, 3))
+            local kind = Terrain.classify(height, moistureNoise:fractal(tileX * moistureScale, tileY * moistureScale, 3))
             local shade
             if kind <= Terrain.water then
                 shade = m.clamp(1 + height * 0.9, 0.55, 1)
             else
                 shade = m.clamp(0.93 + (height - heights[(row - 1) * width + column]) * 7, 0.8, 1)
             end
-            local mix = hash(tileX, tileY)
+            local mix = Terrain.hash(tileX, tileY)
             types[(row - 1) * tiles + column] = kind
             fields[slot + 1], fields[slot + 2] = (tileX + 0.5) * size, (tileY + 0.5) * size
             fields[slot + 3] = (kind * 2 + mix % 2) * cell + inset
@@ -142,7 +142,7 @@ function Terrain:decorate(chunkX, chunkY, points, types)
         local row = math.min(tiles - 1, (point.y - originY) // size)
         local decoration = Terrain.growth[types[row * tiles + column + 1]][point.type]
         if decoration then
-            placed[#placed + 1] = {x = point.x, y = point.y, decoration = decoration, scale = 0.8 + hash(point.x // 1, point.y // 1) % 40 / 100}
+            placed[#placed + 1] = {x = point.x, y = point.y, decoration = decoration, scale = 0.8 + Terrain.hash(point.x // 1, point.y // 1) % 40 / 100}
         end
     end
     jobs.checkpoint()

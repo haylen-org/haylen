@@ -51,7 +51,7 @@ function Hpa:enter()
 end
 
 -- Two doors in every stretch of a long wall.
-local function door(along)
+function Hpa.door(along)
     local offset = along % 64
     return offset >= 12 and offset < 18 or offset >= 44 and offset < 50
 end
@@ -64,7 +64,7 @@ function Hpa:build()
     for row = 0, kSize - 1 do
         for column = 0, kSize - 1 do
             local wall = noise:fractal(column / 30, row / 30, 3) > 0.32
-            if column % 64 == 32 and not door(row) or row % 64 == 32 and not door(column) then
+            if column % 64 == 32 and not Hpa.door(row) or row % 64 == 32 and not Hpa.door(column) then
                 wall = true
             end
             self:setWall(column, row, wall)

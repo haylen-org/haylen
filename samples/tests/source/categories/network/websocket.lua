@@ -23,7 +23,7 @@ WebSocket.ping = 'ping '
 WebSocket.sending = {'close', 'closeApp', 'send', 'binary', 'ping'}
 
 -- A count with its name, which the panel keeps up to date.
-local function metric(id, title, value)
+function WebSocket.metric(id, title, value)
     return ui.card{grow = 1, gap = 2, padding = {12, 18},
         ui.label{text = title, font = 'caption', color = 'textMuted'},
         ui.label{id = id, text = value, font = 'heading', wrap = false},
@@ -77,9 +77,9 @@ function WebSocket:enter()
                     end},
                 },
                 ui.row{gap = 12, align = 'stretch', alignItems = 'stretch', margin = {12, 0, 0, 0},
-                    metric('sentCount', 'Sent', '0'),
-                    metric('receivedCount', 'Received', '0'),
-                    metric('roundTrip', 'Round trip', 'No ping'),
+                    WebSocket.metric('sentCount', 'Sent', '0'),
+                    WebSocket.metric('receivedCount', 'Received', '0'),
+                    WebSocket.metric('roundTrip', 'Round trip', 'No ping'),
                 },
             },
             ui.panel{grow = 1, align = 'stretch', gap = 12,

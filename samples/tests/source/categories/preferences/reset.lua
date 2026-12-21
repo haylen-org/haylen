@@ -21,7 +21,7 @@ preferences.capture()  -- Stores the default mix again.
 preferences.save()]]
 
 -- Reads the first binding of jump from an action map document, stored or default.
-local function jumpKey(document)
+function Reset.jumpKey(document)
     for _, action in ipairs(document and document.actions or {}) do
         if action.name == 'jump' then
             return action.bindings[1]
@@ -30,7 +30,7 @@ local function jumpKey(document)
     return nil
 end
 
-local function format(value)
+function Reset.format(value)
     if type(value) == 'number' then
         return string.format('%.2f', value)
     end
@@ -39,7 +39,7 @@ end
 
 function Reset:init(entry)
     Reset.super.init(self, entry)
-    self.defaultJump = jumpKey(assets.json(settings.actions))
+    self.defaultJump = Reset.jumpKey(assets.json(settings.actions))
 end
 
 -- The test starts the way an app does, with the stored settings, and leaves the engine as it found it.
@@ -89,7 +89,7 @@ function Reset:entries()
     end
     entries[#entries + 1] = {key = 'audio.muted.master', stored = preferences.get('audio.muted.master'), default = false}
     entries[#entries + 1] = {key = 'window.fullscreen', stored = preferences.get('window.fullscreen'), default = false}
-    entries[#entries + 1] = {key = 'input.actions jump', stored = jumpKey(preferences.get('input.actions')), default = self.defaultJump}
+    entries[#entries + 1] = {key = 'input.actions jump', stored = Reset.jumpKey(preferences.get('input.actions')), default = self.defaultJump}
     for _, key in ipairs({'game.difficulty', 'game.language', 'game.subtitles', 'game.textSize', 'game.playerName', 'controls.invertY'}) do
         entries[#entries + 1] = {key = key, stored = preferences.get(key), default = settings.game[key]}
     end
@@ -100,9 +100,9 @@ function Reset:refresh(result)
     local rows = {}
     local changed = 0
     for index, entry in ipairs(self:entries()) do
-        local differs = format(entry.stored) ~= format(entry.default)
+        local differs = Reset.format(entry.stored) ~= Reset.format(entry.default)
         changed = changed + (differs and 1 or 0)
-        rows[index] = {id = entry.key, cells = {entry.key, format(entry.stored), format(entry.default), differs and 'Changed' or ''}}
+        rows[index] = {id = entry.key, cells = {entry.key, Reset.format(entry.stored), Reset.format(entry.default), differs and 'Changed' or ''}}
     end
     self:set('values', {rows = rows})
     self:set('summary', {text = string.format('%d of %d settings differ from their defaults.', changed, #rows)})
