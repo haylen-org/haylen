@@ -2,6 +2,7 @@
 
 #include "haylen/3d/physics/Vehicle3D.hpp"
 #include "haylen/lua/Type.hpp"
+#include "haylen/nodes/Node.hpp"
 
 struct lua_State;
 
@@ -16,12 +17,12 @@ template <> struct Type<haylen::physics3d::Vehicle3D> {
 
 namespace haylen::lua::physics3d {
 
-// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle` component of a 3D node, and the functions that attach the trees of 3D nodes to worlds, whose physics components build in them.
+// Installs the `Vehicle3D` class of `haylen.physics3d`, the handle of the `vehicle` component of a 3D node, the function that finds the body of a `body` component, and the functions that attach the trees of 3D nodes to worlds, whose physics components build in them.
 class Vehicle3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Adds `attachTree`, `detachTree` and `vehicle` to the module table on the top of the stack.
+    // Adds `attachTree`, `detachTree`, `vehicle` and `body` to the module table on the top of the stack.
     static void addFunctions(lua_State* L);
 
   private:
@@ -31,10 +32,13 @@ class Vehicle3DBinding final {
     static int attachTree(lua_State* L);
     static int detachTree(lua_State* L);
     static int create(lua_State* L);
+    static int componentBody(lua_State* L);
 
     [[nodiscard]] static haylen::physics3d::Vehicle3D& check(lua_State* L);
     // Pushes the world object of the tree of the vehicle, or throws when the tree has none.
     static void pushWorld(lua_State* L, const haylen::physics3d::Vehicle3D& vehicle);
+    // Pushes the world object of the world that the tree of the node is attached to, or nil when Lua holds none.
+    static void pushTreeWorld(lua_State* L, const haylen::nodes::Node& node);
 
     template <float haylen::physics3d::Vehicle3D::Input::* Member> static int getInput(lua_State* L);
     template <float haylen::physics3d::Vehicle3D::Input::* Member> static int setInput(lua_State* L);

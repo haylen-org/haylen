@@ -198,7 +198,7 @@ The components of a type live in arrays, one set for each tree, and one call run
 
 `node:saveComponents()` returns the components of a node as a table of the saved properties of each one by its type, and `node:loadComponents(table)` adds them to another node, which is how saved scenes recreate them.
 
-The engine registers the `animator`, which plays clips on a node and its subtree, and the `boneAttachment`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `vehicle` and the `vehicleWheel` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. Plugins add component types in C++ through the registry of the 3D nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows.
+The engine registers the `animator`, which plays clips on a node and its subtree, and the `boneAttachment`, which places a node at a bone of an animator, as [3D animation](animation.md#animators-on-nodes) explains. The `body` gives a node a rigid body that moves it, as [3D physics](physics.md#bodies-made-of-nodes) explains. The `vehicle` and the `vehicleWheel` turn a node and its children into a car, a motorcycle or a tank of 3D physics, as [3D physics](physics.md#vehicles-made-of-nodes) explains. Plugins add component types in C++ through the registry of the 3D nodes plugin, the same way the engine adds its own, as the section [From C++](#from-c) shows.
 
 ## Moving many nodes at once
 

@@ -50,6 +50,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.attachTree(tree, world)`](#physics3dattachtreetree-world) | Nothing | [Vehicle3D](#vehicle3d) |
 | [`physics3d.detachTree(tree)`](#physics3ddetachtreetree) | Nothing | [Vehicle3D](#vehicle3d) |
+| [`physics3d.body(component)`](#physics3dbodycomponent) | A [`Body3D`](#body3d) or `nil` | [The body component](#the-body-component) |
 | [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
 
 ## PhysicsWorld3D
@@ -1352,6 +1353,37 @@ The inputs belong to the component, so they stay over a rebuild, and an input ou
 | Method | Returns | Meaning |
 | --- | --- | --- |
 | `wheel(index)` | table | The state of the wheel at the place `index`, in the order of the children of the node, with the fields of [`vehicle:wheel`](#vehiclewheelindex). |
+
+## The body component
+
+The `body` component of a [3D node](nodes3d.md#component3d) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+
+```lua
+local tree = nodes3d.newTree()
+physics3d.attachTree(tree, world)
+local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
+```
+
+### physics3d.body(component)
+
+Returns the [`Body3D`](#body3d) that a [`Component3D`](nodes3d.md#component3d) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
+
+### Body component properties
+
+The properties of the `body` component, which `node:addComponent('body', options)` takes and `component:set` changes.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'dynamic'` | `'static'`, `'kinematic'` or `'dynamic'`. |
+| `shape` | string | `'box'` | `'box'`, `'sphere'`, `'capsule'` or `'cylinder'`. |
+| `size` | Vec3 | `(1, 1, 1)` | The size of a box in meters, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. |
+| `mass` | number or nil | the mass of the shape | The mass in kilograms. |
+| `friction`, `restitution` | number | `0.2`, `0` | The friction and the bounce of the body. |
+| `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
+| `gravityScale` | number | `1` | How much gravity pulls the body. |
+| `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
+
+Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ## Boat3D
 

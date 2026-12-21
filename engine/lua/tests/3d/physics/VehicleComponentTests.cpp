@@ -6,7 +6,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Runs the `vehicle` and `vehicleWheel` components of 3D nodes and their `Vehicle3D` handle from Lua on the headless engine.
+// Runs the `body`, `vehicle` and `vehicleWheel` components of 3D nodes, the `Vehicle3D` handle and the body of a `body` component from Lua on the headless engine.
 class VehicleComponentLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -87,6 +87,21 @@ TEST_F(VehicleComponentLuaTest, RefusesWithSentences) {
     EXPECT_NE(lua("loose.gear = 2").find("The vehicle has not built yet, so it has no gearbox."), std::string::npos);
     EXPECT_NE(lua("physics3d.vehicle(car:addComponent('animator'))").find("A vehicle handle needs a component of the type \"vehicle\"."), std::string::npos);
     EXPECT_EQ(lua("car:removeComponent('vehicle') return tostring(vehicle.valid)"), "false");
+}
+
+// A crate of nodes falls onto the floor with its node, and its body answers through `physics3d.body` once it built.
+TEST_F(VehicleComponentLuaTest, DropsACrateOfNodes) {
+    // clang-format off
+    fixture.runLua(R"(
+        crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0)})
+        component = crate:addComponent('body', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
+        before = tostring(physics3d.body(component))
+    )");
+    // clang-format on
+
+    drive(150);
+    EXPECT_EQ(lua("local body = physics3d.body(component) return string.format('%s %.1f %.0f %s %s', before, crate.worldPosition.y, body.mass, body.type, component:get('shape'))"), "nil 0.5 20 dynamic box");
+    EXPECT_NE(lua("tree:add({}):addComponent('body', {shape = 'cone'})").find("shape"), std::string::npos);
 }
 
 } // namespace haylen::lua::physics3d

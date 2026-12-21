@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 
+#include "3d/physics/BodyComponent3D.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
@@ -19,6 +22,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
 
@@ -53,7 +57,10 @@ void Physics3DPlugin::start(core::Engine& engine) {
     vehicleWheel = std::make_shared<physics3d::VehicleWheelComponent3D>(registry);
     vehicle = std::make_shared<physics3d::VehicleComponent3D>(registry, treeWorlds, vehicleWheel);
     vehicle->setClock(&engine.getClock());
+    body = std::make_shared<physics3d::BodyComponent3D>(registry, treeWorlds);
+    body->setClock(&engine.getClock());
     nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    types.add(body);
     types.add(vehicle);
     types.add(vehicleWheel);
 }
@@ -106,6 +113,18 @@ std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getVehicleType() co
 
 std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getVehicleWheelType() const noexcept {
     return vehicleWheel;
+}
+
+std::shared_ptr<const nodes::ComponentType> Physics3DPlugin::getBodyType() const noexcept {
+    return body;
+}
+
+std::optional<physics3d::Body> Physics3DPlugin::findBody(const nodes::Component& component) const {
+    if (component.getType() != body) {
+        throw std::invalid_argument("A body of a node needs a component of the type \"body\".");
+    }
+
+    return physics3d::BodyComponent3D::findBody(component);
 }
 
 void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

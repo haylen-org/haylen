@@ -1,0 +1,274 @@
+#include "3d/physics/BodyComponent3D.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "3d/physics/ComponentValues3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/Backend.hpp"
+#include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+
+namespace haylen::physics3d {
+
+BodyComponent3D::BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments) : ComponentType(types.add<Settings>()), worlds(std::move(attachments)) {}
+
+void BodyComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
+    const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
+    type.name("BodyComponent3D");
+    type.field<&Settings::type>("type", {.flags = saved});
+    type.field<&Settings::shape>("shape", {.flags = saved});
+    type.field<&Settings::size>("size", {.flags = saved, .unit = "meters"});
+    type.field<&Settings::mass>("mass", {.flags = saved, .unit = "kilograms"});
+    type.field<&Settings::friction>("friction", {.flags = saved});
+    type.field<&Settings::restitution>("restitution", {.flags = saved});
+    type.field<&Settings::linearDamping>("linearDamping", {.flags = saved});
+    type.field<&Settings::angularDamping>("angularDamping", {.flags = saved});
+    type.field<&Settings::gravityScale>("gravityScale", {.flags = saved});
+    type.field<&Settings::sensor>("sensor", {.flags = saved});
+}
+
+std::optional<Body> BodyComponent3D::findBody(const nodes::Component& component) {
+    const nodes::Node& node = component.getNode();
+    const nodes::ComponentStore::Place place = node.getTree().getComponents().locate(node, *component.getType());
+    const Entry& entry = static_cast<const Pool&>(place.pool).at(place.index);
+    if (!entry.body || !entry.body->isValid()) {
+        return std::nullopt;
+    }
+
+    return entry.body;
+}
+
+// The store makes pools only for the trees of the dimensions that the type supports, which is 3D alone.
+std::unique_ptr<nodes::ComponentPool> BodyComponent3D::createPool(nodes::NodeTree& tree) const {
+    return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
+}
+
+BodyComponent3D::Pool::Pool(const BodyComponent3D& bodyType, nodes3d::NodeTree3D& owner) noexcept : ComponentPool(bodyType), worlds(bodyType.worlds), clock(bodyType.clock), tree(owner) {}
+
+BodyComponent3D::Pool::~Pool() {
+    for (Entry& entry : entries) {
+        release(entry);
+    }
+}
+
+void BodyComponent3D::Pool::add(const nodes::Node& node) {
+    entries.push_back({.node = nodes3d::Node3D::from(node)});
+    pending.push_back(entries.size() - 1);
+}
+
+// The last entry moves into the place that frees, so every list that names it by its place follows it there.
+void BodyComponent3D::Pool::remove(std::size_t index) {
+    forget(index);
+    release(entries[index]);
+    const std::size_t last = entries.size() - 1;
+    std::erase(pending, index);
+    if (index != last) {
+        entries[index] = std::move(entries[last]);
+        std::ranges::replace(pending, last, index);
+        if (entries[index].body) {
+            byBody[entries[index].body->getId()] = index;
+        }
+    }
+
+    entries.pop_back();
+}
+
+void BodyComponent3D::Pool::apply(std::size_t index) {
+    Entry& entry = entries[index];
+    const Settings& settings = entry.settings;
+    constexpr std::string_view kComponent = "body";
+    ComponentValues3D::requireFinite(kComponent, "size", settings.size);
+    if (settings.mass) {
+        ComponentValues3D::requireFinite(kComponent, "mass", *settings.mass);
+    }
+    ComponentValues3D::requireFinite(kComponent, "friction", settings.friction);
+    ComponentValues3D::requireFinite(kComponent, "restitution", settings.restitution);
+    ComponentValues3D::requireFinite(kComponent, "linearDamping", settings.linearDamping);
+    ComponentValues3D::requireFinite(kComponent, "angularDamping", settings.angularDamping);
+    ComponentValues3D::requireFinite(kComponent, "gravityScale", settings.gravityScale);
+    if (!entry.pending) {
+        entry.pending = true;
+        pending.push_back(index);
+    }
+}
+
+// A tree that changes its world lets go of every body first. The run then builds what waits, moves the kinematic bodies toward their nodes and places the nodes of the dynamic bodies that move.
+void BodyComponent3D::Pool::run(Phase, const Batch& batch) {
+    const std::shared_ptr<World> world = worlds->find(tree);
+    if (world != attached) {
+        releaseAll();
+        attached = world;
+    }
+
+    if (!world) {
+        return;
+    }
+
+    ++runCount;
+    buildPending(world, batch);
+    follow(batch);
+    placeAwake(*world, batch);
+}
+
+void BodyComponent3D::Pool::releaseAll() {
+    pending.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        release(entries[index]);
+        entries[index].pending = true;
+        pending.push_back(index);
+    }
+
+    byBody.clear();
+    kinematic.clear();
+    placed.clear();
+}
+
+// A body of a world that is gone is gone with it, so only a live body is destroyed.
+void BodyComponent3D::Pool::release(Entry& entry) {
+    if (entry.body && entry.body->isValid()) {
+        entry.body->destroy();
+    }
+
+    entry.body.reset();
+    entry.world.reset();
+}
+
+void BodyComponent3D::Pool::forget(std::size_t index) {
+    const Entry& entry = entries[index];
+    if (!entry.body) {
+        return;
+    }
+
+    const std::uint32_t id = entry.body->getId();
+    byBody.erase(id);
+    std::erase(kinematic, id);
+}
+
+// A body whose node is off waits for its node to turn on. A body that does not build waits for a change of its properties, while the bodies after it keep their turn for the next run.
+void BodyComponent3D::Pool::buildPending(const std::shared_ptr<World>& world, const Batch& batch) {
+    std::swap(building, pending);
+    pending.clear();
+    for (std::size_t place = 0; place < building.size(); ++place) {
+        const std::size_t index = building[place];
+        if (batch.active[index] == 0) {
+            pending.push_back(index);
+            continue;
+        }
+
+        entries[index].pending = false;
+        try {
+            build(index, world);
+        } catch (const std::invalid_argument&) {
+            pending.insert(pending.end(), building.begin() + static_cast<std::ptrdiff_t>(place) + 1, building.end());
+            building.clear();
+            throw;
+        }
+    }
+
+    building.clear();
+}
+
+void BodyComponent3D::Pool::build(std::size_t index, const std::shared_ptr<World>& world) {
+    forget(index);
+    Entry& entry = entries[index];
+    release(entry);
+
+    const Settings& settings = entry.settings;
+    CollisionShape3D::Settings shapeOptions;
+    switch (settings.shape) {
+    case Shape::Box:
+        shapeOptions.geometry = CollisionShape3D::Box{.size = settings.size};
+        break;
+    case Shape::Sphere:
+        shapeOptions.geometry = CollisionShape3D::Sphere{.radius = settings.size.x * 0.5F};
+        break;
+    case Shape::Capsule:
+        shapeOptions.geometry = CollisionShape3D::Capsule{.height = settings.size.y, .radius = settings.size.x * 0.5F};
+        break;
+    case Shape::Cylinder:
+        shapeOptions.geometry = CollisionShape3D::Cylinder{.height = settings.size.y, .radius = settings.size.x * 0.5F};
+        break;
+    }
+
+    try {
+        const Body::Options options{.type = settings.type, .shape = world->getBackend().createShape(shapeOptions), .position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation(), .mass = settings.mass, .linearDamping = settings.linearDamping, .angularDamping = settings.angularDamping, .gravityScale = settings.gravityScale, .friction = settings.friction, .restitution = settings.restitution, .sensor = settings.sensor};
+        entry.body = world->addBody(options);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument("The body of the node \"" + entry.node.getPath() + "\" does not build. " + error.what());
+    }
+
+    entry.world = world;
+    const std::uint32_t id = entry.body->getId();
+    byBody[id] = index;
+    if (settings.type == Body::Type::Kinematic) {
+        kinematic.push_back(id);
+    }
+}
+
+// A kinematic body moves to its node over the time of the frame, so it pushes and carries what it meets in the next step.
+void BodyComponent3D::Pool::follow(const Batch& batch) {
+    if (batch.deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    for (const std::uint32_t id : kinematic) {
+        const std::size_t index = byBody.at(id);
+        Entry& entry = entries[index];
+        if (batch.active[index] != 0) {
+            entry.body->moveTo({.position = entry.node.getWorldPosition(), .rotation = entry.node.getWorldRotation()}, batch.deltaSeconds);
+        }
+    }
+}
+
+void BodyComponent3D::Pool::placeAwake(World& world, const Batch& batch) {
+    world.collectAwakeBodies(awake);
+    placing.clear();
+    for (const Body& body : awake) {
+        const auto found = byBody.find(body.getId());
+        if (found == byBody.end()) {
+            continue;
+        }
+
+        Entry& entry = entries[found->second];
+        if (entry.settings.type != Body::Type::Dynamic || batch.active[found->second] == 0) {
+            continue;
+        }
+
+        place(entry, true);
+        entry.placedRun = runCount;
+        placing.push_back(body.getId());
+    }
+
+    for (const std::uint32_t id : placed) {
+        const auto found = byBody.find(id);
+        if (found == byBody.end()) {
+            continue;
+        }
+
+        Entry& entry = entries[found->second];
+        if (entry.placedRun != runCount && entry.body->isValid()) {
+            place(entry, false);
+        }
+    }
+
+    std::swap(placed, placing);
+}
+
+// A world that interpolates blends a body that moves between its last two steps, and a body that rests stands where it is.
+void BodyComponent3D::Pool::place(Entry& entry, bool blend) const {
+    const Body& body = *entry.body;
+    const bool interpolate = blend && entry.world->isInterpolating() && clock != nullptr;
+    const Body::Transform shown = interpolate ? entry.world->getInterpolatedTransform(body, static_cast<float>(clock->getInterpolation())) : body.getTransform();
+    entry.node.setWorldPosition(shown.position);
+    entry.node.setWorldRotation(shown.rotation);
+}
+
+} // namespace haylen::physics3d

@@ -149,6 +149,9 @@ class World final {
     // Returns the transform of a body between the last two steps, which draws it smoothly when frames and fixed steps do not line up. Bodies that the world did not see move, including those a teleport placed, keep their current transform. Throws `std::logic_error` unless the world interpolates.
     [[nodiscard]] Body::Transform getInterpolatedTransform(const Body& body, float blend) const;
 
+    // Fills the list with the bodies that are awake, the dynamic and kinematic bodies that moved in the last step or will move in the next, which costs only as much as the bodies that are awake, so a world at rest lists none. It clears the list first and allocates nothing once the list grew. Throws `std::logic_error` once the world is destroyed.
+    void collectAwakeBodies(std::vector<Body>& bodies);
+
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint32_t>& ids);
 

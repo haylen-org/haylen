@@ -218,6 +218,14 @@ void World::forgetMotion(Simulation::BodyId id) {
     motions[simulation->getBodySlot(id)].id = 0;
 }
 
+void World::collectAwakeBodies(std::vector<Body>& bodies) {
+    getSimulation().collectActiveBodies(activeBodies);
+    bodies.clear();
+    for (const Simulation::BodyId id : activeBodies) {
+        bodies.push_back({this, key, id});
+    }
+}
+
 void World::takeDestroyedBodies(std::vector<std::uint32_t>& ids) {
     ids.insert(ids.end(), destroyedBodies.begin(), destroyedBodies.end());
     destroyedBodies.clear();

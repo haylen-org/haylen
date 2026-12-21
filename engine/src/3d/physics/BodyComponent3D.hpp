@@ -1,0 +1,160 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "3d/physics/TreeWorlds3D.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
+#include "haylen/3d/physics/Body.hpp"
+#include "haylen/core/EnumTable.hpp"
+#include "haylen/core/FrameClock.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/ComponentPool.hpp"
+#include "haylen/nodes/ComponentType.hpp"
+
+namespace haylen::physics3d {
+
+class World;
+
+// The `body` component type of 3D nodes: a rigid body that builds in the world of its tree at the place of its node. A dynamic body moves its node, and the pool places only the nodes of the bodies that the world reports awake, so a tree at rest costs nothing however many bodies it holds. A kinematic body follows its node, and a static body stays where it was built. It runs in the late phase, after the scenes stepped their worlds.
+class BodyComponent3D final : public nodes::ComponentType {
+  public:
+    // The shape of the body, whose measures `size` gives.
+    enum class Shape : std::uint8_t {
+        Box,
+        Sphere,
+        Capsule,
+        Cylinder,
+    };
+
+    // A body as its properties set it. The size is the size of a box, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. A body without a mass takes the mass of its shape.
+    struct Settings {
+        Body::Type type = Body::Type::Dynamic;
+        Shape shape = Shape::Box;
+        math::Vec3 size{1.0F, 1.0F, 1.0F};
+        std::optional<float> mass{};
+        float friction = 0.2F;
+        float restitution = 0.0F;
+        float linearDamping = 0.05F;
+        float angularDamping = 0.05F;
+        float gravityScale = 1.0F;
+        bool sensor = false;
+
+        static void describe(core::TypeBuilder<Settings>& type);
+
+        friend bool operator==(const Settings&, const Settings&) = default;
+    };
+
+    // One body: its node, its settings, which are the values of its component, the world it built in and the body it built, whether it builds again in the next run, and the run that last placed its node.
+    struct Entry {
+        nodes3d::Node3D node{};
+        Settings settings{};
+        std::shared_ptr<World> world{};
+        std::optional<Body> body{};
+        bool pending = true;
+        std::uint64_t placedRun = 0;
+    };
+
+    class Pool final : public nodes::ComponentPool {
+      public:
+        Pool(const BodyComponent3D& bodyType, nodes3d::NodeTree3D& owner) noexcept;
+        ~Pool() override;
+        Pool(const Pool&) = delete;
+        Pool& operator=(const Pool&) = delete;
+
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return entries.size();
+        }
+        void add(const nodes::Node& node) override;
+        void remove(std::size_t index) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &entries[index].settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &entries[index].settings;
+        }
+
+        // Checks the numbers of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite.
+        void apply(std::size_t index) override;
+        void run(Phase phase, const Batch& batch) override;
+
+        [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
+            return entries[index];
+        }
+
+      private:
+        // Lets go of every body when the tree changes its world, so each builds again in the new one.
+        void releaseAll();
+        void release(Entry& entry);
+        void build(std::size_t index, const std::shared_ptr<World>& world);
+        void buildPending(const std::shared_ptr<World>& world, const Batch& batch);
+        void follow(const Batch& batch);
+        // Places the nodes of the awake dynamic bodies, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest.
+        void placeAwake(World& world, const Batch& batch);
+        void place(Entry& entry, bool blend) const;
+        void forget(std::size_t index);
+
+        std::shared_ptr<const TreeWorlds3D> worlds;
+        const core::FrameClock* clock = nullptr;
+        nodes3d::NodeTree3D& tree;
+        std::vector<Entry> entries;
+        std::shared_ptr<World> attached;
+        std::unordered_map<std::uint32_t, std::size_t> byBody;
+        std::vector<std::size_t> pending;
+        std::vector<std::size_t> building;
+        std::vector<std::uint32_t> kinematic;
+        std::vector<Body> awake;
+        std::vector<std::uint32_t> placed;
+        std::vector<std::uint32_t> placing;
+        std::uint64_t runCount = 0;
+    };
+
+    // Registers the values of a body in the types of the engine.
+    BodyComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments);
+
+    // The body that the component built, or nothing before its tree has a world or while it waits to build. Throws as `nodes::ComponentStore::locate` does.
+    [[nodiscard]] static std::optional<Body> findBody(const nodes::Component& component);
+
+    // The clock whose interpolation blends the bodies of a world that interpolates, which the plugin sets as it starts.
+    void setClock(const core::FrameClock* value) noexcept {
+        clock = value;
+    }
+
+    [[nodiscard]] std::string_view getName() const noexcept override {
+        return "body";
+    }
+    [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
+        return kPhases;
+    }
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
+    }
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
+
+  private:
+    static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
+
+    std::shared_ptr<const TreeWorlds3D> worlds;
+    const core::FrameClock* clock = nullptr;
+};
+
+} // namespace haylen::physics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::physics3d::BodyComponent3D::Shape> : EnumTable<haylen::physics3d::BodyComponent3D::Shape> {
+    static constexpr std::array<Entry, 4> kNames{{{"box", Value::Box}, {"sphere", Value::Sphere}, {"capsule", Value::Capsule}, {"cylinder", Value::Cylinder}}};
+};
+
+} // namespace haylen::core

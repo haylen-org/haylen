@@ -283,6 +283,30 @@ engine.getService<haylen::core::TweenManager>().add(tween);
 engine.getService<haylen::debug::DebugPlugin>().watch("door", door, lifetime.getLifetime());
 ```
 
+### Bodies made of nodes
+
+A scene of 3D nodes gives a node a body with the `body` component instead of code that copies the place of every body to its model each frame. The component builds a rigid body of a box, a sphere, a capsule or a cylinder at the place of its node in the world that the tree is attached to with `physics3d.attachTree(tree, world)`. A dynamic body moves its node after every update of the scene, a kinematic body follows its node, so the app moves a platform by moving its node, and a static body stays where it was built. The engine places only the nodes of the bodies that the world reports awake, and once more the node of a body that just fell asleep, so a scene of ten thousand crates at rest costs nothing to keep in place and a frame at rest allocates nothing. A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
+
+```lua
+local tree = nodes3d.newTree()
+physics3d.attachTree(tree, world)
+local crate = tree:add({name = 'crate', position = m.vec3(0, 3, 0), children = {{name = 'model'}}})
+local component = crate:addComponent('body', {shape = 'box', size = m.vec3(1, 1, 1), mass = 20})
+
+function scene:fixedUpdate(seconds)
+    world:step(seconds)
+end
+
+function scene:update()
+    local body = physics3d.body(component)
+    if body and input.pressed('jump') then
+        body:applyImpulse(m.vec3(0, 200, 0))
+    end
+end
+```
+
+In C++, `Physics3DPlugin::getBodyType` names the component type and `Physics3DPlugin::findBody` finds the body of a component.
+
 ## Joints
 
 A joint holds two bodies together, or one body to the world, such as the hinge of a door, the axle of a wheel or the shoulder of a ragdoll. The method `world:addJoint` makes one from its type, its bodies and its points and axes in world space as the bodies stand.

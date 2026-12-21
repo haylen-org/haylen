@@ -21,6 +21,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/nodes/Component.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 
 namespace haylen::lua::physics3d {
@@ -45,6 +46,8 @@ void Vehicle3DBinding::addFunctions(lua_State* L) {
     lua_setfield(L, -2, "detachTree");
     lua_pushcfunction(L, &lua::Binding::native<&create>);
     lua_setfield(L, -2, "vehicle");
+    lua_pushcfunction(L, &lua::Binding::native<&componentBody>);
+    lua_setfield(L, -2, "body");
 }
 
 // Attaches a tree to a world with `attachTree(tree, world)`, and keeps the world object for the vehicles of the tree.
@@ -77,13 +80,42 @@ Vehicle3D& Vehicle3DBinding::check(lua_State* L) {
 }
 
 void Vehicle3DBinding::pushWorld(lua_State* L, const Vehicle3D& vehicle) {
-    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(haylen::nodes3d::Node3D::from(vehicle.getComponent().getNode()).getTree());
-    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
-    lua_rawgetp(L, -1, world.get());
-    lua_remove(L, -2);
-    if (world == nullptr || lua_isnil(L, -1)) {
+    pushTreeWorld(L, vehicle.getComponent().getNode());
+    if (lua_isnil(L, -1)) {
         throw std::logic_error("The vehicle has no world. Attach its tree to a world with \"physics3d.attachTree\" first.");
     }
+}
+
+void Vehicle3DBinding::pushTreeWorld(lua_State* L, const haylen::nodes::Node& node) {
+    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(haylen::nodes3d::Node3D::from(node).getTree());
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    if (world == nullptr) {
+        lua_pop(L, 1);
+        lua_pushnil(L);
+        return;
+    }
+
+    lua_rawgetp(L, -1, world.get());
+    lua_remove(L, -2);
+}
+
+// Returns the body of a body component with `body(component)`, or nil while the body waits for a world or for its node to turn on, or while Lua holds no object of its world.
+int Vehicle3DBinding::componentBody(lua_State* L) {
+    const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
+    const std::optional<haylen::physics3d::Body> built = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findBody(component);
+    if (!built) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushTreeWorld(L, component.getNode());
+    if (lua_isnil(L, -1)) {
+        return 1;
+    }
+
+    Physics3DBinding::pushBody(L, -1, *built);
+    lua_remove(L, -2);
+    return 1;
 }
 
 template <float Vehicle3D::Input::* Member> int Vehicle3DBinding::getInput(lua_State* L) {
