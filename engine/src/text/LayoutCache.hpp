@@ -13,7 +13,7 @@
 
 namespace haylen::text {
 
-// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once. Once the cache is full, a new layout takes the place of the one used longest ago with its key, its strings and, when nothing else holds that layout, its lists, and the cache keeps the storage the builder works in, so laying out new text allocates nothing once that storage has grown to the sizes in use.
+// Keeps the layouts of plain text a font or family made most recently, by text and by the fields of the style that change the layout, so labels and text drawn every frame shape once. Once the cache is full, a new layout takes the place of the one used longest ago with its key, its strings and, when nothing else holds that layout, its lists, and the cache keeps the storage the builder works in. Every entry starts with room for a text of `kLayoutRoom` bytes, so a new text of that length, such as the text of a label or a cell, lays out in whichever entry it takes without allocating.
 class LayoutCache final {
   public:
     // A cache that lays text out with the family, or with the lone font when there is no family.
@@ -65,6 +65,7 @@ class LayoutCache final {
     };
 
     static constexpr std::size_t kCapacity = 512;
+    static constexpr std::size_t kLayoutRoom = 32;
 
     [[nodiscard]] static Key makeKey(std::string_view text, const Style& style) noexcept;
 

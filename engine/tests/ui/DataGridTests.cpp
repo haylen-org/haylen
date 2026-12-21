@@ -168,7 +168,7 @@ TEST_F(DataGridTest, ScrollsOneHundredThousandRowsWithoutAllocating) {
     // The frames that scroll a grid of a hundred thousand rows through rows it never showed must allocate exactly what the same frames allocate for a GUI without it.
     // clang-format off
     const auto measure = [this](math::Vec2 point) {
-        // The wheel of the GUI before ends its gesture once it rests, so the first step starts a gesture over this GUI. The pointer rests on a row, so every cell of the pool draws the highlight under the pointer during the warm-up, which scrolls through more rows than the caches of laid out text of a font hold, so the measured steps lay out their texts in the storage of the entries they evict.
+        // The wheel of the GUI before ends its gesture once it rests, so the first step starts a gesture over this GUI. The pointer rests on a row, so every cell of the pool draws the highlight under the pointer during the warm-up, which scrolls through more rows than the caches of laid out text of a font hold, so the measured steps lay out their short texts in the entries they evict, which keep room for them.
         frames(30);
         pointer(platform::Event::Type::MouseMove, point);
         frames(5);

@@ -46,6 +46,8 @@ std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const S
 
     if (!next) {
         next = std::make_shared<Layout>();
+        next->glyphs.reserve(kLayoutRoom);
+        next->characters.reserve(kLayoutRoom);
     }
 
     Fit::layout(text, style, family, font, workspace, *next);
@@ -56,6 +58,7 @@ std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const S
 std::shared_ptr<const Layout> LayoutCache::store(std::string_view text, const Style& style) {
     if (entries.size() < kCapacity) {
         Entry& entry = entries.emplace_front(std::string(text), style.language, makeKey(text, style), std::move(next));
+        entry.text.reserve(kLayoutRoom);
         entry.key.text = entry.text;
         entry.key.language = entry.language;
         index.emplace(entry.key, entries.begin());
