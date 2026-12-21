@@ -233,6 +233,10 @@ class Mixer final {
     // Whether any voice plays now, which a voice that is paused, stopped or finished does not.
     [[nodiscard]] bool isPlaying() const noexcept;
 
+    // Holds the plays of sounds, so `play` and `playMusic` start nothing and return the id of a voice that already finished, as a play within the cooldown of its sound does, while the voices that play go on and the voices of streams start. The audio plugin holds them while the snapshots play steps again after a restore, so a sound of a step never plays twice.
+    void setHoldingPlays(bool value) noexcept;
+    [[nodiscard]] bool isHoldingPlays() const noexcept;
+
     // Pauses every voice that exists now for the reason, and resumes the voices that the reason holds. Voices started later play.
     void pauseAll(PauseReason reason = PauseReason::App);
     void resumeAll(PauseReason reason = PauseReason::App);

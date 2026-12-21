@@ -198,6 +198,9 @@ struct MixerState {
     std::unordered_map<const SoundData*, Limited> limits;
     double clock = 0.0;
     Mixer::VoiceId nextVoice = 1;
+
+    // Whether `play` starts nothing, while the snapshots play steps again.
+    bool holdingPlays = false;
     Mixer::VoiceId musicVoice = 0;
     bool outputMuted = false;
     Listener listener{};

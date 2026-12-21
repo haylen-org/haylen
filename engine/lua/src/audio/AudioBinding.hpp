@@ -99,6 +99,8 @@ class AudioBinding final {
     static int restartOutput(lua_State* L);
     static int setBackground(lua_State* L);
     static int background(lua_State* L);
+    static int setHoldingPlays(lua_State* L);
+    static int holdingPlays(lua_State* L);
 
     static int soundChannels(lua_State* L);
     static int soundSampleRate(lua_State* L);

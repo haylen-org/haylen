@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 93 of the contract.
+The engine follows version 94 of the contract.
 
 ## The context content
 
@@ -107,9 +107,9 @@ A command of the app that a walk ran.
 
 ## The context core
 
-The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.
+The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler, the holds of the start of the app and the snapshots of the state of a simulation.
 
-The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.events`, `haylen.types`.
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.events`, `haylen.snapshots`, `haylen.types`.
 
 ### The stages of core
 
@@ -149,6 +149,16 @@ An interface. The accessors of the objects of a type that a plugin registers thr
 | `write(target: instance, property: u32, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property. |
 | `invoke(target: instance, method: u32, arguments: list<variant>)` | `variant` | `frame` | `invalid`, `stale`, `failed` | Calls a method of the object with as many arguments as the method takes. |
 | `isValid(target: instance)` | `bool` | `frame` | None | Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not. |
+
+### `haylen.core.SnapshotPart`
+
+An interface. A part of the state of an app that the steps of its simulation change, such as the bodies of a physics world or the state of a game, which a plugin adds to `Snapshots` under a name. The part keeps its own states by the number of their steps, so it holds whatever it needs to come back, such as the objects that a step destroyed. The C++ layer calls it through `core::SnapshotPartClient` and implements it through `core::SnapshotPartProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `save(step: u64)` | `u64` | `frame` | `failed` | Keeps the state of the part as the state of a step, in place of what it kept for the same step, and answers the hash of that state, which every machine that holds the same state computes alike. |
+| `restore(step: u64)` | Nothing | `frame` | `notFound`, `failed` | Takes the part back to the state that it kept for a step. |
+| `discard(before: u64)` | Nothing | `frame` | None | Forgets the states of the steps before one, which no restore asks for again. |
 
 ### `haylen.core.Plugins`
 
@@ -547,6 +557,31 @@ How a hold keeps the start of the app.
 | `owner` | `owner` | The owner whose end ends the hold. |
 | `seconds` | `f64` | The longest the hold keeps the start, after which the log names its reason and the app starts, or 0 for a hold without a bound. |
 | `reason` | `string` | What the hold waits for, in a sentence that the log shows when the bound passes. |
+
+### `haylen.core.Snapshots`
+
+A registry service. The parts of the state of a simulation, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. The engine plays no step itself: whoever runs the simulation names the steps. While it plays steps again after a restore, it marks the snapshots as resimulating, so the effects that cannot be taken back, such as sounds, do not repeat. The C++ layer calls it through `core::SnapshotsClient` and implements it through `core::SnapshotsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, part: object<SnapshotPart>, owner: owner)` | `handle<SnapshotPart>` | `frame` | `invalid`, `stale` | Adds a part under a name and an owner, whose end removes it. Every part that a step saved must still be there when the snapshots take the step back. |
+| `remove(part: handle<SnapshotPart>)` | Nothing | `frame` | `stale` | Removes a part, so the snapshots no longer save it. |
+| `save(step: u64)` | `u64` | `frame` | `invalid`, `failed` | Saves every part as the state of a step, in place of what the snapshots kept for the same step, and answers the hash of the whole state, which joins the hashes of the parts in the order of their names. |
+| `restore(step: u64)` | Nothing | `frame` | `notFound`, `invalid`, `failed` | Takes every part back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it. |
+| `discard(before: u64)` | Nothing | `frame` | `failed` | Forgets the states of the steps before one, such as the steps that every player confirmed, in the snapshots and in every part. |
+| `getHash(step: u64)` | `u64` | `frame` | `notFound` | Returns the hash of the whole state that the snapshots saved for a step. |
+| `getHashes(step: u64, hashes: sink<PartHash>)` | Nothing | `frame` | `notFound` | Writes the hash of every part that the snapshots saved for a step, in the order of their names, which a model sends to another machine to find the parts that differ. |
+| `setResimulating(value: bool)` | Nothing | `frame` | `failed` | Marks whether the steps that run now play again steps that already ran once, from a restore until the simulation caught up, so the effects that cannot be taken back, such as sounds, do not repeat. A change publishes `ResimulationChanged` on the event bus. |
+| `isResimulating()` | `bool` | `frame` | None | Returns whether the steps that run now play again steps that already ran once, which a plugin that plays effects reads before it starts one. |
+
+#### The struct `Snapshots.PartHash` of core
+
+The hash of one part in a step.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the part. |
+| `hash` | `u64` | The hash of the state of the part in the step. |
 
 ### `haylen.core.Embedding`
 

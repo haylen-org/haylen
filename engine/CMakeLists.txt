@@ -600,6 +600,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/kernel/ProfilerService.cpp
   src/core/kernel/ServiceRegistry.cpp
   src/core/kernel/StageRunner.cpp
+  src/core/kernel/SnapshotsService.cpp
   src/core/kernel/StartHoldsService.cpp
   src/core/kernel/TypesService.cpp
   src/core/Lifetime.cpp
@@ -621,6 +622,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/SceneManager.cpp
   src/core/ScheduledTask.cpp
   src/core/SerialQueue.cpp
+  src/core/Snapshots.cpp
   src/core/StartHolds.cpp
   src/core/TaskHandle.cpp
   src/core/TaskStore.cpp
@@ -816,6 +818,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Triangulator.cpp
   src/math/Voronoi2D.cpp
   src/math/WeightedChoice.cpp
+  src/net/CommandHistory.cpp
   src/net/ConnectToken.cpp
   src/net/ContractWebSocket.cpp
   src/net/FailureHint.cpp

@@ -125,6 +125,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/MessagePackTests.cpp
   core/RedrawTests.cpp
   core/SceneLuaTests.cpp
+  core/SnapshotsLuaTests.cpp
   core/TaskLuaTests.cpp
   core/TweenLuaTests.cpp
   core/TypesLuaTests.cpp
@@ -182,6 +183,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   math/SphericalLuaTests.cpp
   math/Transform3DLuaTests.cpp
   math/VectorLuaTests.cpp
+  net/CommandHistoryLuaTests.cpp
   net/HttpDownloadTests.cpp
   net/MatchClockLuaTests.cpp
   net/NetLuaTests.cpp

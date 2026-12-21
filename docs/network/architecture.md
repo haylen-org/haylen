@@ -453,6 +453,101 @@ void Match::update(double seconds) {
 
 A clock allocates nothing once its window of samples is full. The tests `MatchClockTest` play a server and a client over a `LocalNetwork` with latency and jitter, at frames of uneven length, and check that the client stays within one step of the server, ahead by its lead, with an input delay that follows the round trip.
 
+## The pieces of a network model
+
+A network model decides how the players of a match share one simulation, such as a model that rolls back, a model that waits for every input or a model where a server owns the state. The engine holds no model of its own. It holds the pieces that every model builds on, so a plugin or an app writes the model that its game needs.
+
+- The snapshots of `core::Snapshots`, `haylen.snapshots` in Lua, save the state of the simulation by the number of its step, take a step back and forget the steps that no restore needs. The state belongs to parts with names, and each part keeps its own states, so a part may hold objects in memory, such as a physics world, while a script marks plain tables of its game.
+- The hash of a step joins the hashes of its parts in the order of their names. Two players that send each other the hashes of a step find a desync, and `compare` names the parts that differ, so the report points at the physics, the score or the state of a plugin.
+- The command history of `net::CommandHistory`, `haylen.CommandHistory` in Lua, keeps the commands of every player by step in a window that it reserves once. A step without the command of a player predicts the newest command of that player, and a late command that differs marks the step from which the model plays again.
+- While the model plays steps again, it marks them through `setResimulating`. The engine publishes `Snapshots::ResimulationChanged`, and the audio plugin holds the plays of sounds until the steps catch up, so a jump sounds once. A plugin with other effects that cannot be taken back, such as particles, listens to the same event.
+
+A model that rolls back runs this loop in every step of its [clock](#the-clock-of-a-match). It saves the state before each step, so a restore of a step plays it from its start, and it forgets the steps that every player confirmed.
+
+```lua
+local net = require('haylen.net')
+local snapshots = require('haylen.snapshots')
+
+local Model = {}
+Model.__index = Model
+
+function Model.new(game, players)
+    local self = setmetatable({game = game, step = 0}, Model)
+    self.commands = net.newCommandHistory({players = players, steps = 120, commandSize = 2})
+    snapshots.addTable('game', game.state)
+    snapshots.save(0)
+    return self
+end
+
+function Model:run(step)
+    local inputs = {}
+    for player = 1, self.commands.players do
+        inputs[player] = self.commands:get(player, step)
+    end
+
+    self.game:step(inputs)
+    snapshots.save(step + 1)
+end
+
+function Model:advance()
+    local mismatch = self.commands:takeMismatch()
+    if mismatch then
+        snapshots.restore(mismatch)
+        snapshots.setResimulating(true)
+        for again = mismatch, self.step - 1 do
+            self:run(again)
+        end
+        snapshots.setResimulating(false)
+    end
+
+    self:run(self.step)
+    self.step = self.step + 1
+    snapshots.discard(self.commands.unconfirmedStep)
+end
+
+return Model
+```
+
+The commands of the local player go into the history and over the network with the step of [`clock.inputStep`](../lua-api/net.md#clockinputstep), and the commands of the other players go into the history as they arrive, in any order. The players send each other the hash of a confirmed step from time to time, and a hash that differs runs `compare` on the hashes of its parts.
+
+A C++ plugin adds its parts through `Engine::getSnapshots`, and a plugin of any language through the registry `haylen.core.Snapshots` of the plugin contract, whose `SnapshotPart` saves, restores and discards the states of one part. Each part ends with its owner.
+
+```cpp
+#include <cstdint>
+#include <map>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/SnapshotPartProvider.hpp"
+#include "haylen/core/Snapshots.hpp"
+
+class ScorePart final : public haylen::core::SnapshotPartProvider {
+  public:
+    std::uint64_t save(std::uint64_t step) override {
+        saved[step] = score;
+        return static_cast<std::uint64_t>(score);
+    }
+
+    void restore(std::uint64_t step) override {
+        score = saved.at(step);
+    }
+
+    void discard(std::uint64_t before) noexcept override {
+        saved.erase(saved.begin(), saved.lower_bound(before));
+    }
+
+    std::int64_t score = 0;
+
+  private:
+    std::map<std::uint64_t, std::int64_t> saved;
+};
+
+void MatchPlugin::start(haylen::core::Engine& engine) {
+    scores = engine.getSnapshots().add("score", part.getClient(), getLifetime());
+}
+```
+
+The tests `SnapshotsTest` and `CommandHistoryTest` roll two machines back with commands that arrive late and reach the same hash on both, and the Lua tests check that the steps that play again hold their sounds.
+
 ## Transports of plugins
 
 A transport is the interface `haylen.net.Transport` of the [plugin contract](../reference/contract.md), which opens the peers of one way to carry a match, such as the network of a store or the relay of a cloud service. A plugin adds it to the service `haylen.net.Transports` under a name that starts with the id of the plugin and a dot, such as `store-network.Relay`, and an owner whose end removes it, and the game opens its peer by that name. So the code of a match names a transport in one place and runs on whichever one the app picks. Removing a transport keeps the peers that it opened with whoever holds them.

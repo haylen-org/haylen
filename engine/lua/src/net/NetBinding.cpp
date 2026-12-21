@@ -18,6 +18,7 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/SocketLink.hpp"
 #include "haylen/net/SocketsClient.hpp"
+#include "net/CommandHistoryBinding.hpp"
 #include "net/ConnectTokenBinding.hpp"
 #include "net/LobbyBinding.hpp"
 #include "net/MatchClockBinding.hpp"
@@ -242,6 +243,7 @@ int NetBinding::open(lua_State* L) {
     PeerBinding::addFunctions(L);
     ConnectTokenBinding::addFunctions(L);
     LobbyBinding::addFunctions(L);
+    CommandHistoryBinding::addFunctions(L);
     MatchClockBinding::addFunctions(L);
     SignInBinding::addFunctions(L);
     return 1;
@@ -258,6 +260,7 @@ void NetBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::net::WebSocket>(L).function("send", &lua::Binding::native<&send>).function("sendBinary", &lua::Binding::native<&sendBinary>).function("ping", &lua::Binding::native<&ping>).function("close", &lua::Binding::native<&close>).function("on", &lua::Binding::native<&on>).function("addPeer", &lua::Binding::native<&addPeer>).property("state", &getState).property("url", &getUrl).property("protocol", &getProtocol).property("attempt", &getAttempt).property("bufferedAmount", &getBufferedAmount).property("roundTrip", &getRoundTrip).install();
     PeerBinding::install(L);
     LobbyBinding::install(L);
+    CommandHistoryBinding::install(L);
     MatchClockBinding::install(L);
     lua::Binding::preload(L, "haylen.net", &open);
 }

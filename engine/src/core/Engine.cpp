@@ -31,6 +31,8 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/ProfilerClient.hpp"
+#include "haylen/core/Snapshots.hpp"
+#include "haylen/core/SnapshotsClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -152,6 +154,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.framesService = std::make_unique<FramesService>(current.frames, lifetimes);
     current.profilerService = std::make_unique<ProfilerService>(current.profiler, lifetimes, *current.jobs);
     current.startHoldsService = std::make_unique<StartHoldsService>(current.startHolds, lifetimes);
+    current.snapshotsService = std::make_unique<SnapshotsService>(current.snapshots, lifetimes);
     current.mountsService = std::make_unique<io::MountsService>(current.package, lifetimes);
     current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
     current.services.set(kService, {nullptr, this});
@@ -162,6 +165,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(FramesClient::kName, current.framesService->getObject());
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
+    current.services.set(SnapshotsClient::kName, current.snapshotsService->getObject());
     current.services.set(io::FileSystemsClient::kName, current.fileSystemsService->getObject());
     current.services.set(io::MountsClient::kName, current.mountsService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
@@ -263,6 +267,10 @@ void Engine::startApplication() {
 
 StartHolds& Engine::getStartHolds() noexcept {
     return state->startHolds;
+}
+
+Snapshots& Engine::getSnapshots() noexcept {
+    return state->snapshots;
 }
 
 void Engine::stop() {
@@ -931,6 +939,7 @@ void Engine::registerEvents(TypeRegistry& types) {
     platform::Accessibility::registerEvents(types);
     assets::Manager::registerEvents(types);
     content::ContentManager::registerEvents(types);
+    types.add<Snapshots::ResimulationChanged>();
 }
 
 } // namespace haylen::core

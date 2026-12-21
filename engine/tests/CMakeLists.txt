@@ -215,6 +215,7 @@ set(HAYLEN_TEST_SOURCES
   core/SceneManagerTests.cpp
   core/SerialQueueTests.cpp
   core/SignalTests.cpp
+  core/SnapshotsTests.cpp
   core/TweenTests.cpp
   core/TypeRegistryTests.cpp
   core/VariantTests.cpp
@@ -298,6 +299,7 @@ set(HAYLEN_TEST_SOURCES
   math/Vec3Tests.cpp
   math/Voronoi2DTests.cpp
   math/VectorTests.cpp
+  net/CommandHistoryTests.cpp
   net/ConnectTokenTests.cpp
   net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp

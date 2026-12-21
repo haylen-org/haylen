@@ -1,0 +1,99 @@
+#include <gtest/gtest.h>
+
+#include <string>
+
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::core {
+
+// A script marks the state of its game and writes parts of its own, which the snapshots save by step, take back and compare by their hashes, and the sounds of the steps that play again stay silent.
+class SnapshotsLuaTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        fixture.runLua("snapshots = require('haylen.snapshots') m = require('haylen.math')");
+    }
+
+    test::LuaFixture fixture;
+};
+
+TEST_F(SnapshotsLuaTest, RestoresTheStateOfTheGameInTheTablesThatHoldIt) {
+    // clang-format off
+    fixture.runLua(R"(
+        state = {score = 3, position = m.vec2(1, 2), players = {{x = 1, name = 'a'}, {x = 2, name = 'b'}}, flags = {[true] = 'yes', [1.5] = 'half'}}
+        first = state.players[1]
+        snapshots.addTable('game', state)
+        saved = snapshots.save(0)
+        state.score = 9
+        state.position = m.vec2(5, 5)
+        first.x = 40
+        state.players[3] = {x = 5}
+        state.extra = 'gone'
+        state.flags = nil
+        snapshots.save(1)
+        snapshots.restore(0)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return state.score .. ' ' .. state.position.x .. ' ' .. state.position.y .. ' ' .. tostring(first == state.players[1]) .. ' ' .. first.x"), "3 1.0 2.0 true 1");
+    EXPECT_EQ(fixture.lua("return tostring(state.players[3]) .. ' ' .. tostring(state.extra) .. ' ' .. state.flags[true] .. ' ' .. state.flags[1.5]"), "nil nil yes half");
+    EXPECT_EQ(fixture.lua("return tostring(snapshots.save(0) == saved) .. ' ' .. tostring(snapshots.hash(1) ~= saved) .. ' ' .. tostring(snapshots.hasStep(1))"), "true true true");
+
+    // The order in which a table received its keys never changes the hash.
+    fixture.runLua("state.letters = {} for code = 97, 122 do state.letters[string.char(code)] = code end snapshots.save(2)");
+    fixture.runLua("state.letters = {} for code = 122, 97, -1 do state.letters[string.char(code)] = code end snapshots.save(3)");
+    EXPECT_EQ(fixture.lua("return tostring(snapshots.hash(2) == snapshots.hash(3))"), "true");
+}
+
+TEST_F(SnapshotsLuaTest, ComparesThePartsOfScriptsWithAnotherMachine) {
+    // clang-format off
+    fixture.runLua(R"(
+        world = {value = 1, kept = {}}
+        function world:save(step) self.kept[step] = self.value return self.value * 10 end
+        function world:restore(step) self.value = self.kept[step] end
+        function world:discard(before) for step in pairs(self.kept) do if step < before then self.kept[step] = nil end end end
+        snapshots.add('world', world)
+        snapshots.save(4)
+        world.value = 2
+        snapshots.save(5)
+        snapshots.discard(5)
+        hashes = snapshots.hashes(5)
+        report = snapshots.compare(5, {{name = 'world', hash = 999}, {name = 'score', hash = 1}})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return #hashes .. ' ' .. hashes[1].name .. ' ' .. hashes[1].hash .. ' ' .. tostring(world.kept[4])"), "1 world 20 nil");
+    EXPECT_EQ(fixture.lua("return tostring(snapshots.compare(5, hashes))"), "nil");
+    EXPECT_EQ(fixture.lua("local w, s = report.parts[1], report.parts[2] return report.step .. ' ' .. w.name .. ' ' .. w.hash .. ' ' .. w.remoteHash .. ' ' .. s.name .. ' ' .. tostring(s.hash)"), "5 world 20 999 score nil");
+}
+
+TEST_F(SnapshotsLuaTest, RefusesStatesThatARestoreCannotMakeAgain) {
+    fixture.runLua("odd = snapshots.addTable('odd', {inner = {callback = print}})");
+    EXPECT_NE(fixture.lua("snapshots.save(0)").find(R"(The state "odd" of the snapshots holds a value of the type function at "inner.callback".)"), std::string::npos);
+    EXPECT_NE(fixture.lua("snapshots.restore(0)").find("The snapshots keep no state of the step 0."), std::string::npos);
+
+    fixture.runLua("odd:disconnect() snapshots.addTable('objects', {item = setmetatable({}, {})})");
+    EXPECT_NE(fixture.lua("snapshots.save(1)").find(R"(holds a table with a metatable at "item".)"), std::string::npos);
+    EXPECT_NE(fixture.lua("snapshots.add('half', {save = function() return 1 end})").find(R"(The part "half" of the snapshots needs the methods "save" and "restore")"), std::string::npos);
+}
+
+TEST_F(SnapshotsLuaTest, HoldsTheSoundsOfTheStepsThatPlayAgain) {
+    // clang-format off
+    fixture.runLua(R"(
+        audio = require('haylen.audio')
+        events = require('haylen.events')
+        changes = {}
+        events.on('resimulationChanged', function(changed) changes[#changes + 1] = tostring(changed.resimulating) end)
+        sound = audio.newSound(string.pack('<hhh', 1, 2, 3), {format = 'int16', sampleRate = 8000, channels = 1})
+        snapshots.setResimulating(true)
+        held = audio.play(sound)
+        holding = audio.holdingPlays()
+        snapshots.setResimulating(false)
+        played = audio.play(sound)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(held.active) .. ' ' .. tostring(holding) .. ' ' .. tostring(played.active) .. ' ' .. tostring(snapshots.resimulating())"), "false true true false");
+    EXPECT_EQ(fixture.lua("return table.concat(changes, ' ')"), "true false");
+}
+
+} // namespace haylen::lua::core

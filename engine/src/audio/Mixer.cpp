@@ -147,6 +147,10 @@ Mixer::VoiceId Mixer::play(const Sound& sound, const PlayOptions& options) {
         requireLoop(options, sound.getDuration(), data.sampleRate);
     }
 
+    if (state->holdingPlays) {
+        return state->nextVoice++;
+    }
+
     std::unique_ptr<MixerState::Voice> voice = state->createVoice(options);
     voice->sound = sound;
     const VoiceId id = voice->id;
@@ -196,6 +200,14 @@ Mixer::VoiceId Mixer::play(const std::shared_ptr<platform::AudioStream>& stream,
     MixerState::Voice& started = *state->start(std::move(voice), source, options);
     started.streamSource->claim();
     return started.id;
+}
+
+void Mixer::setHoldingPlays(bool value) noexcept {
+    state->holdingPlays = value;
+}
+
+bool Mixer::isHoldingPlays() const noexcept {
+    return state->holdingPlays;
 }
 
 void Mixer::stop(VoiceId id, float fadeOutSeconds) {

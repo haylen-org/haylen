@@ -18,6 +18,7 @@
 #include "core/kernel/PluginsService.hpp"
 #include "core/kernel/ProfilerService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
+#include "core/kernel/SnapshotsService.hpp"
 #include "core/kernel/StartHoldsService.hpp"
 #include "core/kernel/TypesService.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Snapshots.hpp"
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -76,6 +78,7 @@ struct EngineState {
     std::unique_ptr<FramesService> framesService;
     std::unique_ptr<ProfilerService> profilerService;
     std::unique_ptr<StartHoldsService> startHoldsService;
+    std::unique_ptr<SnapshotsService> snapshotsService;
     platform::DisplaysService displaysService{providedDisplays};
     // The package of the app with the packages that plugins mount over it and the file systems they mount by scheme, which the engine plays.
     io::MountedPackage package;
@@ -119,6 +122,9 @@ struct EngineState {
 
     // The holds that keep the app from starting, and whether the app waits for them to end.
     StartHolds startHolds{clock};
+
+    // The parts of the state of the simulation of the app, which plugins and the app add.
+    Snapshots snapshots{events};
     bool applicationPending = false;
 
     // Whether the app starts, from the start of the engine until the start of the application and the steps it began finished, which the reports of its errors tell.

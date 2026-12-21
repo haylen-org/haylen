@@ -236,6 +236,26 @@ audio.setLimit(coin, {voices = 4})
 print(audio.limit(coin).voices, audio.limit(coin).steal) -- 4 oldest
 ```
 
+#### audio.setHoldingPlays(value)
+
+Holds the plays of sounds while `value` is `true`: `audio.play` and `audio.playMusic` start nothing and return a voice that already finished, as a play within the cooldown of its sound does, while the voices that already play go on. The engine holds them by itself while [`snapshots.setResimulating`](snapshots.md#snapshotssetresimulatingvalue) marks the steps that play again, so a sound of a step never plays twice, and an app calls it only to hold the plays for a reason of its own.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.setHoldingPlays(true)
+print(audio.play(jump).active) -- false
+audio.setHoldingPlays(false)
+```
+
+#### audio.holdingPlays()
+
+Returns whether the plays of sounds are held.
+
+```lua
+print(audio.holdingPlays())
+```
+
 ### Music
 
 Music plays one track at a time, on a voice of its own. When every voice is busy, the other voices stop before the music voice. The [audio guide](../audio/audio.md#music) explains crossfades and intro loops.

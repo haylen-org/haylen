@@ -87,6 +87,7 @@ class Kernel;
 class FrameQueue;
 class FrameRunner;
 class JobSystem;
+class Snapshots;
 class StartHolds;
 class TypeRegistry;
 struct EngineState;
@@ -560,6 +561,9 @@ class Engine final {
 
     // The holds that keep the app from starting while the engine and its plugins run frames, such as while the content the app needs to start downloads. The app starts in the first frame after the last hold ends or passes its bound, or at once when no hold was taken before `start`.
     [[nodiscard]] StartHolds& getStartHolds() noexcept;
+
+    // The parts of the state of the simulation of the app, which a network model saves at every step, takes back to a step and compares between machines.
+    [[nodiscard]] Snapshots& getSnapshots() noexcept;
 
     // Asks the runtime to start the app again from its package once this frame ends, which is how edited scripts reload.
     void requestRestart() noexcept;

@@ -44,6 +44,7 @@
 #include "modules/Procedural2DModule.hpp"
 #include "modules/SceneModule.hpp"
 #include "modules/SignalModule.hpp"
+#include "modules/SnapshotsModule.hpp"
 #include "modules/Spatial2DModule.hpp"
 #include "modules/Spatial3DModule.hpp"
 #include "modules/StorageModule.hpp"
@@ -73,6 +74,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<SignalModule>());
     modules.add(std::make_unique<EventsModule>());
     modules.add(std::make_unique<TypesModule>());
+    modules.add(std::make_unique<SnapshotsModule>());
     modules.add(std::make_unique<MathModule>());
     modules.add(std::make_unique<AnimationModule>());
     modules.add(std::make_unique<TweenModule>());

@@ -298,6 +298,22 @@ local net = require('haylen.net')
 local clock = net.newMatchClock({stepRate = 30, minInputDelay = 1, maxInputDelay = 6})
 ```
 
+### net.newCommandHistory(options)
+
+Makes a [`CommandHistory`](#commandhistory), the commands of the players of a match by the number of their steps, which a network model keeps to play steps again after a command arrives late. A command is a string of bytes that the game encodes for one player in one step, such as the buttons that are down. The [network architecture guide](../network/architecture.md#the-pieces-of-a-network-model) shows how a model uses it. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `players` | integer | `2` | The players of the match, from `1` to `64`. |
+| `steps` | integer | `128` | The steps that the history keeps at once from the first step that some player has not confirmed, from `1` to `1024`, which bounds how far the model runs ahead of the slowest player. |
+| `commandSize` | integer | `64` | The largest command in bytes, from `1` to `4096`. |
+
+```lua
+local net = require('haylen.net')
+
+local commands = net.newCommandHistory({players = 2, steps = 120, commandSize = 2})
+```
+
 ### net.newPeer(transport, role, options)
 
 Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins.
@@ -1253,6 +1269,63 @@ Read-only number with the steps of one second.
 print(1 / clock.stepRate)
 ```
 
+## CommandHistory
+
+A `CommandHistory`, named `haylen.CommandHistory` in messages, holds the commands of the players of a match that [`net.newCommandHistory`](#netnewcommandhistoryoptions) makes. Players count from `1`. A step whose command has not arrived yet takes a prediction, the newest command of the player before it, and a command that arrives later and differs from that prediction marks its step as the mismatch from which the model plays again. The history reserves its window of steps once, so it allocates nothing while a match runs.
+
+### commands:add(player, step, command)
+
+Keeps the command that a player sent for a step. A player may send the same command for a step again, such as a command that a lossy channel repeats, while a different second command raises an error. A command that contradicts the prediction of its step makes that step the mismatch that [`commands:takeMismatch`](#commandstakemismatch) returns.
+
+```lua
+commands:add(1, clock.inputStep, string.char(buttons))
+```
+
+### commands:get(player, step)
+
+Returns the command of a player in a step and whether the player sent it. A step without a command returns the prediction and `false`, and a player that sent no command yet predicts an empty string. A step before [`commands.firstStep`](#commandsfirststep) or beyond the window raises an error.
+
+```lua
+local command, confirmed = commands:get(2, step)
+```
+
+### commands:takeMismatch()
+
+Returns the earliest step whose prediction a late command contradicted since the last call, or `nil`. The model restores its snapshot of that step and plays the steps from there again.
+
+```lua
+local mismatch = commands:takeMismatch()
+if mismatch then
+    snapshots.restore(mismatch)
+end
+```
+
+### Properties
+
+#### commands.unconfirmedStep
+
+Read-only integer with the first step that some player has not confirmed. Every step before it is final, so the model discards its snapshots.
+
+```lua
+snapshots.discard(commands.unconfirmedStep)
+```
+
+#### commands.firstStep
+
+Read-only integer with the first step that the history keeps.
+
+```lua
+print(commands.firstStep)
+```
+
+#### commands.players
+
+Read-only integer with the players of the match.
+
+```lua
+print(commands.players)
+```
+
 ## Lobby
 
 A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
@@ -1511,6 +1584,15 @@ These messages are raised by the functions and methods.
 | `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
 | `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |
+| `A command history takes from 1 to 64 players, and <count> is not.` | The option `players` of `net.newCommandHistory` is out of its range. |
+| `A command history keeps from 1 to 1024 steps, and <count> is not.` | The option `steps` is out of its range. |
+| `A command of a command history holds from 1 to 4096 bytes at most, and <size> is not.` | The option `commandSize` is out of its range. |
+| `The command history has <count> players, so it has no player <player>.` | The method `commands:add` or `commands:get` named a player beyond `players`. |
+| `The command of player <player> holds <size> bytes, and the command history takes at most <size>.` | The method `commands:add` got a command longer than `commandSize`. |
+| `The player <player> sent two different commands for the step <step>.` | The method `commands:add` got a second command of a step that differs from the first. |
+| `The command history no longer keeps the step <step>, since its first step is <step>. Keep more steps.` | The methods `commands:add` or `commands:get` named a step before `firstStep`. |
+| `The command history keeps <count> steps, so it cannot reach the step <step> while a player has not confirmed the step <step>. Keep more steps, or wait for the commands of the slowest player.` | The methods `commands:add` or `commands:get` named a step beyond the window. |
+| `bad argument #<n> to '<function>' (players count from 1)` | A player of `commands:add` or `commands:get` is below `1`. |
 
 These messages reach the `error` event of a socket.
 

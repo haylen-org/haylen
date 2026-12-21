@@ -16,6 +16,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
+#include "haylen/core/Snapshots.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
@@ -70,6 +71,7 @@ void AudioPlugin::start(core::Engine& engine) {
     }
 
     output.setProcessPaused(engine.isPaused());
+    output.setHoldingPlays(engine.getSnapshots().isResimulating());
     background = false;
     backgroundPlaying = false;
     if (engine.getAppState() == core::Engine::AppState::Background) {
@@ -102,6 +104,9 @@ void AudioPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) { handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionBegan); }, first));
     listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) { handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionEnded); }, first));
     listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
+
+    // A sound that a step plays already played when the step ran the first time, so the steps that play again after a restore start none.
+    listeners.add(events.on<core::Snapshots::ResimulationChanged>([&output](const core::Snapshots::ResimulationChanged& changed, core::EventBus::Event&) { output.setHoldingPlays(changed.resimulating); }, first));
 
     const storage::SettingsSectionsClient sections(sectionsObject);
     if (sections.isPresent()) {

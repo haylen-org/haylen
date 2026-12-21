@@ -1,7 +1,7 @@
 {
   "context": "core",
-  "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.",
-  "luaModules": ["haylen.events", "haylen.types"],
+  "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler, the holds of the start of the app and the snapshots of the state of a simulation.",
+  "luaModules": ["haylen.events", "haylen.snapshots", "haylen.types"],
   "enums": [
     {
       "name": "ProcessMode",
@@ -1401,6 +1401,193 @@
       ]
     },
     {
+      "name": "Snapshots",
+      "kind": "registry",
+      "documentation": "The parts of the state of a simulation, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. The engine plays no step itself: whoever runs the simulation names the steps. While it plays steps again after a restore, it marks the snapshots as resimulating, so the effects that cannot be taken back, such as sounds, do not repeat.",
+      "structs": [
+        {
+          "name": "PartHash",
+          "documentation": "The hash of one part in a step.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the part."
+            },
+            {
+              "name": "hash",
+              "type": "u64",
+              "documentation": "The hash of the state of the part in the step."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a part under a name and an owner, whose end removes it. Every part that a step saved must still be there when the snapshots take the step back.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the part, which no other part holds and which the report of a desync names, such as `physics` or `my-plugin.inventory`."
+            },
+            {
+              "name": "part",
+              "type": "object<SnapshotPart>",
+              "documentation": "The part, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the part, or 0 for a part that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<SnapshotPart>",
+            "documentation": "The handle of the part, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a part, so the snapshots no longer save it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "part",
+              "type": "handle<SnapshotPart>",
+              "documentation": "The handle of the part."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Saves every part as the state of a step, in place of what the snapshots kept for the same step, and answers the hash of the whole state, which joins the hashes of the parts in the order of their names.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The hash of the state of the step."
+          }
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes every part back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of a step that `save` kept and `discard` did not forget."
+            }
+          ]
+        },
+        {
+          "name": "discard",
+          "documentation": "Forgets the states of the steps before one, such as the steps that every player confirmed, in the snapshots and in every part.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "before",
+              "type": "u64",
+              "documentation": "The number of the first step that the snapshots keep."
+            }
+          ]
+        },
+        {
+          "name": "getHash",
+          "documentation": "Returns the hash of the whole state that the snapshots saved for a step.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The hash of the state of the step."
+          }
+        },
+        {
+          "name": "getHashes",
+          "documentation": "Writes the hash of every part that the snapshots saved for a step, in the order of their names, which a model sends to another machine to find the parts that differ.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            },
+            {
+              "name": "hashes",
+              "type": "sink<PartHash>",
+              "documentation": "The sink that receives the hash of each part."
+            }
+          ]
+        },
+        {
+          "name": "setResimulating",
+          "documentation": "Marks whether the steps that run now play again steps that already ran once, from a restore until the simulation caught up, so the effects that cannot be taken back, such as sounds, do not repeat. A change publishes `ResimulationChanged` on the event bus.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "value",
+              "type": "bool",
+              "documentation": "Whether the steps that run now play again."
+            }
+          ]
+        },
+        {
+          "name": "isResimulating",
+          "documentation": "Returns whether the steps that run now play again steps that already ran once, which a plugin that plays effects reads before it starts one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the steps play again."
+          }
+        }
+      ]
+    },
+    {
       "name": "Embedding",
       "kind": "singleton",
       "documentation": "The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.",
@@ -1728,6 +1915,60 @@
             "type": "bool",
             "documentation": "Whether the object is usable."
           }
+        }
+      ]
+    },
+    {
+      "name": "SnapshotPart",
+      "documentation": "A part of the state of an app that the steps of its simulation change, such as the bodies of a physics world or the state of a game, which a plugin adds to `Snapshots` under a name. The part keeps its own states by the number of their steps, so it holds whatever it needs to come back, such as the objects that a step destroyed.",
+      "functions": [
+        {
+          "name": "save",
+          "documentation": "Keeps the state of the part as the state of a step, in place of what it kept for the same step, and answers the hash of that state, which every machine that holds the same state computes alike.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The hash of the state."
+          }
+        },
+        {
+          "name": "restore",
+          "documentation": "Takes the part back to the state that it kept for a step.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "step",
+              "type": "u64",
+              "documentation": "The number of the step, which `save` kept and `discard` did not forget."
+            }
+          ]
+        },
+        {
+          "name": "discard",
+          "documentation": "Forgets the states of the steps before one, which no restore asks for again.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "before",
+              "type": "u64",
+              "documentation": "The number of the first step that the part keeps."
+            }
+          ]
         }
       ]
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `10fecef300b39d64df55196c0786deba5d5a5b85e9073ba24cc1c2483b71070a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e5e75c7c842de79e426044bd3c681f7e7a3177ea982d2f56cf9cd90fa023c899`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.
+// The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler, the holds of the start of the app and the snapshots of the state of a simulation.
 
 // Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform.
 static const char HAYLEN_STAGE_PLATFORM[] = "haylen.stage.platform";
@@ -296,6 +296,16 @@ typedef struct HaylenCoreStartHoldsOptions {
 // The id of the type of `HaylenCoreStartHoldsOptions`, the hash of `haylen.core.StartHolds.Options`.
 static const uint64_t HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE = 0xC59DD80028E36473ULL;
 
+// The hash of one part in a step.
+typedef struct HaylenCoreSnapshotsPartHash {
+    HaylenStruct header;
+    HaylenString name;
+    uint64_t hash;
+} HaylenCoreSnapshotsPartHash;
+
+// The id of the type of `HaylenCoreSnapshotsPartHash`, the hash of `haylen.core.Snapshots.PartHash`.
+static const uint64_t HAYLEN_CORE_SNAPSHOTS_PART_HASH_TYPE = 0x1C00A8322CF88879ULL;
+
 // What the player reports about the app that plays.
 enum HaylenCoreEmbeddingReportKind { HAYLEN_CORE_EMBEDDING_REPORT_KIND_STARTED = 0, HAYLEN_CORE_EMBEDDING_REPORT_KIND_START_FAILED = 1, HAYLEN_CORE_EMBEDDING_REPORT_KIND_STOPPED = 2, HAYLEN_CORE_EMBEDDING_REPORT_KIND_FRAME_FINISHED = 3 };
 
@@ -346,6 +356,16 @@ typedef struct HaylenCoreTypeAccessorsTable {
     // Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not.
     bool (*isValid)(void* self, HaylenInstance target);
 } HaylenCoreTypeAccessorsTable;
+
+// A part of the state of an app that the steps of its simulation change, such as the bodies of a physics world or the state of a game, which a plugin adds to `Snapshots` under a name. The part keeps its own states by the number of their steps, so it holds whatever it needs to come back, such as the objects that a step destroyed.
+typedef struct HaylenCoreSnapshotPartTable {
+    // Keeps the state of the part as the state of a step, in place of what it kept for the same step, and answers the hash of that state, which every machine that holds the same state computes alike.
+    HaylenResult (*save)(void* self, uint64_t step, uint64_t* result, HaylenError* error);
+    // Takes the part back to the state that it kept for a step.
+    HaylenResult (*restore)(void* self, uint64_t step, HaylenError* error);
+    // Forgets the states of the steps before one, which no restore asks for again.
+    void (*discard)(void* self, uint64_t before);
+} HaylenCoreSnapshotPartTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginsTable`.
 static const char HAYLEN_CORE_PLUGINS_SERVICE[] = "haylen.core.Plugins";
@@ -493,6 +513,31 @@ typedef struct HaylenCoreStartHoldsTable {
     // Keeps the app from starting until the owner ends or the bound passes.
     HaylenResult (*hold)(void* self, const HaylenCoreStartHoldsOptions* options, HaylenError* error);
 } HaylenCoreStartHoldsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreSnapshotsTable`.
+static const char HAYLEN_CORE_SNAPSHOTS_SERVICE[] = "haylen.core.Snapshots";
+
+// The parts of the state of a simulation, which a network model, a replay or a tool saves at every step, takes back to a step it saved and compares between machines by the hash of each part. The engine plays no step itself: whoever runs the simulation names the steps. While it plays steps again after a restore, it marks the snapshots as resimulating, so the effects that cannot be taken back, such as sounds, do not repeat.
+typedef struct HaylenCoreSnapshotsTable {
+    // Adds a part under a name and an owner, whose end removes it. Every part that a step saved must still be there when the snapshots take the step back.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject part, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a part, so the snapshots no longer save it.
+    HaylenResult (*remove)(void* self, HaylenHandle part, HaylenError* error);
+    // Saves every part as the state of a step, in place of what the snapshots kept for the same step, and answers the hash of the whole state, which joins the hashes of the parts in the order of their names.
+    HaylenResult (*save)(void* self, uint64_t step, uint64_t* result, HaylenError* error);
+    // Takes every part back to the state that it saved for a step. It fails with `invalid` while a part that was added after the step holds no state of it.
+    HaylenResult (*restore)(void* self, uint64_t step, HaylenError* error);
+    // Forgets the states of the steps before one, such as the steps that every player confirmed, in the snapshots and in every part.
+    HaylenResult (*discard)(void* self, uint64_t before, HaylenError* error);
+    // Returns the hash of the whole state that the snapshots saved for a step.
+    HaylenResult (*getHash)(void* self, uint64_t step, uint64_t* result, HaylenError* error);
+    // Writes the hash of every part that the snapshots saved for a step, in the order of their names, which a model sends to another machine to find the parts that differ.
+    HaylenResult (*getHashes)(void* self, uint64_t step, HaylenSink hashes, HaylenError* error);
+    // Marks whether the steps that run now play again steps that already ran once, from a restore until the simulation caught up, so the effects that cannot be taken back, such as sounds, do not repeat. A change publishes `ResimulationChanged` on the event bus.
+    HaylenResult (*setResimulating)(void* self, bool value, HaylenError* error);
+    // Returns whether the steps that run now play again steps that already ran once, which a plugin that plays effects reads before it starts one.
+    bool (*isResimulating)(void* self);
+} HaylenCoreSnapshotsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreEmbeddingTable`.
 static const char HAYLEN_CORE_EMBEDDING_SERVICE[] = "haylen.core.Embedding";

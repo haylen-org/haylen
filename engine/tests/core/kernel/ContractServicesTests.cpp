@@ -35,6 +35,9 @@
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/SnapshotPartProvider.hpp"
+#include "haylen/core/Snapshots.hpp"
+#include "haylen/core/SnapshotsClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TweenManager.hpp"
@@ -133,6 +136,32 @@ class ContractServicesTest : public ::testing::Test {
       private:
         HaylenObject framesObject{};
     };
+
+    // A part of the snapshots whose state is one number, kept by step.
+    class Gauge final : public SnapshotPartProvider {
+      public:
+        std::uint64_t save(std::uint64_t step) override {
+            saved[step % saved.size()] = value;
+            return static_cast<std::uint64_t>(value);
+        }
+
+        void restore(std::uint64_t step) override {
+            value = saved[step % saved.size()];
+        }
+
+        void discard(std::uint64_t) noexcept override {}
+
+        std::int64_t value = 0;
+
+      private:
+        std::array<std::int64_t, 8> saved{};
+    };
+
+    static void collectHash(void* user, const void* item) {
+        const SnapshotsClient::PartHash hash = SnapshotsClient::PartHash::fromC(*static_cast<const HaylenCoreSnapshotsPartHash*>(item));
+        auto& texts = *static_cast<std::string*>(user);
+        texts += std::string(hash.name) + "=" + std::to_string(hash.hash);
+    }
 
     template <typename Client> [[nodiscard]] static Client find(const Engine& engine) {
         return Client(engine.findObject(Names::intern(Client::kName)));
@@ -518,6 +547,38 @@ TEST_F(ContractServicesTest, TellsPluginsWhichFrameAndStageRunAndWhichFrameDrewL
 
     fixture.frames(1);
     EXPECT_EQ(frames.getMarker().frame, between.frame + 1);
+}
+
+TEST_F(ContractServicesTest, SavesTheSnapshotPartsOfPluginsUntilTheirOwnerEnds) {
+    Fixture fixture(nullptr, {});
+    Engine& engine = fixture.engine();
+    const LifetimesClient lifetimes = find<LifetimesClient>(engine);
+    const SnapshotsClient snapshots = find<SnapshotsClient>(engine);
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    Gauge gauge;
+    const HaylenHandle part = snapshots.add("test.gauge", gauge.getClient(), owner);
+
+    gauge.value = 5;
+    const std::uint64_t saved = snapshots.save(3);
+    gauge.value = 8;
+    snapshots.restore(3);
+    EXPECT_EQ(gauge.value, 5);
+    EXPECT_EQ(snapshots.getHash(3), saved);
+    EXPECT_EQ(engine.getSnapshots().getHash(3), saved);
+    EXPECT_EQ(resultOf([&] { snapshots.restore(4); }), HAYLEN_RESULT_NOT_FOUND);
+
+    std::string hashes;
+    snapshots.getHashes(3, HaylenSink{.write = &ContractServicesTest::collectHash, .user = &hashes});
+    EXPECT_EQ(hashes, "test.gauge=5");
+
+    snapshots.setResimulating(true);
+    EXPECT_TRUE(engine.getSnapshots().isResimulating());
+    snapshots.setResimulating(false);
+    EXPECT_FALSE(snapshots.isResimulating());
+
+    lifetimes.end(owner);
+    EXPECT_EQ(engine.getSnapshots().size(), 0U);
+    EXPECT_EQ(resultOf([&] { snapshots.remove(part); }), HAYLEN_RESULT_STALE);
 }
 
 // The events that a plugin publishes every frame, which a plugin of C and a plugin of C++ hear and read through the type registry, allocate nothing once the frame repeats.

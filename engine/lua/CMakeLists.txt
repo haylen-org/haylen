@@ -175,9 +175,13 @@ set(HAYLEN_LUA_SOURCES
   src/core/SceneBinding.cpp
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedScene.cpp
+  src/core/ScriptedSnapshotPart.cpp
+  src/core/ScriptedTablePart.cpp
   src/core/ScriptedTrack.cpp
   src/core/ScriptedTransition.cpp
   src/core/SignalBinding.cpp
+  src/core/SnapshotParts.cpp
+  src/core/SnapshotsBinding.cpp
   src/core/TaskBinding.cpp
   src/core/TimerBinding.cpp
   src/core/TweenBinding.cpp
@@ -285,6 +289,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Procedural2DModule.cpp
   src/modules/SceneModule.cpp
   src/modules/SignalModule.cpp
+  src/modules/SnapshotsModule.cpp
   src/modules/Spatial2DModule.cpp
   src/modules/Spatial3DModule.cpp
   src/modules/StorageModule.cpp
@@ -299,6 +304,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/VideoModule.cpp
   src/modules/ViewportModule.cpp
   src/modules/WindowModule.cpp
+  src/net/CommandHistoryBinding.cpp
   src/net/ConnectTokenBinding.cpp
   src/net/LobbyBinding.cpp
   src/net/MatchClockBinding.cpp
