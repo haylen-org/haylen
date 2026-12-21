@@ -38,8 +38,11 @@ void Input::dispatch(const platform::Event& event) {
     listeners.emitToAll(event);
 }
 
-void Input::removeListeners() noexcept {
+void Input::removeAll() noexcept {
     listeners.clear();
+    filters.clear();
+    recognizers.clear();
+    glyphSets.clear();
 }
 
 void Input::handleEvent(const platform::Event& event, const graphics::Viewport& viewport) {

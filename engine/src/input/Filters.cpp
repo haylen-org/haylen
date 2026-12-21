@@ -48,6 +48,11 @@ void Filters::releaseAll() noexcept {
     touchHolders.clear();
 }
 
+void Filters::clear() noexcept {
+    releaseAll();
+    entries.clear();
+}
+
 // A new press goes to the first filter that takes it, and its repeats and its release follow it, while the release of a press that the app holds reaches the app without asking the filters.
 const platform::Event* Filters::applyKey(const platform::Event& event) {
     const auto index = static_cast<std::size_t>(event.key);

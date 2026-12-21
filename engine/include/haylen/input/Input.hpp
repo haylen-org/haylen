@@ -64,8 +64,8 @@ class Input final {
     // Hands one input of the player to every listener, which the engine does in the stage `haylen.stage.input`. Every listener hears it even when one of them fails, and the first failure is thrown again once the last listener heard it.
     void dispatch(const platform::Event& event);
 
-    // Drops every listener, which the engine does before its plugins go, so no listener of the scripts of the app outlives their runtime.
-    void removeListeners() noexcept;
+    // Drops every listener, filter, recognizer and set of glyphs, which the engine does before its plugins go, so nothing that the scripts of the app added outlives their runtime.
+    void removeAll() noexcept;
     void updateGamepads(std::span<const GamepadState> states);
 
     // Hides the buttons of the gamepads that are down until they are let go, which the engine does in its first frame, so a press that began before the app, such as the buttons of the hold that left an app that another app launched, never reaches it.
