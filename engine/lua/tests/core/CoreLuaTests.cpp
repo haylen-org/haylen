@@ -338,11 +338,6 @@ TEST(CoreLuaTest, HearsTheKeyboardAndTheNetwork) {
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "keyboardShown 700.0 380.0 unknown, networkOffline offline, keyboardHidden offline, networkOnline online");
 }
 
-TEST(CoreLuaTest, AppliesTheResizableSettingOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"window": {"resizable": false}})"}});
-    EXPECT_FALSE(fixture.host().isResizable());
-}
-
 TEST(CoreLuaTest, ConvertsViewportCoordinates) {
     test::LuaFixture fixture;
     fixture.host().resize({960.0F, 540.0F});

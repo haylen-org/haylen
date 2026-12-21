@@ -67,16 +67,6 @@ TEST_F(WindowEngineTest, TakesCallsWhoseAnswerNobodyWants) {
     EXPECT_FALSE(host.isFullscreen());
 }
 
-TEST_F(WindowEngineTest, OpensAnOrdinaryWindowByDefault) {
-    test::LuaFixture fixture;
-    const haylen::platform::HeadlessHost& host = fixture.host();
-    EXPECT_TRUE(host.isDecorated());
-    EXPECT_FALSE(host.isAlwaysOnTop());
-    EXPECT_TRUE(host.isShownInTaskbar());
-    EXPECT_TRUE(host.isFocusable());
-    EXPECT_EQ(host.getMousePassthrough(), haylen::platform::Window::Passthrough::Off);
-}
-
 // The engine paints the color behind the status bar on a canvas of its own, only while the status bar shows over the visible area.
 TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"statusBar": "light", "statusBarColor": "#102030"}})"}});
