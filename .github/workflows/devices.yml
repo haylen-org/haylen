@@ -1,0 +1,856 @@
+name: Devices
+
+# The tests of the apps on the devices of one family, which show whether a change broke a case of one device or system rather than prove a feature of the engine, with the SDKs that they take. Each family has a workflow of its own that runs only by hand and calls this one with its family: "desktop" for the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS and the UI tests of the Mac, "apple" for the slices of iOS, tvOS, macOS and Mac Catalyst with the UI tests of the iOS and tvOS simulators and the starter apps, "visionos" for the slices and the UI tests of visionOS, "android" for the Android SDK with the GPU tests and the UI tests on the emulator and the starter apps, "android-auto" for the car apps on the emulator of Android Automotive OS, "carplay" for the CarPlay UI tests and "web" for the protected web release of the test project.
+on:
+  workflow_call:
+    inputs:
+      family:
+        description: The family of devices of the run.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
+  # The Debug trees keep only the file and line of each instruction, which stack traces and sanitizer reports read, so the objects that the compiler cache moves stay small.
+  HAYLEN_DEBUG_INFO: LINES
+  # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
+  HAYLEN_WARNINGS_AS_ERRORS: "ON"
+  # The compiler cache is the prefix "sccache/" of the Cloudflare R2 bucket "haylen-ci", which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  SCCACHE_BUCKET: haylen-ci
+  SCCACHE_S3_KEY_PREFIX: sccache/
+  SCCACHE_REGION: auto
+  SCCACHE_S3_USE_SSL: "true"
+  SCCACHE_IDLE_TIMEOUT: "0"
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in ".cache/cpm" included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  SCCACHE_BASEDIRS: ${{ github.workspace }}
+  SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under "dependencies/".
+  VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
+  # The release of Android whose system image for x86-64 the emulator of the Android jobs runs.
+  ANDROID_EMULATOR_RELEASE: android-37.0
+
+# The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
+# The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
+jobs:
+  # The desktop SDK of each system, with the player and the content tool, builds once per run, and the jobs that build apps take it from here, so no job waits for the SDK of another system.
+  linux-sdk:
+    if: inputs.family == 'desktop' || inputs.family == 'android' || inputs.family == 'android-auto' || inputs.family == 'web'
+    name: Linux SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: linux-sdk
+          engine-packages: "true"
+      - name: Build the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+          folder: build/sdk/desktop-release
+          upload: "true"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  windows-sdk:
+    if: inputs.family == 'desktop'
+    name: Windows SDK
+    runs-on: windows-latest
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: windows-sdk
+      - name: Build the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: windows-sdk
+          folder: build/sdk/desktop-release
+          upload: "true"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The web SDK, which the jobs "web-apps" and "apple-apps" take.
+  web-sdk:
+    if: inputs.family == 'apple' || inputs.family == 'web'
+    name: Web SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          emscripten: "true"
+          save-tools: emscripten
+      - name: Build the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target web
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: web-sdk
+          folder: build/sdk/web-release
+          upload: "true"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
+  android-sdk:
+    if: inputs.family == 'android' || inputs.family == 'android-auto'
+    name: Android SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: android-sdk
+          ndk: "true"
+          android: "true"
+          gradle: android-sdk
+          save-tools: gradle
+      - name: Build the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target android
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+          folder: build/sdk/android-release
+          upload: "true"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job "apple-apps" joins them. The family "apple" builds the slices of iOS, tvOS, macOS and Mac Catalyst, the family "visionos" those of visionOS and the family "desktop" those of macOS and Mac Catalyst. The slices of the iOS and tvOS simulators, which the UI tests take, build in a job of their own that comes first, so the UI tests start once those two slices are built.
+  apple-simulator-sdk:
+    if: inputs.family == 'apple' || inputs.family == 'carplay'
+    name: Apple simulator SDK
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [ios-simulator, tvos-simulator]
+    # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds of the runs started by hand while it exists, and without it they run on the image "xcode-27".
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
+        with:
+          slice: ${{ matrix.slice }}
+
+  apple-sdk:
+    if: inputs.family == 'apple' || inputs.family == 'visionos' || inputs.family == 'desktop'
+    name: Apple SDK
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: ${{ fromJSON(inputs.family == 'visionos' && '["visionos-simulator", "visionos"]' || inputs.family == 'desktop' && '["macos", "catalyst"]' || '["macos", "catalyst", "ios", "tvos"]') }}
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
+        with:
+          slice: ${{ matrix.slice }}
+
+  # The desktop SDK of macOS, whose content tool builds the protected releases of the job "apple-apps".
+  macos-sdk:
+    if: inputs.family == 'desktop' || inputs.family == 'apple'
+    name: macOS SDK
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: macos-sdk
+      - name: Build the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} sdk build --target player
+      - name: Hand over the SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: macos-sdk
+          folder: build/sdk/desktop-release
+          upload: "true"
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The headless player runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames.
+  test-project:
+    if: inputs.family == 'desktop'
+    name: Test project
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: test-project
+          engine-packages: "true"
+      - name: Build the headless player
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --config Debug --cmake-target haylen-headless --cmake-target haylen-native-test
+      - name: Run the test project
+        env:
+          HAYLEN_TESTS_SHARD: ${{ matrix.shard }}
+        run: build/engine/linux-debug/bin/haylen-headless samples/tests --frames 60000
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # A project that finds the desktop SDK of the run with "find_package", the same project built from the sources of the engine, whose C++ app without Lua runs on the headless host, the starter app with a plugin from the plugin template, packaged as the installers of the system, and the starter C++ app in Debug and in its protected Release.
+  linux-apps:
+    if: inputs.family == 'desktop'
+    name: Linux apps
+    needs: linux-sdk
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          packages: dpkg-dev desktop-file-utils
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Build a project that finds the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode package
+      - name: Run a C++ app without Lua on the headless host
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode subdirectory
+      - name: Create the starter apps and a plugin
+        run: |
+          uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
+          uv run --locked haylen --verbose plugin new build/echo-check
+          uv run --locked haylen --verbose plugin add build/echo-check build/starter
+      - name: Package the protected release as installers
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app package build/starter --target linux --format installer --output build/dist
+      - name: Validate the desktop entry
+        run: |
+          entries=$(find build/apps -path "*linux-release*" -name "*.desktop")
+          test -n "$entries" || { echo "The Linux release of the starter app holds no desktop entry."; exit 1; }
+          desktop-file-validate $entries
+      - name: Build the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
+      - name: Build the protected release of the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  windows-apps:
+    if: inputs.family == 'desktop'
+    name: Windows apps
+    needs: windows-sdk
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the Windows SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: windows-sdk
+      - name: Build a project that finds the SDK
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode package
+      # Bash stops the step at the first command that fails, which PowerShell would not.
+      - name: Create the starter apps and a plugin
+        shell: bash
+        run: |
+          uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
+          uv run --locked haylen --verbose plugin new build/echo-check
+          uv run --locked haylen --verbose plugin add build/echo-check build/starter
+      - name: Package the protected release as an installer
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app package build/starter --target windows --format installer --output build/dist
+      - name: Build the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp
+      - name: Build the protected release of the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --config Release
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The automatic run of the test project in a window of the desktop player on Metal, over the sections of graphics and of 3D, so a defect that only a real GPU device shows, which the headless player of the "test-project" jobs never draws, stops the run.
+  macos-gpu:
+    if: inputs.family == 'desktop'
+    name: Test project on Metal
+    needs: macos-sdk
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the macOS SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: macos-sdk
+      # The target "player" stages the package of the test project and builds the native libraries of its plugins for the player of the SDK, which the result names with the player.
+      - name: Build the test project for the player
+        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
+      - name: Run the test project on Metal
+        run: |
+          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
+          read -r player native package <<< "$product"
+          "$player" --native "$native" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
+  macos-ui:
+    if: inputs.family == 'desktop'
+    name: Mac UI tests
+    needs: apple-sdk
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the macOS slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-macos
+      - name: Take the Mac Catalyst slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-catalyst
+      - name: Join the slices of the Mac
+        run: uv run --locked haylen --verbose sdk join build/slices/macos build/slices/catalyst
+      # XCUITest drives the apps of a Mac only in the automation mode of macOS, which a machine of continuous integration turns on once without the password of a person, as Apple documents for "automationmodetool".
+      - name: Let the UI tests drive the Mac
+        run: sudo automationmodetool enable-automationmode-without-authentication
+      - name: UI tests of the macOS app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target macos --ui-test MacTextInputTests --ui-test KeyboardTests
+      - name: UI tests of the Mac Catalyst app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target catalyst --ui-test MacTextInputTests --ui-test KeyboardTests
+      - name: Start Haylen Island on macOS
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target macos
+      - name: Start Haylen Island on Mac Catalyst
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/games/tiny-island --target catalyst
+      - name: Quit Haylen Island on macOS
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/games/tiny-island --target macos
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-ui-results
+          path: build/engine/*-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
+  android-gpu:
+    if: inputs.family == 'android'
+    name: Android GPU tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
+      ANDROID_IMAGE_TAG: default
+      HAYLEN_TEST_GPU_SOFTWARE: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: android-gpu
+          ndk: "true"
+          android: "true"
+          gradle: android-gpu
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and its image
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
+      - name: Create the virtual device
+        run: mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-gpu-tests --package "$ANDROID_IMAGE"
+      - name: GPU tests on the emulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android
+      - name: Tests of the Android libraries
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --libraries --target android
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The start of the protected release of the test project and its UI tests on the Android emulator, which answer the permission dialogs, tap the notifications from the app, the home screen and the recent apps, and press the back button.
+  android-ui:
+    if: inputs.family == 'android'
+    name: Android UI tests
+    needs: [linux-sdk, android-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
+      # The image with the Google APIs ships Gboard, the keyboard of most phones, while the keyboard of the default image loses its letters when the display turns as the app comes back, in any app.
+      ANDROID_IMAGE_TAG: google_apis
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          android: "true"
+          gradle: android-ui
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and its image
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
+      # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The tooling starts the emulator with half the cores of the runner, so the renderer of the emulator, which draws on the processor of the runner, keeps the other half.
+      - name: Create the virtual device
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-ui-tests --device medium_phone --package "$ANDROID_IMAGE"
+          sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
+          echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
+      - name: Create an upload key
+        run: uv run --locked haylen --verbose app sign samples/tests --target android
+      - name: Start the protected release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target android --config Release
+      - name: UI tests on the emulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target android
+      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
+      - name: Keep the logs and the results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-ui-results
+          path: |
+            build/logs/android-*
+            build/apps/*/ui-tests/android
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The signed protected release of the starter app and the starter C++ app, whose C++ code Gradle compiles for every ABI against the Android SDK of the run.
+  android-apps:
+    if: inputs.family == 'android'
+    name: Android apps
+    needs: [linux-sdk, android-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          android: "true"
+          gradle: android
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+      - name: Create the starter apps and an upload key
+        run: |
+          uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
+          uv run --locked haylen --verbose app sign build/starter --target android
+      - name: Build the protected release
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target android --config Release
+      - name: Build the C++ app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target android
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV. They run on a Mac of the project while the repository variable HAYLEN_MAC_RUNNER names its runners, each run of the tests under the lock of the simulators of that Mac, which the CarPlay UI tests and the runs by hand on it take too, while the test project builds outside the lock. The tests name their simulators, which the image of GitHub and the Macs of the project both hold, so a run tests the same devices on every machine.
+  apple-ui:
+    if: inputs.family == 'apple'
+    name: Apple UI tests
+    needs: apple-simulator-sdk
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the iOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-ios-simulator
+      - name: Take the tvOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-tvos-simulator
+      - name: Join the slices of the simulators
+        run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator build/slices/tvos-simulator
+      - name: Build for the iOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/tests --target ios-simulator
+      - name: Build for the tvOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/tests --target tvos-simulator
+      - name: Make the folder of the lock of the simulators
+        run: mkdir -p "$HOME/haylen-batch"
+      - name: UI tests on the iOS simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target ios-simulator --device "iPhone 18 Pro"
+      - name: UI tests on the tvOS simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target tvos-simulator --device "Apple TV 4K (4th generation)"
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apple-ui-results
+          path: build/engine/*-simulator-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
+  apple-apps:
+    if: inputs.family == 'apple'
+    name: Apple apps
+    needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+          emscripten: "true"
+          save-tools: xcodegen emscripten
+      - name: Take the Apple slices
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-*
+      - name: Take the macOS SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: macos-sdk
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: web-sdk
+      - name: Join the slices
+        run: uv run --locked haylen --verbose sdk join build/slices/*
+      - name: Create the starter apps
+        run: |
+          uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
+      - name: Build the protected release for the iOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target ios-simulator --config Release
+      - name: Build the C++ app for the iOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter-cpp --target ios-simulator
+      - name: Quit the starter app on macOS
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target macos
+      - name: Quit the starter app on Mac Catalyst
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check build/starter --target catalyst
+      - name: Set up the browser
+        uses: ./.github/actions/browser
+      - name: Start the protected web release on WebGPU
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release --graphics-api webGpu
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The CarPlay UI tests of Haylen Music and Haylen Rides on an iPhone simulator of the one runner of the Mac of the project with the label haylen-carplay, and on no other machine: only the menus of the Simulator app attach the CarPlay display of a simulator, which the run chooses through System Events, and the images of GitHub grant no process the Automation of System Events. So the job runs only while the repository variable HAYLEN_MAC_RUNNER names the Mac of the project, and only on that runner, which runs in the session of the desktop of the Mac with the simulator iPhone 16 Pro of iOS 18.6 in the Simulator app of Xcode 26.6, the permission of its Runner.Listener to control System Events in Automation and an entry of its Runner.Listener in System & App Protection Override with the Simulator app set to Always.
+  carplay-ui:
+    if: inputs.family == 'carplay' && vars.HAYLEN_MAC_RUNNER != ''
+    name: CarPlay UI tests
+    needs: apple-simulator-sdk
+    runs-on: haylen-carplay
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the iOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-ios-simulator
+      - name: Join the slice of the simulator
+        run: uv run --locked haylen --verbose sdk join build/slices/ios-simulator
+      - name: UI tests of CarPlay
+        uses: ./.github/actions/carplay
+        with:
+          device: iPhone 16 Pro
+          jobs: ${{ env.JOBS }}
+          lock-seconds: "2700"
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: carplay-ui-results
+          path: build/engine/*-simulator-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The start of the protected web release of the test project in the headless Chrome of the runner.
+  web-apps:
+    if: inputs.family == 'web'
+    name: Web apps
+    needs: [linux-sdk, web-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          emscripten: "true"
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: web-sdk
+      - name: Set up the browser
+        uses: ./.github/actions/browser
+      - name: Start the protected release of the test project
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release
+      - name: Keep the logs of the failed pages
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-app-logs
+          path: build/logs/web-checks
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The UI tests of the test project on the visionOS simulator, under the lock of the simulators of the Mac of the project, as the UI tests of the iOS and tvOS simulators.
+  visionos-ui:
+    if: inputs.family == 'visionos'
+    name: visionOS UI tests
+    needs: apple-sdk
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 135
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          xcodegen: "true"
+      - name: Take the visionOS simulator slice
+        uses: ./.github/actions/sdk
+        with:
+          name: apple-slice-visionos-simulator
+      - name: Join the slice of the simulator
+        run: uv run --locked haylen --verbose sdk join build/slices/visionos-simulator
+      - name: Build for the visionOS simulator
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build samples/tests --target visionos-simulator
+      - name: Make the folder of the lock of the simulators
+        run: mkdir -p "$HOME/haylen-batch"
+      - name: UI tests on the visionOS simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/tests --target visionos-simulator --device "Apple Vision Pro"
+      - name: Keep the results of the UI tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visionos-ui-results
+          path: build/engine/*-simulator-ui-tests/results
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The car apps of Haylen Music and Haylen Rides on the emulator of Android Automotive OS, which binds the media service of the music app without its activity and shows the map that the rides app draws on the car display of the Car App Library.
+  android-auto-ui:
+    if: inputs.family == 'android-auto'
+    name: Android Auto UI tests
+    needs: [linux-sdk, android-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
+      ANDROID_IMAGE_TAG: android-automotive
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          android: "true"
+          gradle: android-auto-ui
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the Android SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: android-sdk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and its image
+        run: |
+          image="system-images;$ANDROID_EMULATOR_RELEASE;$ANDROID_IMAGE_TAG;x86_64"
+          echo "ANDROID_IMAGE=$image" >> "$GITHUB_ENV"
+          sdkmanager platform-tools emulator "$image"
+      - name: Create the virtual device
+        run: mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-car-tests --device automotive_1024p_landscape --package "$ANDROID_IMAGE"
+      - name: UI tests of the music app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/music-streaming --target android --ui-test MediaBrowserTests
+      - name: UI tests of the rides app
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app test samples/apps/ride-hailing --target android --ui-test CarDisplayTests
+      - name: Keep the logs and the results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-auto-ui-results
+          path: |
+            build/logs/android-*
+            build/apps/*/ui-tests/android
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches

@@ -1,0 +1,16 @@
+name: Web devices
+
+# The start of the protected web release of the test project in the headless Chrome of the runner. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Web devices
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: web
+    secrets: inherit

@@ -1,0 +1,16 @@
+name: Android devices
+
+# The tests of the Android devices: the Android SDK of every ABI, the GPU tests and the tests of the Android libraries on the emulator, the UI tests of the test project on the emulator and the starter apps against the SDK. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Android devices
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: android
+    secrets: inherit

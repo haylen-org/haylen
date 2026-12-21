@@ -1,0 +1,16 @@
+name: Apple devices
+
+# The tests of the Apple devices: the slices of iOS, tvOS, macOS and Mac Catalyst of the Apple SDK, the UI tests of the test project on the iOS and tvOS simulators and the starter apps against the joined SDK. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Apple devices
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: apple
+    secrets: inherit

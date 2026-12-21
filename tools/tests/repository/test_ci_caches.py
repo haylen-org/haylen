@@ -21,7 +21,8 @@ class CiCachesTest:
     """The jobs of CI keep CPM, the source of every dependency and every tool in the bucket under a key of its own pin, so a job downloads from the origin of a dependency only what the bucket lacks."""
 
     ACTIONS = Repository.ROOT / ".github" / "actions"
-    WORKFLOW = Repository.ROOT / ".github" / "workflows" / "ci.yml"
+    # The workflows whose jobs build the engine.
+    WORKFLOWS = (Repository.ROOT / ".github" / "workflows" / "ci.yml", Repository.ROOT / ".github" / "workflows" / "devices.yml")
     RESTORE = re.compile(r'bash "\$caches" restore "(?P<key>[^"]+)" (?P<saving>\S+) (?P<paths>.+)$')
     HARFBUZZ = "aaef1c0d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a10"
     HARFBUZZ_NEXT = "77b1e2d3c4b5a6978877665544332211ffeeddcc"
@@ -186,10 +187,13 @@ class CiCachesTest:
 
     @staticmethod
     def jobs() -> dict[str, str]:
-        """The text of each job of the workflow by its name."""
-        text = CiCachesTest.WORKFLOW.read_text(encoding="utf-8")
-        parts = re.split(r"^  ([a-z0-9-]+):\n", text[text.index("\njobs:\n") :], flags=re.MULTILINE)
-        return dict(zip(parts[1::2], parts[2::2], strict=True))
+        """The text of each job of the workflows that build by its workflow and its name."""
+        jobs: dict[str, str] = {}
+        for path in CiCachesTest.WORKFLOWS:
+            text = path.read_text(encoding="utf-8")
+            parts = re.split(r"^  ([a-z0-9-]+):\n", text[text.index("\njobs:\n") :], flags=re.MULTILINE)
+            jobs.update({f"{path.name}, {name}": job for name, job in zip(parts[1::2], parts[2::2], strict=True)})
+        return jobs
 
     @staticmethod
     def restores() -> list[re.Match[str]]:

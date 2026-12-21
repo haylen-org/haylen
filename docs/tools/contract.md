@@ -226,4 +226,4 @@ haylen engine contract
 haylen engine contract --check
 ```
 
-With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `format` job of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so the tests `ContractTest` of `tools/tests/repository/test_contract.py` find a file edited by hand without running the generator.
+With `--check` it writes nothing and fails on a broken rule, on a description that changed without a new version and on a generated file that differs from what the description generates or that no entry names, and the `checks` job of the code checks of continuous integration runs it. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so the tests `ContractTest` of `tools/tests/repository/test_contract.py` find a file edited by hand without running the generator.

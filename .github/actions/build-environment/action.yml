@@ -2,8 +2,11 @@ name: Build environment
 description: Installs what a job builds the engine with, restores the sources of the dependencies, their prebuilt packages, the Android dependencies of Gradle and the tools that the builds download from the bucket "haylen-ci", and compiles through sccache with the compiler cache of the same bucket.
 
 inputs:
+  engine-packages:
+    description: Whether the job installs the Linux packages that the engine builds with.
+    default: "false"
   packages:
-    description: The Linux packages that the job installs.
+    description: The other Linux packages that the job installs.
     default: ""
   save-tools:
     description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten" and "gradle", one job for each tool and system, which saves them with the action "caches" at its end, in any run of the repository for a tool that a pinned SHA-256 checks and in the runs of the default branch for Emscripten, while the other jobs that use them only read them.
@@ -97,16 +100,18 @@ runs:
           echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)"
         } >> "$GITHUB_ENV"
 
-    # The packages come from the archive of Ubuntu alone, so apt reads only its sources, and a repository of another vendor that the runner image lists cannot stop the build when it fails.
+    # The packages come from the archive of Ubuntu alone, so apt reads only its sources, and a repository of another vendor that the runner image lists cannot stop the build when it fails. The packages that the engine builds with are Clang with its sanitizer runtimes, lld and the archiver of LLVM, the one toolchain of Linux builds, the X11, Wayland and input libraries that SDL compiles against and loads when the app starts, and the headers of EGL and OpenGL.
     - name: Install the Linux packages
-      if: runner.os == 'Linux' && inputs.packages != ''
+      if: runner.os == 'Linux' && (inputs.engine-packages == 'true' || inputs.packages != '')
       shell: bash
+      env:
+        ENGINE_PACKAGES: ${{ inputs.engine-packages == 'true' && 'clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev' || '' }}
       run: |
         sources="$RUNNER_TEMP/apt-sources"
         mkdir -p "$sources"
         cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
         sudo apt-get update -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources"
-        sudo apt-get install -y -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources" ${{ inputs.packages }}
+        sudo apt-get install -y -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources" $ENGINE_PACKAGES ${{ inputs.packages }}
 
     - name: Set up MSVC
       if: runner.os == 'Windows'

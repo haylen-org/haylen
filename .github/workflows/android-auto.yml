@@ -1,0 +1,16 @@
+name: Android Auto
+
+# The tests of the car apps on the emulator of Android Automotive OS: the media service of Haylen Music and the car display of Haylen Rides. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Android Auto
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: android-auto
+    secrets: inherit

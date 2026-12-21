@@ -1,0 +1,54 @@
+name: Code checks
+
+# The static checks of the code, which build nothing: the format of the C-family sources and of the Python of the repository with its lint, the plugin contract against its description, the tests of the tooling and of the rules of the repository, and the messages of the commits. A push to "main" and a pull request run them, and so does a run started by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "extras/**"]
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request supersedes the run in progress. A run started by hand has a group of its own, so no push cancels it and it cancels nothing.
+concurrency:
+  group: code-checks-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Code checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The whole history reaches the check of the commit messages, which reads the commits that a push or a pull request brings.
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+      - name: Check the format
+        run: uv run --locked haylen --verbose engine format --check
+      - name: Check the plugin contract
+        run: uv run --locked haylen --verbose engine contract --check
+      - name: Test the tooling
+        run: uv run --locked pytest
+      # A push checks the commits after the head that the branch had, and a pull request the commits after its base. A push that starts a branch, or whose earlier head left the branch, checks the commits that the branch adds to the default branch.
+      - name: Check the commit messages
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          AFTER: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            BEFORE=$(git merge-base "origin/$DEFAULT_BRANCH" "$AFTER")
+          fi
+          uv run --locked haylen --verbose engine commits "$BEFORE..$AFTER"

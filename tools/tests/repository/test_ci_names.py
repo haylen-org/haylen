@@ -8,37 +8,40 @@ class CiNamesTest:
     """Every job and step of CI has a short name that is a fixed string, so a skipped job never shows an expression, and every job of a platform follows the pattern of its platform and kind."""
 
     GITHUB = Repository.ROOT / ".github"
-    WORKFLOW = GITHUB / "workflows" / "ci.yml"
+    WORKFLOWS = GITHUB / "workflows"
+    # The workflows that hold jobs with steps, while the workflow of each family only calls the workflow of the devices.
+    RUNNING = ("ci.yml", "code-checks.yml", "devices.yml")
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     JOB_NAME = re.compile(r"^    name: (?P<name>.+)$")
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
-    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|apple|apple-simulator|carplay)-(sdk|apps|gpu|ui)$")
-    ENGINE_JOBS = ("format", "tests", "sanitizers", "gcc", "test-project", "fuzz", "port")
+    PLATFORM_JOB = re.compile(r"^(linux|windows|macos|web|android|android-auto|apple|apple-simulator|carplay|visionos)-(sdk|tests|apps|gpu|ui)$")
+    ENGINE_JOBS = ("checks", "sanitizers", "gcc", "test-project", "fuzz", "port")
     EXPRESSION = "${{"
 
     @staticmethod
     def files() -> list[Path]:
-        return [CiNamesTest.WORKFLOW, *sorted(CiNamesTest.GITHUB.glob("actions/*/action.yml"))]
+        return [*sorted(CiNamesTest.WORKFLOWS.glob("*.yml")), *sorted(CiNamesTest.GITHUB.glob("actions/*/action.yml"))]
 
     @staticmethod
     def read_jobs() -> dict[str, str | None]:
         jobs: dict[str, str | None] = {}
-        inside_jobs = False
-        job = None
-        for line in CiNamesTest.WORKFLOW.read_text(encoding="utf-8").splitlines():
-            if line == "jobs:":
-                inside_jobs = True
-                continue
-            if not inside_jobs:
-                continue
-            started = CiNamesTest.JOB.match(line)
-            if started:
-                job = started["job"]
-                jobs[job] = None
-                continue
-            named = CiNamesTest.JOB_NAME.match(line)
-            if named and job:
-                jobs[job] = named["name"]
+        for name in CiNamesTest.RUNNING:
+            inside_jobs = False
+            job = None
+            for line in (CiNamesTest.WORKFLOWS / name).read_text(encoding="utf-8").splitlines():
+                if line == "jobs:":
+                    inside_jobs = True
+                    continue
+                if not inside_jobs:
+                    continue
+                started = CiNamesTest.JOB.match(line)
+                if started:
+                    job = started["job"]
+                    jobs[job] = None
+                    continue
+                named = CiNamesTest.JOB_NAME.match(line)
+                if named and job:
+                    jobs[job] = named["name"]
         return jobs
 
     @staticmethod
@@ -79,4 +82,4 @@ class CiNamesTest:
         jobs = CiNamesTest.read_jobs()
 
         outside = [job for job in jobs if job not in CiNamesTest.ENGINE_JOBS and not CiNamesTest.PLATFORM_JOB.match(job)]
-        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -apps, -gpu or -ui: {', '.join(outside)}."
+        assert not outside, f"These jobs of CI are neither jobs of the engine nor named as <platform>-sdk, -tests, -apps, -gpu or -ui: {', '.join(outside)}."
