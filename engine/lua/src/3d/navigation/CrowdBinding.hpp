@@ -1,32 +1,19 @@
 #pragma once
 
 #include <cstddef>
-#include <memory>
-#include <vector>
 
+#include "3d/navigation/ScriptedCrowd3D.hpp"
 #include "haylen/3d/navigation/Crowd.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
 #include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
 
-namespace haylen::lua::navigation3d {
-
-// A crowd of Lua with the mesh it walks, which it keeps alive, and the filters its agents named, in the order of the filters of the crowd.
-struct ScriptedCrowd {
-    std::shared_ptr<haylen::navigation3d::NavMesh> mesh;
-    std::unique_ptr<haylen::navigation3d::Crowd> crowd;
-    std::vector<haylen::navigation3d::QueryFilter> filters;
-};
-
-} // namespace haylen::lua::navigation3d
-
 namespace haylen::lua {
 
-template <> struct Type<lua::navigation3d::ScriptedCrowd> {
+template <> struct Type<lua::navigation3d::ScriptedCrowd3D> {
     static constexpr const char* kName = "haylen.Crowd3D";
-    using Storage = lua::navigation3d::ScriptedCrowd;
+    using Storage = lua::navigation3d::ScriptedCrowd3D;
 };
 
 } // namespace haylen::lua
@@ -42,10 +29,10 @@ class CrowdBinding final {
     static int create(lua_State* L);
 
   private:
-    [[nodiscard]] static ScriptedCrowd& checkSelf(lua_State* L);
+    [[nodiscard]] static ScriptedCrowd3D& checkSelf(lua_State* L);
     [[nodiscard]] static haylen::navigation3d::Crowd::AgentId checkAgent(lua_State* L, int index);
-    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd& self, const haylen::navigation3d::QueryFilter& filter);
-    [[nodiscard]] static haylen::navigation3d::Crowd::AgentOptions readAgent(lua_State* L, ScriptedCrowd& self, int index);
+    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::QueryFilter& filter);
+    [[nodiscard]] static haylen::navigation3d::Crowd::AgentOptions readAgent(lua_State* L, ScriptedCrowd3D& self, int index);
 
     static int addAgent(lua_State* L);
     static int removeAgent(lua_State* L);

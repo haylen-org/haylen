@@ -5,19 +5,11 @@
 #include <span>
 #include <string_view>
 
+#include "3d/animation/ScriptedTrack3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
-
-namespace haylen::lua::animation3d {
-
-// A track that Lua holds: a track of its own, or a track of a clip, which it keeps alive.
-struct ScriptedTrack3D {
-    std::shared_ptr<const haylen::animation3d::Track3D> track;
-};
-
-} // namespace haylen::lua::animation3d
 
 namespace haylen::lua {
 

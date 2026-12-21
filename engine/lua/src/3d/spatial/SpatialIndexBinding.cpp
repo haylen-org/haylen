@@ -24,29 +24,29 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::HashGrid>> {
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashGrid>> {
     static constexpr const char* kName = "haylen.HashGrid3D";
-    using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::HashGrid>;
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::HashGrid>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::Octree>> {
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>> {
     static constexpr const char* kName = "haylen.Octree";
-    using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::Octree>;
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Octree>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::AabbTree>> {
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree>> {
     static constexpr const char* kName = "haylen.AabbTree3D";
-    using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::AabbTree>;
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::AabbTree>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::Bvh>> {
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>> {
     static constexpr const char* kName = "haylen.Bvh";
-    using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::Bvh>;
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::Bvh>;
 };
 
-template <> struct Type<lua::spatial3d::ScriptedIndex<haylen::spatial3d::KdTree>> {
+template <> struct Type<lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::KdTree>> {
     static constexpr const char* kName = "haylen.KdTree3D";
-    using Storage = lua::spatial3d::ScriptedIndex<haylen::spatial3d::KdTree>;
+    using Storage = lua::spatial3d::ScriptedIndex3D<haylen::spatial3d::KdTree>;
 };
 
 } // namespace haylen::lua
@@ -101,7 +101,7 @@ void SpatialIndexBinding::forgetFrom(lua_State* L, std::uint64_t first, std::uin
     lua_pop(L, 2);
 }
 
-template <typename Structure, typename Store> void SpatialIndexBinding::store(lua_State* L, ScriptedIndex<Structure>& self, Store&& storeEntry) {
+template <typename Structure, typename Store> void SpatialIndexBinding::store(lua_State* L, ScriptedIndex3D<Structure>& self, Store&& storeEntry) {
     luaL_argcheck(L, !lua_isnoneornil(L, 2), 2, "a value to store is required");
     const std::optional<std::uint64_t> existing = idOf(L, 2);
     const std::uint64_t id = existing.value_or(self.nextId);
@@ -158,7 +158,7 @@ void SpatialIndexBinding::pushHits(lua_State* L, const haylen::math::Ray3D& ray,
     lua_remove(L, values);
 }
 
-template <typename Structure, typename Apply> void SpatialIndexBinding::storeBatch(lua_State* L, ScriptedIndex<Structure>& self, std::size_t floats, Apply&& apply) {
+template <typename Structure, typename Apply> void SpatialIndexBinding::storeBatch(lua_State* L, ScriptedIndex3D<Structure>& self, std::size_t floats, Apply&& apply) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const std::span<const float> numbers = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const auto count = static_cast<std::size_t>(lua_rawlen(L, 2));
@@ -208,7 +208,7 @@ template <typename Structure, typename Apply> void SpatialIndexBinding::storeBat
 
 int SpatialIndexBinding::newHashGrid(lua_State* L) {
     haylen::spatial3d::HashGrid grid(lua::Stack::read<float>(L, 1));
-    lua::Userdata::emplace<ScriptedIndex<haylen::spatial3d::HashGrid>>(L, ScriptedIndex<haylen::spatial3d::HashGrid>{.index = std::move(grid)});
+    lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::HashGrid>>(L, ScriptedIndex3D<haylen::spatial3d::HashGrid>{.index = std::move(grid)});
     resetTables(L, lua_gettop(L));
     return 1;
 }
@@ -225,33 +225,33 @@ int SpatialIndexBinding::newOctree(lua_State* L) {
     }
 
     haylen::spatial3d::Octree tree(lua::Stack::read<haylen::math::Box>(L, 1), settings);
-    lua::Userdata::emplace<ScriptedIndex<haylen::spatial3d::Octree>>(L, ScriptedIndex<haylen::spatial3d::Octree>{.index = std::move(tree)});
+    lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::Octree>>(L, ScriptedIndex3D<haylen::spatial3d::Octree>{.index = std::move(tree)});
     resetTables(L, lua_gettop(L));
     return 1;
 }
 
 int SpatialIndexBinding::newAabbTree(lua_State* L) {
     haylen::spatial3d::AabbTree tree = lua_isnoneornil(L, 1) ? haylen::spatial3d::AabbTree() : haylen::spatial3d::AabbTree(lua::Stack::read<float>(L, 1));
-    lua::Userdata::emplace<ScriptedIndex<haylen::spatial3d::AabbTree>>(L, ScriptedIndex<haylen::spatial3d::AabbTree>{.index = std::move(tree)});
+    lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::AabbTree>>(L, ScriptedIndex3D<haylen::spatial3d::AabbTree>{.index = std::move(tree)});
     resetTables(L, lua_gettop(L));
     return 1;
 }
 
 int SpatialIndexBinding::newBvh(lua_State* L) {
-    lua::Userdata::emplace<ScriptedIndex<haylen::spatial3d::Bvh>>(L, ScriptedIndex<haylen::spatial3d::Bvh>{});
+    lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::Bvh>>(L, ScriptedIndex3D<haylen::spatial3d::Bvh>{});
     resetTables(L, lua_gettop(L));
     return 1;
 }
 
 int SpatialIndexBinding::newKdTree(lua_State* L) {
-    lua::Userdata::emplace<ScriptedIndex<haylen::spatial3d::KdTree>>(L, ScriptedIndex<haylen::spatial3d::KdTree>{});
+    lua::Userdata::emplace<ScriptedIndex3D<haylen::spatial3d::KdTree>>(L, ScriptedIndex3D<haylen::spatial3d::KdTree>{});
     resetTables(L, lua_gettop(L));
     return 1;
 }
 
 // Stores a value with `set(value, box)`, or moves it when it is already stored.
 template <typename Structure> int SpatialIndexBinding::set(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     const haylen::math::Box box = lua::Stack::read<haylen::math::Box>(L, 3);
     store(L, self, [&self, &box](std::uint64_t id) { self.index.set(id, box); });
     return 0;
@@ -259,14 +259,14 @@ template <typename Structure> int SpatialIndexBinding::set(lua_State* L) {
 
 // Stores or moves many values with `setAll(values, buffer)`, where the float buffer holds the smallest and the largest corner of each value in turn.
 template <typename Structure> int SpatialIndexBinding::setAll(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     storeBatch(L, self, kBoxFloats, [&self] { self.index.setAll(self.ids, self.boxes); });
     return 0;
 }
 
 // Stores a value at a point with `set(value, point[, radius])`, or moves it when it is already stored.
 int SpatialIndexBinding::setPoint(lua_State* L) {
-    ScriptedIndex<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex<haylen::spatial3d::KdTree>>(L, 1);
+    ScriptedIndex3D<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::KdTree>>(L, 1);
     const haylen::math::Vec3 point = lua::Stack::read<haylen::math::Vec3>(L, 3);
     const float radius = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
     store(L, self, [&self, point, radius](std::uint64_t id) { self.index.set(id, point, radius); });
@@ -275,13 +275,13 @@ int SpatialIndexBinding::setPoint(lua_State* L) {
 
 // Stores or moves many values with `setAll(values, buffer)`, where the float buffer holds the center and the radius of each value in turn.
 int SpatialIndexBinding::setAllPoints(lua_State* L) {
-    ScriptedIndex<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex<haylen::spatial3d::KdTree>>(L, 1);
+    ScriptedIndex3D<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::KdTree>>(L, 1);
     storeBatch(L, self, kSphereFloats, [&self] { self.index.setAll(self.ids, self.spheres); });
     return 0;
 }
 
 template <typename Structure> int SpatialIndexBinding::remove(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     const std::optional<std::uint64_t> id = idOf(L, 2);
     if (!id) {
         lua::Stack::push(L, false);
@@ -302,64 +302,64 @@ template <typename Structure> int SpatialIndexBinding::remove(lua_State* L) {
 }
 
 template <typename Structure> int SpatialIndexBinding::has(lua_State* L) {
-    (void)lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    (void)lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     lua::Stack::push(L, idOf(L, 2).has_value());
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::bounds(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     const std::optional<std::uint64_t> id = idOf(L, 2);
     lua::Stack::push(L, id ? self.index.getBounds(*id) : std::nullopt);
     return 1;
 }
 
 int SpatialIndexBinding::sphere(lua_State* L) {
-    ScriptedIndex<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex<haylen::spatial3d::KdTree>>(L, 1);
+    ScriptedIndex3D<haylen::spatial3d::KdTree>& self = lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::KdTree>>(L, 1);
     const std::optional<std::uint64_t> id = idOf(L, 2);
     lua::Stack::push(L, id ? self.index.getSphere(*id) : std::nullopt);
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::build(lua_State* L) {
-    lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index.build();
+    lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1).index.build();
     return 0;
 }
 
 template <typename Structure> int SpatialIndexBinding::isBuilt(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index.isBuilt());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1).index.isBuilt());
     return 1;
 }
 
 int SpatialIndexBinding::refit(lua_State* L) {
-    lua::Userdata::check<ScriptedIndex<haylen::spatial3d::Bvh>>(L, 1).index.refit();
+    lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::Bvh>>(L, 1).index.refit();
     return 0;
 }
 
 // Lists the values whose bounds touch the box with `query(box[, results])`.
 template <typename Structure> int SpatialIndexBinding::query(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     self.index.query(lua::Stack::read<haylen::math::Box>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::querySphere(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     self.index.querySphere(lua::Stack::read<haylen::math::Sphere>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::queryPoint(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     self.index.queryPoint(lua::Stack::read<haylen::math::Vec3>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 template <typename Structure> int SpatialIndexBinding::queryFrustum(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     self.index.queryFrustum(lua::Userdata::check<haylen::math::Frustum>(L, 2), self.ids);
     pushValues(L, self.ids, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
@@ -367,7 +367,7 @@ template <typename Structure> int SpatialIndexBinding::queryFrustum(lua_State* L
 
 // Casts a ray with `raycast(ray[, limit])` and returns the hits from its origin on, each with the value it hit.
 template <typename Structure> int SpatialIndexBinding::raycast(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     const haylen::math::Ray3D ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
     const auto limit = lua_isnoneornil(L, 3) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 3);
     self.index.raycast(ray, limit, self.hits);
@@ -377,7 +377,7 @@ template <typename Structure> int SpatialIndexBinding::raycast(lua_State* L) {
 
 // Finds the closest value with `nearest(point, maxDistance[, accept])`, where `accept(value)` can reject candidates.
 template <typename Structure> int SpatialIndexBinding::nearest(lua_State* L) {
-    const Structure& structure = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index;
+    const Structure& structure = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1).index;
     const haylen::math::Vec3 point = lua::Stack::read<haylen::math::Vec3>(L, 2);
     const float maxDistance = lua_isnoneornil(L, 3) ? std::numeric_limits<float>::infinity() : lua::Stack::read<float>(L, 3);
     const bool filtered = !lua_isnoneornil(L, 4);
@@ -421,7 +421,7 @@ template <typename Structure> int SpatialIndexBinding::nearest(lua_State* L) {
 
 // Lists the closest values with `kNearest(point, count[, maxDistance[, results]])`, closest first.
 template <typename Structure> int SpatialIndexBinding::nearestList(lua_State* L) {
-    ScriptedIndex<Structure>& self = lua::Userdata::check<ScriptedIndex<Structure>>(L, 1);
+    ScriptedIndex3D<Structure>& self = lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1);
     const haylen::math::Vec3 point = lua::Stack::read<haylen::math::Vec3>(L, 2);
     const auto count = lua::Stack::read<std::size_t>(L, 3);
     const float maxDistance = lua_isnoneornil(L, 4) ? std::numeric_limits<float>::infinity() : lua::Stack::read<float>(L, 4);
@@ -437,52 +437,52 @@ template <typename Structure> int SpatialIndexBinding::nearestList(lua_State* L)
 }
 
 template <typename Structure> int SpatialIndexBinding::clear(lua_State* L) {
-    lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index.clear();
+    lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1).index.clear();
     resetTables(L, 1);
     return 0;
 }
 
 template <typename Structure> int SpatialIndexBinding::size(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<Structure>>(L, 1).index.size());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<Structure>>(L, 1).index.size());
     return 1;
 }
 
 int SpatialIndexBinding::cellSize(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::HashGrid>>(L, 1).index.getCellSize());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::HashGrid>>(L, 1).index.getCellSize());
     return 1;
 }
 
 int SpatialIndexBinding::region(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::Octree>>(L, 1).index.getRegion());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::Octree>>(L, 1).index.getRegion());
     return 1;
 }
 
 int SpatialIndexBinding::octreeNodeCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::Octree>>(L, 1).index.getNodeCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::Octree>>(L, 1).index.getNodeCount());
     return 1;
 }
 
 int SpatialIndexBinding::height(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::AabbTree>>(L, 1).index.getHeight());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::AabbTree>>(L, 1).index.getHeight());
     return 1;
 }
 
 int SpatialIndexBinding::margin(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::AabbTree>>(L, 1).index.getMargin());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::AabbTree>>(L, 1).index.getMargin());
     return 1;
 }
 
 int SpatialIndexBinding::bvhNodeCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::Bvh>>(L, 1).index.getNodeCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::Bvh>>(L, 1).index.getNodeCount());
     return 1;
 }
 
 int SpatialIndexBinding::depth(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex<haylen::spatial3d::Bvh>>(L, 1).index.getDepth());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedIndex3D<haylen::spatial3d::Bvh>>(L, 1).index.getDepth());
     return 1;
 }
 
-template <typename Structure> lua::ClassBuilder<ScriptedIndex<Structure>>& SpatialIndexBinding::addQueries(lua::ClassBuilder<ScriptedIndex<Structure>>& builder) {
+template <typename Structure> lua::ClassBuilder<ScriptedIndex3D<Structure>>& SpatialIndexBinding::addQueries(lua::ClassBuilder<ScriptedIndex3D<Structure>>& builder) {
     return builder.function("remove", &lua::Binding::native<&remove<Structure>>).function("has", &lua::Binding::native<&has<Structure>>).function("query", &lua::Binding::native<&query<Structure>>).function("querySphere", &lua::Binding::native<&querySphere<Structure>>).function("queryPoint", &lua::Binding::native<&queryPoint<Structure>>).function("queryFrustum", &lua::Binding::native<&queryFrustum<Structure>>).function("raycast", &lua::Binding::native<&raycast<Structure>>).function("nearest", &lua::Binding::native<&nearest<Structure>>).function("kNearest", &lua::Binding::native<&nearestList<Structure>>).function("clear", &lua::Binding::native<&clear<Structure>>).property("size", &size<Structure>);
 }
 
@@ -500,19 +500,19 @@ void SpatialIndexBinding::install(lua_State* L) {
     using haylen::spatial3d::KdTree;
     using haylen::spatial3d::Octree;
 
-    lua::ClassBuilder<ScriptedIndex<HashGrid>> hash(L);
+    lua::ClassBuilder<ScriptedIndex3D<HashGrid>> hash(L);
     addQueries(hash).function("set", &lua::Binding::native<&set<HashGrid>>).function("setAll", &lua::Binding::native<&setAll<HashGrid>>).function("bounds", &lua::Binding::native<&bounds<HashGrid>>).property("cellSize", &cellSize).install();
 
-    lua::ClassBuilder<ScriptedIndex<Octree>> octree(L);
+    lua::ClassBuilder<ScriptedIndex3D<Octree>> octree(L);
     addQueries(octree).function("set", &lua::Binding::native<&set<Octree>>).function("setAll", &lua::Binding::native<&setAll<Octree>>).function("bounds", &lua::Binding::native<&bounds<Octree>>).property("region", &region).property("nodeCount", &octreeNodeCount).install();
 
-    lua::ClassBuilder<ScriptedIndex<AabbTree>> aabbTree(L);
+    lua::ClassBuilder<ScriptedIndex3D<AabbTree>> aabbTree(L);
     addQueries(aabbTree).function("set", &lua::Binding::native<&set<AabbTree>>).function("setAll", &lua::Binding::native<&setAll<AabbTree>>).function("bounds", &lua::Binding::native<&bounds<AabbTree>>).property("height", &height).property("margin", &margin).install();
 
-    lua::ClassBuilder<ScriptedIndex<Bvh>> bvh(L);
+    lua::ClassBuilder<ScriptedIndex3D<Bvh>> bvh(L);
     addQueries(bvh).function("set", &lua::Binding::native<&set<Bvh>>).function("setAll", &lua::Binding::native<&setAll<Bvh>>).function("bounds", &lua::Binding::native<&bounds<Bvh>>).function("build", &lua::Binding::native<&build<Bvh>>).function("refit", &lua::Binding::native<&refit>).property("built", &isBuilt<Bvh>).property("nodeCount", &bvhNodeCount).property("depth", &depth).install();
 
-    lua::ClassBuilder<ScriptedIndex<KdTree>> kdTree(L);
+    lua::ClassBuilder<ScriptedIndex3D<KdTree>> kdTree(L);
     addQueries(kdTree).function("set", &lua::Binding::native<&setPoint>).function("setAll", &lua::Binding::native<&setAllPoints>).function("sphere", &lua::Binding::native<&sphere>).function("build", &lua::Binding::native<&build<KdTree>>).property("built", &isBuilt<KdTree>).install();
 }
 

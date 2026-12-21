@@ -53,7 +53,7 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
 // Takes a body with `grab(ray)`, which returns whether the first body the ray hits was dynamic and taken, or with `grab(body, point)`.
 int Grabber3DBinding::grab(lua_State* L) {
     Grabber3D& grabber = check(L);
-    if (lua::Userdata::test<ScriptedBody>(L, 2) != nullptr) {
+    if (lua::Userdata::test<ScriptedBody3D>(L, 2) != nullptr) {
         grabber.grab(BodyBinding::check(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3));
         lua::Stack::push(L, true);
         return 1;

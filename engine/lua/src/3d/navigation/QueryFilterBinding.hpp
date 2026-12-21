@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/navigation/ScriptedQueryFilter3D.hpp"
 #include "haylen/3d/navigation/NavMesh.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/QueryFilter.hpp"
@@ -14,21 +15,11 @@
 
 struct lua_State;
 
-namespace haylen::lua::navigation3d {
-
-// A filter of Lua with the names of the areas of the mesh or the volume it was made for, so the costs it reports go by name.
-struct ScriptedFilter {
-    haylen::navigation3d::QueryFilter filter;
-    std::vector<std::string> areas;
-};
-
-} // namespace haylen::lua::navigation3d
-
 namespace haylen::lua {
 
-template <> struct Type<lua::navigation3d::ScriptedFilter> {
+template <> struct Type<lua::navigation3d::ScriptedQueryFilter3D> {
     static constexpr const char* kName = "haylen.QueryFilter";
-    using Storage = lua::navigation3d::ScriptedFilter;
+    using Storage = lua::navigation3d::ScriptedQueryFilter3D;
 };
 
 } // namespace haylen::lua
@@ -50,7 +41,7 @@ class QueryFilterBinding final {
     // Makes a filter for the areas, which `areaOf` numbers by their names.
     static void create(lua_State* L, const std::vector<std::string>& areas, haylen::core::FunctionRef<std::uint8_t(std::string_view)> areaOf, int options);
 
-    [[nodiscard]] static std::uint8_t checkArea(lua_State* L, const ScriptedFilter& self, int index);
+    [[nodiscard]] static std::uint8_t checkArea(lua_State* L, const ScriptedQueryFilter3D& self, int index);
     static int cost(lua_State* L);
     static int excluded(lua_State* L);
 };

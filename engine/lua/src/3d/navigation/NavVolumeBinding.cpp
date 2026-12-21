@@ -29,14 +29,14 @@
 
 namespace haylen::lua::navigation3d {
 
-VolumeHandle& NavVolumeBinding::check(lua_State* L) {
-    return lua::Userdata::check<VolumeHandle>(L, 1);
+ScriptedNavVolume3D& NavVolumeBinding::check(lua_State* L) {
+    return lua::Userdata::check<ScriptedNavVolume3D>(L, 1);
 }
 
 int NavVolumeBinding::build(lua_State* L) {
     const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
     const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2);
-    lua::Userdata::emplace<VolumeHandle>(L, haylen::navigation3d::NavVolume3D::build(geometry, settings));
+    lua::Userdata::emplace<ScriptedNavVolume3D>(L, haylen::navigation3d::NavVolume3D::build(geometry, settings));
     return 1;
 }
 
@@ -59,7 +59,7 @@ int NavVolumeBinding::buildAsync(lua_State* L) {
 
 // Every coroutine that awaits the bake receives a volume of the same cells.
 void NavVolumeBinding::settleBuild(const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
-    promise.settle(std::move(result), [](lua_State* state, const haylen::navigation3d::NavVolume3D& volume) { lua::Userdata::emplace<VolumeHandle>(state, volume); });
+    promise.settle(std::move(result), [](lua_State* state, const haylen::navigation3d::NavVolume3D& volume) { lua::Userdata::emplace<ScriptedNavVolume3D>(state, volume); });
 }
 
 void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
@@ -91,7 +91,7 @@ void NavVolumeBinding::pushArea(lua_State* L, const haylen::navigation3d::NavVol
 
 // Finds a path with `findPath(start, goal[, options])` and returns `{points, partial, length}`, or `nil` when the start or the goal is not near open space.
 int NavVolumeBinding::findPath(lua_State* L) {
-    VolumeHandle& self = check(L);
+    ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
     haylen::navigation3d::NavVolume3D::Path path;
     if (!self.search.findPath(self.volume, lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), path, options)) {
@@ -105,7 +105,7 @@ int NavVolumeBinding::findPath(lua_State* L) {
 
 // Searches on the task pool with `findPathAsync(start, goal[, options])`, whose options also take `owner` and `cancel`, and returns a promise of what `findPath` returns.
 int NavVolumeBinding::findPathAsync(lua_State* L) {
-    const VolumeHandle& self = check(L);
+    const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4, {lua::Promise::kTieOptions});
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -122,7 +122,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
 
 // Snaps a point to open space with `findNearest(point[, options])` and returns `{position, area}`, or `nil`.
 int NavVolumeBinding::findNearest(lua_State* L) {
-    const VolumeHandle& self = check(L);
+    const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 3);
     const std::optional<haylen::navigation3d::NavVolume3D::Location> found = self.volume.findNearest(lua::Stack::read<haylen::math::Vec3>(L, 2), options);
     if (!found) {
@@ -140,7 +140,7 @@ int NavVolumeBinding::findNearest(lua_State* L) {
 
 // Casts a line with `raycast(start, end[, options])` and returns `{hit, fraction, position, normal}`, or `nil` when the start is not in open space.
 int NavVolumeBinding::raycast(lua_State* L) {
-    const VolumeHandle& self = check(L);
+    const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
     const std::optional<haylen::navigation3d::NavVolume3D::RayHit> hit = self.volume.raycast(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options);
     if (!hit) {
@@ -208,7 +208,7 @@ int NavVolumeBinding::settings(lua_State* L) {
 }
 
 void NavVolumeBinding::install(lua_State* L) {
-    lua::ClassBuilder<VolumeHandle>(L).function("findPath", &lua::Binding::native<&findPath>).function("findPathAsync", &lua::Binding::native<&findPathAsync>).function("findNearest", &lua::Binding::native<&findNearest>).function("raycast", &lua::Binding::native<&raycast>).function("newFilter", &lua::Binding::native<&newFilter>).function("area", &lua::Binding::native<&area>).function("cells", &lua::Binding::native<&cells>).property("cellCount", &lua::Binding::native<&cellCount>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("settings", &lua::Binding::native<&settings>).install();
+    lua::ClassBuilder<ScriptedNavVolume3D>(L).function("findPath", &lua::Binding::native<&findPath>).function("findPathAsync", &lua::Binding::native<&findPathAsync>).function("findNearest", &lua::Binding::native<&findNearest>).function("raycast", &lua::Binding::native<&raycast>).function("newFilter", &lua::Binding::native<&newFilter>).function("area", &lua::Binding::native<&area>).function("cells", &lua::Binding::native<&cells>).property("cellCount", &lua::Binding::native<&cellCount>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("settings", &lua::Binding::native<&settings>).install();
 }
 
 } // namespace haylen::lua::navigation3d

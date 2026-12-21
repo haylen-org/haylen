@@ -306,10 +306,10 @@ void WorldBinding::dispatchJointBreaks(lua_State* L, int worldIndex) {
 int WorldBinding::addJoint(lua_State* L) {
     World& world = check(L);
     const auto type = lua::Stack::read<haylen::physics3d::Joint::Type>(L, 2);
-    const haylen::physics3d::Body first = lua::Userdata::check<ScriptedBody>(L, 3).body;
+    const haylen::physics3d::Body first = lua::Userdata::check<ScriptedBody3D>(L, 3).body;
     std::optional<haylen::physics3d::Body> second;
     if (!lua_isnil(L, 4)) {
-        second = lua::Userdata::check<ScriptedBody>(L, 4).body;
+        second = lua::Userdata::check<ScriptedBody3D>(L, 4).body;
     }
 
     const haylen::physics3d::Joint joint = world.addJoint(type, first, second, JointBinding::readOptions(L, 5));

@@ -10,7 +10,7 @@
 namespace haylen::lua::physics3d {
 
 // A body held by Lua, which keeps its world alive. Its user value is the Lua world object, which keeps the data of the bodies, and the transform and velocities that tweens animate go through it.
-struct ScriptedBody {
+struct ScriptedBody3D {
     std::shared_ptr<haylen::physics3d::World> world;
     haylen::physics3d::Body body;
 

@@ -15,9 +15,9 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics3d::ScriptedJoint> {
+template <> struct Type<lua::physics3d::ScriptedJoint3D> {
     static constexpr const char* kName = "haylen.Joint3D";
-    using Storage = lua::physics3d::ScriptedJoint;
+    using Storage = lua::physics3d::ScriptedJoint3D;
 };
 
 } // namespace haylen::lua
@@ -28,13 +28,13 @@ using haylen::physics3d::Joint;
 
 void JointBinding::push(lua_State* L, int worldIndex, const Joint& joint) {
     const int owner = lua_absindex(L, worldIndex);
-    lua::Userdata::emplace<ScriptedJoint>(L, ScriptedJoint{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .joint = joint});
+    lua::Userdata::emplace<ScriptedJoint3D>(L, ScriptedJoint3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .joint = joint});
     lua_pushvalue(L, owner);
     lua_setiuservalue(L, -2, 1);
 }
 
 Joint& JointBinding::check(lua_State* L, int index) {
-    ScriptedJoint& scripted = lua::Userdata::check<ScriptedJoint>(L, index);
+    ScriptedJoint3D& scripted = lua::Userdata::check<ScriptedJoint3D>(L, index);
     if (scripted.world->isDestroyed()) {
         luaL_error(L, "The 3D physics world of the joint was destroyed.");
     }
@@ -230,7 +230,7 @@ Joint::Options JointBinding::readOptions(lua_State* L, int index) {
 }
 
 int JointBinding::isValid(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedJoint>(L, 1).joint.isValid());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedJoint3D>(L, 1).joint.isValid());
     return 1;
 }
 
@@ -447,19 +447,19 @@ int JointBinding::setAxis(lua_State* L) {
 }
 
 int JointBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedJoint>(L, 1).joint.destroy();
+    lua::Userdata::check<ScriptedJoint3D>(L, 1).joint.destroy();
     return 0;
 }
 
 int JointBinding::equal(lua_State* L) {
-    const ScriptedJoint* lhs = lua::Userdata::test<ScriptedJoint>(L, 1);
-    const ScriptedJoint* rhs = lua::Userdata::test<ScriptedJoint>(L, 2);
+    const ScriptedJoint3D* lhs = lua::Userdata::test<ScriptedJoint3D>(L, 1);
+    const ScriptedJoint3D* rhs = lua::Userdata::test<ScriptedJoint3D>(L, 2);
     lua_pushboolean(L, lhs != nullptr && rhs != nullptr && lhs->joint == rhs->joint ? 1 : 0);
     return 1;
 }
 
 void JointBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedJoint>(L).function("setLimits", &lua::Binding::native<&setLimits>).function("axis", &lua::Binding::native<&getAxis>).function("setAxis", &lua::Binding::native<&setAxis>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("type", &lua::Binding::native<&getType>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("priority", &lua::Binding::native<&getPriority>, &lua::Binding::native<&setPriority>).property("force", &lua::Binding::native<&getForce>).property("torque", &lua::Binding::native<&getTorque>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("lower", &lua::Binding::native<&getLower>).property("upper", &lua::Binding::native<&getUpper>).property("limitSpring", &lua::Binding::native<&getLimitSpring>, &lua::Binding::native<&setLimitSpring>).property("friction", &lua::Binding::native<&getFriction>, &lua::Binding::native<&setFriction>).property("halfConeAngle", &lua::Binding::native<&getHalfConeAngle>, &lua::Binding::native<&setHalfConeAngle>).property("planeHalfConeAngle", &lua::Binding::native<&getPlaneHalfConeAngle>, &lua::Binding::native<&setPlaneHalfConeAngle>).property("ratio", &lua::Binding::native<&getRatio>).property("angle", &lua::Binding::native<&getAngle>).property("position", &lua::Binding::native<&getPosition>).property("length", &lua::Binding::native<&getLength>).property("fraction", &lua::Binding::native<&getFraction>).property("motor", &lua::Binding::native<&getMotor>, &lua::Binding::native<&setMotor>).property("swingMotor", &lua::Binding::native<&getSwingMotor>, &lua::Binding::native<&setSwingMotor>).property("targetRotation", &lua::Binding::native<&getTargetRotation>, &lua::Binding::native<&setTargetRotation>).property("targetAngularVelocity", &lua::Binding::native<&getTargetAngularVelocity>, &lua::Binding::native<&setTargetAngularVelocity>).meta("__eq", &equal).install();
+    lua::ClassBuilder<ScriptedJoint3D>(L).function("setLimits", &lua::Binding::native<&setLimits>).function("axis", &lua::Binding::native<&getAxis>).function("setAxis", &lua::Binding::native<&setAxis>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("type", &lua::Binding::native<&getType>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("enabled", &lua::Binding::native<&isEnabled>, &lua::Binding::native<&setEnabled>).property("priority", &lua::Binding::native<&getPriority>, &lua::Binding::native<&setPriority>).property("force", &lua::Binding::native<&getForce>).property("torque", &lua::Binding::native<&getTorque>).property("breakForce", &lua::Binding::native<&getBreakForce>, &lua::Binding::native<&setBreakForce>).property("breakTorque", &lua::Binding::native<&getBreakTorque>, &lua::Binding::native<&setBreakTorque>).property("lower", &lua::Binding::native<&getLower>).property("upper", &lua::Binding::native<&getUpper>).property("limitSpring", &lua::Binding::native<&getLimitSpring>, &lua::Binding::native<&setLimitSpring>).property("friction", &lua::Binding::native<&getFriction>, &lua::Binding::native<&setFriction>).property("halfConeAngle", &lua::Binding::native<&getHalfConeAngle>, &lua::Binding::native<&setHalfConeAngle>).property("planeHalfConeAngle", &lua::Binding::native<&getPlaneHalfConeAngle>, &lua::Binding::native<&setPlaneHalfConeAngle>).property("ratio", &lua::Binding::native<&getRatio>).property("angle", &lua::Binding::native<&getAngle>).property("position", &lua::Binding::native<&getPosition>).property("length", &lua::Binding::native<&getLength>).property("fraction", &lua::Binding::native<&getFraction>).property("motor", &lua::Binding::native<&getMotor>, &lua::Binding::native<&setMotor>).property("swingMotor", &lua::Binding::native<&getSwingMotor>, &lua::Binding::native<&setSwingMotor>).property("targetRotation", &lua::Binding::native<&getTargetRotation>, &lua::Binding::native<&setTargetRotation>).property("targetAngularVelocity", &lua::Binding::native<&getTargetAngularVelocity>, &lua::Binding::native<&setTargetAngularVelocity>).meta("__eq", &equal).install();
 }
 
 } // namespace haylen::lua::physics3d

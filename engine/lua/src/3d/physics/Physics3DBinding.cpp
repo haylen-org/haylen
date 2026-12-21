@@ -87,7 +87,7 @@ int Physics3DBinding::newWorld(lua_State* L) {
 
 void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body& body) {
     const int owner = lua_absindex(L, worldIndex);
-    lua::Userdata::emplace<ScriptedBody>(L, ScriptedBody{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .body = body});
+    lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, owner), .body = body});
     lua_pushvalue(L, owner);
     lua_setiuservalue(L, -2, 1);
 }

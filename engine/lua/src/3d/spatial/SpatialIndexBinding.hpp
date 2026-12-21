@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include "3d/spatial/ScriptedIndex.hpp"
+#include "3d/spatial/ScriptedIndex3D.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/math/Ray3D.hpp"
 
@@ -40,14 +40,14 @@ class SpatialIndexBinding final {
     static void forgetFrom(lua_State* L, std::uint64_t first, std::uint64_t end);
 
     // Stores the value at index 2 in the structure with `storeEntry(id)`, reusing its id or giving it the next one.
-    template <typename Structure, typename Store> static void store(lua_State* L, ScriptedIndex<Structure>& self, Store&& storeEntry);
+    template <typename Structure, typename Store> static void store(lua_State* L, ScriptedIndex3D<Structure>& self, Store&& storeEntry);
 
     // Pushes the values of the ids as a list, into the table at `results` when it is given, whose later items it clears, or into a new table.
     static void pushValues(lua_State* L, const std::vector<std::uint64_t>& ids, int results);
     static void pushHits(lua_State* L, const haylen::math::Ray3D& ray, const std::vector<haylen::spatial3d::RayHit>& hits);
 
     // Reads the list of values at index 2 and the float buffer at index 3 into the ids and the bounds of the structure, `floats` numbers for each value, and stores them with `apply()`.
-    template <typename Structure, typename Apply> static void storeBatch(lua_State* L, ScriptedIndex<Structure>& self, std::size_t floats, Apply&& apply);
+    template <typename Structure, typename Apply> static void storeBatch(lua_State* L, ScriptedIndex3D<Structure>& self, std::size_t floats, Apply&& apply);
 
     static int newHashGrid(lua_State* L);
     static int newOctree(lua_State* L);
@@ -84,7 +84,7 @@ class SpatialIndexBinding final {
     static int depth(lua_State* L);
 
     // Adds the methods every structure shares to its class.
-    template <typename Structure> static lua::ClassBuilder<ScriptedIndex<Structure>>& addQueries(lua::ClassBuilder<ScriptedIndex<Structure>>& builder);
+    template <typename Structure> static lua::ClassBuilder<ScriptedIndex3D<Structure>>& addQueries(lua::ClassBuilder<ScriptedIndex3D<Structure>>& builder);
 };
 
 } // namespace haylen::lua::spatial3d

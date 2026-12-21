@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include "3d/physics/ScriptedBody.hpp"
+#include "3d/physics/ScriptedBody3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"

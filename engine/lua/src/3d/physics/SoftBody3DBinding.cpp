@@ -37,8 +37,8 @@ const std::shared_ptr<const SoftBodyShape3D>& SoftBody3DBinding::checkShape(lua_
     return lua::Userdata::checkShared<const SoftBodyShape3D>(L, index);
 }
 
-ScriptedSoftBody& SoftBody3DBinding::checkScripted(lua_State* L, int index) {
-    ScriptedSoftBody& scripted = lua::Userdata::check<ScriptedSoftBody>(L, index);
+ScriptedSoftBody3D& SoftBody3DBinding::checkScripted(lua_State* L, int index) {
+    ScriptedSoftBody3D& scripted = lua::Userdata::check<ScriptedSoftBody3D>(L, index);
     if (scripted.world->isDestroyed()) {
         luaL_error(L, "The 3D physics world of the soft body was destroyed.");
     }
@@ -391,7 +391,7 @@ SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
 int SoftBody3DBinding::addSoftBody(lua_State* L) {
     haylen::physics3d::World& world = *lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     const SoftBody3D softBody = world.addSoftBody(readOptions(L, 2));
-    lua::Userdata::emplace<ScriptedSoftBody>(L, ScriptedSoftBody{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1), .softBody = softBody});
+    lua::Userdata::emplace<ScriptedSoftBody3D>(L, ScriptedSoftBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1), .softBody = softBody});
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
     return 1;
@@ -415,7 +415,7 @@ template <SoftBody3D::VertexData Which> int SoftBody3DBinding::readData(lua_Stat
 }
 
 int SoftBody3DBinding::isValid(lua_State* L) {
-    lua_pushboolean(L, lua::Userdata::check<ScriptedSoftBody>(L, 1).softBody.isValid() ? 1 : 0);
+    lua_pushboolean(L, lua::Userdata::check<ScriptedSoftBody3D>(L, 1).softBody.isValid() ? 1 : 0);
     return 1;
 }
 
@@ -489,7 +489,7 @@ int SoftBody3DBinding::setPinned(lua_State* L) {
 
 // Moves pinned vertices with `moveVertices(vertices, targets, seconds)`, whose targets are a float buffer of three numbers for each vertex or a list of `Vec3` values, in the storage that each soft body reuses.
 int SoftBody3DBinding::moveVertices(lua_State* L) {
-    ScriptedSoftBody& scripted = checkScripted(L, 1);
+    ScriptedSoftBody3D& scripted = checkScripted(L, 1);
     readVertices(L, 2, "vertices to move", scripted.vertices);
     const auto seconds = lua::Stack::read<float>(L, 4);
     if (haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 3)) {
@@ -526,7 +526,7 @@ int SoftBody3DBinding::detach(lua_State* L) {
 
 // Skins the soft body with `skin(matrices[, hard])`, whose matrices of the joints in the world are a float buffer of sixteen numbers for each joint, column by column, or a list of `Mat4` values.
 int SoftBody3DBinding::skin(lua_State* L) {
-    ScriptedSoftBody& scripted = checkScripted(L, 1);
+    ScriptedSoftBody3D& scripted = checkScripted(L, 1);
     const bool hard = lua_toboolean(L, 3) != 0;
     scripted.matrices.clear();
     if (const haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 2)) {
@@ -569,13 +569,13 @@ int SoftBody3DBinding::applyWind(lua_State* L) {
 }
 
 int SoftBody3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedSoftBody>(L, 1).softBody.destroy();
+    lua::Userdata::check<ScriptedSoftBody3D>(L, 1).softBody.destroy();
     return 0;
 }
 
 int SoftBody3DBinding::equal(lua_State* L) {
-    const ScriptedSoftBody* first = lua::Userdata::test<ScriptedSoftBody>(L, 1);
-    const ScriptedSoftBody* second = lua::Userdata::test<ScriptedSoftBody>(L, 2);
+    const ScriptedSoftBody3D* first = lua::Userdata::test<ScriptedSoftBody3D>(L, 1);
+    const ScriptedSoftBody3D* second = lua::Userdata::test<ScriptedSoftBody3D>(L, 2);
     lua_pushboolean(L, first != nullptr && second != nullptr && first->softBody == second->softBody ? 1 : 0);
     return 1;
 }
@@ -589,7 +589,7 @@ void SoftBody3DBinding::addFunctions(lua_State* L) {
 
 void SoftBody3DBinding::install(lua_State* L) {
     lua::ClassBuilder<const SoftBodyShape3D>(L).property("vertexCount", &lua::Binding::native<&getVertexCount>).property("jointCount", &lua::Binding::native<&getJointCount>).property("backend", &lua::Binding::native<&getShapeBackend>).function("faces", &lua::Binding::native<&getFaces>).function("pinned", &lua::Binding::native<&getPinned>).meta("__eq", &lua::Userdata::equal<const SoftBodyShape3D>).install();
-    lua::ClassBuilder<ScriptedSoftBody>(L).function("readPositions", &lua::Binding::native<&readData<SoftBody3D::VertexData::Position>>).function("readVelocities", &lua::Binding::native<&readData<SoftBody3D::VertexData::Velocity>>).function("readNormals", &lua::Binding::native<&readData<SoftBody3D::VertexData::Normal>>).function("writeVelocities", &lua::Binding::native<&writeVelocities>).function("isPinned", &lua::Binding::native<&isPinned>).function("setPinned", &lua::Binding::native<&setPinned>).function("moveVertices", &lua::Binding::native<&moveVertices>).function("attach", &lua::Binding::native<&attach>).function("detach", &lua::Binding::native<&detach>).function("skin", &lua::Binding::native<&skin>).function("applyWind", &lua::Binding::native<&applyWind>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("shape", &lua::Binding::native<&getShape>).property("vertexCount", &lua::Binding::native<&getSoftVertexCount>).property("bounds", &lua::Binding::native<&get<&SoftBody3D::getBounds>>).property("awake", &lua::Binding::native<&get<&SoftBody3D::isAwake>>, &lua::Binding::native<&set<&SoftBody3D::setAwake, bool>>).property("iterations", &lua::Binding::native<&get<&SoftBody3D::getIterations>>, &lua::Binding::native<&set<&SoftBody3D::setIterations, int>>).property("pressure", &lua::Binding::native<&get<&SoftBody3D::getPressure>>, &lua::Binding::native<&set<&SoftBody3D::setPressure, float>>).property("linearDamping", &lua::Binding::native<&get<&SoftBody3D::getLinearDamping>>, &lua::Binding::native<&set<&SoftBody3D::setLinearDamping, float>>).property("maxLinearSpeed", &lua::Binding::native<&get<&SoftBody3D::getMaxLinearSpeed>>, &lua::Binding::native<&set<&SoftBody3D::setMaxLinearSpeed, float>>).property("gravityScale", &lua::Binding::native<&get<&SoftBody3D::getGravityScale>>, &lua::Binding::native<&set<&SoftBody3D::setGravityScale, float>>).property("friction", &lua::Binding::native<&get<&SoftBody3D::getFriction>>, &lua::Binding::native<&set<&SoftBody3D::setFriction, float>>).property("restitution", &lua::Binding::native<&get<&SoftBody3D::getRestitution>>, &lua::Binding::native<&set<&SoftBody3D::setRestitution, float>>).property("vertexRadius", &lua::Binding::native<&get<&SoftBody3D::getVertexRadius>>, &lua::Binding::native<&set<&SoftBody3D::setVertexRadius, float>>).property("volume", &lua::Binding::native<&get<&SoftBody3D::getVolume>>).property("category", &lua::Binding::native<&getCategory>, &lua::Binding::native<&setCategory>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("group", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).meta("__eq", &equal).install();
+    lua::ClassBuilder<ScriptedSoftBody3D>(L).function("readPositions", &lua::Binding::native<&readData<SoftBody3D::VertexData::Position>>).function("readVelocities", &lua::Binding::native<&readData<SoftBody3D::VertexData::Velocity>>).function("readNormals", &lua::Binding::native<&readData<SoftBody3D::VertexData::Normal>>).function("writeVelocities", &lua::Binding::native<&writeVelocities>).function("isPinned", &lua::Binding::native<&isPinned>).function("setPinned", &lua::Binding::native<&setPinned>).function("moveVertices", &lua::Binding::native<&moveVertices>).function("attach", &lua::Binding::native<&attach>).function("detach", &lua::Binding::native<&detach>).function("skin", &lua::Binding::native<&skin>).function("applyWind", &lua::Binding::native<&applyWind>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("shape", &lua::Binding::native<&getShape>).property("vertexCount", &lua::Binding::native<&getSoftVertexCount>).property("bounds", &lua::Binding::native<&get<&SoftBody3D::getBounds>>).property("awake", &lua::Binding::native<&get<&SoftBody3D::isAwake>>, &lua::Binding::native<&set<&SoftBody3D::setAwake, bool>>).property("iterations", &lua::Binding::native<&get<&SoftBody3D::getIterations>>, &lua::Binding::native<&set<&SoftBody3D::setIterations, int>>).property("pressure", &lua::Binding::native<&get<&SoftBody3D::getPressure>>, &lua::Binding::native<&set<&SoftBody3D::setPressure, float>>).property("linearDamping", &lua::Binding::native<&get<&SoftBody3D::getLinearDamping>>, &lua::Binding::native<&set<&SoftBody3D::setLinearDamping, float>>).property("maxLinearSpeed", &lua::Binding::native<&get<&SoftBody3D::getMaxLinearSpeed>>, &lua::Binding::native<&set<&SoftBody3D::setMaxLinearSpeed, float>>).property("gravityScale", &lua::Binding::native<&get<&SoftBody3D::getGravityScale>>, &lua::Binding::native<&set<&SoftBody3D::setGravityScale, float>>).property("friction", &lua::Binding::native<&get<&SoftBody3D::getFriction>>, &lua::Binding::native<&set<&SoftBody3D::setFriction, float>>).property("restitution", &lua::Binding::native<&get<&SoftBody3D::getRestitution>>, &lua::Binding::native<&set<&SoftBody3D::setRestitution, float>>).property("vertexRadius", &lua::Binding::native<&get<&SoftBody3D::getVertexRadius>>, &lua::Binding::native<&set<&SoftBody3D::setVertexRadius, float>>).property("volume", &lua::Binding::native<&get<&SoftBody3D::getVolume>>).property("category", &lua::Binding::native<&getCategory>, &lua::Binding::native<&setCategory>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("group", &lua::Binding::native<&getGroup>, &lua::Binding::native<&setGroup>).meta("__eq", &equal).install();
 }
 
 } // namespace haylen::lua::physics3d

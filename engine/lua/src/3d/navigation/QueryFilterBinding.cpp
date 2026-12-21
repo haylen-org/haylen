@@ -14,7 +14,7 @@
 
 namespace haylen::lua::navigation3d {
 
-std::uint8_t QueryFilterBinding::checkArea(lua_State* L, const ScriptedFilter& self, int index) {
+std::uint8_t QueryFilterBinding::checkArea(lua_State* L, const ScriptedQueryFilter3D& self, int index) {
     const auto name = lua::Stack::read<std::string_view>(L, index);
     const auto found = std::ranges::find(self.areas, name);
     if (found == self.areas.end()) {
@@ -33,7 +33,7 @@ void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavVol
 }
 
 void QueryFilterBinding::create(lua_State* L, const std::vector<std::string>& areas, haylen::core::FunctionRef<std::uint8_t(std::string_view)> areaOf, int options) {
-    ScriptedFilter made{.filter = {}, .areas = areas};
+    ScriptedQueryFilter3D made{.filter = {}, .areas = areas};
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
         lua::Table::checkFields(L, options, {kFields});
@@ -58,25 +58,25 @@ void QueryFilterBinding::create(lua_State* L, const std::vector<std::string>& ar
         lua_pop(L, 1);
     }
 
-    lua::Userdata::emplace<ScriptedFilter>(L, std::move(made));
+    lua::Userdata::emplace<ScriptedQueryFilter3D>(L, std::move(made));
 }
 
 // Returns the cost of an area with `filter:cost(area)`.
 int QueryFilterBinding::cost(lua_State* L) {
-    const ScriptedFilter& self = lua::Userdata::check<ScriptedFilter>(L, 1);
+    const ScriptedQueryFilter3D& self = lua::Userdata::check<ScriptedQueryFilter3D>(L, 1);
     lua::Stack::push(L, self.filter.getCost(checkArea(L, self, 2)));
     return 1;
 }
 
 // Tells whether a query skips an area with `filter:excluded(area)`.
 int QueryFilterBinding::excluded(lua_State* L) {
-    const ScriptedFilter& self = lua::Userdata::check<ScriptedFilter>(L, 1);
+    const ScriptedQueryFilter3D& self = lua::Userdata::check<ScriptedQueryFilter3D>(L, 1);
     lua::Stack::push(L, self.filter.isExcluded(checkArea(L, self, 2)));
     return 1;
 }
 
 void QueryFilterBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedFilter>(L).function("cost", &lua::Binding::native<&cost>).function("excluded", &lua::Binding::native<&excluded>).install();
+    lua::ClassBuilder<ScriptedQueryFilter3D>(L).function("cost", &lua::Binding::native<&cost>).function("excluded", &lua::Binding::native<&excluded>).install();
 }
 
 } // namespace haylen::lua::navigation3d

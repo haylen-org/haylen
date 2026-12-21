@@ -3,19 +3,12 @@
 #include <lua.hpp>
 
 #include <array>
-#include <memory>
 #include <string_view>
 
+#include "3d/physics/ScriptedJoint3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
-#include "haylen/3d/physics/World.hpp"
 
 namespace haylen::lua::physics3d {
-
-// A joint held by Lua, which keeps its world alive. Its user value is the Lua world object.
-struct ScriptedJoint {
-    std::shared_ptr<haylen::physics3d::World> world;
-    haylen::physics3d::Joint joint;
-};
 
 // Installs the `Joint3D` class of `haylen.physics3d` and reads the options that `world:addJoint` takes, whose springs, motors and axes are tables.
 class JointBinding final {

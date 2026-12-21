@@ -42,13 +42,13 @@ void World3DQueryBinding::readFilterFields(lua_State* L, int index, Filter& filt
     lua::Table::readField(L, index, "sensors", filter.sensors);
     const int type = lua_getfield(L, index, "ignore");
     if (type == LUA_TUSERDATA) {
-        filter.ignore.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
+        filter.ignore.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
     } else if (type == LUA_TTABLE) {
         const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
         for (lua_Integer item = 1; item <= count; ++item) {
             lua_rawgeti(L, -1, item);
             lua::Table::requireItemType(L, "ignore", item, LUA_TUSERDATA);
-            filter.ignore.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
+            filter.ignore.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
             lua_pop(L, 1);
         }
     } else if (type != LUA_TNIL) {

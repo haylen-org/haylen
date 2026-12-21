@@ -10,31 +10,17 @@
 #include <string_view>
 #include <vector>
 
+#include "3d/physics/ScriptedSoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
-#include "haylen/math/Mat4.hpp"
-
-namespace haylen::lua::physics3d {
-
-// A soft body held by Lua, which keeps its world alive, with the storage that its moves and skins reuse. Its user value is the Lua world object.
-struct ScriptedSoftBody {
-    std::shared_ptr<haylen::physics3d::World> world;
-    haylen::physics3d::SoftBody3D softBody;
-    std::vector<std::uint32_t> vertices{};
-    std::vector<float> targets{};
-    std::vector<haylen::math::Mat4> matrices{};
-};
-
-} // namespace haylen::lua::physics3d
 
 namespace haylen::lua {
 
-template <> struct Type<lua::physics3d::ScriptedSoftBody> {
+template <> struct Type<lua::physics3d::ScriptedSoftBody3D> {
     static constexpr const char* kName = "haylen.SoftBody3D";
-    using Storage = lua::physics3d::ScriptedSoftBody;
+    using Storage = lua::physics3d::ScriptedSoftBody3D;
 };
 
 template <> struct Type<const haylen::physics3d::SoftBodyShape3D> {
@@ -68,7 +54,7 @@ class SoftBody3DBinding final {
 
     static void pushShape(lua_State* L, std::shared_ptr<const haylen::physics3d::SoftBodyShape3D> shape);
     [[nodiscard]] static const std::shared_ptr<const haylen::physics3d::SoftBodyShape3D>& checkShape(lua_State* L, int index);
-    [[nodiscard]] static ScriptedSoftBody& checkScripted(lua_State* L, int index);
+    [[nodiscard]] static ScriptedSoftBody3D& checkScripted(lua_State* L, int index);
     [[nodiscard]] static haylen::physics3d::SoftBody3D& check(lua_State* L, int index);
 
     // Reads the settings of a template that every maker takes into the settings that the maker built.

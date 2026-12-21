@@ -3,35 +3,15 @@
 #include <array>
 #include <memory>
 #include <string_view>
-#include <utility>
 
+#include "3d/physics/ScriptedSense3D.hpp"
+#include "3d/physics/ScriptedSenses3D.hpp"
 #include "haylen/3d/physics/Hearing3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
 #include "haylen/3d/physics/Sight3D.hpp"
-#include "haylen/3d/physics/World.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
-
-namespace haylen::lua::physics3d {
-
-// The senses of a world held by Lua, which keep their world alive. The world object keeps them in its state, and every sight and hearing keeps them alive, so the senses go after their last sense.
-struct ScriptedSenses3D {
-    explicit ScriptedSenses3D(std::shared_ptr<haylen::physics3d::World> keeper) : world(std::move(keeper)), senses(*world) {}
-
-    std::shared_ptr<haylen::physics3d::World> world;
-    haylen::physics3d::Senses3D senses;
-};
-
-// A sight or a hearing held by Lua, which keeps its senses alive and goes before them. Its user value holds the Lua world object and the perception it publishes into.
-template <typename Sense> struct ScriptedSense3D {
-    template <typename Options> ScriptedSense3D(std::shared_ptr<ScriptedSenses3D> keeper, Options options) : owner(std::move(keeper)), sense(owner->senses, std::move(options)) {}
-
-    std::shared_ptr<ScriptedSenses3D> owner;
-    Sense sense;
-};
-
-} // namespace haylen::lua::physics3d
 
 namespace haylen::lua {
 

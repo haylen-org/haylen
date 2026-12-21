@@ -31,7 +31,7 @@ template <typename Cast> Cast& Cast3DBinding::check(lua_State* L) {
 std::optional<Body> Cast3DBinding::readBody(lua_State* L, int index) {
     std::optional<Body> body;
     if (lua_getfield(L, index, "body") != LUA_TNIL) {
-        body = lua::Userdata::check<ScriptedBody>(L, -1).body;
+        body = lua::Userdata::check<ScriptedBody3D>(L, -1).body;
     }
 
     lua_pop(L, 1);

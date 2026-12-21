@@ -12,7 +12,7 @@
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
-#include "3d/physics/ScriptedBody.hpp"
+#include "3d/physics/ScriptedBody3D.hpp"
 #include "ai/PerceptionBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -93,7 +93,7 @@ int Senses3DBinding::resolve(lua_State* L) {
         return 1;
     }
 
-    const Body& body = lua::Userdata::check<ScriptedBody>(L, 1).body;
+    const Body& body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_pushinteger(L, static_cast<lua_Integer>(body.getId()));
     return 1;
 }
@@ -108,7 +108,7 @@ void Senses3DBinding::bindSense(lua_State* L, int worldIndex, int sensesIndex, i
     lua_setiuservalue(L, sense, 1);
 
     lua_pushvalue(L, worldIndex);
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedBody>(L, 1).body.getWorldKey()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<ScriptedBody3D>(L, 1).body.getWorldKey()));
     lua_pushcclosure(L, &lua::Binding::native<&resolve>, 2);
     lua::ai::PerceptionBinding::attach(L, perceptionIndex, worldIndex, -1, false);
     lua_pop(L, 1);
@@ -122,7 +122,7 @@ void Senses3DBinding::bindSense(lua_State* L, int worldIndex, int sensesIndex, i
 
 // Makes a sight on a body with `newSight(body, {perception, angle, range, loseRange, eye, forward, mask, occluders, enabled})`.
 int Senses3DBinding::newSight(lua_State* L) {
-    const Body body = lua::Userdata::check<ScriptedBody>(L, 1).body;
+    const Body body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses3D> senses = pushSenses(L, world);
@@ -161,7 +161,7 @@ int Senses3DBinding::newSight(lua_State* L) {
 
 // Makes a hearing on a body with `newHearing(body, {perception, range, ear, mask, occlusion, occluders, enabled})`.
 int Senses3DBinding::newHearing(lua_State* L) {
-    const Body body = lua::Userdata::check<ScriptedBody>(L, 1).body;
+    const Body body = lua::Userdata::check<ScriptedBody3D>(L, 1).body;
     lua_getiuservalue(L, 1, 1);
     const int world = lua_gettop(L);
     const std::shared_ptr<ScriptedSenses3D> senses = pushSenses(L, world);
@@ -204,7 +204,7 @@ int Senses3DBinding::reportNoise(lua_State* L) {
         lua::Table::readField(L, 3, "range", noise.range);
         lua::Table::readField(L, 3, "loudness", noise.loudness);
         if (lua_getfield(L, 3, "source") != LUA_TNIL) {
-            noise.source = lua::Userdata::check<ScriptedBody>(L, -1).body;
+            noise.source = lua::Userdata::check<ScriptedBody3D>(L, -1).body;
         }
         lua_pop(L, 1);
         if (lua_getfield(L, 3, "team") != LUA_TNIL) {

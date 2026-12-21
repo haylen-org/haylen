@@ -6,15 +6,15 @@
 #include <cstdint>
 #include <vector>
 
-#include "3d/spatial/ScriptedMesh.hpp"
+#include "3d/spatial/ScriptedMesh3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
 
-template <> struct Type<lua::spatial3d::ScriptedMesh> {
+template <> struct Type<lua::spatial3d::ScriptedMesh3D> {
     static constexpr const char* kName = "haylen.MeshBvh";
-    using Storage = lua::spatial3d::ScriptedMesh;
+    using Storage = lua::spatial3d::ScriptedMesh3D;
 };
 
 } // namespace haylen::lua

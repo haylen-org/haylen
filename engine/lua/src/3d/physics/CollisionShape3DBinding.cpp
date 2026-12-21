@@ -154,12 +154,12 @@ int CollisionShape3DBinding::newConvexHullAsync(lua_State* L) {
 
 // The options of `newMeshAsync` follow a `MeshBvh` at index 2, and the node of a glTF document or the optional indices at index 3.
 int CollisionShape3DBinding::findMeshOptions(lua_State* L) {
-    return lua::Userdata::test<lua::spatial3d::ScriptedMesh>(L, 1) != nullptr ? 2 : 3;
+    return lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1) != nullptr ? 2 : 3;
 }
 
 // Takes a `MeshBvh`, a glTF document and one of its nodes, or the positions and the optional indices that `newMeshBvh` takes, with no options, since a mesh has no mass.
 CollisionShape3D::Settings CollisionShape3DBinding::readMesh(lua_State* L) {
-    if (const lua::spatial3d::ScriptedMesh* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMesh>(L, 1)) {
+    if (const lua::spatial3d::ScriptedMesh3D* scripted = lua::Userdata::test<lua::spatial3d::ScriptedMesh3D>(L, 1)) {
         return {.geometry = CollisionShape3D::Mesh::fromBvh(scripted->mesh)};
     }
 

@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "2d/spatial/ScriptedIndex.hpp"
+#include "2d/spatial/ScriptedIndex2D.hpp"
 #include "haylen/2d/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/RayHit.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -35,7 +35,7 @@ class SpatialIndexBinding final {
     static void remember(lua_State* L, std::uint64_t id);
 
     // Stores the value at index 2 in the structure with `storeEntry(id)`, reusing its id or giving it the next one.
-    template <typename Structure, typename Store> static void store(lua_State* L, ScriptedIndex<Structure>& self, Store&& storeEntry);
+    template <typename Structure, typename Store> static void store(lua_State* L, ScriptedIndex2D<Structure>& self, Store&& storeEntry);
 
     static int newHashGrid(lua_State* L);
     static int newQuadTree(lua_State* L);
@@ -65,7 +65,7 @@ class SpatialIndexBinding final {
     static int margin(lua_State* L);
 
     // Adds the methods every structure shares to its class.
-    template <typename Structure> static lua::ClassBuilder<ScriptedIndex<Structure>>& addQueries(lua::ClassBuilder<ScriptedIndex<Structure>>& builder);
+    template <typename Structure> static lua::ClassBuilder<ScriptedIndex2D<Structure>>& addQueries(lua::ClassBuilder<ScriptedIndex2D<Structure>>& builder);
 };
 
 } // namespace haylen::lua::spatial2d

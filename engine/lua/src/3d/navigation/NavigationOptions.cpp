@@ -65,7 +65,7 @@ haylen::navigation3d::NavMesh::QueryOptions NavigationOptions::readQuery(lua_Sta
     // clang-format off
     lua::Table::readFields(L, index, kQueryFields, extras, [L, &options](std::string_view key) {
         if (key == "filter") {
-            options.filter = &lua::Userdata::check<ScriptedFilter>(L, -1).filter;
+            options.filter = &lua::Userdata::check<ScriptedQueryFilter3D>(L, -1).filter;
         } else if (key == "searchExtents") {
             lua::Table::readValue(L, key, options.searchExtents);
         } else if (key == "maxNodes") {
@@ -178,7 +178,7 @@ haylen::navigation3d::NavVolume3D::QueryOptions NavigationOptions::readVolumeQue
     // clang-format off
     lua::Table::readFields(L, index, kVolumeQueryFields, extras, [L, &options](std::string_view key) {
         if (key == "filter") {
-            options.filter = &lua::Userdata::check<ScriptedFilter>(L, -1).filter;
+            options.filter = &lua::Userdata::check<ScriptedQueryFilter3D>(L, -1).filter;
         } else if (key == "searchExtents") {
             lua::Table::readValue(L, key, options.searchExtents);
         } else if (key == "maxNodes") {

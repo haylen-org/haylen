@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "3d/spatial/ScriptedMesh.hpp"
+#include "3d/spatial/ScriptedMesh3D.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -71,7 +71,7 @@ int MeshBvhBinding::newMeshBvh(lua_State* L) {
     std::vector<float> positions = readPositions(L, 1);
     std::vector<std::uint32_t> indices = readIndices(L, 2, positions.size() / 3);
     haylen::spatial3d::MeshBvh mesh(std::move(positions), std::move(indices));
-    lua::Userdata::emplace<ScriptedMesh>(L, ScriptedMesh{.mesh = std::move(mesh)});
+    lua::Userdata::emplace<ScriptedMesh3D>(L, ScriptedMesh3D{.mesh = std::move(mesh)});
     return 1;
 }
 
@@ -112,7 +112,7 @@ void MeshBvhBinding::pushTriangles(lua_State* L, const std::vector<std::uint32_t
 
 // Casts with `raycast(ray)` and returns the nearest hit as `{triangle, point, normal, barycentric, distance, front}`, or `nil`.
 int MeshBvhBinding::raycast(lua_State* L) {
-    const ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     const std::optional<haylen::spatial3d::MeshBvh::Hit> hit = self.mesh.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2));
     if (!hit) {
         lua_pushnil(L);
@@ -136,14 +136,14 @@ int MeshBvhBinding::raycast(lua_State* L) {
 }
 
 int MeshBvhBinding::intersects(lua_State* L) {
-    const ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     lua::Stack::push(L, self.mesh.intersects(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
     return 1;
 }
 
 // Finds the closest point of the surface with `closestPoint(point[, maxDistance])` as `{triangle, point, distance}`, or `nil`.
 int MeshBvhBinding::closestPoint(lua_State* L) {
-    const ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     const haylen::math::Vec3 point = lua::Stack::read<haylen::math::Vec3>(L, 2);
     const float maxDistance = lua_isnoneornil(L, 3) ? std::numeric_limits<float>::infinity() : lua::Stack::read<float>(L, 3);
     const std::optional<haylen::spatial3d::MeshBvh::ClosestPoint> closest = self.mesh.closestPoint(point, maxDistance);
@@ -163,47 +163,47 @@ int MeshBvhBinding::closestPoint(lua_State* L) {
 }
 
 int MeshBvhBinding::queryBox(lua_State* L) {
-    ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     self.mesh.queryBox(lua::Stack::read<haylen::math::Box>(L, 2), self.triangles);
     pushTriangles(L, self.triangles, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 int MeshBvhBinding::querySphere(lua_State* L) {
-    ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     self.mesh.querySphere(lua::Stack::read<haylen::math::Sphere>(L, 2), self.triangles);
     pushTriangles(L, self.triangles, lua_isnoneornil(L, 3) ? 0 : 3);
     return 1;
 }
 
 int MeshBvhBinding::triangle(lua_State* L) {
-    const ScriptedMesh& self = lua::Userdata::check<ScriptedMesh>(L, 1);
+    const ScriptedMesh3D& self = lua::Userdata::check<ScriptedMesh3D>(L, 1);
     lua::Stack::push(L, self.mesh.getTriangle(checkTriangle(L, self.mesh, 2)));
     return 1;
 }
 
 int MeshBvhBinding::vertexCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh>(L, 1).mesh.getVertexCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh3D>(L, 1).mesh.getVertexCount());
     return 1;
 }
 
 int MeshBvhBinding::triangleCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh>(L, 1).mesh.getTriangleCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh3D>(L, 1).mesh.getTriangleCount());
     return 1;
 }
 
 int MeshBvhBinding::bounds(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh>(L, 1).mesh.getBounds());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh3D>(L, 1).mesh.getBounds());
     return 1;
 }
 
 int MeshBvhBinding::nodeCount(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh>(L, 1).mesh.getNodeCount());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh3D>(L, 1).mesh.getNodeCount());
     return 1;
 }
 
 int MeshBvhBinding::depth(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh>(L, 1).mesh.getDepth());
+    lua::Stack::push(L, lua::Userdata::check<ScriptedMesh3D>(L, 1).mesh.getDepth());
     return 1;
 }
 
@@ -216,7 +216,7 @@ void MeshBvhBinding::addFunctions(lua_State* L) {
 }
 
 void MeshBvhBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedMesh>(L).function("raycast", &lua::Binding::native<&raycast>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &vertexCount).property("triangleCount", &triangleCount).property("bounds", &bounds).property("nodeCount", &nodeCount).property("depth", &depth).install();
+    lua::ClassBuilder<ScriptedMesh3D>(L).function("raycast", &lua::Binding::native<&raycast>).function("intersects", &lua::Binding::native<&intersects>).function("closestPoint", &lua::Binding::native<&closestPoint>).function("queryBox", &lua::Binding::native<&queryBox>).function("querySphere", &lua::Binding::native<&querySphere>).function("triangle", &lua::Binding::native<&triangle>).property("vertexCount", &vertexCount).property("triangleCount", &triangleCount).property("bounds", &bounds).property("nodeCount", &nodeCount).property("depth", &depth).install();
 }
 
 } // namespace haylen::lua::spatial3d
