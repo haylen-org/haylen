@@ -44,7 +44,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "platform/LaunchStack.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/EmbeddingService.hpp"
 #include "runtime/Process.hpp"
@@ -707,7 +707,7 @@ TEST_F(EngineTest, StartsItsPluginsOnce) {
 TEST_F(EngineTest, ReportsFailuresOfListenersWhenNativeUiCoversTheApp) {
     test::LuaFixture fixture;
     fixture.runLua("require('haylen.events').on('appInactive', function() error('the cover broke', 0) end)");
-    fixture.device().getNativeViews().coverApp();
+    fixture.device().getNativeOverlays().coverApp();
     fixture.frames(1);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "the cover broke");
@@ -875,7 +875,7 @@ TEST_F(EngineTest, ConstructorRejectsMissingParts) {
     haylen::core::Kernel& kernel = process.getKernel();
     const haylen::platform::LaunchStack launches;
     haylen::platform::ServiceWindow window(kernel, launches);
-    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays()};
+    const haylen::core::Engine::Setup setup{.kernel = kernel, .window = window, .launches = launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays()};
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), nullptr, haylen::core::AppConfig{}, std::make_unique<lua::Application>(), haylen::core::PluginSet(kernel)), std::invalid_argument);
     EXPECT_THROW(haylen::core::Engine(setup, std::make_unique<haylen::gpu::NullDevice>(), std::make_shared<haylen::io::MemoryPackage>("empty"), haylen::core::AppConfig{}, nullptr, haylen::core::PluginSet(kernel)), std::invalid_argument);
 }

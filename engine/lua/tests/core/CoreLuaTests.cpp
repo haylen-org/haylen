@@ -148,13 +148,13 @@ TEST(CoreLuaTest, TellsWhetherTheFrameDraws) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
 
-    fixture.device().getNativeViews().coverApp();
+    fixture.device().getNativeOverlays().coverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "false");
 
-    fixture.device().getNativeViews().uncoverApp();
+    fixture.device().getNativeOverlays().uncoverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
 }

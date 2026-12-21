@@ -6,14 +6,14 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::platform {
 
 // The views reserve edges in the units of the window, which the engine reads in framebuffer pixels at the scale of the window.
-TEST(NativeViewsTest, KeepsTheLargestReservationOfEveryEdge) {
-    NativeViews views{[]() noexcept { return 2.0F; }};
+TEST(NativeOverlaysTest, KeepsTheLargestReservationOfEveryEdge) {
+    NativeOverlays views{[]() noexcept { return 2.0F; }};
     EXPECT_EQ(views.getReservedInsets(), haylen::math::Insets{});
     views.reserveInsets("banner", {.bottom = 100.0F});
     views.reserveInsets("toolbar", {.left = 30.0F, .top = 20.0F, .bottom = 60.0F});
@@ -28,8 +28,8 @@ TEST(NativeViewsTest, KeepsTheLargestReservationOfEveryEdge) {
     EXPECT_EQ(views.getReservedInsets(), (haylen::math::Insets{.bottom = 100.0F}));
 }
 
-TEST(NativeViewsTest, CountsNestedCovers) {
-    NativeViews views{[]() noexcept { return 1.0F; }};
+TEST(NativeOverlaysTest, CountsNestedCovers) {
+    NativeOverlays views{[]() noexcept { return 1.0F; }};
     EXPECT_FALSE(views.isAppCovered());
     views.coverApp();
     views.coverApp();
@@ -44,9 +44,9 @@ TEST(NativeViewsTest, CountsNestedCovers) {
     EXPECT_TRUE(views.isAppCovered());
 }
 
-TEST(NativeViewsTest, TakesReservationsAndCoversFromOtherThreads) {
+TEST(NativeOverlaysTest, TakesReservationsAndCoversFromOtherThreads) {
     test::EngineFixture fixture;
-    NativeViews& views = fixture.device().getNativeViews();
+    NativeOverlays& views = fixture.device().getNativeOverlays();
     std::atomic<bool> done = false;
     // clang-format off
     std::jthread native([&views, &done] {

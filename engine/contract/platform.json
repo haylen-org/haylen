@@ -244,6 +244,44 @@
       ]
     },
     {
+      "name": "NativeView",
+      "documentation": "One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.",
+      "functions": [
+        {
+          "name": "update",
+          "documentation": "Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<NativeViews.Frame>", "documentation": "Where the view lies."}
+          ]
+        },
+        {
+          "name": "setParams",
+          "documentation": "Hands the view the parameters that its node holds now.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "params", "type": "string", "documentation": "The parameters as a JSON object."}
+          ]
+        },
+        {
+          "name": "focus",
+          "documentation": "Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "release",
+          "documentation": "Removes the view without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
       "name": "VideoDecoder",
       "documentation": "A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.",
       "enums": [
@@ -792,6 +830,97 @@
             {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the connection, which the connection releases with itself."}
           ],
           "returns": {"type": "object<WebTransportConnection>", "documentation": "The connection, which the caller releases."}
+        }
+      ]
+    },
+    {
+      "name": "NativeViews",
+      "kind": "singleton",
+      "documentation": "The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason.",
+      "absent": "This platform shows no native views inside a GUI, so every `nativeView` node shows its placeholder.",
+      "enums": [
+        {
+          "name": "Mode",
+          "documentation": "How the platform shows a view among the content of the GUI.",
+          "values": [
+            {"name": "layered", "documentation": "The view lies in the window between the canvas of the content under it and the canvases of the content over it."},
+            {"name": "texture", "documentation": "The platform renders the view into a texture that the GUI draws like an image."},
+            {"name": "stream", "documentation": "The plugin pushes the frames of the view into a video stream that the GUI draws with every style and effect of the node."}
+          ]
+        },
+        {
+          "name": "Interaction",
+          "documentation": "Who takes the pointer over a view.",
+          "values": [
+            {"name": "cooperative", "documentation": "The view takes taps and clicks, and a drag that scrolls an area of the GUI around it goes to the GUI."},
+            {"name": "nativeFirst", "documentation": "The view takes every pointer that lands on it."},
+            {"name": "none", "documentation": "The view takes no pointer, so the GUI under it does."}
+          ]
+        },
+        {
+          "name": "EventKind",
+          "documentation": "What a view tells the engine.",
+          "values": [
+            {"name": "ready", "documentation": "The view shows its content."},
+            {"name": "failed", "documentation": "The view failed, such as a plugin that added no view of the name, with the sentence that says why."},
+            {"name": "preferredSize", "documentation": "The view measured the size its content prefers, which a node that fits its content takes."},
+            {"name": "focused", "documentation": "The view took the focus of the keyboard."},
+            {"name": "blurred", "documentation": "The view lost the focus of the keyboard."},
+            {"name": "plugin", "documentation": "The plugin sent an event of its own, with its name and its JSON."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "What a node asks the platform to show.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the view, which the calls of the bridge to the plugin name it by."},
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin that brings the view."},
+            {"name": "view", "type": "string", "documentation": "The name of the view among the views of the plugin."},
+            {"name": "params", "type": "string", "documentation": "The parameters of the view as a JSON object."},
+            {"name": "mode", "type": "enum<Mode>", "documentation": "How the platform shows the view."},
+            {"name": "interaction", "type": "enum<Interaction>", "documentation": "Who takes the pointer over the view."},
+            {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."}
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "Where a view lies in one frame, in framebuffer pixels of the window.",
+          "fields": [
+            {"name": "rect", "type": "rect", "documentation": "The rectangle of the node before its transform."},
+            {"name": "linear", "type": "vec4", "documentation": "The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one."},
+            {"name": "translation", "type": "vec2", "documentation": "The translation of the transform of the node."},
+            {"name": "clip", "type": "rect", "documentation": "The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set."},
+            {"name": "clipRadius", "type": "f32", "documentation": "The radius of the corners of the clip."},
+            {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
+            {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "What a view tells the engine, with what it carries.",
+          "fields": [
+            {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
+            {"name": "size", "type": "vec2", "documentation": "The size that the content of the view prefers, in framebuffer pixels."},
+            {"name": "name", "type": "string", "documentation": "The name of an event of the plugin, which stays valid while the callback runs."},
+            {"name": "data", "type": "string", "documentation": "The JSON of an event of the plugin, which stays valid while the callback runs."},
+            {"name": "text", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "events", "type": "callback<Event>", "documentation": "The callback that receives what happens to the view, which the view releases with itself."},
+            {"name": "options", "type": "struct<Options>", "documentation": "What to show."}
+          ],
+          "returns": {"type": "object<NativeView>", "documentation": "The view, which the caller releases."}
         }
       ]
     },

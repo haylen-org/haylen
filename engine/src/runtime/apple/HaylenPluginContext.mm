@@ -151,7 +151,7 @@ using haylen::platform::VideoStream;
             ++covers;
         }
 
-        Process::getCurrent().getNativeViews().coverApp();
+        Process::getCurrent().getNativeOverlays().coverApp();
     });
     // clang-format on
 }
@@ -168,7 +168,7 @@ using haylen::platform::VideoStream;
             --covers;
         }
 
-        Process::getCurrent().getNativeViews().uncoverApp();
+        Process::getCurrent().getNativeOverlays().uncoverApp();
     });
     // clang-format on
 }
@@ -183,7 +183,7 @@ using haylen::platform::VideoStream;
         }
 
         for (NSInteger index = 0; index < open; ++index) {
-            Process::getCurrent().getNativeViews().uncoverApp();
+            Process::getCurrent().getNativeOverlays().uncoverApp();
         }
     });
     // clang-format on

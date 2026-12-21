@@ -10,13 +10,13 @@
 
 namespace haylen::platform {
 
-// What the native views of plugins over the app tell the engine: the screen edges they reserve, by the key of each view in the units that the system gives the window, points on Apple platforms and the web and pixels of the window on Android, and how many of them cover the app, such as full screen ads and sign-in forms. Native code calls it from any thread, and the engine reads it on the frame thread once per frame.
-class NativeViews final {
+// What the overlays of plugins, the native views that plugins place over the app, tell the engine: the screen edges they reserve, by the key of each view in the units that the system gives the window, points on Apple platforms and the web and pixels of the window on Android, and how many of them cover the app, such as full screen ads and sign-in forms. Native code calls it from any thread, and the engine reads it on the frame thread once per frame.
+class NativeOverlays final {
   public:
     // The framebuffer pixels in each unit that the system gives the window at the moment of the call, which the runtime of the process reads from its window.
     using Scale = float (*)() noexcept;
 
-    explicit NativeViews(Scale value) noexcept;
+    explicit NativeOverlays(Scale value) noexcept;
 
     // Reserves the edges that the view named by `key` takes, replacing its earlier reservation. Negative insets reserve nothing.
     void reserveInsets(std::string_view key, const math::Insets& insets);

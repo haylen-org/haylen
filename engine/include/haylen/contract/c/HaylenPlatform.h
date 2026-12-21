@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b61b63ceeb97fd9e8833a674d0460843b52e0a6cbcbd299e124b40677d79aa64`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fb99e288a04980c83c8f006269e7f8606b7c673376a177a4e5df40c2544db33b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -261,6 +261,60 @@ typedef struct HaylenPlatformWebTransportsEvent {
 
 // The id of the type of `HaylenPlatformWebTransportsEvent`, the hash of `haylen.platform.WebTransports.Event`.
 static const uint64_t HAYLEN_PLATFORM_WEB_TRANSPORTS_EVENT_TYPE = 0xB7508AD97F3EB191ULL;
+
+// How the platform shows a view among the content of the GUI.
+enum HaylenPlatformNativeViewsMode { HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_LAYERED = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_TEXTURE = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_STREAM = 2 };
+
+// Who takes the pointer over a view.
+enum HaylenPlatformNativeViewsInteraction { HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_COOPERATIVE = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NATIVE_FIRST = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NONE = 2 };
+
+// What a view tells the engine.
+enum HaylenPlatformNativeViewsEventKind { HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PREFERRED_SIZE = 2, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED = 3, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED = 4, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN = 5 };
+
+// What a node asks the platform to show.
+typedef struct HaylenPlatformNativeViewsOptions {
+    HaylenStruct header;
+    uint64_t id;
+    HaylenString plugin;
+    HaylenString view;
+    HaylenString params;
+    uint32_t mode;
+    uint32_t interaction;
+    bool focusable;
+} HaylenPlatformNativeViewsOptions;
+
+// The id of the type of `HaylenPlatformNativeViewsOptions`, the hash of `haylen.platform.NativeViews.Options`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE = 0x836BBCDA324E7894ULL;
+
+// Where a view lies in one frame, in framebuffer pixels of the window.
+typedef struct HaylenPlatformNativeViewsFrame {
+    HaylenStruct header;
+    HaylenRect rect;
+    HaylenVec4 linear;
+    HaylenVec2 translation;
+    HaylenRect clip;
+    float clipRadius;
+    float opacity;
+    bool visible;
+    const HaylenRect* touchRegions;
+    size_t touchRegionsCount;
+} HaylenPlatformNativeViewsFrame;
+
+// The id of the type of `HaylenPlatformNativeViewsFrame`, the hash of `haylen.platform.NativeViews.Frame`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_FRAME_TYPE = 0x62E779215872E18BULL;
+
+// What a view tells the engine, with what it carries.
+typedef struct HaylenPlatformNativeViewsEvent {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenVec2 size;
+    HaylenString name;
+    HaylenString data;
+    HaylenString text;
+} HaylenPlatformNativeViewsEvent;
+
+// The id of the type of `HaylenPlatformNativeViewsEvent`, the hash of `haylen.platform.NativeViews.Event`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE = 0x462E3875F54CB856ULL;
 
 // The orientation that the person turns the device to.
 enum HaylenPlatformTurnScreenOrientation { HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_LANDSCAPE = 0, HAYLEN_PLATFORM_TURN_SCREEN_ORIENTATION_PORTRAIT = 1 };
@@ -939,6 +993,18 @@ typedef struct HaylenPlatformWebTransportConnectionTable {
     void (*release)(void* self);
 } HaylenPlatformWebTransportConnectionTable;
 
+// One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.
+typedef struct HaylenPlatformNativeViewTable {
+    // Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it.
+    HaylenResult (*update)(void* self, const HaylenPlatformNativeViewsFrame* frame, HaylenError* error);
+    // Hands the view the parameters that its node holds now.
+    void (*setParams)(void* self, HaylenString params);
+    // Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.
+    void (*focus)(void* self);
+    // Removes the view without reporting anything more and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformNativeViewTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1049,6 +1115,15 @@ typedef struct HaylenPlatformWebTransportsTable {
     // Opens a session with an `https://` address and reports what happens to it through the callback on the frame thread until it closes or the one who opened it releases it.
     HaylenResult (*open)(void* self, HaylenString url, const HaylenString* serverCertificateHashes, size_t serverCertificateHashesCount, HaylenCallback events, HaylenObject* result, HaylenError* error);
 } HaylenPlatformWebTransportsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformNativeViewsTable`.
+static const char HAYLEN_PLATFORM_NATIVE_VIEWS_SERVICE[] = "haylen.platform.NativeViews";
+
+// The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason.
+typedef struct HaylenPlatformNativeViewsTable {
+    // Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives.
+    HaylenResult (*create)(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error);
+} HaylenPlatformNativeViewsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTurnScreenTable`.
 static const char HAYLEN_PLATFORM_TURN_SCREEN_SERVICE[] = "haylen.platform.TurnScreen";

@@ -59,19 +59,19 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_displays_changed() {
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_reserve_insets(const char* key, float left, float top, float right, float bottom) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeOverlays().reserveInsets(key, {.left = left, .top = top, .right = right, .bottom = bottom}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_release_insets(const char* key) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeViews().releaseInsets(key); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getNativeOverlays().releaseInsets(key); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_cover_app() {
-    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Process::getCurrent().getNativeViews().coverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Process::getCurrent().getNativeOverlays().coverApp(); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_uncover_app() {
-    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Process::getCurrent().getNativeViews().uncoverApp(); });
+    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::Process::getCurrent().getNativeOverlays().uncoverApp(); });
 }
 
 // The page reads the scrolls of the wheels and trackpads over the canvas with their units, which SDL leaves out. The modifiers are the bits of shift, control, alt and the super key, from the lowest.

@@ -13,7 +13,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/RecordingScreen.hpp"
@@ -37,7 +37,7 @@ TEST_F(FocusTest, KeepsTheFocusWhileNativeUiCoversTheApp) {
     ASSERT_TRUE(isRingVisible());
     ASSERT_TRUE(isFocused(*gui, "open"));
 
-    platform::NativeViews& views = getFixture().device().getNativeViews();
+    platform::NativeOverlays& views = getFixture().device().getNativeOverlays();
     views.coverApp();
     frames(4);
     views.uncoverApp();

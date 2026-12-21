@@ -335,7 +335,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/CrashReportsServiceTests.cpp
   platform/FoldTests.cpp
   platform/LaunchStackTests.cpp
-  platform/NativeViewsTests.cpp
+  platform/NativeOverlaysTests.cpp
   platform/StreamTests.cpp
   runtime/SystemFontReaderTests.cpp
   runtime/FrameCallbackGateTests.cpp

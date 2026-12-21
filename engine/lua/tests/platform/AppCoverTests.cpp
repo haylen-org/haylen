@@ -17,7 +17,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -36,7 +36,7 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
-    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
+    haylen::platform::NativeOverlays& views = fixture.device().getNativeOverlays();
     std::vector<std::string> log;
     recordStates(engine, log);
     int ticks = 0;
@@ -86,7 +86,7 @@ TEST_F(AppCoverTest, MakesTheAppInactiveHaltedAndMutedWhileCovered) {
 TEST_F(AppCoverTest, DrawsTheCoveredFrameOnce) {
     test::LuaFixture fixture({{"source/main.lua", "renders = 0 require('haylen.scene').push({render = function() renders = renders + 1 end})"}});
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
+    haylen::platform::NativeOverlays& views = fixture.device().getNativeOverlays();
     const auto rendered = [&fixture] { return std::stoi(fixture.lua("return renders")); };
     fixture.frames(2);
     int before = rendered();
@@ -116,7 +116,7 @@ TEST_F(AppCoverTest, DrawsTheCoveredFrameOnce) {
 TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
+    haylen::platform::NativeOverlays& views = fixture.device().getNativeOverlays();
     std::vector<std::string> log;
     recordStates(engine, log);
 
@@ -149,7 +149,7 @@ TEST_F(AppCoverTest, KeepsTheAppCoveredThroughTheBackground) {
 
 TEST_F(AppCoverTest, CoversAnAppThatRestartsUnderNativeUi) {
     test::LuaFixture fixture({{"source/main.lua", "haylen = require('haylen') events = require('haylen.events') states = {} events.on('appInactive', function() states[#states + 1] = haylen.appCovered() end)"}});
-    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
+    haylen::platform::NativeOverlays& views = fixture.device().getNativeOverlays();
     views.coverApp();
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return table.concat({tostring(haylen.appCovered()), haylen.appState(), tostring(haylen.halted()), tostring(states[1])}, ' ')"), "true inactive true true");

@@ -87,15 +87,15 @@ TEST_F(AnchorTest, AnchorsTheRootOfAGui) {
     EXPECT_EQ(getBounds(*stretched, "side"), (haylen::math::Rect2D{100.0F, 50.0F, 300.0F, 990.0F}));
 }
 
-TEST_F(AnchorTest, MovesAnchoredNodesOutOfTheEdgesThatNativeViewsReserve) {
+TEST_F(AnchorTest, MovesAnchoredNodesOutOfTheEdgesThatNativeOverlaysReserve) {
     auto gui = mount(R"({"kind": "button", "id": "buy", "text": "Buy", "width": 200, "height": 80, "anchor": "bottom"})", haylen::ui::Placement::Safe);
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 1040.0F);
 
     // A banner reserves the bottom edge, and the node anchored to the safe area moves above it until the banner goes.
-    getFixture().device().getNativeViews().reserveInsets("banner", {.bottom = 150.0F});
+    getFixture().device().getNativeOverlays().reserveInsets("banner", {.bottom = 150.0F});
     frames(2);
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 930.0F);
-    getFixture().device().getNativeViews().releaseInsets("banner");
+    getFixture().device().getNativeOverlays().releaseInsets("banner");
     frames(2);
     EXPECT_EQ(getBounds(*gui, "buy").getBottom(), 1040.0F);
 }

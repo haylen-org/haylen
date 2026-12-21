@@ -199,7 +199,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/FoldTests.cpp
   platform/HeadlessPlayerTests.cpp
   platform/native/NativeLuaTests.cpp
-  platform/NativeViewsTests.cpp
+  platform/NativeOverlaysTests.cpp
   platform/SafeAreaTests.cpp
   platform/ScreensTests.cpp
   platform/StreamTests.cpp

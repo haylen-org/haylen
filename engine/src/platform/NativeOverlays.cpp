@@ -1,4 +1,4 @@
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 
 #include <algorithm>
 
@@ -6,22 +6,22 @@
 
 namespace haylen::platform {
 
-NativeViews::NativeViews(Scale value) noexcept : scale(value) {}
+NativeOverlays::NativeOverlays(Scale value) noexcept : scale(value) {}
 
-void NativeViews::reserveInsets(std::string_view key, const math::Insets& insets) {
+void NativeOverlays::reserveInsets(std::string_view key, const math::Insets& insets) {
     const math::Insets reserved{.left = std::max(0.0F, insets.left), .top = std::max(0.0F, insets.top), .right = std::max(0.0F, insets.right), .bottom = std::max(0.0F, insets.bottom)};
     const std::scoped_lock lock(mutex);
     reservations.insert_or_assign(std::string(key), reserved);
 }
 
-void NativeViews::releaseInsets(std::string_view key) {
+void NativeOverlays::releaseInsets(std::string_view key) {
     const std::scoped_lock lock(mutex);
     if (const auto found = reservations.find(key); found != reservations.end()) {
         reservations.erase(found);
     }
 }
 
-math::Insets NativeViews::getReservedInsets() const {
+math::Insets NativeOverlays::getReservedInsets() const {
     math::Insets largest;
     {
         const std::scoped_lock lock(mutex);
@@ -38,12 +38,12 @@ math::Insets NativeViews::getReservedInsets() const {
     return {.left = largest.left * pixels, .top = largest.top * pixels, .right = largest.right * pixels, .bottom = largest.bottom * pixels};
 }
 
-void NativeViews::coverApp() {
+void NativeOverlays::coverApp() {
     const std::scoped_lock lock(mutex);
     ++covers;
 }
 
-void NativeViews::uncoverApp() {
+void NativeOverlays::uncoverApp() {
     {
         const std::scoped_lock lock(mutex);
         if (covers > 0) {
@@ -55,7 +55,7 @@ void NativeViews::uncoverApp() {
     core::Log::error("A native view uncovered the app without covering it first.");
 }
 
-bool NativeViews::isAppCovered() const {
+bool NativeOverlays::isAppCovered() const {
     const std::scoped_lock lock(mutex);
     return covers > 0;
 }

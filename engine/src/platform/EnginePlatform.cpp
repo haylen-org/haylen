@@ -28,8 +28,8 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ContractBuffers.hpp"
 #include "platform/ContractScreen.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
-#include "platform/NativeViews.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
@@ -37,7 +37,7 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.kernel)), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.kernel)), platformWindow(RuntimeServices::require<WindowClient>(engineState.kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(engineState.kernel)), desktop(RuntimeServices::find<DesktopClient>(engineState.kernel)), options(engineState.config.lifecycle), reservedInsets(engineState.nativeViews.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.launchReason == core::Engine::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.kernel)), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.kernel)), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.kernel)), platformWindow(RuntimeServices::require<WindowClient>(engineState.kernel)), deviceScreen(RuntimeServices::find<DeviceScreenClient>(engineState.kernel)), desktop(RuntimeServices::find<DesktopClient>(engineState.kernel)), options(engineState.config.lifecycle), reservedInsets(engineState.nativeOverlays.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.launchReason == core::Engine::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.kernel)), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     core::Kernel& kernel = state.kernel;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -414,7 +414,7 @@ core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
 void EnginePlatform::applyCover() {
     const std::optional<ScreenRelay::Screen> screen = state.nativeReplies.getScreenRelay().getShowing();
     hiddenByScreen = screen && screen->opaque;
-    const bool coveredNow = state.nativeViews.isAppCovered() || state.nativeApi.isAppCovered() || screen.has_value();
+    const bool coveredNow = state.nativeOverlays.isAppCovered() || state.nativeApi.isAppCovered() || screen.has_value();
     if (coveredNow == covered) {
         return;
     }
@@ -642,7 +642,7 @@ const math::Insets& EnginePlatform::getReservedInsets() const noexcept {
 }
 
 void EnginePlatform::refreshReservedInsets() {
-    reservedInsets = state.nativeViews.getReservedInsets();
+    reservedInsets = state.nativeOverlays.getReservedInsets();
 }
 
 // The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.

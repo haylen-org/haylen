@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 90 of the contract.
+The engine follows version 91 of the contract.
 
 ## The context content
 
@@ -1557,6 +1557,17 @@ Where the bytes travel.
 | `unordered` | The second bidirectional stream that the connection opens, which delivers every byte once and in order without waiting for the first. |
 | `datagrams` | The datagrams of the session, each of which arrives whole at most once, in any order, or never. |
 
+### `haylen.platform.NativeView`
+
+An interface. One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that. The C++ layer calls it through `platform::NativeViewClient` and implements it through `platform::NativeViewProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `update(frame: struct<NativeViews.Frame>)` | Nothing | `frame` | `unsupported` | Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it. |
+| `setParams(params: string)` | Nothing | `frame` | None | Hands the view the parameters that its node holds now. |
+| `focus()` | Nothing | `frame` | None | Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node. |
+| `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
+
 ### `haylen.platform.VideoDecoder`
 
 An interface. A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that. The C++ layer calls it through `platform::VideoDecoderClient` and implements it through `platform::VideoDecoderProvider`.
@@ -1917,6 +1928,90 @@ What happened to a connection, with what it carries.
 | `maxDatagramSize` | `u32` | The most bytes that one datagram of an opened connection holds. |
 | `roundTrip` | `f64` | The seconds of a round trip that the connection measured. |
 | `text` | `string` | The reason of the server for a closed session or the sentence of a failure, which stays valid while the callback runs. |
+
+### `haylen.platform.NativeViews`
+
+A singleton service. The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason. The C++ layer calls it through `platform::NativeViewsClient` and implements it through `platform::NativeViewsProvider`.
+
+Without a provider: This platform shows no native views inside a GUI, so every `nativeView` node shows its placeholder.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(events: callback<Event>, options: struct<Options>)` | `object<NativeView>` | `frame` | `failed`, `unsupported` | Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives. |
+
+#### The enum `NativeViews.Mode` of platform
+
+How the platform shows a view among the content of the GUI.
+
+| Value | Description |
+| --- | --- |
+| `layered` | The view lies in the window between the canvas of the content under it and the canvases of the content over it. |
+| `texture` | The platform renders the view into a texture that the GUI draws like an image. |
+| `stream` | The plugin pushes the frames of the view into a video stream that the GUI draws with every style and effect of the node. |
+
+#### The enum `NativeViews.Interaction` of platform
+
+Who takes the pointer over a view.
+
+| Value | Description |
+| --- | --- |
+| `cooperative` | The view takes taps and clicks, and a drag that scrolls an area of the GUI around it goes to the GUI. |
+| `nativeFirst` | The view takes every pointer that lands on it. |
+| `none` | The view takes no pointer, so the GUI under it does. |
+
+#### The enum `NativeViews.EventKind` of platform
+
+What a view tells the engine.
+
+| Value | Description |
+| --- | --- |
+| `ready` | The view shows its content. |
+| `failed` | The view failed, such as a plugin that added no view of the name, with the sentence that says why. |
+| `preferredSize` | The view measured the size its content prefers, which a node that fits its content takes. |
+| `focused` | The view took the focus of the keyboard. |
+| `blurred` | The view lost the focus of the keyboard. |
+| `plugin` | The plugin sent an event of its own, with its name and its JSON. |
+
+#### The struct `NativeViews.Options` of platform
+
+What a node asks the platform to show.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the view, which the calls of the bridge to the plugin name it by. |
+| `plugin` | `string` | The id of the plugin that brings the view. |
+| `view` | `string` | The name of the view among the views of the plugin. |
+| `params` | `string` | The parameters of the view as a JSON object. |
+| `mode` | `enum<Mode>` | How the platform shows the view. |
+| `interaction` | `enum<Interaction>` | Who takes the pointer over the view. |
+| `focusable` | `bool` | Whether the view takes the focus of the keyboard. |
+
+#### The struct `NativeViews.Frame` of platform
+
+Where a view lies in one frame, in framebuffer pixels of the window.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rect` | `rect` | The rectangle of the node before its transform. |
+| `linear` | `vec4` | The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one. |
+| `translation` | `vec2` | The translation of the transform of the node. |
+| `clip` | `rect` | The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set. |
+| `clipRadius` | `f32` | The radius of the corners of the clip. |
+| `opacity` | `f32` | The opacity of the view from 0 to 1. |
+| `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
+| `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
+
+#### The struct `NativeViews.Event` of platform
+
+What a view tells the engine, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `size` | `vec2` | The size that the content of the view prefers, in framebuffer pixels. |
+| `name` | `string` | The name of an event of the plugin, which stays valid while the callback runs. |
+| `data` | `string` | The JSON of an event of the plugin, which stays valid while the callback runs. |
+| `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
 
 ### `haylen.platform.TurnScreen`
 

@@ -333,7 +333,7 @@ core::Kernel& Player::getKernel() noexcept {
 core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
     Process& process = Process::getCurrent();
-    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.

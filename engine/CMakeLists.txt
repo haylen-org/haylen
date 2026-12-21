@@ -905,7 +905,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/native/NativeCallback.cpp
   src/platform/native/NativeLibraries.cpp
   src/platform/native/NativeSignature.cpp
-  src/platform/NativeViews.cpp
+  src/platform/NativeOverlays.cpp
   src/platform/ReturnHold.cpp
   src/platform/ReturnHoldPlugin.cpp
   src/platform/PlatformPlugin.cpp

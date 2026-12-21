@@ -45,7 +45,7 @@ namespace haylen::platform {
 class Accessibility;
 class Bridge;
 class Displays;
-class NativeViews;
+class NativeOverlays;
 class Outputs;
 class Screens;
 class System;

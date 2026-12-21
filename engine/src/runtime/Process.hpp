@@ -20,8 +20,8 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "platform/ConsoleRelay.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
-#include "platform/NativeViews.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/EmbeddingService.hpp"
@@ -166,8 +166,8 @@ class Process final {
     }
 
     // The native views of plugins over the app, which the platform services update from any thread, so a reservation or a cover outlives the apps that restart under it.
-    [[nodiscard]] NativeViews& getNativeViews() noexcept {
-        return nativeViews;
+    [[nodiscard]] NativeOverlays& getNativeOverlays() noexcept {
+        return nativeOverlays;
     }
 
     // The player of the process, which the runtime creates once its window can open and which ends with the window.
@@ -223,7 +223,7 @@ class Process final {
     NativeLibraries nativeLibraries;
     PluginStreams pluginStreams;
     ProvidedDisplays providedDisplays;
-    NativeViews nativeViews{&NativeWindow::getScale};
+    NativeOverlays nativeOverlays{&NativeWindow::getScale};
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;
     std::function<std::shared_ptr<io::Package>()> bundledPackage;

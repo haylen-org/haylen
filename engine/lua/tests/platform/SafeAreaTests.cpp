@@ -7,7 +7,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -41,7 +41,7 @@ TEST_F(SafeAreaTest, KeepsTheWholeWindowSafeWhereNothingCoversIt) {
     test::LuaFixture fixture({{"haylen.json", app("fit")}});
     fixture.device().resize({2400.0F, 1080.0F});
     fixture.device().setSafeAreaInsets({.left = 120.0F, .right = 200.0F});
-    fixture.device().getNativeViews().reserveInsets("banner", {.bottom = 108.0F});
+    fixture.device().getNativeOverlays().reserveInsets("banner", {.bottom = 108.0F});
     fixture.frames(1);
     expectSameRect(fixture.engine().getService<haylen::graphics::Viewport>().getSafeRect(), {0.0F, 0.0F, 960.0F, 486.0F});
 

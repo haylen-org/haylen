@@ -59,7 +59,7 @@ using haylen::platform::Process;
         [self removeFromSuperview];
 
         for (HaylenOverlayItem* item in items) {
-            Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
+            Process::getCurrent().getNativeOverlays().releaseInsets(item.key.UTF8String);
         }
     });
     // clang-format on
@@ -104,7 +104,7 @@ using haylen::platform::Process;
 
         [items removeObject:item];
         [item.view removeFromSuperview];
-        Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
+        Process::getCurrent().getNativeOverlays().releaseInsets(item.key.UTF8String);
     });
     // clang-format on
 }
@@ -191,7 +191,7 @@ using haylen::platform::Process;
         for (HaylenOverlayItem* item in items) {
             HaylenPlacement* placement = item.placement;
             if (!item.visible || !placement.reserve || placement.anchor == HaylenPlacementAnchorCenter) {
-                Process::getCurrent().getNativeViews().releaseInsets(item.key.UTF8String);
+                Process::getCurrent().getNativeOverlays().releaseInsets(item.key.UTF8String);
                 continue;
             }
 
@@ -208,7 +208,7 @@ using haylen::platform::Process;
                 insets.right = static_cast<float>(size.width - CGRectGetMinX(frame));
             }
 
-            Process::getCurrent().getNativeViews().reserveInsets(item.key.UTF8String, insets);
+            Process::getCurrent().getNativeOverlays().reserveInsets(item.key.UTF8String, insets);
         }
     });
     // clang-format on

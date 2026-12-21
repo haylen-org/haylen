@@ -224,12 +224,12 @@ TEST_F(ScreensTest, WaitsUntilTheInactiveAppIsActiveAndThenOpens) {
     EXPECT_EQ(codes, (std::vector<std::string>{"busy", "ok"}));
 
     // Native UI that covers the app holds a screen back the same way until it ends.
-    fixture.device().getNativeViews().coverApp();
+    fixture.device().getNativeOverlays().coverApp();
     fixture.frames(1);
     const std::uint64_t held = screens.open("shop", "paywall", {}, {}, record);
     fixture.frames(2);
     EXPECT_EQ(requests.size(), 1U);
-    fixture.device().getNativeViews().uncoverApp();
+    fixture.device().getNativeOverlays().uncoverApp();
     fixture.frames(2);
     ASSERT_EQ(requests.size(), 2U);
     EXPECT_EQ(requests[1].id, held);

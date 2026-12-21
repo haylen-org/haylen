@@ -296,8 +296,8 @@ class TestDevice final : public platform::headless::Device {
     }
 
     // The native views of plugins over the app, which tests reserve edges and cover the app with from any thread, the way native code does.
-    [[nodiscard]] static platform::NativeViews& getNativeViews() {
-        return platform::Process::getCurrent().getNativeViews();
+    [[nodiscard]] static platform::NativeOverlays& getNativeOverlays() {
+        return platform::Process::getCurrent().getNativeOverlays();
     }
 
     // The text input of the platform under the one that the engine shares, which records what reaches it, and whether it shows the plain keyboard, as the last field that it edits.

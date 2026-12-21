@@ -256,8 +256,8 @@ class LayerIsolationTest:
         ]
         sources = {
             "engine/src/platform/EnginePlatform.cpp": '#include "platform/EnginePlatform.hpp"\n',
-            "engine/src/platform/EnginePlatform.hpp": '#include "platform/NativeViews.hpp"\n#include "runtime/NativeWindow.hpp"\n',
-            "engine/src/platform/NativeViews.hpp": "",
+            "engine/src/platform/EnginePlatform.hpp": '#include "platform/NativeOverlays.hpp"\n#include "runtime/NativeWindow.hpp"\n',
+            "engine/src/platform/NativeOverlays.hpp": "",
             "engine/src/runtime/Player.cpp": '#include "runtime/Process.hpp"\n',
         }
         assert LayerIsolationTest.reaches_the_runtime(sources, ["engine/src/platform/EnginePlatform.cpp"]) == ["engine/src/platform/EnginePlatform.hpp includes runtime/NativeWindow.hpp"]

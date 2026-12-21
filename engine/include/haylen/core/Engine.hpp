@@ -42,7 +42,7 @@ class LaunchStack;
 class NativeApi;
 class NativeLibraries;
 class NativeRepliesService;
-class NativeViews;
+class NativeOverlays;
 class Outputs;
 class PluginStreams;
 class ProvidedDisplays;
@@ -413,7 +413,7 @@ class Engine final {
         Kernel& kernel;
         platform::Window& window;
         const platform::LaunchStack& launches;
-        const platform::NativeViews& nativeViews;
+        const platform::NativeOverlays& nativeOverlays;
         platform::SystemStateService& systemState;
         platform::NativeRepliesService& nativeReplies;
         platform::ConsoleRelay& console;

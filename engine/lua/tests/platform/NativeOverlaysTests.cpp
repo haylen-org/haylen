@@ -10,7 +10,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "support/EventLog.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -19,7 +19,7 @@ namespace haylen::lua::platform {
 TEST(ReservedInsetsTest, WidensTheSafeAreaAndPublishesEveryChange) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
-    haylen::platform::NativeViews& views = fixture.device().getNativeViews();
+    haylen::platform::NativeOverlays& views = fixture.device().getNativeOverlays();
     std::vector<std::string> log;
     const test::EventLog events(engine, log, {"windowSafeAreaChanged"});
     fixture.device().setSafeAreaInsets({.top = 40.0F});
@@ -53,7 +53,7 @@ TEST(ReservedInsetsTest, WidensTheSafeAreaAndPublishesEveryChange) {
 
 TEST(ReservedInsetsTest, ReadsTheReservationsFromLuaInDesignUnits) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
-    fixture.device().getNativeViews().reserveInsets("banner", {.left = 20.0F, .bottom = 100.0F});
+    fixture.device().getNativeOverlays().reserveInsets("banner", {.left = 20.0F, .bottom = 100.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("local insets = require('haylen.viewport').reservedInsets() return table.concat({insets.left, insets.top, insets.right, insets.bottom}, ',')"), "10.0,0.0,0.0,50.0");
     EXPECT_EQ(fixture.lua("local safe = require('haylen.viewport').safeRect() return table.concat({safe.x, safe.y, safe.width, safe.height}, ',')"), "10.0,0.0,950.0,490.0");

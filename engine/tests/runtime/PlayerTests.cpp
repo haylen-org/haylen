@@ -48,7 +48,7 @@
 #include "haylen/platform/WindowProvider.hpp"
 #include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/port/Provision.hpp"
-#include "platform/NativeViews.hpp"
+#include "platform/NativeOverlays.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
@@ -497,7 +497,7 @@ class PlayerTest : public ::testing::Test {
         std::array<char*, 2> arguments{program.data(), package.data()};
         create(arguments, [] { return std::make_unique<gpu::NullDevice>(); });
         Player::initialize();
-        Process::getCurrent().getNativeViews().reserveInsets("banner", {.bottom = 50.0F});
+        Process::getCurrent().getNativeOverlays().reserveInsets("banner", {.bottom = 50.0F});
         Player::frame(1.0 / 60.0);
         const bool doubled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 100.0F};
 
@@ -505,7 +505,7 @@ class PlayerTest : public ::testing::Test {
         Player::frame(1.0 / 60.0);
         const bool tripled = startedEngines.size() == 1 && startedEngines.back()->getReservedInsets() == math::Insets{.bottom = 150.0F};
 
-        Process::getCurrent().getNativeViews().releaseInsets("banner");
+        Process::getCurrent().getNativeOverlays().releaseInsets("banner");
         Player::cleanup();
         Process::getCurrent().setWindow(nullptr);
         return doubled && tripled ? Outcome::Clean : Outcome::EdgesMisplaced;
@@ -743,7 +743,7 @@ TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
 }
 
 // Native views reserve edges in the units that the system gives the window, which the engine reads in framebuffer pixels at the scale that the window has in each frame.
-TEST_F(PlayerTest, ReadsTheEdgesThatNativeViewsReserveAtTheScaleOfTheWindow) {
+TEST_F(PlayerTest, ReadsTheEdgesThatNativeOverlaysReserveAtTheScaleOfTheWindow) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(reserveEdges))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
