@@ -2,7 +2,68 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 65 of the contract.
+The engine follows version 66 of the contract.
+
+## The context conversation
+
+The branching conversations of the app, which the built-in plugin `haylen.conversation` provides: the `conversation` asset of `.conversation` files, and the walks through a conversation that plugins of every language run, each with its line, its choices, its variables and the commands of the app that it ran.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.conversation`.
+
+### `haylen.conversation.Conversations`
+
+A singleton service. The walks through conversations, each one read from the text of a `.conversation` document and ended by `release` or the end of its owner. The C++ layer calls it through `conversation::ConversationsClient` and implements it through `conversation::ConversationsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(document: string, node: string, owner: owner, options: struct<Options>)` | `handle<Walk>` | `frame` | `invalid`, `stale`, `unsupported` | Reads a conversation from the text of its document and starts a walk at a node, which runs to the first line, the first choices or the end. |
+| `restore(document: string, saved: string, owner: owner)` | `handle<Walk>` | `frame` | `invalid`, `stale` | Reads a conversation from the text of its document and brings back a walk that `save` kept, where it stood. |
+| `release(walk: handle<Walk>)` | Nothing | `frame` | `stale` | Ends a walk. |
+| `getLine(walk: handle<Walk>)` | `struct<Line>` | `frame` | `stale` | Returns the line that a walk shows. The line stays valid until the next call of the service. |
+| `getChoices(walk: handle<Walk>, choices: sink<Choice>)` | Nothing | `frame` | `stale` | Writes the choices that a walk offers, which their conditions allow, in the order that `choose` takes, or none while the walk shows a line or finished. |
+| `isFinished(walk: handle<Walk>)` | `bool` | `frame` | `stale` | Tells whether a walk reached the end of its conversation. |
+| `advance(walk: handle<Walk>)` | Nothing | `frame` | `invalid`, `stale` | Goes on from the line that a walk shows, to the next line, the next choices or the end. |
+| `choose(walk: handle<Walk>, place: u32)` | Nothing | `frame` | `invalid`, `stale` | Takes a choice of those that `getChoices` returned and goes on from it. |
+| `getVariable(walk: handle<Walk>, name: string)` | `variant` | `frame` | `stale` | Returns the value of a variable of a walk. |
+| `setVariable(walk: handle<Walk>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a variable of a walk, which the conditions of the next steps read. |
+| `takeCommands(walk: handle<Walk>, commands: sink<Command>)` | Nothing | `frame` | `stale` | Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them. |
+| `save(walk: handle<Walk>)` | `string` | `frame` | `stale` | Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service. |
+
+#### The struct `Conversations.Options` of conversation
+
+How a walk starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `variables` | `variant` | A map of the values of variables that lie over the defaults of the conversation, or null for none. |
+| `seed` | `u64` | The seed of the generator that picks among the variants of a line, so the same seed walks the same way. |
+
+#### The struct `Conversations.Line` of conversation
+
+The line that a walk shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `speaker` | `string` | Who speaks, which is empty for a line without a speaker. |
+| `text` | `string` | The text of the line, a key of the localization catalog or the text itself, which is empty while the walk shows no line. |
+| `tags` | `list<string>` | The tags of the line, such as a mood that the interface of the app shows. |
+
+#### The struct `Conversations.Choice` of conversation
+
+A choice that a walk offers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `text` | `string` | The text of the choice, a key of the localization catalog or the text itself. |
+
+#### The struct `Conversations.Command` of conversation
+
+A command of the app that a walk ran.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the command. |
+| `arguments` | `variant` | The arguments of the command as the document writes them, or null for none. |
 
 ## The context core
 

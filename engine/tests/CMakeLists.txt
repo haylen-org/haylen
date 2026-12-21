@@ -167,6 +167,7 @@ set(HAYLEN_TEST_SOURCES
   content/RecordCacheTests.cpp
   content/ShardTests.cpp
   conversation/ConversationTests.cpp
+  conversation/ConversationsServiceTests.cpp
   core/AppConfigTests.cpp
   core/AppIdentifierTests.cpp
   core/Base64Tests.cpp

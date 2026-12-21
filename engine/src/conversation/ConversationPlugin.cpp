@@ -12,9 +12,11 @@ void ConversationPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.conversation");
     definition.setName("Conversation");
     definition.provide(*this);
+    definition.provide(ConversationsClient::kName, conversations.getObject());
 }
 
 void ConversationPlugin::start(core::Engine& engine) {
+    conversations.start(engine);
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<conversation::Conversation>, std::shared_ptr<conversation::Conversation>, conversation::Conversation>({
         .name = "conversation",

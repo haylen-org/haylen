@@ -518,6 +518,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/conversation/Conversation.cpp
   src/conversation/ConversationPlugin.cpp
   src/conversation/ConversationState.cpp
+  src/conversation/ConversationsService.cpp
   src/conversation/Expression.cpp
   src/core/AppConfig.cpp
   src/core/AppIdentifier.cpp

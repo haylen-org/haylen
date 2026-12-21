@@ -1,0 +1,347 @@
+{
+  "context": "conversation",
+  "documentation": "The branching conversations of the app, which the built-in plugin `haylen.conversation` provides: the `conversation` asset of `.conversation` files, and the walks through a conversation that plugins of every language run, each with its line, its choices, its variables and the commands of the app that it ran.",
+  "luaModules": [
+    "haylen.conversation"
+  ],
+  "services": [
+    {
+      "name": "Conversations",
+      "kind": "singleton",
+      "documentation": "The walks through conversations, each one read from the text of a `.conversation` document and ended by `release` or the end of its owner.",
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a walk starts.",
+          "fields": [
+            {
+              "name": "variables",
+              "type": "variant",
+              "documentation": "A map of the values of variables that lie over the defaults of the conversation, or null for none."
+            },
+            {
+              "name": "seed",
+              "type": "u64",
+              "documentation": "The seed of the generator that picks among the variants of a line, so the same seed walks the same way."
+            }
+          ]
+        },
+        {
+          "name": "Line",
+          "documentation": "The line that a walk shows.",
+          "fields": [
+            {
+              "name": "speaker",
+              "type": "string",
+              "documentation": "Who speaks, which is empty for a line without a speaker."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text of the line, a key of the localization catalog or the text itself, which is empty while the walk shows no line."
+            },
+            {
+              "name": "tags",
+              "type": "list<string>",
+              "documentation": "The tags of the line, such as a mood that the interface of the app shows."
+            }
+          ]
+        },
+        {
+          "name": "Choice",
+          "documentation": "A choice that a walk offers.",
+          "fields": [
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text of the choice, a key of the localization catalog or the text itself."
+            }
+          ]
+        },
+        {
+          "name": "Command",
+          "documentation": "A command of the app that a walk ran.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the command."
+            },
+            {
+              "name": "arguments",
+              "type": "variant",
+              "documentation": "The arguments of the command as the document writes them, or null for none."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Reads a conversation from the text of its document and starts a walk at a node, which runs to the first line, the first choices or the end.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "document",
+              "type": "string",
+              "documentation": "The JSON text of the conversation, as a `.conversation` file holds it."
+            },
+            {
+              "name": "node",
+              "type": "string",
+              "documentation": "The name of the node that the walk starts at."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the walk, whose end ends it, or 0 for a walk that lasts until it is released."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the walk starts."
+            }
+          ],
+          "returns": {
+            "type": "handle<Walk>",
+            "documentation": "The handle of the walk."
+          }
+        },
+        {
+          "name": "restore",
+          "documentation": "Reads a conversation from the text of its document and brings back a walk that `save` kept, where it stood.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "document",
+              "type": "string",
+              "documentation": "The JSON text of the conversation, which is the one that the walk was saved from."
+            },
+            {
+              "name": "saved",
+              "type": "string",
+              "documentation": "The text that `save` returned."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the walk, whose end ends it, or 0 for a walk that lasts until it is released."
+            }
+          ],
+          "returns": {
+            "type": "handle<Walk>",
+            "documentation": "The handle of the walk."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Ends a walk.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ]
+        },
+        {
+          "name": "getLine",
+          "documentation": "Returns the line that a walk shows. The line stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ],
+          "returns": {
+            "type": "struct<Line>",
+            "documentation": "The line, whose text is empty while the walk offers choices or finished."
+          }
+        },
+        {
+          "name": "getChoices",
+          "documentation": "Writes the choices that a walk offers, which their conditions allow, in the order that `choose` takes, or none while the walk shows a line or finished.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "choices",
+              "type": "sink<Choice>",
+              "documentation": "The sink that receives each choice."
+            }
+          ]
+        },
+        {
+          "name": "isFinished",
+          "documentation": "Tells whether a walk reached the end of its conversation.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the walk finished."
+          }
+        },
+        {
+          "name": "advance",
+          "documentation": "Goes on from the line that a walk shows, to the next line, the next choices or the end.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ]
+        },
+        {
+          "name": "choose",
+          "documentation": "Takes a choice of those that `getChoices` returned and goes on from it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "place",
+              "type": "u32",
+              "documentation": "The place of the choice in the list of `getChoices`, from 0."
+            }
+          ]
+        },
+        {
+          "name": "getVariable",
+          "documentation": "Returns the value of a variable of a walk.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the variable."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The value, a boolean, a number, a text, a list or a map, or null for a variable without a value."
+          }
+        },
+        {
+          "name": "setVariable",
+          "documentation": "Sets a variable of a walk, which the conditions of the next steps read.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the variable."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "The value, a boolean, a number, a text, a list, a map or null."
+            }
+          ]
+        },
+        {
+          "name": "takeCommands",
+          "documentation": "Writes the commands of the app that a walk ran since the last call, in the order they ran, and forgets them.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            },
+            {
+              "name": "commands",
+              "type": "sink<Command>",
+              "documentation": "The sink that receives each command."
+            }
+          ]
+        },
+        {
+          "name": "save",
+          "documentation": "Keeps the state of a walk as text, which `restore` takes, so a saved game resumes the conversation where it stood. The text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "walk",
+              "type": "handle<Walk>",
+              "documentation": "The walk."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The JSON text of the state."
+          }
+        }
+      ]
+    }
+  ]
+}
