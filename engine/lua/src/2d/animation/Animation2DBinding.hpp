@@ -7,6 +7,7 @@
 
 #include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/math/Vec2.hpp"
 
 struct lua_State;
 
@@ -23,6 +24,8 @@ class Animation2DBinding final {
     static constexpr std::array<std::string_view, 7> kFrameFields{"source", "pivot", "duration", "ticks", "boxes", "points", "events"};
     static constexpr std::array<std::string_view, 5> kBoxFields{"name", "x", "y", "width", "height"};
     static constexpr std::array<std::string_view, 3> kPointFields{"name", "x", "y"};
+    // The pivot of `atlas:apply` for the frames without a pivot of their own, the center of the untrimmed frame.
+    static constexpr haylen::math::Vec2 kCenterPivot{0.5F, 0.5F};
 
     [[nodiscard]] static float readFramesPerSecond(lua_State* L, int index);
 

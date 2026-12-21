@@ -557,11 +557,8 @@ int Animation2DBinding::atlasSource(lua_State* L) {
 int Animation2DBinding::atlasApply(lua_State* L) {
     const haylen::animation2d::SpriteAtlas& atlas = lua::Userdata::check<haylen::animation2d::SpriteAtlas>(L, 1);
     haylen::graphics2d::Sprite& sprite = lua::Userdata::check<haylen::graphics2d::Sprite>(L, 2);
-    const haylen::animation2d::SpriteFrame& frame = atlas.getFrame(lua::Stack::read<std::string_view>(L, 3));
-    sprite.texture = atlas.getTexture();
-    sprite.source = frame.source;
-    sprite.size = frame.source.getSize();
-    sprite.pivot = (haylen::math::Vec2{0.5F, 0.5F} * frame.originalSize - frame.offset) / frame.source.getSize();
+    const haylen::graphics2d::AtlasRegion2D region(atlas.getFrame(lua::Stack::read<std::string_view>(L, 3)));
+    region.apply(sprite, atlas.getTexture(), kCenterPivot);
     return 0;
 }
 
