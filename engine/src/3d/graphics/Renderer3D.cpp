@@ -649,7 +649,9 @@ struct Renderer3D::State {
         std::array<float, 4> diffuseTransmission{};
         std::array<float, 4> flakes{};
         std::array<float, 4> flakeColor{};
-        std::array<std::array<float, 4>, 24> maps{};
+        std::array<float, 4> subsurface{};
+        std::array<float, 4> subsurfaceRadius{};
+        std::array<std::array<float, 4>, 28> maps{};
     };
 
     // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
@@ -2039,6 +2041,9 @@ Renderer3D::State::LayersBlock Renderer3D::State::makeLayersBlock(const Material
     const math::Color specular = options.specularColor.getLinear();
     const math::Color diffuse = options.diffuseTransmissionColor.getLinear();
     const math::Color flake = options.flakeColor.getLinear();
+    const math::Color subsurface = options.subsurfaceColor.getLinear();
+    const math::Color& radiusScale = options.subsurfaceRadiusScale;
+    const float radius = options.subsurfaceRadius;
     LayersBlock block{
         .clearcoat = {options.clearcoat, options.clearcoatRoughness, options.clearcoatNormalScale, 0.0F},
         .sheen = {sheen.r, sheen.g, sheen.b, options.sheenRoughness},
@@ -2048,9 +2053,11 @@ Renderer3D::State::LayersBlock Renderer3D::State::makeLayersBlock(const Material
         .diffuseTransmission = {diffuse.r, diffuse.g, diffuse.b, options.diffuseTransmission},
         .flakes = {options.flakes, options.flakeDensity, options.flakeTilt, options.flakeRoughness},
         .flakeColor = {flake.r, flake.g, flake.b, 0.0F},
+        .subsurface = {subsurface.r, subsurface.g, subsurface.b, options.subsurface},
+        .subsurfaceRadius = {radius * radiusScale.r, radius * radiusScale.g, radius * radiusScale.b, options.subsurfaceAnisotropy},
     };
 
-    const std::array<const Material3D::LayerMap*, 12> maps = Material3D::getLayerMaps(options);
+    const std::array<const Material3D::LayerMap*, 14> maps = Material3D::getLayerMaps(options);
     for (std::size_t index = 0; index < maps.size(); ++index) {
         const Material3D::LayerMap& map = *maps[index];
         const float cosine = std::cos(map.rotation);

@@ -145,6 +145,23 @@ TEST_F(Material3DTest, TakesLayersWithinTheRangesOfTheirExtensions) {
     }
 }
 
+// Subsurface scattering draws through the variants of the layers, with a radius above 0 and an anisotropy between its ends.
+TEST_F(Material3DTest, TakesSubsurfaceScatteringWithARadiusAndAnAnisotropyBetweenItsEnds) {
+    const Material3D skin = Material3D::create({.thickness = 0.02F, .subsurface = 1.0F, .subsurfaceColor = {.r = 1.0F, .g = 0.6F, .b = 0.5F}, .subsurfaceRadius = 0.005F, .subsurfaceAnisotropy = 0.8F});
+    EXPECT_TRUE(skin.hasLayers());
+    EXPECT_FALSE(Material3D::create({.subsurfaceRadius = 0.1F}).hasLayers());
+
+    EXPECT_THROW(static_cast<void>(Material3D::create({.subsurface = 1.5F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.subsurfaceRadiusScale = {.g = std::numeric_limits<float>::infinity()}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Material3D::create({.subsurfaceRadius = 0.0F})), std::invalid_argument);
+    try {
+        static_cast<void>(Material3D::create({.subsurfaceAnisotropy = 1.0F}));
+        ADD_FAILURE() << "The material took a subsurface anisotropy of 1.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The subsurface anisotropy of a material must lie between -1 and 1, without either end.");
+    }
+}
+
 // Every map of the layers names a layer of one texture array of values, the first or second texture coordinates and a wrap without a border.
 TEST_F(Material3DTest, TakesTheMapsOfItsLayersFromOneTextureArrayOfValues) {
     test::EngineFixture fixture;

@@ -61,11 +61,11 @@ bool Material3D::hasSurfaceTextures() const noexcept {
 bool Material3D::hasLayers() const noexcept {
     const Options& options = state->options;
     const bool reflects = options.specular != 1.0F || options.specularColor != math::Color::white() || options.clearcoat > 0.0F || options.sheenColor != math::Color::black() || options.iridescence > 0.0F || options.anisotropy > 0.0F;
-    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.layerTexture.isValid();
+    return reflects || options.diffuseTransmission > 0.0F || options.flakes > 0.0F || options.subsurface > 0.0F || options.layerTexture.isValid();
 }
 
-std::array<const Material3D::LayerMap*, 12> Material3D::getLayerMaps(const Options& options) noexcept {
-    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap};
+std::array<const Material3D::LayerMap*, 14> Material3D::getLayerMaps(const Options& options) noexcept {
+    return {&options.clearcoatMap, &options.clearcoatRoughnessMap, &options.clearcoatNormalMap, &options.sheenColorMap, &options.sheenRoughnessMap, &options.specularMap, &options.specularColorMap, &options.iridescenceMap, &options.iridescenceThicknessMap, &options.anisotropyMap, &options.diffuseTransmissionMap, &options.diffuseTransmissionColorMap, &options.subsurfaceMap, &options.subsurfaceColorMap};
 }
 
 const Material3D::Options& Material3D::getOptions() const noexcept {
@@ -269,7 +269,8 @@ void Material3D::checkLayers(const Options& options) {
     checkShare(options.flakes, "share of flakes");
     checkShare(options.flakeTilt, "flake tilt");
     checkShare(options.flakeRoughness, "flake roughness");
-    const std::array<math::Color, 4> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.flakeColor};
+    checkShare(options.subsurface, "subsurface");
+    const std::array<math::Color, 6> colors{options.specularColor, options.sheenColor, options.diffuseTransmissionColor, options.flakeColor, options.subsurfaceColor, options.subsurfaceRadiusScale};
     const bool finite = std::isfinite(options.clearcoatNormalScale) && std::isfinite(options.anisotropyRotation) && std::ranges::all_of(colors, &Material3D::isFinite);
     if (!finite) {
         throw std::invalid_argument("The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.");
@@ -286,6 +287,14 @@ void Material3D::checkLayers(const Options& options) {
 
     if (!(std::isfinite(options.flakeDensity) && options.flakeDensity > 0.0F)) {
         throw std::invalid_argument("The flake density of a material must be a finite number of cells above 0 for each unit of its texture coordinates.");
+    }
+
+    if (!(std::isfinite(options.subsurfaceRadius) && options.subsurfaceRadius > 0.0F)) {
+        throw std::invalid_argument("The subsurface radius of a material must be a finite number of meters above 0.");
+    }
+
+    if (!(options.subsurfaceAnisotropy > -1.0F && options.subsurfaceAnisotropy < 1.0F)) {
+        throw std::invalid_argument("The subsurface anisotropy of a material must lie between -1 and 1, without either end.");
     }
 
     const graphics::Texture& texture = options.layerTexture;

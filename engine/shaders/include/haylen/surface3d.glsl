@@ -1,4 +1,4 @@
-// The surface contract of 3D, which a surface shader includes to draw in every pass of the 3D renderer: the depth prepass and the G-buffer of a view, its lit and unlit passes, its transparency and the shadow maps of its lights. A source includes this file and defines two blocks: `surface_vertex`, whose `void haylen_vertex(inout HaylenVertex v)` may move each vertex in the world, and `surface_fragment`, whose `void haylen_surface(HaylenFragment f, inout HaylenSurface s)` gives each point its color, alpha, normal and the metallic and roughness model of glTF, with the uniform blocks and textures of the material that each block reads. The library declares the program `surface3d` and the variants of every pass, which the renderer picks by the mesh, the material and the view, so a surface shader of an app or a plugin draws everywhere the surfaces of the engine draw. The renderer compiles it with `HAYLEN_UV` for a mesh with texture coordinates, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_NORMAL` and `HAYLEN_TANGENT` for its normals and tangents, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view, `HAYLEN_LAYERS` for a lit surface whose layers, the specular layer, the clear coat, the sheen, the thin film, the stretched highlight and the diffuse light that passes from behind, its lights reflect, which with texture coordinates also reads the second texture coordinates of its mesh, or the first ones of a mesh without them, as `HAYLEN_UV1`, `HAYLEN_SHADOWS`, `HAYLEN_OCCLUSION` and `HAYLEN_TRANSMISSION` for a lit surface that reads the shadows, the light of the screen and the light behind it, which also reads the depth of the G-buffer of its view, `HAYLEN_PCSS` and `HAYLEN_MOMENTS` for a surface that reads shadows in a view whose lights soften them by the size of their source or filter them through the moments of their depth, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_GBUFFER` and `HAYLEN_MOTION` for the G-buffer and its motion, `HAYLEN_REVEAL` for the revealage of weighted transparency, which writes the alpha alone, `HAYLEN_CASTER` for the shadow maps, which write depth alone, or with `HAYLEN_MOMENTS` also the moments of their depth for the variance filters, or with `HAYLEN_TRANSMITTANCE` the share of each color of the light that a transparent surface lets through and its depth, into the transmittance map of the shadows, `HAYLEN_SOFT` for a blended surface that fades where it meets the surfaces behind it, as soft particles do, which reads the depth of the G-buffer of its view, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, as `haylen/deform3d.glsl` deforms it in every pass before the vertex hook runs, `HAYLEN_OUTLINE` for the mask of the outlines of a view, which writes how much of each pixel the surface covers, in sight or behind other surfaces, and its style, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose hook moves the point that each pixel shows, as a shape that a ray marches through does, which every pass lights and writes the depth of.
+// The surface contract of 3D, which a surface shader includes to draw in every pass of the 3D renderer: the depth prepass and the G-buffer of a view, its lit and unlit passes, its transparency and the shadow maps of its lights. A source includes this file and defines two blocks: `surface_vertex`, whose `void haylen_vertex(inout HaylenVertex v)` may move each vertex in the world, and `surface_fragment`, whose `void haylen_surface(HaylenFragment f, inout HaylenSurface s)` gives each point its color, alpha, normal and the metallic and roughness model of glTF, with the uniform blocks and textures of the material that each block reads. The library declares the program `surface3d` and the variants of every pass, which the renderer picks by the mesh, the material and the view, so a surface shader of an app or a plugin draws everywhere the surfaces of the engine draw. The renderer compiles it with `HAYLEN_UV` for a mesh with texture coordinates, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_NORMAL` and `HAYLEN_TANGENT` for its normals and tangents, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view, `HAYLEN_LAYERS` for a lit surface whose layers, the specular layer, the clear coat, the sheen, the thin film, the stretched highlight, the diffuse light that passes from behind and the light that scatters under it, its lights reflect, which with texture coordinates also reads the second texture coordinates of its mesh, or the first ones of a mesh without them, as `HAYLEN_UV1`, `HAYLEN_SHADOWS`, `HAYLEN_OCCLUSION` and `HAYLEN_TRANSMISSION` for a lit surface that reads the shadows, the light of the screen and the light behind it, which also reads the depth of the G-buffer of its view, `HAYLEN_PCSS` and `HAYLEN_MOMENTS` for a surface that reads shadows in a view whose lights soften them by the size of their source or filter them through the moments of their depth, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_GBUFFER` and `HAYLEN_MOTION` for the G-buffer and its motion, `HAYLEN_REVEAL` for the revealage of weighted transparency, which writes the alpha alone, `HAYLEN_CASTER` for the shadow maps, which write depth alone, or with `HAYLEN_MOMENTS` also the moments of their depth for the variance filters, or with `HAYLEN_TRANSMITTANCE` the share of each color of the light that a transparent surface lets through and its depth, into the transmittance map of the shadows, `HAYLEN_SOFT` for a blended surface that fades where it meets the surfaces behind it, as soft particles do, which reads the depth of the G-buffer of its view, `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, as `haylen/deform3d.glsl` deforms it in every pass before the vertex hook runs, `HAYLEN_OUTLINE` for the mask of the outlines of a view, which writes how much of each pixel the surface covers, in sight or behind other surfaces, and its style, and `HAYLEN_FRAGMENT_DEPTH` for a source that declares `fragdepth` in its variants, whose hook moves the point that each pixel shows, as a shape that a ray marches through does, which every pass lights and writes the depth of.
 @feature gbuffer HAYLEN_GBUFFER
 @feature caster HAYLEN_CASTER
 @feature reveal HAYLEN_REVEAL
@@ -83,7 +83,7 @@ flat out vec4 haylen_motion_pixels;
 #ifdef HAYLEN_MASK
 out vec3 haylen_object_position;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
+#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_LAYERS)
 flat out float haylen_model_scale;
 #endif
 
@@ -209,8 +209,8 @@ void main() {
 #ifdef HAYLEN_MASK
     haylen_object_position = position;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
-    // The thickness of a transmissive surface follows the scale of its instance, the mean of the lengths of its axes.
+#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_LAYERS)
+    // The thickness of a transmissive or scattering surface follows the scale of its instance, the mean of the lengths of its axes.
     haylen_model_scale = (length(model[0].xyz) + length(model[1].xyz) + length(model[2].xyz)) / 3.0;
 #endif
 }
@@ -250,7 +250,7 @@ flat in vec4 haylen_motion_pixels;
 #ifdef HAYLEN_MASK
 in vec3 haylen_object_position;
 #endif
-#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE)
+#if defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_TRANSMITTANCE) || defined(HAYLEN_LAYERS)
 flat in float haylen_model_scale;
 #endif
 
@@ -331,6 +331,10 @@ struct HaylenSurface {
     vec3 anisotropy_direction;
     float diffuse_transmission;
     vec3 diffuse_transmission_color;
+    float subsurface;
+    vec3 subsurface_color;
+    vec3 subsurface_radius;
+    float subsurface_anisotropy;
     float additive;
 };
 
@@ -411,6 +415,10 @@ HaylenSurface haylen_default_surface(HaylenFragment f) {
     s.anisotropy_direction = vec3(0.0);
     s.diffuse_transmission = 0.0;
     s.diffuse_transmission_color = vec3(1.0);
+    s.subsurface = 0.0;
+    s.subsurface_color = vec3(1.0);
+    s.subsurface_radius = vec3(0.01, 0.005, 0.0025);
+    s.subsurface_anisotropy = 0.0;
     s.additive = 0.0;
     return s;
 }
@@ -512,7 +520,14 @@ void main() {
     s.transmission = 0.0;
 #endif
     float roughness = haylen_filter_roughness(s.roughness, s.normal);
-    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color);
+    float curvature = 0.0;
+    float thickness = 0.0;
+#ifdef HAYLEN_LAYERS
+    // The curve of the mesh in 1 over meters, how far its normal turns across a pixel over how far the pixel spans, which the light under a scattering surface wraps around.
+    curvature = length(fwidth(f.face_normal)) / max(length(fwidth(f.world_position)), 1e-6);
+    thickness = s.thickness * haylen_model_scale;
+#endif
+    HaylenLayers layers = HaylenLayers(s.specular, s.specular_color, s.clearcoat, haylen_filter_roughness(s.clearcoat_roughness, s.clearcoat_normal), s.clearcoat_normal, s.sheen_color, s.sheen_roughness, s.iridescence, s.iridescence_ior, s.iridescence_thickness, s.anisotropy, s.anisotropy_direction, s.diffuse_transmission, s.diffuse_transmission_color, s.subsurface, s.subsurface_color, s.subsurface_radius, s.subsurface_anisotropy, curvature, thickness);
     result.rgb = haylen_light_surface(s.normal, f.view_direction, f.world_position, f.face_normal, s.base_color, s.metallic, roughness, s.occlusion, s.transmission, s.ior, layers) + s.emission;
 #ifdef HAYLEN_TRANSMISSION
     result.rgb += haylen_transmit_light(s.normal, f.view_direction, f.world_position, s.base_color, s.metallic, s.roughness, s.transmission, s.ior, s.dispersion, s.refraction, s.thickness * haylen_model_scale, s.attenuation_color, s.attenuation, haylen_draw_depth);

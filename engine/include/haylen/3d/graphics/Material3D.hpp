@@ -85,7 +85,7 @@ class Material3D final {
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
 
-        // The light that passes through a lit surface, as glass, water and gems let it, by the transmission of glTF: the share of the light behind the surface that passes, from 0 to 1, which takes the place of the light that the surface scatters, tinted by its base color and bent by its index of refraction, which also sets how much a dielectric reflects, the refraction that says the shape of the volume the light crosses, thin by default, and the thickness in meters of that volume, along the scale of its instance, inside which the light takes the attenuation color after the attenuation distance in meters. A thin wall, or a thickness of 0 whatever the refraction, bends and tints nothing, as the thin-walled surfaces of glTF do. A transmissive surface draws after every opaque and masked surface and the sky, which it shows behind it, blurred by its roughness, and draws in the blended queue whatever its alpha mode.
+        // The light that passes through a lit surface, as glass, water and gems let it, by the transmission of glTF: the share of the light behind the surface that passes, from 0 to 1, which takes the place of the light that the surface scatters, tinted by its base color and bent by its index of refraction, which also sets how much a dielectric reflects, the refraction that says the shape of the volume the light crosses, thin by default, and the thickness in meters of that volume, along the scale of its instance, inside which the light takes the attenuation color after the attenuation distance in meters. A thin wall, or a thickness of 0 whatever the refraction, bends and tints nothing, as the thin-walled surfaces of glTF do. The light behind a surface with subsurface scattering crosses at least that thickness. A transmissive surface draws after every opaque and masked surface and the sky, which it shows behind it, blurred by its roughness, and draws in the blended queue whatever its alpha mode.
         float transmission = 0.0F;
         float ior = 1.5F;
         Refraction refraction = Refraction::Thin;
@@ -118,7 +118,14 @@ class Material3D final {
         float flakeRoughness = 0.2F;
         math::Color flakeColor = math::Color::white();
 
-        // The maps of the layers, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
+        // The subsurface scattering of a lit surface that light enters, wanders under and leaves elsewhere, as skin, wax, marble, milk and leaves do, by the subsurface of OpenPBR: its share of the diffuse light from 0 to 1, the color that the light takes under the surface, sRGB, times the base color, the radius in meters that the light wanders before it leaves, scaled for each color by the radius scale, linear, so red light wanders farthest under skin, and the anisotropy of its scattering from -1 for light that turns back to 1 for light that goes on, without either end. The light wraps past the edge between light and shadow by as much as the radius spans of the curve of the surface, and the light behind a thin part, such as an ear or a nostril, shows through by the thickness of the material, or by the distance through the casters in front of the point that the shadows of a light that casts them measure, whichever is larger, as it fades over the radius.
+        float subsurface = 0.0F;
+        math::Color subsurfaceColor = math::Color::white();
+        float subsurfaceRadius = 0.01F;
+        math::Color subsurfaceRadiusScale{1.0F, 0.5F, 0.25F, 1.0F};
+        float subsurfaceAnisotropy = 0.0F;
+
+        // The maps of the layers, each a layer of one texture array of the color space `Linear`, so a material binds all of them through one texture. Each map scales its value by the channel that glTF names: the red of the clear coat, the green of its roughness and the colors of its normal map, the colors of the sheen color and the alpha of the sheen roughness, the alpha of the specular strength and the colors of the specular color, the red of the thin film and the green of its thickness, which picks it from the minimum to the maximum, the red and green of the direction of the anisotropy from -1 to 1 with its strength in the blue, and the alpha of the diffuse transmission with the colors of its color, and the red of the subsurface with the colors of its color. The maps of colors hold sRGB values, which the surface decodes, so every map of the array keeps its values as they are.
         graphics::Texture layerTexture{};
         LayerMap clearcoatMap{};
         LayerMap clearcoatRoughnessMap{};
@@ -132,6 +139,8 @@ class Material3D final {
         LayerMap anisotropyMap{};
         LayerMap diffuseTransmissionMap{};
         LayerMap diffuseTransmissionColorMap{};
+        LayerMap subsurfaceMap{};
+        LayerMap subsurfaceColorMap{};
 
         // Whether the back faces draw too, which a surface seen from both sides, such as a leaf, needs. A blended surface of a view that sorts its blended surfaces draws its back faces before its front faces, so its far side shows through its near side.
         bool doubleSided = false;
@@ -152,7 +161,7 @@ class Material3D final {
     static constexpr std::string_view kSurfaceProgram = "surface3d";
     static constexpr std::string_view kRawProgram = "raw3d";
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a value of a layer that is not finite, a layer texture that is not a texture array of the color space `Linear`, or a map of the layers whose layer the layer texture lacks, whose texture coordinates are neither 0 nor 1, whose transform is not finite or that wraps to a border.
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, a metallic and roughness, normal or occlusion texture whose color space is not `Linear`, a strength, roughness or share of a layer or its flakes outside 0 to 1, a dispersion or a thickness of the thin film below 0, an index of refraction of the thin film below 1, a flake density that is not above 0, a subsurface radius that is not above 0, a subsurface anisotropy that does not lie between -1 and 1, a value of a layer that is not finite, a layer texture that is not a texture array of the color space `Linear`, or a map of the layers whose layer the layer texture lacks, whose texture coordinates are neither 0 nor 1, whose transform is not finite or that wraps to a border.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -176,11 +185,11 @@ class Material3D final {
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
     [[nodiscard]] bool hasSurfaceTextures() const noexcept;
 
-    // Whether the material has a layer that changes how its surface reflects, a layer texture or flakes, so a lit surface of the standard surface draws through the variants of the layers.
+    // Whether the material has a layer that changes how its surface reflects, a layer texture, flakes or subsurface scattering, so a lit surface of the standard surface draws through the variants of the layers.
     [[nodiscard]] bool hasLayers() const noexcept;
 
-    // The maps of the layers in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, and the diffuse transmission and its color.
-    [[nodiscard]] static std::array<const LayerMap*, 12> getLayerMaps(const Options& options) noexcept;
+    // The maps of the layers in the order of the rows that the standard surface reads them in: the clear coat, its roughness and its normal, the sheen color and roughness, the specular strength and color, the thin film and its thickness, the anisotropy, and the diffuse transmission and its color, and the subsurface and its color.
+    [[nodiscard]] static std::array<const LayerMap*, 14> getLayerMaps(const Options& options) noexcept;
 
     [[nodiscard]] bool hasShader() const noexcept;
 

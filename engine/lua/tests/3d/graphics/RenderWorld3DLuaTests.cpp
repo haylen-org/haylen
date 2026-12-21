@@ -81,7 +81,11 @@ TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirLayersAndTheMapsOfTheirLayersAsPr
     EXPECT_NE(lua("coat.sheenColorMap = {layer = 3}").find("which its layer texture of 2 layers lacks"), std::string::npos);
     EXPECT_NE(lua("coat.sheenColorMap = {texCoord = 1}").find("A map of the layers of a material names its \"layer\""), std::string::npos);
     EXPECT_NE(lua("graphics3d.newLayerTexture({1})").find("Item 1 of the images of a layer texture is not an image."), std::string::npos);
+
+    EXPECT_EQ(lua("local skin = graphics3d.newMaterial({subsurface = 1, subsurfaceRadius = 0.004, subsurfaceAnisotropy = 0.5, subsurfaceMap = {layer = 1}, layerTexture = layers}) skin.subsurfaceColor = {r = 1, g = 0.5, b = 0.4, a = 1} return f(skin.subsurface, skin.subsurfaceRadius * 1000, skin.subsurfaceAnisotropy, skin.subsurfaceColor.g, skin.subsurfaceRadiusScale.b) .. ' ' .. skin.subsurfaceMap.layer"), "1.00 4.00 0.50 0.50 0.25 1");
+    EXPECT_NE(lua("graphics3d.newMaterial({subsurfaceAnisotropy = -1})").find("The subsurface anisotropy of a material must lie between -1 and 1, without either end."), std::string::npos);
 }
+
 TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
     fixture.runLua("sun = world:addLight() lamp = world:addLight({type = 'spot', intensity = 600, position = m.vec3(0, 3, 0), direction = m.vec3(0, -2, 0), range = 8, innerConeAngle = 0.2, outerConeAngle = 0.5})");
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. sun.type .. ' ' .. f(sun.intensity, sun.direction.y, sun.outerConeAngle) .. ' ' .. tostring(world:containsLight(lamp))"), "2 directional 1.00 -1.00 0.79 true");

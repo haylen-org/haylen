@@ -351,25 +351,25 @@ void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const RenderWorld3D::Ligh
     slot.filter = makeFilter(light, projection, perspective);
 }
 
-// The percentage-closer filters, with or without the soft shadows, take the size of the source of the light and turn a depth of the tile into a distance from the light: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection.
+// Every filter turns a depth of the tile into a distance from the light, which the percentage-closer filters measure the penumbra with and scattering surfaces the thickness that the light crosses: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection. The percentage-closer filters, with or without the soft shadows, also take the size of the source of the light, and the variance filters 1 over the range of a spot or point light.
 std::array<float, 4> ShadowPlanner3D::makeFilter(const RenderWorld3D::LightOptions& light, const math::Mat4& projection, bool perspective) const noexcept {
     const bool half = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     const float scale = half ? 0.5F : 1.0F;
     const float offset = half ? 0.5F : 0.0F;
     const float depthScale = projection.values[10];
     const float depthOffset = projection.values[14];
+    const float a = perspective ? offset - scale * depthScale : (depth.reversedDepth ? 1.0F : 0.0F);
+    const float b = perspective ? scale * depthOffset : -scale * depthScale;
+
     const RenderWorld3D::ShadowFilter filter = getFilter(light);
     if (filter == RenderWorld3D::ShadowFilter::Vsm || filter == RenderWorld3D::ShadowFilter::Evsm) {
         const float mode = filter == RenderWorld3D::ShadowFilter::Vsm ? kVsmMode : kEvsmMode;
-        return {mode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
+        return {mode, perspective ? 1.0F / light.range : 0.0F, a, b};
     }
 
     const float mode = filter == RenderWorld3D::ShadowFilter::Pcss ? kPcssMode : kPcfMode;
-    if (perspective) {
-        return {mode, light.sourceRadius, offset - scale * depthScale, scale * depthOffset};
-    }
-
-    return {mode, std::tan(light.sourceAngle * 0.5F), depth.reversedDepth ? 1.0F : 0.0F, -scale * depthScale};
+    const float source = perspective ? light.sourceRadius : std::tan(light.sourceAngle * 0.5F);
+    return {mode, source, a, b};
 }
 
 // A tile with transparent casters fills its part of the transmittance map, which the mode of its filter tells the lit surfaces to read.

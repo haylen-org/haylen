@@ -20,7 +20,7 @@ layout(binding=6) uniform mesh3d_material {
 };
 
 #ifdef HAYLEN_LAYERS
-// The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, and the color of the flakes in linear light. Then two rows for each map of the layers, in the order of `Material3D::LayerMap` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the layer texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
+// The layers of the material: the clear coat with its roughness and the scale of its normal map, the sheen color in linear light with its roughness, the specular color in linear light with the strength of the specular layer, the thin film with its index of refraction and the thinnest and thickest film in nanometers, the stretch of the highlight with the cosine and the sine of the turn of its direction, the color of the diffuse light that passes from behind in linear light with its share, the flakes with their share of the base, the cells of the flakes for each unit of the texture coordinates, the tilt of their normals and their roughness, the color of the flakes in linear light, the color of the subsurface in linear light with its share, and the radius of the subsurface in meters for each color with the anisotropy of its scattering. Then two rows for each map of the layers, in the order of `Material3D::LayerMap` of the engine: the rows of the turn of the texture coordinates of the map, with the layer of the layer texture in the fourth number of the first row, or -1 for no map, and in the fourth number of the second row the set of texture coordinates plus 2 times the wrap across plus 8 times the wrap down, 0 to clamp, 1 to repeat and 2 to mirror.
 layout(binding=7) uniform mesh3d_layers {
     vec4 layer_clearcoat;
     vec4 layer_sheen;
@@ -30,7 +30,9 @@ layout(binding=7) uniform mesh3d_layers {
     vec4 layer_diffuse_transmission;
     vec4 layer_flakes;
     vec4 layer_flake_color;
-    vec4 layer_maps[24];
+    vec4 layer_subsurface;
+    vec4 layer_subsurface_radius;
+    vec4 layer_maps[28];
 };
 
 const int kLayerClearcoat = 0;
@@ -45,6 +47,8 @@ const int kLayerIridescenceThickness = 8;
 const int kLayerAnisotropy = 9;
 const int kLayerDiffuseTransmission = 10;
 const int kLayerDiffuseTransmissionColor = 11;
+const int kLayerSubsurface = 12;
+const int kLayerSubsurfaceColor = 13;
 
 // The maps of the layers, one layer each of one texture array of the material, whose sampler repeats, so each map wraps itself by its own wrap.
 layout(binding=9) uniform texture2DArray layer_texture;
@@ -169,7 +173,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.emission *= glow;
 #endif
 #ifdef HAYLEN_LAYERS
-    // The values of each layer, times the channel of its map that glTF names, with the colors of the maps decoded from sRGB.
+    // The values of each layer, times the channel of its map that glTF names, or the red of the subsurface and the colors of its color, with the colors of the maps decoded from sRGB.
     s.clearcoat = layer_clearcoat.x * layer_map(kLayerClearcoat, f, vec4(1.0)).r;
     s.clearcoat_roughness = layer_clearcoat.y * layer_map(kLayerClearcoatRoughness, f, vec4(1.0)).g;
     s.clearcoat_normal = f.face_normal;
@@ -191,6 +195,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.anisotropy_direction = haylen_tangent_frame(f, f.face_normal) * vec3(along, 0.0);
     s.diffuse_transmission = layer_diffuse_transmission.w * layer_map(kLayerDiffuseTransmission, f, vec4(1.0)).a;
     s.diffuse_transmission_color = layer_diffuse_transmission.rgb * haylen_decode_srgb(layer_map(kLayerDiffuseTransmissionColor, f, vec4(1.0)).rgb);
+    s.subsurface = layer_subsurface.w * layer_map(kLayerSubsurface, f, vec4(1.0)).r;
+    s.subsurface_color = layer_subsurface.rgb * haylen_decode_srgb(layer_map(kLayerSubsurfaceColor, f, vec4(1.0)).rgb);
+    s.subsurface_radius = layer_subsurface_radius.xyz;
+    s.subsurface_anisotropy = layer_subsurface_radius.w;
     if (layer_flakes.x > 0.0) {
         layer_add_flakes(f, s);
     }
