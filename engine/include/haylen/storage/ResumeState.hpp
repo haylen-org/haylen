@@ -20,7 +20,7 @@ class ResumeState final {
         double age = 0.0;
     };
 
-    explicit ResumeState(UserStorage& storage, std::string file = "resume-state.json");
+    ResumeState(UserStorage& storage, std::string file);
 
     // Reads what the run before left and removes it from user storage, so a later launch never finds it again. A damaged file is removed and throws.
     void load();

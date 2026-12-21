@@ -8,8 +8,8 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
-#include "haylen/storage/ResumeState.hpp"
-#include "haylen/storage/StoragePlugin.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
+#include "haylen/storage/StoredJson.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Screen.hpp"
@@ -117,9 +117,10 @@ std::shared_ptr<Router> Navigation::createRouter(Router::Options options) {
 }
 
 void Navigation::restoreState(Router& router) {
-    const std::optional<storage::ResumeState::Restored>& restored = engine.getService<storage::StoragePlugin>().getNavigationState().getRestored();
-    if (restored) {
-        router.restore(restored->value);
+    const auto store = engine.getClient<storage::ResumeStoreClient>();
+    const storage::ResumeStoreClient::Restored restored = store.getRestored(kResumeSection);
+    if (!restored.value.empty()) {
+        router.restore(storage::StoredJson::parse(restored.value, "The state of the navigation that the resume store restored"));
     }
 }
 

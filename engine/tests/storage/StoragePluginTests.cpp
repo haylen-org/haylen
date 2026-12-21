@@ -23,6 +23,7 @@
 #include "haylen/platform/BackgroundHoldProvider.hpp"
 #include "haylen/platform/BackgroundHoldsProvider.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "support/EngineFixture.hpp"
@@ -92,6 +93,11 @@ class StoragePluginTest : public ::testing::Test {
         return fixture.engine().getService<StoragePlugin>();
     }
 
+    // Keeps the value in the section of the scripts of the app, as `storage.setResumeState` does.
+    void keep(std::string_view value) {
+        fixture.engine().getClient<ResumeStoreClient>().keep("app", value);
+    }
+
     // Returns the messages of the warnings about the time in the background that the log printed so far, without the time and the level that start every printed line.
     [[nodiscard]] std::vector<std::string> getWarnings() {
         const std::scoped_lock lock(mutex);
@@ -129,7 +135,7 @@ class StoragePluginTest : public ::testing::Test {
 TEST_F(StoragePluginTest, HoldsTheTimeInTheBackgroundUntilWhatTheAppKeptIsWritten) {
     fixture.frames(1);
     getPlugin().getPreferences().set("volume", 0.5);
-    getPlugin().getResumeState().set({{"screen", "shop"}});
+    keep(R"({"screen": "shop"})");
 
     goToTheBackground();
     EXPECT_EQ(holds.reasons, (std::vector<std::string>{"The storage writes the preferences and the resume state of the app."}));
@@ -137,7 +143,7 @@ TEST_F(StoragePluginTest, HoldsTheTimeInTheBackgroundUntilWhatTheAppKeptIsWritte
     ASSERT_TRUE(fixture.frameUntil([this] { return holds.released.load() == 1; }));
 
     UserStorage& storage = fixture.engine().getStorage();
-    EXPECT_TRUE(storage.exists("resume-state.json"));
+    EXPECT_TRUE(storage.exists("resume/app.json"));
     EXPECT_NE(storage.readText("preferences.json").find("\"volume\": 0.5"), std::string::npos);
 }
 
@@ -152,15 +158,15 @@ TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
         return std::monostate{};
     }, [](const core::JobSystem::Result<std::monostate>&) {}, UserStorage::Durability::Atomic, {});
     // clang-format on
-    getPlugin().getResumeState().set({{"screen", "map"}});
+    keep(R"({"screen": "map"})");
 
     goToTheBackground();
     holds.expire();
     EXPECT_EQ(holds.released.load(), 1);
-    EXPECT_EQ(getWarnings(), (std::vector<std::string>{"The system ended the time of the app in the background before the storage wrote the resume state, the state of the navigation, which finish when the app runs again."}));
+    EXPECT_EQ(getWarnings(), (std::vector<std::string>{"The system ended the time of the app in the background before the storage wrote the resume state \"app\", which finish when the app runs again."}));
 
     opened.set_value();
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getStorage().exists("resume-state.json"); }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getStorage().exists("resume/app.json"); }));
     fixture.frames(1);
     EXPECT_EQ(holds.released.load(), 1);
 }
@@ -168,10 +174,10 @@ TEST_F(StoragePluginTest, NamesTheWritesThatTheSystemCutShort) {
 TEST_F(StoragePluginTest, WritesWithoutAHoldThatTheSystemRefuses) {
     fixture.frames(1);
     holds.refuse = true;
-    getPlugin().getResumeState().set({{"screen", "shop"}});
+    keep(R"({"screen": "shop"})");
 
     goToTheBackground();
-    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getStorage().exists("resume-state.json"); }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getStorage().exists("resume/app.json"); }));
     const std::vector<std::string> logged = getWarnings();
     ASSERT_EQ(logged.size(), 1U);
     EXPECT_TRUE(logged[0].starts_with("The system gave the app no time in the background, so the writes of the storage may halt with it until it comes back.")) << logged[0];

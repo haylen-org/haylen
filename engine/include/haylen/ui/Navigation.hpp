@@ -126,6 +126,9 @@ class Navigation final {
     // The longest that a change waits for the GUI of the screen it shows to lay out with every picture, in seconds, after which it plays and a late picture shows when it arrives.
     static constexpr float kReadyWait = 0.5F;
 
+    // The section of the resume store of `haylen.storage.ResumeStore` where a router that restores keeps the locations of the navigation.
+    static constexpr std::string_view kResumeSection = "navigation";
+
   private:
     friend class plugins::UiPlugin;
     friend class NavigationStack;

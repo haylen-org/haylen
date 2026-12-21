@@ -1,0 +1,60 @@
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `441df9cee50a6a001b0cb2bb4411e2debf1cd8a5f64d00f257508d0980538ae9`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/storage/SettingsSectionClient.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
+
+namespace haylen::storage {
+
+// The base of an implementation of `haylen.storage.SettingsSections`, whose object fills the table of the contract with the functions of the class.
+class SettingsSectionsProvider {
+  public:
+    virtual ~SettingsSectionsProvider() = default;
+
+    SettingsSectionsProvider(const SettingsSectionsProvider&) = delete;
+    SettingsSectionsProvider& operator=(const SettingsSectionsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] SettingsSectionsClient getClient() noexcept {
+        return SettingsSectionsClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view key, SettingsSectionClient section, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle section) = 0;
+
+  protected:
+    SettingsSectionsProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString key, HaylenObject section, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "add", {}}, [&] { *result = static_cast<SettingsSectionsProvider*>(self)->add(core::ContractValues::fromC(key), SettingsSectionClient(section), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle section, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SettingsSectionsClient::kName, "remove", {}}, [&] { static_cast<SettingsSectionsProvider*>(self)->remove(section); });
+    }
+
+    [[nodiscard]] static const HaylenStorageSettingsSectionsTable& getTable() noexcept {
+        static constexpr HaylenStorageSettingsSectionsTable table{.add = &SettingsSectionsProvider::addEntry, .remove = &SettingsSectionsProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::storage

@@ -167,16 +167,22 @@ TEST(StorageLuaTest, KeepsTheResumeStateForALaunchAfterTheBackground) {
     // The state reaches the disk on the I/O pool in the background and leaves it when the app comes back.
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
     ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
-    EXPECT_NE(fixture.engine().getStorage().readText("resume-state.json").find("\"shop\""), std::string::npos);
+    EXPECT_NE(fixture.engine().getStorage().readText("resume/app.json").find("\"shop\""), std::string::npos);
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Resumed});
     ASSERT_EQ(fixture.engine().getStorage().drain(), nullptr);
-    EXPECT_FALSE(fixture.engine().getStorage().exists("resume-state.json"));
+    EXPECT_FALSE(fixture.engine().getStorage().exists("resume/app.json"));
 
     // A file the system left when it ended the app reaches the next launch, which consumes it.
-    fixture.engine().getStorage().writeText("resume-state.json", R"({"savedAt": 0, "value": {"screen": "map"}})");
+    fixture.engine().getStorage().writeText("resume/app.json", R"({"savedAt": 0, "value": {"screen": "map"}})");
     fixture.restart();
     EXPECT_EQ(fixture.lua("local value, age = require('haylen.storage').resumeState() return value.screen .. ' ' .. tostring(age > 1000000)"), "map true");
-    EXPECT_FALSE(fixture.engine().getStorage().exists("resume-state.json"));
+    EXPECT_FALSE(fixture.engine().getStorage().exists("resume/app.json"));
+
+    // A restart, such as one after a change of the code, keeps the state for the app that starts again.
+    fixture.runLua("require('haylen.storage').setResumeState({screen = 'bag'})");
+    fixture.engine().requestRestart();
+    fixture.restart();
+    EXPECT_EQ(fixture.lua("return require('haylen.storage').resumeState().screen"), "bag");
     EXPECT_NE(fixture.lua("require('haylen.storage').setResumeState(function() end)").find("error: "), std::string::npos);
     EXPECT_EQ(fixture.lua("require('haylen.storage').setResumeState(nil) return 'ok'"), "ok");
 }

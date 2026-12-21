@@ -95,7 +95,7 @@ TEST_F(AsyncStorageTest, SavesAndLoadsFilesAndSlotsWithAnswersOnTheFrameThread) 
 // The preferences and the resume state copy what they write when the call is made, so what the app changes afterwards never reaches the write that is under way.
 TEST_F(AsyncStorageTest, WritesWhatThePreferencesAndTheResumeStateHeldAtTheCall) {
     Preferences preferences(storage);
-    ResumeState resume(storage);
+    ResumeState resume(storage, "resume/app.json");
     preferences.set("audio.volume", 0.5);
     resume.set({{"screen", "shop"}});
 
@@ -115,7 +115,7 @@ TEST_F(AsyncStorageTest, WritesWhatThePreferencesAndTheResumeStateHeldAtTheCall)
     Preferences stored(storage);
     stored.load();
     EXPECT_EQ(stored.get("audio.volume"), 0.5);
-    ResumeState next(storage);
+    ResumeState next(storage, "resume/app.json");
     next.load();
     ASSERT_TRUE(next.getRestored().has_value());
     EXPECT_EQ(next.getRestored()->value, (core::Json{{"screen", "shop"}}));

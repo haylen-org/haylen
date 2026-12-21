@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 59 of the contract.
+The engine follows version 60 of the contract.
 
 ## The context core
 
@@ -2545,6 +2545,58 @@ A registry service. The types of scenes that plugins add by name, which `Scenes.
 | --- | --- | --- | --- | --- |
 | `add(name: string, type: object<SceneType>, owner: owner)` | `handle<SceneType>` | `frame` | `invalid`, `stale` | Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`. |
 | `remove(type: handle<SceneType>)` | Nothing | `frame` | `stale` | Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload. |
+
+## The context storage
+
+The files that the app keeps for the person, which the built-in plugin `haylen.storage` provides: the preferences of the app, the sections of the settings that subsystems and plugins keep in them, and the resume state, which brings the app back where it was after the system ended it in the background.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.storage`.
+
+### `haylen.storage.SettingsSection`
+
+An interface. A section of the settings that a subsystem or a plugin keeps for the person in the preferences of the app, under one key, such as the volumes of the audio buses. The section turns its state into JSON and back itself, so the storage knows nothing of it. The C++ layer calls it through `storage::SettingsSectionClient` and implements it through `storage::SettingsSectionProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `capture(stored: string)` | `string` | `frame` | `invalid`, `failed` | Returns the JSON text of the object that the preferences hold under the key, an empty object when they hold none, with the state of the section written into it. Keys that the section does not own stay as they are, since the app may keep its own keys there. |
+| `apply(stored: string)` | Nothing | `frame` | `invalid`, `failed` | Sets the state of the section from the object that the preferences hold under the key. |
+
+### `haylen.storage.Preferences`
+
+A singleton service. The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool. The C++ layer calls it through `storage::PreferencesClient` and implements it through `storage::PreferencesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `get(key: string)` | `string` | `frame` | `invalid` | Returns the JSON text of the value of a key, which is `null` for a key that the preferences do not hold. |
+| `set(key: string, value: string)` | Nothing | `frame` | `invalid` | Sets the value of a key, creating the objects of its path, or removes the key for `null`. |
+| `remove(key: string)` | `bool` | `frame` | `invalid` | Removes a key and answers whether the preferences held it. |
+
+### `haylen.storage.SettingsSections`
+
+A registry service. The sections of the settings that subsystems and plugins keep in the preferences. Capturing the settings asks every section for its state, and applying them hands every section what the preferences hold under its key. The C++ layer calls it through `storage::SettingsSectionsClient` and implements it through `storage::SettingsSectionsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(key: string, section: object<SettingsSection>, owner: owner)` | `handle<SettingsSection>` | `frame` | `invalid`, `stale` | Adds a section under a key of the preferences while its owner lasts. |
+| `remove(section: handle<SettingsSection>)` | Nothing | `frame` | `stale` | Removes a section, whose key the preferences keep with what it last captured. |
+
+### `haylen.storage.ResumeStore`
+
+A singleton service. The state that brings the app back where it was after the system ended it in the background, as mobile systems do to free memory, in named sections such as `app`, which the scripts keep, and `navigation`, which the navigation of the interface keeps. The built-in store writes each section to the user storage when the app goes to the background and removes it when the app comes back or stops, and keeps it across a restart, so only a launch after the system ended the app, or a restart, finds it. A plugin that provides this service keeps the state elsewhere, such as in the storage of a platform. The C++ layer calls it through `storage::ResumeStoreClient` and implements it through `storage::ResumeStoreProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `keep(section: string, value: string)` | Nothing | `frame` | `invalid` | Keeps the state of a section for the next time the app goes to the background, or forgets it for an empty text. |
+| `getRestored(section: string)` | `struct<Restored>` | `frame` | `invalid` | Returns what the launch found of a section from the run before, which stays the same for the whole run. |
+
+#### The struct `ResumeStore.Restored` of storage
+
+What the launch found of a section from the run before.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `string` | The JSON text of the state, which is empty when the run before left none. |
+| `age` | `f64` | How many seconds ago the app went to the background with the state. |
 
 ## The context timers
 

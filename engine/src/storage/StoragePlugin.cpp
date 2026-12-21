@@ -13,27 +13,42 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/storage/PreferencesClient.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
+#include "haylen/storage/SettingsSectionsClient.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "storage/PreferencesService.hpp"
+#include "storage/ResumeStoreService.hpp"
+#include "storage/SettingsSectionsService.hpp"
 
 namespace haylen::storage {
+
+StoragePlugin::StoragePlugin() : preferencesService(std::make_unique<PreferencesService>()), sections(std::make_unique<SettingsSectionsService>(settings)), resume(std::make_unique<ResumeStoreService>()) {}
+
+StoragePlugin::~StoragePlugin() = default;
 
 void StoragePlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.storage");
     definition.setName("Storage");
     definition.provide(*this);
     definition.provide(settings);
+    definition.provide(PreferencesClient::kName, preferencesService->getObject());
+    definition.provide(SettingsSectionsClient::kName, sections->getObject());
+    definition.provide(ResumeStoreClient::kName, resume->getObject());
     definition.require(platform::BackgroundHoldsClient::kName, holdsObject, core::PluginDefinition::Need::Optional);
     definition.require(core::LifetimesClient::kName, lifetimesObject);
 }
 
 void StoragePlugin::start(core::Engine& engine) {
     owner = core::LifetimesClient(lifetimesObject).create({});
+    sections->start(engine.getKernel().getLifetimes());
     saveSlots = std::make_unique<SaveSlots>(engine.getStorage());
     preferences = std::make_unique<Preferences>(engine.getStorage());
-    resumeState = std::make_unique<ResumeState>(engine.getStorage());
-    navigationState = std::make_unique<ResumeState>(engine.getStorage(), "navigation-state.json");
+    preferencesService->start(*preferences);
+    resume->start(engine.getStorage());
     available = engine.getStorage().isAvailable();
     if (!available) {
         return;
@@ -45,12 +60,10 @@ void StoragePlugin::start(core::Engine& engine) {
         core::Log::warning("{} The app starts with default preferences, and the next save replaces the file.", error.what());
     }
 
-    for (ResumeState* state : {resumeState.get(), navigationState.get()}) {
-        try {
-            state->load();
-        } catch (const std::exception& error) {
-            core::Log::warning("{}", error.what());
-        }
+    try {
+        resume->load();
+    } catch (const std::exception& error) {
+        core::Log::warning("{}", error.what());
     }
 
     // The plugin hears the app going to the background after the listeners of the app, so what they changed is saved with the rest, and it hears the app coming back after them too.
@@ -61,26 +74,27 @@ void StoragePlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppInactive>([this](const core::Engine::AppInactive&, core::EventBus::Event&) { comeBack(); }, last));
 }
 
-UserStorage::Done<std::monostate> StoragePlugin::reporting(std::string_view name) {
+UserStorage::Done<std::monostate> StoragePlugin::reporting() {
     // clang-format off
-    return [name](const core::JobSystem::Result<std::monostate>& result) {
+    return [](const core::JobSystem::Result<std::monostate>& result) {
         if (!result.isOk()) {
-            core::Log::error("The storage could not write {}: {}", name, result.error);
+            core::Log::error("The storage could not write what the app keeps in the background: {}", result.error);
         }
     };
     // clang-format on
 }
 
 // The writes join the other operations of the user storage, so each one follows what the app queued before it, and the hold ends in a task of the I/O pool after them, since the system may halt the frames of an app in the background before it answers.
-std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine& engine, bool keepResume, bool keepNavigation) {
+std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine& engine, bool keepResume) {
     auto writes = std::make_shared<AwayWrites>();
     writes->hold(platform::BackgroundHoldsClient(holdsObject), owner, writes);
     if (preferences->isDirty()) {
-        writes->add(kPreferences, preferences->saveAsync(reporting(kPreferences)));
+        writes->add(std::string(kPreferences), preferences->saveAsync(reporting()));
     }
 
-    writes->add(kResumeState, keepResume ? resumeState->saveAsync(reporting(kResumeState)) : resumeState->discardAsync(reporting(kResumeState)));
-    writes->add(kNavigationState, keepNavigation ? navigationState->saveAsync(reporting(kNavigationState)) : navigationState->discardAsync(reporting(kNavigationState)));
+    for (ResumeStoreService::Write& write : resume->writeAll(keepResume, reporting())) {
+        writes->add(std::move(write.name), std::move(write.task));
+    }
 
     const std::vector<core::TaskHandle> tasks = writes->getTasks();
     std::ignore = engine.getJobs().schedule([writes] { writes->finish(); }, {.after = tasks, .pool = core::JobSystem::Pool::Io});
@@ -89,7 +103,7 @@ std::shared_ptr<StoragePlugin::AwayWrites> StoragePlugin::writeAway(core::Engine
 
 void StoragePlugin::keepAway(core::Engine& engine) {
     away = true;
-    std::ignore = writeAway(engine, true, true);
+    std::ignore = writeAway(engine, true);
 }
 
 // An app that loses the focus in the foreground never went away, so only a return from the background removes the resume state.
@@ -99,16 +113,16 @@ void StoragePlugin::comeBack() {
     }
 
     away = false;
-    std::ignore = resumeState->discardAsync(reporting(kResumeState));
-    std::ignore = navigationState->discardAsync(reporting(kNavigationState));
+    std::ignore = resume->writeAll(false, reporting());
 }
 
-// The user storage ends with the engine, so the stop waits for every operation that the app queued and for the last writes, and then ends their hold, since the job system may drop the task that would end it, and the owner of the holds. The state of the navigation outlives a restart, such as one after a change of the code, and a normal stop drops it.
+// The user storage ends with the engine, so the stop waits for every operation that the app queued and for the last writes, and then ends their hold, since the job system may drop the task that would end it, and the owner of the holds. The resume state outlives a restart, such as one after a change of the code, and a normal stop drops it.
 void StoragePlugin::stop(core::Engine& engine) {
     listeners.clear();
+    sections->clear();
     std::shared_ptr<AwayWrites> writes;
     if (preferences && available) {
-        writes = writeAway(engine, false, engine.isRestartRequested());
+        writes = writeAway(engine, engine.isRestartRequested());
     }
 
     const std::exception_ptr failure = engine.getStorage().drain();
@@ -139,22 +153,6 @@ Preferences& StoragePlugin::getPreferences() {
     return *preferences;
 }
 
-ResumeState& StoragePlugin::getResumeState() {
-    if (!resumeState) {
-        throw std::logic_error("The storage plugin has not started.");
-    }
-
-    return *resumeState;
-}
-
-ResumeState& StoragePlugin::getNavigationState() {
-    if (!navigationState) {
-        throw std::logic_error("The storage plugin has not started.");
-    }
-
-    return *navigationState;
-}
-
 // The expiry keeps only a weak reference, so the writes go once the hold ended, whenever the provider lets the expiry go.
 void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, HaylenOwner holder, const std::shared_ptr<AwayWrites>& self) {
     if (!holds.isPresent()) {
@@ -178,9 +176,9 @@ void StoragePlugin::AwayWrites::hold(platform::BackgroundHoldsClient holds, Hayl
     }
 }
 
-void StoragePlugin::AwayWrites::add(std::string_view name, core::TaskHandle task) {
+void StoragePlugin::AwayWrites::add(std::string name, core::TaskHandle task) {
     const std::scoped_lock lock(mutex);
-    writes.push_back({.name = name, .task = std::move(task)});
+    writes.push_back({.name = std::move(name), .task = std::move(task)});
 }
 
 std::vector<core::TaskHandle> StoragePlugin::AwayWrites::getTasks() const {
@@ -211,7 +209,7 @@ void StoragePlugin::AwayWrites::expire() noexcept {
     std::string pending;
     for (const auto& [name, task] : writes) {
         if (!task.isDone()) {
-            pending += pending.empty() ? std::string(name) : ", " + std::string(name);
+            pending += pending.empty() ? name : ", " + name;
         }
     }
 
