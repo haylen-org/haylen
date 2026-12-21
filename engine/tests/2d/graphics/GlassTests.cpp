@@ -15,6 +15,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -109,7 +110,7 @@ TEST_F(GlassTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRead
         return stats.passes;
     };
     const Shape bottom{.bounds = {0.0F, 464.0F, 512.0F, 48.0F}};
-    const std::size_t shared = passes([](core::Engine& engine, Renderer2D& renderer) { renderer.drawText(*engine.getDefaultFont(), "Title", {16.0F, 12.0F}, {.size = 20.0F}); }, bottom);
+    const std::size_t shared = passes([](core::Engine& engine, Renderer2D& renderer) { renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Title", {16.0F, 12.0F}, {.size = 20.0F}); }, bottom);
     const std::size_t stacked = passes([](core::Engine&, Renderer2D&) {}, {.bounds = {0.0F, 24.0F, 512.0F, 48.0F}});
     const std::size_t unknown = passes([&white](core::Engine&, Renderer2D& renderer) { renderer.drawImageBlend({.from = white, .to = white, .area = {0.0F, 200.0F, 64.0F, 64.0F}}); }, bottom);
     // clang-format on

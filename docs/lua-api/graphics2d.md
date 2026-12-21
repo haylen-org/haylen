@@ -3623,7 +3623,7 @@ scene.push({
 | `underlineLinks` | boolean | `true` | Whether `[url]` text is underlined. |
 | `ligatures` | boolean | `true` | Joins letters into the ligatures of the font, like the text style option. The text of `[code]` never takes ligatures. |
 | `code` | boolean | `false` | Lays all of the text out as code, like the text of `[code]` but in the faces the markup picks, as the text style option of the same name does. |
-| `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`. A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
+| `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](graphics.md#graphicsaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
 
 ### graphics2d.drawRichText(markup, x, y, options)
 

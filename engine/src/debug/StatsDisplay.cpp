@@ -20,6 +20,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::debug {
 
@@ -116,7 +117,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getViewport().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};
     float width = 0.0F;

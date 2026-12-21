@@ -15,6 +15,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Style.hpp"
 #include "text/FontBinding.hpp"
 
@@ -26,7 +27,7 @@ int LayoutBinding::layout(lua_State* L) {
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 3);
     std::shared_ptr<const haylen::text::Layout> laid;
     if (lua_isnil(L, 1)) {
-        const std::shared_ptr<haylen::text::Font> font = lua::Runtime::getEngine(L).getDefaultFont();
+        const std::shared_ptr<haylen::text::Font> font = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont();
         laid = font->layout(content, style);
         lua::Stack::push(L, font);
         lua_replace(L, 1);

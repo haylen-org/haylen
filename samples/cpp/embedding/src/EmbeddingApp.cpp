@@ -16,6 +16,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace embedding {
 
@@ -44,7 +45,7 @@ class EmbeddingApp final : public haylen::core::Application {
             using haylen::math::Color;
             using haylen::math::Vec2;
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-            haylen::text::Font& font = *engine.getDefaultFont();
+            haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
             const haylen::math::Rect safe = engine.getViewport().getSafeRect();
             const Vec2 center = safe.getCenter() + Vec2{0.0F, 40.0F};
             renderer.beginScreen();

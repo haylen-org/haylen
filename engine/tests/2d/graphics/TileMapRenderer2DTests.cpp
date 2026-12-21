@@ -18,6 +18,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -35,7 +36,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.load<graphics::Texture>("texture", "maps/backgrounds/sky.png")) << "Keyed images stay private.";
 
     const auto map = std::make_shared<tiled::Map2D>(*data);
-    TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(map, fixture.engine().getService<text::FontLibrary>().getDefaultFont());
     // clang-format off
     const auto render = [&](const TileMapRenderer2D::View& view) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -80,7 +81,7 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
 
 TEST(TileMapRenderer2DTest, DrawsTheSameMapAgainWithoutAllocating) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
     const TileMapRenderer2D::View view{.center = {32.0F, 24.0F}, .visible = {0.0F, 0.0F, 64.0F, 48.0F}};
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -140,7 +141,7 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
 TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
-    TileMapRenderer2D drawing(map, fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(map, fixture.engine().getService<text::FontLibrary>().getDefaultFont());
     // clang-format off
     const auto sprites = [&] {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -170,7 +171,7 @@ TEST(TileMapRenderer2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 
 TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
     // clang-format off
     const auto render = [&](const TileMapRenderer2D::View& view, math::Vec2 offset) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -193,7 +194,7 @@ TEST(TileMapRenderer2DTest, PlacesMapsAtAWorldOffset) {
 
 TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
-    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
     const graphics::Texture unit = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
@@ -232,7 +233,7 @@ TEST(TileMapRenderer2DTest, DrawsObliqueMapsWithLayerBlendModes) {
     std::map<std::string, std::string> files = test::TiledMaps::packageFiles();
     files["content/maps/island.tmj"] = test::TiledMaps::obliqueMap().dump();
     test::EngineFixture fixture(files);
-    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
@@ -257,7 +258,7 @@ TEST(TileMapRenderer2DTest, DrawsALayerThatMixesWithWhatLiesBelowAsAGroup) {
 
     files["content/maps/island.tmj"] = oblique.dump();
     test::EngineFixture fixture(files);
-    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getDefaultFont());
+    TileMapRenderer2D drawing(fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"), fixture.engine().getService<text::FontLibrary>().getDefaultFont());
 
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {

@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/AllocationTracker.hpp"
@@ -85,7 +86,7 @@ TEST_F(LineHeightTest, GrowsANaturalLineWithTheInkOfStackedMarks) {
 
 // Latin letters, accents, descenders and brackets stay inside the metrics of their fonts, so their lines lay out exactly by those metrics.
 TEST_F(LineHeightTest, KeepsLatinLinesAtTheMetricsOfTheirFonts) {
-    for (const std::shared_ptr<Font>& font : {fixture.engine().getDefaultFont(), load("crimson-text-regular.ttf"), load("fira-sans-regular.otf")}) {
+    for (const std::shared_ptr<Font>& font : {fixture.engine().getService<text::FontLibrary>().getDefaultFont(), load("crimson-text-regular.ttf"), load("fira-sans-regular.otf")}) {
         for (const LineHeight lineHeight : {LineHeight::Natural, LineHeight::Uniform}) {
             const std::shared_ptr<const Layout> laid = font->layout("Hg jáé (|)\nQuy", {.size = 30.0F, .lineHeight = lineHeight});
             ASSERT_EQ(laid->lines.size(), 2U);

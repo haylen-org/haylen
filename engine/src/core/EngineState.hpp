@@ -39,7 +39,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/storage/UserStorage.hpp"
-#include "haylen/text/Font.hpp"
 #include "platform/DisplaysService.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/Host.hpp"
@@ -81,7 +80,6 @@ struct EngineState {
     std::unique_ptr<assets::Manager> assets;
     std::unique_ptr<PluginScope> plugins;
 
-    std::shared_ptr<text::Font> defaultFont;
     std::unique_ptr<JobSystem> jobs;
     Engine::EntryObserver* entryObserver = nullptr;
 

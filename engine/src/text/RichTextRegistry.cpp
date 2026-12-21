@@ -8,11 +8,7 @@
 
 namespace haylen::text {
 
-RichTextRegistry::RichTextRegistry(std::shared_ptr<FontFamily> defaultFamily) : family(std::move(defaultFamily)) {
-    if (!family) {
-        throw std::invalid_argument("A rich text registry needs the family of the default font.");
-    }
-
+RichTextRegistry::RichTextRegistry() {
     registerBuiltInEffects();
 }
 

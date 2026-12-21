@@ -22,6 +22,7 @@
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -79,7 +80,7 @@ TEST_F(GroupTest, RendersGroupsApartAndDrawsThemAsOneImage) {
     // clang-format off
     const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-        text::Font& font = *engine.getDefaultFont();
+        text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
         renderer.beginWorld(camera);
         renderer.drawText(font, "Before", {0.0F, 0.0F});
         renderer.pushClip({-50.0F, -50.0F, 100.0F, 100.0F});

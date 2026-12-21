@@ -12,6 +12,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::content {
 
@@ -85,7 +86,7 @@ std::string UpdateScreen::getStatus() const {
 
 void UpdateScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect();
     const math::Color textColor = getTextColor();

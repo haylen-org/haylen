@@ -32,6 +32,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "ui/layers/DebugLayer.hpp"
 
@@ -219,7 +220,7 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
     // clang-format on
 
     if (drawings.contains(kBoundsDrawing)) {
-        renderer.drawBounds(*engine.getDefaultFont(), kBoundsColor, kBoundsLabelSize);
+        renderer.drawBounds(*engine.getService<text::FontLibrary>().getDefaultFont(), kBoundsColor, kBoundsLabelSize);
     }
 }
 

@@ -31,6 +31,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Nodes2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::nodes2d {
@@ -40,7 +41,7 @@ haylen::nodes2d::NodeSerializer::Assets Nodes2DBinding::getAssets(lua_State* L) 
     // clang-format off
     return {
         .texture = [&engine](const std::string& path, haylen::graphics::Texture::Options options) { return engine.getAssets().load<haylen::graphics::Texture>("texture", path, haylen::graphics::TextureAssetOptions::write(options)); },
-        .font = [&engine](const std::string& path) { return path.empty() ? engine.getDefaultFont() : engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", path); },
+        .font = [&engine](const std::string& path) { return path.empty() ? engine.getService<haylen::text::FontLibrary>().getDefaultFont() : engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", path); },
         .particles = [&engine](const std::string& path) {
             const auto effect = engine.getAssets().load<std::shared_ptr<haylen::particles2d::Effect>>("particles2d", path);
             return std::make_shared<haylen::particles2d::System>(*effect);
@@ -140,7 +141,7 @@ haylen::nodes2d::NodeContent Nodes2DBinding::readContent(lua_State* L, int index
     if (lua_getfield(L, table, "text") != LUA_TNIL) {
         const int text = lua_gettop(L);
         if (lua_type(L, text) == LUA_TSTRING) {
-            content.value = haylen::nodes2d::NodeContent::Text{.font = lua::Runtime::getEngine(L).getDefaultFont(), .content = lua::Stack::read<std::string>(L, text)};
+            content.value = haylen::nodes2d::NodeContent::Text{.font = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont(), .content = lua::Stack::read<std::string>(L, text)};
         } else {
             luaL_checktype(L, text, LUA_TTABLE);
             haylen::nodes2d::NodeContent::Text shownText{
@@ -148,7 +149,7 @@ haylen::nodes2d::NodeContent Nodes2DBinding::readContent(lua_State* L, int index
                 .order = lua::TypeConverter2D::readDrawOrder(L, text, {kTextFields, lua::TypeConverter::kTextStyleFields}),
             };
             lua::Table::readField(L, text, "text", shownText.content);
-            shownText.font = lua_getfield(L, text, "font") != LUA_TNIL ? lua::Userdata::checkShared<haylen::text::Font>(L, -1) : lua::Runtime::getEngine(L).getDefaultFont();
+            shownText.font = lua_getfield(L, text, "font") != LUA_TNIL ? lua::Userdata::checkShared<haylen::text::Font>(L, -1) : lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont();
             lua_pop(L, 1);
             content.value = std::move(shownText);
         }
@@ -297,7 +298,7 @@ int Nodes2DBinding::newPrefab(lua_State* L) {
 }
 
 int Nodes2DBinding::save(lua_State* L) {
-    lua::JsonConverter::push(L, haylen::nodes2d::NodeSerializer::save(lua::Userdata::check<haylen::nodes2d::Node>(L, 1), lua::Runtime::getEngine(L).getDefaultFont()));
+    lua::JsonConverter::push(L, haylen::nodes2d::NodeSerializer::save(lua::Userdata::check<haylen::nodes2d::Node>(L, 1), lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont()));
     return 1;
 }
 
@@ -471,7 +472,7 @@ int Nodes2DBinding::nodeSetText(lua_State* L) {
     if (auto* text = std::get_if<haylen::nodes2d::NodeContent::Text>(&content.value)) {
         text->content = lua::Stack::read<std::string>(L, 3);
     } else {
-        content = {.value = haylen::nodes2d::NodeContent::Text{.font = lua::Runtime::getEngine(L).getDefaultFont(), .content = lua::Stack::read<std::string>(L, 3)}};
+        content = {.value = haylen::nodes2d::NodeContent::Text{.font = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont(), .content = lua::Stack::read<std::string>(L, 3)}};
     }
 
     node.setContent(std::move(content));

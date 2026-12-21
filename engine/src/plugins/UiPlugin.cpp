@@ -54,6 +54,7 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
@@ -1612,13 +1613,14 @@ std::shared_ptr<text::FontFamily> UiPlugin::getFontFamily(core::Engine& engine, 
         return found->second;
     }
 
+    text::FontLibrary& library = engine.getService<text::FontLibrary>();
     std::shared_ptr<text::FontFamily> family;
     if (const auto path = fontPaths.find(name); path != fontPaths.end()) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", path->second), .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
+        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", path->second), .systemFonts = library.getSystemFonts()});
     } else if (name == ui::Backend::kDefaultFontName) {
-        family = engine.getService<TextPlugin>().getRegistry()->getDefaultFamily();
+        family = library.getDefaultFamily();
     } else if (name == ui::Backend::kMonospaceFontName) {
-        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = engine.getService<TextPlugin>().getRegistry()->getDefaultFamily()->getFaces().mono, .systemFonts = engine.getService<TextPlugin>().getSystemFonts()});
+        family = library.getMonospaceFamily();
     } else {
         return nullptr;
     }

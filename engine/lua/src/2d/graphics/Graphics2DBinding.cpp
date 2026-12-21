@@ -49,6 +49,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "math/PolygonBinding.hpp"
 #include "text/FontBinding.hpp"
 #include "text/LayoutBinding.hpp"
@@ -60,7 +61,7 @@ haylen::graphics2d::Renderer2D& Graphics2DBinding::getRenderer(lua_State* L) {
 }
 
 haylen::text::Font& Graphics2DBinding::fontArgument(lua_State* L, int index) {
-    return lua_isnoneornil(L, index) ? *lua::Runtime::getEngine(L).getDefaultFont() : lua::Userdata::check<haylen::text::Font>(L, index);
+    return lua_isnoneornil(L, index) ? *lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont() : lua::Userdata::check<haylen::text::Font>(L, index);
 }
 
 haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptions(lua_State* L, int index) {
@@ -872,7 +873,7 @@ int Graphics2DBinding::hdrLighting(lua_State* L) {
 }
 
 int Graphics2DBinding::defaultFont(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getDefaultFont());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont());
     return 1;
 }
 

@@ -59,6 +59,7 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
@@ -899,7 +900,7 @@ class RenderBenchmark final {
             renderer.beginScreen();
 
             for (std::size_t index = 0; index < labels.size(); ++index) {
-                renderer.drawText(*current.getDefaultFont(), labels[index], {static_cast<float>(index % 5) * 380.0F, static_cast<float>(index / 5) * 26.0F}, {.size = 20.0F});
+                renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), labels[index], {static_cast<float>(index % 5) * 380.0F, static_cast<float>(index / 5) * 26.0F}, {.size = 20.0F});
             }
         });
         std::string changing;
@@ -910,7 +911,7 @@ class RenderBenchmark final {
             for (int index = 0; index < 200; ++index) {
                 changing.clear();
                 std::format_to(std::back_inserter(changing), "Score {} of player {}", current.getClock().getFrameIndex() * 7 + static_cast<std::uint64_t>(index), index);
-                renderer.drawText(*current.getDefaultFont(), changing, {static_cast<float>(index % 5) * 380.0F, static_cast<float>(index / 5) * 26.0F}, {.size = 20.0F});
+                renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), changing, {static_cast<float>(index % 5) * 380.0F, static_cast<float>(index / 5) * 26.0F}, {.size = 20.0F});
             }
         });
 
@@ -938,7 +939,7 @@ class RenderBenchmark final {
         const std::shared_ptr<text::RichTextRegistry> registry = engine.getService<plugins::TextPlugin>().getRegistry();
         std::vector<std::unique_ptr<text::RichText>> blocks;
         for (int index = 0; index < 20; ++index) {
-            blocks.push_back(std::make_unique<text::RichText>("A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.", text::RichTextOptions{.family = registry->getDefaultFamily(), .size = 22.0F, .maxWidth = 420.0F}, registry));
+            blocks.push_back(std::make_unique<text::RichText>("A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.", text::RichTextOptions{.family = engine.getService<text::FontLibrary>().getDefaultFamily(), .size = 22.0F, .maxWidth = 420.0F}, registry));
         }
 
         // clang-format off

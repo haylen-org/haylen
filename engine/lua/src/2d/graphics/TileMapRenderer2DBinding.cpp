@@ -16,12 +16,13 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::lua::graphics2d {
 
 int TileMapRenderer2DBinding::create(lua_State* L) {
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 1);
-    lua::Userdata::emplace<haylen::graphics2d::TileMapRenderer2D>(L, std::make_shared<haylen::graphics2d::TileMapRenderer2D>(map, lua::Runtime::getEngine(L).getDefaultFont()));
+    lua::Userdata::emplace<haylen::graphics2d::TileMapRenderer2D>(L, std::make_shared<haylen::graphics2d::TileMapRenderer2D>(map, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont()));
     return 1;
 }
 

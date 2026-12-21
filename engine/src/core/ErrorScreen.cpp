@@ -20,6 +20,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/plugins/HotReloadPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::core {
 
@@ -491,7 +492,7 @@ float ErrorScreen::drawLine(graphics::ScreenCanvas& canvas, text::Font& font, st
 
 void ErrorScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getDefaultFont();
+    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
     const float unit = getUnit();
     const math::Rect safe = engine.getViewport().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 

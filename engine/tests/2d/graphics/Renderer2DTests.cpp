@@ -39,6 +39,7 @@
 #include "haylen/math/Spline2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -122,7 +123,7 @@ TEST(Renderer2DTest, DrawsPrimitivesMeshesTextAndNineSlices) {
         renderer.drawNineSlice(stretch, {0.0F, 0.0F, 100.0F, 40.0F});
         renderer.drawNineSlice(stretch, {0.0F, 0.0F, 4.0F, 4.0F});
         renderer.drawNineSlice(tiled, {0.0F, 0.0F, 30.0F, 30.0F});
-        renderer.drawText(*current.getDefaultFont(), "Hello\nWorld", {10.0F, 10.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color::black()});
+        renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Hello\nWorld", {10.0F, 10.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color::black()});
         renderer.pushClip({0.0F, 0.0F, 50.0F, 50.0F});
         renderer.pushClip({10.0F, 10.0F, 100.0F, 100.0F});
         renderer.drawRect({0.0F, 0.0F, 10.0F, 10.0F}, math::Color::white());
@@ -151,7 +152,7 @@ TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
         canvas.drawPanel({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}, .radius = 4.0F, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black()});
         canvas.pushClip(canvas.getBounds());
         canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied, math::Color::white());
-        canvas.drawText(*current.getDefaultFont(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
+        canvas.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
         canvas.popClip();
     });
     // clang-format on
@@ -539,7 +540,7 @@ TEST(Renderer2DTest, OffsetsLayersInScopesAndMasksVisibility) {
         renderer.draw({.texture = first});
         renderer.draw({.texture = second, .order = {.visibility = 0b100U}});
         renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), {.visibility = 0b100U});
-        renderer.drawText(*engine.getDefaultFont(), "hidden", {}, {}, {.visibility = 0b100U});
+        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "hidden", {}, {}, {.visibility = 0b100U});
         renderer.draw({.texture = first, .order = {.visibility = 0b010U}});
     });
     // clang-format on
@@ -727,7 +728,7 @@ TEST(Renderer2DTest, LightsShadowsAndShadesLitCanvases) {
         renderer.draw({.texture = texture, .order = {.normalMap = normals, .specular = 0.5F, .shininess = 64.0F}});
         renderer.draw({.texture = texture, .order = {.layer = 300, .emission = 2.0F, .lightMask = 2}});
         renderer.draw({.texture = texture, .order = {.blend = graphics::BlendMode::Type::Additive, .unshaded = true}});
-        renderer.drawText(*engine.getDefaultFont(), "Lit", {}, {}, {.blend = graphics::BlendMode::Type::Multiply});
+        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Lit", {}, {}, {.blend = graphics::BlendMode::Type::Multiply});
         renderer.drawCircle({}, 4.0F, math::Color::white(), {.blend = graphics::BlendMode::Type::Opaque});
         renderer.drawImageBlend({.from = texture, .to = texture, .area = {0.0F, 0.0F, 8.0F, 8.0F}});
         renderer.drawOccluder(wall);
@@ -969,7 +970,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         renderer.drawOccluder(wall);
         renderer.drawMetaballs(points, 4.0F);
         parallax.draw(renderer, camera);
-        renderer.drawText(*current.getDefaultFont(), "Lit gold", {0.0F, 40.0F}, {.size = 12.0F, .gradient = gradient});
+        renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Lit gold", {0.0F, 40.0F}, {.size = 12.0F, .gradient = gradient});
         renderer.popFade();
 
         renderer.beginScreen();
@@ -988,8 +989,8 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         renderer.drawStroke(curve, {.width = 4.0F, .cap = Stroke::Cap::Round});
         renderer.drawPoints(line, 3.0F, std::span(&dotColor, 1));
         renderer.drawMesh(texture, mesh, indices);
-        renderer.drawText(*current.getDefaultFont(), "Every frame", {10.0F, 200.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color::black()});
-        renderer.drawText(*current.getDefaultFont(), "Gold", {10.0F, 240.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .gradient = gradient, .rotation = 0.3F});
+        renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Every frame", {10.0F, 200.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color::black()});
+        renderer.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Gold", {10.0F, 240.0F}, {.size = 24.0F, .outlineWidth = 2.0F, .gradient = gradient, .rotation = 0.3F});
         renderer.popFade();
         renderer.popClip();
     });

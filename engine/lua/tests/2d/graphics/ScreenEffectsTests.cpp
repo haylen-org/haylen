@@ -13,6 +13,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -94,7 +95,7 @@ TEST(ScreenEffectsTest, DistortionDrawsGoIntoTheMapOfCompositedCanvases) {
     renderer.beginWorld(haylen::graphics2d::Camera{}, {.ambientLight = haylen::math::Color::white()});
     const haylen::graphics2d::StaticSpriteBatch baked = renderer.createStaticBatch(texture, std::vector<haylen::graphics2d::SpriteInstance>(1, haylen::graphics2d::SpriteInstance{.size = {4.0F, 4.0F}}));
     EXPECT_THROW(renderer.drawStatic(baked, bending), std::invalid_argument);
-    EXPECT_THROW(renderer.drawText(*fixture.engine().getDefaultFont(), "Bent", {}, {}, bending), std::invalid_argument);
+    EXPECT_THROW(renderer.drawText(*fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFont(), "Bent", {}, {}, bending), std::invalid_argument);
     fixture.frames(1);
 }
 

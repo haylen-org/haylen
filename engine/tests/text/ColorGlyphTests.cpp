@@ -12,6 +12,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "support/EngineFixture.hpp"
@@ -61,7 +62,7 @@ TEST_F(ColorGlyphTest, PaintsTheGradientsOfColorGlyphs) {
     const std::shared_ptr<TrueTypeFont> emoji = load(kEmoji);
     EXPECT_TRUE(emoji->hasGlyph(U'\U0001F600'));
     EXPECT_TRUE(emoji->hasColorGlyph(U'\U0001F600'));
-    EXPECT_FALSE(fixture.engine().getDefaultFont()->hasColorGlyph(U'A'));
+    EXPECT_FALSE(fixture.engine().getService<text::FontLibrary>().getDefaultFont()->hasColorGlyph(U'A'));
 
     const std::shared_ptr<const Layout> laid = emoji->layout("\xF0\x9F\x98\x80", {.size = 48.0F});
     ASSERT_EQ(laid->glyphs.size(), 1U);
@@ -137,8 +138,8 @@ TEST_F(ColorGlyphTest, DrawsEmojiSequencesAsTheGlyphOfTheirLigature) {
 TEST_F(ColorGlyphTest, FallsBackToColorEmojiByThePresentationTheTextAsks) {
     const std::shared_ptr<TrueTypeFont> emoji = load(kEmoji);
     const std::shared_ptr<TrueTypeFont> symbols = load("noto-sans-symbols-2-regular.ttf");
-    FontFamily symbolsFirst({.regular = fixture.engine().getDefaultFont(), .fallbacks = {symbols, emoji}});
-    FontFamily emojiFirst({.regular = fixture.engine().getDefaultFont(), .fallbacks = {emoji, symbols}});
+    FontFamily symbolsFirst({.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {symbols, emoji}});
+    FontFamily emojiFirst({.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {emoji, symbols}});
 
     const std::shared_ptr<const Layout> mixed = symbolsFirst.layout("Hi \xF0\x9F\x98\x80", {.size = 32.0F});
     ASSERT_EQ(mixed->glyphs.size(), 3U);

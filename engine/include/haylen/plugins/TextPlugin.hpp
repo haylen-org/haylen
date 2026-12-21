@@ -20,14 +20,15 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/platform/SystemFontsClient.hpp"
 #include "haylen/text/BitmapFont.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
-#include "haylen/text/SystemFonts.hpp"
 
 namespace haylen::plugins {
 
-// Owns the text services the engine shares: the registry of the effects and icons rich text markup names, the fonts of the system that families draw what none of their fonts holds with, which `haylen.platform.SystemFonts` finds where the platform provides it, and the `bitmapFont` asset type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
+// Owns the text services the engine shares: the font library `haylen.text.FontLibrary` with the fonts that the engine embeds, the families of names and the fonts of the system, which `haylen.platform.SystemFonts` finds where the platform provides it, the registry of the effects and icons rich text markup names, and the `font` asset type for TrueType and OpenType files, the `bitmapFont` type for BMFont files, the `gridFont` type for images of equal cells and the `fontFamily` type for files that name the fonts of a family.
 class TextPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.text.Text";
@@ -43,11 +44,6 @@ class TextPlugin final : public core::Plugin {
 
     [[nodiscard]] const std::shared_ptr<text::RichTextRegistry>& getRegistry() const;
 
-    // The fonts of the system that the families of the engine and of the app share.
-    [[nodiscard]] const std::shared_ptr<text::SystemFonts>& getSystemFonts() const noexcept {
-        return systemFonts;
-    }
-
     // A name of a `[font]` tag and the family the options of a drawn text give it, sorted by name, whose text the caller keeps while it draws.
     using FontName = std::pair<std::string_view, std::shared_ptr<text::FontFamily>>;
 
@@ -59,8 +55,8 @@ class TextPlugin final : public core::Plugin {
         return drawnFonts;
     }
 
-    // Returns the function that rich text asks for the family of the name of a `[font]` tag, which keeps its own copy of the names.
-    [[nodiscard]] static std::function<std::shared_ptr<text::FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
+    // Returns the function that rich text asks for the family of the name of a `[font]` tag, which keeps its own copy of the names and asks the font library for a name that the fonts given do not hold.
+    [[nodiscard]] std::function<std::shared_ptr<text::FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
 
   private:
     // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
@@ -91,6 +87,7 @@ class TextPlugin final : public core::Plugin {
         text::RichTextOptions options;
         std::vector<std::pair<std::string, std::shared_ptr<text::FontFamily>>> fonts;
         std::unique_ptr<text::RichText> text;
+        std::uint64_t revision = 0;
         bool used = false;
     };
 
@@ -115,8 +112,8 @@ class TextPlugin final : public core::Plugin {
 
     HaylenObject systemFontsObject{};
     platform::SystemFontsClient systemFontsService;
+    text::FontLibrary library;
     std::shared_ptr<text::RichTextRegistry> registry;
-    std::shared_ptr<text::SystemFonts> systemFonts;
     std::vector<char32_t> requested;
     bool lookingUp = false;
 

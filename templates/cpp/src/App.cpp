@@ -19,6 +19,7 @@
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace app {
 
@@ -56,7 +57,7 @@ class App final : public haylen::core::Application {
 
         void ui(haylen::core::Engine& engine) override {
             haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-            haylen::text::Font& font = *engine.getDefaultFont();
+            haylen::text::Font& font = *engine.getService<haylen::text::FontLibrary>().getDefaultFont();
             const haylen::math::Vec2 center = engine.getViewport().getSafeRect().getCenter();
             renderer.beginScreen();
             renderer.draw({.texture = logo, .position = center + haylen::math::Vec2{0.0F, -180.0F}, .size = {256.0F, 256.0F}});

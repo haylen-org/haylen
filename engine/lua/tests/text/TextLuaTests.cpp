@@ -11,6 +11,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextOptions.hpp"
 #include "support/AllocationTracker.hpp"
@@ -73,7 +74,7 @@ TEST_F(TextLuaTest, BalancesWrappedLines) {
 // Rich text drawn twice in one frame with options that lay it out apart keeps a layout for each.
 TEST_F(TextLuaTest, KeepsADrawnLayoutForEachWayOfLayingItOut) {
     haylen::plugins::TextPlugin& plugin = fixture.engine().getService<haylen::plugins::TextPlugin>();
-    const haylen::text::RichTextOptions prose{.family = plugin.getRegistry()->getDefaultFamily(), .maxWidth = 200.0F};
+    const haylen::text::RichTextOptions prose{.family = fixture.engine().getService<haylen::text::FontLibrary>().getDefaultFamily(), .maxWidth = 200.0F};
     haylen::text::RichTextOptions balanced = prose;
     balanced.balance = haylen::text::Balance::AllLines;
     haylen::text::RichTextOptions joined = prose;
@@ -382,6 +383,25 @@ TEST_F(TextLuaTest, RegistersEffectsIconsAndFonts) {
     fixture.runLua("family = graphics.newFontFamily({regular = font}) ui.addFont('story', family) ui.addFont('pixel', assets.font('fonts/pixel.fnt'))");
     EXPECT_EQ(lua("local story = graphics2d.newRichText('[font=serif]x[/font]', {fonts = {serif = family}}) return story.characterCount"), "1");
     EXPECT_NE(lua("ui.addFont('story', family)").find("already has a font named \"story\""), std::string::npos);
+}
+
+// The font library names families for every lookup by name, the family added last answers, and a family ends with its owner or its connection.
+TEST_F(TextLuaTest, NamesFamiliesInTheFontLibrary) {
+    fixture.runLua("hebrew = assets.font('fonts/hebrew.ttf') owner = {} story = graphics.newFontFamily({regular = hebrew}) connection = graphics.addFontFamily('story', story, {owner = owner})");
+    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story') == story) .. ' ' .. table.concat(graphics.fontFamilyNames(), ',')"), "true default,monospace,story");
+    EXPECT_EQ(lua("return tostring(graphics.fontFamily('default').regular == font) .. ' ' .. tostring(graphics.fontFamily('monospace').regular == graphics.fontFamily('default').mono) .. ' ' .. tostring(graphics.fontFamily('title'))"), "true true nil");
+    EXPECT_EQ(lua("local rich = graphics2d.newRichText('[font=story]x[/font][font=monospace]y[/font]') rich:frame() return rich.characterCount"), "2");
+    EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawRichText('[font=story]x[/font]', 0, 0)"), "nil");
+
+    fixture.runLua("later = {} graphics.addFontFamily('story', hebrew, {owner = later})");
+    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story').regular == hebrew) .. ' ' .. tostring(graphics.fontFamily('story') == story)"), "true false");
+    fixture.runLua("later = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story') == story)"), "true");
+    fixture.runLua("connection:disconnect()");
+    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story'))"), "nil");
+    EXPECT_NE(lua("graphics2d.newRichText('[font=story]x[/font]'):frame()").find("Add the family with \"graphics.addFontFamily\""), std::string::npos);
+    EXPECT_NE(lua("graphics.addFontFamily('', story)").find("A font family needs a name."), std::string::npos);
+    EXPECT_NE(lua("graphics.addFontFamily('story', story, {owned = owner})").find("Unknown option \"owned\"."), std::string::npos);
 }
 
 // A text laid out with `haylen.text` measures as the font measures it, knows the width of its widest word, keeps its font or family alive while Lua holds it, and draws every frame without shaping it again.

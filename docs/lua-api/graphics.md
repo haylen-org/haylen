@@ -1604,6 +1604,45 @@ for _, name in ipairs(graphics.systemFonts()) do
 end
 ```
 
+### graphics.addFontFamily(name, family, options)
+
+Adds a family under a name of the font library, which every lookup of a family by name shares, such as the `[font=name]` tags of rich text whose options give no family of that name, and returns a `Connection` that removes it. The argument `family` is a `FontFamily`, or a `Font` that becomes the regular face of a family that draws what it lacks with the fonts of the system. The family added last under a name answers, so a family can cover one of the engine, such as `default`, and the family before it answers again once it is removed. The family ends with the `owner` of `options`, or with the default owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The [text guide](../graphics/text.md#font-families) explains the font library.
+
+An empty name raises `A font family needs a name.`, and unknown keys of `options` raise `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+
+local title = graphics.newFontFamily({regular = assets.font('fonts/title.ttf'), bold = assets.font('fonts/title-bold.ttf')})
+graphics.addFontFamily('title', title, {owner = self})
+graphics2d.drawRichText('[font=title][b]Night 3[/b][/font] begins', 40, 40, {size = 32})
+```
+
+### graphics.fontFamily(name)
+
+Returns the family that a name of the font library answers with, or `nil` for a name that no family has. The names `default` and `monospace` always answer, with the family of the default font, whose mono face is the monospace font, and with the family of the monospace font.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local default = graphics.fontFamily('default')
+print(default.regular.nativeSize, default.mono ~= nil, graphics.fontFamily('title'))
+```
+
+### graphics.fontFamilyNames()
+
+Returns the names of the font library, `default` and `monospace` first and then the names that families were added under, in the order they were first added.
+
+```lua
+local graphics = require('haylen.graphics')
+
+for _, name in ipairs(graphics.fontFamilyNames()) do
+    print(name)
+end
+```
+
 ### family:measure(text, style)
 
 Returns the width and height of `text` laid out in the family with `style`, like `font:measure` does. The style takes the text keys of `graphics2d.drawText`, where `bold` and `italic` pick the faces. Every character that the selected face lacks comes from the first fallback that has it.

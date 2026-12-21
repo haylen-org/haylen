@@ -17,7 +17,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/EmbeddedFiles.hpp"
 #include "core/EngineState.hpp"
 #include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/LifetimesService.hpp"
@@ -51,7 +50,6 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
-#include "haylen/text/TrueTypeFont.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -149,9 +147,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
 
-    const std::span<const std::uint8_t> font = EmbeddedFiles::getDefaultFont();
-    current.defaultFont = std::make_shared<text::TrueTypeFont>(*current.graphics, std::vector<std::uint8_t>(font.begin(), font.end()));
-
     current.platform->readWindow();
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
@@ -218,7 +213,6 @@ Engine::~Engine() {
     current.jobsService.reset();
     current.audio.reset();
     current.assets.reset();
-    current.defaultFont.reset();
     current.composer.reset();
     current.graphics->collectGarbage();
     current.graphics.reset();
@@ -875,10 +869,6 @@ HaylenObject Engine::findObject(HaylenName service) const noexcept {
 
 void Engine::throwMissingService(std::string_view service) {
     throw std::logic_error(std::format("No plugin of the engine provides the service \"{}\". Add the plugin that provides it to the plugin set of the app.", service));
-}
-
-const std::shared_ptr<text::Font>& Engine::getDefaultFont() noexcept {
-    return state->defaultFont;
 }
 
 const Engine::EventLoopPoll& Engine::getEventLoopPoll() const noexcept {
