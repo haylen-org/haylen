@@ -9,6 +9,7 @@
 #include "2d/procedural/Procedural2DPlugin.hpp"
 #include "2d/spatial/Spatial2DPlugin.hpp"
 #include "2d/tiled/TiledPlugin.hpp"
+#include "ai/AiPlugin.hpp"
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
 #include "conversation/ConversationPlugin.hpp"
@@ -78,6 +79,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<navigation3d::Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
+    set.addBuiltIn(std::make_unique<ai::AiPlugin>());
     set.addBuiltIn(std::make_unique<debug::DebugPlugin>(setup.launches.getDevelopmentSession(), setup.console));
     set.addBuiltIn(std::make_unique<platform::HotReloadPlugin>(setup.launches.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<physics2d::Physics2DPlugin>());

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `03f311a6b89dff6afa883439d032678e0dcd445433ae44d91c53dcdcb5ae4d77`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5bd7228de530bcdffaded7d421decf6b04827ac950493994a3ad9c4eeaec4718`.
 #pragma once
 
 #include <array>
@@ -14,6 +14,8 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ServiceClientBinding.hpp"
 #include "haylen/lua/ServicesClientBinding.hpp"
+#include "haylen/lua/ai/InfluenceMapsClientBinding.hpp"
+#include "haylen/lua/ai/PerceptionsClientBinding.hpp"
 #include "haylen/lua/audio/EffectClientBinding.hpp"
 #include "haylen/lua/audio/MixerClientBinding.hpp"
 #include "haylen/lua/audio/SoundClientBinding.hpp"
@@ -155,6 +157,8 @@ class ContractClients final {
 
     // Makes the metatable of every client in the Lua state.
     static void install(lua_State* L) {
+        ContractValues::installObject(L, haylen::lua::ai::InfluenceMapsClientBinding::kMetatable, haylen::lua::ai::InfluenceMapsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::ai::PerceptionsClientBinding::kMetatable, haylen::lua::ai::PerceptionsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SoundClientBinding::kMetatable, haylen::lua::audio::SoundClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::EffectClientBinding::kMetatable, haylen::lua::audio::EffectClientBinding::getMethods());

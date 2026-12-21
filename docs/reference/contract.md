@@ -2,7 +2,143 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 131 of the contract.
+The engine follows version 132 of the contract.
+
+## The context ai
+
+The decisions of the agents of an app, which the built-in plugin `haylen.ai` provides: influence maps that agents read to choose where to go, and perceptions that remember what the senses of an agent found, which plugins of every language make and drive by their handles, such as a sense of a plugin that reports what an agent hears.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.ai`.
+
+#### The enum `Falloff` of ai
+
+How a stamp of an influence map weakens from its center to its radius.
+
+| Value | Description |
+| --- | --- |
+| `constant` | Keeps the whole strength up to the radius. |
+| `linear` | Weakens in a straight line to nothing at the radius. |
+| `quadratic` | Weakens with the square of the distance to nothing at the radius. |
+
+#### The enum `Sense` of ai
+
+The sense that perceived a target.
+
+| Value | Description |
+| --- | --- |
+| `sight` | Sight, which keeps a target sensed while it stays in view. |
+| `hearing` | Hearing, of a sound at a place. |
+| `touch` | Touch, such as a hit. |
+
+#### The enum `PerceptionChange` of ai
+
+What changed for a target of a perception.
+
+| Value | Description |
+| --- | --- |
+| `perceived` | The target is new, came back into view or made a sound or a touch. |
+| `lost` | The target left the view and stays remembered where it was last seen. |
+| `forgotten` | The target went unsensed for longer than the perception remembers. |
+
+### `haylen.ai.InfluenceMaps`
+
+A singleton service. The influence maps of plugins, grids of influence over the world, such as the threat of enemies or the pull of resources, each kept until it is released or its owner ends. The cell of the column `c` and the row `r` covers the square from `origin + (c, r) * cellSize`. The C++ layer calls it through `ai::InfluenceMapsClient` and implements it through `ai::InfluenceMapsProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<InfluenceMap>` | `frame` | `invalid`, `unsupported` | Makes a map whose cells hold 0, kept until it is released or the owner ends. |
+| `release(map: handle<InfluenceMap>)` | Nothing | `frame` | `stale` | Lets go of a map. |
+| `getCell(map: handle<InfluenceMap>, column: i32, row: i32)` | `f32` | `frame` | `invalid`, `stale` | Returns the value of a cell. |
+| `setCell(map: handle<InfluenceMap>, column: i32, row: i32, value: f32)` | Nothing | `frame` | `invalid`, `stale` | Changes the value of a cell. |
+| `sample(map: handle<InfluenceMap>, position: vec2)` | `f32` | `frame` | `stale` | Returns the value at a position of the world, interpolated between the centers of the cells, and 0 outside the map. |
+| `stamp(map: handle<InfluenceMap>, center: vec2, strength: f32, radius: f32, falloff: enum<Falloff>)` | Nothing | `frame` | `stale` | Adds a strength to the cells whose centers lie within a radius of a point, weakened by the distance. |
+| `propagate(map: handle<InfluenceMap>, decay: f32, momentum: f32)` | Nothing | `frame` | `stale` | Spreads the influence once: every cell moves toward the strongest influence of its eight neighbors, reduced by `e ^ (-decay * distance in cells)`. |
+| `scale(map: handle<InfluenceMap>, factor: f32)` | Nothing | `frame` | `stale` | Multiplies every cell by a factor, such as a fade of old influence every frame. |
+| `fill(map: handle<InfluenceMap>, value: f32)` | Nothing | `frame` | `stale` | Gives every cell one value. |
+| `findHighest(map: handle<InfluenceMap>, center: vec2, radius: f32)` | `struct<Spot>` | `frame` | `stale` | Returns the cell of the highest value whose center lies within a radius of a point. |
+| `findLowest(map: handle<InfluenceMap>, center: vec2, radius: f32)` | `struct<Spot>` | `frame` | `stale` | Returns the cell of the lowest value whose center lies within a radius of a point. |
+
+#### The struct `InfluenceMaps.Options` of ai
+
+The grid of a map.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `columns` | `i32` | The columns of the map, at least 1. |
+| `rows` | `i32` | The rows of the map, at least 1. |
+| `cellSize` | `f32` | The side of a cell in units of the world, above 0. |
+| `origin` | `vec2` | The corner of the first cell in the world. |
+
+#### The struct `InfluenceMaps.Spot` of ai
+
+The value of a cell at its center.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `found` | `bool` | Whether a cell lies in the circle that the search covers. |
+| `position` | `vec2` | The center of the cell. |
+| `value` | `f32` | The value of the cell. |
+
+### `haylen.ai.Perceptions`
+
+A singleton service. The perceptions of the agents of plugins, each kept until it is released or its owner ends. Each one remembers a record for each target that its senses perceived and forgets a target once it goes unsensed for `forgetAfter` seconds, and each update turns what happened since the update before into events in a fixed order. The C++ layer calls it through `ai::PerceptionsClient` and implements it through `ai::PerceptionsProvider`.
+
+In Lua: the module `haylen.ai` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Perception>` | `frame` | `invalid`, `unsupported` | Makes a perception that knows no target, kept until it is released or the owner ends. |
+| `release(perception: handle<Perception>)` | Nothing | `frame` | `stale` | Lets go of a perception. |
+| `report(perception: handle<Perception>, stimulus: struct<Stimulus>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Hands a perception a stimulus at its time, which the next update turns into events. |
+| `update(perception: handle<Perception>, seconds: f32, events: sink<Event>)` | Nothing | `frame` | `invalid`, `stale` | Advances the clock of a perception, loses the targets that sight did not see since the update before, forgets the records sensed too long ago and writes the events of the changes in the order they happened. |
+| `getRecords(perception: handle<Perception>, records: sink<Record>)` | Nothing | `frame` | `stale` | Writes the records of the targets that a perception knows, in the order they were first perceived. |
+| `forget(perception: handle<Perception>, target: u64)` | `bool` | `frame` | `stale` | Forgets a target at once, which the next update reports, and returns whether the perception knew it. |
+
+#### The struct `Perceptions.Options` of ai
+
+How a perception remembers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `forgetAfter` | `f32` | The seconds after which a target that no sense perceives is forgotten. |
+| `maxRecords` | `u32` | The most targets that the perception holds, from 1 to 4096, which forgets the one sensed longest ago to make room for a new one. |
+
+#### The struct `Perceptions.Stimulus` of ai
+
+What a sense found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `target` | `u64` | The target, by a number that its sense gives it, such as the id of a body. |
+| `sense` | `enum<Sense>` | The sense. |
+| `team` | `u64` | The team of the target, such as the category of a body. |
+| `position` | `vec3` | Where the target was, with 0 for `z` in 2D. |
+| `strength` | `f32` | How strong the stimulus was, from 0 to 1. |
+
+#### The struct `Perceptions.Record` of ai
+
+What a perception knows of a target.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `target` | `u64` | The target. |
+| `sense` | `enum<Sense>` | The sense of the last stimulus. |
+| `team` | `u64` | The team of the target. |
+| `position` | `vec3` | Where the target was at the last stimulus. |
+| `strength` | `f32` | How strong the last stimulus was. |
+| `time` | `f32` | The time of the perception when the last stimulus came. |
+| `sensed` | `bool` | Whether sight sees the target right now. |
+
+#### The struct `Perceptions.Event` of ai
+
+A change of a target in the last update, with its record as it was.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `change` | `enum<PerceptionChange>` | What changed. |
+| `record` | `struct<Record>` | The record of the target. |
 
 ## The context audio
 

@@ -370,6 +370,20 @@ local soldiers = {newSoldier(100, 100), newSoldier(200, 120)}
 
 All soldiers here share one map, so the cost of knowing where the danger is does not grow with the number of soldiers. Each soldier keeps its own machine and selector, since those hold the state of one mind.
 
+## Influence maps and perceptions from plugins
+
+A plugin of any language keeps influence maps and the perceptions of its agents through the services `haylen.ai.InfluenceMaps` and `haylen.ai.Perceptions` of the plugin contract, which the [contract reference](../reference/contract.md#haylenaiinfluencemaps) lists, such as the AI of a plugin written in another language that shares the tools of the engine. Both make their objects under an owner and hand back a handle, and an object ends with `release` or with its owner. An influence map takes its columns, rows, cell size and origin, and offers the cells with `getCell` and `setCell`, `sample`, `stamp` with a falloff of `constant`, `linear` or `quadratic`, `propagate`, `scale`, `fill`, `findHighest` and `findLowest`, whose spot says whether a cell was found. A perception takes the seconds after which it forgets a target and the most targets that it remembers, takes the stimuli of its senses with `report`, and `update` advances its clock and writes into a sink every target that it perceived, lost or forgot since the last update, each with its record. The records that it remembers reach a sink through `getRecords`, and `forget` drops a target at once. A cell outside the map, a setting that the map or the perception refuses, a stimulus whose position is not finite or whose strength is not from `0` to `1` and a negative time fail with `invalid`, and a handle that was released or whose owner ended fails with `stale`. The events and the records reach the sink from the lists that the perception keeps, so updates that repeat allocate nothing.
+
+```cpp
+const auto perceptions = engine.getClient<haylen::ai::PerceptionsClient>();
+const HaylenHandle guard = perceptions.create(0, {.forgetAfter = 5.0F, .maxRecords = 16});
+perceptions.report(guard, {.target = 7, .sense = haylen::ai::Sense::Sight, .position = {3.0F, 0.0F, 1.0F}, .strength = 1.0F});
+perceptions.update(guard, 0.016F, HaylenSink{.write = &Guard::hear, .user = this});
+perceptions.release(guard);
+```
+
+The contract describes the influence maps and the perceptions, the tools that hold data that several agents and plugins share. State machines, behavior trees, utility selectors, response curves and blackboards run the functions of the app on every tick, so they stay classes of C++ and objects of Lua, and the senses of physics stay with the physics worlds that cast their rays.
+
 ## Performance
 
 The tools themselves run in C++. A tick of a tree, an update of a machine or a choice of a selector costs little beside the Lua functions that they call, so the cost of an AI is mostly the work of its leaves, states and inputs. Keep those functions short, and read facts that the app already computed, such as distances that physics or [`haylen.spatial2d`](../lua-api/spatial2d.md) found, instead of searching the world in every leaf.

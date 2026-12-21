@@ -508,9 +508,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/terrain/TerrainScatter3D.cpp
   src/3d/terrain/TerrainSurface3D.cpp
   src/3d/terrain/TerrainTiles3D.cpp
+  src/ai/AiPlugin.cpp
   src/ai/BehaviorTree.cpp
   src/ai/InfluenceMap.cpp
+  src/ai/InfluenceMapsService.cpp
   src/ai/Perception.cpp
+  src/ai/PerceptionsService.cpp
   src/ai/ResponseCurve.cpp
   src/ai/StateMachine.cpp
   src/ai/UtilitySelector.cpp

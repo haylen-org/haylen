@@ -1,15 +1,13 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/ai/Falloff.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ai {
@@ -19,12 +17,6 @@ class InfluenceMap final {
   public:
     // The most cells of a map.
     static constexpr std::int64_t kMaxCells = std::int64_t{1} << 24;
-
-    enum class Falloff : std::uint8_t {
-        Constant,
-        Linear,
-        Quadratic,
-    };
 
     // The value of a spot, at the center of its cell.
     struct Spot {
@@ -102,11 +94,3 @@ class InfluenceMap final {
 };
 
 } // namespace haylen::ai
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ai::InfluenceMap::Falloff> : EnumTable<haylen::ai::InfluenceMap::Falloff> {
-    static constexpr std::array<Entry, 3> kNames{{{"constant", Value::Constant}, {"linear", Value::Linear}, {"quadratic", Value::Quadratic}}};
-};
-
-} // namespace haylen::core

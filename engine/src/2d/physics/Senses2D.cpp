@@ -161,7 +161,7 @@ void Senses2D::look() {
 
             sight->visible.emplace_back(&world, candidate.id);
             sight->visibleIds.push_back(candidate.id);
-            perception.report({.target = candidate.id, .sense = ai::Perception::Sense::Sight, .team = candidate.team, .position = {candidate.point.x, candidate.point.y, 0.0F}, .strength = 1.0F});
+            perception.report({.target = candidate.id, .sense = ai::Sense::Sight, .team = candidate.team, .position = {candidate.point.x, candidate.point.y, 0.0F}, .strength = 1.0F});
         }
         std::ranges::sort(sight->visibleIds);
     }
@@ -230,7 +230,7 @@ void Senses2D::listen() {
 
             const HeardNoise& sound = heard[noise];
             const std::uint64_t target = sound.source.value_or(ai::Perception::kUnknownTarget);
-            perception.report({.target = target, .sense = ai::Perception::Sense::Hearing, .team = sound.team, .position = {sound.position.x, sound.position.y, 0.0F}, .strength = hearing->strengths[noise]});
+            perception.report({.target = target, .sense = ai::Sense::Hearing, .team = sound.team, .position = {sound.position.x, sound.position.y, 0.0F}, .strength = hearing->strengths[noise]});
         }
     }
 }

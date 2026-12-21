@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `991298af05f302112b5c7f111e0c0d3b4318fbcb62ddd2fc0c49ce6bcb93901e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a64309ad9cd489b229927540f69837c7e5f5adc1406d63bb7d6d0b1311c79120`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,8 @@
 #include "haylen/lua/2d/tiled/ScriptedMaps2D.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/ScriptedServices.hpp"
+#include "haylen/lua/ai/ScriptedInfluenceMaps.hpp"
+#include "haylen/lua/ai/ScriptedPerceptions.hpp"
 #include "haylen/lua/conversation/ScriptedConversations.hpp"
 #include "haylen/lua/core/ScriptedEvents.hpp"
 #include "haylen/lua/core/ScriptedPlugins.hpp"
@@ -85,6 +87,12 @@ class ScriptedProviders final {
   public:
     // Makes the provider of a service, or null when Lua cannot provide it or the contract describes no service of the name.
     [[nodiscard]] static std::unique_ptr<ScriptedProvider> create(std::string_view service) {
+        if (service == "haylen.ai.InfluenceMaps") {
+            return std::make_unique<haylen::lua::ai::ScriptedInfluenceMaps>();
+        }
+        if (service == "haylen.ai.Perceptions") {
+            return std::make_unique<haylen::lua::ai::ScriptedPerceptions>();
+        }
         if (service == "haylen.conversation.Conversations") {
             return std::make_unique<haylen::lua::conversation::ScriptedConversations>();
         }

@@ -1,16 +1,15 @@
 #pragma once
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <utility>
 #include <vector>
 
-#include "haylen/core/EnumTable.hpp"
+#include "haylen/ai/PerceptionChange.hpp"
+#include "haylen/ai/Sense.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::ai {
@@ -18,12 +17,6 @@ namespace haylen::ai {
 // What an agent knows of the world around it: a record for each target that its senses perceived, with the sense, where the target was, when, how strong the stimulus was and the team of the target, which it forgets once it goes unsensed for `forgetAfter` seconds. Senses report stimuli as they find them, such as the sight and the hearing of a physics world, and the app reports its own, such as a touch or a hit. Sight keeps a target sensed while it stays in view, and a target that leaves the view is lost and stays remembered where it was last seen. Each update turns what happened since the update before into events in a fixed order, so the app reacts once to each change instead of reading every record every frame. The records and events live in storage that the perception keeps, so an update that repeats allocates nothing.
 class Perception final {
   public:
-    enum class Sense : std::uint8_t {
-        Sight,
-        Hearing,
-        Touch,
-    };
-
     // A perception holds at most `maxRecords` targets and forgets the one sensed longest ago to make room for a new one.
     struct Options {
         float forgetAfter = 5.0F;
@@ -58,15 +51,9 @@ class Perception final {
         bool sensed = false;
     };
 
-    // A target perceived, which is new, came back into view or made a sound or a touch, a target that left the view, and a target forgotten, with its record as it was.
-    enum class Change : std::uint8_t {
-        Perceived,
-        Lost,
-        Forgotten,
-    };
-
+    // A change of a target in the last update, with its record as it was.
     struct Event {
-        Change change = Change::Perceived;
+        PerceptionChange change = PerceptionChange::Perceived;
         Record record;
     };
 
@@ -125,15 +112,3 @@ class Perception final {
 };
 
 } // namespace haylen::ai
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::ai::Perception::Sense> : EnumTable<haylen::ai::Perception::Sense> {
-    static constexpr std::array<Entry, 3> kNames{{{"sight", Value::Sight}, {"hearing", Value::Hearing}, {"touch", Value::Touch}}};
-};
-
-template <> struct EnumNames<haylen::ai::Perception::Change> : EnumTable<haylen::ai::Perception::Change> {
-    static constexpr std::array<Entry, 3> kNames{{{"perceived", Value::Perceived}, {"lost", Value::Lost}, {"forgotten", Value::Forgotten}}};
-};
-
-} // namespace haylen::core

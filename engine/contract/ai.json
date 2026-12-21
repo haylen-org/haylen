@@ -1,0 +1,300 @@
+{
+  "context": "ai",
+  "documentation": "The decisions of the agents of an app, which the built-in plugin `haylen.ai` provides: influence maps that agents read to choose where to go, and perceptions that remember what the senses of an agent found, which plugins of every language make and drive by their handles, such as a sense of a plugin that reports what an agent hears.",
+  "luaModules": ["haylen.ai"],
+  "enums": [
+    {
+      "name": "Falloff",
+      "documentation": "How a stamp of an influence map weakens from its center to its radius.",
+      "values": [
+        {"name": "constant", "documentation": "Keeps the whole strength up to the radius."},
+        {"name": "linear", "documentation": "Weakens in a straight line to nothing at the radius."},
+        {"name": "quadratic", "documentation": "Weakens with the square of the distance to nothing at the radius."}
+      ]
+    },
+    {
+      "name": "Sense",
+      "documentation": "The sense that perceived a target.",
+      "values": [
+        {"name": "sight", "documentation": "Sight, which keeps a target sensed while it stays in view."},
+        {"name": "hearing", "documentation": "Hearing, of a sound at a place."},
+        {"name": "touch", "documentation": "Touch, such as a hit."}
+      ]
+    },
+    {
+      "name": "PerceptionChange",
+      "documentation": "What changed for a target of a perception.",
+      "values": [
+        {"name": "perceived", "documentation": "The target is new, came back into view or made a sound or a touch."},
+        {"name": "lost", "documentation": "The target left the view and stays remembered where it was last seen."},
+        {"name": "forgotten", "documentation": "The target went unsensed for longer than the perception remembers."}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "InfluenceMaps",
+      "kind": "singleton",
+      "documentation": "The influence maps of plugins, grids of influence over the world, such as the threat of enemies or the pull of resources, each kept until it is released or its owner ends. The cell of the column `c` and the row `r` covers the square from `origin + (c, r) * cellSize`.",
+      "lua": {"module": "haylen.ai"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "The grid of a map.",
+          "fields": [
+            {"name": "columns", "type": "i32", "documentation": "The columns of the map, at least 1."},
+            {"name": "rows", "type": "i32", "documentation": "The rows of the map, at least 1."},
+            {"name": "cellSize", "type": "f32", "documentation": "The side of a cell in units of the world, above 0."},
+            {"name": "origin", "type": "vec2", "documentation": "The corner of the first cell in the world."}
+          ]
+        },
+        {
+          "name": "Spot",
+          "documentation": "The value of a cell at its center.",
+          "fields": [
+            {"name": "found", "type": "bool", "documentation": "Whether a cell lies in the circle that the search covers."},
+            {"name": "position", "type": "vec2", "documentation": "The center of the cell."},
+            {"name": "value", "type": "f32", "documentation": "The value of the cell."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a map whose cells hold 0, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the map."},
+            {"name": "options", "type": "struct<Options>", "documentation": "The grid of the map."}
+          ],
+          "returns": {"type": "handle<InfluenceMap>", "documentation": "The handle of the map."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a map.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."}
+          ]
+        },
+        {
+          "name": "getCell",
+          "documentation": "Returns the value of a cell.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."}
+          ],
+          "returns": {"type": "f32", "documentation": "The value."}
+        },
+        {
+          "name": "setCell",
+          "documentation": "Changes the value of a cell.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "column", "type": "i32", "documentation": "The column of the cell."},
+            {"name": "row", "type": "i32", "documentation": "The row of the cell."},
+            {"name": "value", "type": "f32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "sample",
+          "documentation": "Returns the value at a position of the world, interpolated between the centers of the cells, and 0 outside the map.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "position", "type": "vec2", "documentation": "The position."}
+          ],
+          "returns": {"type": "f32", "documentation": "The value."}
+        },
+        {
+          "name": "stamp",
+          "documentation": "Adds a strength to the cells whose centers lie within a radius of a point, weakened by the distance.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "center", "type": "vec2", "documentation": "The point."},
+            {"name": "strength", "type": "f32", "documentation": "The strength at the point, negative for a pull the other way."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."},
+            {"name": "falloff", "type": "enum<Falloff>", "documentation": "How the strength weakens."}
+          ]
+        },
+        {
+          "name": "propagate",
+          "documentation": "Spreads the influence once: every cell moves toward the strongest influence of its eight neighbors, reduced by `e ^ (-decay * distance in cells)`.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "decay", "type": "f32", "documentation": "How fast the influence weakens with the distance in cells."},
+            {"name": "momentum", "type": "f32", "documentation": "The share of its old value that a cell keeps."}
+          ]
+        },
+        {
+          "name": "scale",
+          "documentation": "Multiplies every cell by a factor, such as a fade of old influence every frame.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "factor", "type": "f32", "documentation": "The factor."}
+          ]
+        },
+        {
+          "name": "fill",
+          "documentation": "Gives every cell one value.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "value", "type": "f32", "documentation": "The value."}
+          ]
+        },
+        {
+          "name": "findHighest",
+          "documentation": "Returns the cell of the highest value whose center lies within a radius of a point.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "center", "type": "vec2", "documentation": "The point."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."}
+          ],
+          "returns": {"type": "struct<Spot>", "documentation": "The cell, which is not `found` when no cell lies in the circle."}
+        },
+        {
+          "name": "findLowest",
+          "documentation": "Returns the cell of the lowest value whose center lies within a radius of a point.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "map", "type": "handle<InfluenceMap>", "documentation": "The map."},
+            {"name": "center", "type": "vec2", "documentation": "The point."},
+            {"name": "radius", "type": "f32", "documentation": "The radius."}
+          ],
+          "returns": {"type": "struct<Spot>", "documentation": "The cell, which is not `found` when no cell lies in the circle."}
+        }
+      ]
+    },
+    {
+      "name": "Perceptions",
+      "kind": "singleton",
+      "documentation": "The perceptions of the agents of plugins, each kept until it is released or its owner ends. Each one remembers a record for each target that its senses perceived and forgets a target once it goes unsensed for `forgetAfter` seconds, and each update turns what happened since the update before into events in a fixed order.",
+      "lua": {"module": "haylen.ai"},
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a perception remembers.",
+          "fields": [
+            {"name": "forgetAfter", "type": "f32", "documentation": "The seconds after which a target that no sense perceives is forgotten."},
+            {"name": "maxRecords", "type": "u32", "documentation": "The most targets that the perception holds, from 1 to 4096, which forgets the one sensed longest ago to make room for a new one."}
+          ]
+        },
+        {
+          "name": "Stimulus",
+          "documentation": "What a sense found.",
+          "fields": [
+            {"name": "target", "type": "u64", "documentation": "The target, by a number that its sense gives it, such as the id of a body."},
+            {"name": "sense", "type": "enum<Sense>", "documentation": "The sense."},
+            {"name": "team", "type": "u64", "documentation": "The team of the target, such as the category of a body."},
+            {"name": "position", "type": "vec3", "documentation": "Where the target was, with 0 for `z` in 2D."},
+            {"name": "strength", "type": "f32", "documentation": "How strong the stimulus was, from 0 to 1."}
+          ]
+        },
+        {
+          "name": "Record",
+          "documentation": "What a perception knows of a target.",
+          "fields": [
+            {"name": "target", "type": "u64", "documentation": "The target."},
+            {"name": "sense", "type": "enum<Sense>", "documentation": "The sense of the last stimulus."},
+            {"name": "team", "type": "u64", "documentation": "The team of the target."},
+            {"name": "position", "type": "vec3", "documentation": "Where the target was at the last stimulus."},
+            {"name": "strength", "type": "f32", "documentation": "How strong the last stimulus was."},
+            {"name": "time", "type": "f32", "documentation": "The time of the perception when the last stimulus came."},
+            {"name": "sensed", "type": "bool", "documentation": "Whether sight sees the target right now."}
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "A change of a target in the last update, with its record as it was.",
+          "fields": [
+            {"name": "change", "type": "enum<PerceptionChange>", "documentation": "What changed."},
+            {"name": "record", "type": "struct<Record>", "documentation": "The record of the target."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes a perception that knows no target, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the perception."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the perception remembers."}
+          ],
+          "returns": {"type": "handle<Perception>", "documentation": "The handle of the perception."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of a perception.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."}
+          ]
+        },
+        {
+          "name": "report",
+          "documentation": "Hands a perception a stimulus at its time, which the next update turns into events.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."},
+            {"name": "stimulus", "type": "struct<Stimulus>", "documentation": "What the sense found."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Advances the clock of a perception, loses the targets that sight did not see since the update before, forgets the records sensed too long ago and writes the events of the changes in the order they happened.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."},
+            {"name": "seconds", "type": "f32", "documentation": "The time since the update before, 0 or more."},
+            {"name": "events", "type": "sink<Event>", "documentation": "Receives each event."}
+          ]
+        },
+        {
+          "name": "getRecords",
+          "documentation": "Writes the records of the targets that a perception knows, in the order they were first perceived.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."},
+            {"name": "records", "type": "sink<Record>", "documentation": "Receives each record."}
+          ]
+        },
+        {
+          "name": "forget",
+          "documentation": "Forgets a target at once, which the next update reports, and returns whether the perception knew it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "perception", "type": "handle<Perception>", "documentation": "The perception."},
+            {"name": "target", "type": "u64", "documentation": "The target."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the perception knew the target."}
+        }
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@ const Perception::Record* Perception::find(std::uint64_t target) const noexcept 
 }
 
 void Perception::remove(std::size_t index) {
-    pending.push_back({.change = Change::Forgotten, .record = records[index]});
+    pending.push_back({.change = PerceptionChange::Forgotten, .record = records[index]});
     records.erase(records.begin() + static_cast<std::ptrdiff_t>(index));
     seenUpdates.erase(seenUpdates.begin() + static_cast<std::ptrdiff_t>(index));
 }
@@ -66,7 +66,7 @@ void Perception::report(const Stimulus& stimulus) {
 
         records.push_back({.target = stimulus.target, .sense = stimulus.sense, .team = stimulus.team, .position = stimulus.position, .strength = stimulus.strength, .time = time, .sensed = sight});
         seenUpdates.push_back(updateCount);
-        pending.push_back({.change = Change::Perceived, .record = records.back()});
+        pending.push_back({.change = PerceptionChange::Perceived, .record = records.back()});
         return;
     }
 
@@ -82,7 +82,7 @@ void Perception::report(const Stimulus& stimulus) {
         seenUpdates[static_cast<std::size_t>(record - records.data())] = updateCount;
     }
     if (perceived) {
-        pending.push_back({.change = Change::Perceived, .record = *record});
+        pending.push_back({.change = PerceptionChange::Perceived, .record = *record});
     }
 }
 
@@ -96,7 +96,7 @@ void Perception::update(float deltaSeconds) {
         Record& record = records[index];
         if (record.sensed && seenUpdates[index] != updateCount) {
             record.sensed = false;
-            pending.push_back({.change = Change::Lost, .record = record});
+            pending.push_back({.change = PerceptionChange::Lost, .record = record});
         }
     }
 

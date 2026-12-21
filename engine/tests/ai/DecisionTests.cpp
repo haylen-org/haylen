@@ -283,15 +283,15 @@ TEST(InfluenceMapTest, StampsSpreadsAndFindsExtremes) {
     EXPECT_THROW(allies.add(InfluenceMap(2, 2, 1.0F)), std::invalid_argument);
     EXPECT_THROW((void)allies.get(20, 0), std::out_of_range);
     EXPECT_THROW(InfluenceMap(0, 1, 1.0F), std::invalid_argument);
-    EXPECT_EQ(core::EnumNames<InfluenceMap::Falloff>::fromName("quadratic"), InfluenceMap::Falloff::Quadratic);
-    EXPECT_EQ(core::EnumNames<InfluenceMap::Falloff>::name(InfluenceMap::Falloff::Constant), "constant");
+    EXPECT_EQ(core::EnumNames<Falloff>::fromName("quadratic"), Falloff::Quadratic);
+    EXPECT_EQ(core::EnumNames<Falloff>::name(Falloff::Constant), "constant");
 }
 
 // A stamp without a radius reaches no cell, not even the one whose center it sits on.
 TEST(InfluenceMapTest, StampsWithoutARadiusChangeNothing) {
     InfluenceMap map(2, 2, 10.0F);
     map.stamp(map.getCellCenter(0, 0), 5.0F, 0.0F);
-    map.stamp(map.getCellCenter(1, 1), 5.0F, -1.0F, InfluenceMap::Falloff::Constant);
+    map.stamp(map.getCellCenter(1, 1), 5.0F, -1.0F, Falloff::Constant);
     EXPECT_EQ(map.get(0, 0), 0.0F);
     EXPECT_EQ(map.get(1, 1), 0.0F);
 }

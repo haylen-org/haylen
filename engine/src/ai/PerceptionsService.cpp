@@ -1,0 +1,81 @@
+#include "ai/PerceptionsService.hpp"
+
+#include <format>
+#include <stdexcept>
+#include <utility>
+
+#include "core/kernel/LifetimesService.hpp"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Kernel.hpp"
+
+namespace haylen::ai {
+
+// The perceptions whose owners ended leave with every new one, so the handles never pile up.
+HaylenHandle PerceptionsService::create(HaylenOwner owner, const PerceptionsClient::Options& options) {
+    std::erase_if(perceptions, [](const auto& entry) { return entry.second.owner.isEnded(); });
+    std::unique_ptr<Perception> made;
+    try {
+        made = std::make_unique<Perception>(Perception::Options{.forgetAfter = options.forgetAfter, .maxRecords = options.maxRecords});
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+
+    const HaylenHandle handle = next++;
+    perceptions.emplace(handle, Held{.perception = std::move(made), .owner = engine->getKernel().getLifetimes().toLifetime(owner)});
+    return handle;
+}
+
+void PerceptionsService::release(HaylenHandle perception) {
+    (void)find(perception);
+    perceptions.erase(perception);
+}
+
+void PerceptionsService::report(HaylenHandle perception, const PerceptionsClient::Stimulus& stimulus) {
+    Perception& found = find(perception);
+    try {
+        found.report({.target = stimulus.target, .sense = stimulus.sense, .team = stimulus.team, .position = stimulus.position, .strength = stimulus.strength});
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void PerceptionsService::update(HaylenHandle perception, float seconds, HaylenSink events) {
+    Perception& found = find(perception);
+    try {
+        found.update(seconds);
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+
+    for (const Perception::Event& event : found.getEvents()) {
+        const HaylenAiPerceptionsEvent item = PerceptionsClient::Event::toC({.change = event.change, .record = toRecord(event.record), .next = nullptr});
+        events.write(events.user, &item);
+    }
+}
+
+void PerceptionsService::getRecords(HaylenHandle perception, HaylenSink records) {
+    for (const Perception::Record& record : find(perception).getRecords()) {
+        const HaylenAiPerceptionsRecord item = PerceptionsClient::Record::toC(toRecord(record));
+        records.write(records.user, &item);
+    }
+}
+
+bool PerceptionsService::forget(HaylenHandle perception, std::uint64_t target) {
+    return find(perception).forget(target);
+}
+
+Perception& PerceptionsService::find(HaylenHandle perception) {
+    const auto found = perceptions.find(perception);
+    if (found == perceptions.end() || found->second.owner.isEnded()) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The perception {} was released or its owner ended.", perception));
+    }
+
+    return *found->second.perception;
+}
+
+PerceptionsClient::Record PerceptionsService::toRecord(const Perception::Record& record) noexcept {
+    return {.target = record.target, .sense = record.sense, .team = record.team, .position = record.position, .strength = record.strength, .time = record.time, .sensed = record.sensed, .next = nullptr};
+}
+
+} // namespace haylen::ai

@@ -44,7 +44,7 @@ int InfluenceMapBinding::newMap(lua_State* L) {
 int InfluenceMapBinding::stamp(lua_State* L) {
     haylen::ai::InfluenceMap& map = lua::Userdata::check<haylen::ai::InfluenceMap>(L, 1);
     const haylen::math::Vec2 center{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const auto falloff = lua_isnoneornil(L, 6) ? haylen::ai::InfluenceMap::Falloff::Linear : lua::Stack::read<haylen::ai::InfluenceMap::Falloff>(L, 6);
+    const auto falloff = lua_isnoneornil(L, 6) ? haylen::ai::Falloff::Linear : lua::Stack::read<haylen::ai::Falloff>(L, 6);
     map.stamp(center, lua::Stack::read<float>(L, 4), lua::Stack::read<float>(L, 5), falloff);
     return 0;
 }

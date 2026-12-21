@@ -43,8 +43,8 @@ class Senses2DTest : public ::testing::Test {
         return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{10.0F, 200.0F}}), .position = position});
     }
 
-    [[nodiscard]] static std::vector<ai::Perception::Change> changesOf(const ai::Perception& perception) {
-        std::vector<ai::Perception::Change> changes;
+    [[nodiscard]] static std::vector<ai::PerceptionChange> changesOf(const ai::Perception& perception) {
+        std::vector<ai::PerceptionChange> changes;
         for (const ai::Perception::Event& event : perception.getEvents()) {
             changes.push_back(event.change);
         }
@@ -76,7 +76,7 @@ TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
     ASSERT_EQ(sight.getVisible().size(), 1U);
     EXPECT_EQ(sight.getVisible()[0], player);
     const ai::Perception& perception = *sight.getPerception();
-    EXPECT_EQ(changesOf(perception), std::vector<ai::Perception::Change>{ai::Perception::Change::Perceived});
+    EXPECT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Perceived});
     ASSERT_NE(perception.find(player.getId()), nullptr);
     EXPECT_EQ(perception.find(player.getId())->team, kPlayers);
     EXPECT_NEAR(perception.find(player.getId())->position.x, 200.0F, 0.1F);
@@ -85,7 +85,7 @@ TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {
     player.setTransform({-200.0F, 0.0F}, 0.0F);
     world.step(kStep);
     EXPECT_TRUE(sight.getVisible().empty());
-    EXPECT_EQ(changesOf(perception), std::vector<ai::Perception::Change>{ai::Perception::Change::Lost});
+    EXPECT_EQ(changesOf(perception), std::vector<ai::PerceptionChange>{ai::PerceptionChange::Lost});
 
     player.setTransform({200.0F, 0.0F}, 0.0F);
     static_cast<void>(addWall(world, {100.0F, 0.0F}));

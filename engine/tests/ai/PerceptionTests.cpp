@@ -13,15 +13,15 @@ namespace haylen::ai {
 class PerceptionTest : public ::testing::Test {
   protected:
     [[nodiscard]] static Perception::Stimulus seen(std::uint64_t target, math::Vec3 position = {}) {
-        return {.target = target, .sense = Perception::Sense::Sight, .team = 2, .position = position, .strength = 1.0F};
+        return {.target = target, .sense = Sense::Sight, .team = 2, .position = position, .strength = 1.0F};
     }
 
     [[nodiscard]] static Perception::Stimulus heard(std::uint64_t target, float strength, math::Vec3 position = {}) {
-        return {.target = target, .sense = Perception::Sense::Hearing, .team = 4, .position = position, .strength = strength};
+        return {.target = target, .sense = Sense::Hearing, .team = 4, .position = position, .strength = strength};
     }
 
-    [[nodiscard]] static std::vector<Perception::Change> changesOf(const Perception& perception) {
-        std::vector<Perception::Change> changes;
+    [[nodiscard]] static std::vector<PerceptionChange> changesOf(const Perception& perception) {
+        std::vector<PerceptionChange> changes;
         for (const Perception::Event& event : perception.getEvents()) {
             changes.push_back(event.change);
         }
@@ -44,7 +44,7 @@ TEST_F(PerceptionTest, PerceivesATargetOnceWhileSightSeesItAndLosesItWhereItWasL
     Perception perception;
     perception.report(seen(7, {1.0F, 0.0F, 0.0F}));
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Perceived});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Perceived});
     ASSERT_NE(perception.find(7), nullptr);
     EXPECT_TRUE(perception.find(7)->sensed);
     EXPECT_EQ(perception.find(7)->team, 2U);
@@ -55,13 +55,13 @@ TEST_F(PerceptionTest, PerceivesATargetOnceWhileSightSeesItAndLosesItWhereItWasL
     EXPECT_EQ(perception.find(7)->position.x, 2.0F);
 
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Lost});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Lost});
     EXPECT_FALSE(perception.find(7)->sensed);
     EXPECT_EQ(perception.find(7)->position.x, 2.0F);
 
     perception.report(seen(7, {3.0F, 0.0F, 0.0F}));
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Perceived});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Perceived});
 }
 
 TEST_F(PerceptionTest, ForgetsATargetOnceItGoesUnsensedForItsTime) {
@@ -69,13 +69,13 @@ TEST_F(PerceptionTest, ForgetsATargetOnceItGoesUnsensedForItsTime) {
     perception.report(seen(3));
     perception.update(0.5F);
     perception.update(0.4F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Lost});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Lost});
 
     // The second since sight last saw the target runs out between these updates.
     perception.update(0.05F);
     EXPECT_TRUE(perception.getEvents().empty());
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Forgotten});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Forgotten});
     ASSERT_EQ(perception.getEvents().size(), 1U);
     EXPECT_EQ(perception.getEvents()[0].record.target, 3U);
     EXPECT_EQ(perception.find(3), nullptr);
@@ -88,8 +88,8 @@ TEST_F(PerceptionTest, PerceivesEverySoundAndKeepsSightOfATargetItHears) {
     perception.update(0.1F);
     perception.report(heard(5, 0.6F));
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Perceived});
-    EXPECT_EQ(perception.find(5)->sense, Perception::Sense::Hearing);
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Perceived});
+    EXPECT_EQ(perception.find(5)->sense, Sense::Hearing);
     EXPECT_FALSE(perception.find(5)->sensed);
     EXPECT_EQ(perception.find(5)->strength, 0.6F);
 
@@ -99,7 +99,7 @@ TEST_F(PerceptionTest, PerceivesEverySoundAndKeepsSightOfATargetItHears) {
     perception.report(seen(5));
     perception.report(heard(5, 0.2F));
     perception.update(0.1F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Perceived});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Perceived});
     EXPECT_TRUE(perception.find(5)->sensed);
 }
 
@@ -112,14 +112,14 @@ TEST_F(PerceptionTest, ForgetsTheTargetSensedLongestAgoToMakeRoom) {
     perception.report(heard(3, 1.0F));
     perception.update(1.0F);
 
-    EXPECT_EQ(changesOf(perception), (std::vector<Perception::Change>{Perception::Change::Forgotten, Perception::Change::Perceived}));
+    EXPECT_EQ(changesOf(perception), (std::vector<PerceptionChange>{PerceptionChange::Forgotten, PerceptionChange::Perceived}));
     EXPECT_EQ(perception.find(1), nullptr);
     EXPECT_EQ(perception.getRecords().size(), 2U);
 
     EXPECT_TRUE(perception.forget(2));
     EXPECT_FALSE(perception.forget(2));
     perception.update(0.0F);
-    EXPECT_EQ(changesOf(perception), std::vector<Perception::Change>{Perception::Change::Forgotten});
+    EXPECT_EQ(changesOf(perception), std::vector<PerceptionChange>{PerceptionChange::Forgotten});
 }
 
 TEST_F(PerceptionTest, FindsTheStrongestStimulusWithWhatSightSeesFirst) {
@@ -130,11 +130,11 @@ TEST_F(PerceptionTest, FindsTheStrongestStimulusWithWhatSightSeesFirst) {
     ASSERT_NE(perception.findStrongest(), nullptr);
     EXPECT_EQ(perception.findStrongest()->target, 1U);
 
-    perception.report({.target = 9, .sense = Perception::Sense::Sight, .team = 1, .position = {}, .strength = 0.5F});
+    perception.report({.target = 9, .sense = Sense::Sight, .team = 1, .position = {}, .strength = 0.5F});
     perception.update(0.1F);
     EXPECT_EQ(perception.findStrongest()->target, 9U);
-    EXPECT_EQ(perception.findStrongest(Perception::Sense::Hearing)->target, 1U);
-    EXPECT_EQ(perception.findStrongest(Perception::Sense::Touch), nullptr);
+    EXPECT_EQ(perception.findStrongest(Sense::Hearing)->target, 1U);
+    EXPECT_EQ(perception.findStrongest(Sense::Touch), nullptr);
 }
 
 TEST_F(PerceptionTest, UpdatesWithoutAllocatingOnceItsStorageGrew) {

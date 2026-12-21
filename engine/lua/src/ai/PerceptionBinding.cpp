@@ -27,7 +27,7 @@ haylen::ai::Perception& PerceptionBinding::check(lua_State* L) {
 void PerceptionBinding::push(lua_State* L, std::shared_ptr<haylen::ai::Perception> perception) {
     lua::Userdata::emplace<haylen::ai::Perception>(L, std::move(perception));
     const int perceptionIndex = lua_gettop(L);
-    lua::Userdata::emplace<lua::ObjectEvents>(L, "perception", std::type_identity<haylen::ai::Perception::Change>{});
+    lua::Userdata::emplace<lua::ObjectEvents>(L, "perception", std::type_identity<haylen::ai::PerceptionChange>{});
     lua::Userdata::setField(L, perceptionIndex, "events", -1);
     lua_pop(L, 1);
 }
@@ -157,7 +157,7 @@ int PerceptionBinding::report(lua_State* L) {
     haylen::ai::Perception& self = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kStimulusFields});
-    haylen::ai::Perception::Stimulus stimulus{.target = 0, .sense = haylen::ai::Perception::Sense::Touch, .team = 0, .position = {}, .strength = 1.0F};
+    haylen::ai::Perception::Stimulus stimulus{.target = 0, .sense = haylen::ai::Sense::Touch, .team = 0, .position = {}, .strength = 1.0F};
     lua_getfield(L, 2, "target");
     stimulus.target = readTarget(L, 1, -1);
     lua_pop(L, 1);
@@ -221,7 +221,7 @@ int PerceptionBinding::find(lua_State* L) {
 
 // Returns the record of the strongest stimulus with `strongest([sense])`, or `nil`.
 int PerceptionBinding::strongest(lua_State* L) {
-    const std::optional<haylen::ai::Perception::Sense> sense = lua_isnoneornil(L, 2) ? std::nullopt : std::optional(lua::Stack::read<haylen::ai::Perception::Sense>(L, 2));
+    const std::optional<haylen::ai::Sense> sense = lua_isnoneornil(L, 2) ? std::nullopt : std::optional(lua::Stack::read<haylen::ai::Sense>(L, 2));
     const haylen::ai::Perception::Record* record = check(L).findStrongest(sense);
     if (record == nullptr) {
         lua_pushnil(L);
