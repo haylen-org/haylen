@@ -22,7 +22,7 @@ namespace haylen::platform::linux {
 
 class Accessibility;
 
-// The services of Linux desktops: the platform, its displays, its windows among other windows, the links that start a new process of the app, the screen reader of AT-SPI and the fonts of fontconfig. Linux has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for an app outside a sandbox.
+// The services of Linux desktops: the platform, its displays, its windows among other windows, the links that start a new process of the app, the screen reader of AT-SPI, the fonts of fontconfig and the route of the audio output of PulseAudio. Linux has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for an app outside a sandbox.
 class Services final {
   public:
     // Provides the services on the plugin of the runtime, with the screen reader of AT-SPI and the desktop window that the entry also hands the window, which tells the screen reader the focus of the desktop and releases the desktop with the window.

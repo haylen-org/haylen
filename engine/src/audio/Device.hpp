@@ -166,6 +166,7 @@ class Device final {
     void disconnect() noexcept;
     void checkFailure();
     void checkRoute();
+    [[nodiscard]] std::uint32_t getRouteChanges() const noexcept;
     [[nodiscard]] std::uint32_t getRouteChannels() const noexcept;
     [[nodiscard]] bool hasOtherRoute() const noexcept;
     void apply();

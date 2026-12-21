@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `63696e6741fefd2eacfc1d074f0a819ec4606a0ee09eb793c2a7a3241ab19690`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9783ba9cd1fb25e80e942124a1d08bde63af37ee5b345d75704af816932d2d80`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,7 @@ class AudioRouteProvider {
 
     [[nodiscard]] virtual std::uint32_t getChannels() noexcept = 0;
     virtual void request(std::uint32_t channels) = 0;
+    [[nodiscard]] virtual std::uint32_t getChanges() noexcept = 0;
     [[nodiscard]] virtual AudioRouteClient::Headphones getHeadphones() noexcept = 0;
 
   protected:
@@ -49,12 +50,16 @@ class AudioRouteProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<AudioRouteProvider*>(self)->request(channels); });
     }
 
+    static uint32_t getChangesEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<AudioRouteProvider*>(self)->getChanges(); });
+    }
+
     static uint32_t getHeadphonesEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AudioRouteClient::kName, "getHeadphones", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<AudioRouteProvider*>(self)->getHeadphones()); });
     }
 
     [[nodiscard]] static const HaylenPlatformAudioRouteTable& getTable() noexcept {
-        static constexpr HaylenPlatformAudioRouteTable table{.getChannels = &AudioRouteProvider::getChannelsEntry, .request = &AudioRouteProvider::requestEntry, .getHeadphones = &AudioRouteProvider::getHeadphonesEntry};
+        static constexpr HaylenPlatformAudioRouteTable table{.getChannels = &AudioRouteProvider::getChannelsEntry, .request = &AudioRouteProvider::requestEntry, .getChanges = &AudioRouteProvider::getChangesEntry, .getHeadphones = &AudioRouteProvider::getHeadphonesEntry};
         return table;
     }
 };

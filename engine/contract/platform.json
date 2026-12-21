@@ -2070,8 +2070,8 @@
           "name": "Headphones",
           "documentation": "Whether headphones play the output.",
           "values": [
-            {"name": "unknown", "documentation": "The system does not tell, such as for an output through USB that may be a headset or speakers."},
-            {"name": "connected", "documentation": "Headphones or a headset play the output, through a wire or Bluetooth."},
+            {"name": "unknown", "documentation": "The system does not tell, such as for a Bluetooth output that names no kind or an output through USB, either of which may be headphones or speakers."},
+            {"name": "connected", "documentation": "Headphones or a headset play the output, as the system names the kind of the device."},
             {"name": "disconnected", "documentation": "Speakers play the output, such as those of the device, a television or a car."}
           ]
         }
@@ -2095,8 +2095,16 @@
           ]
         },
         {
+          "name": "getChanges",
+          "documentation": "Counts the changes of the route that the audio library of the engine does not hear itself, such as headphones that the person plugs into the jack of the same sound card, which the mixer reads once per frame and handles as a change of the route. A route whose changes the audio library hears answers 0.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The changes of the route so far."}
+        },
+        {
           "name": "getHeadphones",
-          "documentation": "Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it.",
+          "documentation": "Returns whether headphones play the route of the output now, as the system names the kind of the device that plays it, and `unknown` for a device whose kind the system does not name.",
           "thread": "frame",
           "errors": [],
           "parameters": [],

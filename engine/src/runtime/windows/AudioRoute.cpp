@@ -14,6 +14,10 @@ std::uint32_t AudioRoute::getChannels() noexcept {
 // The output of Windows opens every channel of its route, so the mixer never asks it for channels.
 void AudioRoute::request(std::uint32_t) {}
 
+std::uint32_t AudioRoute::getChanges() noexcept {
+    return 0;
+}
+
 // The frame thread may already be an apartment of COM, which the call joins, and a call that started COM on it ends it again.
 AudioRouteClient::Headphones AudioRoute::getHeadphones() noexcept {
     const HRESULT started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

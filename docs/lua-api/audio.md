@@ -682,7 +682,7 @@ The engine generates the responses of an average head at the sample rate of the 
 
 #### audio.headphones()
 
-Returns whether headphones play the mix, as the platform reports it: `'connected'`, `'disconnected'` or `'unknown'` where the platform reports nothing, such as Linux and the web. The engine asks again whenever the route changes and whenever the app becomes active, and the [audio guide](../audio/audio.md#binaural-sound) lists how each platform tells it.
+Returns whether headphones play the mix, as the platform reports it: `'connected'`, `'disconnected'` or `'unknown'` where the platform does not name the kind of the device that plays, such as a Bluetooth output on most platforms, and on the web. The engine asks again whenever the route changes and whenever the app becomes active, and the [audio guide](../audio/audio.md#binaural-sound) lists how each platform tells it.
 
 ```lua
 local audio = require('haylen.audio')

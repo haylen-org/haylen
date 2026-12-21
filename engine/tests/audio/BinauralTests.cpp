@@ -35,6 +35,9 @@ class BinauralTest : public MixerFixture {
             return 0;
         }
         void request(std::uint32_t) override {}
+        [[nodiscard]] std::uint32_t getChanges() noexcept override {
+            return 0;
+        }
         [[nodiscard]] platform::AudioRouteClient::Headphones getHeadphones() noexcept override {
             return headphones.load();
         }

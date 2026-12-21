@@ -315,7 +315,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `jnigraphics` | Android | The pixels of the bitmaps of the video streams of plugins. |
 | `mediandk` | Android | The decoding of videos, whose functions of Android 9 the decoder references weakly behind a check of the version, so apps run on Android 8.1 without videos. |
 
-On Linux the runtime links no library of the desktop and opens `libgio-2.0.so.0` and `libfontconfig.so.1` while it runs, where the system has them, as the libraries that SDL and miniaudio open.
+On Linux the runtime links no library of the desktop and opens `libgio-2.0.so.0`, `libfontconfig.so.1`, `libpulse.so.0` and `libpulse-mainloop-glib.so.0` while it runs, where the system has them, as the libraries that SDL and miniaudio open.
 
 ### The Android libraries
 

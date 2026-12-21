@@ -76,7 +76,7 @@
 }
 
 -keep class dev.haylen.HaylenAudioRoute {
-    static boolean hasHeadphones();
+    static java.lang.String headphones();
 }
 
 -keep class dev.haylen.HaylenBackgroundAudio {

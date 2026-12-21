@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `774ef2915df5f291b17d2ba7ae13e8cbac02f8851d7e08625004a3f3cefece03`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `965d306f8f59e07407b36cdc7dbe6e934b5df9c751fc23c214383f79c591c296`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1410,7 +1410,9 @@ typedef struct HaylenPlatformAudioRouteTable {
     uint32_t (*getChannels)(void* self);
     // Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active, and only where `getChannels` answers more than 0.
     HaylenResult (*request)(void* self, uint32_t channels, HaylenError* error);
-    // Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it.
+    // Counts the changes of the route that the audio library of the engine does not hear itself, such as headphones that the person plugs into the jack of the same sound card, which the mixer reads once per frame and handles as a change of the route. A route whose changes the audio library hears answers 0.
+    uint32_t (*getChanges)(void* self);
+    // Returns whether headphones play the route of the output now, as the system names the kind of the device that plays it, and `unknown` for a device whose kind the system does not name.
     uint32_t (*getHeadphones)(void* self);
 } HaylenPlatformAudioRouteTable;
 

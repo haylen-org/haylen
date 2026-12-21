@@ -10,11 +10,12 @@
 
 namespace haylen::platform::windows {
 
-// The route of the audio output on Windows, which opens every channel of the default output itself and names the form factor of each output, such as headphones, a headset or speakers, as its driver describes it.
+// The route of the audio output on Windows, which opens every channel of the default output itself and names the form factor of each output, such as headphones, a headset or speakers, as its driver describes it. The audio library hears every change of the default output, so the route counts none.
 class AudioRoute final : public AudioRouteProvider {
   public:
     [[nodiscard]] std::uint32_t getChannels() noexcept override;
     void request(std::uint32_t channels) override;
+    [[nodiscard]] std::uint32_t getChanges() noexcept override;
     [[nodiscard]] AudioRouteClient::Headphones getHeadphones() noexcept override;
 
   private:

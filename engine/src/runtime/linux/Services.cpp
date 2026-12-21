@@ -28,6 +28,8 @@
 #include "runtime/UserDataService.hpp"
 #include "runtime/linux/Accessibility.hpp"
 #include "runtime/linux/AccessibilitySettings.hpp"
+#include "runtime/linux/AudioPorts.hpp"
+#include "runtime/linux/AudioRoute.hpp"
 #include "runtime/linux/Battery.hpp"
 #include "runtime/linux/Fonts.hpp"
 #include "runtime/linux/Glib.hpp"
@@ -99,6 +101,8 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     const auto fonts = std::make_shared<Fonts>();
     runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, &SystemFontReader::read)));
     runtime.provide(port::Provision::of(std::make_shared<Links>()));
+    const auto audioRoute = std::make_shared<AudioRoute>();
+    runtime.provide(port::Provision::of(audioRoute));
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<TimeZone>());
     runtime.addObserver(std::make_unique<Battery>());
@@ -107,6 +111,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     runtime.addObserver(std::make_unique<AccessibilitySettings>());
     runtime.addObserver(std::make_unique<Network>());
     runtime.addObserver(std::make_unique<Memory>());
+    runtime.addObserver(std::make_unique<AudioPorts>(audioRoute));
     runtime.setPhases({.launch = [accessibility] { accessibility->start(); }, .end = [fonts] { fonts->release(); }});
 }
 

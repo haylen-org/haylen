@@ -18,10 +18,7 @@ Device::Device(const Mixer::Setup& value) : setup(value), channelLimit(getChanne
         return;
     }
 
-    if (setup.output.isPresent()) {
-        routeChanges = setup.output.getRouteChanges();
-    }
-
+    routeChanges = getRouteChanges();
     connect(true);
 }
 
@@ -132,22 +129,26 @@ void Device::checkFailure() {
     disconnect();
 }
 
-// The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, and counts the moves of its route, such as to headphones that the person plugs in. A move reaches the app as a route change, as those of the system output do, whose handling opens the output again where the mix plays other channels on the new speakers, while the first speakers that the output learns open it again without one, since the app heard no route before them. The system output reports the changes of its route itself.
+// The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, and counts the moves of its route, such as to headphones that the person plugs in. The route of the platform counts the moves that the system output does not report itself, such as headphones that the person plugs into the jack of the same sound card. A move reaches the app as a route change, as those of the system output do, whose handling opens the output again where the mix plays other channels on the new speakers, while the first speakers that the output of a host learns open it again without one, since the app heard no route before them.
 void Device::checkRoute() {
-    if (!setup.device || !setup.output.isPresent()) {
+    if (!setup.device) {
         return;
     }
 
-    const std::uint32_t changes = setup.output.getRouteChanges();
+    const std::uint32_t changes = getRouteChanges();
     if (changes != routeChanges) {
         routeChanges = changes;
         report(Mixer::DeviceEvent::RouteChanged);
         return;
     }
 
-    if (connection != nullptr && hasOtherRoute()) {
+    if (setup.output.isPresent() && connection != nullptr && hasOtherRoute()) {
         restart();
     }
+}
+
+std::uint32_t Device::getRouteChanges() const noexcept {
+    return setup.output.isPresent() ? setup.output.getRouteChanges() : setup.route.getChanges();
 }
 
 std::uint32_t Device::getRouteChannels() const noexcept {

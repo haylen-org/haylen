@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 118 of the contract.
+The engine follows version 119 of the contract.
 
 ## The context content
 
@@ -3093,7 +3093,8 @@ In Lua: the module `haylen.audio` reaches it.
 | --- | --- | --- | --- | --- |
 | `getChannels()` | `u32` | `any` | None | Returns the most channels that the route of the output plays now, or 0 where the output opens with every channel of its route by itself, so the mixer asks for none. |
 | `request(channels: u32)` | Nothing | `any` | `failed`, `unsupported` | Asks the system to open the output with the channels, at most those of the route, which the output takes the next time it opens. The mixer asks on the thread that opens the output, once the audio session of the app is active, and only where `getChannels` answers more than 0. |
-| `getHeadphones()` | `enum<Headphones>` | `frame` | None | Returns whether headphones play the route of the output now, as the system reports the kind of the device that plays it. |
+| `getChanges()` | `u32` | `any` | None | Counts the changes of the route that the audio library of the engine does not hear itself, such as headphones that the person plugs into the jack of the same sound card, which the mixer reads once per frame and handles as a change of the route. A route whose changes the audio library hears answers 0. |
+| `getHeadphones()` | `enum<Headphones>` | `frame` | None | Returns whether headphones play the route of the output now, as the system names the kind of the device that plays it, and `unknown` for a device whose kind the system does not name. |
 
 #### The enum `AudioRoute.Headphones` of platform
 
@@ -3101,8 +3102,8 @@ Whether headphones play the output.
 
 | Value | Description |
 | --- | --- |
-| `unknown` | The system does not tell, such as for an output through USB that may be a headset or speakers. |
-| `connected` | Headphones or a headset play the output, through a wire or Bluetooth. |
+| `unknown` | The system does not tell, such as for a Bluetooth output that names no kind or an output through USB, either of which may be headphones or speakers. |
+| `connected` | Headphones or a headset play the output, as the system names the kind of the device. |
 | `disconnected` | Speakers play the output, such as those of the device, a television or a car. |
 
 ### `haylen.platform.NativeCalls`

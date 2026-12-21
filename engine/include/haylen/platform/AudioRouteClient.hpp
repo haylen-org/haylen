@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7a0c9dafc6db0452b430223591b96b913afaa8aecc7027a80f7aeeb51de425f2`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1eef920dc14197dd7ca04e97d8ed2db4db49174854ae4a54f63e4c71b83d7ae2`.
 #pragma once
 
 #include <array>
@@ -51,6 +51,13 @@ class AudioRouteClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->request(self, channels, failure.getError());
         failure.check(code, kName, "request");
+    }
+
+    [[nodiscard]] std::uint32_t getChanges() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return table->getChanges(self);
     }
 
     [[nodiscard]] AudioRouteClient::Headphones getHeadphones() const noexcept {
