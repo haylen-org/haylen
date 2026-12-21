@@ -176,8 +176,9 @@ void PluginScope::runStage(Stage stage, HaylenStageContext context) {
     runSteps(static_cast<std::size_t>(stage), context);
 }
 
-// A stage that a plugin adds runs while that plugin runs, and its hooks receive its own name. The plans never change while the scope lives, and a plugin that stops while a stage runs skips its later hooks.
+// A stage that a plugin adds runs while that plugin runs, and its hooks receive its own name. A stage takes the order of the hooks added or removed since its last run before it runs, so its order never changes while it runs, a plugin that stops while a stage runs skips its later hooks, and a hook that leaves while its stage runs runs no more.
 void PluginScope::runSteps(std::size_t stage, HaylenStageContext context) {
+    runner->refresh(stage);
     const StageRunner::StagePlan& plan = runner->getStage(stage);
     context.stage = plan.interned;
     if (markers != nullptr) {
@@ -185,6 +186,11 @@ void PluginScope::runSteps(std::size_t stage, HaylenStageContext context) {
     }
 
     for (const StageRunner::Step& step : plan.steps) {
+        if (step.added != 0) {
+            runAdded(step.added, context);
+            continue;
+        }
+
         Member& member = members[step.participant];
         if (!member.started) {
             continue;
@@ -198,6 +204,17 @@ void PluginScope::runSteps(std::size_t stage, HaylenStageContext context) {
         ContractGuard::Collector collector;
         check(member, step.hook->run(member.entry->definition.self, &context, collector.getError()), collector, plan.name);
     }
+}
+
+// The hook is copied before it runs, since a hook may remove itself while it runs.
+void PluginScope::runAdded(HaylenHandle handle, const HaylenStageContext& context) const {
+    const StageRunner::AddedHook* added = runner->findHook(handle);
+    if (added == nullptr) {
+        return;
+    }
+
+    const StageHookClient hook = added->hook;
+    hook.run({.stage = context.stage, .frame = context.frame, .delta = context.delta, .step = context.step, .next = nullptr});
 }
 
 // A plugin of C++ keeps its failure with its own type, which goes on as it was thrown, so an error of a script keeps its stack, and every other plugin fails with the sentence it wrote.

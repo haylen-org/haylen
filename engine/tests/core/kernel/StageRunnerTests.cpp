@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -10,16 +12,22 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/StageHookProvider.hpp"
+#include "haylen/core/StageHooksClient.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -69,6 +77,24 @@ class StageRunnerTest : public ::testing::Test {
         std::vector<Hook> hooks;
         std::vector<Declared> declared;
         std::vector<std::string>& log;
+    };
+
+    // A hook that the test adds while the app runs, which writes its name into the log of the test and then runs what the test gives it.
+    class AddedLogger final : public StageHookProvider {
+      public:
+        AddedLogger(std::string name, std::vector<std::string>& entries, std::function<void()> then = {}) : id(std::move(name)), log(entries), after(std::move(then)) {}
+
+        void run(const StageHookClient::Context&) override {
+            log.push_back(id);
+            if (after) {
+                after();
+            }
+        }
+
+      private:
+        std::string id;
+        std::vector<std::string>& log;
+        std::function<void()> after;
     };
 
     // Chooses another language in the stage `preUpdate` of the frame that the test names, where the order of the test places it among the hooks of the localization plugin, which announces a change of the language in that stage.
@@ -143,6 +169,17 @@ class StageRunnerTest : public ::testing::Test {
         }
     }
 
+    // Returns the result that a call of the contract failed with, or success.
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
     static HaylenResult runNothing(void*, const HaylenStageContext*, HaylenError*) {
         return HAYLEN_RESULT_OK;
     }
@@ -178,6 +215,57 @@ TEST_F(StageRunnerTest, RunsAStageThatAPluginAddsWithTheHooksOfOtherPlugins) {
 
     app->frames(1);
     EXPECT_EQ(log, (std::vector<std::string>{"test.stepper", "test.listener", "test.late"}));
+}
+
+// A hook that a plugin adds while the app runs follows the other hooks of its plugin unless its `before` and `after` place it elsewhere, which moves only the hooks that its order needs, and it leaves with its owner, and a hook that leaves runs no more, also within the run of its stage.
+TEST_F(StageRunnerTest, PlacesTheHooksAddedWhileTheAppRunsAmongTheHooksOfThePlugins) {
+    std::vector<std::unique_ptr<Plugin>> added;
+    added.push_back(std::make_unique<Logger>("test.a", std::vector<Logger::Hook>{{.stage = std::string(Stages::kUpdate), .order = {}}}, log));
+    added.push_back(std::make_unique<Logger>("test.b", std::vector<Logger::Hook>{{.stage = std::string(Stages::kUpdate), .order = {}}}, log));
+    const std::unique_ptr<test::EngineFixture> app = start(std::move(added));
+    Engine& engine = app->engine();
+    const StageHooksClient hooks(engine.findObject(Names::intern(StageHooksClient::kName)));
+    const LifetimesClient lifetimes(engine.findObject(Names::intern(LifetimesClient::kName)));
+    ASSERT_TRUE(hooks.isPresent());
+    ASSERT_TRUE(lifetimes.isPresent());
+
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const std::array<HaylenString, 1> beforeA{ContractValues::toC("test.a")};
+    AddedLogger early("test.early", log);
+    AddedLogger late("test.a.late", log);
+    (void)hooks.add(Stages::kUpdate, {.plugin = "test.early", .before = beforeA, .after = {}, .next = nullptr}, early.getClient(), owner);
+    HaylenHandle lateHandle = hooks.add(Stages::kUpdate, {.plugin = "test.a", .before = {}, .after = {}, .next = nullptr}, late.getClient(), 0);
+    app->frames(1);
+    EXPECT_EQ(log, (std::vector<std::string>{"test.early", "test.a", "test.a.late", "test.b"}));
+
+    log.clear();
+    lifetimes.end(owner);
+    // clang-format off
+    AddedLogger remover("test.remover", log, [&hooks, &lateHandle] {
+        if (lateHandle != 0) {
+            hooks.remove(std::exchange(lateHandle, 0));
+        }
+    });
+    // clang-format on
+    (void)hooks.add(Stages::kUpdate, {.plugin = "test.remover", .before = beforeA, .after = {}, .next = nullptr}, remover.getClient(), 0);
+    app->frames(2);
+    EXPECT_EQ(log, (std::vector<std::string>{"test.remover", "test.a", "test.b", "test.remover", "test.a", "test.b"}));
+}
+
+TEST_F(StageRunnerTest, RefusesAHookAddedToAStageThatDoesNotExistOrAgainstTheOrder) {
+    std::vector<std::unique_ptr<Plugin>> added;
+    added.push_back(std::make_unique<Logger>("test.a", std::vector<Logger::Hook>{{.stage = std::string(Stages::kUpdate), .order = {}}}, log));
+    const std::unique_ptr<test::EngineFixture> app = start(std::move(added));
+    const StageHooksClient hooks(app->engine().findObject(Names::intern(StageHooksClient::kName)));
+    ASSERT_TRUE(hooks.isPresent());
+
+    AddedLogger refused("test.refused", log);
+    const std::array<HaylenString, 1> aroundA{ContractValues::toC("test.a")};
+    EXPECT_EQ(resultOf([&] { (void)hooks.add("test.missing", {.plugin = "test.refused", .before = {}, .after = {}, .next = nullptr}, refused.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { (void)hooks.add(Stages::kUpdate, {.plugin = "test.refused", .before = aroundA, .after = aroundA, .next = nullptr}, refused.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+
+    app->frames(1);
+    EXPECT_EQ(log, std::vector<std::string>{"test.a"});
 }
 
 TEST_F(StageRunnerTest, RefusesAnOrderThatContradictsItself) {

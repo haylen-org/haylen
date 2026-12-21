@@ -76,6 +76,11 @@ class PluginScope final {
     // Runs the hooks of the started plugins in a stage of the frame, with the stages that plugins add inside it in their places.
     void runStage(Stage stage, HaylenStageContext context);
 
+    // The order of the hooks of the scope, where the hooks that plugins add while the app runs join it.
+    [[nodiscard]] StageRunner& getRunner() noexcept {
+        return *runner;
+    }
+
     // Names each stage whose hooks run in the markers of the frames, which the scope of an engine moves.
     void setMarkers(Frames* value) noexcept {
         markers = value;
@@ -83,6 +88,7 @@ class PluginScope final {
 
   private:
     void runSteps(std::size_t stage, HaylenStageContext context);
+    void runAdded(HaylenHandle handle, const HaylenStageContext& context) const;
     void registerServices();
     void resolve(const Member& member) const;
     static void check(const Member& member, HaylenResult result, ContractGuard::Collector& collector, std::string_view step);

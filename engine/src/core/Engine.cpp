@@ -21,6 +21,7 @@
 #include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/PluginScope.hpp"
+#include "core/kernel/StageHooksService.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
 #include "haylen/core/FramesClient.hpp"
@@ -33,6 +34,7 @@
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/SnapshotsClient.hpp"
+#include "haylen/core/StageHooksClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -104,7 +106,7 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, co
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 12> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
+    static constexpr std::array<std::string_view, 13> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, StageHooksClient::kName, io::FileSystemsClient::kName, io::MountsClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -174,6 +176,8 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     current.pluginsService.setScope(current.plugins.get());
+    current.stageHooksService = std::make_unique<StageHooksService>(*current.plugins, lifetimes.getClient());
+    current.services.set(StageHooksClient::kName, current.stageHooksService->getObject());
 }
 
 Engine::EntryScope::EntryScope(const Engine& owner, std::string_view stage) noexcept : observer(owner.state->entryObserver) {
@@ -213,6 +217,7 @@ Engine::~Engine() {
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, the audio and the assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
+    current.stageHooksService.reset();
     current.fileSystemsService.reset();
     current.mountsService.reset();
     current.jobsService.reset();

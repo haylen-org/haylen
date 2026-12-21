@@ -121,7 +121,7 @@ Each frame runs its stages in this order, and every hook of a stage runs once pe
 
 The names of the stages are constants of the contract: `core::Stages` in C++, such as `core::Stages::kUpdate`, and `HAYLEN_STAGE_UPDATE` and its siblings in C. A plugin of C receives a `HaylenStageContext` whose header names its type, `HAYLEN_STAGE_CONTEXT_TYPE`, with the number of the frame, the seconds of the frame and of the fixed step, the view and the stage that runs.
 
-The hooks of one stage run in the order of the plugin set, which puts the built-in plugins first, unless a hook names other plugins in its `before` or `after`. A hook runs after the hooks of every plugin that its `after` names and before those of every plugin that its `before` names, built-in or not, and the hooks of one plugin keep the order of its definition. An order that contradicts itself fails the check of the set with both plugins named.
+The hooks of one stage run in the order of the plugin set, which puts the built-in plugins first, unless a hook names other plugins in its `before` or `after`. A hook runs after the hooks of every plugin that its `after` names and before those of every plugin that its `before` names, built-in or not, and the hooks of one plugin keep the order of its definition. A hook that an order needs earlier runs just ahead of the hook that needs it, and every other hook keeps its place. An order that contradicts itself fails the check of the set with both plugins named.
 
 ```cpp
 // The physics of the app steps its world before the built-in nodes of 3D read the transforms in the same frame.
@@ -134,6 +134,24 @@ A plugin adds a stage of its own with `addStage`, which runs as one step inside 
 // Steps the world inside the fixed update, after the hooks of the nodes, and lets other plugins hook the step.
 definition.addStage("app.physics.step", haylen::core::Stages::kFixedUpdate, {.before = {}, .after = {"haylen.nodes"}});
 definition.hook<&Physics::step>("app.physics.step");
+```
+
+### Hooks added while the app runs
+
+A plugin also adds hooks to a stage while the app runs, through the registry `haylen.core.StageHooks` of the contract, such as a tool that a person turns on or a system of a level that comes and goes with it. The function `add` takes the name of the stage, the placement with the id of the plugin and its `before` and `after`, the object of the hook, which implements `haylen.core.StageHook`, and an owner, whose end removes the hook. The hook takes its place among the hooks of the definitions by its own `before` and `after`, and otherwise runs after the other hooks of its plugin, or after every hook of the stage for a plugin that is not in the set. A stage takes the hooks that were added or removed since its last run when it next runs, so its order never changes while it runs, and a hook that leaves runs no more, also within the run of its stage. A stage that the frame does not have and an order that contradicts the other hooks fail with `invalid` and a sentence that names the plugins. Its function `run` receives the stage, the frame, the seconds of the frame and the fixed step. Scripts add their hooks with [`haylen.stages`](../lua-api/stages.md), as the plugin `haylen.lua`.
+
+```cpp
+// Moves the agents of a tool along their paths after the built-in navigation updates, while the person keeps the tool on.
+class AgentTool final : public haylen::core::StageHookProvider {
+  public:
+    void run(const haylen::core::StageHookClient::Context& context) override {
+        steer(context.delta);
+    }
+};
+
+const haylen::core::StageHooksClient hooks(engine.findObject(haylen::core::Names::intern(haylen::core::StageHooksClient::kName)));
+const std::array<HaylenString, 1> after{haylen::core::ContractValues::toC("haylen.navigation")};
+const HaylenHandle handle = hooks.add(haylen::core::Stages::kUpdate, {.plugin = "app.tools", .before = {}, .after = after, .next = nullptr}, tool.getClient(), owner);
 ```
 
 ## A plugin of C
@@ -306,6 +324,7 @@ Each engine provides these services to the plugins of the engine:
 | `haylen.core.Jobs` | Runs work on the task pool and the I/O pool, after other jobs or on serial queues, and hands how each job ended to its completion on the frame thread. |
 | `haylen.core.Profiler` | Opens and closes the zones of a plugin in the profiler of the engine, and hands every zone that closes to the sinks of plugins. |
 | `haylen.core.Snapshots` | Adds the parts of a plugin to the snapshots of a simulation under an owner, each of which saves, restores and discards its own state by step, saves, restores and compares the steps and marks the steps that play again, as [the pieces of a network model](../network/architecture.md#the-pieces-of-a-network-model) describe. |
+| `haylen.core.StageHooks` | Adds hooks to the stages of the frame while the app runs under an owner, placed among the hooks of the definitions by their `before` and `after`, and removes them by their handles, as [hooks added while the app runs](#hooks-added-while-the-app-runs) describes. |
 | `haylen.core.StartHolds` | Holds the start of the app with an owner, a reason and a bound, as [the start holds](architecture.md#resource-ownership) describe. |
 | `haylen.core.Types` | Registers the types of a plugin with their properties, methods and events, and reads, writes and calls the members of any registered type, as [the types guide](types.md#types-of-plugins) describes. |
 | `haylen.io.FileSystems` | Mounts the file systems of plugins by scheme under an owner, each of which reads the files of the addresses of its scheme, such as a file that the person picked, which load as assets by their addresses, and removes them by their handles, as [file systems of plugins](architecture.md#file-systems-of-plugins) describes. |

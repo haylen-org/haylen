@@ -128,6 +128,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/RedrawTests.cpp
   core/SceneLuaTests.cpp
   core/SnapshotsLuaTests.cpp
+  core/StagesLuaTests.cpp
   core/TaskLuaTests.cpp
   core/TweenLuaTests.cpp
   core/TypesLuaTests.cpp

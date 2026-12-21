@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 100 of the contract.
+The engine follows version 101 of the contract.
 
 ## The context content
 
@@ -109,7 +109,7 @@ A command of the app that a walk ran.
 
 The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler, the holds of the start of the app and the snapshots of the state of a simulation.
 
-The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.events`, `haylen.snapshots`, `haylen.types`.
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.events`, `haylen.snapshots`, `haylen.stages`, `haylen.types`.
 
 ### The stages of core
 
@@ -167,6 +167,25 @@ An interface. A task that the system runs the app for in the background, which t
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `finish(succeeded: bool)` | Nothing | `frame` | `failed` | Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed. |
+
+### `haylen.core.StageHook`
+
+An interface. A hook of a stage of the frame that a plugin adds while the app runs. The C++ layer calls it through `core::StageHookClient` and implements it through `core::StageHookProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `run(context: struct<Context>)` | Nothing | `frame` | `unsupported`, `failed` | Runs the hook in a run of its stage. |
+
+#### The struct `StageHook.Context` of core
+
+What a run of a hook receives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `stage` | `name` | The name of the stage that runs. |
+| `frame` | `u64` | The number of the frame. |
+| `delta` | `f64` | The seconds since the last frame. |
+| `step` | `f64` | The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances. |
 
 ### `haylen.core.Plugins`
 
@@ -675,6 +694,25 @@ What a background task is.
 | --- | --- | --- |
 | `name` | `string` | The name that the system knows the task by, such as the identifier of a `BGTaskRequest` or the unique name of a work of WorkManager, which the app reads. |
 | `seconds` | `f32` | The seconds that the system gives the task, as its platform tells or documents, above 0. |
+
+### `haylen.core.StageHooks`
+
+A registry service. The hooks that plugins add to the stages of the frame while the app runs, such as the hooks of scripts, which run among the hooks that the definitions of plugins declare, placed by the same `before` and `after`. A hook runs from the next run of its stage on, and a hook that leaves runs no more, also within the run of its stage. The C++ layer calls it through `core::StageHooksClient` and implements it through `core::StageHooksProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(stage: string, placement: struct<Placement>, hook: object<StageHook>, owner: owner)` | `handle<StageHook>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a hook to a stage under an owner, whose end removes it. Fails with `invalid` for a stage that the frame does not have and for a placement that contradicts the order of the other hooks of the stage, with a sentence that names the plugins. |
+| `remove(hook: handle<StageHook>)` | Nothing | `frame` | `stale` | Removes a hook, which runs no more. |
+
+#### The struct `StageHooks.Placement` of core
+
+Where a hook runs among the other hooks of its stage.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin that the hook belongs to, which the `before` and `after` of other hooks name, such as `haylen.lua` for the hooks of scripts. |
+| `before` | `list<string>` | The ids of the plugins whose hooks of the stage run after this hook. |
+| `after` | `list<string>` | The ids of the plugins whose hooks of the stage run before this hook. |
 
 ## The context debug
 

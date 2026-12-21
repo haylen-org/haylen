@@ -179,12 +179,14 @@ set(HAYLEN_LUA_SOURCES
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedScene.cpp
   src/core/ScriptedSnapshotPart.cpp
+  src/core/ScriptedStageHook.cpp
   src/core/ScriptedTablePart.cpp
   src/core/ScriptedTrack.cpp
   src/core/ScriptedTransition.cpp
   src/core/SignalBinding.cpp
   src/core/SnapshotParts.cpp
   src/core/SnapshotsBinding.cpp
+  src/core/StagesBinding.cpp
   src/core/TaskBinding.cpp
   src/core/TimerBinding.cpp
   src/core/TweenBinding.cpp
@@ -296,6 +298,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/SnapshotsModule.cpp
   src/modules/Spatial2DModule.cpp
   src/modules/Spatial3DModule.cpp
+  src/modules/StagesModule.cpp
   src/modules/StorageModule.cpp
   src/modules/SystemModule.cpp
   src/modules/Terrain3DModule.cpp

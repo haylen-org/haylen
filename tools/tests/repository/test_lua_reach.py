@@ -41,7 +41,6 @@ class LuaReachTest:
             "haylen/audio/PanSpatializer.hpp": "It is the spatializer that the mixer starts with, which Lua tunes through the settings of the mixer.",
             "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
-            "haylen/core/ContractChain.hpp": "The providers of the plugin contract read the structs that plugins chain to a call with it.",
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",

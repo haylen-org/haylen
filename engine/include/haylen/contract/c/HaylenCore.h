@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9ed88f7daf122014641e92f71c7993cc09c937b0cc24d8f1446937c557768b40`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3776a37526a6ac500dd3bcf07a0d37974ee73ffa8a456f2565515d04a5c86395`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -45,6 +45,18 @@ static const char HAYLEN_STAGE_END_FRAME[] = "haylen.stage.endFrame";
 
 // How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.
 enum HaylenCoreProcessMode { HAYLEN_CORE_PROCESS_MODE_INHERIT = 0, HAYLEN_CORE_PROCESS_MODE_PAUSABLE = 1, HAYLEN_CORE_PROCESS_MODE_WHEN_PAUSED = 2, HAYLEN_CORE_PROCESS_MODE_ALWAYS = 3, HAYLEN_CORE_PROCESS_MODE_DISABLED = 4 };
+
+// What a run of a hook receives.
+typedef struct HaylenCoreStageHookContext {
+    HaylenStruct header;
+    HaylenName stage;
+    uint64_t frame;
+    double delta;
+    double step;
+} HaylenCoreStageHookContext;
+
+// The id of the type of `HaylenCoreStageHookContext`, the hash of `haylen.core.StageHook.Context`.
+static const uint64_t HAYLEN_CORE_STAGE_HOOK_CONTEXT_TYPE = 0x1DE3850E63814D03ULL;
 
 // Whether a plugin starts with each engine or once for the process.
 enum HaylenCorePluginsScope { HAYLEN_CORE_PLUGINS_SCOPE_ENGINE = 0, HAYLEN_CORE_PLUGINS_SCOPE_PROCESS = 1 };
@@ -355,6 +367,19 @@ typedef struct HaylenCoreBackgroundTasksDescription {
 // The id of the type of `HaylenCoreBackgroundTasksDescription`, the hash of `haylen.core.BackgroundTasks.Description`.
 static const uint64_t HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE = 0xD69ED5C4A6A71269ULL;
 
+// Where a hook runs among the other hooks of its stage.
+typedef struct HaylenCoreStageHooksPlacement {
+    HaylenStruct header;
+    HaylenString plugin;
+    const HaylenString* before;
+    size_t beforeCount;
+    const HaylenString* after;
+    size_t afterCount;
+} HaylenCoreStageHooksPlacement;
+
+// The id of the type of `HaylenCoreStageHooksPlacement`, the hash of `haylen.core.StageHooks.Placement`.
+static const uint64_t HAYLEN_CORE_STAGE_HOOKS_PLACEMENT_TYPE = 0x7BBA9657AA1C8242ULL;
+
 // The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
 typedef struct HaylenCoreTypeAccessorsTable {
     // Reads a property of the object.
@@ -382,6 +407,12 @@ typedef struct HaylenCoreBackgroundTaskTable {
     // Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed.
     HaylenResult (*finish)(void* self, bool succeeded, HaylenError* error);
 } HaylenCoreBackgroundTaskTable;
+
+// A hook of a stage of the frame that a plugin adds while the app runs.
+typedef struct HaylenCoreStageHookTable {
+    // Runs the hook in a run of its stage.
+    HaylenResult (*run)(void* self, const HaylenCoreStageHookContext* context, HaylenError* error);
+} HaylenCoreStageHookTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginsTable`.
 static const char HAYLEN_CORE_PLUGINS_SERVICE[] = "haylen.core.Plugins";
@@ -592,6 +623,17 @@ typedef struct HaylenCoreBackgroundTasksTable {
     // Ends a task whose time the system took back before the app finished it, such as from the expiration handler of `BGTask` or the stop of a worker of WorkManager, which the app hears as a task that expired. The system ended the task itself, so the task hears no finish.
     HaylenResult (*remove)(void* self, HaylenHandle task, HaylenError* error);
 } HaylenCoreBackgroundTasksTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreStageHooksTable`.
+static const char HAYLEN_CORE_STAGE_HOOKS_SERVICE[] = "haylen.core.StageHooks";
+
+// The hooks that plugins add to the stages of the frame while the app runs, such as the hooks of scripts, which run among the hooks that the definitions of plugins declare, placed by the same `before` and `after`. A hook runs from the next run of its stage on, and a hook that leaves runs no more, also within the run of its stage.
+typedef struct HaylenCoreStageHooksTable {
+    // Adds a hook to a stage under an owner, whose end removes it. Fails with `invalid` for a stage that the frame does not have and for a placement that contradicts the order of the other hooks of the stage, with a sentence that names the plugins.
+    HaylenResult (*add)(void* self, HaylenString stage, const HaylenCoreStageHooksPlacement* placement, HaylenObject hook, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a hook, which runs no more.
+    HaylenResult (*remove)(void* self, HaylenHandle hook, HaylenError* error);
+} HaylenCoreStageHooksTable;
 
 #ifdef __cplusplus
 }

@@ -20,9 +20,10 @@ StageRunner::StageRunner(std::span<const Participant> scope) : participants(scop
     addStages();
     checkHooks();
     for (std::size_t index = 0; index < stages.size(); ++index) {
-        planStage(index);
+        stages[index].steps = planStage(index);
     }
 
+    pending.resize(stages.size());
     planPhases();
 }
 
@@ -82,28 +83,82 @@ void StageRunner::checkHooks() const {
     }
 }
 
-// The steps of a stage are the hooks that plugins give it and the stages that plugins add inside it, each placed by the order that its plugin declares.
-void StageRunner::planStage(std::size_t index) {
+void StageRunner::addHook(AddedHook added) {
+    const std::size_t stage = added.stage;
+    addedHooks.push_back(std::make_unique<AddedHook>(std::move(added)));
+    try {
+        pending[stage] = planStage(stage);
+    } catch (...) {
+        addedHooks.pop_back();
+        throw;
+    }
+}
+
+void StageRunner::removeHook(HaylenHandle handle) {
+    const auto found = std::ranges::find(addedHooks, handle, [](const std::unique_ptr<AddedHook>& added) { return added->handle; });
+    if (found == addedHooks.end()) {
+        return;
+    }
+
+    const std::size_t stage = (*found)->stage;
+    addedHooks.erase(found);
+    pending[stage] = planStage(stage);
+}
+
+const StageRunner::AddedHook* StageRunner::findHook(HaylenHandle handle) const noexcept {
+    const auto found = std::ranges::find(addedHooks, handle, [](const std::unique_ptr<AddedHook>& added) { return added->handle; });
+    return found == addedHooks.end() ? nullptr : found->get();
+}
+
+void StageRunner::refresh(std::size_t stage) {
+    std::optional<std::vector<Step>>& waiting = pending[stage];
+    if (!waiting) {
+        return;
+    }
+
+    stages[stage].steps = std::move(*waiting);
+    waiting.reset();
+}
+
+// The steps of a stage are the hooks that plugins give it, the hooks that they add while the app runs and the stages that plugins add inside it, each placed by the order that its plugin declares. An added hook follows the other hooks of its plugin, and the hooks of plugins outside the scope follow every other hook in the order they were added.
+std::vector<StageRunner::Step> StageRunner::planStage(std::size_t index) const {
     const std::string_view name = stages[index].name;
     std::vector<Node> nodes;
     for (std::size_t participant = 0; participant < participants.size(); ++participant) {
+        const std::string_view id = participants[participant].id;
         const HaylenPluginDefinition& definition = *participants[participant].definition;
         for (const HaylenStageHook& hook : std::span(definition.stages, definition.stageCount)) {
             if (getText(hook.stage) == name) {
-                nodes.push_back({.participant = participant, .before = hook.before, .after = hook.after, .hook = &hook});
+                nodes.push_back({.participant = participant, .id = id, .before = hook.before, .after = hook.after, .hook = &hook});
             }
         }
 
         for (std::size_t declared = 0; declared < declarations.size(); ++declared) {
             if (declarers[declared] == participant && getText(declarations[declared]->parent) == name) {
-                nodes.push_back({.participant = participant, .before = declarations[declared]->before, .after = declarations[declared]->after, .stage = kStageCount + declared});
+                nodes.push_back({.participant = participant, .id = id, .before = declarations[declared]->before, .after = declarations[declared]->after, .stage = kStageCount + declared});
+            }
+        }
+
+        for (const std::unique_ptr<AddedHook>& added : addedHooks) {
+            if (added->stage == index && added->plugin == id) {
+                nodes.push_back({.participant = participant, .id = id, .added = added.get()});
             }
         }
     }
 
-    for (const Node& node : sort(std::move(nodes), std::format("the stage \"{}\"", name))) {
-        stages[index].steps.push_back({.participant = node.participant, .hook = node.hook, .stage = node.stage});
+    for (const std::unique_ptr<AddedHook>& added : addedHooks) {
+        const bool outside = std::ranges::none_of(participants, [&added](const Participant& participant) { return participant.id == added->plugin; });
+        if (added->stage == index && outside) {
+            nodes.push_back({.participant = participants.size(), .id = added->plugin, .added = added.get()});
+        }
     }
+
+    std::vector<Step> steps;
+    for (const Node& node : sort(std::move(nodes), std::format("the stage \"{}\"", name))) {
+        steps.push_back({.participant = node.participant, .hook = node.hook, .added = node.added == nullptr ? 0 : node.added->handle, .stage = node.stage});
+    }
+
+    return steps;
 }
 
 void StageRunner::planPhases() {
@@ -113,7 +168,7 @@ void StageRunner::planPhases() {
             const HaylenPluginDefinition& definition = *participants[participant].definition;
             for (const HaylenLaunchHook& hook : std::span(definition.launchHooks, definition.launchHookCount)) {
                 if (getText(hook.phase) == name) {
-                    nodes.push_back({.participant = participant, .before = hook.before, .after = hook.after, .launch = &hook});
+                    nodes.push_back({.participant = participant, .id = participants[participant].id, .before = hook.before, .after = hook.after, .launch = &hook});
                 }
             }
         }
@@ -125,52 +180,73 @@ void StageRunner::planPhases() {
 }
 
 // The first node that no pending node must precede runs next, so the order follows `before` and `after` and otherwise keeps the order of the plugins.
-std::vector<StageRunner::Node> StageRunner::sort(std::vector<Node> nodes, std::string_view place) const {
+// Every node keeps its place in the list unless a `before` or an `after` needs another node first, which is placed just ahead of it, so an order moves only the nodes it needs.
+std::vector<StageRunner::Node> StageRunner::sort(std::vector<Node> nodes, std::string_view place) {
     for (std::size_t index = 0; index < nodes.size(); ++index) {
         nodes[index].sequence = index;
     }
 
-    std::vector<Node> sorted;
-    sorted.reserve(nodes.size());
-    while (!nodes.empty()) {
-        // clang-format off
-        const auto ready = std::ranges::find_if(nodes, [this, &nodes](const Node& candidate) {
-            return std::ranges::none_of(nodes, [this, &candidate](const Node& other) { return precedes(other, candidate); });
-        });
-        // clang-format on
-
-        if (ready == nodes.end()) {
-            std::vector<std::string_view> ids;
-            for (const Node& node : nodes) {
-                if (std::ranges::find(ids, participants[node.participant].id) == ids.end()) {
-                    ids.push_back(participants[node.participant].id);
-                }
-            }
-
-            std::string listed;
-            for (std::size_t index = 0; index < ids.size(); ++index) {
-                listed += std::format("{}\"{}\"", index == 0 ? "" : index + 1 == ids.size() ? " and " : ", ", ids[index]);
-            }
-
-            throw PluginSet::Error(PluginSet::Error::Problem::Cycle, std::format("The plugins {} order their hooks of {} before and after one another, so none of them can run first. Remove one of the plugins from the \"before\" or \"after\" of another.", listed, place));
-        }
-
-        sorted.push_back(*ready);
-        nodes.erase(ready);
+    Sorting sorting{.nodes = nodes, .place = place, .marks = std::vector<Sorting::Mark>(nodes.size(), Sorting::Mark::Waiting), .path = {}, .sorted = {}};
+    sorting.sorted.reserve(nodes.size());
+    for (std::size_t index = 0; index < nodes.size(); ++index) {
+        visit(sorting, index);
     }
 
-    return sorted;
+    return std::move(sorting.sorted);
 }
 
-// The steps of one plugin keep the order that its definition gives them.
-bool StageRunner::precedes(const Node& first, const Node& second) const noexcept {
-    if (first.participant == second.participant) {
+// A node that its own visit reaches again precedes itself through the nodes of the path since its visit, whose plugins the sentence names.
+void StageRunner::visit(Sorting& sorting, std::size_t index) {
+    if (sorting.marks[index] == Sorting::Mark::Placed) {
+        return;
+    }
+
+    if (sorting.marks[index] == Sorting::Mark::Visiting) {
+        std::vector<std::string_view> ids;
+        for (auto visited = std::ranges::find(sorting.path, index); visited != sorting.path.end(); ++visited) {
+            const std::string_view id = sorting.nodes[*visited].id;
+            if (std::ranges::find(ids, id) == ids.end()) {
+                ids.push_back(id);
+            }
+        }
+
+        std::string listed;
+        for (std::size_t position = 0; position < ids.size(); ++position) {
+            listed += std::format("{}\"{}\"", position == 0 ? "" : position + 1 == ids.size() ? " and " : ", ", ids[position]);
+        }
+
+        throw PluginSet::Error(PluginSet::Error::Problem::Cycle, std::format("The plugins {} order their hooks of {} before and after one another, so none of them can run first. Remove one of the plugins from the \"before\" or \"after\" of another.", listed, sorting.place));
+    }
+
+    sorting.marks[index] = Sorting::Mark::Visiting;
+    sorting.path.push_back(index);
+    for (std::size_t other = 0; other < sorting.nodes.size(); ++other) {
+        if (other != index && precedes(sorting.nodes[other], sorting.nodes[index])) {
+            visit(sorting, other);
+        }
+    }
+
+    sorting.path.pop_back();
+    sorting.marks[index] = Sorting::Mark::Placed;
+    sorting.sorted.push_back(sorting.nodes[index]);
+}
+
+// The steps that the definition of a plugin gives keep their order, while a hook added while the app runs is placed by its own `before` and `after` alone, so the hooks of one plugin never contradict each other.
+bool StageRunner::precedes(const Node& first, const Node& second) noexcept {
+    if (first.id == second.id && first.added == nullptr && second.added == nullptr) {
         return first.sequence < second.sequence;
     }
 
-    const std::string_view firstId = participants[first.participant].id;
-    const std::string_view secondId = participants[second.participant].id;
-    return names(first.before, secondId) || names(second.after, firstId);
+    return names(first, true, second.id) || names(second, false, first.id);
+}
+
+bool StageRunner::names(const Node& node, bool before, std::string_view id) noexcept {
+    if (node.added == nullptr) {
+        return names(before ? node.before : node.after, id);
+    }
+
+    const std::vector<std::string>& listed = before ? node.added->before : node.added->after;
+    return std::ranges::find(listed, id) != listed.end();
 }
 
 bool StageRunner::names(HaylenNames list, std::string_view id) noexcept {

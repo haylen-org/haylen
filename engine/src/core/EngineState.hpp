@@ -19,6 +19,7 @@
 #include "core/kernel/ProfilerService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "core/kernel/SnapshotsService.hpp"
+#include "core/kernel/StageHooksService.hpp"
 #include "core/kernel/StartHoldsService.hpp"
 #include "core/kernel/TypesService.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -98,6 +99,7 @@ struct EngineState {
 
     std::unique_ptr<assets::Manager> assets;
     std::unique_ptr<PluginScope> plugins;
+    std::unique_ptr<StageHooksService> stageHooksService;
 
     std::unique_ptr<JobSystem> jobs;
     Engine::EntryObserver* entryObserver = nullptr;

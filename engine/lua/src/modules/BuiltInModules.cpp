@@ -48,6 +48,7 @@
 #include "modules/SnapshotsModule.hpp"
 #include "modules/Spatial2DModule.hpp"
 #include "modules/Spatial3DModule.hpp"
+#include "modules/StagesModule.hpp"
 #include "modules/StorageModule.hpp"
 #include "modules/SystemModule.hpp"
 #include "modules/Terrain3DModule.hpp"
@@ -82,6 +83,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<AiModule>());
     modules.add(std::make_unique<JobsModule>());
     modules.add(std::make_unique<PluginsModule>());
+    modules.add(std::make_unique<StagesModule>());
     modules.add(std::make_unique<InputModule>());
     modules.add(std::make_unique<GraphicsModule>());
     modules.add(std::make_unique<Graphics2DModule>());

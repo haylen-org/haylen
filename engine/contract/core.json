@@ -1,7 +1,7 @@
 {
   "context": "core",
   "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler, the holds of the start of the app and the snapshots of the state of a simulation.",
-  "luaModules": ["haylen.events", "haylen.snapshots", "haylen.types"],
+  "luaModules": ["haylen.events", "haylen.snapshots", "haylen.stages", "haylen.types"],
   "enums": [
     {
       "name": "ProcessMode",
@@ -1881,6 +1881,87 @@
           ]
         }
       ]
+    },
+    {
+      "name": "StageHooks",
+      "kind": "registry",
+      "documentation": "The hooks that plugins add to the stages of the frame while the app runs, such as the hooks of scripts, which run among the hooks that the definitions of plugins declare, placed by the same `before` and `after`. A hook runs from the next run of its stage on, and a hook that leaves runs no more, also within the run of its stage.",
+      "structs": [
+        {
+          "name": "Placement",
+          "documentation": "Where a hook runs among the other hooks of its stage.",
+          "fields": [
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin that the hook belongs to, which the `before` and `after` of other hooks name, such as `haylen.lua` for the hooks of scripts."
+            },
+            {
+              "name": "before",
+              "type": "list<string>",
+              "documentation": "The ids of the plugins whose hooks of the stage run after this hook."
+            },
+            {
+              "name": "after",
+              "type": "list<string>",
+              "documentation": "The ids of the plugins whose hooks of the stage run before this hook."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a hook to a stage under an owner, whose end removes it. Fails with `invalid` for a stage that the frame does not have and for a placement that contradicts the order of the other hooks of the stage, with a sentence that names the plugins.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "stage",
+              "type": "string",
+              "documentation": "The name of the stage, such as `haylen.stage.update` or a stage that a plugin adds."
+            },
+            {
+              "name": "placement",
+              "type": "struct<Placement>",
+              "documentation": "Where the hook runs among the other hooks of the stage."
+            },
+            {
+              "name": "hook",
+              "type": "object<StageHook>",
+              "documentation": "The hook."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the hook, or 0 for a hook that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<StageHook>",
+            "documentation": "The handle of the hook, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a hook, which runs no more.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "hook",
+              "type": "handle<StageHook>",
+              "documentation": "The handle of the hook."
+            }
+          ]
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -2059,6 +2140,56 @@
               "name": "succeeded",
               "type": "bool",
               "documentation": "Whether the work of the task succeeded, false for a task that failed or ran past its seconds."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "StageHook",
+      "documentation": "A hook of a stage of the frame that a plugin adds while the app runs.",
+      "structs": [
+        {
+          "name": "Context",
+          "documentation": "What a run of a hook receives.",
+          "fields": [
+            {
+              "name": "stage",
+              "type": "name",
+              "documentation": "The name of the stage that runs."
+            },
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The number of the frame."
+            },
+            {
+              "name": "delta",
+              "type": "f64",
+              "documentation": "The seconds since the last frame."
+            },
+            {
+              "name": "step",
+              "type": "f64",
+              "documentation": "The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "run",
+          "documentation": "Runs the hook in a run of its stage.",
+          "thread": "frame",
+          "errors": [
+            "unsupported",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "context",
+              "type": "struct<Context>",
+              "documentation": "The stage, the frame and its time."
             }
           ]
         }
