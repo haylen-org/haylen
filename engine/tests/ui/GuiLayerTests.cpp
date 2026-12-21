@@ -320,6 +320,27 @@ TEST_F(GuiLayerTest, AWindowComesToTheFrontWhenPressed) {
     EXPECT_FALSE(hasEvent("second:click"));
 }
 
+// A press and a release that reach the UI in the same frame press the button, as a quick click does or a system that delivers both at once.
+TEST_F(GuiLayerTest, PressesAButtonWithAPressAndAReleaseInTheSameFrame) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save"}]})");
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "save").getCenter();
+    pointer(platform::Event::Type::MouseMove, center);
+    frames();
+
+    clearEvents();
+    pointer(platform::Event::Type::MouseDown, center);
+    pointer(platform::Event::Type::MouseUp, center);
+    frames(2);
+    EXPECT_TRUE(hasEvent("save:click"));
+
+    clearEvents();
+    touch(platform::Event::Type::TouchBegan, 3, center);
+    touch(platform::Event::Type::TouchEnded, 3, center);
+    frames(2);
+    EXPECT_TRUE(hasEvent("save:click"));
+}
+
 // A menu takes the pointer between its rows too, so a press there never reaches the game or what lies under the menu.
 TEST_F(GuiLayerTest, AMenuTakesThePointerBetweenItsRows) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "combo", "id": "mode", "width": 300, "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}], "selected": "easy"}]})");
