@@ -179,21 +179,22 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     return found == cache.end() ? nullptr : found->second.asset.lock();
 }
 
-// The manager refuses the options that the type does not name, so a type validates only the values of its own.
+// The manager refuses the options that the type does not name, so a type validates only the values of its own. A null value is a load without options, as a `core::Json` that C++ leaves empty.
 core::Json Manager::normalizeOptions(std::string_view typeName, const core::Json& options) const {
     const std::shared_ptr<const TypeEntry> source = getType(typeName);
-    if (!options.is_object()) {
+    const core::Json given = options.is_null() ? core::Json::object() : options;
+    if (!given.is_object()) {
         throw LoadError(LoadError::Problem::Options, "The options of the asset type \"" + source->type.name + "\" must be an object of named options.");
     }
 
-    for (const auto& [key, value] : options.items()) {
+    for (const auto& [key, value] : given.items()) {
         if (std::ranges::find(source->type.options, key) == source->type.options.end()) {
             throw LoadError(LoadError::Problem::Options, "Unknown option \"" + key + "\".");
         }
     }
 
     try {
-        return source->type.normalize(options);
+        return source->type.normalize(given);
     } catch (const std::invalid_argument& failure) {
         throw LoadError(LoadError::Problem::Options, failure.what());
     }
