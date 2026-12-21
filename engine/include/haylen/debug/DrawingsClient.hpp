@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8d4d6f7aa1b29c91cec2528155eb16115858c21c605d04b3460abade8ec76f95`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `4e58180be8a3368dd75481697a37911f50e270a6eedfc710d77e2d9ed28b847f`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,8 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerClient.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::debug {
 
@@ -62,6 +64,10 @@ class DrawingsClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->draw(self, target.getObject(), failure.getError());
         failure.check(code, kName, "draw");
+    }
+
+    void drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) const noexcept {
+        table->drawLabel(self, core::ContractValues::toC(position), core::ContractValues::toC(text), size, core::ContractValues::toC(color));
     }
 
   private:

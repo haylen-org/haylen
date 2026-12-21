@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/spatial/OverlapWorld.hpp"
@@ -48,6 +49,8 @@ class OverlapWorldTest : public ::testing::Test {
         void drawCircle(math::Vec3, float, math::Color) noexcept override {}
         void drawRing(math::Vec3, float, float, math::Color) noexcept override {}
         void drawArc(math::Vec3, float, float, float, float, math::Color) noexcept override {}
+        void drawText(math::Vec3, std::string_view, float, math::Color) noexcept override {}
+        void setDepthTest(bool) noexcept override {}
     };
 
     [[nodiscard]] static std::vector<OverlapWorld::Contact> contactsOf(const OverlapWorld& world) {

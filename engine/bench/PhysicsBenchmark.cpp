@@ -41,6 +41,7 @@
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -517,7 +518,7 @@ class PhysicsBenchmark final {
             engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
-            graphics2d::DebugDraw2D drawing(renderer, {});
+            graphics2d::DebugDraw2D drawing(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), {});
             world.debugDraw(drawing.getClient());
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());

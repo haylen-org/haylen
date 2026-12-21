@@ -25,6 +25,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics2d {
@@ -532,7 +533,8 @@ int WorldBinding::queryPoint(lua_State* L) {
 }
 
 int WorldBinding::debugDraw(lua_State* L) {
-    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
     check(L).debugDraw(drawing.getClient());
     return 0;
 }

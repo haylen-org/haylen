@@ -2490,7 +2490,7 @@ crate.layers = 1 | 8
 
 ## Debug drawings
 
-A debug drawing shows lines, boxes, spheres and arrows in meters over every 3D view while its drawing is on, such as the navigation mesh of `navigation3d` and the bodies of `physics3d`, as the [rendering guide](../3d/rendering.md#debug-drawings) explains. The drawings of 3D join the drawings of [`haylen.debug`](debug.md#drawings), so `debug.setDrawing`, the key of the drawings and the console turn them on and off by name.
+A debug drawing shows lines, boxes, spheres, arrows and labels in meters over every 3D view while its drawing is on, such as the navigation mesh of `navigation3d` and the bodies of `physics3d`, as the [rendering guide](../3d/rendering.md#debug-drawings) explains. The drawings of 3D join the drawings of [`haylen.debug`](debug.md#drawings), so `debug.setDrawing`, the key of the drawings and the console turn them on and off by name.
 
 ### graphics3d.addDebugDrawer(name, fn, options)
 
@@ -2511,6 +2511,7 @@ graphics3d.addDebugDrawer('targets', function(draw)
     for _, target in ipairs(targets) do
         draw:sphere(target.position, target.radius, m.color(1, 0.8, 0.2, 1))
         draw:arrow(target.position, target.position + target.velocity, m.color(0.2, 0.8, 1, 1), {depthTest = false})
+        draw:text(target.position + m.vec3(0, target.radius, 0), target.name, m.color(1, 1, 1, 1))
     end
 end, {owner = self})
 debugging.setDrawing('targets', true)
@@ -2538,8 +2539,11 @@ A thickness that is not above 0 raises `The option "thickness" of a debug drawin
 | `draw:capsule(from, to, radius, color, options)` | A capsule between the centers of its caps, with a circle at each cap, four sides and the half circles of the caps. |
 | `draw:cylinder(from, to, radius, color, options)` | A cylinder between the centers of its ends, with a circle at each end and four sides. |
 | `draw:arrow(from, to, color, options)` | A line with a head at its end. |
+| `draw:text(position, text, color, options)` | A label of the text centered above the point, in a dark panel over every surface, which takes the option `size`, the size of the text in points of the screen, `14` by default and above 0, in place of `thickness` and `depthTest`. |
 
-A view draws at most a million lines in a frame, leaves the rest out and says so once in the log. A line with an end that is not a finite number draws nothing.
+A label shows only in a view on the screen, where the renderer projects its point through the camera of the view, and a label behind the camera or outside the view shows nothing. Labels always draw over every surface, so a drawer that labels only what the camera sees tests it itself, such as with `world:raycast`. A size that is not above 0 raises `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.`
+
+A view draws at most a million lines and a million bytes of labels in a frame, leaves the rest out and says so once in the log. A line with an end that is not a finite number draws nothing.
 
 ## Tone mappings
 

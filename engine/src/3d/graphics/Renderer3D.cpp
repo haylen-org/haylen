@@ -64,10 +64,12 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Frustum3D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Sphere3D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
@@ -608,10 +610,11 @@ struct Renderer3D::State {
         // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
         Outline3D outline;
 
-        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame, and whether its lines test the depth of its G-buffer.
+        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame, whether its lines test the depth of its G-buffer, and whether the view draws on the screen, where the labels of the drawing show.
         std::unique_ptr<DebugDraw3D> debug = std::make_unique<DebugDraw3D>();
         std::size_t debugFirst = 0;
         bool debugTests = false;
+        bool onScreen = false;
         std::vector<Draw> outlineDraws;
         std::vector<float> outlineStyles;
 
@@ -1163,6 +1166,7 @@ struct Renderer3D::State {
     void drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
     void removeDebugDrawers();
+    void postDebugLabels(const View& view);
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
     void drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied);
@@ -5680,6 +5684,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
+    view.onScreen = sight.capture == 0 && composer.getCurrentDestination() == 0;
     const std::array<float, 16>& rows = sight.viewMatrix.values;
     view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]});
     view.tileFrame = sight.tileFrame;
@@ -7105,7 +7110,7 @@ void Renderer3D::State::prepareDebug(View& view) {
     view.debugTests = false;
     if (view.debug->isFull() && !debugFullWarned) {
         debugFullWarned = true;
-        core::Log::warning("A 3D view drew more than {} lines of debug drawings in a frame, so it left the rest out. Draw fewer lines in the drawers of the debug drawings.", DebugDraw3D::kMaxLines);
+        core::Log::warning("A 3D view drew more than {} lines or {} bytes of labels of debug drawings in a frame, so it left the rest out. Draw less in the drawers of the debug drawings.", DebugDraw3D::kMaxLines, DebugDraw3D::kMaxLabelBytes);
     }
 
     const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
@@ -7257,6 +7262,33 @@ void Renderer3D::drawDebug() {
         }
 
         current.filling = nullptr;
+        current.postDebugLabels(view);
+    }
+}
+
+// The labels of a view on the screen go to the drawings at the point of the screen where the camera without jitter sees them, in design units, unless they lie behind the camera or outside the view.
+void Renderer3D::State::postDebugLabels(const View& view) {
+    const std::span<const DebugDraw3D::Label> labels = view.debug->getLabels();
+    if (!view.onScreen || labels.empty()) {
+        return;
+    }
+
+    const math::Mat4 viewProjection = view.steadyProjection * view.viewMatrix;
+    const graphics::Viewport& viewport = composer.getViewport();
+    for (const DebugDraw3D::Label& label : labels) {
+        const math::Vec4 clip = viewProjection * math::Vec4{label.position.x, label.position.y, label.position.z, 1.0F};
+        if (!(clip.w > 0.0F)) {
+            continue;
+        }
+
+        const float x = clip.x / clip.w;
+        const float y = clip.y / clip.w;
+        if (std::fabs(x) > 1.0F || std::fabs(y) > 1.0F) {
+            continue;
+        }
+
+        const math::Vec2 pixel{view.area.x + (x * 0.5F + 0.5F) * view.area.width, view.area.y + (0.5F - y * 0.5F) * view.area.height};
+        drawings.drawLabel(viewport.toDesign(pixel), view.debug->getText(label), label.size, label.color);
     }
 }
 

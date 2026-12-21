@@ -20,6 +20,7 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -650,7 +651,7 @@ TEST_F(World2DTest, DrawsDebugShapes) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
         engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
-        graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), {.layer = 10});
+        graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         world.debugDraw(drawing.getClient());
     }));
     // clang-format on

@@ -12,6 +12,8 @@ namespace haylen::graphics3d {
 
 void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp) noexcept {
     lines.clear();
+    labels.clear();
+    text.clear();
     right = cameraRight;
     up = cameraUp;
     depthTest = true;
@@ -30,6 +32,21 @@ void DebugDraw3D::drawLine(math::Vec3 from, math::Vec3 to, math::Color color, co
     }
 
     lines.push_back({.from = from, .to = to, .color = color, .style = style});
+}
+
+// A label at a point that is not a finite number, of a size that is not above 0 or without text draws nothing.
+void DebugDraw3D::drawText(math::Vec3 position, std::string_view content, float size, math::Color color) noexcept {
+    if (!position.isFinite() || !std::isfinite(size) || size <= 0.0F || content.empty()) {
+        return;
+    }
+
+    if (text.size() + content.size() > kMaxLabelBytes) {
+        full = true;
+        return;
+    }
+
+    labels.push_back({.position = position, .color = color, .size = size, .first = text.size(), .length = content.size()});
+    text.append(content);
 }
 
 void DebugDraw3D::drawBox(const math::Box3D& box, math::Color color, const Style& style) noexcept {

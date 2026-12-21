@@ -51,4 +51,8 @@ void DrawingsService::draw(DebugDrawClient target) {
     plugin.draw(target);
 }
 
+void DrawingsService::drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) noexcept {
+    plugin.addLabel(position, text, size, color);
+}
+
 } // namespace haylen::debug

@@ -107,6 +107,18 @@
           ]
         },
         {
+          "name": "drawText",
+          "documentation": "Draws a label of text at a point: in a canvas of 2D at the point in its coordinates, and in a view of 3D over the screen above the point in the world, where surfaces never hide it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "position", "type": "vec3", "documentation": "The point that the label marks."},
+            {"name": "text", "type": "string", "documentation": "The text of the label."},
+            {"name": "size", "type": "f32", "documentation": "The size of the text, in the coordinates of a canvas of 2D and in points of the screen in a view of 3D."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
           "name": "setDepthTest",
           "documentation": "Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it.",
           "thread": "frame",
@@ -287,6 +299,18 @@
           "errors": ["failed"],
           "parameters": [
             {"name": "target", "type": "object<DebugDraw>", "documentation": "Where the drawings draw, which the renderer keeps valid during the call."}
+          ]
+        },
+        {
+          "name": "drawLabel",
+          "documentation": "Draws a label of text over the screen in the frame, which a renderer posts for each label of the debug drawing of a view that it projected onto the screen, so the debug plugin draws the labels over every canvas in the stage `haylen.stage.overlay` with the font of its windows.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "position", "type": "vec2", "documentation": "The point of the screen that the label marks, in design units, which the label sits above."},
+            {"name": "text", "type": "string", "documentation": "The text of the label."},
+            {"name": "size", "type": "f32", "documentation": "The size of the text in points of the screen."},
+            {"name": "color", "type": "color", "documentation": "The color of the text."}
           ]
         }
       ]

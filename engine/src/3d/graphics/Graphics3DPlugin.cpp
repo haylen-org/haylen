@@ -33,7 +33,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
-    definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content"}, .after = {}});
+    definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay, {.before = {"haylen.content", "haylen.debug"}, .after = {}});
 }
 
 // The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
@@ -85,7 +85,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer->setPixelsPerPoint(engine.getWindow().getDpiScale());
 }
 
-// The debug drawings fill the views that the app drew before the captures add views of their own. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
+// The debug drawings fill the views that the app drew before the captures add views of their own, and post the labels of the views on the screen before the debug plugin draws them. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->drawDebug();
     renderer->drawCaptures();

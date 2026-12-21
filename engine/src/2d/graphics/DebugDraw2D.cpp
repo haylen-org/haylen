@@ -1,6 +1,7 @@
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/text/Style.hpp"
 
 namespace haylen::graphics2d {
 
@@ -52,6 +53,10 @@ void DebugDraw2D::drawRing(math::Vec3 center, float radius, float thickness, mat
 
 void DebugDraw2D::drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept {
     renderer.drawArc({center.x, center.y}, radius, thickness, startAngle, endAngle, color, order);
+}
+
+void DebugDraw2D::drawText(math::Vec3 position, std::string_view text, float size, math::Color color) noexcept {
+    renderer.drawText(font, text, {position.x, position.y}, {.size = size, .color = color, .anchor = {0.5F, 1.0F}}, order);
 }
 
 } // namespace haylen::graphics2d

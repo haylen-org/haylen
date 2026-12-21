@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,7 +15,7 @@
 
 namespace haylen::graphics3d {
 
-// The debug drawing of one view of 3D in a frame, which the drawers of the debug drawings that are on fill in meters and the view draws over its image without light: lines that keep their thickness in points of the screen at every distance with an edge that fades over one pixel, each hidden behind the surfaces of the view while its depth test is on. Boxes, spheres, capsules, cylinders, arrows and circles draw as lines too, and the circles of `haylen.debug.DebugDraw`, which name no plane, face the camera of the view. The drawing keeps the storage of its lines from frame to frame, so a frame that draws as many lines as the one before allocates nothing.
+// The debug drawing of one view of 3D in a frame, which the drawers of the debug drawings that are on fill in meters and the view draws over its image without light: lines that keep their thickness in points of the screen at every distance with an edge that fades over one pixel, each hidden behind the surfaces of the view while its depth test is on. Boxes, spheres, capsules, cylinders, arrows and circles draw as lines too, and the circles of `haylen.debug.DebugDraw`, which name no plane, face the camera of the view. Labels of text mark points in the world, which the renderer projects onto the screen, where they draw over every surface. The drawing keeps the storage of its lines and labels from frame to frame, so a frame that draws as many as the one before allocates nothing.
 class DebugDraw3D final : public debug::DebugDrawProvider {
   public:
     // How a line or a shape draws: its thickness in points of the screen and whether the surfaces of the view hide it where they lie in front of it.
@@ -30,10 +32,21 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
         Style style{};
     };
 
-    // The lines of each whole circle of a shape, the longest head of an arrow in meters, and the most lines that one view draws in a frame, past which it leaves the rest out and the renderer logs it once.
+    // A label of text at a point in meters, with its size in points of the screen, whose text lies in the text of the drawing from its first byte.
+    struct Label {
+        math::Vec3 position{};
+        math::Color color{};
+        float size = 0.0F;
+        std::size_t first = 0;
+        std::size_t length = 0;
+    };
+
+    // The lines of each whole circle of a shape, the longest head of an arrow in meters, and the most lines and bytes of labels that one view draws in a frame, past which it leaves the rest out and the renderer logs it once.
     static constexpr int kCircleLines = 32;
     static constexpr float kArrowHead = 0.5F;
     static constexpr std::size_t kMaxLines = 1U << 20U;
+    static constexpr std::size_t kMaxLabelBytes = 1U << 20U;
+    static constexpr float kLabelSize = 14.0F;
 
     DebugDraw3D() = default;
 
@@ -63,7 +76,15 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
         return lines;
     }
 
-    // Whether the drawing left lines out past `kMaxLines` since it began.
+    [[nodiscard]] std::span<const Label> getLabels() const noexcept {
+        return labels;
+    }
+
+    [[nodiscard]] std::string_view getText(const Label& label) const noexcept {
+        return std::string_view(text).substr(label.first, label.length);
+    }
+
+    // Whether the drawing left lines or labels out past `kMaxLines` or `kMaxLabelBytes` since it began.
     [[nodiscard]] bool isFull() const noexcept {
         return full;
     }
@@ -77,6 +98,8 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
     void drawCircle(math::Vec3 center, float radius, math::Color color) noexcept override;
     void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) noexcept override;
     void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept override;
+    // A label of the text above the point, of the size in points of the screen.
+    void drawText(math::Vec3 position, std::string_view content, float size, math::Color color) noexcept override;
     void setDepthTest(bool enabled) noexcept override;
 
   private:
@@ -89,6 +112,8 @@ class DebugDraw3D final : public debug::DebugDrawProvider {
     [[nodiscard]] static std::pair<math::Vec3, math::Vec3> getAcross(math::Vec3 direction) noexcept;
 
     std::vector<Line> lines;
+    std::vector<Label> labels;
+    std::string text;
     math::Vec3 right = math::Vec3::right();
     math::Vec3 up = math::Vec3::up();
     bool depthTest = true;

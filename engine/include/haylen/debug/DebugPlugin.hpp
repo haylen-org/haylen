@@ -103,6 +103,9 @@ class DebugPlugin final : public core::Plugin {
     static constexpr std::string_view kBoundsDrawing = "bounds2d";
     static constexpr float kBoundsLabelSize = 12.0F;
     static constexpr math::Color kBoundsColor = math::Color{1.0F, 0.62F, 0.18F, 1.0F};
+    static constexpr float kLabelPadding = 3.0F;
+    static constexpr float kLabelLift = 4.0F;
+    static constexpr math::Color kLabelBackground = math::Color{0.043F, 0.059F, 0.094F, 0.75F};
     static constexpr std::size_t kBreadcrumbs = 100;
     static constexpr std::size_t kReportBreadcrumbs = 30;
     static constexpr std::size_t kReportLogLines = 20;
@@ -164,6 +167,9 @@ class DebugPlugin final : public core::Plugin {
 
     // Hands a debug drawing that a renderer opens, such as a canvas of 2D or a view of 3D, to every drawer of every drawing that is on.
     void draw(const debug::DebugDrawClient& target);
+
+    // Draws a label over the screen in the frame, above a point in design units, with its size in points of the screen, in the dark panel and the font of the windows of the debug tools. The labels draw over every canvas in the stage `haylen.stage.overlay` and leave with the frame.
+    void addLabel(math::Vec2 position, std::string_view text, float size, math::Color color);
 
     void setDrawKey(std::optional<input::Key> value) noexcept {
         drawKey = value;
@@ -283,6 +289,15 @@ class DebugPlugin final : public core::Plugin {
     void toggleDrawings();
 
   private:
+    // A label of the frame, whose text lies in `labelText` from its first byte.
+    struct Label {
+        math::Vec2 position;
+        float size = 0.0F;
+        math::Color color;
+        std::size_t first = 0;
+        std::size_t length = 0;
+    };
+
     // Whether the statistics, the inspector or a trace show what changes from frame to frame.
     [[nodiscard]] bool isMoving() const;
 
@@ -369,6 +384,9 @@ class DebugPlugin final : public core::Plugin {
     // Draws the drawings that are on into the canvas that is about to close.
     void drawOverlay(core::Engine& engine, graphics2d::Renderer2D& renderer);
 
+    // Draws the labels of the frame over the screen and forgets them, keeping the room they took for the next frame.
+    void drawLabels(core::Engine& engine);
+
     // Removes the entries that match, ending their connections.
     bool removeMonitors(const std::function<bool(const MonitorEntry&)>& matches);
     void removeWindows(const std::function<bool(const WindowEntry&)>& matches);
@@ -382,6 +400,8 @@ class DebugPlugin final : public core::Plugin {
     std::vector<std::shared_ptr<DrawerEntry>> drawers;
     std::vector<std::shared_ptr<MonitorEntry>> monitorSnapshot;
     std::vector<std::shared_ptr<DrawerEntry>> drawerSnapshot;
+    std::vector<Label> labels;
+    std::string labelText;
     std::vector<std::shared_ptr<WindowEntry>> windows;
     std::vector<std::shared_ptr<WindowEntry>> windowSnapshot;
     std::set<std::string, std::less<>> drawings;

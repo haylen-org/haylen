@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `045c6ae0454514106ef07ebcb695981f235237438ff23851627677b24b98ddd1`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `17372ceb489889c607cdd2d46a1d83c461f529faafb63015fd3a8339f1a1a298`.
 #pragma once
 
 #include <cstdint>
@@ -12,6 +12,8 @@
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerClient.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::debug {
 
@@ -44,6 +46,7 @@ class DrawingsProvider {
     [[nodiscard]] virtual bool isEnabled(std::string_view name) noexcept = 0;
     virtual void toggle() noexcept = 0;
     virtual void draw(DebugDrawClient target) = 0;
+    virtual void drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) noexcept = 0;
 
   protected:
     DrawingsProvider() = default;
@@ -77,8 +80,12 @@ class DrawingsProvider {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawingsClient::kName, "draw", {}}, [&] { static_cast<DrawingsProvider*>(self)->draw(DebugDrawClient(target)); });
     }
 
+    static void drawLabelEntry(void* self, HaylenVec2 position, HaylenString text, float size, HaylenColor color) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "drawLabel", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->drawLabel(core::ContractValues::fromC(position), core::ContractValues::fromC(text), size, core::ContractValues::fromC(color)); });
+    }
+
     [[nodiscard]] static const HaylenDebugDrawingsTable& getTable() noexcept {
-        static constexpr HaylenDebugDrawingsTable table{.add = &DrawingsProvider::addEntry, .remove = &DrawingsProvider::removeEntry, .enable = &DrawingsProvider::enableEntry, .disable = &DrawingsProvider::disableEntry, .isEnabled = &DrawingsProvider::isEnabledEntry, .toggle = &DrawingsProvider::toggleEntry, .draw = &DrawingsProvider::drawEntry};
+        static constexpr HaylenDebugDrawingsTable table{.add = &DrawingsProvider::addEntry, .remove = &DrawingsProvider::removeEntry, .enable = &DrawingsProvider::enableEntry, .disable = &DrawingsProvider::disableEntry, .isEnabled = &DrawingsProvider::isEnabledEntry, .toggle = &DrawingsProvider::toggleEntry, .draw = &DrawingsProvider::drawEntry, .drawLabel = &DrawingsProvider::drawLabelEntry};
         return table;
     }
 };

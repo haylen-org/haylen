@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `2172c012482ee17983d3420013f39f35671a977d833b733c0473b6114036f16e`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9440e3404386ea76dc4e07b110b63cb269d8fd20f2b621cb1760ab497869c253`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -41,6 +41,8 @@ typedef struct HaylenDebugDebugDrawTable {
     void (*drawRing)(void* self, HaylenVec3 center, float radius, float thickness, HaylenColor color);
     // Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws.
     void (*drawArc)(void* self, HaylenVec3 center, float radius, float thickness, float startAngle, float endAngle, HaylenColor color);
+    // Draws a label of text at a point: in a canvas of 2D at the point in its coordinates, and in a view of 3D over the screen above the point in the world, where surfaces never hide it.
+    void (*drawText)(void* self, HaylenVec3 position, HaylenString text, float size, HaylenColor color);
     // Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it.
     void (*setDepthTest)(void* self, bool enabled);
 } HaylenDebugDebugDrawTable;
@@ -98,6 +100,8 @@ typedef struct HaylenDebugDrawingsTable {
     void (*toggle)(void* self);
     // Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too.
     HaylenResult (*draw)(void* self, HaylenObject target, HaylenError* error);
+    // Draws a label of text over the screen in the frame, which a renderer posts for each label of the debug drawing of a view that it projected onto the screen, so the debug plugin draws the labels over every canvas in the stage `haylen.stage.overlay` with the font of its windows.
+    void (*drawLabel)(void* self, HaylenVec2 position, HaylenString text, float size, HaylenColor color);
 } HaylenDebugDrawingsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugMonitorsTable`.

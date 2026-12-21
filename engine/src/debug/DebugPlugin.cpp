@@ -36,12 +36,17 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/ScreenCanvas.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Style.hpp"
 #include "haylen/ui/UiPlugin.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "platform/ConsoleRelay.hpp"
@@ -235,7 +240,7 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
     }
 
     // The debug drawings draw over everything else the canvas holds and take no light.
-    graphics2d::DebugDraw2D target(renderer, {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
+    graphics2d::DebugDraw2D target(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
     draw(target.getClient());
     if (drawings.contains(kBoundsDrawing)) {
         renderer.drawBounds(*engine.getService<text::FontLibrary>().getDefaultFont(), kBoundsColor, kBoundsLabelSize);
@@ -889,11 +894,42 @@ const core::TypeRegistry& DebugPlugin::getTypes() const {
 }
 
 void DebugPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
+    drawLabels(engine);
     if (statsMode != debug::StatsDisplay::Mode::Compact) {
         return;
     }
 
     statsDisplay.drawCompact(engine, lastRendering);
+}
+
+void DebugPlugin::addLabel(math::Vec2 position, std::string_view text, float size, math::Color color) {
+    labels.push_back({.position = position, .size = size, .color = color, .first = labelText.size(), .length = text.size()});
+    labelText.append(text);
+}
+
+// Each label sits centered above its point in a dark panel, and the highest canvas order keeps the labels above every canvas of the app.
+void DebugPlugin::drawLabels(core::Engine& engine) {
+    if (labels.empty()) {
+        return;
+    }
+
+    graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
+    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+    const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
+    const float padding = kLabelPadding * unit;
+    canvas.begin({.order = std::numeric_limits<int>::max()});
+    for (const Label& label : labels) {
+        const std::string_view content(labelText.data() + label.first, label.length);
+        const text::Style style{.size = label.size * unit, .color = label.color};
+        const float width = font.measure(content, style).x;
+        const float height = font.getLineHeight(style.size);
+        const math::Rect2D panel{label.position.x - width * 0.5F - padding, label.position.y - kLabelLift * unit - height - padding * 2.0F, width + padding * 2.0F, height + padding * 2.0F};
+        canvas.drawRect(panel, kLabelBackground);
+        canvas.drawText(font, content, {panel.x + padding, panel.y + padding}, style);
+    }
+
+    labels.clear();
+    labelText.clear();
 }
 
 // The composer has just submitted the frame, so the counters of the composer and of every renderer are complete, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.

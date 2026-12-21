@@ -326,6 +326,7 @@ TEST_F(Renderer3DLuaTest, DrawsTheShapesOfTheDebugDrawers) {
             draw:capsule(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
             draw:cylinder(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
             draw:arrow(m.vec3(0, 0, 0), m.vec3(0, 0, -2), m.color(1, 1, 1, 1))
+            draw:text(m.vec3(0, 1, 0), 'Spawn', m.color(1, 1, 1, 1), {size = 12})
         end, {owner = owner})
     )");
     // clang-format on
@@ -348,7 +349,8 @@ TEST_F(Renderer3DLuaTest, DrawsTheShapesOfTheDebugDrawers) {
         graphics3d.addDebugDrawer('options', function(draw)
             local _, rotation = pcall(draw.sphere, draw, m.vec3(0, 0, 0), 1, m.color(1, 1, 1, 1), {rotation = m.quat()})
             local _, thickness = pcall(draw.line, draw, m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1), {thickness = 0})
-            optionErrors = rotation .. ' ' .. thickness
+            local _, size = pcall(draw.text, draw, m.vec3(0, 0, 0), 'Spawn', m.color(1, 1, 1, 1), {size = -1})
+            optionErrors = rotation .. ' ' .. thickness .. ' ' .. size
         end)
         debugging.setDrawing('options', true)
     )");
@@ -357,6 +359,7 @@ TEST_F(Renderer3DLuaTest, DrawsTheShapesOfTheDebugDrawers) {
     const std::string errors = lua("return optionErrors");
     EXPECT_NE(errors.find("Unknown option \"rotation\"."), std::string::npos);
     EXPECT_NE(errors.find("The option \"thickness\" of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
+    EXPECT_NE(errors.find("The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
 }
 
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.

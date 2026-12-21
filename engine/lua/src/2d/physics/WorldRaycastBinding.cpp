@@ -27,6 +27,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Raycast2D.hpp"
+#include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::lua {
 
@@ -361,7 +362,8 @@ int WorldRaycastBinding::setDebuggingRays(lua_State* L) {
 // Draws the rays recorded since the last call with `debugDrawRays([order])` and clears them.
 int WorldRaycastBinding::debugDrawRays(lua_State* L) {
     (void)lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
-    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
         lua::Userdata::check<haylen::physics2d::RayDebugDraw2D>(L, -1).draw(drawing.getClient());
@@ -463,7 +465,8 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
         hit = mark;
     }
 
-    haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 6));
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 6));
     haylen::physics2d::RayDebugDraw2D::drawRay(drawing.getClient(), from, to, hit);
     return 0;
 }

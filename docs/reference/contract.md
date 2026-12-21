@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 79 of the contract.
+The engine follows version 80 of the contract.
 
 ## The context content
 
@@ -646,6 +646,7 @@ An interface. Where a debug drawing draws, which knows no dimension: the canvas 
 | `drawCircle(center: vec3, radius: f32, color: color)` | Nothing | `frame` | None | Draws a filled circle. |
 | `drawRing(center: vec3, radius: f32, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the outline of a circle. |
 | `drawArc(center: vec3, radius: f32, thickness: f32, startAngle: f32, endAngle: f32, color: color)` | Nothing | `frame` | None | Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws. |
+| `drawText(position: vec3, text: string, size: f32, color: color)` | Nothing | `frame` | None | Draws a label of text at a point: in a canvas of 2D at the point in its coordinates, and in a view of 3D over the screen above the point in the world, where surfaces never hide it. |
 | `setDepthTest(enabled: bool)` | Nothing | `frame` | None | Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it. |
 
 ### `haylen.debug.Drawer`
@@ -698,6 +699,7 @@ A registry service. The debug drawings, which draw over every canvas and view of
 | `isEnabled(name: string)` | `bool` | `frame` | None | Returns whether a drawing is on. |
 | `toggle()` | Nothing | `frame` | None | Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does. |
 | `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too. |
+| `drawLabel(position: vec2, text: string, size: f32, color: color)` | Nothing | `frame` | None | Draws a label of text over the screen in the frame, which a renderer posts for each label of the debug drawing of a view that it projected onto the screen, so the debug plugin draws the labels over every canvas in the stage `haylen.stage.overlay` with the font of its windows. |
 
 ### `haylen.debug.Monitors`
 

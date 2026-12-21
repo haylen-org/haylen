@@ -90,6 +90,13 @@ TEST_F(DebugDraw3DTest, DrawsItsShapesAsLines) {
     EXPECT_EQ(draw.getLines().size(), 5U);
 
     draw.begin(math::Vec3::right(), math::Vec3::up());
+    draw.getClient().drawText({}, "Spawn", 12.0F, math::Color::white());
+    draw.getClient().drawText({}, "", 12.0F, math::Color::white());
+    ASSERT_EQ(draw.getLabels().size(), 1U);
+    EXPECT_EQ(draw.getText(draw.getLabels()[0]), "Spawn");
+
+    draw.begin(math::Vec3::right(), math::Vec3::up());
+    EXPECT_TRUE(draw.getLabels().empty());
     draw.getClient().setDepthTest(false);
     draw.getClient().drawLine({}, {1.0F, 0.0F, 0.0F}, 3.0F, math::Color::white());
     draw.drawLine({}, {std::numeric_limits<float>::infinity(), 0.0F, 0.0F}, math::Color::white(), {});
@@ -132,6 +139,27 @@ TEST_F(DebugDraw3DTest, DrawsTheLinesOfItsDrawersWhileTheirDrawingIsOn) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 
+// A label that the camera sees draws over the screen in the overlay of the debug plugin, and a label behind the camera draws nothing.
+TEST_F(DebugDraw3DTest, DrawsTheLabelsThatTheCameraSeesOverTheScreen) {
+    fixture.frames(1);
+    const int plain = countInstances();
+
+    math::Vec3 anchor{0.0F, 1.0F, 0.0F};
+    // clang-format off
+    const core::Connection drawer = getRenderer().addDebugDrawer(std::string(kDrawing), [&anchor](DebugDraw3D& draw) {
+        draw.drawText(anchor, "Crate", 14.0F, math::Color::white());
+    });
+    // clang-format on
+    setDrawing(true);
+    fixture.frames(1);
+    EXPECT_GT(countInstances(), plain);
+
+    anchor = {0.0F, 1.0F, 20.0F};
+    fixture.frames(1);
+    EXPECT_EQ(countInstances(), plain);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
 // The debug plugin knows the drawing of a drawer of 3D by its name, so its key turns it on with the drawings of 2D.
 TEST_F(DebugDraw3DTest, JoinsTheDrawingsOfTheDebugPlugin) {
     const core::Connection drawer = getRenderer().addDebugDrawer(std::string(kDrawing), [](DebugDraw3D&) {});
@@ -146,7 +174,7 @@ TEST_F(DebugDraw3DTest, JoinsTheDrawingsOfTheDebugPlugin) {
     EXPECT_THROW(static_cast<void>(getRenderer().addDebugDrawer("empty", {})), std::invalid_argument);
 }
 
-// A frame that draws the lines of the frame before allocates no more than a frame without them.
+// A frame that draws the lines and labels of the frame before allocates no more than a frame without them.
 TEST_F(DebugDraw3DTest, AllocatesNothingForTheLinesOfTheFrameBefore) {
     // clang-format off
     const auto measure = [this] {
@@ -162,6 +190,7 @@ TEST_F(DebugDraw3DTest, AllocatesNothingForTheLinesOfTheFrameBefore) {
     const core::Connection drawer = getRenderer().addDebugDrawer(std::string(kDrawing), [](DebugDraw3D& draw) {
         draw.drawSphere({}, 1.0F, math::Color::white(), {});
         draw.drawArrow({}, {0.0F, 2.0F, 0.0F}, math::Color::white(), {.thickness = 4.0F, .depthTest = false});
+        draw.drawText({0.0F, 1.0F, 0.0F}, "Crate", 14.0F, math::Color::white());
     });
     // clang-format on
     setDrawing(true);

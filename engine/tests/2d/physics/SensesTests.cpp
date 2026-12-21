@@ -15,6 +15,7 @@
 #include "haylen/2d/physics/Sight2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -134,7 +135,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(haylen::graphics2d::Camera{});
-        graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
+        graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
         sight.debugDraw(drawing.getClient());
     }));
     // clang-format on

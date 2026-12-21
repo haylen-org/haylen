@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -124,6 +125,22 @@ int DebugDraw3DBinding::arrow(lua_State* L) {
     return 0;
 }
 
+// Draws a label with `draw:text(position, text, color[, {size}])`, centered above the point over every surface, with its size in points of the screen.
+int DebugDraw3DBinding::text(lua_State* L) {
+    DebugDraw3D& draw = check(L);
+    float size = DebugDraw3D::kLabelSize;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 5, {kTextFields})) {
+        fields->read("size", size);
+    }
+
+    if (!(size > 0.0F)) {
+        luaL_error(L, "The option \"size\" of a label of a debug drawing of 3D must be a number of points above 0.");
+    }
+
+    draw.drawText(lua::Stack::read<math::Vec3>(L, 2), lua::Stack::read<std::string_view>(L, 3), size, lua::Stack::read<math::Color>(L, 4));
+    return 0;
+}
+
 void DebugDraw3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<Target>(L)
@@ -134,6 +151,7 @@ void DebugDraw3DBinding::install(lua_State* L) {
         .function("capsule", &lua::Binding::native<&capsule>)
         .function("cylinder", &lua::Binding::native<&cylinder>)
         .function("arrow", &lua::Binding::native<&arrow>)
+        .function("text", &lua::Binding::native<&text>)
         .install();
     // clang-format on
 }

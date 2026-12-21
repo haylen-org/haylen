@@ -32,6 +32,7 @@ class DrawingsService final : public DrawingsProvider {
     [[nodiscard]] bool isEnabled(std::string_view name) noexcept override;
     void toggle() noexcept override;
     void draw(DebugDrawClient target) override;
+    void drawLabel(math::Vec2 position, std::string_view text, float size, math::Color color) noexcept override;
 
   private:
     DebugPlugin& plugin;
