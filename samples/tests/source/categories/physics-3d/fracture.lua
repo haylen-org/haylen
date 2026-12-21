@@ -10,14 +10,15 @@ local Fracture = haylen.class('Fracture3D', PhysicsView3D)
 Fracture.panes = 2
 
 Fracture.code = [[
-local fracture = world:addFracture({maxPieces = 120, pieceLifetime = 6})
+local fracture = world:addFracture({maxPieces = 120, pieceLifetime = 3.5})
 -- Pieces made ahead of time, such as those of "haylen app bake fracture".
 fracture:add(slab, {energy = 400, pieces = physics3d.splitVoronoi(shape, 10)})
 -- Or pieces cut through the point of the hit.
 fracture:add(other, {energy = 400, cuts = 3})]]
 
--- A ball falls every few seconds, and the slab of its world comes back for the next one.
-Fracture.period = 4
+-- A ball falls every few seconds, and the slab of its world comes back for the next one once the pieces of the last one lived their time, so a new slab never lands in old pieces.
+Fracture.period = 5
+Fracture.pieceLifetime = 3.5
 
 function Fracture:enter()
     self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-2.4, 0, -1.4}, {2.4, 2.4, 1.4})})
@@ -25,7 +26,7 @@ function Fracture:enter()
     self:title(2, 'Pieces cut at the hit')
     self:frame{
         code = Fracture.code,
-        hint = 'Every four seconds a heavy ball falls onto a slab on two posts. The status shows how many pieces each slab broke into.',
+        hint = 'Every five seconds a heavy ball falls onto a slab on two posts. The status shows how many pieces each slab broke into.',
     }
     self.slabShape = physics3d.newBox({2.4, 0.3, 1.2})
     self.cells = physics3d.splitVoronoi(self.slabShape, 10, {seed = 7})
@@ -39,7 +40,7 @@ function Fracture:enter()
             local post = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 1, 1}), position = {x, 0.5, 0}})
             self:show(post, {pane = index})
         end
-        self.halves[index] = {world = world, fracture = world:addFracture({maxPieces = 120, pieceLifetime = 6}), pane = index, pieces = 0}
+        self.halves[index] = {world = world, fracture = world:addFracture({maxPieces = 120, pieceLifetime = Fracture.pieceLifetime}), pane = index, pieces = 0}
     end
     self.clock = Fracture.period
 end

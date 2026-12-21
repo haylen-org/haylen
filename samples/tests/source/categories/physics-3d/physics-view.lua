@@ -329,22 +329,18 @@ function PhysicsView3D:placeRod(instance, from, to, radius)
     instance.transform = m.compose((from + to) * 0.5, m.rotationBetween(m.up(), span / length), {radius, length, radius})
 end
 
--- Moves the mesh of a shown thing to where its world holds it, and takes out the mesh of a thing that its world destroyed.
+-- Moves the mesh of a shown thing to where its world holds it.
 function PhysicsView3D:syncShown(entry)
-    local thing = entry.thing
     local position, rotation
     if entry.place then
         position, rotation = entry.place()
-    elseif thing.valid == false then
-        entry.instance.visible = false
-        return
     else
-        position, rotation = thing.position, thing.rotation
+        position, rotation = entry.thing.position, entry.thing.rotation
     end
     local scale = entry.scale
     entry.instance.transform = m.compose(position * scale, rotation, {scale, scale, scale})
     if type(entry.color) == 'function' then
-        local name = entry.color(thing)
+        local name = entry.color(entry.thing)
         if name ~= entry.current then
             entry.current = name
             entry.instance.materials = {self:material(name)}
@@ -417,6 +413,17 @@ function PhysicsView3D:extent()
     return m.box(extent.low, extent.high)
 end
 
+-- Takes out the mesh of every shown thing that its world destroyed, such as the pieces of a fracture that lived their time, so the view keeps only what still lives.
+function PhysicsView3D:dropDestroyed()
+    for index = #self.shown, 1, -1 do
+        local entry = self.shown[index]
+        if entry.thing and entry.thing.valid == false then
+            self:renderWorld(entry.pane):remove(entry.instance)
+            table.remove(self.shown, index)
+        end
+    end
+end
+
 -- Follows the play area, turns the camera from the devices and moves every mesh to where its world holds it. Tests call it first from their own update.
 function PhysicsView3D:update(dt)
     PhysicsView3D.super.update(self, dt)
@@ -424,6 +431,7 @@ function PhysicsView3D:update(dt)
         self.framed = true
         self.orbit:frame(self:extent())
     end
+    self:dropDestroyed()
     for _, entry in ipairs(self.shown) do
         self:syncShown(entry)
     end
