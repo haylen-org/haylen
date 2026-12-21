@@ -13,6 +13,7 @@ class Fuzzers:
         "haylen-content-fuzzer",
         "haylen-input-fuzzer",
         "haylen-messagepack-fuzzer",
+        "haylen-message-framing-fuzzer",
         "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",

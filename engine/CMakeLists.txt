@@ -793,6 +793,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/HttpClient.cpp
   src/net/LocalNetwork.cpp
   src/net/LocalPeer.cpp
+  src/net/MessageFraming.cpp
   src/net/NativeWebSocket.cpp
   src/net/NetPlugin.cpp
   src/net/Peer.cpp

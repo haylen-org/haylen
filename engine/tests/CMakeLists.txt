@@ -288,6 +288,7 @@ set(HAYLEN_TEST_SOURCES
   net/ContractWebSocketTests.cpp
   net/HttpClientTests.cpp
   net/LocalNetworkTests.cpp
+  net/MessageFramingTests.cpp
   net/NetRedrawTests.cpp
   net/PeerContractTests.cpp
   net/SocketTests.cpp
@@ -654,7 +655,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of highlight rules, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of highlight rules, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -674,6 +675,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-messagepack-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-messagepack-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-messagepack-fuzzer)
+
+  add_executable(haylen-message-framing-fuzzer fuzz/MessageFramingFuzzer.cpp)
+  set_target_properties(haylen-message-framing-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-message-framing-fuzzer PRIVATE haylen::engine)
+  target_link_options(haylen-message-framing-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-message-framing-fuzzer)
 
   add_executable(haylen-highlight-rules-fuzzer fuzz/HighlightRulesFuzzer.cpp)
   set_target_properties(haylen-highlight-rules-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

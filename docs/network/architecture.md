@@ -171,6 +171,22 @@ class StorePeer final : public haylen::net::PeerProvider {
 };
 ```
 
+Every transport of the engine carries the messages of a peer in one form, `net::MessageFraming`, which a plugin uses for its own transport too, so two transports that carry the same bytes, such as a WebSocket and a stream of WebTransport, reach the same server. On a stream, which carries bytes without bounds, a message is an unsigned LEB128 length of its bytes, a channel byte and its bytes. In a packet, which keeps the bounds of what was sent, such as a datagram or a WebSocket message, a message is a channel byte and its bytes. The channel byte is the value of `Peer::Channel`: `0` for `reliableOrdered`, `1` for `reliableUnordered` and `2` for `unreliable`. A reader refuses a length past 64 bits, a message larger than the largest one of the peer and an unknown channel with `MessageFraming::Error`, and the transport closes that connection.
+
+```cpp
+#include "haylen/net/MessageFraming.hpp"
+
+std::vector<std::byte> stream;
+haylen::net::MessageFraming::writeStream(stream, haylen::net::Peer::Channel::ReliableOrdered, data);
+
+haylen::net::MessageFraming::StreamReader reader(haylen::net::WebRtcSession::kMaxReliableSize);
+reader.append(arrived);
+haylen::net::MessageFraming::Message message;
+while (reader.next(message)) {
+    // The message lives until the reader changes.
+}
+```
+
 The suite `PeerContractTest` of `engine/tests/net/PeerContractTests.cpp` checks these rules on any peer: joins, the delivery of each channel under loss, the refusals, the leaves and the counts of bytes. A transport runs it through a `PeerHarness` of `engine/tests/net/PeerHarness.hpp`, which starts its sessions and lets its transport carry what was sent for one step. The tests of the local network instantiate it in `engine/tests/net/LocalNetworkTests.cpp`, and a plugin compiles the suite into its own test program with a harness of its peer the same way.
 
 ## Performance goals
