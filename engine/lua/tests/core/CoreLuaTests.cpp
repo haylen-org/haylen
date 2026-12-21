@@ -695,7 +695,7 @@ TEST(JobsLuaTest, CancelsThroughItsTask) {
         waiting:cancel()
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return getmetatable(waiting).__name .. ' ' .. tostring(waiting.active) .. ' ' .. tostring(running.active) .. ' ' .. jobs.runningCount()"), "haylen.Task false true 1");
+    EXPECT_EQ(fixture.lua("return getmetatable(waiting) .. ' ' .. tostring(waiting.active) .. ' ' .. tostring(running.active) .. ' ' .. jobs.runningCount()"), "haylen.Task false true 1");
     fixture.runLua("jobs.setBudget(math.huge)");
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return #outcomes") == "2"; }));
     EXPECT_EQ(fixture.lua("return table.concat(outcomes, ' | ')"), "waiting nil cancelled The job was cancelled. | running nil cancelled The job was cancelled.");

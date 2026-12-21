@@ -195,7 +195,7 @@ TEST_F(AssetsLuaTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\".");
-    EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preload' (function expected, got string)"), std::string::npos);
+    EXPECT_NE(lua("assets.preloadAsync('world', 'progress')").find("bad argument #2 to 'preloadAsync' (function expected, got string)"), std::string::npos);
     EXPECT_NE(lua("assets.preloadAsync('world', nil, {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
 }
 

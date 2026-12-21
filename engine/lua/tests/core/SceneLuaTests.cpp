@@ -643,6 +643,7 @@ TEST(SceneLuaTest, PreloadsAndGivesUpPreloads) {
     fixture.runLua("scene.replace(level)");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. level.enteredWith"), "active hard");
+    EXPECT_NE(fixture.lua("scene.preloadAsync(level)").find("already loaded or on the stack"), std::string::npos);
 
     // A cancellation, an owner that ends and a clear of the stack give a preload up and unload its scene.
     // clang-format off
@@ -663,7 +664,6 @@ TEST(SceneLuaTest, PreloadsAndGivesUpPreloads) {
     EXPECT_EQ(fixture.lua("return scene.state(byCancel) .. ' ' .. scene.state(byOwner) .. ' ' .. scene.state(byClear) .. ' ' .. tostring(closed.cancel and closed.owner and closed.clear)"), "unloaded unloaded unloaded true");
     EXPECT_EQ(fixture.lua("return tostring(scene.state({})) .. ' ' .. tostring(scene.cancelPreload)"), "nil nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_NE(fixture.lua("scene.preloadAsync(level)").find("already loaded or on the stack"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.preloadAsync({}, nil, {parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
