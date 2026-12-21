@@ -1268,6 +1268,7 @@ class HaylenPageLink {
         this.textFields = new HaylenTextFieldsLink(this);
         this.device = new HaylenDeviceLink(this);
         this.peerConnections = new HaylenPeerConnectionsLink(this);
+        this.nativeViews = new HaylenNativeViewsLink(this);
     }
 
     // The buffers of the values of a call, which move to the page, while the memory of the module stays.
@@ -1654,6 +1655,87 @@ class HaylenPeerConnectionsLink {
 
     release(id) {
         this.link.callPage("peerConnections.release", [id]);
+    }
+}
+
+// The native views of the page in the Worker mode. The places of the views and of the overlays of a frame wait for the end of the frame and go to the page in one message, with the picture that the WebGPU device drew into the canvas of each overlay that the frame placed, so the views and the content of the GUI over them move together.
+class HaylenNativeViewsLink {
+    constructor(link) {
+        this.link = link;
+        this.canvases = new Map();
+        this.views = new Map();
+        this.overlays = new Map();
+    }
+
+    create(id, plugin, name, params, mode, interaction, focusable, cutouts) {
+        this.link.callPage("nativeViews.create", [id, plugin, name, params, mode, interaction, focusable, cutouts]);
+    }
+
+    update(id, values, regions) {
+        this.views.set(id, [id, values, regions]);
+    }
+
+    setParams(id, params) {
+        this.link.callPage("nativeViews.setParams", [id, params]);
+    }
+
+    pointer(id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
+        this.link.callPage("nativeViews.pointer", [id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers]);
+    }
+
+    key(id, key, down, repeat, modifiers) {
+        this.link.callPage("nativeViews.key", [id, key, down, repeat, modifiers]);
+    }
+
+    text(id, text) {
+        this.link.callPage("nativeViews.text", [id, text]);
+    }
+
+    focus(id) {
+        this.link.callPage("nativeViews.focus", [id]);
+    }
+
+    release(id) {
+        this.views.delete(id);
+        this.link.callPage("nativeViews.release", [id]);
+    }
+
+    // The WebGPU device draws the overlay into a canvas of the worker, whose size it sets.
+    openOverlay(id) {
+        const canvas = new OffscreenCanvas(1, 1);
+        this.canvases.set(id, canvas);
+        this.link.callPage("nativeViews.openOverlay", [id]);
+        return canvas;
+    }
+
+    updateOverlay(id, x, y, width, height, layer, visible) {
+        this.overlays.set(id, [id, x, y, width, height, layer, visible]);
+    }
+
+    releaseOverlay(id) {
+        this.canvases.delete(id);
+        this.overlays.delete(id);
+        this.link.callPage("nativeViews.releaseOverlay", [id]);
+    }
+
+    flush() {
+        if (this.views.size === 0 && this.overlays.size === 0) {
+            return;
+        }
+
+        const pictures = [];
+        const overlays = [...this.overlays.values()].map((values) => {
+            const picture = values[6] ? this.canvases.get(values[0]).transferToImageBitmap() : null;
+            if (picture !== null) {
+                pictures.push(picture);
+            }
+
+            return [...values, picture];
+        });
+        const views = [...this.views.values()];
+        this.views.clear();
+        this.overlays.clear();
+        this.link.post({ type: "page", path: "nativeViews.apply", values: [views, overlays] }, [...pictures, ...views.flatMap(([, values, regions]) => [values.buffer, regions.buffer])]);
     }
 }
 

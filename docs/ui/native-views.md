@@ -125,8 +125,27 @@ The platform shows native views through the service `haylen.platform.NativeViews
 | --- | --- |
 | macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Not provided yet, so every node shows its placeholder. |
 | Android | Not provided yet, so every node shows its placeholder. |
-| Web | Not provided yet, so every node shows its placeholder. |
+| Web | Provided, with the views that the web modules of plugins add through `context.views.add`, as [the web](#the-web) describes. |
 | Windows and Linux | Not provided yet, so every node shows its placeholder. |
 | Headless | Not provided. The tests of the engine provide views that record their frames. |
+
+## The web
+
+On the web a view is an HTML element that the web module of its plugin makes, as [web native views](../platform/plugins.md#web-native-views) describes, and the page places it over the box of the canvas with the transform, the clip, the rounded corners and the opacity of its node. The page applies the places of a frame together once the engine finished the frame, so a view moves with the content of the GUI around it. The page stacks the views by the graphics API that draws the app:
+
+| Graphics API | Stacking | Why |
+| --- | --- | --- |
+| WebGPU | `overlays` | A WebGPU device draws into any canvas of the page, so the overlay of each view is a canvas of its own right over the view. |
+| WebGL2 | `cutouts` | A WebGL2 context draws only into the canvas of the window. Overlay canvases would need a copy of the drawing buffer into a canvas of every overlay in every frame, which reads the pixels back on the browsers that draw 2D canvases without the GPU, while a cutout costs one draw for each view. |
+
+With WebGL2 the canvas lies over the views, so it lets the pointer through while a view shows, and an element under the views hands the pointer that lands outside every view to the canvas. In the Worker mode the WebGPU device draws each overlay into a canvas of the worker, and the page shows the picture of each frame in the canvas over the view, which arrives with the places of the views of that frame.
+
+A view of the `texture` mode fails, since a page cannot read the pixels of its elements, so a picture of a view on the web is a view of the `stream` mode, whose frames the plugin draws. A page has these limits too:
+
+| Limit | Why |
+| --- | --- |
+| A frame of another origin keeps every drag that starts on it, even with `cooperative`. | The browser hands the pointer inside such a frame to the frame alone, so the page never sees the drag pass the slop. |
+| With WebGL2, the content that the GUI draws under a view never shows through the transparent pixels of the view. | The node of the view erases what the GUI drew under it, so the view shows through the canvas. |
+| A view takes the keys while one of its elements holds the focus, and the tab key moves the focus as the page orders its elements. | The keys go to the element with the focus of the page. |
 
 The reference of the node lives in [`lua-api/ui.md`](../lua-api/ui.md#native-views).

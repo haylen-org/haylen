@@ -249,7 +249,8 @@ void Window::describeGl(const core::AppConfig::Window& options, gpu::Device::Api
     SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent ? 8 : 0);
+    // A WebGL2 canvas keeps an alpha channel, so the native views that the page places under the canvas show through the shapes that a frame erases.
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, options.transparent || api == gpu::Device::Api::WebGl2 ? 8 : 0);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, options.sampleCount > 1 ? 1 : 0);

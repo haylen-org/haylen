@@ -43,6 +43,7 @@
 #include "runtime/web/Displays.hpp"
 #include "runtime/web/Editor.hpp"
 #include "runtime/web/Languages.hpp"
+#include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
@@ -218,6 +219,9 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     const auto webSockets = std::make_shared<WebSockets>();
     runtime.addCapability(webSockets);
     runtime.provide(port::Provision::of(webSockets));
+    const auto nativeViews = std::make_shared<NativeViews>();
+    runtime.addCapability(nativeViews);
+    runtime.provide(port::Provision::of(nativeViews));
     const auto peerConnections = std::make_shared<PeerConnections>();
     runtime.addCapability(peerConnections);
     runtime.provide(port::Provision::of(peerConnections));
@@ -390,14 +394,18 @@ void Services::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
 // The page opens a window of the browser on the screen of the output and hands its canvas to the WebGPU device, on the page or in the worker of the Worker mode.
 std::string Services::openOutput(Outputs& webOutputs, std::uint32_t number, std::string_view display, const Output::Options& options) {
     worker::Runtime* runtime = worker::Runtime::find();
-    const gpu::Device::Api api = runtime != nullptr ? runtime->getWindow().getApi() : sdl::Runtime::find()->getWindow().getApi();
     const int sampleCount = runtime != nullptr ? runtime->getWindow().getSampleCount() : sdl::Runtime::find()->getWindow().getSampleCount();
-    if (api != gpu::Device::Api::WebGpu) {
+    if (getGraphicsApi() != gpu::Device::Api::WebGpu) {
         return "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.";
     }
 
     webOutputs.open(number, display, options, sampleCount);
     return {};
+}
+
+gpu::Device::Api Services::getGraphicsApi() {
+    worker::Runtime* runtime = worker::Runtime::find();
+    return runtime != nullptr ? runtime->getWindow().getApi() : sdl::Runtime::find()->getWindow().getApi();
 }
 
 std::unique_ptr<NativeVideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {

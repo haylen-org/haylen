@@ -1628,6 +1628,7 @@ The web module of a plugin exports the class of the plugin and `default function
 | `context.videoStream(name)` | Opens the [video stream](#streams) `name` of the plugin once the runtime is ready, and returns `{push(source, timestamp)}`. Its `push` returns `false` while it drops a frame, before the runtime is ready or while a video has no frame yet. |
 | `context.audioStream(name, options)` | Opens the [audio stream](#streams) `name` of the plugin, with `options.sampleRate`, `options.channels` and `options.capacity` in frames, once the runtime is ready, and returns `{push(samples)}`. |
 | `context.overlay.add(element, placement)` | Places an HTML element over the canvas and returns `{update(placement), setVisible(visible), remove()}`, as [web overlays](#web-overlays) describes. |
+| `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
 | `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the cover. |
 | `context.onAppError(listener)` | Calls `listener(error)` with the report of every error that stops the app. |
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |
@@ -1757,6 +1758,59 @@ A placement has these fields:
 | `width`, `height` | the size of the element | The size of the element in page pixels. |
 
 The overlay places the element again whenever the canvas, the page or the element changes size, and it reports its reservation in canvas pixels.
+
+### Web native views
+
+The function `context.views.add(name, factory)` adds a view that the `nativeView` nodes of the GUIs show, as the [native views guide](../ui/native-views.md) describes. For every node that names the plugin and `name`, the page calls `factory(request)`, which returns the view, or a promise of it. The request has these members:
+
+| Member | Meaning |
+| --- | --- |
+| `id` | The number of the view, which the calls of the bridge name it by. |
+| `params` | The parameters of the node as an object. |
+| `mode` | How the GUI shows the view: `'layered'` or `'stream'`. |
+| `interaction` | Who takes the pointer over the view: `'cooperative'`, `'nativeFirst'` or `'none'`. |
+| `focusable` | Whether the view takes the focus of the keyboard. |
+| `stream` | For the `stream` mode, the video stream whose `push(source, timestamp)` takes the frames of the view, as [streams](#streams) describes, and `null` otherwise. |
+| `send(event, data)` | Sends the event `event` of the plugin with the JSON of `data`, which the app hears on the node. |
+| `setPreferredSize(width, height)` | Tells the size that the content prefers in page pixels, which a node that fits its content takes. |
+| `fail(message)` | Fails the view with the sentence that says why, so the node shows its placeholder. |
+
+The view is an object with these members, where only `element` is required, and only in the `layered` mode:
+
+| Member | Meaning |
+| --- | --- |
+| `element` | The HTML element of the view, which the page sizes to the node. |
+| `setParams(params)` | Takes the parameters that the node holds now. |
+| `focus()` | Takes the focus of the keyboard. Without it, the page focuses `element`. |
+| `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
+| `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
+| `dispose()` | Lets the view go, once its node leaves the GUI. |
+
+```js
+// plugins/frame-kit/web/frame-kit.js
+export class FrameKit {
+    static load(context) {
+        context.views.add("page", (request) => {
+            const frame = document.createElement("iframe");
+            frame.src = request.params.url;
+            frame.style.border = "0";
+            frame.addEventListener("load", () => request.send("loaded", { url: frame.src }));
+            return {
+                element: frame,
+                setParams: (params) => {
+                    frame.src = params.url;
+                },
+            };
+        });
+    }
+}
+
+export default function load(context) {
+    FrameKit.load(context);
+}
+```
+
+The keys that the person types while an element of a view holds the focus stay with the view, so the app does not hear them. The pointer over a part of a view that content of the GUI covers goes to the GUI.
 
 ## The desktop part
 

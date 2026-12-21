@@ -6,6 +6,7 @@
 
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/PeerConnectionClient.hpp"
 #include "haylen/platform/PeerConnectionsClient.hpp"
@@ -22,6 +23,7 @@
 #include "runtime/web/Editor.hpp"
 #include "runtime/web/Languages.hpp"
 #include "runtime/web/Main.hpp"
+#include "runtime/web/NativeViews.hpp"
 #include "runtime/web/Network.hpp"
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
@@ -237,6 +239,11 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_socket_closed(int id, int code, const char*
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_socket_failed(int id, const char* message) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::WebSockets>().report(id, {.kind = haylen::platform::WebSocketsClient::EventKind::Failed, .text = message}); });
+}
+
+// The page reports what happened to a native view, with the kind of its event in the order of the contract, the size its content prefers in framebuffer pixels and the texts of the event.
+EMSCRIPTEN_KEEPALIVE void haylen_web_native_view_event(double id, int kind, double width, double height, const char* name, const char* data, const char* text) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::NativeViews>().report(static_cast<std::uint64_t>(id), {.kind = static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), .size = {static_cast<float>(width), static_cast<float>(height)}, .name = name, .data = data, .text = text}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_peer_signal(int id, const char* text) {

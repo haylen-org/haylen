@@ -37,6 +37,7 @@ _haylen_web_socket_opened
 _haylen_web_socket_received
 _haylen_web_socket_closed
 _haylen_web_socket_failed
+_haylen_web_native_view_event
 _haylen_web_peer_signal
 _haylen_web_peer_opened
 _haylen_web_peer_received

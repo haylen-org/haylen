@@ -7,13 +7,13 @@
 
 namespace haylen::platform::worker {
 
-// Emscripten finds the canvas of the module, the `OffscreenCanvas` of the worker, under `#canvas`. The framebuffer holds the depth and stencil that the swapchain passes draw with, an alpha channel only for a transparent window, and the samples of the window.
+// Emscripten finds the canvas of the module, the `OffscreenCanvas` of the worker, under `#canvas`. The framebuffer holds the depth and stencil that the swapchain passes draw with, an alpha channel, through which a transparent window shows the page and the native views that the page places under the canvas show through the shapes that a frame erases, and the samples of the window.
 GlContext::GlContext(const core::AppConfig::Window& options) {
     EmscriptenWebGLContextAttributes attributes;
     emscripten_webgl_init_context_attributes(&attributes);
     attributes.majorVersion = 2;
     attributes.minorVersion = 0;
-    attributes.alpha = options.transparent ? EM_TRUE : EM_FALSE;
+    attributes.alpha = EM_TRUE;
     attributes.depth = EM_TRUE;
     attributes.stencil = EM_TRUE;
     attributes.antialias = options.sampleCount > 1 ? EM_TRUE : EM_FALSE;

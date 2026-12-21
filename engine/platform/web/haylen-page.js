@@ -822,6 +822,7 @@ class HaylenPlugins {
             // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
             VarnDataView: page.payloads.viewClass,
             overlay: { add: (element, placement) => page.overlays.add(id, element, placement) },
+            views: { add: (name, factory) => page.nativeViews.add(id, name, factory) },
             coverApp: () => this.coverApp(),
             uncoverApp: () => this.uncoverApp(),
             onAppError: (listener) => plugin.errorListeners.push(listener),
@@ -3802,6 +3803,524 @@ class HaylenPeerConnections {
     }
 }
 
+// The native views of the GUIs, each one an element that the web module of a plugin makes through the factory it added with `context.views.add`, which the page places where the node of the view lies. With WebGPU the views lie over the canvas, and the content of the GUI over a view draws into an overlay canvas right over it. With WebGL2 the views lie under the canvas, which the GUI erases where each view shows. Either way the parts of a view that the GUI covers take the pointer through interceptors that hand it to the canvas.
+class HaylenNativeViews {
+    static kModes = ["layered", "texture", "stream"];
+    static kInteractions = ["cooperative", "nativeFirst", "none"];
+    static kEvents = { ready: 0, failed: 1, preferredSize: 2, focused: 3, blurred: 4, plugin: 5 };
+    static kPointerKinds = ["down", "move", "up", "cancel", "wheel", "enter", "leave"];
+    static kPointerDevices = ["mouse", "touch", "pen"];
+    static kPointerButtons = ["left", "right", "middle"];
+    static kForwarded = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerover", "pointerout", "pointerenter", "pointerleave", "wheel"];
+    static kEventTypes = ["number", "number", "number", "number", "string", "string", "string"];
+    // The distance in page pixels that a drag travels on a `cooperative` view before an area of the GUI around it takes it, the slop of the scroll areas of the UI.
+    static kSlop = 12;
+
+    constructor(page) {
+        this.page = page;
+        this.factories = new Map();
+        this.views = new Map();
+        this.overlays = new Map();
+        this.freeStreams = new Map();
+        this.nextStream = 1;
+        this.cutouts = false;
+        this.layer = null;
+        this.regions = null;
+        this.catcher = null;
+        this.handoff = null;
+    }
+
+    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode.
+    add(plugin, name, factory) {
+        if (typeof factory !== "function") {
+            throw new Error("The plugin \"" + plugin + "\" adds the native view \"" + name + "\" with a function that makes it.");
+        }
+
+        const key = plugin + "." + name;
+        if (this.factories.has(key)) {
+            throw new Error("The plugin \"" + plugin + "\" already added the native view \"" + name + "\".");
+        }
+
+        this.factories.set(key, factory);
+        return { remove: () => this.factories.delete(key) };
+    }
+
+    report(id, kind, values) {
+        const { width, height, name, data, text } = { width: 0, height: 0, name: "", data: "", text: "", ...values };
+        this.page.callEngine("haylen_web_native_view_event", HaylenNativeViews.kEventTypes, [id, kind, width, height, name, data, text]);
+    }
+
+    fail(id, message) {
+        if (this.views.has(id)) {
+            this.report(id, HaylenNativeViews.kEvents.failed, { text: message });
+        }
+    }
+
+    // Makes the request that the factory receives, whose sizes are in page pixels.
+    createRequest(entry) {
+        const id = entry.id;
+        return {
+            id,
+            plugin: entry.plugin,
+            name: entry.name,
+            params: entry.params,
+            mode: HaylenNativeViews.kModes[entry.mode],
+            interaction: HaylenNativeViews.kInteractions[entry.interaction],
+            focusable: entry.focusable,
+            stream: entry.stream === null ? null : entry.stream.stream,
+            send: (event, data) => this.views.get(id) === entry && this.report(id, HaylenNativeViews.kEvents.plugin, { name: event, data: JSON.stringify(data ?? null) }),
+            setPreferredSize: (width, height) => this.views.get(id) === entry && this.report(id, HaylenNativeViews.kEvents.preferredSize, { width: width * this.scale(), height: height * this.scale() }),
+            fail: (message) => this.fail(id, message),
+        };
+    }
+
+    // A view of the `stream` mode takes a video stream of its plugin that no other view uses, since video streams last as long as the process.
+    takeStream(plugin) {
+        const free = this.freeStreams.get(plugin);
+        if (free !== undefined && free.length > 0) {
+            return free.pop();
+        }
+
+        const name = "haylen-native-view-" + this.nextStream++;
+        return { name, stream: this.page.streams.openVideo(plugin, name) };
+    }
+
+    giveBackStream(plugin, stream) {
+        if (!this.freeStreams.has(plugin)) {
+            this.freeStreams.set(plugin, []);
+        }
+
+        this.freeStreams.get(plugin).push(stream);
+    }
+
+    create(id, plugin, name, params, mode, interaction, focusable, cutouts) {
+        this.cutouts = cutouts;
+        const entry = { id, plugin, name, params: JSON.parse(params), mode, interaction, focusable, stream: null, view: null, box: null, wrapper: null, interceptors: [], values: null, regions: null, pending: null, drag: null };
+        if (HaylenNativeViews.kModes[mode] === "stream") {
+            entry.stream = this.takeStream(plugin);
+        }
+
+        this.views.set(id, entry);
+        const factory = this.factories.get(plugin + "." + name);
+        if (factory === undefined) {
+            queueMicrotask(() => this.fail(id, "The web module of the plugin \"" + plugin + "\" added no native view \"" + name + "\" with \"context.views.add\"."));
+            return;
+        }
+
+        Promise.resolve()
+            .then(() => factory(this.createRequest(entry)))
+            .then(
+                (view) => this.made(entry, view),
+                (error) => this.fail(id, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" could not be made: " + (error.message || error)),
+            );
+    }
+
+    // A view that its node released while its factory ran leaves at once.
+    made(entry, view) {
+        if (this.views.get(entry.id) !== entry) {
+            view?.dispose?.();
+            return;
+        }
+
+        if (HaylenNativeViews.kModes[entry.mode] === "layered" && !(view?.element instanceof HTMLElement)) {
+            this.fail(entry.id, "The native view \"" + entry.name + "\" of the plugin \"" + entry.plugin + "\" gave no HTML element to show.");
+            return;
+        }
+
+        entry.view = view ?? {};
+        if (HaylenNativeViews.kModes[entry.mode] === "layered") {
+            this.mount(entry);
+        }
+
+        this.report(entry.id, HaylenNativeViews.kEvents.ready, { name: entry.stream === null ? "" : entry.stream.name });
+    }
+
+    // The box clips the view to the part of the window that it shows, and the wrapper inside it takes the transform, the rounded corners and the opacity of the node.
+    mount(entry) {
+        const box = document.createElement("div");
+        box.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;visibility:hidden;";
+        const wrapper = document.createElement("div");
+        wrapper.style.cssText = "position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;";
+        wrapper.style.pointerEvents = HaylenNativeViews.kInteractions[entry.interaction] === "none" ? "none" : "auto";
+        const element = entry.view.element;
+        element.style.width = "100%";
+        element.style.height = "100%";
+        element.style.boxSizing = "border-box";
+        wrapper.appendChild(element);
+        box.appendChild(wrapper);
+        this.ensureLayers().appendChild(box);
+        entry.box = box;
+        entry.wrapper = wrapper;
+
+        // The keys that the view takes stay with it, so the app does not hear what the person types into the view.
+        for (const type of ["keydown", "keyup", "keypress"]) {
+            wrapper.addEventListener(type, (event) => event.stopPropagation());
+        }
+
+        wrapper.addEventListener("focusin", () => this.report(entry.id, HaylenNativeViews.kEvents.focused));
+        wrapper.addEventListener("focusout", (event) => {
+            if (!wrapper.contains(event.relatedTarget)) {
+                this.report(entry.id, HaylenNativeViews.kEvents.blurred);
+            }
+        });
+
+        if (HaylenNativeViews.kInteractions[entry.interaction] === "cooperative") {
+            for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+                wrapper.addEventListener(type, (event) => this.followDrag(entry, event), true);
+            }
+        }
+
+        this.layout();
+    }
+
+    // The layer of the views covers the box of the canvas. With WebGL2 it lies under the canvas, whose pointer the catcher under the views hands to the canvas, while the interceptors of the parts that the GUI covers lie in a layer over the canvas.
+    ensureLayers() {
+        if (this.layer !== null) {
+            return this.layer;
+        }
+
+        const canvas = Module.canvas;
+        const layer = document.createElement("div");
+        layer.id = "haylen-native-views";
+        layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;";
+        this.handoff = document.createElement("div");
+        this.handoff.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;pointer-events:auto;";
+        this.forwardFrom(this.handoff);
+        layer.appendChild(this.handoff);
+
+        if (this.cutouts) {
+            if (getComputedStyle(canvas).position === "static") {
+                canvas.style.position = "relative";
+            }
+
+            canvas.style.zIndex = "1";
+            layer.style.zIndex = "0";
+            this.catcher = document.createElement("div");
+            this.catcher.style.cssText = "position:absolute;inset:0;pointer-events:auto;touch-action:none;";
+            this.forwardFrom(this.catcher);
+            layer.appendChild(this.catcher);
+            canvas.before(layer);
+            this.regions = document.createElement("div");
+            this.regions.id = "haylen-native-regions";
+            this.regions.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none;z-index:1;";
+            canvas.after(this.regions);
+        } else {
+            layer.style.zIndex = "1";
+            canvas.after(layer);
+        }
+
+        this.layer = layer;
+        const layout = () => this.layout();
+        window.addEventListener("resize", layout);
+        window.addEventListener("scroll", layout, true);
+        return layer;
+    }
+
+    // Hands the pointer and the wheel that an element takes to the canvas, as if they landed on it, and keeps a press with the element until it ends.
+    forwardFrom(element) {
+        const forward = (event) => {
+            if (event.type === "pointerdown") {
+                element.setPointerCapture(event.pointerId);
+                Module.canvas.focus({ preventScroll: true });
+            }
+
+            if (event.type === "wheel") {
+                event.preventDefault();
+            }
+
+            Module.canvas.dispatchEvent(new event.constructor(event.type, event));
+        };
+
+        for (const type of HaylenNativeViews.kForwarded) {
+            element.addEventListener(type, forward, { passive: false });
+        }
+    }
+
+    // A drag that starts on a `cooperative` view and travels past the slop along an axis that an area of the GUI around the view drags goes to the GUI, which then hears the press from where it started.
+    followDrag(entry, event) {
+        const drag = entry.drag;
+        if (event.type === "pointerdown") {
+            entry.drag = { pointerId: event.pointerId, down: new PointerEvent("pointerdown", event), x: event.clientX, y: event.clientY };
+            return;
+        }
+
+        if (drag === null || drag.pointerId !== event.pointerId || entry.values === null) {
+            return;
+        }
+
+        if (event.type !== "pointermove") {
+            entry.drag = null;
+            return;
+        }
+
+        const dx = Math.abs(event.clientX - drag.x);
+        const dy = Math.abs(event.clientY - drag.y);
+        if (Math.max(dx, dy) < HaylenNativeViews.kSlop) {
+            return;
+        }
+
+        entry.drag = null;
+        const [dragsHorizontally, dragsVertically] = [entry.values[21] !== 0, entry.values[22] !== 0];
+        if (!(dx >= dy ? dragsHorizontally : dragsVertically)) {
+            return;
+        }
+
+        this.handoff.setPointerCapture(event.pointerId);
+        Module.canvas.dispatchEvent(drag.down);
+        Module.canvas.dispatchEvent(new PointerEvent("pointermove", event));
+    }
+
+    update(id, values, regions) {
+        const entry = this.views.get(id);
+        if (entry !== undefined) {
+            entry.pending = { values, regions };
+        }
+    }
+
+    setParams(id, params) {
+        const entry = this.views.get(id);
+        if (entry !== undefined) {
+            entry.params = JSON.parse(params);
+            entry.view?.setParams?.(entry.params);
+        }
+    }
+
+    // The pointer, the keys and the text of a view of the `stream` mode, which the GUI takes over the picture of the view, with positions in framebuffer pixels from the top left of the view.
+    pointer(id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
+        const event = { kind: HaylenNativeViews.kPointerKinds[kind], device: HaylenNativeViews.kPointerDevices[device], id: pointerId, x, y, button: HaylenNativeViews.kPointerButtons[button], scrollX, scrollY, precise, ...HaylenNativeViews.readModifiers(modifiers) };
+        this.views.get(id)?.view?.pointer?.(event);
+    }
+
+    key(id, key, down, repeat, modifiers) {
+        this.views.get(id)?.view?.key?.({ key, down, repeat, ...HaylenNativeViews.readModifiers(modifiers) });
+    }
+
+    text(id, text) {
+        this.views.get(id)?.view?.text?.(text);
+    }
+
+    static readModifiers(bits) {
+        return { shift: (bits & 1) !== 0, control: (bits & 2) !== 0, alt: (bits & 4) !== 0, super: (bits & 8) !== 0 };
+    }
+
+    // The focus goes to the view when its view takes it, or to its element.
+    focus(id) {
+        const view = this.views.get(id)?.view;
+        if (view?.focus !== undefined) {
+            view.focus();
+        } else if (view?.element instanceof HTMLElement) {
+            view.element.focus({ preventScroll: true });
+        }
+    }
+
+    release(id) {
+        const entry = this.views.get(id);
+        if (entry === undefined) {
+            return;
+        }
+
+        this.views.delete(id);
+        entry.box?.remove();
+        for (const interceptor of entry.interceptors) {
+            interceptor.remove();
+        }
+
+        if (entry.stream !== null) {
+            this.giveBackStream(entry.plugin, entry.stream);
+        }
+
+        entry.view?.dispose?.();
+        this.layout();
+    }
+
+    // In the Worker mode the overlay canvas shows the pictures that the worker draws into its own canvas, so the page canvas only shows them.
+    openOverlay(id) {
+        const canvas = document.createElement("canvas");
+        canvas.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;display:none;";
+        const overlay = { canvas, values: null, pending: null, pictures: this.page.worker === null ? null : canvas.getContext("bitmaprenderer") };
+        this.overlays.set(id, overlay);
+        this.ensureLayers().appendChild(canvas);
+        return canvas;
+    }
+
+    updateOverlay(id, x, y, width, height, layer, visible) {
+        const overlay = this.overlays.get(id);
+        if (overlay !== undefined) {
+            overlay.pending = [x, y, width, height, layer, visible];
+        }
+    }
+
+    releaseOverlay(id) {
+        const overlay = this.overlays.get(id);
+        if (overlay !== undefined) {
+            this.overlays.delete(id);
+            overlay.canvas.remove();
+        }
+    }
+
+    // The worker of the Worker mode hands the places of one frame together, with the picture of each overlay that it drew.
+    apply(views, overlays) {
+        for (const [id, values, regions] of views) {
+            this.update(id, values, regions);
+        }
+
+        for (const [id, x, y, width, height, layer, visible, picture] of overlays) {
+            this.updateOverlay(id, x, y, width, height, layer, visible);
+            const overlay = this.overlays.get(id);
+            if (overlay !== undefined && picture !== null) {
+                overlay.canvas.width = picture.width;
+                overlay.canvas.height = picture.height;
+                overlay.pictures.transferFromImageBitmap(picture);
+            } else if (picture !== null) {
+                picture.close();
+            }
+        }
+
+        this.flush();
+    }
+
+    // The places of a frame apply together once the engine finished the frame, so the views move with the content of the GUI that the frame shows.
+    flush() {
+        let changed = false;
+        for (const entry of this.views.values()) {
+            if (entry.pending !== null) {
+                entry.values = entry.pending.values;
+                entry.regions = entry.pending.regions;
+                entry.pending = null;
+                changed = true;
+            }
+        }
+
+        for (const overlay of this.overlays.values()) {
+            if (overlay.pending !== null) {
+                overlay.values = overlay.pending;
+                overlay.pending = null;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            this.layout();
+        }
+    }
+
+    // Page pixels for one framebuffer pixel of the window.
+    scale() {
+        const width = Module.canvas.getBoundingClientRect().width;
+        const drawableWidth = this.page.layout.drawableWidth;
+        return width > 0 && drawableWidth > 0 ? drawableWidth / width : 1;
+    }
+
+    layout() {
+        if (this.layer === null) {
+            return;
+        }
+
+        const box = Module.canvas.getBoundingClientRect();
+        const scale = this.scale();
+        HaylenPage.coverBox(this.layer, box);
+        if (this.regions !== null) {
+            HaylenPage.coverBox(this.regions, box);
+        }
+
+        let shows = false;
+        for (const entry of this.views.values()) {
+            shows = this.place(entry, scale) || shows;
+        }
+
+        for (const overlay of this.overlays.values()) {
+            HaylenNativeViews.placeOverlay(overlay, scale);
+        }
+
+        // With WebGL2 the canvas lies over the views, so it lets the pointer through to them while one shows, and the catcher under the views takes the rest.
+        if (this.cutouts) {
+            Module.canvas.style.pointerEvents = shows ? "none" : "";
+        }
+    }
+
+    // Places the view of one frame and tells whether it shows.
+    place(entry, scale) {
+        const values = entry.values;
+        if (entry.box === null || values === null) {
+            return false;
+        }
+
+        const [x, y, width, height, a, b, c, d, tx, ty, clipX, clipY, clipWidth, clipHeight, topLeft, topRight, bottomRight, bottomLeft, opacity, visible, layer, dragsHorizontally, dragsVertically] = values;
+        const shows = visible !== 0;
+        const box = entry.box;
+        const wrapper = entry.wrapper;
+        if (shows !== (box.style.visibility === "visible")) {
+            box.style.visibility = shows ? "visible" : "hidden";
+            entry.view.setVisible?.(shows);
+        }
+
+        box.style.zIndex = String(2 * layer + 1);
+        box.style.left = clipX / scale + "px";
+        box.style.top = clipY / scale + "px";
+        box.style.width = clipWidth / scale + "px";
+        box.style.height = clipHeight / scale + "px";
+
+        // The transform maps the page pixels of the wrapper onto the window: the node places the point at `x, y` of the window, before its transform, at the top left of the wrapper.
+        const originX = (a * x + c * y + tx - clipX) / scale;
+        const originY = (b * x + d * y + ty - clipY) / scale;
+        wrapper.style.width = width / scale + "px";
+        wrapper.style.height = height / scale + "px";
+        wrapper.style.transform = `matrix(${a}, ${b}, ${c}, ${d}, ${originX}, ${originY})`;
+        wrapper.style.borderRadius = [topLeft, topRight, bottomRight, bottomLeft].map((radius) => radius / scale + "px").join(" ");
+        wrapper.style.opacity = String(opacity);
+
+        // A `cooperative` view keeps the browser from panning along the axes that the GUI around it drags, so the GUI can take such a drag.
+        if (HaylenNativeViews.kInteractions[entry.interaction] === "cooperative") {
+            wrapper.style.touchAction = dragsHorizontally !== 0 && dragsVertically !== 0 ? "none" : dragsVertically !== 0 ? "pan-x pinch-zoom" : dragsHorizontally !== 0 ? "pan-y pinch-zoom" : "auto";
+        }
+
+        this.placeInterceptors(entry, scale, shows ? entry.regions.length / 4 : 0, 2 * layer + 2);
+        return shows;
+    }
+
+    // The parts of a view that the GUI covers take the pointer for the GUI, over the view and under the views above it.
+    placeInterceptors(entry, scale, count, zIndex) {
+        const interceptors = entry.interceptors;
+        while (interceptors.length > count) {
+            interceptors.pop().remove();
+        }
+
+        while (interceptors.length < count) {
+            const interceptor = document.createElement("div");
+            interceptor.style.cssText = "position:absolute;pointer-events:auto;touch-action:none;";
+            this.forwardFrom(interceptor);
+            (this.regions ?? this.layer).appendChild(interceptor);
+            interceptors.push(interceptor);
+        }
+
+        const regions = entry.regions;
+        for (let index = 0; index < count; ++index) {
+            const style = interceptors[index].style;
+            style.zIndex = String(zIndex);
+            style.left = regions[4 * index] / scale + "px";
+            style.top = regions[4 * index + 1] / scale + "px";
+            style.width = regions[4 * index + 2] / scale + "px";
+            style.height = regions[4 * index + 3] / scale + "px";
+        }
+    }
+
+    // The overlay of a layer lies over the view of that layer and under the views above it.
+    static placeOverlay(overlay, scale) {
+        if (overlay.values === null) {
+            return;
+        }
+
+        const [x, y, width, height, layer, visible] = overlay.values;
+        const style = overlay.canvas.style;
+        style.display = visible ? "block" : "none";
+        style.zIndex = String(2 * layer + 2);
+        style.left = x / scale + "px";
+        style.top = y / scale + "px";
+        style.width = width / scale + "px";
+        style.height = height / scale + "px";
+    }
+}
+
 class HaylenWorkerBridge {
     // The kinds of input that the worker translates, in the order of `worker::Runtime::Change` and `Touches::Phase` of the engine.
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
@@ -4270,6 +4789,7 @@ class HaylenPage {
         this.clipboard = new HaylenClipboard(this);
         this.screenOrientation = new HaylenOrientation(this);
         this.peerConnections = new HaylenPeerConnections(this);
+        this.nativeViews = new HaylenNativeViews(this);
         // The engine side: the `HaylenRuntime` of `haylen-runtime.js` on the page, and the bridge to the worker in the Worker mode.
         this.worker = this.hostedInWorker ? new HaylenWorkerBridge(this) : null;
         this.engine = this.worker ?? runtime;
