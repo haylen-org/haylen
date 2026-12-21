@@ -89,6 +89,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   animation/StateGraphTests.cpp
   assets/AssetsLuaTests.cpp
   assets/AssetTests.cpp
+  audio/AcousticsLuaTests.cpp
   audio/AnalyzerLuaTests.cpp
   audio/AudioLuaTests.cpp
   audio/AudioOutputTests.cpp

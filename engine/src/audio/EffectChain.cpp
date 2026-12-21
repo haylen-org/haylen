@@ -57,6 +57,12 @@ void EffectChain::remove(const Effect& effect) {
     effects.erase(found);
 }
 
+void EffectChain::setDestination(ma_node* value) {
+    ma_node* last = effects.empty() ? getHead() : nodeOf(*effects.back());
+    ma_node_attach_output_bus(last, 0, value, 0);
+    destination = value;
+}
+
 // The last leading effect takes the place of the source for the effects of the chain, which the source now reaches through every leading effect.
 void EffectChain::addLeading(std::shared_ptr<Effect> effect) {
     prepare(*effect);

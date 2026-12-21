@@ -1080,6 +1080,81 @@ hand:destroy()
 | `strength`, `hertz`, `dampingRatio` and `mask` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the grabber and its world live. |
 
+## SoundOcclusion3D
+
+A `SoundOcclusion3D`, named `haylen.SoundOcclusion3D` in messages, sets the [occlusion](audio.md#voiceocclusion) of the voices of `haylen.audio` from the bodies of its world, in C++ after every step. The function `world:addSoundOcclusion` makes one. For each voice it follows, it casts five rays in one batch from the listener: one to the voice and four to points `spread` meters around it, across the line from the listener. The share of the rays that hit a body moves toward its new value over about `smoothing` seconds, and the occlusion of the voice becomes that share times `direct` and times `reverb`. A voice that ends leaves on its own, and a voice that leaves, or that the occlusion follows when it is destroyed, hears no obstacle again. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D physics world of the sound occlusion was destroyed.` once its world is gone. The [audio guide](../audio/audio.md#occlusion-from-3d-physics) shows where it fits.
+
+### world:addSoundOcclusion(options)
+
+Makes an occlusion of the world for the mixer of the app. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `direct` | number | `1` | The direct occlusion of a voice that every ray finds blocked, from `0` to `1`. |
+| `reverb` | number | `0.5` | The reverb occlusion of a voice that every ray finds blocked, from `0` to `1`. |
+| `spread` | number | `0.25` | How far from the voice the four side rays aim, in meters. |
+| `smoothing` | number | `0.1` | About how many seconds a change of the blocked share takes, or `0` to follow each step at once. |
+| `mask`, `sensors` and `ignore` | | | The bodies that the rays hit, as the [filter of the queries](#queries) takes them, such as the body of the player and the bodies that make the sounds in `ignore`. |
+
+A `direct` or `reverb` out of range raises `A 3D sound occlusion needs a "direct" and a "reverb" from 0 to 1.`, a negative `spread` raises `A 3D sound occlusion needs a "spread" of 0 meters or more.`, and a negative `smoothing` raises `A 3D sound occlusion needs a "smoothing" of 0 seconds or more.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, smoothing = 0.15, ignore = {player}})
+local generator = audio.play(assets.load('sfx/generator.ogg'), {loop = true, position = {6, 0.5, -10}})
+occlusion:add(generator)
+```
+
+### occlusion:add(voice)
+
+Follows a voice that plays in the world of a 3D scene. Following a voice twice does nothing. Another voice raises `A 3D sound occlusion follows only a voice that plays in the world of a 3D scene. Give the voice a "position" with a "z".`.
+
+```lua
+occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, position = {-2, 1, -8}}))
+```
+
+### occlusion:remove(voice)
+
+Stops following the voice, which hears no obstacle again.
+
+```lua
+occlusion:remove(generator)
+```
+
+### occlusion:has(voice)
+
+Returns whether the occlusion follows the voice.
+
+```lua
+print(occlusion:has(generator))
+```
+
+### occlusion:blocked(voice)
+
+Returns the smoothed share of the rays of the voice that a body blocks, from `0` to `1`, or `0` for a voice that the occlusion does not follow.
+
+```lua
+print(occlusion:blocked(generator))
+```
+
+### occlusion:destroy()
+
+Stops the occlusion at once and lets every voice it followed sound unoccluded. Destroying a destroyed occlusion does nothing.
+
+```lua
+occlusion:destroy()
+```
+
+### SoundOcclusion3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `count` | integer | read | The voices that it follows. |
+| `direct`, `reverb`, `spread` and `smoothing` | number | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the occlusion and its world live. |
+
 ## Fracture3D
 
 A `Fracture3D`, named `haylen.Fracture3D` in messages, breaks dynamic bodies into pieces when a hit carries enough energy, in C++ after every step. The function `world:addFracture` makes one. The energy of a hit is the kinetic energy of the speed at which the two bodies close in, for their two masses together, or for the mass of the body alone against a static or kinematic body. A body breaks into the pieces that it was given, such as those that [`haylen app bake fracture`](../reference/commands.md#app-bake-fracture) wrote into a glTF file, or into convex pieces cut by planes through the point of the hit. The pieces take the place, the velocity and the spin of the body and its mass by their volume, and the body is destroyed. The fracture keeps at most `maxPieces` pieces, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D physics world of the fracture was destroyed.` once its world is gone. The [guide](../3d/physics.md#fracture) explains when to bake the pieces and when to cut them.

@@ -318,6 +318,167 @@ float Mixer::getLowFrequencySend(VoiceId id) const {
     return voice != nullptr ? voice->lowFrequencySend : 0.0F;
 }
 
+void Mixer::setOcclusion(VoiceId id, const Occlusion& value) {
+    requireShare(value.direct, "direct occlusion");
+    requireShare(value.reverb, "reverb occlusion");
+
+    MixerState::Voice* voice = state->findVoice(id);
+    if (voice == nullptr) {
+        return;
+    }
+
+    if (!voice->emitter) {
+        throw std::invalid_argument("Only a positional voice takes occlusion. Give the voice a position or an emitter first.");
+    }
+
+    voice->occlusion = value;
+    state->place(*voice);
+    state->apply(*voice);
+    state->applySends(*voice);
+}
+
+Mixer::Occlusion Mixer::getOcclusion(VoiceId id) const noexcept {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->occlusion : Occlusion{};
+}
+
+void Mixer::setSend(VoiceId id, BusId bus, float level) {
+    requireShare(level, "send level");
+    MixerState::Bus& target = state->getBus(bus);
+
+    MixerState::Voice* voice = state->findVoice(id);
+    if (voice == nullptr) {
+        return;
+    }
+
+    if (&target == voice->home) {
+        throw std::invalid_argument("A voice sends to a bus other than its own.");
+    }
+
+    const auto found = std::ranges::find(voice->sends, &target, &MixerState::Voice::Send::bus);
+    const bool routed = (found != voice->sends.end() && found->level > 0.0F) != (level > 0.0F);
+    if (found != voice->sends.end()) {
+        found->level = level;
+    } else if (level > 0.0F) {
+        voice->sends.push_back({&target, level});
+    }
+
+    std::erase_if(voice->sends, [](const MixerState::Voice::Send& send) { return send.level <= 0.0F; });
+    if (routed) {
+        state->route(*voice);
+    } else {
+        state->applySends(*voice);
+    }
+}
+
+float Mixer::getSend(VoiceId id, BusId bus) const {
+    const MixerState::Bus& target = state->getBus(bus);
+    const MixerState::Voice* voice = state->findVoice(id);
+    if (voice == nullptr) {
+        return 0.0F;
+    }
+
+    const auto found = std::ranges::find(voice->sends, &target, &MixerState::Voice::Send::bus);
+    return found != voice->sends.end() ? found->level : 0.0F;
+}
+
+// A voice that a zone routes keeps the bus of the zone and takes its new home bus once it leaves the zone.
+void Mixer::setVoiceBus(VoiceId id, BusId bus) {
+    MixerState::Bus& target = state->getBus(bus);
+    MixerState::Voice* voice = state->findVoice(id);
+    if (voice == nullptr) {
+        return;
+    }
+
+    std::erase_if(voice->sends, [&target](const MixerState::Voice::Send& send) { return send.bus == &target; });
+    const bool routed = voice->bus == voice->home;
+    voice->home = &target;
+    if (routed) {
+        voice->bus = &target;
+    }
+
+    state->route(*voice);
+    state->refresh(*voice);
+}
+
+std::optional<Mixer::BusId> Mixer::getVoiceBus(VoiceId id) const noexcept {
+    const MixerState::Voice* voice = state->findVoice(id);
+    if (voice == nullptr) {
+        return std::nullopt;
+    }
+
+    const auto found = std::ranges::find_if(state->buses, [voice](const std::unique_ptr<MixerState::Bus>& bus) { return bus.get() == voice->bus; });
+    return BusId{static_cast<std::uint32_t>(found - state->buses.begin())};
+}
+
+void Mixer::requireZone(const Zone& zone) const {
+    requirePosition(zone.center);
+    requireShare(zone.send, "zone send");
+    const bool sized = zone.shape == Zone::Shape::Box ? zone.halfExtents.x > 0.0F && zone.halfExtents.y > 0.0F && zone.halfExtents.z > 0.0F && std::isfinite(zone.halfExtents.x) && std::isfinite(zone.halfExtents.y) && std::isfinite(zone.halfExtents.z) : zone.radius > 0.0F && std::isfinite(zone.radius);
+    if (!sized) {
+        throw std::invalid_argument("An audio zone needs a box with half extents above 0 or a sphere with a radius above 0.");
+    }
+
+    if (!(zone.blend >= 0.0F) || !std::isfinite(zone.blend) || !std::isfinite(zone.rotation.x) || !std::isfinite(zone.rotation.y) || !std::isfinite(zone.rotation.z) || !std::isfinite(zone.rotation.w) || zone.rotation.getLengthSquared() <= 0.0F) {
+        throw std::invalid_argument("An audio zone needs a finite blend of 0 or more and a finite rotation.");
+    }
+
+    if (!zone.bus && !zone.reverbBus) {
+        throw std::invalid_argument("An audio zone needs a bus to route its voices to, a reverb bus to send them to, or both.");
+    }
+
+    for (const std::optional<BusId>& bus : {zone.bus, zone.reverbBus}) {
+        if (bus) {
+            (void)state->getBus(*bus);
+        }
+    }
+}
+
+// The zone keeps its rotation as a unit quaternion, whose inverse its depth turns points by.
+Mixer::ZoneId Mixer::addZone(const Zone& zone) {
+    requireZone(zone);
+    Zone kept = zone;
+    kept.rotation = zone.rotation.getNormalized();
+    const ZoneId id = state->nextZone++;
+    state->zones.push_back({id, kept});
+    return id;
+}
+
+void Mixer::setZone(ZoneId id, const Zone& zone) {
+    requireZone(zone);
+    const auto found = std::ranges::find(state->zones, id, &MixerState::ZoneEntry::id);
+    if (found == state->zones.end()) {
+        throw std::invalid_argument("The audio zone " + std::to_string(id) + " was removed or never added.");
+    }
+
+    found->zone = zone;
+    found->zone.rotation = zone.rotation.getNormalized();
+}
+
+void Mixer::removeZone(ZoneId id) {
+    std::erase_if(state->zones, [id](const MixerState::ZoneEntry& entry) { return entry.id == id; });
+}
+
+std::optional<Mixer::Zone> Mixer::getZone(ZoneId id) const {
+    const auto found = std::ranges::find(state->zones, id, &MixerState::ZoneEntry::id);
+    return found != state->zones.end() ? std::optional(found->zone) : std::nullopt;
+}
+
+// A box measures from the faces that the point lies inside of, and a point outside lies at a negative depth.
+float Mixer::Zone::getDepth(math::Vec3 point) const noexcept {
+    const math::Vec3 offset = point - center;
+    if (shape == Shape::Sphere) {
+        return radius - offset.getLength();
+    }
+
+    const math::Quat inverse{-rotation.x, -rotation.y, -rotation.z, rotation.w};
+    const math::Vec3 local = inverse.rotate(offset);
+    const float depthX = halfExtents.x - std::abs(local.x);
+    const float depthY = halfExtents.y - std::abs(local.y);
+    const float depthZ = halfExtents.z - std::abs(local.z);
+    return std::min({depthX, depthY, depthZ});
+}
+
 void Mixer::setPosition(VoiceId id, math::Vec2 position) {
     moveEmitter(id, Emitter::Space::Plane, {position.x, position.y, 0.0F});
 }

@@ -142,6 +142,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/RigidCharacterTests.cpp
   3d/physics/SensesTests.cpp
   3d/physics/SoftBodyTests.cpp
+  3d/physics/SoundOcclusionTests.cpp
   3d/physics/VehicleComponent3DTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WaterTests.cpp
@@ -164,6 +165,7 @@ set(HAYLEN_TEST_SOURCES
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp
   animation/StateGraphPlayerTests.cpp
+  audio/AcousticsTests.cpp
   audio/AnalyzerTests.cpp
   audio/AudioAssetTests.cpp
   audio/AudioEffectTests.cpp

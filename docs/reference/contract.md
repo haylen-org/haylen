@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 124 of the contract.
+The engine follows version 125 of the contract.
 
 ## The context audio
 
@@ -240,6 +240,15 @@ In Lua: the module `haylen.audio` reaches it.
 | `getCursor(voice: handle<Voice>)` | `f32` | `frame` | None | Returns the time in seconds that a voice plays. |
 | `addEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an effect at the end of the chain of a voice. |
 | `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `notFound` | Takes an effect out of the chain of a voice. |
+| `setOcclusion(voice: handle<Voice>, occlusion: struct<Occlusion>)` | Nothing | `frame` | `invalid`, `unsupported` | Sets what lies between a positional voice and the listener. |
+| `getOcclusion(voice: handle<Voice>)` | `struct<Occlusion>` | `frame` | None | Returns what lies between a voice and the listener, nothing for a voice that ended. |
+| `setSend(voice: handle<Voice>, bus: handle<Bus>, level: f32)` | Nothing | `frame` | `invalid`, `stale` | Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away. |
+| `getSend(voice: handle<Voice>, bus: handle<Bus>)` | `f32` | `frame` | `stale` | Returns the level that a voice sends to a bus, 0 without a send. |
+| `setVoiceBus(voice: handle<Voice>, bus: handle<Bus>)` | Nothing | `frame` | `stale` | Moves a voice to another bus while it plays, with its effects and sends. |
+| `getVoiceBus(voice: handle<Voice>)` | `handle<Bus>` | `frame` | None | Returns the bus that a voice plays on, which a zone may route it to, or 0 for a voice that ended. |
+| `addZone(zone: struct<Zone>, owner: owner)` | `handle<Zone>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a zone that changes the positional voices inside it until its owner ends. |
+| `setZone(zone: handle<Zone>, value: struct<Zone>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes a zone. |
+| `removeZone(zone: handle<Zone>)` | Nothing | `frame` | `stale` | Removes a zone, whose voices go back to their own bus and sends. |
 | `setLimit(sound: object<Sound>, limit: struct<Limit>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Limits the voices and the plays of a sound. |
 | `getLimit(sound: object<Sound>)` | `struct<Limit>` | `frame` | `failed`, `notFound` | Returns the limit of a sound, failing with `notFound` for a sound without one. |
 | `seedVariation(seed: u64)` | Nothing | `frame` | None | Seeds the generator behind the variation of pitch, which makes it repeatable. |
@@ -310,6 +319,15 @@ Which voice of a sound a play beyond its limit of voices stops.
 | `quietest` | Stops the voice that sounds quietest. |
 | `none` | Starts nothing. |
 
+#### The enum `Mixer.ZoneShape` of audio
+
+The shape of the area of a zone.
+
+| Value | Description |
+| --- | --- |
+| `box` | A box of its half extents around its center, turned by its rotation. |
+| `sphere` | A sphere of its radius around its center. |
+
 #### The struct `Mixer.PlayOptions` of audio
 
 How a voice plays.
@@ -357,6 +375,33 @@ The voices that one sound plays at once and the seconds of app time between two 
 | `voices` | `u32` | The voices at once, or 0 for any number. |
 | `cooldown` | `f32` | The seconds between two plays. |
 | `steal` | `enum<Steal>` | The voice that a play beyond the voices stops. |
+
+#### The struct `Mixer.Occlusion` of audio
+
+What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends to the buses of rooms.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direct` | `f32` | The share of the direct sound that the obstacles take. |
+| `reverb` | `f32` | The share of the sends that the obstacles take. |
+
+#### The struct `Mixer.Zone` of audio
+
+An area of one space that changes the positional voices inside it, such as a cave or a hall, by routing them to its bus, sending them to its reverb bus, or both.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `space` | `enum<Spatializer.Space>` | The space of the voices that the zone changes. |
+| `shape` | `enum<ZoneShape>` | The shape of the area. |
+| `center` | `vec3` | The center of the area. |
+| `halfExtents` | `vec3` | The half extents of a box, each above 0. |
+| `radius` | `f32` | The radius of a sphere, above 0. |
+| `rotation` | `quat` | The rotation of a box. |
+| `blend` | `f32` | The distance inside the edge over which the send grows from nothing to its level, 0 or more. |
+| `bus` | `handle<Bus>` | The bus that the voices inside play on, or 0 to keep their own. |
+| `reverbBus` | `handle<Bus>` | The bus that the voices inside send to, or 0 for none. |
+| `send` | `f32` | The level of the send from 0 to 1. |
+| `priority` | `i32` | The order of overlapping zones, where the highest wins. |
 
 #### The struct `Mixer.BusOptions` of audio
 

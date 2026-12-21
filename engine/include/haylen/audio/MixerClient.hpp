@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1c1c312c5977164ccac7f22255bf7837574a5522f8cabb6c15cb0e9345f9b1a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `27a75afb98b86773f978d3c046352f386930cffb63e15c3613d0779b8da06ad5`.
 #pragma once
 
 #include <array>
@@ -17,6 +17,8 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/platform/AudioRouteClient.hpp"
 
 namespace haylen::audio {
@@ -45,6 +47,12 @@ class MixerClient final {
         Oldest,
         Quietest,
         None,
+    };
+
+    // The shape of the area of a zone.
+    enum class ZoneShape : std::uint32_t {
+        Box,
+        Sphere,
     };
 
     // How a voice plays.
@@ -175,6 +183,79 @@ class MixerClient final {
             result.voices = value.voices;
             result.cooldown = value.cooldown;
             result.steal = static_cast<MixerClient::Steal>(value.steal);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends to the buses of rooms.
+    struct Occlusion {
+        float direct{};
+        float reverb{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioMixerOcclusion toC(const Occlusion& value) noexcept {
+            HaylenAudioMixerOcclusion result{};
+            result.header.type = HAYLEN_AUDIO_MIXER_OCCLUSION_TYPE;
+            result.header.next = value.next;
+            result.direct = value.direct;
+            result.reverb = value.reverb;
+            return result;
+        }
+        [[nodiscard]] static Occlusion fromC(const HaylenAudioMixerOcclusion& value) noexcept {
+            Occlusion result;
+            result.direct = value.direct;
+            result.reverb = value.reverb;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An area of one space that changes the positional voices inside it, such as a cave or a hall, by routing them to its bus, sending them to its reverb bus, or both.
+    struct Zone {
+        SpatializerClient::Space space{};
+        MixerClient::ZoneShape shape{};
+        haylen::math::Vec3 center{};
+        haylen::math::Vec3 halfExtents{};
+        float radius{};
+        haylen::math::Quat rotation{};
+        float blend{};
+        HaylenHandle bus{};
+        HaylenHandle reverbBus{};
+        float send{};
+        std::int32_t priority{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioMixerZone toC(const Zone& value) noexcept {
+            HaylenAudioMixerZone result{};
+            result.header.type = HAYLEN_AUDIO_MIXER_ZONE_TYPE;
+            result.header.next = value.next;
+            result.space = static_cast<std::uint32_t>(value.space);
+            result.shape = static_cast<std::uint32_t>(value.shape);
+            result.center = haylen::core::ContractValues::toC(value.center);
+            result.halfExtents = haylen::core::ContractValues::toC(value.halfExtents);
+            result.radius = value.radius;
+            result.rotation = haylen::core::ContractValues::toC(value.rotation);
+            result.blend = value.blend;
+            result.bus = value.bus;
+            result.reverbBus = value.reverbBus;
+            result.send = value.send;
+            result.priority = value.priority;
+            return result;
+        }
+        [[nodiscard]] static Zone fromC(const HaylenAudioMixerZone& value) noexcept {
+            Zone result;
+            result.space = static_cast<SpatializerClient::Space>(value.space);
+            result.shape = static_cast<MixerClient::ZoneShape>(value.shape);
+            result.center = haylen::core::ContractValues::fromC(value.center);
+            result.halfExtents = haylen::core::ContractValues::fromC(value.halfExtents);
+            result.radius = value.radius;
+            result.rotation = haylen::core::ContractValues::fromC(value.rotation);
+            result.blend = value.blend;
+            result.bus = value.bus;
+            result.reverbBus = value.reverbBus;
+            result.send = value.send;
+            result.priority = value.priority;
             result.next = value.header.next;
             return result;
         }
@@ -418,6 +499,65 @@ class MixerClient final {
         failure.check(code, kName, "removeEffect");
     }
 
+    void setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) const {
+        const HaylenAudioMixerOcclusion occlusionValue = MixerClient::Occlusion::toC(occlusion);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setOcclusion(self, voice, &occlusionValue, failure.getError());
+        failure.check(code, kName, "setOcclusion");
+    }
+
+    [[nodiscard]] MixerClient::Occlusion getOcclusion(HaylenHandle voice) const noexcept {
+        HaylenAudioMixerOcclusion result{};
+        table->getOcclusion(self, voice, &result);
+        return MixerClient::Occlusion::fromC(result);
+    }
+
+    void setSend(HaylenHandle voice, HaylenHandle bus, float level) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setSend(self, voice, bus, level, failure.getError());
+        failure.check(code, kName, "setSend");
+    }
+
+    [[nodiscard]] float getSend(HaylenHandle voice, HaylenHandle bus) const {
+        float result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getSend(self, voice, bus, &result, failure.getError());
+        failure.check(code, kName, "getSend");
+        return result;
+    }
+
+    void setVoiceBus(HaylenHandle voice, HaylenHandle bus) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setVoiceBus(self, voice, bus, failure.getError());
+        failure.check(code, kName, "setVoiceBus");
+    }
+
+    [[nodiscard]] HaylenHandle getVoiceBus(HaylenHandle voice) const noexcept {
+        return table->getVoiceBus(self, voice);
+    }
+
+    [[nodiscard]] HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) const {
+        const HaylenAudioMixerZone zoneValue = MixerClient::Zone::toC(zone);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addZone(self, &zoneValue, owner, &result, failure.getError());
+        failure.check(code, kName, "addZone");
+        return result;
+    }
+
+    void setZone(HaylenHandle zone, const MixerClient::Zone& value) const {
+        const HaylenAudioMixerZone valueValue = MixerClient::Zone::toC(value);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setZone(self, zone, &valueValue, failure.getError());
+        failure.check(code, kName, "setZone");
+    }
+
+    void removeZone(HaylenHandle zone) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeZone(self, zone, failure.getError());
+        failure.check(code, kName, "removeZone");
+    }
+
     void setLimit(SoundClient sound, const MixerClient::Limit& limit) const {
         const HaylenAudioMixerLimit limitValue = MixerClient::Limit::toC(limit);
         haylen::core::ContractGuard::Collector failure;
@@ -655,6 +795,10 @@ template <> struct EnumNames<haylen::audio::MixerClient::OutputState> : EnumTabl
 
 template <> struct EnumNames<haylen::audio::MixerClient::Steal> : EnumTable<haylen::audio::MixerClient::Steal> {
     static constexpr std::array<Entry, 3> kNames{{{"oldest", Value::Oldest}, {"quietest", Value::Quietest}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::audio::MixerClient::ZoneShape> : EnumTable<haylen::audio::MixerClient::ZoneShape> {
+    static constexpr std::array<Entry, 2> kNames{{{"box", Value::Box}, {"sphere", Value::Sphere}}};
 };
 
 } // namespace haylen::core

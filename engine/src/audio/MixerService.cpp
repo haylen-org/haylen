@@ -34,6 +34,11 @@ template <typename Call> auto MixerService::refuseInvalid(Call&& call) {
 
 void MixerService::stop() noexcept {
     spatializerOwner.disconnect();
+    for (auto& [zone, owner] : zoneOwners) {
+        owner.disconnect();
+    }
+
+    zoneOwners.clear();
     sounds.clear();
     effects.clear();
     busStats.clear();
@@ -314,6 +319,75 @@ SpatializerClient::Spatialization MixerService::getSpatialization(SpatializerCli
 }
 
 // The built-in spatializer places the voices again once the owner of the spatializer of a plugin ends, unless another spatializer took its place before.
+void MixerService::setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) {
+    refuseInvalid([&] { getMixer().setOcclusion(voice, {.direct = occlusion.direct, .reverb = occlusion.reverb}); });
+}
+
+MixerClient::Occlusion MixerService::getOcclusion(HaylenHandle voice) noexcept {
+    const Mixer::Occlusion occlusion = getMixer().getOcclusion(voice);
+    return {.direct = occlusion.direct, .reverb = occlusion.reverb, .next = nullptr};
+}
+
+void MixerService::setSend(HaylenHandle voice, HaylenHandle bus, float level) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setSend(voice, target, level); });
+}
+
+float MixerService::getSend(HaylenHandle voice, HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    return refuseInvalid([&] { return getMixer().getSend(voice, target); });
+}
+
+void MixerService::setVoiceBus(HaylenHandle voice, HaylenHandle bus) {
+    const Mixer::BusId target = MixerValues::toBus(bus);
+    refuseInvalid([&] { getMixer().setVoiceBus(voice, target); });
+}
+
+HaylenHandle MixerService::getVoiceBus(HaylenHandle voice) noexcept {
+    const std::optional<Mixer::BusId> bus = getMixer().getVoiceBus(voice);
+    return bus ? MixerValues::fromBus(*bus) : 0;
+}
+
+// The zone leaves with its owner, and a zone that the caller removes first takes the action of its owner with it.
+HaylenHandle MixerService::addZone(const MixerClient::Zone& zone, HaylenOwner owner) {
+    const Mixer::Zone converted = MixerValues::toZone(zone);
+    const Mixer::ZoneId id = refuseInvalid([&] { return getMixer().addZone(converted); });
+    if (owner == 0) {
+        return id;
+    }
+
+    // clang-format off
+    zoneOwners.emplace(id, lifetimes->onEnd(owner, [this, id] {
+        zoneOwners.erase(id);
+        getMixer().removeZone(id);
+    }));
+    // clang-format on
+
+    return id;
+}
+
+void MixerService::setZone(HaylenHandle zone, const MixerClient::Zone& value) {
+    if (!getMixer().getZone(zone)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The audio zone {} was removed or never added.", zone));
+    }
+
+    const Mixer::Zone converted = MixerValues::toZone(value);
+    refuseInvalid([&] { getMixer().setZone(zone, converted); });
+}
+
+void MixerService::removeZone(HaylenHandle zone) {
+    if (!getMixer().getZone(zone)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The audio zone {} was removed or never added.", zone));
+    }
+
+    if (const auto found = zoneOwners.find(zone); found != zoneOwners.end()) {
+        found->second.disconnect();
+        zoneOwners.erase(found);
+    }
+
+    getMixer().removeZone(zone);
+}
+
 void MixerService::setSpatializer(SpatializerClient spatializer, HaylenOwner owner) {
     spatializerOwner.disconnect();
     std::shared_ptr<Spatializer> placed = std::make_shared<ContractSpatializer>(spatializer);

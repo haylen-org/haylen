@@ -25,6 +25,7 @@
 #include "3d/physics/RigidCharacter3DBinding.hpp"
 #include "3d/physics/Senses3DBinding.hpp"
 #include "3d/physics/SoftBody3DBinding.hpp"
+#include "3d/physics/SoundOcclusion3DBinding.hpp"
 #include "3d/physics/TrackedVehicle3DBinding.hpp"
 #include "3d/physics/Vehicle3DBinding.hpp"
 #include "3d/physics/WheeledVehicle3DBinding.hpp"
@@ -170,6 +171,7 @@ void Physics3DBinding::install(lua_State* L) {
     Cast3DBinding::install(L);
     ForceField3DBinding::install(L);
     Grabber3DBinding::install(L);
+    SoundOcclusion3DBinding::install(L);
     Fracture3DBinding::install(L);
     Character3DBinding::install(L);
     RigidCharacter3DBinding::install(L);

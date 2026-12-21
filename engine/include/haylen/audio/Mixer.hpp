@@ -26,6 +26,7 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
@@ -158,6 +159,34 @@ class Mixer final {
         Steal steal = Steal::Oldest;
     };
 
+    // What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends, such as those of the zones it plays in.
+    struct Occlusion {
+        float direct = 0.0F;
+        float reverb = 0.0F;
+    };
+
+    // An area of one space that changes the positional voices inside it, such as a cave or a hall: it routes them to its bus, sends them to its reverb bus at its send level, or both. A box spans its half extents around its center, turned by its rotation, and a sphere its radius. The send grows from nothing at the edge to its level at the blend distance inside, and where zones overlap the zone of the highest priority wins, the one added last among equals.
+    struct Zone {
+        using Shape = MixerClient::ZoneShape;
+
+        Emitter::Space space = Emitter::Space::World;
+        Shape shape = Shape::Box;
+        math::Vec3 center{};
+        math::Vec3 halfExtents{1.0F, 1.0F, 1.0F};
+        float radius = 1.0F;
+        math::Quat rotation = math::Quat::identity();
+        float blend = 0.0F;
+        std::optional<BusId> bus{};
+        std::optional<BusId> reverbBus{};
+        float send = 1.0F;
+        std::int32_t priority = 0;
+
+        // Returns how far inside the area the point lies, its distance to the nearest edge, which is below 0 outside the area.
+        [[nodiscard]] float getDepth(math::Vec3 point) const noexcept;
+    };
+
+    using ZoneId = std::uint64_t;
+
     // A looping track plays from its start to the loop end and repeats from the loop start, so one file holds an intro and a loop without a gap.
     struct MusicOptions {
         BusId bus = kMusic;
@@ -221,6 +250,28 @@ class Mixer final {
     // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, or a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gains lie outside 0 to 1.
     void setEmitter(VoiceId voice, const Emitter& value);
     [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
+
+    // Sets what lies between a positional voice and the listener, which a helper that casts rays in a world sets in every step. Throws `std::invalid_argument` for a voice that is not positional or a share outside 0 to 1.
+    void setOcclusion(VoiceId voice, const Occlusion& value);
+    [[nodiscard]] Occlusion getOcclusion(VoiceId voice) const noexcept;
+
+    // Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away. Throws `std::invalid_argument` for a bus that the mixer does not have, the bus that the voice plays on or a level outside 0 to 1.
+    void setSend(VoiceId voice, BusId bus, float level);
+    [[nodiscard]] float getSend(VoiceId voice, BusId bus) const;
+
+    // Moves a voice to another bus while it plays, with its effects and sends. A zone that routes the voice keeps it on the bus of the zone while it plays inside, and the voice comes back to this bus when it leaves. Throws `std::invalid_argument` for a bus that the mixer does not have.
+    void setVoiceBus(VoiceId voice, BusId bus);
+
+    // Returns the bus that a voice plays on, which a zone may route it to, or nothing for a voice that ended.
+    [[nodiscard]] std::optional<BusId> getVoiceBus(VoiceId voice) const noexcept;
+
+    // Adds a zone, which changes the positional voices of its space from the next update. Throws `std::invalid_argument` for a center, rotation, size or blend that is not finite, a box or sphere without size, a negative blend, a send outside 0 to 1, a bus that the mixer does not have or a zone that changes nothing.
+    ZoneId addZone(const Zone& zone);
+    void setZone(ZoneId id, const Zone& zone);
+
+    // Removes a zone, whose voices go back to their own bus and sends. Removing a zone that is gone does nothing.
+    void removeZone(ZoneId id);
+    [[nodiscard]] std::optional<Zone> getZone(ZoneId id) const;
 
     // Sets how a positional voice sounds from its place, which it follows at once.
     void setPanningModel(VoiceId voice, PanningModel model);
@@ -382,6 +433,7 @@ class Mixer final {
     [[nodiscard]] static std::uint64_t toFrame(float seconds, std::uint32_t sampleRate) noexcept;
 
     void moveEmitter(VoiceId id, Emitter::Space space, math::Vec3 position);
+    void requireZone(const Zone& zone) const;
 
     std::unique_ptr<MixerState> state;
 };

@@ -92,6 +92,7 @@ void MixerState::relayout(const ChannelLayout& value) {
         voiceEffects.push_back(voice->effects ? voice->effects->release() : std::vector<std::shared_ptr<Effect>>{});
         looping.push_back(ma_sound_is_looping(&voice->handle) == MA_TRUE);
         voice->effects.reset();
+        voice->splitter.reset();
         voice->highShelf = nullptr;
         voice->panner = nullptr;
         voice->binaural = nullptr;
@@ -130,6 +131,7 @@ void MixerState::relayout(const ChannelLayout& value) {
         }
 
         voice.started = false;
+        route(voice);
         apply(voice);
         refresh(voice);
     }
@@ -169,6 +171,7 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     auto voice = std::make_unique<Voice>();
     voice->id = nextVoice++;
     voice->bus = &bus;
+    voice->home = &bus;
     voice->processMode = options.processMode;
     voice->volume = options.volume;
     voice->priority = options.priority;
@@ -367,6 +370,11 @@ void MixerState::place(Voice& voice) const {
     const Emitter& emitter = *voice.emitter;
     const math::Vec3 velocity = emitter.velocity.value_or(voice.measuredVelocity);
     voice.spatial = spatializer->spatialize(listener, emitter, velocity, getSpatialization(emitter.space));
+
+    // What blocks the direct sound lowers it and takes its highs away faster, as a wall does.
+    const float open = 1.0F - voice.occlusion.direct;
+    voice.spatial.gain *= open;
+    voice.spatial.highGain *= open * open;
 }
 
 void MixerState::setEmitter(Voice& voice, const Emitter& value) {
@@ -409,10 +417,106 @@ void MixerState::retire(Voice& voice) {
         return;
     }
 
+    if (voice.splitter) {
+        voice.effects->setDestination(&voice.bus->group);
+    }
+
     const float tail = voice.effects->getTail();
     if (tail > 0.0F) {
         const auto frames = static_cast<ma_uint64>(std::ceil(tail * static_cast<float>(ma_engine_get_sample_rate(&engine))));
         tails.push_back({std::move(voice.effects), ma_engine_get_time_in_pcm_frames(&engine) + frames});
+    }
+}
+
+// The splitter is made again only when the number of its outputs changes, and a voice without sends feeds its bus straight from its effects.
+void MixerState::route(Voice& voice) {
+    std::uint32_t outputs = 1;
+    for (const Voice::Send& send : voice.sends) {
+        outputs += send.level > 0.0F ? 1U : 0U;
+    }
+
+    outputs += voice.zoneSend.bus != nullptr ? 1U : 0U;
+    EffectChain& chain = getEffects(voice);
+    if (outputs == 1) {
+        chain.setDestination(&voice.bus->group);
+        voice.splitter.reset();
+        return;
+    }
+
+    if (!voice.splitter || voice.splitter->getOutputCount() != outputs) {
+        auto splitter = std::make_unique<SendSplitter>(*ma_engine_get_node_graph(&engine), ma_engine_get_channels(&engine), outputs);
+        chain.setDestination(splitter->get());
+        voice.splitter = std::move(splitter);
+    }
+
+    voice.splitter->attach(0, &voice.bus->group, 1.0F);
+    std::uint32_t slot = 1;
+    for (const Voice::Send& send : voice.sends) {
+        if (send.level > 0.0F) {
+            voice.splitter->attach(slot++, &send.bus->group, 0.0F);
+        }
+    }
+
+    if (voice.zoneSend.bus != nullptr) {
+        voice.splitter->attach(slot, &voice.zoneSend.bus->group, 0.0F);
+    }
+
+    applySends(voice);
+}
+
+void MixerState::applySends(Voice& voice) const {
+    if (!voice.splitter) {
+        return;
+    }
+
+    const float open = 1.0F - voice.occlusion.reverb;
+    std::uint32_t slot = 1;
+    for (const Voice::Send& send : voice.sends) {
+        if (send.level > 0.0F) {
+            voice.splitter->setVolume(slot++, send.level * open);
+        }
+    }
+
+    if (voice.zoneSend.bus != nullptr) {
+        voice.splitter->setVolume(slot, voice.zoneSend.level * open);
+    }
+}
+
+// The zone of the highest priority that holds a voice decides its bus and its send, and a voice outside every zone plays on its home bus without the send of a zone.
+void MixerState::applyZones() {
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        if (!voice->emitter || voice->stopped) {
+            continue;
+        }
+
+        const ZoneEntry* inside = nullptr;
+        float depth = 0.0F;
+        for (const ZoneEntry& entry : zones) {
+            const float reached = entry.zone.space == voice->emitter->space ? entry.zone.getDepth(voice->emitter->position) : -1.0F;
+            if (reached >= 0.0F && (inside == nullptr || entry.zone.priority >= inside->zone.priority)) {
+                inside = &entry;
+                depth = reached;
+            }
+        }
+
+        Bus* bus = voice->home;
+        Voice::Send zoneSend{};
+        if (inside != nullptr) {
+            const Mixer::Zone& zone = inside->zone;
+            bus = zone.bus ? &getBus(*zone.bus) : voice->home;
+            const float weight = zone.blend > 0.0F ? std::min(depth / zone.blend, 1.0F) : 1.0F;
+            zoneSend = zone.reverbBus ? Voice::Send{&getBus(*zone.reverbBus), zone.send * weight} : Voice::Send{};
+        }
+
+        if (bus != voice->bus || zoneSend.bus != voice->zoneSend.bus) {
+            voice->bus = bus;
+            voice->zoneSend = zoneSend;
+            route(*voice);
+            refresh(*voice);
+        } else if (zoneSend.level != voice->zoneSend.level) {
+            voice->zoneSend = zoneSend;
+            applySends(*voice);
+        }
     }
 }
 
@@ -462,6 +566,8 @@ void MixerState::releaseFinished() {
 void MixerState::spatialize(float deltaSeconds) {
     // Velocities come from the movement since the last update, and an update without elapsed time sees every voice at rest.
     const float rate = deltaSeconds > 0.0F ? 1.0F / deltaSeconds : 0.0F;
+
+    applyZones();
 
     binauralCandidates.clear();
     for (const std::unique_ptr<Voice>& voice : voices) {

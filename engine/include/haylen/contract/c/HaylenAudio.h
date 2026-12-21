@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1deef97da2ddc68593c5a756d4049de8b24a3ef28488b74a3ba9d6a493a35ec0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f079d75ac156016f8feb7dbfbd5c0aa9fe4fe7628425f6f0057f0acf9654cffa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -141,6 +141,9 @@ enum HaylenAudioMixerOutputState { HAYLEN_AUDIO_MIXER_OUTPUT_STATE_RUNNING = 0, 
 // Which voice of a sound a play beyond its limit of voices stops.
 enum HaylenAudioMixerSteal { HAYLEN_AUDIO_MIXER_STEAL_OLDEST = 0, HAYLEN_AUDIO_MIXER_STEAL_QUIETEST = 1, HAYLEN_AUDIO_MIXER_STEAL_NONE = 2 };
 
+// The shape of the area of a zone.
+enum HaylenAudioMixerZoneShape { HAYLEN_AUDIO_MIXER_ZONE_SHAPE_BOX = 0, HAYLEN_AUDIO_MIXER_ZONE_SHAPE_SPHERE = 1 };
+
 // How a voice plays.
 typedef struct HaylenAudioMixerPlayOptions {
     HaylenStruct header;
@@ -192,6 +195,35 @@ typedef struct HaylenAudioMixerLimit {
 
 // The id of the type of `HaylenAudioMixerLimit`, the hash of `haylen.audio.Mixer.Limit`.
 static const uint64_t HAYLEN_AUDIO_MIXER_LIMIT_TYPE = 0xBC722C7734826146ULL;
+
+// What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends to the buses of rooms.
+typedef struct HaylenAudioMixerOcclusion {
+    HaylenStruct header;
+    float direct;
+    float reverb;
+} HaylenAudioMixerOcclusion;
+
+// The id of the type of `HaylenAudioMixerOcclusion`, the hash of `haylen.audio.Mixer.Occlusion`.
+static const uint64_t HAYLEN_AUDIO_MIXER_OCCLUSION_TYPE = 0xC51CCB7CCDA4201CULL;
+
+// An area of one space that changes the positional voices inside it, such as a cave or a hall, by routing them to its bus, sending them to its reverb bus, or both.
+typedef struct HaylenAudioMixerZone {
+    HaylenStruct header;
+    uint32_t space;
+    uint32_t shape;
+    HaylenVec3 center;
+    HaylenVec3 halfExtents;
+    float radius;
+    HaylenQuat rotation;
+    float blend;
+    HaylenHandle bus;
+    HaylenHandle reverbBus;
+    float send;
+    int32_t priority;
+} HaylenAudioMixerZone;
+
+// The id of the type of `HaylenAudioMixerZone`, the hash of `haylen.audio.Mixer.Zone`.
+static const uint64_t HAYLEN_AUDIO_MIXER_ZONE_TYPE = 0x467ADCAFD70328D1ULL;
 
 // How a bus is made.
 typedef struct HaylenAudioMixerBusOptions {
@@ -346,6 +378,24 @@ typedef struct HaylenAudioMixerTable {
     HaylenResult (*addEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
     // Takes an effect out of the chain of a voice.
     HaylenResult (*removeEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
+    // Sets what lies between a positional voice and the listener.
+    HaylenResult (*setOcclusion)(void* self, HaylenHandle voice, const HaylenAudioMixerOcclusion* occlusion, HaylenError* error);
+    // Returns what lies between a voice and the listener, nothing for a voice that ended.
+    void (*getOcclusion)(void* self, HaylenHandle voice, HaylenAudioMixerOcclusion* result);
+    // Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away.
+    HaylenResult (*setSend)(void* self, HaylenHandle voice, HaylenHandle bus, float level, HaylenError* error);
+    // Returns the level that a voice sends to a bus, 0 without a send.
+    HaylenResult (*getSend)(void* self, HaylenHandle voice, HaylenHandle bus, float* result, HaylenError* error);
+    // Moves a voice to another bus while it plays, with its effects and sends.
+    HaylenResult (*setVoiceBus)(void* self, HaylenHandle voice, HaylenHandle bus, HaylenError* error);
+    // Returns the bus that a voice plays on, which a zone may route it to, or 0 for a voice that ended.
+    HaylenHandle (*getVoiceBus)(void* self, HaylenHandle voice);
+    // Adds a zone that changes the positional voices inside it until its owner ends.
+    HaylenResult (*addZone)(void* self, const HaylenAudioMixerZone* zone, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Changes a zone.
+    HaylenResult (*setZone)(void* self, HaylenHandle zone, const HaylenAudioMixerZone* value, HaylenError* error);
+    // Removes a zone, whose voices go back to their own bus and sends.
+    HaylenResult (*removeZone)(void* self, HaylenHandle zone, HaylenError* error);
     // Limits the voices and the plays of a sound.
     HaylenResult (*setLimit)(void* self, HaylenObject sound, const HaylenAudioMixerLimit* limit, HaylenError* error);
     // Returns the limit of a sound, failing with `notFound` for a sound without one.

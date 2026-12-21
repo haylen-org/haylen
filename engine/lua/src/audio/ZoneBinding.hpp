@@ -1,0 +1,63 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string_view>
+
+#include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/MixerClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
+
+namespace haylen::lua::audio {
+
+// Installs `audio.addZone` and the `AudioZone` class, an area of the world or the plane that routes the voices inside it to a bus and sends them to a reverb bus.
+class ZoneBinding final {
+  public:
+    // A zone of the mixer, which lives until `remove` or the end of its owner.
+    struct AudioZone {
+        HaylenHandle id = 0;
+        haylen::core::Connection owner;
+    };
+
+    static void install(lua_State* L);
+
+    // Adds a zone with `addZone(options)` and returns it.
+    static int addZone(lua_State* L);
+
+  private:
+    static constexpr std::array<std::string_view, 12> kAddFields{"space", "shape", "center", "halfExtents", "radius", "rotation", "blend", "bus", "reverbBus", "send", "priority", "owner"};
+    static constexpr std::array<std::string_view, 11> kSetFields{"space", "shape", "center", "halfExtents", "radius", "rotation", "blend", "bus", "reverbBus", "send", "priority"};
+
+    // Reads the keys that the options hold over the zone, and keeps the rest of it.
+    static void readZone(lua_State* L, const lua::Options& fields, haylen::audio::MixerClient::Zone& zone);
+
+    // Returns the handle of the bus that the field names, or 0 for a field that names none.
+    [[nodiscard]] static HaylenHandle readBus(lua_State* L, const lua::Options& fields, const char* field, HaylenHandle current);
+    [[nodiscard]] static HaylenHandle toHandle(lua_State* L, std::optional<haylen::audio::Mixer::BusId> bus);
+    [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
+    [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
+
+    static int set(lua_State* L);
+    static int remove(lua_State* L);
+    static int isActive(lua_State* L);
+    static int getShape(lua_State* L);
+    static int getCenter(lua_State* L);
+    static int getBus(lua_State* L);
+    static int getReverbBus(lua_State* L);
+};
+
+} // namespace haylen::lua::audio
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::lua::audio::ZoneBinding::AudioZone> {
+    static constexpr const char* kName = "haylen.AudioZone";
+    using Storage = haylen::lua::audio::ZoneBinding::AudioZone;
+};
+
+} // namespace haylen::lua

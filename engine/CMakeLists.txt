@@ -436,6 +436,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Sight3D.cpp
   src/3d/physics/SoftBody3D.cpp
   src/3d/physics/SoftBodyShape3D.cpp
+  src/3d/physics/SoundOcclusion3D.cpp
   src/3d/physics/TrackedVehicle3D.cpp
   src/3d/physics/TreeWorlds3D.cpp
   src/3d/physics/Vehicle3D.cpp
@@ -522,6 +523,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Delay.cpp
   src/audio/Device.cpp
   src/audio/Effect.cpp
+  src/audio/EarlyReflections.cpp
   src/audio/EffectChain.cpp
   src/audio/EffectNode.cpp
   src/audio/Emitter.cpp
@@ -548,6 +550,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/ReaderSource.cpp
   src/audio/SamplesStream.cpp
   src/audio/Reverb.cpp
+  src/audio/SendSplitter.cpp
   src/audio/Session.cpp
   src/audio/Sound.cpp
   src/audio/SoundData.cpp

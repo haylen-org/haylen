@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `eb038d27ef2f49d707408a5d141e78856b5374367f834b89f790e7e20f0b671c`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `b5c510593163e4677bdf45b4e5e25e54e5414cacca018ad66934234bededfb81`.
 #pragma once
 
 #include <cstddef>
@@ -74,6 +74,15 @@ class MixerProvider {
     [[nodiscard]] virtual float getCursor(HaylenHandle voice) noexcept = 0;
     virtual void addEffect(HaylenHandle voice, EffectClient effect) = 0;
     virtual void removeEffect(HaylenHandle voice, EffectClient effect) = 0;
+    virtual void setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) = 0;
+    [[nodiscard]] virtual MixerClient::Occlusion getOcclusion(HaylenHandle voice) noexcept = 0;
+    virtual void setSend(HaylenHandle voice, HaylenHandle bus, float level) = 0;
+    [[nodiscard]] virtual float getSend(HaylenHandle voice, HaylenHandle bus) = 0;
+    virtual void setVoiceBus(HaylenHandle voice, HaylenHandle bus) = 0;
+    [[nodiscard]] virtual HaylenHandle getVoiceBus(HaylenHandle voice) noexcept = 0;
+    [[nodiscard]] virtual HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) = 0;
+    virtual void setZone(HaylenHandle zone, const MixerClient::Zone& value) = 0;
+    virtual void removeZone(HaylenHandle zone) = 0;
     virtual void setLimit(SoundClient sound, const MixerClient::Limit& limit) = 0;
     [[nodiscard]] virtual MixerClient::Limit getLimit(SoundClient sound) = 0;
     virtual void seedVariation(std::uint64_t seed) noexcept = 0;
@@ -233,6 +242,57 @@ class MixerProvider {
 
     static HaylenResult removeEffectEntry(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeEffect", {}}, [&] { static_cast<MixerProvider*>(self)->removeEffect(voice, EffectClient(effect)); });
+    }
+
+    static HaylenResult setOcclusionEntry(void* self, HaylenHandle voice, const HaylenAudioMixerOcclusion* occlusion, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setOcclusion", {{occlusion == nullptr ? nullptr : &occlusion->header, HAYLEN_AUDIO_MIXER_OCCLUSION_TYPE, "haylen.audio.Mixer.Occlusion"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(occlusion->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "setOcclusion");
+            static_cast<MixerProvider*>(self)->setOcclusion(voice, MixerClient::Occlusion::fromC(*occlusion));
+        });
+        // clang-format on
+    }
+
+    static void getOcclusionEntry(void* self, HaylenHandle voice, HaylenAudioMixerOcclusion* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getOcclusion", {}}, [&]() noexcept { *result = MixerClient::Occlusion::toC(static_cast<MixerProvider*>(self)->getOcclusion(voice)); });
+    }
+
+    static HaylenResult setSendEntry(void* self, HaylenHandle voice, HaylenHandle bus, float level, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setSend", {}}, [&] { static_cast<MixerProvider*>(self)->setSend(voice, bus, level); });
+    }
+
+    static HaylenResult getSendEntry(void* self, HaylenHandle voice, HaylenHandle bus, float* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getSend", {}}, [&] { *result = static_cast<MixerProvider*>(self)->getSend(voice, bus); });
+    }
+
+    static HaylenResult setVoiceBusEntry(void* self, HaylenHandle voice, HaylenHandle bus, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setVoiceBus", {}}, [&] { static_cast<MixerProvider*>(self)->setVoiceBus(voice, bus); });
+    }
+
+    static HaylenHandle getVoiceBusEntry(void* self, HaylenHandle voice) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "getVoiceBus", {}}, [&]() noexcept { return static_cast<MixerProvider*>(self)->getVoiceBus(voice); });
+    }
+
+    static HaylenResult addZoneEntry(void* self, const HaylenAudioMixerZone* zone, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "addZone", {{zone == nullptr ? nullptr : &zone->header, HAYLEN_AUDIO_MIXER_ZONE_TYPE, "haylen.audio.Mixer.Zone"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(zone->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "addZone");
+            *result = static_cast<MixerProvider*>(self)->addZone(MixerClient::Zone::fromC(*zone), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult setZoneEntry(void* self, HaylenHandle zone, const HaylenAudioMixerZone* value, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "setZone", {{value == nullptr ? nullptr : &value->header, HAYLEN_AUDIO_MIXER_ZONE_TYPE, "haylen.audio.Mixer.Zone"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(value->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "setZone");
+            static_cast<MixerProvider*>(self)->setZone(zone, MixerClient::Zone::fromC(*value));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeZoneEntry(void* self, HaylenHandle zone, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "removeZone", {}}, [&] { static_cast<MixerProvider*>(self)->removeZone(zone); });
     }
 
     static HaylenResult setLimitEntry(void* self, HaylenObject sound, const HaylenAudioMixerLimit* limit, HaylenError* error) noexcept {
@@ -404,7 +464,7 @@ class MixerProvider {
     }
 
     [[nodiscard]] static const HaylenAudioMixerTable& getTable() noexcept {
-        static constexpr HaylenAudioMixerTable table{.play = &MixerProvider::playEntry, .playMusic = &MixerProvider::playMusicEntry, .stopMusic = &MixerProvider::stopMusicEntry, .stop = &MixerProvider::stopEntry, .stopAll = &MixerProvider::stopAllEntry, .pause = &MixerProvider::pauseEntry, .resume = &MixerProvider::resumeEntry, .isPaused = &MixerProvider::isPausedEntry, .isActive = &MixerProvider::isActiveEntry, .setVolume = &MixerProvider::setVolumeEntry, .getVolume = &MixerProvider::getVolumeEntry, .setPitch = &MixerProvider::setPitchEntry, .getPitch = &MixerProvider::getPitchEntry, .setPan = &MixerProvider::setPanEntry, .getPan = &MixerProvider::getPanEntry, .setLowFrequencySend = &MixerProvider::setLowFrequencySendEntry, .getLowFrequencySend = &MixerProvider::getLowFrequencySendEntry, .setEmitter = &MixerProvider::setEmitterEntry, .getEmitter = &MixerProvider::getEmitterEntry, .setPanningModel = &MixerProvider::setPanningModelEntry, .getPanningModel = &MixerProvider::getPanningModelEntry, .getSpatialMix = &MixerProvider::getSpatialMixEntry, .setCursor = &MixerProvider::setCursorEntry, .getCursor = &MixerProvider::getCursorEntry, .addEffect = &MixerProvider::addEffectEntry, .removeEffect = &MixerProvider::removeEffectEntry, .setLimit = &MixerProvider::setLimitEntry, .getLimit = &MixerProvider::getLimitEntry, .seedVariation = &MixerProvider::seedVariationEntry, .getVoiceCount = &MixerProvider::getVoiceCountEntry, .isPlaying = &MixerProvider::isPlayingEntry, .pauseAll = &MixerProvider::pauseAllEntry, .resumeAll = &MixerProvider::resumeAllEntry, .setHoldingPlays = &MixerProvider::setHoldingPlaysEntry, .isHoldingPlays = &MixerProvider::isHoldingPlaysEntry, .createBus = &MixerProvider::createBusEntry, .findBus = &MixerProvider::findBusEntry, .readBuses = &MixerProvider::readBusesEntry, .setBusVolume = &MixerProvider::setBusVolumeEntry, .getBusVolume = &MixerProvider::getBusVolumeEntry, .muteBus = &MixerProvider::muteBusEntry, .unmuteBus = &MixerProvider::unmuteBusEntry, .isBusMuted = &MixerProvider::isBusMutedEntry, .setBusProcessMode = &MixerProvider::setBusProcessModeEntry, .getBusProcessMode = &MixerProvider::getBusProcessModeEntry, .setBusPanningModel = &MixerProvider::setBusPanningModelEntry, .getBusPanningModel = &MixerProvider::getBusPanningModelEntry, .addBusEffect = &MixerProvider::addBusEffectEntry, .removeBusEffect = &MixerProvider::removeBusEffectEntry, .setListener = &MixerProvider::setListenerEntry, .getListener = &MixerProvider::getListenerEntry, .setSpatialization = &MixerProvider::setSpatializationEntry, .getSpatialization = &MixerProvider::getSpatializationEntry, .setSpatializer = &MixerProvider::setSpatializerEntry, .setHrtfSet = &MixerProvider::setHrtfSetEntry, .getHeadphones = &MixerProvider::getHeadphonesEntry, .getFormat = &MixerProvider::getFormatEntry, .getOutputState = &MixerProvider::getOutputStateEntry, .getOutputLatency = &MixerProvider::getOutputLatencyEntry, .isOutputMuted = &MixerProvider::isOutputMutedEntry, .isInterrupted = &MixerProvider::isInterruptedEntry, .restartOutput = &MixerProvider::restartOutputEntry, .openTap = &MixerProvider::openTapEntry};
+        static constexpr HaylenAudioMixerTable table{.play = &MixerProvider::playEntry, .playMusic = &MixerProvider::playMusicEntry, .stopMusic = &MixerProvider::stopMusicEntry, .stop = &MixerProvider::stopEntry, .stopAll = &MixerProvider::stopAllEntry, .pause = &MixerProvider::pauseEntry, .resume = &MixerProvider::resumeEntry, .isPaused = &MixerProvider::isPausedEntry, .isActive = &MixerProvider::isActiveEntry, .setVolume = &MixerProvider::setVolumeEntry, .getVolume = &MixerProvider::getVolumeEntry, .setPitch = &MixerProvider::setPitchEntry, .getPitch = &MixerProvider::getPitchEntry, .setPan = &MixerProvider::setPanEntry, .getPan = &MixerProvider::getPanEntry, .setLowFrequencySend = &MixerProvider::setLowFrequencySendEntry, .getLowFrequencySend = &MixerProvider::getLowFrequencySendEntry, .setEmitter = &MixerProvider::setEmitterEntry, .getEmitter = &MixerProvider::getEmitterEntry, .setPanningModel = &MixerProvider::setPanningModelEntry, .getPanningModel = &MixerProvider::getPanningModelEntry, .getSpatialMix = &MixerProvider::getSpatialMixEntry, .setCursor = &MixerProvider::setCursorEntry, .getCursor = &MixerProvider::getCursorEntry, .addEffect = &MixerProvider::addEffectEntry, .removeEffect = &MixerProvider::removeEffectEntry, .setOcclusion = &MixerProvider::setOcclusionEntry, .getOcclusion = &MixerProvider::getOcclusionEntry, .setSend = &MixerProvider::setSendEntry, .getSend = &MixerProvider::getSendEntry, .setVoiceBus = &MixerProvider::setVoiceBusEntry, .getVoiceBus = &MixerProvider::getVoiceBusEntry, .addZone = &MixerProvider::addZoneEntry, .setZone = &MixerProvider::setZoneEntry, .removeZone = &MixerProvider::removeZoneEntry, .setLimit = &MixerProvider::setLimitEntry, .getLimit = &MixerProvider::getLimitEntry, .seedVariation = &MixerProvider::seedVariationEntry, .getVoiceCount = &MixerProvider::getVoiceCountEntry, .isPlaying = &MixerProvider::isPlayingEntry, .pauseAll = &MixerProvider::pauseAllEntry, .resumeAll = &MixerProvider::resumeAllEntry, .setHoldingPlays = &MixerProvider::setHoldingPlaysEntry, .isHoldingPlays = &MixerProvider::isHoldingPlaysEntry, .createBus = &MixerProvider::createBusEntry, .findBus = &MixerProvider::findBusEntry, .readBuses = &MixerProvider::readBusesEntry, .setBusVolume = &MixerProvider::setBusVolumeEntry, .getBusVolume = &MixerProvider::getBusVolumeEntry, .muteBus = &MixerProvider::muteBusEntry, .unmuteBus = &MixerProvider::unmuteBusEntry, .isBusMuted = &MixerProvider::isBusMutedEntry, .setBusProcessMode = &MixerProvider::setBusProcessModeEntry, .getBusProcessMode = &MixerProvider::getBusProcessModeEntry, .setBusPanningModel = &MixerProvider::setBusPanningModelEntry, .getBusPanningModel = &MixerProvider::getBusPanningModelEntry, .addBusEffect = &MixerProvider::addBusEffectEntry, .removeBusEffect = &MixerProvider::removeBusEffectEntry, .setListener = &MixerProvider::setListenerEntry, .getListener = &MixerProvider::getListenerEntry, .setSpatialization = &MixerProvider::setSpatializationEntry, .getSpatialization = &MixerProvider::getSpatializationEntry, .setSpatializer = &MixerProvider::setSpatializerEntry, .setHrtfSet = &MixerProvider::setHrtfSetEntry, .getHeadphones = &MixerProvider::getHeadphonesEntry, .getFormat = &MixerProvider::getFormatEntry, .getOutputState = &MixerProvider::getOutputStateEntry, .getOutputLatency = &MixerProvider::getOutputLatencyEntry, .isOutputMuted = &MixerProvider::isOutputMutedEntry, .isInterrupted = &MixerProvider::isInterruptedEntry, .restartOutput = &MixerProvider::restartOutputEntry, .openTap = &MixerProvider::openTapEntry};
         return table;
     }
 };

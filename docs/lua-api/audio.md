@@ -458,7 +458,7 @@ end
 
 ### Effects
 
-An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of five types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`Limiter`](#limiter) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate.
+An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of six types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`EarlyReflections`](#earlyreflections), [`Limiter`](#limiter) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate.
 
 - Effects of one bus or one voice run in the order they were added.
 - An effect processes one bus or one voice at a time.
@@ -475,10 +475,11 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 | `'peak'`, `'lowShelf'`, `'highShelf'` | [`Filter`](#filter) | `cutoff`, `q` and `gain`. |
 | `'delay'` | [`Delay`](#delay) | `time`, `maxTime`, `feedback`, `wet` and `dry`. |
 | `'reverb'` | [`Reverb`](#reverb) | `roomSize`, `damping`, `width`, `wet` and `dry`. |
+| `'earlyReflections'` | [`EarlyReflections`](#earlyreflections) | `roomSize`, `damping`, `wet` and `dry`. |
 | `'limiter'` | [`Limiter`](#limiter) | `threshold` and `release`. |
 | `'analyzer'` | [`Analyzer`](#analyzer) | `size`, `smoothing`, `minDecibels` and `maxDecibels`. |
 
-An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "limiter" or "analyzer", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
+An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter" or "analyzer", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
 
 ```lua
 local audio = require('haylen.audio')
@@ -745,6 +746,40 @@ Returns the [`HrtfSet`](#hrtfset) that the binaural voices play, or `nil` while 
 local audio = require('haylen.audio')
 
 print(audio.hrtfSet()) -- nil
+```
+
+### Acoustics
+
+The occlusion and the sends of a voice are members of [`Voice`](#voice), and zones are areas that change the positional voices inside them. The [audio guide](../audio/audio.md#acoustics) explains how occlusion, sends, zones and early reflections work together.
+
+#### audio.addZone(options)
+
+Adds a zone and returns its [`AudioZone`](#audiozone). The mixer places the voices in it from the next frame.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `space` | string | `'world'` | The space of the zone, `'world'` for a 3D scene or `'plane'` for a 2D scene. |
+| `shape` | string | `'box'` | The shape of the zone, `'box'` or `'sphere'`. |
+| `center` | `Vec3` or `Vec2` | `(0, 0, 0)` | The center of the zone, a `Vec2` on the plane. |
+| `halfExtents` | `Vec3` or `Vec2` | `(1, 1, 1)` | Half the size of a box along each of its axes, a `Vec2` on the plane. |
+| `radius` | number | `1` | The radius of a sphere. |
+| `rotation` | `Quat` | no turn | The turn of a box around its center. |
+| `blend` | number | `0` | The distance inside the edge over which the send grows to its level. |
+| `bus` | string | none | The bus that the voices inside play on instead of their own. |
+| `reverbBus` | string | none | The bus that the voices inside send to. |
+| `send` | number | `1` | The level of the send to `reverbBus`, from `0` to `1`. |
+| `priority` | integer | `0` | The zone of the highest priority wins where zones overlap, the one added last among equals. |
+| `owner` | table or userdata | the default owner | The owner that the zone ends with, such as a scene. |
+
+A zone needs `bus`, `reverbBus` or both, or it raises `An audio zone needs a bus to route its voices to, a reverb bus to send them to, or both.`. A box without size or a sphere without radius raises `An audio zone needs a box with half extents above 0 or a sphere with a radius above 0.`, a blend below `0` or a rotation that is not finite raises `An audio zone needs a finite blend of 0 or more and a finite rotation.`, and a `send` out of range raises `Audio needs a zone send from 0 to 1.`.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBus('garage')
+audio.addBusEffect('garage', audio.newEffect('earlyReflections', {roomSize = 6, wet = 0.8, dry = 0}))
+local garage = audio.addZone({shape = 'box', center = {10, 1.5, 0}, halfExtents = {4, 1.5, 3}, reverbBus = 'garage', blend = 1})
+print(garage.shape, garage.reverbBus)
 ```
 
 ### Audio output
@@ -1022,6 +1057,8 @@ A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that 
 | `pan` | number | read and write | The stereo position, from `-1` on the left to `1` on the right. A positional voice adds the pan of its place to this value. A pan that is not finite raises `Audio needs a finite pan.`. |
 | `lowFrequencySend` | number | read and write | The share of the voice, from `0` to `1`, that the low-frequency channel plays. A share outside `0` to `1` raises `Audio needs a low-frequency send from 0 to 1.`. |
 | `position` | `Vec2` or `Vec3` | read and write | The place of a positional voice, or `nil` for a voice that is not positional. See [`voice.position`](#voiceposition). |
+| `occlusion` | table | read and write | What blocks a positional voice. See [`voice.occlusion`](#voiceocclusion). |
+| `bus` | string | read and write | The bus that the voice plays on now, which a zone may have chosen, or `nil` once the voice ended. Writing it moves the voice to the bus and ends its send to that bus. |
 | `emitter` | table | read and write | The whole emitter of a positional voice, or `nil` for a voice that is not positional. See [`voice.emitter`](#voiceemitter). |
 | `cursor` | number | read and write | The place where the voice plays, in seconds from the start of the sound. See [`voice.cursor`](#voicecursor). |
 | `paused` | boolean | read | `true` while the app holds the voice with `voice:pause()`. The game pause, `audio.pauseAll` and interruptions do not count, because they hold the voice for reasons of their own. |
@@ -1118,6 +1155,27 @@ voice:removeEffect(radio)
 print(#voice.effects) -- 0
 ```
 
+### voice:setSend(bus, level)
+
+Sends the voice to `bus` at `level`, from `0` to `1`, besides its own bus, such as to a bus whose effects hold a reverb. A level of `0` ends the send. A send to the bus that the voice plays on raises `A voice sends to a bus other than its own.`, and a level out of range raises `Audio needs a send level from 0 to 1.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+audio.addBus('hall')
+local voice = audio.play(assets.load('sfx/bell.ogg'), {loop = true})
+voice:setSend('hall', 0.3)
+```
+
+### voice:send(bus)
+
+Returns the level that the voice sends to `bus` at, or `0` without a send.
+
+```lua
+print(voice:send('hall')) -- 0.3
+```
+
 ### Properties
 
 #### voice.position
@@ -1144,6 +1202,19 @@ scene.push({
 
 local hum = audio.play(assets.load('sfx/hum.wav'), {loop = true, position = {0, 1, -3}})
 hum.position = m.vec3(1, 1, -3)
+```
+
+#### voice.occlusion
+
+What lies between a positional voice and the listener, as a table of two shares from `0` to `1`: `direct` lowers what the listener hears straight from the voice and muffles its highs more, and `reverb` lowers its sends. Writing a table sets both, and a key that it leaves out blocks nothing. A voice that is not positional raises `Only a positional voice takes occlusion. Give the voice a position or an emitter first.`, a share out of range raises `Audio needs a direct occlusion from 0 to 1.` or `Audio needs a reverb occlusion from 0 to 1.`, and an unknown key raises `Unknown option "<key>".`. A [`SoundOcclusion3D`](physics3d.md#soundocclusion3d) sets it from the bodies of a world.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local tv = audio.play(assets.load('sfx/tv.ogg'), {loop = true, position = {3, 1, -5}})
+tv.occlusion = {direct = 0.6, reverb = 0.2}
+print(tv.occlusion.direct)
 ```
 
 #### voice.emitter
@@ -1273,6 +1344,28 @@ tap:close()
 print(tap.closed)
 ```
 
+## AudioZone
+
+An `AudioZone`, named `haylen.AudioZone` in messages, is an area that [`audio.addZone`](#audioaddzoneoptions) added. Its reads return `nil` once it is gone.
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `active` | boolean | Whether the zone still changes voices. Read-only. |
+| `shape` | string | The shape of the zone. Read-only. |
+| `center` | `Vec3` or `Vec2` | The center of the zone. Read-only. |
+| `bus`, `reverbBus` | string | The buses of the zone, or `nil` for one it does not have. Read-only. |
+| `zone:set(options)` | | Changes the options that the table names, the options of `audio.addZone` but `owner`, and keeps the rest. A zone that is gone raises `The audio zone was removed. Add a new zone with "audio.addZone".`. |
+| `zone:remove()` | | Removes the zone at once. The voices inside go back to their own buses in the next frame. |
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBus('tunnel')
+local tunnel = audio.addZone({shape = 'sphere', center = {0, 0, -40}, radius = 6, bus = 'tunnel'})
+tunnel:set({radius = 8})
+tunnel:remove()
+```
+
 ## Filter
 
 A `Filter`, named `haylen.Filter`, is a second-order filter that `audio.newEffect` makes for the kinds `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'peak'`, `'lowShelf'` and `'highShelf'`. Its parameters are properties that change at any time and that tweens animate.
@@ -1348,6 +1441,27 @@ audio.addBusEffect('sfx', room)
 
 -- The player walks from a corridor into a hall.
 tween.to(room, 1.5, {roomSize = 0.9, wet = 0.45, damping = 0.2, width = 1, dry = 0.9})
+print(room.tail)
+```
+
+## EarlyReflections
+
+An `EarlyReflections`, named `haylen.EarlyReflections`, plays the first echoes of a room. The function `audio.newEffect('earlyReflections')` makes one. The [audio guide](../audio/audio.md#early-reflections) explains what the echoes tell the ear.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `roomSize` | number | `10` | The size of the room in meters, from `1` to `100`, which sets when the echoes arrive. Another size raises `Early reflections need a room size from 1 to 100 meters.`. |
+| `damping` | number | `0.3` | How much the echoes soften their highs, from `0` to `1`. |
+| `wet` | number | `0.4` | The level of the echoes, `0` or more. |
+| `dry` | number | `1` | The level of the input, `0` or more. |
+| `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
+| `tail` | number | none | The seconds until the last echo arrives. Read-only. |
+
+```lua
+local audio = require('haylen.audio')
+
+local room = audio.newEffect('earlyReflections', {roomSize = 15, damping = 0.5})
+audio.addBusEffect('sfx', room)
 print(room.tail)
 ```
 
@@ -1506,7 +1620,7 @@ end)
 | `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.` | A [`sound3d`](#the-sound3d-component) component named a bus that the mixer does not have. |
 | `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
-| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "limiter" or "analyzer", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
+| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "earlyReflections", "limiter" or "analyzer", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
 | `The audio effect already processes another bus or voice.` | An effect was added while it is still on a bus or a voice, or still rings out after its voice ended. |
 | `The option "effects" must be a list of audio effects.` | The option `effects` of `audio.play` is not a list of effects. |
 | `A filter cutoff must be a positive frequency.` | A filter got a cutoff of `0` or less. |

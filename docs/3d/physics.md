@@ -924,6 +924,7 @@ The engine builds common objects on the step hooks of a world. Each helper runs 
 | [`world:addArticulation`](../lua-api/physics3d.md#worldaddarticulationoptions) | A tree of links in reduced coordinates whose joints never open, as [Articulations](#articulations) explains. |
 | [`world:addCharacter`](../lua-api/physics3d.md#worldaddcharacteroptions) | A character that walks on slopes and stairs, rides platforms and pushes bodies, as [Characters](#characters) explains. |
 | [`world:addRaycast`](../lua-api/physics3d.md#worldaddraycastoptions) and `world:addShapeCast` | A ray or a shape that checks after every step, such as the ground under a character. |
+| [`world:addSoundOcclusion`](../lua-api/physics3d.md#worldaddsoundocclusionoptions) | Rays that muffle the voices of the audio that bodies hide from the listener, as [Sound behind walls](#sound-behind-walls) explains. |
 
 ### Gravity, water and wind
 
@@ -946,6 +947,15 @@ local sea = world:addForceField({
 ### Dragging bodies
 
 A grabber pulls the point of a body it took toward its target with a soft spring, whose push stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The spring is implicit, as a solver solves a soft joint, and acts on the point with the mass that the point has: a push at a point far from the center of mass also turns the body, so that point moves more easily than the whole mass says, and the grabber takes that turn from the inertia of the body. So a long boat held by its bow or a plank held by a corner follows the hand as calmly as a crate held by its middle, at any frequency and any step. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.
+
+### Sound behind walls
+
+A sound occlusion follows voices of the audio and, after every step, casts a few rays from the listener to each of them in one batch, so the bodies of the world muffle what they hide. A wall hides a voice whole, a pillar or the edge of a door hides part of it, and the occlusion glides from one to the other, so a voice that passes behind a column fades and comes back. The rays ignore the bodies that the app names, such as the body of the player, whose capsule surrounds the listener, and the body of a machine that makes the sound.
+
+```lua
+local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, ignore = {player}})
+occlusion:add(machine.voice)
+```
 
 ## Fracture
 

@@ -17,6 +17,7 @@
 #include "audio/Device.hpp"
 #include "audio/EffectChain.hpp"
 #include "audio/ReaderSource.hpp"
+#include "audio/SendSplitter.hpp"
 #include "audio/SpeakerPanner.hpp"
 #include "audio/StreamSource.hpp"
 #include "audio/TapSet.hpp"
@@ -62,10 +63,19 @@ struct MixerState {
         static constexpr std::uint8_t kAppHold = 1U << 1U;
         static constexpr std::uint8_t kInterruptionHold = 1U << 2U;
 
+        // A share of the voice that another bus plays too.
+        struct Send {
+            Bus* bus = nullptr;
+            float level = 0.0F;
+        };
+
         Mixer::VoiceId id = 0;
         Sound sound;
         std::shared_ptr<platform::AudioStream> stream;
+
+        // The bus that the voice plays on, which is its home bus unless a zone routes it.
         Bus* bus = nullptr;
+        Bus* home = nullptr;
         std::unique_ptr<BufferSource> bufferSource;
         std::unique_ptr<ReaderSource> readerSource;
         std::unique_ptr<StreamSource> streamSource;
@@ -82,6 +92,12 @@ struct MixerState {
         math::Vec3 lastPosition{};
         math::Vec3 measuredVelocity{};
         Spatializer::Mix spatial{};
+        Mixer::Occlusion occlusion{};
+
+        // The sends that the app gave the voice and the send of the zone it plays in, which reach their buses through the splitter while the voice has any.
+        std::vector<Send> sends;
+        Send zoneSend{};
+        std::unique_ptr<SendSplitter> splitter;
 
         // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
         Filter* highShelf = nullptr;
@@ -122,6 +138,12 @@ struct MixerState {
         std::weak_ptr<const SoundData> sound;
         Mixer::Limit limit;
         std::optional<double> lastPlay;
+    };
+
+    // A zone of the app with its id, in the order the zones were added.
+    struct ZoneEntry {
+        Mixer::ZoneId id = 0;
+        Mixer::Zone zone;
     };
 
     // The effects of a finished voice, which keep sounding into its bus until the end frame of the engine clock.
@@ -189,6 +211,15 @@ struct MixerState {
     // Applies the voice volume, pan, pitch and highs with what the spatializer last gave a positional voice, and its place among the speakers of a surround layout.
     void apply(Voice& voice);
 
+    // Wires the end of the effects of the voice to its bus and to the buses of its sends, through a splitter while it sends anywhere, and sets the level of each send with the reverb share of its occlusion.
+    void route(Voice& voice);
+
+    // Sets the level of each send of a voice that already has its splitter.
+    void applySends(Voice& voice) const;
+
+    // Routes and sends every positional voice by the zone it plays in, if any.
+    void applyZones();
+
     // Places a voice that has a binaural panner at the direction of its place with the gain that each ear hears from its distance, or as a balance of the ears when it is not one of the binaural voices.
     void placeBinaural(Voice& voice) const;
 
@@ -248,6 +279,8 @@ struct MixerState {
     std::vector<std::unique_ptr<Voice>> voices;
     std::vector<Tail> tails;
     std::unordered_map<const SoundData*, Limited> limits;
+    std::vector<ZoneEntry> zones;
+    Mixer::ZoneId nextZone = 1;
     double clock = 0.0;
     Mixer::VoiceId nextVoice = 1;
 

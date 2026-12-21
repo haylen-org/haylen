@@ -224,6 +224,14 @@
             {"name": "quietest", "documentation": "Stops the voice that sounds quietest."},
             {"name": "none", "documentation": "Starts nothing."}
           ]
+        },
+        {
+          "name": "ZoneShape",
+          "documentation": "The shape of the area of a zone.",
+          "values": [
+            {"name": "box", "documentation": "A box of its half extents around its center, turned by its rotation."},
+            {"name": "sphere", "documentation": "A sphere of its radius around its center."}
+          ]
         }
       ],
       "structs": [
@@ -270,6 +278,31 @@
             {"name": "voices", "type": "u32", "documentation": "The voices at once, or 0 for any number."},
             {"name": "cooldown", "type": "f32", "documentation": "The seconds between two plays."},
             {"name": "steal", "type": "enum<Steal>", "documentation": "The voice that a play beyond the voices stops."}
+          ]
+        },
+        {
+          "name": "Occlusion",
+          "documentation": "What lies between a positional voice and the listener, such as a wall or a door, each share from 0 to 1. The direct share lowers the voice and muffles its highs more, so 1 silences what the listener hears straight from it, and the reverb share lowers its sends to the buses of rooms.",
+          "fields": [
+            {"name": "direct", "type": "f32", "documentation": "The share of the direct sound that the obstacles take."},
+            {"name": "reverb", "type": "f32", "documentation": "The share of the sends that the obstacles take."}
+          ]
+        },
+        {
+          "name": "Zone",
+          "documentation": "An area of one space that changes the positional voices inside it, such as a cave or a hall, by routing them to its bus, sending them to its reverb bus, or both.",
+          "fields": [
+            {"name": "space", "type": "enum<Spatializer.Space>", "documentation": "The space of the voices that the zone changes."},
+            {"name": "shape", "type": "enum<ZoneShape>", "documentation": "The shape of the area."},
+            {"name": "center", "type": "vec3", "documentation": "The center of the area."},
+            {"name": "halfExtents", "type": "vec3", "documentation": "The half extents of a box, each above 0."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of a sphere, above 0."},
+            {"name": "rotation", "type": "quat", "documentation": "The rotation of a box."},
+            {"name": "blend", "type": "f32", "documentation": "The distance inside the edge over which the send grows from nothing to its level, 0 or more."},
+            {"name": "bus", "type": "handle<Bus>", "documentation": "The bus that the voices inside play on, or 0 to keep their own."},
+            {"name": "reverbBus", "type": "handle<Bus>", "documentation": "The bus that the voices inside send to, or 0 for none."},
+            {"name": "send", "type": "f32", "documentation": "The level of the send from 0 to 1."},
+            {"name": "priority", "type": "i32", "documentation": "The order of overlapping zones, where the highest wins."}
           ]
         },
         {
@@ -328,6 +361,15 @@
         {"name": "getCursor", "documentation": "Returns the time in seconds that a voice plays.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "f32", "documentation": "The time."}},
         {"name": "addEffect", "documentation": "Adds an effect at the end of the chain of a voice.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which processes no other voice or bus and which the mixer releases once nothing processes it."}]},
         {"name": "removeEffect", "documentation": "Takes an effect out of the chain of a voice.", "thread": "frame", "errors": ["notFound"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect."}]},
+        {"name": "setOcclusion", "documentation": "Sets what lies between a positional voice and the listener.", "thread": "frame", "errors": ["invalid", "unsupported"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice, which must be positional."}, {"name": "occlusion", "type": "struct<Occlusion>", "documentation": "The shares, each from 0 to 1."}]},
+        {"name": "getOcclusion", "documentation": "Returns what lies between a voice and the listener, nothing for a voice that ended.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "struct<Occlusion>", "documentation": "The shares."}},
+        {"name": "setSend", "documentation": "Sends a share of a voice after its effects to another bus too, such as a bus with a reverb, where a level of 0 takes the send away.", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "bus", "type": "handle<Bus>", "documentation": "The bus, other than the bus of the voice."}, {"name": "level", "type": "f32", "documentation": "The level from 0 to 1."}]},
+        {"name": "getSend", "documentation": "Returns the level that a voice sends to a bus, 0 without a send.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}], "returns": {"type": "f32", "documentation": "The level."}},
+        {"name": "setVoiceBus", "documentation": "Moves a voice to another bus while it plays, with its effects and sends.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}, {"name": "bus", "type": "handle<Bus>", "documentation": "The bus."}]},
+        {"name": "getVoiceBus", "documentation": "Returns the bus that a voice plays on, which a zone may route it to, or 0 for a voice that ended.", "thread": "frame", "errors": [], "parameters": [{"name": "voice", "type": "handle<Voice>", "documentation": "The voice."}], "returns": {"type": "handle<Bus>", "documentation": "The bus."}},
+        {"name": "addZone", "documentation": "Adds a zone that changes the positional voices inside it until its owner ends.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "zone", "type": "struct<Zone>", "documentation": "The zone."}, {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the zone."}], "returns": {"type": "handle<Zone>", "documentation": "The zone."}},
+        {"name": "setZone", "documentation": "Changes a zone.", "thread": "frame", "errors": ["invalid", "stale", "unsupported"], "parameters": [{"name": "zone", "type": "handle<Zone>", "documentation": "The zone."}, {"name": "value", "type": "struct<Zone>", "documentation": "The new zone."}]},
+        {"name": "removeZone", "documentation": "Removes a zone, whose voices go back to their own bus and sends.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "zone", "type": "handle<Zone>", "documentation": "The zone."}]},
         {"name": "setLimit", "documentation": "Limits the voices and the plays of a sound.", "thread": "frame", "errors": ["failed", "invalid", "unsupported"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound."}, {"name": "limit", "type": "struct<Limit>", "documentation": "The limit."}]},
         {"name": "getLimit", "documentation": "Returns the limit of a sound, failing with `notFound` for a sound without one.", "thread": "frame", "errors": ["failed", "notFound"], "parameters": [{"name": "sound", "type": "object<Sound>", "documentation": "The sound."}], "returns": {"type": "struct<Limit>", "documentation": "The limit."}},
         {"name": "seedVariation", "documentation": "Seeds the generator behind the variation of pitch, which makes it repeatable.", "thread": "frame", "errors": [], "parameters": [{"name": "seed", "type": "u64", "documentation": "The seed."}]},

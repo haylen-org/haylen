@@ -49,6 +49,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
     static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
+    static constexpr std::array<std::string_view, 2> kOcclusionFields{"direct", "reverb"};
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
     [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
@@ -135,6 +136,12 @@ class AudioBinding final {
     static int setVoiceLowFrequencySend(lua_State* L);
     static int getVoicePanningModel(lua_State* L);
     static int setVoicePanningModel(lua_State* L);
+    static int getVoiceOcclusion(lua_State* L);
+    static int setVoiceOcclusion(lua_State* L);
+    static int getVoiceBus(lua_State* L);
+    static int setVoiceBus(lua_State* L);
+    static int getVoiceSend(lua_State* L);
+    static int setVoiceSend(lua_State* L);
     static int getVoicePosition(lua_State* L);
     static int setVoicePosition(lua_State* L);
 

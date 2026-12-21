@@ -70,6 +70,15 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] SpatializerClient::SpatialMix getSpatialMix(HaylenHandle voice) override;
     void setCursor(HaylenHandle voice, float seconds) override;
     [[nodiscard]] float getCursor(HaylenHandle voice) noexcept override;
+    void setOcclusion(HaylenHandle voice, const MixerClient::Occlusion& occlusion) override;
+    [[nodiscard]] MixerClient::Occlusion getOcclusion(HaylenHandle voice) noexcept override;
+    void setSend(HaylenHandle voice, HaylenHandle bus, float level) override;
+    [[nodiscard]] float getSend(HaylenHandle voice, HaylenHandle bus) override;
+    void setVoiceBus(HaylenHandle voice, HaylenHandle bus) override;
+    [[nodiscard]] HaylenHandle getVoiceBus(HaylenHandle voice) noexcept override;
+    [[nodiscard]] HaylenHandle addZone(const MixerClient::Zone& zone, HaylenOwner owner) override;
+    void setZone(HaylenHandle zone, const MixerClient::Zone& value) override;
+    void removeZone(HaylenHandle zone) override;
     void addEffect(HaylenHandle voice, EffectClient effect) override;
     void removeEffect(HaylenHandle voice, EffectClient effect) override;
     void setLimit(SoundClient sound, const MixerClient::Limit& limit) override;
@@ -142,6 +151,7 @@ class MixerService final : public MixerProvider {
     std::map<std::pair<const void*, void*>, std::weak_ptr<ContractEffect>> effects;
     std::vector<Mixer::BusStats> busStats;
     core::Connection spatializerOwner;
+    std::map<HaylenHandle, core::Connection> zoneOwners;
 };
 
 } // namespace haylen::audio

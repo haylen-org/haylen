@@ -1,0 +1,117 @@
+#include "3d/physics/SoundOcclusion3DBinding.hpp"
+
+#include <memory>
+#include <utility>
+
+#include "3d/physics/World3DQueryBinding.hpp"
+#include "3d/physics/WorldBinding.hpp"
+#include "audio/AudioBinding.hpp"
+#include "haylen/audio/Audio.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+namespace haylen::lua::physics3d {
+
+using haylen::physics3d::SoundOcclusion3D;
+
+SoundOcclusion3D& SoundOcclusion3DBinding::check(lua_State* L) {
+    ScriptedOcclusion& scripted = lua::Userdata::check<ScriptedOcclusion>(L, 1);
+    if (scripted.world->isDestroyed()) {
+        luaL_error(L, "The 3D physics world of the sound occlusion was destroyed.");
+    }
+
+    return scripted.helper;
+}
+
+// Makes an occlusion with `world:addSoundOcclusion([{direct, reverb, spread, smoothing, mask, sensors, ignore}])` for the mixer of the app. Its user value is the world object.
+int SoundOcclusion3DBinding::addSoundOcclusion(lua_State* L) {
+    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
+    haylen::audio::Audio* audio = lua::Runtime::getEngine(L).findService<haylen::audio::Audio>();
+    if (audio == nullptr) {
+        return luaL_error(L, "The app has no audio, so no sound occlusion can follow its voices. Keep the plugin \"haylen.audio\" in the \"engine\" section of \"haylen.json\".");
+    }
+
+    Options options;
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        const lua::Options fields(L, 2, {kOcclusionFields, World3DQueryBinding::kFilterFields});
+        fields.read("direct", options.direct);
+        fields.read("reverb", options.reverb);
+        fields.read("spread", options.spread);
+        fields.read("smoothing", options.smoothing);
+        World3DQueryBinding::Filter filter;
+        World3DQueryBinding::readFilterFields(L, 2, fields, filter);
+        options.mask = filter.mask;
+        options.sensors = filter.sensors;
+        options.ignore = std::move(filter.ignore);
+    }
+
+    lua::Userdata::emplace<ScriptedOcclusion>(L, world, audio->getMixer(), std::move(options));
+    lua_pushvalue(L, 1);
+    lua_setiuservalue(L, -2, 1);
+    WorldBinding::keepHelper(L, 1, -1);
+    return 1;
+}
+
+int SoundOcclusion3DBinding::add(lua_State* L) {
+    check(L).add(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
+    return 0;
+}
+
+int SoundOcclusion3DBinding::remove(lua_State* L) {
+    check(L).remove(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
+    return 0;
+}
+
+int SoundOcclusion3DBinding::has(lua_State* L) {
+    lua::Stack::push(L, check(L).has(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id));
+    return 1;
+}
+
+// Returns the smoothed share of the rays of the voice that a body blocks, from 0 to 1, with `blocked(voice)`.
+int SoundOcclusion3DBinding::getBlocked(lua_State* L) {
+    lua::Stack::push(L, check(L).getBlocked(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id));
+    return 1;
+}
+
+int SoundOcclusion3DBinding::destroy(lua_State* L) {
+    lua::Userdata::check<ScriptedOcclusion>(L, 1).helper.destroy();
+    lua_getiuservalue(L, 1, 1);
+    WorldBinding::releaseHelper(L, -1, 1);
+    return 0;
+}
+
+int SoundOcclusion3DBinding::isValid(lua_State* L) {
+    const ScriptedOcclusion& scripted = lua::Userdata::check<ScriptedOcclusion>(L, 1);
+    lua::Stack::push(L, !scripted.world->isDestroyed() && scripted.helper.isValid());
+    return 1;
+}
+
+int SoundOcclusion3DBinding::getCount(lua_State* L) {
+    lua::Stack::push(L, check(L).size());
+    return 1;
+}
+
+template <auto Field> int SoundOcclusion3DBinding::getOption(lua_State* L) {
+    lua::Stack::push(L, check(L).getOptions().*Field);
+    return 1;
+}
+
+template <auto Field> int SoundOcclusion3DBinding::setOption(lua_State* L) {
+    SoundOcclusion3D& occlusion = check(L);
+    Options options = occlusion.getOptions();
+    options.*Field = lua::Stack::read<float>(L, 3);
+    occlusion.setOptions(std::move(options));
+    return 0;
+}
+
+void SoundOcclusion3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<ScriptedOcclusion>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("has", &lua::Binding::native<&has>).function("blocked", &lua::Binding::native<&getBlocked>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &isValid).property("count", &lua::Binding::native<&getCount>).property("direct", &lua::Binding::native<&getOption<&Options::direct>>, &lua::Binding::native<&setOption<&Options::direct>>).property("reverb", &lua::Binding::native<&getOption<&Options::reverb>>, &lua::Binding::native<&setOption<&Options::reverb>>).property("spread", &lua::Binding::native<&getOption<&Options::spread>>, &lua::Binding::native<&setOption<&Options::spread>>).property("smoothing", &lua::Binding::native<&getOption<&Options::smoothing>>, &lua::Binding::native<&setOption<&Options::smoothing>>).install();
+}
+
+} // namespace haylen::lua::physics3d

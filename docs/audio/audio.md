@@ -1,6 +1,6 @@
 # 🔊 Audio
 
-This guide explains how a Haylen app plays sound. It covers sounds and how they load, voices, buses, music, the game pause, effects, loudness and positional audio. It also shows how an app records its own mix and how each platform shares the speaker with the system and with other apps. Read it before you add sound effects, music or a volume screen to an app. The [`haylen.audio` reference](../lua-api/audio.md) lists every function, option and error.
+This guide explains how a Haylen app plays sound. It covers sounds and how they load, voices, buses, music, the game pause, effects, loudness, positional audio and the acoustics of places. It also shows how an app records its own mix and how each platform shares the speaker with the system and with other apps. Read it before you add sound effects, music or a volume screen to an app. The [`haylen.audio` reference](../lua-api/audio.md) lists every function, option and error.
 
 Haylen mixes sound with the [miniaudio](https://miniaud.io) library. Every audio call runs on the frame thread and returns at once. The mixing itself runs on the audio thread of the platform, which Lua code never touches. When the app has [no audio output](#without-an-audio-output), the mixing runs on the frame thread instead. The [architecture guide](../core/architecture.md) describes the threads.
 
@@ -654,6 +654,82 @@ scene.push({
         bee.position = m.vec3(math.sin(self.angle), 0.5 * math.sin(self.angle * 3), -math.cos(self.angle))
     end,
 })
+```
+
+## Acoustics
+
+Acoustics are what the places of a world do to its sound: a wall between the listener and a voice muffles it, a cave adds its echoes to the steps inside it, and a voice that leaves the cave sounds dry again. The mixer offers four parts for this, which work on every platform and from C++ and Lua alike: the occlusion of a voice, the sends of a voice to other buses, zones that route and send the voices inside them, and the effect of early reflections. A plugin that provides the mixer of the app hears every one of them through the [mixer for plugins](#the-mixer-for-plugins-of-any-language).
+
+### Occlusion
+
+The occlusion of a positional voice tells the mixer what lies between it and the listener, as two shares from `0` to `1`. The direct share lowers what the listener hears straight from the voice and muffles its highs more than its lows, the way a wall lets the bass of music through, so `1` silences the direct sound. The reverb share lowers what the voice sends to reverb buses, since a voice in another room reaches the reverb of the room of the listener less. A voice without a place takes no occlusion, because it stands nowhere.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true, position = {0, 1, -6}})
+
+-- The door closes between the listener and the radio.
+radio.occlusion = {direct = 0.7, reverb = 0.3}
+```
+
+An app sets the occlusion itself, such as from the doors it knows, or lets the bodies of a 3D world set it, as [occlusion from 3D physics](#occlusion-from-3d-physics) shows.
+
+### Sends
+
+A voice plays on its own bus and can also send a share of itself to other buses, such as a bus whose [effects](#effects) hold a reverb. The voice reaches each bus once, its own bus at its volume and every send at its level, so the dry sound and the room sound mix like two cables from one mixing desk. The method `voice:setSend(bus, level)` sets a send, and a level of `0` ends it. The property `voice.bus` moves the voice to another bus while it plays.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+audio.addBus('hall')
+audio.addBusEffect('hall', audio.newEffect('reverb', {roomSize = 0.8, wet = 1, dry = 0}))
+
+local steps = audio.play(assets.load('sfx/steps.ogg'), {loop = true, position = {0, 0, -2}})
+steps:setSend('hall', 0.4)
+```
+
+### Zones
+
+A zone is an area of a space, a box or a sphere, that changes the positional voices inside it: it routes them to its bus, sends them to its reverb bus, or both. A cave, a hall or a car is a zone. The send of a zone grows from nothing at its edge to its level at `blend` meters inside, so a voice that walks into the cave takes its echoes in step by step, and where zones overlap the zone of the highest `priority` wins, such as a closet inside a hall. The mixer places the voices in the zones once per frame, together with their positions. A voice that leaves every zone goes back to its own bus and keeps the sends that the app gave it.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBus('cave')
+audio.addBusEffect('cave', audio.newEffect('reverb', {roomSize = 0.9, wet = 1, dry = 0}))
+audio.addBusEffect('cave', audio.newEffect('earlyReflections', {roomSize = 12, wet = 1, dry = 0}))
+
+-- The voices in the cave send their sound to its reverb, fading in over the first two meters.
+local cave = audio.addZone({center = {0, 2, -30}, halfExtents = {12, 4, 10}, reverbBus = 'cave', send = 0.6, blend = 2})
+```
+
+A zone lives until `zone:remove()` or the end of its owner, a scene by default, and `zone:set(options)` moves or resizes it.
+
+### Early reflections
+
+The first echoes of a room reach the ear a few milliseconds after the sound, from the walls nearest to it, and they tell the size of the room before the reverb fills it. The effect `earlyReflections` plays eight such echoes, each later and quieter, spread across the channels, at the times that sound takes to cross a room of `roomSize` meters, and `damping` softens their highs, as soft walls do. A long reverb after it on the same bus makes the room whole.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.addBus('room')
+audio.addBusEffect('room', audio.newEffect('earlyReflections', {roomSize = 8, damping = 0.4, wet = 0.5}))
+```
+
+### Occlusion from 3D physics
+
+The bodies of a 3D world can set the occlusion of the voices themselves. The method `world:addSoundOcclusion` of [`haylen.physics3d`](../lua-api/physics3d.md#soundocclusion3d) makes an occlusion that casts, after every step and in one batch on the workers, five rays from the listener to each voice it follows: one to the voice and four to points around it. The share of the rays that bodies block sets the occlusion of the voice, so a voice half hidden by a pillar sounds half muffled, and the change glides over `smoothing` seconds, so a voice that passes behind a column fades instead of snapping. The occlusion runs in C++, so a hundred voices cost no call of Lua each.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.5, ignore = {player}})
+local engine = audio.play(assets.load('sfx/engine.ogg'), {loop = true, position = {4, 0, -12}})
+occlusion:add(engine)
 ```
 
 ## Sessions and interruptions

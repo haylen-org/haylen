@@ -55,6 +55,20 @@ MixerClient::Limit MixerValues::fromLimit(const Mixer::Limit& value) noexcept {
     return {.voices = static_cast<std::uint32_t>(voices), .cooldown = value.cooldown, .steal = value.steal, .next = nullptr};
 }
 
+// A bus of 0 leaves the zone without that bus.
+Mixer::Zone MixerValues::toZone(const MixerClient::Zone& value) {
+    Mixer::Zone zone{.space = value.space, .shape = value.shape, .center = value.center, .halfExtents = value.halfExtents, .radius = value.radius, .rotation = value.rotation, .blend = value.blend, .send = value.send, .priority = value.priority};
+    if (value.bus != 0) {
+        zone.bus = toBus(value.bus);
+    }
+
+    if (value.reverbBus != 0) {
+        zone.reverbBus = toBus(value.reverbBus);
+    }
+
+    return zone;
+}
+
 Mixer::BusId MixerValues::toBus(HaylenHandle bus) {
     if (bus == 0 || bus > std::numeric_limits<std::uint32_t>::max()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The handle {} names no bus of the mixer.", bus));

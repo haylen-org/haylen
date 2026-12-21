@@ -32,6 +32,9 @@ class EffectChain final {
     // Does nothing for an effect that is not in the chain.
     void remove(const Effect& effect);
 
+    // Feeds another node from the end of the chain, such as the bus that a voice moves to or the node of its sends.
+    void setDestination(ma_node* value);
+
     [[nodiscard]] const std::vector<std::shared_ptr<Effect>>& getEffects() const noexcept {
         return effects;
     }
