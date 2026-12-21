@@ -1,4 +1,4 @@
-#include "debug/ContractDebugWindow.hpp"
+#include "debug/ContractWindow.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -10,26 +10,26 @@
 
 namespace haylen::debug {
 
-core::Json ContractDebugWindow::buildBody() {
+core::Json ContractWindow::buildBody() {
     revision = client.getRevision();
     return readBody();
 }
 
-void ContractDebugWindow::update(ui::Gui& gui, double) {
+void ContractWindow::update(ui::Gui& gui, double) {
     const std::uint64_t current = client.getRevision();
     if (current == revision) {
         return;
     }
 
     revision = current;
-    gui.replaceChildren(DebugWindow::kBodyId, readBody());
+    gui.replaceChildren(Window::kBodyId, readBody());
 }
 
-void ContractDebugWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
+void ContractWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
     client.hear(event.getId(), event.getName());
 }
 
-core::Json ContractDebugWindow::readBody() const {
+core::Json ContractWindow::readBody() const {
     const std::string subject = "The body of the debug window \"" + std::string(client.getTitle()) + "\"";
     const std::string_view text = client.getBody();
     core::Json body;

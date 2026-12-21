@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `cb960dfc9b96989c4c7dc2f2beed9b7b91a668e6144aef97ecef958ee280bd0c`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `c321b20c79b0b2ae8fd95a728a6a336779b32532efb137c218b6bf1d1e9d124c`.
 #pragma once
 
 #include <cstdint>
@@ -7,17 +7,17 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenDebug.h"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/debug/DebugWindowClient.hpp"
+#include "haylen/debug/WindowClient.hpp"
 
 namespace haylen::debug {
 
-// The client of the service `haylen.debug.DebugWindows`, which calls the table of its provider. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.
-class DebugWindowsClient final {
+// The client of the service `haylen.debug.Windows`, which calls the table of its provider. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.
+class WindowsClient final {
   public:
-    static constexpr std::string_view kName = "haylen.debug.DebugWindows";
+    static constexpr std::string_view kName = "haylen.debug.Windows";
 
-    DebugWindowsClient() = default;
-    explicit DebugWindowsClient(HaylenObject object) noexcept : table(static_cast<const HaylenDebugDebugWindowsTable*>(object.table)), self(object.self) {}
+    WindowsClient() = default;
+    explicit WindowsClient(HaylenObject object) noexcept : table(static_cast<const HaylenDebugWindowsTable*>(object.table)), self(object.self) {}
 
     [[nodiscard]] bool isPresent() const noexcept {
         return table != nullptr;
@@ -26,7 +26,7 @@ class DebugWindowsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle add(DebugWindowClient window, HaylenOwner owner) const {
+    [[nodiscard]] HaylenHandle add(WindowClient window, HaylenOwner owner) const {
         HaylenHandle result{};
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, window.getObject(), owner, &result, failure.getError());
@@ -41,7 +41,7 @@ class DebugWindowsClient final {
     }
 
   private:
-    const HaylenDebugDebugWindowsTable* table = nullptr;
+    const HaylenDebugWindowsTable* table = nullptr;
     void* self = nullptr;
 };
 

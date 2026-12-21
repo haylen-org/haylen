@@ -38,20 +38,20 @@ int InputRecordingBinding::newRecorder(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kRecorderOptions});
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
-    haylen::input::InputRecording::Header header{.identifier = config.identifier, .fixedRate = config.fixedRate};
+    haylen::input::Recording::Header header{.identifier = config.identifier, .fixedRate = config.fixedRate};
     fields.read("buttons", header.buttons);
     fields.read("players", header.players);
     fields.read("data", header.data);
-    lua::Userdata::emplace<haylen::input::InputRecording>(L, std::make_shared<haylen::input::InputRecording>(std::move(header)));
+    lua::Userdata::emplace<haylen::input::Recording>(L, std::make_shared<haylen::input::Recording>(std::move(header)));
     return 1;
 }
 
 // Reads the bytes of `recording:bytes()`, which must come from this app at its fixed rate, since a replay at another rate takes other steps.
 int InputRecordingBinding::loadRecording(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
-    auto recording = std::make_shared<haylen::input::InputRecording>(haylen::input::InputRecording::fromBytes(std::as_bytes(std::span(text.data(), text.size()))));
+    auto recording = std::make_shared<haylen::input::Recording>(haylen::input::Recording::fromBytes(std::as_bytes(std::span(text.data(), text.size()))));
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
-    const haylen::input::InputRecording::Header& header = recording->getHeader();
+    const haylen::input::Recording::Header& header = recording->getHeader();
     if (header.identifier != config.identifier) {
         return luaL_error(L, "The recording belongs to another app.");
     }
@@ -61,19 +61,19 @@ int InputRecordingBinding::loadRecording(lua_State* L) {
         return luaL_error(L, "%s", message.c_str());
     }
 
-    lua::Userdata::emplace<haylen::input::InputRecording>(L, std::move(recording));
+    lua::Userdata::emplace<haylen::input::Recording>(L, std::move(recording));
     return 1;
 }
 
 int InputRecordingBinding::newPlayback(lua_State* L) {
-    std::shared_ptr<haylen::input::InputRecording> recording = lua::Userdata::checkShared<haylen::input::InputRecording>(L, 1);
-    lua::Userdata::emplace<haylen::input::InputPlayback>(L, std::make_shared<haylen::input::InputPlayback>(std::move(recording)));
+    std::shared_ptr<haylen::input::Recording> recording = lua::Userdata::checkShared<haylen::input::Recording>(L, 1);
+    lua::Userdata::emplace<haylen::input::Playback>(L, std::make_shared<haylen::input::Playback>(std::move(recording)));
     return 1;
 }
 
 // Writes the mask of a player for the step, given as an integer or read from the step state of an action map for the buttons of the recording.
 int InputRecordingBinding::write(lua_State* L) {
-    haylen::input::InputRecording& recording = lua::Userdata::check<haylen::input::InputRecording>(L, 1);
+    haylen::input::Recording& recording = lua::Userdata::check<haylen::input::Recording>(L, 1);
     const std::size_t player = readPlayer(L, 2, recording.getHeader().players);
     std::uint32_t mask = 0;
     if (const haylen::input::ActionMap* map = lua::Userdata::test<haylen::input::ActionMap>(L, 3)) {
@@ -94,7 +94,7 @@ int InputRecordingBinding::write(lua_State* L) {
 }
 
 int InputRecordingBinding::advance(lua_State* L) {
-    haylen::input::InputRecording& recording = lua::Userdata::check<haylen::input::InputRecording>(L, 1);
+    haylen::input::Recording& recording = lua::Userdata::check<haylen::input::Recording>(L, 1);
     if (lua_isnoneornil(L, 2)) {
         recording.advance();
         return 0;
@@ -107,39 +107,39 @@ int InputRecordingBinding::advance(lua_State* L) {
 }
 
 int InputRecordingBinding::bytes(lua_State* L) {
-    const std::vector<std::byte> encoded = lua::Userdata::check<haylen::input::InputRecording>(L, 1).toBytes();
+    const std::vector<std::byte> encoded = lua::Userdata::check<haylen::input::Recording>(L, 1).toBytes();
     lua_pushlstring(L, reinterpret_cast<const char*>(encoded.data()), encoded.size());
     return 1;
 }
 
 int InputRecordingBinding::recordingSteps(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::InputRecording>(L, 1).getStepCount()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::Recording>(L, 1).getStepCount()));
     return 1;
 }
 
 int InputRecordingBinding::recordingPlayers(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::InputRecording>(L, 1).getHeader().players));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::Recording>(L, 1).getHeader().players));
     return 1;
 }
 
 int InputRecordingBinding::recordingButtons(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::input::InputRecording>(L, 1).getHeader().buttons);
+    lua::Stack::push(L, lua::Userdata::check<haylen::input::Recording>(L, 1).getHeader().buttons);
     return 1;
 }
 
 int InputRecordingBinding::recordingData(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::input::InputRecording>(L, 1).getHeader().data);
+    lua::Stack::push(L, lua::Userdata::check<haylen::input::Recording>(L, 1).getHeader().data);
     return 1;
 }
 
 int InputRecordingBinding::mask(lua_State* L) {
-    const haylen::input::InputPlayback& playback = lua::Userdata::check<haylen::input::InputPlayback>(L, 1);
+    const haylen::input::Playback& playback = lua::Userdata::check<haylen::input::Playback>(L, 1);
     lua_pushinteger(L, static_cast<lua_Integer>(playback.getMask(readPlayer(L, 2, playback.getRecording().getHeader().players))));
     return 1;
 }
 
 int InputRecordingBinding::hash(lua_State* L) {
-    const std::optional<std::uint32_t> value = lua::Userdata::check<haylen::input::InputPlayback>(L, 1).getHash();
+    const std::optional<std::uint32_t> value = lua::Userdata::check<haylen::input::Playback>(L, 1).getHash();
     if (!value) {
         lua_pushnil(L);
         return 1;
@@ -150,12 +150,12 @@ int InputRecordingBinding::hash(lua_State* L) {
 }
 
 int InputRecordingBinding::play(lua_State* L) {
-    lua::Userdata::check<haylen::input::InputPlayback>(L, 1).advance();
+    lua::Userdata::check<haylen::input::Playback>(L, 1).advance();
     return 0;
 }
 
 int InputRecordingBinding::seek(lua_State* L) {
-    haylen::input::InputPlayback& playback = lua::Userdata::check<haylen::input::InputPlayback>(L, 1);
+    haylen::input::Playback& playback = lua::Userdata::check<haylen::input::Playback>(L, 1);
     const lua_Integer step = luaL_checkinteger(L, 2);
     if (step < 0 || step > static_cast<lua_Integer>(playback.getRecording().getStepCount())) {
         return luaL_error(L, "The playback has steps from 0 to %d.", static_cast<int>(playback.getRecording().getStepCount()));
@@ -166,28 +166,28 @@ int InputRecordingBinding::seek(lua_State* L) {
 }
 
 int InputRecordingBinding::playbackStep(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::InputPlayback>(L, 1).getStep()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::Playback>(L, 1).getStep()));
     return 1;
 }
 
 int InputRecordingBinding::playbackSteps(lua_State* L) {
-    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::InputPlayback>(L, 1).getRecording().getStepCount()));
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::input::Playback>(L, 1).getRecording().getStepCount()));
     return 1;
 }
 
 int InputRecordingBinding::finished(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::input::InputPlayback>(L, 1).isFinished());
+    lua::Stack::push(L, lua::Userdata::check<haylen::input::Playback>(L, 1).isFinished());
     return 1;
 }
 
 int InputRecordingBinding::playbackData(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::input::InputPlayback>(L, 1).getRecording().getHeader().data);
+    lua::Stack::push(L, lua::Userdata::check<haylen::input::Playback>(L, 1).getRecording().getHeader().data);
     return 1;
 }
 
 void InputRecordingBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::input::InputRecording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("bytes", &bytes).property("steps", &recordingSteps).property("players", &recordingPlayers).property("buttons", &recordingButtons).property("data", &recordingData).install();
-    lua::ClassBuilder<haylen::input::InputPlayback>(L).function("mask", &lua::Binding::native<&mask>).function("hash", &hash).function("advance", &play).function("seek", &seek).property("step", &playbackStep).property("steps", &playbackSteps).property("finished", &finished).property("data", &playbackData).install();
+    lua::ClassBuilder<haylen::input::Recording>(L).function("write", &lua::Binding::native<&write>).function("advance", &lua::Binding::native<&advance>).function("bytes", &bytes).property("steps", &recordingSteps).property("players", &recordingPlayers).property("buttons", &recordingButtons).property("data", &recordingData).install();
+    lua::ClassBuilder<haylen::input::Playback>(L).function("mask", &lua::Binding::native<&mask>).function("hash", &hash).function("advance", &play).function("seek", &seek).property("step", &playbackStep).property("steps", &playbackSteps).property("finished", &finished).property("data", &playbackData).install();
 }
 
 void InputRecordingBinding::addFunctions(lua_State* L) {

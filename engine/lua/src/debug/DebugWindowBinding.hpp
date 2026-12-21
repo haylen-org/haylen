@@ -4,7 +4,7 @@
 #include <memory>
 #include <string_view>
 
-#include "debug/ScriptedDebugWindow.hpp"
+#include "debug/ScriptedWindow.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -30,9 +30,9 @@ class DebugWindowBinding final {
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::lua::debug::ScriptedDebugWindow> {
+template <> struct Type<haylen::lua::debug::ScriptedWindow> {
     static constexpr const char* kName = "haylen.DebugWindow";
-    using Storage = std::weak_ptr<haylen::lua::debug::ScriptedDebugWindow>;
+    using Storage = std::weak_ptr<haylen::lua::debug::ScriptedWindow>;
 };
 
 } // namespace haylen::lua

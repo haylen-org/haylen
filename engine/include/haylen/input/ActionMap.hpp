@@ -27,7 +27,7 @@
 
 namespace haylen::input {
 
-class InputPlayback;
+class Playback;
 class VirtualInput;
 
 // Maps named gameplay actions to devices in definition order. Buttons report edges, axes report [-1, 1] and vectors report a length up to 1.
@@ -205,7 +205,7 @@ class ActionMap final {
     }
 
     // Plays the masks of a player of a recording in place of the bindings of the actions named like its buttons. Each fixed step takes the mask of the current step of the playback, so the step state, the buffered presses and the sequences of those actions replay exactly, while their bindings read as up. The app advances the playback after its steps. Throws `std::invalid_argument` for a player that the recording does not have.
-    void play(std::shared_ptr<const InputPlayback> value, std::size_t player);
+    void play(std::shared_ptr<const Playback> value, std::size_t player);
     // Gives the played actions back to their bindings, which wait until they let go.
     void stop() noexcept;
     [[nodiscard]] bool isPlaying() const noexcept {
@@ -358,7 +358,7 @@ class ActionMap final {
     bool frozen = false;
     core::RingBuffer<Press> presses{Trigger::kMaxSequence};
     double stepTime = 0.0;
-    std::shared_ptr<const InputPlayback> playback;
+    std::shared_ptr<const Playback> playback;
     std::size_t playedPlayer = 0;
     // The actions named like the buttons of the recording that plays, by their place in the map.
     std::vector<std::size_t> playedActions;

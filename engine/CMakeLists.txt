@@ -625,11 +625,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Console.cpp
   src/debug/ConsoleCommandsService.cpp
   src/debug/ConsoleService.cpp
-  src/debug/ContractDebugWindow.cpp
+  src/debug/ContractWindow.cpp
   src/debug/Counters.cpp
   src/debug/DebugPlugin.cpp
-  src/debug/DebugWindowFrame.cpp
-  src/debug/DebugWindowsService.cpp
+  src/debug/WindowFrame.cpp
+  src/debug/WindowsService.cpp
   src/debug/DrawingsService.cpp
   src/debug/GuiCommands.cpp
   src/debug/Inspector.cpp
@@ -701,8 +701,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/GestureRecognizer.cpp
   src/input/GlyphSets.cpp
   src/input/Input.cpp
-  src/input/InputPlayback.cpp
-  src/input/InputRecording.cpp
+  src/input/Playback.cpp
+  src/input/Recording.cpp
   src/input/DevicesService.cpp
   src/input/FiltersService.cpp
   src/input/GamepadMotion.cpp
@@ -973,7 +973,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Selection.cpp
   src/text/Style.cpp
   src/text/SystemFonts.cpp
-  src/text/TextFit.cpp
+  src/text/Fit.cpp
   src/text/TextPlugin.cpp
   src/text/TrueTypeFont.cpp
   src/timers/TimersPlugin.cpp
@@ -1647,7 +1647,7 @@ if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM
     target_sources(haylen PRIVATE src/runtime/apple/Program.cpp)
   elseif(WIN32 AND NOT HAYLEN_PORT_PLATFORM)
     set_target_properties(haylen PROPERTIES WIN32_EXECUTABLE ON)
-    target_sources(haylen PRIVATE platform/windows/haylen.manifest src/gpu/windows/GpuPreferenceExports.cpp)
+    target_sources(haylen PRIVATE platform/windows/haylen.manifest src/gpu/windows/AdapterPreferenceExports.cpp)
   elseif(EMSCRIPTEN)
     haylen_setup_web_page(haylen "")
   elseif(NOT HAYLEN_PORT_PLATFORM)

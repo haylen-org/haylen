@@ -11,8 +11,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/input/InputPlayback.hpp"
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Playback.hpp"
+#include "haylen/input/Recording.hpp"
 #include "haylen/input/VirtualInput.hpp"
 
 namespace haylen::input {
@@ -141,13 +141,13 @@ TEST_F(ActionSequencesTest, FollowsTheFacing) {
 }
 
 TEST_F(ActionSequencesTest, ReplaysTheMasksOfARecording) {
-    auto recording = std::make_shared<InputRecording>(InputRecording::Header{.buttons = {"defend", "up", "attack"}});
+    auto recording = std::make_shared<Recording>(Recording::Header{.buttons = {"defend", "up", "attack"}});
     for (const std::uint32_t mask : {1U, 0U, 2U, 0U, 4U, 4U}) {
         recording->write(0, mask);
         recording->advance();
     }
 
-    auto playback = std::make_shared<InputPlayback>(recording);
+    auto playback = std::make_shared<Playback>(recording);
     EXPECT_THROW(map.play(playback, 1), std::invalid_argument);
     map.play(playback, 0);
     EXPECT_TRUE(map.isPlaying());

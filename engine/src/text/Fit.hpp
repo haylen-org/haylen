@@ -11,7 +11,7 @@
 namespace haylen::text {
 
 // Lays plain text out in its style, at the largest size that fits the block in its box when the minimum scale of the style is below 1, as `Style` describes.
-class TextFit final {
+class Fit final {
   public:
     // Lays the text out into the layout with the family, or with the lone font when there is no family, trying sizes in the layout the workspace keeps for them.
     static void layout(std::string_view text, const Style& style, const FontFamily* family, Font* font, LayoutBuilder::Workspace& workspace, Layout& laid);

@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "text/TextFit.hpp"
+#include "text/Fit.hpp"
 
 namespace haylen::text {
 
@@ -48,7 +48,7 @@ std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const S
         next = std::make_shared<Layout>();
     }
 
-    TextFit::layout(text, style, family, font, workspace, *next);
+    Fit::layout(text, style, family, font, workspace, *next);
     return store(text, style);
 }
 

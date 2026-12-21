@@ -4,15 +4,15 @@
 #include <string_view>
 
 #include "haylen/core/Json.hpp"
-#include "haylen/debug/DebugWindow.hpp"
-#include "haylen/debug/DebugWindowClient.hpp"
+#include "haylen/debug/Window.hpp"
+#include "haylen/debug/WindowClient.hpp"
 
 namespace haylen::debug {
 
-// A window of the debug tools that a plugin adds through `haylen.debug.DebugWindows`. It builds its body again from the trees that the plugin gives whenever the revision of the window changes, and hands the plugin the id of the node and the name of every event of its nodes.
-class ContractDebugWindow final : public DebugWindow {
+// A window of the debug tools that a plugin adds through `haylen.debug.Windows`. It builds its body again from the trees that the plugin gives whenever the revision of the window changes, and hands the plugin the id of the node and the name of every event of its nodes.
+class ContractWindow final : public Window {
   public:
-    explicit ContractDebugWindow(DebugWindowClient window) noexcept : client(window) {}
+    explicit ContractWindow(WindowClient window) noexcept : client(window) {}
 
     [[nodiscard]] std::string_view getTitle() const override {
         return client.getTitle();
@@ -32,7 +32,7 @@ class ContractDebugWindow final : public DebugWindow {
     // Reads the body that the plugin gives, which must be a JSON array of node trees.
     [[nodiscard]] core::Json readBody() const;
 
-    DebugWindowClient client;
+    WindowClient client;
     std::uint64_t revision = 0;
 };
 

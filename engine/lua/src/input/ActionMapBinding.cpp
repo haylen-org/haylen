@@ -208,7 +208,7 @@ int ActionMapBinding::contexts(lua_State* L, haylen::input::ActionMap& map, int)
 
 // Plays a player of a playback with `play(playback, {player})`, where the player counts from 1 and is 1 when it is left out.
 int ActionMapBinding::play(lua_State* L, haylen::input::ActionMap& map, int first) {
-    const std::shared_ptr<haylen::input::InputPlayback>& playback = lua::Userdata::checkShared<haylen::input::InputPlayback>(L, first);
+    const std::shared_ptr<haylen::input::Playback>& playback = lua::Userdata::checkShared<haylen::input::Playback>(L, first);
     lua_Integer player = 1;
     if (!lua_isnoneornil(L, first + 1)) {
         luaL_checktype(L, first + 1, LUA_TTABLE);

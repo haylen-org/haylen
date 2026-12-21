@@ -22,7 +22,7 @@
 namespace haylen::lua::debug {
 
 void DebugWindowBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedDebugWindow>(L).method<&ScriptedDebugWindow::refresh>("refresh").function("remove", &lua::Binding::native<&remove>).property("title", &lua::Binding::method<&ScriptedDebugWindow::getTitle>).accessor<&ScriptedDebugWindow::isShown, &ScriptedDebugWindow::setShown>("shown").install();
+    lua::ClassBuilder<ScriptedWindow>(L).method<&ScriptedWindow::refresh>("refresh").function("remove", &lua::Binding::native<&remove>).property("title", &lua::Binding::method<&ScriptedWindow::getTitle>).accessor<&ScriptedWindow::isShown, &ScriptedWindow::setShown>("shown").install();
 }
 
 void DebugWindowBinding::addFunctions(lua_State* L) {
@@ -56,12 +56,12 @@ int DebugWindowBinding::addWindow(lua_State* L) {
         throw std::invalid_argument("A debug window needs a \"title\".");
     }
 
-    haylen::debug::DebugWindow::Side side = haylen::debug::DebugWindow::Side::Start;
+    haylen::debug::Window::Side side = haylen::debug::Window::Side::Start;
     if (lua_getfield(L, 1, "side") != LUA_TNIL) {
-        side = lua::Stack::read<haylen::debug::DebugWindow::Side>(L, -1);
+        side = lua::Stack::read<haylen::debug::Window::Side>(L, -1);
     }
 
-    math::Vec2 size = haylen::debug::DebugWindow::kSize;
+    math::Vec2 size = haylen::debug::Window::kSize;
     if (lua_getfield(L, 1, "width") != LUA_TNIL) {
         size.x = lua::Stack::read<float>(L, -1);
     }
@@ -71,26 +71,26 @@ int DebugWindowBinding::addWindow(lua_State* L) {
     }
 
     lua_pop(L, 3);
-    ScriptedDebugWindow::Functions functions{.body = readFunction(L, "body", owner), .listener = readFunction(L, "on", owner), .closed = readFunction(L, "onClose", owner)};
+    ScriptedWindow::Functions functions{.body = readFunction(L, "body", owner), .listener = readFunction(L, "on", owner), .closed = readFunction(L, "onClose", owner)};
     if (!functions.body) {
         throw std::invalid_argument("A debug window needs a \"body\" function that returns the node tables of its body.");
     }
 
-    auto window = std::make_shared<ScriptedDebugWindow>(L, std::move(title), side, size, std::move(functions));
+    auto window = std::make_shared<ScriptedWindow>(L, std::move(title), side, size, std::move(functions));
     haylen::core::Connection connection = lua::Runtime::getEngine(L).getService<haylen::debug::DebugPlugin>().addWindow(window);
     if (owner != 0) {
         lua::Owners::add(L, owner, connection);
     }
 
     window->setConnection(std::move(connection));
-    lua::Userdata::emplace<ScriptedDebugWindow>(L, window);
+    lua::Userdata::emplace<ScriptedWindow>(L, window);
     return 1;
 }
 
 // The handle keeps the window while it leaves the tools, which let go of it then, and a window that already left stays gone.
 int DebugWindowBinding::remove(lua_State* L) {
-    const auto* storage = static_cast<const std::weak_ptr<ScriptedDebugWindow>*>(luaL_checkudata(L, 1, lua::Type<ScriptedDebugWindow>::kName));
-    if (const std::shared_ptr<ScriptedDebugWindow> window = storage->lock()) {
+    const auto* storage = static_cast<const std::weak_ptr<ScriptedWindow>*>(luaL_checkudata(L, 1, lua::Type<ScriptedWindow>::kName));
+    if (const std::shared_ptr<ScriptedWindow> window = storage->lock()) {
         window->remove();
     }
 

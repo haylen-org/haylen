@@ -10,7 +10,7 @@
 namespace haylen::input {
 
 // The buttons of every player on every fixed step of a run, with what a replay needs to reproduce it: the names of the buttons, the identifier of the app, the fixed rate, data of the app such as the states of its random generators, and an optional hash of the state of the app on each step that tells where a replay diverges. A step holds one mask per player whose bit `n` is the button `n`, which `ActionMap::isStepDown` reads and `ActionMap::play` plays back.
-class InputRecording final {
+class Recording final {
   public:
     static constexpr std::size_t kMaxPlayers = 16;
     static constexpr std::size_t kMaxButtons = 32;
@@ -27,7 +27,7 @@ class InputRecording final {
     };
 
     // Throws `std::invalid_argument` for a header without buttons or players, with more than the bounds above, or with a name longer than `kMaxNameSize`.
-    explicit InputRecording(Header value);
+    explicit Recording(Header value);
 
     // Sets the mask of a player for the step that `advance` closes, 0 until it is set. Throws `std::out_of_range` for a player the recording does not have and `std::invalid_argument` for a mask with a bit at or above the count of buttons.
     void write(std::size_t player, std::uint32_t mask);
@@ -48,7 +48,7 @@ class InputRecording final {
     [[nodiscard]] std::vector<std::byte> toBytes() const;
 
     // Throws `std::invalid_argument` with `The input recording is malformed: <reason>.` for bytes that are not a whole recording of this format.
-    [[nodiscard]] static InputRecording fromBytes(std::span<const std::byte> bytes);
+    [[nodiscard]] static Recording fromBytes(std::span<const std::byte> bytes);
 
   private:
     static constexpr std::uint8_t kVersion = 1;

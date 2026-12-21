@@ -61,7 +61,7 @@ haylen_port(
     "${CMAKE_CURRENT_LIST_DIR}/runtime/ConsoleServices.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/runtime/ConsoleWindow.cpp"
   RUNTIME_LIBRARIES console-sdk::system
-  DEVICE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/gpu/PortDevice.cpp"
+  DEVICE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/gpu/Device.cpp"
   DEVICE_LIBRARIES console-sdk::graphics
   SHADER_LANGUAGES spirv
   SHADER_COMMAND "${CMAKE_CURRENT_LIST_DIR}/tools/port-shaders" --sdk "$ENV{CONSOLE_SDK}"
@@ -86,7 +86,7 @@ haylen_port(
 | `RUNTIME_SOURCES` | The sources of the runtime of the platform, which `haylen-runtime` compiles instead of the SDL platform layer, the Android runtime and the services of the engine. |
 | `RUNTIME_LIBRARIES` | The libraries that the runtime links, such as the targets of the SDK. |
 | `GRAPHICS_APIS` | The graphics APIs of the engine whose devices the port compiles, by their names in `core::EnumNames<gpu::Device::Api>`, such as `openGl`. |
-| `DEVICE_SOURCES` | The sources of the device of the API `port`, which `haylen-gpu` compiles. They define `port::PortDevice::create`. |
+| `DEVICE_SOURCES` | The sources of the device of the API `port`, which `haylen-gpu` compiles. They define `port::Device::create`. |
 | `DEVICE_LIBRARIES` | The libraries that the device links. |
 | `SHADER_LANGUAGES` | The languages of `haylen-shaderc` that the shader tool of the port reads, such as `spirv` or `hlsl5`. The shader packages of the engine carry them. |
 | `SHADER_COMMAND` | The shader tool of the port, which the shader compiler runs on every stage of the first language of `SHADER_LANGUAGES`, with the file of the code of the stage and the file to write after its last argument. The compiler writes what it wrote into the `port` target of the package. |
@@ -182,7 +182,7 @@ A port reaches the engine through the headers of `engine/include/haylen/port/`, 
 | `Process.hpp` | `port::Process`, which starts the process with the `port::Process::Runtime` of the port through `start` and finds the services of the contract that the runtime reaches through `findService`, such as `haylen.core.Embedding` and `haylen.platform.EventQueue`. |
 | `Provision.hpp` | `port::Provision`, a service of the plugin contract that the port provides for a capability it has, with its provider. |
 | `CheckingDevice.hpp` | `port::CheckingDevice`, which makes the checking device, which draws nothing and checks every call against the contract of `gpu::Device`. |
-| `PortDevice.hpp` | `port::PortDevice`, the device of the API `port` that a port with a graphics API of its own defines. |
+| `Device.hpp` | `port::Device`, the device of the API `port` that a port with a graphics API of its own defines. |
 
 The value types that the API takes are public too, such as `platform::Display`, `platform::WindowStyle`, `platform::SystemFont`, `platform::PixelDensityCap`, `gpu::Surface` and `gpu::DeviceOptions`.
 
@@ -308,16 +308,16 @@ A platform whose graphics API the engine already has names it in `GRAPHICS_APIS`
 
 ### A device of its own
 
-A port whose graphics API the engine has no device of defines the class `port::PortDevice` of `haylen/port/PortDevice.hpp`:
+A port whose graphics API the engine has no device of defines the class `port::Device` of `haylen/port/Device.hpp`:
 
 ```cpp
-#include "haylen/port/PortDevice.hpp"
+#include "haylen/port/Device.hpp"
 
 #include "ConsoleDevice.hpp"
 
 namespace haylen::port {
 
-std::unique_ptr<gpu::Device> PortDevice::create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) {
+std::unique_ptr<gpu::Device> Device::create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) {
     return std::make_unique<ConsoleDevice>(surface, options);
 }
 
@@ -412,7 +412,7 @@ These steps are the same for every console:
 2. **Make the private repositories.** Create one for the port, such as `haylen-console`, with `port.cmake`, a `runtime/` folder for the window, the entry point and the services, a `gpu/` folder for the device when the console needs one, a `tools/` folder for the shader command, the CMake toolchain file of the SDK, the Python package of its engine port and its backend, and the scripts of its continuous integration. Create another one for the console plugin.
 3. **Build the test port first.** Run `haylen engine test --port` on a desktop to see the mechanism work, and read `engine/tests/data/port`, the smallest complete port, before writing your own.
 4. **Write the runtime.** Implement the window, the runtime and the services that [the platform runtime](#the-platform-runtime) lists, on the SDL port of the console or on its SDK alone. Start every service with the answer its contract gives for a platform that lacks it, then fill in the services the console has.
-5. **Choose the GPU device.** Name a graphics API of the engine in `GRAPHICS_APIS` when the console runs one, or write `port::PortDevice` for its own graphics API, as [the GPU device](#the-gpu-device) explains. Start from `gpu::NullDevice` so apps run before the device draws.
+5. **Choose the GPU device.** Name a graphics API of the engine in `GRAPHICS_APIS` when the console runs one, or write `port::Device` for its own graphics API, as [the GPU device](#the-gpu-device) explains. Start from `gpu::NullDevice` so apps run before the device draws.
 6. **Write the shader command.** Pick the language of `haylen-shaderc` that the shader compiler of the SDK reads, name it in `SHADER_LANGUAGES`, and make `SHADER_COMMAND` write the compiled code into the `port` target, as [the shaders section](#shaders) shows.
 7. **Write the engine port and the backend.** Implement `EnginePort` so `haylen sdk build` installs the SDK of the console with its manifest, and `PlatformBackend` so `haylen app build` generates and builds the project of an app with the tool of the SDK, as [the tooling of a port](#the-tooling-of-a-port) explains, and check both with `haylen doctor`.
 8. **Build and play.** Build the SDK, then play the app of `engine/tests/data/port-app` on the development kit until it quits with the status `0`.
@@ -441,7 +441,7 @@ Every port, whatever the platform, implements the same parts of the engine:
 | System | The name of the platform and the device kind of `haylen.platform.System`, the displays with the outputs of `haylen.platform.Outputs` where the platform shows the app on other displays, the safe area of the screen where it has one and the reports of `haylen.platform.SystemState`, such as the theme, the battery and the languages. |
 | Lifecycle | The app states `active`, `inactive` and `background`, suspend and resume, and low memory, handed to the player as events. |
 | Audio | The `haylen.platform.AudioOutput` of the services, which plays the mix of each app on the audio system of the console. |
-| Graphics | A device of the engine named in `GRAPHICS_APIS`, or `port::PortDevice` with the shader command. |
+| Graphics | A device of the engine named in `GRAPHICS_APIS`, or `port::Device` with the shader command. |
 | Optional services | The services of [the services of a port](#the-services-of-a-port) that the platform has, such as video, the media session and the native parts of plugins, while the engine answers for each one it lacks. |
 | Tooling | The engine port that builds the SDK and the backend that generates, builds, verifies, runs and packages apps. |
 

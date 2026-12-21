@@ -290,10 +290,10 @@ panel = debug.addWindow({
 })
 ```
 
-In C++, a class derives `debug::DebugWindow` of `haylen/debug/DebugWindow.hpp` and joins the tools with `DebugPlugin::addWindow`, with a `core::Lifetime` that removes it. The window gives the nodes of its body as JSON once, changes them on its `ui::Gui` in `update` only when what they show changed, so a frame that shows the same allocates nothing, and hears the events of its nodes in `hear`.
+In C++, a class derives `debug::Window` of `haylen/debug/Window.hpp` and joins the tools with `DebugPlugin::addWindow`, with a `core::Lifetime` that removes it. The window gives the nodes of its body as JSON once, changes them on its `ui::Gui` in `update` only when what they show changed, so a frame that shows the same allocates nothing, and hears the events of its nodes in `hear`.
 
 ```cpp
-class SpawnerWindow final : public debug::DebugWindow {
+class SpawnerWindow final : public debug::Window {
   public:
     [[nodiscard]] std::string_view getTitle() const override {
         return "Spawner";
@@ -328,7 +328,7 @@ class SpawnerWindow final : public debug::DebugWindow {
 const core::Connection spawner = engine.getService<debug::DebugPlugin>().addWindow(std::make_shared<SpawnerWindow>(), getLifetime());
 ```
 
-A plugin of any language adds a window through the service `haylen.debug.DebugWindows` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugdebugwindows) lists. Its `add` takes an object of the interface `haylen.debug.DebugWindow` and the owner of the window: `getTitle`, `isShown`, `getBody`, which answers the nodes of the body as a JSON array, `getRevision`, whose change makes the window read its body again, `hear`, which takes the id of a node and the name of its event, and `close`.
+A plugin of any language adds a window through the service `haylen.debug.Windows` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugwindows) lists. Its `add` takes an object of the interface `haylen.debug.Window` and the owner of the window: `getTitle`, `isShown`, `getBody`, which answers the nodes of the body as a JSON array, `getRevision`, whose change makes the window read its body again, `hear`, which takes the id of a node and the name of its event, and `close`.
 
 ## The GUI inspector
 

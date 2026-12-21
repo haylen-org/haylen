@@ -5,22 +5,22 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/input/InputPlayback.hpp"
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Playback.hpp"
+#include "haylen/input/Recording.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::input::InputRecording> {
+template <> struct Type<haylen::input::Recording> {
     static constexpr const char* kName = "haylen.InputRecording";
-    using Storage = std::shared_ptr<haylen::input::InputRecording>;
+    using Storage = std::shared_ptr<haylen::input::Recording>;
 };
 
-template <> struct Type<haylen::input::InputPlayback> {
+template <> struct Type<haylen::input::Playback> {
     static constexpr const char* kName = "haylen.InputPlayback";
-    using Storage = std::shared_ptr<haylen::input::InputPlayback>;
+    using Storage = std::shared_ptr<haylen::input::Playback>;
 };
 
 } // namespace haylen::lua

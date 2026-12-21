@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 83 of the contract.
+The engine follows version 84 of the contract.
 
 ## The context content
 
@@ -673,9 +673,9 @@ An interface. The handler of a command of the developer console. The C++ layer c
 | --- | --- | --- | --- | --- |
 | `run(arguments: string)` | `string` | `frame` | `invalid`, `failed` | Runs the command with the arguments that the console checked and converted, and returns the text that the console prints. A failure fails the command with its message. |
 
-### `haylen.debug.DebugWindow`
+### `haylen.debug.Window`
 
-An interface. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report. The C++ layer calls it through `debug::DebugWindowClient` and implements it through `debug::DebugWindowProvider`.
+An interface. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report. The C++ layer calls it through `debug::WindowClient` and implements it through `debug::WindowProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -747,14 +747,14 @@ A singleton service. The inspector, which lists and edits the values of the scen
 | `list(path: string)` | `string` | `frame` | `invalid`, `unsupported` | Lists the values at a path, or the roots for an empty path. |
 | `set(path: string, value: string)` | Nothing | `frame` | `invalid`, `unsupported` | Sets a number, a boolean or a string at a path, through the same setter as the scripts, which may refuse it. |
 
-### `haylen.debug.DebugWindows`
+### `haylen.debug.Windows`
 
-A registry service. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added. The C++ layer calls it through `debug::DebugWindowsClient` and implements it through `debug::DebugWindowsProvider`.
+A registry service. The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added. The C++ layer calls it through `debug::WindowsClient` and implements it through `debug::WindowsProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `add(window: object<DebugWindow>, owner: owner)` | `handle<DebugWindow>` | `frame` | `invalid`, `stale` | Adds a window under an owner whose end removes it. |
-| `remove(window: handle<DebugWindow>)` | Nothing | `frame` | `stale` | Removes a window. |
+| `add(window: object<Window>, owner: owner)` | `handle<Window>` | `frame` | `invalid`, `stale` | Adds a window under an owner whose end removes it. |
+| `remove(window: handle<Window>)` | Nothing | `frame` | `stale` | Removes a window. |
 
 ## The context input
 

@@ -249,7 +249,7 @@ install(FILES ${haylen_installed_shaders} DESTINATION "${HAYLEN_SDK_SHARE_DIR}/s
 install(FILES "${HAYLEN_CMAKE_DIR}/haylen-app.cmake" "${HAYLEN_CMAKE_DIR}/haylen-prefix-maps.cmake" "${HAYLEN_CMAKE_DIR}/haylen-link-content.cmake" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/cmake" COMPONENT haylen-sdk)
 install(DIRECTORY "${HAYLEN_ENGINE_DIR}/platform/web" "${HAYLEN_ENGINE_DIR}/platform/apple" "${HAYLEN_ENGINE_DIR}/platform/windows" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/platform" COMPONENT haylen-sdk)
 if(WIN32)
-  install(FILES "${HAYLEN_ENGINE_DIR}/src/gpu/windows/GpuPreferenceExports.cpp" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/src/gpu/windows" COMPONENT haylen-sdk)
+  install(FILES "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/src/gpu/windows" COMPONENT haylen-sdk)
 endif()
 if(APPLE)
   install(FILES "${HAYLEN_ENGINE_DIR}/src/runtime/apple/Program.cpp" DESTINATION "${HAYLEN_SDK_SHARE_DIR}/src/runtime/apple" COMPONENT haylen-sdk)

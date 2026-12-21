@@ -1,4 +1,4 @@
-#include "debug/ScriptedDebugWindow.hpp"
+#include "debug/ScriptedWindow.hpp"
 
 #include <lua.hpp>
 
@@ -15,10 +15,10 @@
 
 namespace haylen::lua::debug {
 
-ScriptedDebugWindow::ScriptedDebugWindow(lua_State* L, std::string windowTitle, Side windowSide, math::Vec2 windowSize, Functions windowFunctions) : state(lua::Runtime::getMainThread(L)), title(std::move(windowTitle)), side(windowSide), size(windowSize), functions(std::move(windowFunctions)) {}
+ScriptedWindow::ScriptedWindow(lua_State* L, std::string windowTitle, Side windowSide, math::Vec2 windowSize, Functions windowFunctions) : state(lua::Runtime::getMainThread(L)), title(std::move(windowTitle)), side(windowSide), size(windowSize), functions(std::move(windowFunctions)) {}
 
 // An empty table reads as an empty object, which is an empty body too.
-core::Json ScriptedDebugWindow::buildBody() {
+core::Json ScriptedWindow::buildBody() {
     refreshing = false;
     const lua::StackScope scope(state);
     if (!functions.body->push(state)) {
@@ -42,14 +42,14 @@ core::Json ScriptedDebugWindow::buildBody() {
     return body;
 }
 
-void ScriptedDebugWindow::update(ui::Gui& gui, double) {
+void ScriptedWindow::update(ui::Gui& gui, double) {
     if (refreshing) {
         gui.replaceChildren(kBodyId, buildBody());
     }
 }
 
 // The listener takes one table with the fields of the event, its `id` and its `name`, as the handlers of `haylen.ui` take it.
-void ScriptedDebugWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
+void ScriptedWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
     const lua::StackScope scope(state);
     if (!functions.listener || !functions.listener->push(state)) {
         return;
@@ -63,7 +63,7 @@ void ScriptedDebugWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
     lua::Runtime::protectedCall(state, 1, 0);
 }
 
-void ScriptedDebugWindow::close() {
+void ScriptedWindow::close() {
     shown = false;
     const lua::StackScope scope(state);
     if (functions.closed && functions.closed->push(state)) {
@@ -71,7 +71,7 @@ void ScriptedDebugWindow::close() {
     }
 }
 
-void ScriptedDebugWindow::remove() {
+void ScriptedWindow::remove() {
     shown = false;
     connection.disconnect();
 }

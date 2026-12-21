@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9440e3404386ea76dc4e07b110b63cb269d8fd20f2b621cb1760ab497869c253`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `6cac76ad1573197bd6e3ac4ed0ef15c42b9bc37b3d7813f391d7a7f261736bb8`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -66,7 +66,7 @@ typedef struct HaylenDebugConsoleCommandTable {
 } HaylenDebugConsoleCommandTable;
 
 // A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
-typedef struct HaylenDebugDebugWindowTable {
+typedef struct HaylenDebugWindowTable {
     // Returns the title of the window.
     HaylenString (*getTitle)(void* self);
     // Returns whether the window shows in this frame.
@@ -79,7 +79,7 @@ typedef struct HaylenDebugDebugWindowTable {
     HaylenResult (*hear)(void* self, HaylenString node, HaylenString event, HaylenError* error);
     // Hears that the person closed the window, which stops showing it.
     void (*close)(void* self);
-} HaylenDebugDebugWindowTable;
+} HaylenDebugWindowTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugDrawingsTable`.
 static const char HAYLEN_DEBUG_DRAWINGS_SERVICE[] = "haylen.debug.Drawings";
@@ -150,16 +150,16 @@ typedef struct HaylenDebugInspectorTable {
     HaylenResult (*set)(void* self, HaylenString path, HaylenString value, HaylenError* error);
 } HaylenDebugInspectorTable;
 
-// The qualified name by which plugins provide and require the service whose table is `HaylenDebugDebugWindowsTable`.
-static const char HAYLEN_DEBUG_DEBUG_WINDOWS_SERVICE[] = "haylen.debug.DebugWindows";
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugWindowsTable`.
+static const char HAYLEN_DEBUG_WINDOWS_SERVICE[] = "haylen.debug.Windows";
 
 // The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.
-typedef struct HaylenDebugDebugWindowsTable {
+typedef struct HaylenDebugWindowsTable {
     // Adds a window under an owner whose end removes it.
     HaylenResult (*add)(void* self, HaylenObject window, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a window.
     HaylenResult (*remove)(void* self, HaylenHandle window, HaylenError* error);
-} HaylenDebugDebugWindowsTable;
+} HaylenDebugWindowsTable;
 
 #ifdef __cplusplus
 }

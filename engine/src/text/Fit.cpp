@@ -1,11 +1,11 @@
-#include "text/TextFit.hpp"
+#include "text/Fit.hpp"
 
 #include <utility>
 
 namespace haylen::text {
 
 // Text that fits at its size keeps it, text that does not fit even at the smallest size takes that size, and otherwise the range between the two halves until the largest size that fits is known closely.
-void TextFit::layout(std::string_view text, const Style& style, const FontFamily* family, Font* font, LayoutBuilder::Workspace& workspace, Layout& laid) {
+void Fit::layout(std::string_view text, const Style& style, const FontFamily* family, Font* font, LayoutBuilder::Workspace& workspace, Layout& laid) {
     Style fitted = style;
     if (!style.wrap) {
         fitted.maxWidth = 0.0F;
@@ -37,7 +37,7 @@ void TextFit::layout(std::string_view text, const Style& style, const FontFamily
     }
 }
 
-bool TextFit::fits(const Layout& layout, const Style& style) noexcept {
+bool Fit::fits(const Layout& layout, const Style& style) noexcept {
     if (style.maxHeight > 0.0F && layout.size.y > style.maxHeight) {
         return false;
     }

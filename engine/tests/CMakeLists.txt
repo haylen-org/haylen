@@ -225,7 +225,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/FrameCaptureTests.cpp
   gpu/direct3d/CompileQueueTests.cpp
   gpu/direct3d/WindowSamplesTests.cpp
-  gpu/GpuPreferenceTests.cpp
+  gpu/AdapterPreferenceTests.cpp
   gpu/HandleTableTests.cpp
   gpu/NullDeviceTests.cpp
   gpu/PixelConverterTests.cpp
@@ -252,7 +252,7 @@ set(HAYLEN_TEST_SOURCES
   input/FiltersTests.cpp
   input/GestureTests.cpp
   input/GlyphSetsTests.cpp
-  input/InputRecordingTests.cpp
+  input/RecordingTests.cpp
   input/InputPluginTests.cpp
   input/InputTests.cpp
   input/PointerEmulationTests.cpp
@@ -551,7 +551,7 @@ add_executable(haylen-tests ${HAYLEN_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/run
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)
-  target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/GpuPreferenceExports.cpp")
+  target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/windows/AdapterPreferenceExports.cpp")
 endif()
 # The objects of the headless runtime reach only the programs that link it themselves.
 target_link_libraries(haylen-tests PRIVATE haylen-test-support haylen::headless)
@@ -681,7 +681,7 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_options(haylen-content-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-content-fuzzer)
 
-  add_executable(haylen-input-fuzzer fuzz/InputRecordingFuzzer.cpp)
+  add_executable(haylen-input-fuzzer fuzz/RecordingFuzzer.cpp)
   set_target_properties(haylen-input-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   target_link_libraries(haylen-input-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-input-fuzzer PRIVATE -fsanitize=fuzzer)

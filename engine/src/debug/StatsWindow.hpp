@@ -17,10 +17,10 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/debug/DebugWindow.hpp"
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/Stats.hpp"
+#include "haylen/debug/Window.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 
 namespace haylen::core {
@@ -32,7 +32,7 @@ namespace haylen::debug {
 class DebugPlugin;
 
 // The statistics window of the debug tools, which shows while the statistics are in the mode `full`: frame times with their chart, the event loop, and sections that open and close for the profiler scopes, the scenes on the stack, the debug drawings with a switch for each, rendering, the layout of the UI, memory, the counts and the GPU pools, the reads and downloads of the content, object counts, signals and event listeners, the charts of the monitors and the recent log. Its texts, charts and rows change only when what they show changed, into storage the window keeps, so a frame that shows what the frame before it showed allocates nothing.
-class StatsWindow final : public DebugWindow {
+class StatsWindow final : public Window {
   public:
     static constexpr std::string_view kTitle = "Statistics";
     static constexpr std::string_view kDrawingsHint = "Each drawing that is on draws over every canvas of the app.";

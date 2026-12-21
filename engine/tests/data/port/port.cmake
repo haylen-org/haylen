@@ -25,7 +25,7 @@ haylen_port(
     "${CMAKE_CURRENT_LIST_DIR}/TestPortWindow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/TestPortWindowService.cpp"
   DEVICE_SOURCES
-    "${CMAKE_CURRENT_LIST_DIR}/PortDevice.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
   SHADER_LANGUAGES spirv
   SHADER_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_DIR}/port-shaders.cmake"
   HOST_TOOLS "${CMAKE_CURRENT_LIST_DIR}/port-shaders.cmake"

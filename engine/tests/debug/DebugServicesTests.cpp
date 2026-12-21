@@ -24,8 +24,6 @@
 #include "haylen/debug/ConsoleCommandsClient.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
-#include "haylen/debug/DebugWindowProvider.hpp"
-#include "haylen/debug/DebugWindowsClient.hpp"
 #include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
@@ -33,6 +31,8 @@
 #include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/MonitorProvider.hpp"
 #include "haylen/debug/MonitorsClient.hpp"
+#include "haylen/debug/WindowProvider.hpp"
+#include "haylen/debug/WindowsClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/DrawingScene.hpp"
@@ -78,7 +78,7 @@ class DebugServicesTest : public ::testing::Test {
     };
 
     // The window of a plugin, whose body shows a count that grows with its revision, and which keeps the events of its nodes.
-    class Panel final : public DebugWindowProvider {
+    class Panel final : public WindowProvider {
       public:
         [[nodiscard]] std::string_view getTitle() noexcept override {
             return "Routes";
@@ -252,7 +252,7 @@ TEST_F(DebugServicesTest, RefusesTheInspectorWhileItIsOff) {
 TEST_F(DebugServicesTest, ShowsTheWindowOfAPluginUntilItsOwnerEnds) {
     fixture.frames(1);
     const auto lifetimes = fixture.engine().getClient<core::LifetimesClient>();
-    const auto windows = fixture.engine().getClient<DebugWindowsClient>();
+    const auto windows = fixture.engine().getClient<WindowsClient>();
     const HaylenOwner owner = lifetimes.create({});
     Panel panel;
     (void)windows.add(panel.getClient(), owner);

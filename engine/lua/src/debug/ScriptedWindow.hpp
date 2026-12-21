@@ -7,7 +7,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/debug/DebugWindow.hpp"
+#include "haylen/debug/Window.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "runtime/Owners.hpp"
 
@@ -16,7 +16,7 @@ struct lua_State;
 namespace haylen::lua::debug {
 
 // A window of the debug tools that a script adds with `debug.addWindow`: its body function returns the node tables of its body each time it shows or refreshes, its listener hears the events of its nodes and its close function learns when the person closed it. The functions belong to the owner of the window, so the window shows an empty body once the owner ended.
-class ScriptedDebugWindow final : public haylen::debug::DebugWindow {
+class ScriptedWindow final : public haylen::debug::Window {
   public:
     // The functions of the window, of which only the body is required.
     struct Functions {
@@ -25,7 +25,7 @@ class ScriptedDebugWindow final : public haylen::debug::DebugWindow {
         std::shared_ptr<lua::Owners::Function> closed;
     };
 
-    ScriptedDebugWindow(lua_State* L, std::string windowTitle, Side windowSide, math::Vec2 windowSize, Functions windowFunctions);
+    ScriptedWindow(lua_State* L, std::string windowTitle, Side windowSide, math::Vec2 windowSize, Functions windowFunctions);
 
     [[nodiscard]] std::string_view getTitle() const override {
         return title;

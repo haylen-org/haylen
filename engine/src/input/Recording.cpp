@@ -1,4 +1,4 @@
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Recording.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -10,12 +10,12 @@
 
 namespace haylen::input {
 
-InputRecording::InputRecording(Header value) : header(std::move(value)) {
+Recording::Recording(Header value) : header(std::move(value)) {
     validate(header);
     pending.assign(header.players, 0);
 }
 
-void InputRecording::validate(const Header& header) {
+void Recording::validate(const Header& header) {
     if (header.buttons.empty() || header.buttons.size() > kMaxButtons) {
         throw std::invalid_argument("An input recording needs from 1 to " + std::to_string(kMaxButtons) + " buttons.");
     }
@@ -38,7 +38,7 @@ void InputRecording::validate(const Header& header) {
     }
 }
 
-void InputRecording::write(std::size_t player, std::uint32_t mask) {
+void Recording::write(std::size_t player, std::uint32_t mask) {
     if (player >= header.players) {
         throw std::out_of_range("The input recording has no player " + std::to_string(player + 1) + ".");
     }
@@ -50,7 +50,7 @@ void InputRecording::write(std::size_t player, std::uint32_t mask) {
     pending[player] = mask;
 }
 
-void InputRecording::advance(std::optional<std::uint32_t> hash) {
+void Recording::advance(std::optional<std::uint32_t> hash) {
     if (stepCount >= kMaxSteps) {
         throw std::length_error("An input recording holds at most " + std::to_string(kMaxSteps) + " steps.");
     }
@@ -68,7 +68,7 @@ void InputRecording::advance(std::optional<std::uint32_t> hash) {
 }
 
 // Steps that repeat the masks of the last run extend it.
-void InputRecording::appendRun(std::uint32_t count) {
+void Recording::appendRun(std::uint32_t count) {
     const std::size_t players = header.players;
     if (!runs.empty() && std::equal(pending.begin(), pending.end(), masks.end() - static_cast<std::ptrdiff_t>(players))) {
         runs.back().count += count;
@@ -80,7 +80,7 @@ void InputRecording::appendRun(std::uint32_t count) {
     stepCount += count;
 }
 
-std::uint32_t InputRecording::getMask(std::uint32_t step, std::size_t player) const {
+std::uint32_t Recording::getMask(std::uint32_t step, std::size_t player) const {
     if (step >= stepCount || player >= header.players) {
         throw std::out_of_range("The input recording has no step " + std::to_string(step + 1) + " for player " + std::to_string(player + 1) + ".");
     }
@@ -90,7 +90,7 @@ std::uint32_t InputRecording::getMask(std::uint32_t step, std::size_t player) co
     return masks[run * header.players + player];
 }
 
-std::optional<std::uint32_t> InputRecording::getHash(std::uint32_t step) const {
+std::optional<std::uint32_t> Recording::getHash(std::uint32_t step) const {
     if (!hashed || step >= stepCount) {
         return std::nullopt;
     }
@@ -98,7 +98,7 @@ std::optional<std::uint32_t> InputRecording::getHash(std::uint32_t step) const {
     return hashes[step];
 }
 
-void InputRecording::putVarint(std::vector<std::byte>& bytes, std::uint64_t value) {
+void Recording::putVarint(std::vector<std::byte>& bytes, std::uint64_t value) {
     do {
         const auto low = static_cast<std::uint8_t>(value & 0x7FU);
         value >>= 7U;
@@ -106,7 +106,7 @@ void InputRecording::putVarint(std::vector<std::byte>& bytes, std::uint64_t valu
     } while (value != 0);
 }
 
-void InputRecording::putText(std::vector<std::byte>& bytes, const std::string& text) {
+void Recording::putText(std::vector<std::byte>& bytes, const std::string& text) {
     putVarint(bytes, text.size());
 
     for (const char character : text) {
@@ -114,7 +114,7 @@ void InputRecording::putText(std::vector<std::byte>& bytes, const std::string& t
     }
 }
 
-std::vector<std::byte> InputRecording::toBytes() const {
+std::vector<std::byte> Recording::toBytes() const {
     std::vector<std::byte> bytes;
     putVarint(bytes, kMagic);
     putVarint(bytes, kVersion);
@@ -147,7 +147,7 @@ std::vector<std::byte> InputRecording::toBytes() const {
     return bytes;
 }
 
-std::uint64_t InputRecording::takeVarint(std::span<const std::byte> bytes, std::size_t& offset, std::uint64_t maximum) {
+std::uint64_t Recording::takeVarint(std::span<const std::byte> bytes, std::size_t& offset, std::uint64_t maximum) {
     std::uint64_t value = 0;
     for (unsigned shift = 0; shift < 64; shift += 7) {
         if (offset >= bytes.size()) {
@@ -168,7 +168,7 @@ std::uint64_t InputRecording::takeVarint(std::span<const std::byte> bytes, std::
     throw std::invalid_argument("The input recording is malformed: a number is too long.");
 }
 
-std::string InputRecording::takeText(std::span<const std::byte> bytes, std::size_t& offset, std::size_t maximum) {
+std::string Recording::takeText(std::span<const std::byte> bytes, std::size_t& offset, std::size_t maximum) {
     const auto size = static_cast<std::size_t>(takeVarint(bytes, offset, maximum));
     if (bytes.size() - offset < size) {
         throw std::invalid_argument("The input recording is malformed: it ends inside a text.");
@@ -179,7 +179,7 @@ std::string InputRecording::takeText(std::span<const std::byte> bytes, std::size
     return text;
 }
 
-InputRecording InputRecording::fromBytes(std::span<const std::byte> bytes) {
+Recording Recording::fromBytes(std::span<const std::byte> bytes) {
     std::size_t offset = 0;
     if (takeVarint(bytes, offset, std::numeric_limits<std::uint32_t>::max()) != kMagic) {
         throw std::invalid_argument("The input recording is malformed: it does not start like one.");
@@ -206,7 +206,7 @@ InputRecording InputRecording::fromBytes(std::span<const std::byte> bytes) {
         throw std::invalid_argument(std::string("The input recording is malformed: ") + error.what());
     }
 
-    InputRecording recording(std::move(header));
+    Recording recording(std::move(header));
 
     const auto steps = static_cast<std::uint32_t>(takeVarint(bytes, offset, kMaxSteps));
     const bool hashed = takeVarint(bytes, offset, 1) == 1;

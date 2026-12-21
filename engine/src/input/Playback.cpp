@@ -1,4 +1,4 @@
-#include "haylen/input/InputPlayback.hpp"
+#include "haylen/input/Playback.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -6,9 +6,9 @@
 
 namespace haylen::input {
 
-InputPlayback::InputPlayback(std::shared_ptr<const InputRecording> value) : recording(std::move(value)) {}
+Playback::Playback(std::shared_ptr<const Recording> value) : recording(std::move(value)) {}
 
-std::uint32_t InputPlayback::getMask(std::size_t player) const {
+std::uint32_t Playback::getMask(std::size_t player) const {
     if (player >= recording->getHeader().players) {
         throw std::out_of_range("The input recording has no player " + std::to_string(player + 1) + ".");
     }
@@ -16,17 +16,17 @@ std::uint32_t InputPlayback::getMask(std::size_t player) const {
     return isFinished() ? 0 : recording->getMask(step, player);
 }
 
-std::optional<std::uint32_t> InputPlayback::getHash() const {
+std::optional<std::uint32_t> Playback::getHash() const {
     return recording->getHash(step);
 }
 
-void InputPlayback::advance() noexcept {
+void Playback::advance() noexcept {
     if (!isFinished()) {
         ++step;
     }
 }
 
-void InputPlayback::seek(std::uint32_t value) {
+void Playback::seek(std::uint32_t value) {
     if (value > recording->getStepCount()) {
         throw std::out_of_range("The playback has steps from 0 to " + std::to_string(recording->getStepCount()) + ".");
     }

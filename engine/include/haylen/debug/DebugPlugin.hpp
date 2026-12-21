@@ -32,7 +32,6 @@
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
-#include "haylen/debug/DebugWindow.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
@@ -41,6 +40,7 @@
 #include "haylen/debug/StatsDisplay.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 #include "haylen/debug/TypeInspector.hpp"
+#include "haylen/debug/Window.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/CrashReportsClient.hpp"
@@ -60,8 +60,8 @@ namespace haylen::debug {
 
 class ConsoleCommandsService;
 class ConsoleService;
-class DebugWindowFrame;
-class DebugWindowsService;
+class WindowFrame;
+class WindowsService;
 class DrawingsService;
 class InspectorService;
 class InspectorWindow;
@@ -251,7 +251,7 @@ class DebugPlugin final : public core::Plugin {
     }
 
     // Adds a window of the debug tools, which shows over every GUI of the app while it says it is shown, over the windows added before it. Disconnecting the connection removes the window, blocking it hides it, and a window whose owner ended leaves before the next frame shows the windows. The statistics and the inspector are the windows that the plugin adds itself.
-    core::Connection addWindow(std::shared_ptr<debug::DebugWindow> window, core::Lifetime lifetime = {});
+    core::Connection addWindow(std::shared_ptr<debug::Window> window, core::Lifetime lifetime = {});
 
     // The GUI of the window with the title, once it showed, or null, such as for tests and tools that read what a window shows.
     [[nodiscard]] std::shared_ptr<ui::Gui> findWindow(std::string_view title) const;
@@ -326,7 +326,7 @@ class DebugPlugin final : public core::Plugin {
     // A window of the debug tools with the frame that shows it and the link of its connection, which ends once the window is removed.
     struct WindowEntry final : core::Connection::Link {
         DebugPlugin* plugin = nullptr;
-        std::shared_ptr<debug::DebugWindowFrame> frame;
+        std::shared_ptr<debug::WindowFrame> frame;
         core::Lifetime owner;
         bool blocked = false;
 
@@ -423,7 +423,7 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<ConsoleCommandsService> consoleCommandsService;
     std::unique_ptr<ConsoleService> consoleService;
     std::unique_ptr<InspectorService> inspectorService;
-    std::unique_ptr<DebugWindowsService> debugWindowsService;
+    std::unique_ptr<WindowsService> windowsService;
     std::shared_ptr<debug::InspectorWindow> inspectorWindow;
     std::shared_ptr<debug::StatsWindow> statsWindow;
     std::vector<core::Connection> builtInWindows;

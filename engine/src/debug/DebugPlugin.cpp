@@ -12,8 +12,6 @@
 
 #include "debug/ConsoleCommandsService.hpp"
 #include "debug/ConsoleService.hpp"
-#include "debug/DebugWindowFrame.hpp"
-#include "debug/DebugWindowsService.hpp"
 #include "debug/DrawingsService.hpp"
 #include "debug/GuiCommands.hpp"
 #include "debug/InspectorService.hpp"
@@ -21,6 +19,8 @@
 #include "debug/MonitorsService.hpp"
 #include "debug/SelectionOverlay.hpp"
 #include "debug/StatsWindow.hpp"
+#include "debug/WindowFrame.hpp"
+#include "debug/WindowsService.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -62,7 +62,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(ConsoleCommandsClient::kName, consoleCommandsService->getObject());
     definition.provide(ConsoleClient::kName, consoleService->getObject());
     definition.provide(InspectorClient::kName, inspectorService->getObject());
-    definition.provide(DebugWindowsClient::kName, debugWindowsService->getObject());
+    definition.provide(WindowsClient::kName, windowsService->getObject());
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -71,7 +71,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), debugWindowsService(std::make_unique<DebugWindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -83,7 +83,7 @@ void DebugPlugin::start(core::Engine& engine) {
     owner = &engine;
     drawingsService->start(engine);
     monitorsService->start(engine);
-    debugWindowsService->start(engine);
+    windowsService->start(engine);
     consoleCommandsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
@@ -512,13 +512,13 @@ void DebugPlugin::WindowEntry::disconnect() {
     }
 }
 
-core::Connection DebugPlugin::addWindow(std::shared_ptr<debug::DebugWindow> window, core::Lifetime lifetime) {
+core::Connection DebugPlugin::addWindow(std::shared_ptr<debug::Window> window, core::Lifetime lifetime) {
     if (!window) {
         throw std::invalid_argument("A window of the debug tools needs the object that describes it.");
     }
 
     auto entry = std::make_shared<WindowEntry>();
-    entry->frame = std::make_shared<debug::DebugWindowFrame>(std::move(window));
+    entry->frame = std::make_shared<debug::WindowFrame>(std::move(window));
     entry->owner = std::move(lifetime);
     entry->plugin = this;
     windows.push_back(entry);

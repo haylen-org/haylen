@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `00ef294e26ddb2f30585c24424661ba106b783fc6b69b8103e0b52b7748b3599`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `9ea3ef4484262b189553bf78e23597cad2ce8a1c974a29849531b7bed7d5530f`.
 #pragma once
 
 #include <cstdint>
@@ -11,13 +11,13 @@
 
 namespace haylen::debug {
 
-// The client of the interface `haylen.debug.DebugWindow`, which calls the table of its provider. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
-class DebugWindowClient final {
+// The client of the interface `haylen.debug.Window`, which calls the table of its provider. A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.
+class WindowClient final {
   public:
-    static constexpr std::string_view kName = "haylen.debug.DebugWindow";
+    static constexpr std::string_view kName = "haylen.debug.Window";
 
-    DebugWindowClient() = default;
-    explicit DebugWindowClient(HaylenObject object) noexcept : table(static_cast<const HaylenDebugDebugWindowTable*>(object.table)), self(object.self) {}
+    WindowClient() = default;
+    explicit WindowClient(HaylenObject object) noexcept : table(static_cast<const HaylenDebugWindowTable*>(object.table)), self(object.self) {}
 
     [[nodiscard]] bool isPresent() const noexcept {
         return table != nullptr;
@@ -57,7 +57,7 @@ class DebugWindowClient final {
     }
 
   private:
-    const HaylenDebugDebugWindowTable* table = nullptr;
+    const HaylenDebugWindowTable* table = nullptr;
     void* self = nullptr;
 };
 

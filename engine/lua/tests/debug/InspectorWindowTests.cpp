@@ -7,8 +7,8 @@
 #include <string>
 #include <string_view>
 
-#include "debug/DebugWindowFrame.hpp"
 #include "debug/InspectorWindow.hpp"
+#include "debug/WindowFrame.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -96,24 +96,24 @@ TEST_F(InspectorWindowTest, FollowsAFingerAndStaysInsideTheSafeArea) {
     getFixture().runLua("values = {} for index = 1, 80 do values['value' .. index] = index end require('haylen.debug').watch('values', values) require('haylen.scene').push({}) require('haylen.debug').setInspectorVisible(true)");
     frames(2);
     const haylen::math::Rect2D safe = getUi().getBackend().getSafeRect();
-    const haylen::math::Rect2D start = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D start = getBounds(getWindow(), haylen::debug::WindowFrame::kWindowId);
     EXPECT_LE(start.getRight(), safe.getRight());
     EXPECT_GE(start.y, safe.y);
 
     const float title = haylen::ui::Theme::debug().getMetric(haylen::ui::Theme::Metric::WindowTitleHeight);
     const haylen::math::Vec2 grip{start.x + 40.0F, start.y + title * 0.5F};
     swipe(grip, grip + haylen::math::Vec2{-200.0F, 30.0F});
-    const haylen::math::Rect2D moved = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D moved = getBounds(getWindow(), haylen::debug::WindowFrame::kWindowId);
     EXPECT_NEAR(moved.x, start.x - 200.0F, 1.0F);
     EXPECT_NEAR(moved.y, start.y + 30.0F, 1.0F);
 
     const haylen::math::Vec2 body{moved.x + 80.0F, moved.getBottom() - 40.0F};
     swipe(body, body + haylen::math::Vec2{-60.0F, -80.0F});
-    EXPECT_EQ(getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId).getMin(), moved.getMin());
+    EXPECT_EQ(getBounds(getWindow(), haylen::debug::WindowFrame::kWindowId).getMin(), moved.getMin());
 
     const haylen::math::Vec2 dragged{moved.x + 40.0F, moved.y + title * 0.5F};
     swipe(dragged, dragged + haylen::math::Vec2{4000.0F, 4000.0F});
-    const haylen::math::Rect2D kept = getBounds(getWindow(), haylen::debug::DebugWindowFrame::kWindowId);
+    const haylen::math::Rect2D kept = getBounds(getWindow(), haylen::debug::WindowFrame::kWindowId);
     EXPECT_LE(kept.getRight(), safe.getRight() + 0.5F);
     EXPECT_LE(kept.y + title, safe.getBottom() + 0.5F);
 }

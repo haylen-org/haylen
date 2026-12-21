@@ -5,16 +5,16 @@
 #include <memory>
 #include <optional>
 
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Recording.hpp"
 
 namespace haylen::input {
 
 // Hands the steps of a recording back one at a time, in place of the devices, for replays, automated playtests and the reproduction of bug reports. The step counts the steps already played, so a new playback stands before the first step and reads its masks.
-class InputPlayback final {
+class Playback final {
   public:
-    explicit InputPlayback(std::shared_ptr<const InputRecording> value);
+    explicit Playback(std::shared_ptr<const Recording> value);
 
-    [[nodiscard]] const InputRecording& getRecording() const noexcept {
+    [[nodiscard]] const Recording& getRecording() const noexcept {
         return *recording;
     }
     [[nodiscard]] std::uint32_t getStep() const noexcept {
@@ -34,7 +34,7 @@ class InputPlayback final {
     void seek(std::uint32_t value);
 
   private:
-    std::shared_ptr<const InputRecording> recording;
+    std::shared_ptr<const Recording> recording;
     std::uint32_t step = 0;
 };
 

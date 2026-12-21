@@ -1,9 +1,9 @@
 #include "gpu/BuiltInDevices.hpp"
 
-#include "gpu/GpuPreference.hpp"
+#include "gpu/AdapterPreference.hpp"
 
 #if defined(HAYLEN_GPU_PORT)
-#include "haylen/port/PortDevice.hpp"
+#include "haylen/port/Device.hpp"
 #endif
 #if defined(HAYLEN_GPU_METAL)
 #include "gpu/metal/Device.hpp"
@@ -27,7 +27,7 @@
 namespace haylen::gpu {
 
 bool BuiltInDevices::Provider::prepare(const DeviceOptions& options) {
-    GpuPreference::request(options.lowPower);
+    AdapterPreference::request(options.lowPower);
     return request == nullptr || request(options);
 }
 
@@ -43,7 +43,7 @@ std::unique_ptr<Devices::Provider> BuiltInDevices::find(Device::Api api) {
     switch (api) {
 #if defined(HAYLEN_GPU_PORT)
     case Device::Api::Port:
-        return make(&port::PortDevice::create);
+        return make(&port::Device::create);
 #endif
 #if defined(HAYLEN_GPU_METAL)
     case Device::Api::Metal:

@@ -15,8 +15,8 @@
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/input/InputPlayback.hpp"
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Playback.hpp"
+#include "haylen/input/Recording.hpp"
 #include "haylen/input/VirtualInput.hpp"
 
 namespace haylen::input {
@@ -696,7 +696,7 @@ void ActionMap::refreshSequences() {
     }
 }
 
-void ActionMap::play(std::shared_ptr<const InputPlayback> value, std::size_t player) {
+void ActionMap::play(std::shared_ptr<const Playback> value, std::size_t player) {
     if (player >= value->getRecording().getHeader().players) {
         throw std::invalid_argument("The input recording has no player " + std::to_string(player + 1) + ".");
     }

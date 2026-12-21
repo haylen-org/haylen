@@ -16,7 +16,7 @@ class NodeEvent;
 namespace haylen::debug {
 
 // A window of the debug tools, such as the statistics and the inspector, which `DebugPlugin::addWindow` adds. The debug plugin shows every window that is shown as a GUI of `haylen.ui` in the theme `debug`, above every GUI of the app and inside the safe area, where the person moves it by its title bar, scrolls its body and closes it. The window gives the nodes of its body once, when it first shows, then changes them on its GUI as it updates, hears the events of its nodes and learns when the person closed it.
-class DebugWindow {
+class Window {
   public:
     // The edge of the safe area that the window first shows along.
     enum class Side : std::uint8_t {
@@ -29,11 +29,11 @@ class DebugWindow {
     // The id of the node that holds the body, whose children a window replaces to show another body.
     static constexpr std::string_view kBodyId = "debugBody";
 
-    DebugWindow() = default;
-    virtual ~DebugWindow() = default;
+    Window() = default;
+    virtual ~Window() = default;
 
-    DebugWindow(const DebugWindow&) = delete;
-    DebugWindow& operator=(const DebugWindow&) = delete;
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
 
     [[nodiscard]] virtual std::string_view getTitle() const = 0;
     [[nodiscard]] virtual bool isShown() const = 0;
@@ -63,7 +63,7 @@ class DebugWindow {
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::debug::DebugWindow::Side> : EnumTable<haylen::debug::DebugWindow::Side> {
+template <> struct EnumNames<haylen::debug::Window::Side> : EnumTable<haylen::debug::Window::Side> {
     static constexpr std::array<Entry, 2> kNames{{{"start", Value::Start}, {"end", Value::End}}};
 };
 

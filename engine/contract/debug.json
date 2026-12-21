@@ -175,7 +175,7 @@
       ]
     },
     {
-      "name": "DebugWindow",
+      "name": "Window",
       "documentation": "A window of the debug tools, which shows in the debug layer of the UI, over every other layer, with the look of the debug theme, a title bar that moves it and closes it and a body that scrolls. The window gives the nodes of its body as the trees of `haylen.ui` and hears what they report.",
       "functions": [
         {
@@ -445,7 +445,7 @@
       ]
     },
     {
-      "name": "DebugWindows",
+      "name": "Windows",
       "kind": "registry",
       "documentation": "The windows of the debug tools, such as the statistics and the inspector, which show in the debug layer of the UI in the order they were added.",
       "functions": [
@@ -455,10 +455,10 @@
           "thread": "frame",
           "errors": ["invalid", "stale"],
           "parameters": [
-            {"name": "window", "type": "object<DebugWindow>", "documentation": "The window."},
+            {"name": "window", "type": "object<Window>", "documentation": "The window."},
             {"name": "owner", "type": "owner", "documentation": "The owner of the window, or 0 for a window that stays until it is removed."}
           ],
-          "returns": {"type": "handle<DebugWindow>", "documentation": "The handle of the window, which `remove` takes."}
+          "returns": {"type": "handle<Window>", "documentation": "The handle of the window, which `remove` takes."}
         },
         {
           "name": "remove",
@@ -466,7 +466,7 @@
           "thread": "frame",
           "errors": ["stale"],
           "parameters": [
-            {"name": "window", "type": "handle<DebugWindow>", "documentation": "The handle of the window."}
+            {"name": "window", "type": "handle<Window>", "documentation": "The handle of the window."}
           ]
         }
       ]

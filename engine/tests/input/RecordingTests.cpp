@@ -7,21 +7,21 @@
 #include <string>
 #include <vector>
 
-#include "haylen/input/InputPlayback.hpp"
-#include "haylen/input/InputRecording.hpp"
+#include "haylen/input/Playback.hpp"
+#include "haylen/input/Recording.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::input {
 
-class InputRecordingTest : public ::testing::Test {
+class RecordingTest : public ::testing::Test {
   protected:
-    [[nodiscard]] static InputRecording makeRecording() {
-        return InputRecording({.buttons = {"left", "right", "jump"}, .players = 2, .identifier = "com.haylen.app.tests", .fixedRate = 30.0, .data = "seed"});
+    [[nodiscard]] static Recording makeRecording() {
+        return Recording({.buttons = {"left", "right", "jump"}, .players = 2, .identifier = "com.haylen.app.tests", .fixedRate = 30.0, .data = "seed"});
     }
 
     [[nodiscard]] static std::string malformed(const std::vector<std::byte>& bytes) {
         try {
-            (void)InputRecording::fromBytes(bytes);
+            (void)Recording::fromBytes(bytes);
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -30,8 +30,8 @@ class InputRecordingTest : public ::testing::Test {
     }
 };
 
-TEST_F(InputRecordingTest, KeepsEveryStepThroughItsBytes) {
-    InputRecording recording = makeRecording();
+TEST_F(RecordingTest, KeepsEveryStepThroughItsBytes) {
+    Recording recording = makeRecording();
     for (std::uint32_t step = 0; step < 10000; ++step) {
         recording.write(0, step < 5000 ? 0b010U : 0b101U);
         recording.write(1, step % 7 == 0 ? 0b100U : 0U);
@@ -39,7 +39,7 @@ TEST_F(InputRecordingTest, KeepsEveryStepThroughItsBytes) {
     }
 
     const std::vector<std::byte> bytes = recording.toBytes();
-    const InputRecording loaded = InputRecording::fromBytes(bytes);
+    const Recording loaded = Recording::fromBytes(bytes);
     EXPECT_EQ(loaded.getStepCount(), 10000U);
     EXPECT_EQ(loaded.getHeader().buttons, recording.getHeader().buttons);
     EXPECT_EQ(loaded.getHeader().players, 2U);
@@ -56,7 +56,7 @@ TEST_F(InputRecordingTest, KeepsEveryStepThroughItsBytes) {
     EXPECT_EQ(loaded.toBytes(), bytes);
 
     // A button held for a long time costs one run, however many steps it lasts.
-    InputRecording held({.buttons = {"jump"}});
+    Recording held({.buttons = {"jump"}});
     for (int step = 0; step < 100000; ++step) {
         held.write(0, 1);
         held.advance();
@@ -68,14 +68,14 @@ TEST_F(InputRecordingTest, KeepsEveryStepThroughItsBytes) {
     EXPECT_THROW((void)held.getMask(100000, 0), std::out_of_range);
 }
 
-TEST_F(InputRecordingTest, PlaysTheStepsBackAndSeeks) {
-    auto recording = std::make_shared<InputRecording>(makeRecording());
+TEST_F(RecordingTest, PlaysTheStepsBackAndSeeks) {
+    auto recording = std::make_shared<Recording>(makeRecording());
     for (std::uint32_t step = 0; step < 4; ++step) {
         recording->write(0, step);
         recording->advance();
     }
 
-    InputPlayback playback(recording);
+    Playback playback(recording);
     std::vector<std::uint32_t> played;
     while (!playback.isFinished()) {
         ASSERT_LT(played.size(), 4U) << "The playback goes on past the steps of its recording.";
@@ -91,8 +91,8 @@ TEST_F(InputRecordingTest, PlaysTheStepsBackAndSeeks) {
     EXPECT_THROW((void)playback.getMask(2), std::out_of_range);
 }
 
-TEST_F(InputRecordingTest, RefusesMalformedBytes) {
-    InputRecording recording = makeRecording();
+TEST_F(RecordingTest, RefusesMalformedBytes) {
+    Recording recording = makeRecording();
     recording.write(0, 3);
     recording.advance();
     std::vector<std::byte> bytes = recording.toBytes();
@@ -109,13 +109,13 @@ TEST_F(InputRecordingTest, RefusesMalformedBytes) {
     EXPECT_NE(malformed(endless).find("The input recording is malformed: "), std::string::npos);
 
     // A tiny file that claims the most steps in one run decodes without holding a mask per step.
-    InputRecording single({.buttons = {"jump"}});
+    Recording single({.buttons = {"jump"}});
     single.write(0, 1);
     single.advance();
     std::vector<std::byte> claimed = single.toBytes();
     const std::size_t header = claimed.size() - 4;
     claimed.resize(header);
-    for (const std::uint64_t value : {std::uint64_t{InputRecording::kMaxSteps}, std::uint64_t{0}, std::uint64_t{InputRecording::kMaxSteps}, std::uint64_t{1}}) {
+    for (const std::uint64_t value : {std::uint64_t{Recording::kMaxSteps}, std::uint64_t{0}, std::uint64_t{Recording::kMaxSteps}, std::uint64_t{1}}) {
         std::uint64_t rest = value;
         do {
             const auto low = static_cast<std::uint8_t>(rest & 0x7FU);
@@ -124,9 +124,9 @@ TEST_F(InputRecordingTest, RefusesMalformedBytes) {
         } while (rest != 0);
     }
 
-    const InputRecording huge = InputRecording::fromBytes(claimed);
-    EXPECT_EQ(huge.getStepCount(), InputRecording::kMaxSteps);
-    EXPECT_EQ(huge.getMask(InputRecording::kMaxSteps - 1, 0), 1U);
+    const Recording huge = Recording::fromBytes(claimed);
+    EXPECT_EQ(huge.getStepCount(), Recording::kMaxSteps);
+    EXPECT_EQ(huge.getMask(Recording::kMaxSteps - 1, 0), 1U);
 
     // A step that presses a button past the buttons of the recording would press an action that the recording does not name.
     std::vector<std::byte> unnamed = single.toBytes();
@@ -134,8 +134,8 @@ TEST_F(InputRecordingTest, RefusesMalformedBytes) {
     EXPECT_EQ(malformed(unnamed), "The input recording is malformed: a number is out of range.");
     EXPECT_THROW(single.write(0, 2), std::invalid_argument);
 
-    EXPECT_THROW(InputRecording({.buttons = {}}), std::invalid_argument);
-    EXPECT_THROW(InputRecording({.buttons = {"a"}, .players = 17}), std::invalid_argument);
+    EXPECT_THROW(Recording({.buttons = {}}), std::invalid_argument);
+    EXPECT_THROW(Recording({.buttons = {"a"}, .players = 17}), std::invalid_argument);
 }
 
 TEST(RandomStateTest, RepeatsTheSequenceFromARestoredState) {
