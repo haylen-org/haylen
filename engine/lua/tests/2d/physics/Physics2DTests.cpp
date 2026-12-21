@@ -363,4 +363,33 @@ TEST(Physics2DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     EXPECT_EQ(fixture.lua("return tostring(snapshots.hash(15) == first) .. ' ' .. tostring(replayed == ahead) .. ' ' .. tostring(world:stateHash() ~= ahead) .. ' ' .. tostring(crate.x > 10)"), "true true true true");
 }
 
+// The controls of a vehicle belong to the state of its world, so a rollback takes them back with the bodies.
+TEST(Physics2DLuaTest, RollsTheHelpersOfAWorldBackWithItsBodies) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        snapshots = require('haylen.snapshots')
+        world = physics2d.world(require('haylen.nodes').newWorld())
+        world:addBody({type = 'static', shape = physics2d.newBox({2000, 20}), position = {0, 400}})
+        car = world:addVehicle({position = {0, 350}})
+        snapshots.add('physics2d', world)
+        function drive(from)
+            for step = from, 39 do
+                snapshots.save(step)
+                if step == 10 then car.forward = 1 end
+                world:step(1 / 60)
+            end
+        end
+        drive(0)
+        ahead = world:stateHash()
+        snapshots.restore(10)
+        restored = car.forward
+        drive(10)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(restored == 0) .. ' ' .. tostring(car.forward == 1) .. ' ' .. tostring(world:stateHash() == ahead)"), "true true true");
+}
+
 } // namespace haylen::lua::physics2d

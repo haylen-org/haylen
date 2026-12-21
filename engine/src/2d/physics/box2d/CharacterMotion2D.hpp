@@ -5,9 +5,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <vector>
 
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/CharacterMotion2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d::box2d {
@@ -25,6 +28,9 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     void leaveGround() override;
     [[nodiscard]] Ground getGround() const override;
     void configure(float maxSlopeAngle, float floorDistance) override;
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
 
   private:
     // A surface the capsule touches: its normal toward the character and how deep the character is in it, in meters.

@@ -1,14 +1,18 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -17,7 +21,7 @@ namespace haylen::physics2d {
 class World2D;
 
 // A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, so it must go before its world.
-class Vehicle2D final {
+class Vehicle2D final : public WorldHelper2D {
   public:
     enum class Drive : std::uint8_t {
         Rear,
@@ -90,7 +94,14 @@ class Vehicle2D final {
 
     void destroy();
 
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    static constexpr std::string_view kStateKind = "vehicle2d";
+
     void build();
     [[nodiscard]] bool isDriven(std::size_t wheel) const noexcept;
     // Sets the motors from the throttle and the brake.

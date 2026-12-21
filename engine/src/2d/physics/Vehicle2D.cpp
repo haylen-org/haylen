@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -27,9 +28,11 @@ Vehicle2D::Vehicle2D(World2D& owner, const Options& settings) : world(owner), op
     }
 
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    world.addHelper(*this);
 }
 
 Vehicle2D::~Vehicle2D() {
+    world.removeHelper(*this);
     world.removeStepHook(hook);
     destroy();
 }
@@ -155,6 +158,25 @@ void Vehicle2D::destroy() {
     for (Body2D& wheel : wheels) {
         wheel.destroy();
     }
+}
+
+void Vehicle2D::saveState(std::vector<std::byte>& bytes) const {
+    for (const float value : {forward, brake, driveTorque, brakeTorque}) {
+        StateBytes2D::write(bytes, value);
+    }
+}
+
+// The motors of the wheels belong to the joints, which the simulation restores.
+bool Vehicle2D::restoreState(std::span<const std::byte>& bytes) {
+    return StateBytes2D::read(bytes, forward) && StateBytes2D::read(bytes, brake) && StateBytes2D::read(bytes, driveTorque) && StateBytes2D::read(bytes, brakeTorque);
+}
+
+void Vehicle2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void Vehicle2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    StateBytes2D::mix(hash, {forward, brake, driveTorque, brakeTorque});
 }
 
 } // namespace haylen::physics2d

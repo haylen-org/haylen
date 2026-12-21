@@ -21,6 +21,7 @@
 #include "haylen/2d/physics/RaycastHit2D.hpp"
 #include "haylen/2d/physics/SensorEvent2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/2d/physics/WorldStats2D.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -80,6 +81,7 @@ class World2D final {
         friend class World2D;
 
         std::vector<std::byte> bytes;
+        std::vector<std::byte> helperBytes;
         std::uint64_t layout = 0;
     };
 
@@ -112,6 +114,10 @@ class World2D final {
     // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener2D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
     void addContactListener(ContactListener2D& listener);
     void removeContactListener(ContactListener2D& listener);
+
+    // Adds a helper whose own state joins the saved states, the layout and the state hash of the world, as `WorldHelper2D` describes, until it is removed. The helper must outlive its place in the world. Adding a helper twice or removing one that the world does not hold does nothing.
+    void addHelper(WorldHelper2D& helper);
+    void removeHelper(WorldHelper2D& helper) noexcept;
 
     // Copies the position and rotation of every body into the values, three floats for each body in order, or moves every body to them, which syncs thousands of sprites with their bodies in one call. With a blend from 0 to 1, a world that interpolates gives each body between its transforms of the last two steps. Every body must belong to the world, and the values must hold three floats for each one.
     void readTransforms(std::span<const Body2D> bodies, std::span<float> values, std::optional<float> blend = std::nullopt) const;
@@ -221,13 +227,13 @@ class World2D final {
     // Casts the batch on the workers of the job system while frames go on and calls `completion` on the frame thread once every ray is cast. Until then the batch takes no change, and a call that changes the world first finishes the casts on its own thread, so a cast never sees the world change. Throws as `raycastBatch` does, and `std::logic_error` without the job system of the engine.
     void raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion);
 
-    // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body, the time it still drops through one-way platforms and the loads of every joint, in an order that the same steps always give, so two runs or two players that should match compare one number.
+    // Hashes the whole state of the world bit for bit, the transforms, velocities and sleep of every body, the time it still drops through one-way platforms, the loads of every joint and the state of every helper, in an order that the same steps always give, so two runs or two players that should match compare one number.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
-    // Writes the state of the world into `state`, reusing its memory: every body with its transform, velocities and sleep, every contact and joint with the impulses that warm the solver, the settings and the time left of the bodies that drop through one-way platforms, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What characters, vehicles, force fields, fluids, ropes and the other step hooks keep of their own, such as the input of a vehicle, stays out, and the app keeps it itself. Throws `std::logic_error` once the world is destroyed.
+    // Writes the state of the world into `state`, reusing its memory: every body with its transform, velocities and sleep, every contact and joint with the impulses that warm the solver, the settings, the time left of the bodies that drop through one-way platforms and the state of every helper, such as the controls of a vehicle, the settings of a force field, the particles of a fluid and the ground of a character, so `restore` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. What a step hook that is no helper keeps of its own stays out, and its owner keeps it. Throws `std::logic_error` once the world is destroyed.
     void save(State& state) const;
 
-    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, parts and joints, made in the same order at the same scale. The bodies draw where the state puts them, without motion between, and the events of the last step start empty. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other bodies, parts or joints, such as a body added or a joint broken since the save, or whose bodies changed their materials, filters, sensor flags or events since then, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    // Takes the world back to a state that `save` wrote, in this world or in another one that holds the same bodies, parts, joints and helpers, made in the same order at the same scale. The bodies draw where the state puts them, without motion between, and the events of the last step start empty. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other bodies, parts, joints or helpers, such as a body added or a joint broken since the save, or whose bodies changed their materials, filters, sensor flags or events since then, which leave the world as it was, and `std::logic_error` once the world is destroyed.
     void restore(const State& state);
 
     // Draws shape outlines, joints and contacts into a debug drawing, such as the open canvas of the 2D renderer, which helps while tuning collisions.
@@ -335,6 +341,9 @@ class World2D final {
     // Throws `std::logic_error` once the world is destroyed.
     void checkLive() const;
 
+    // Hashes the bodies, parts and joints of the simulation and the kinds of the helpers, which a state must match to restore.
+    [[nodiscard]] std::uint64_t computeLayoutHash() const;
+
     // Returns the simulation for a call that changes it, once every batch that reads it in the background finished. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] Simulation2D& changeSimulation();
     void finishReads();
@@ -387,6 +396,9 @@ class World2D final {
     // The simulation calls the bridge of the listeners on the threads of its step, so the listeners only change between steps.
     std::vector<ContactListener2D*> listeners;
     ListenerBridge bridge{*this};
+
+    // The helpers in the order they were added, which saves, restores and hashes keep.
+    std::vector<WorldHelper2D*> helpers;
 
     // The batches of rays that the workers cast in the background.
     std::vector<std::shared_ptr<QueryJobs2D>> pendingReads;

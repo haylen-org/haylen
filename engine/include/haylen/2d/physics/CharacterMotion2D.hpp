@@ -1,8 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <vector>
 
 #include "haylen/2d/physics/CharacterGround2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -48,6 +52,15 @@ class CharacterMotion2D {
 
     // Takes the slope and the floor distance, which change while the character lives.
     virtual void configure(float maxSlopeAngle, float floorDistance) = 0;
+
+    // Appends what the motion keeps between moves, such as the ground it stands on, to the saved state of the world through `StateBytes2D`.
+    virtual void saveState(std::vector<std::byte>& bytes) const = 0;
+
+    // Takes back what `saveState` appended from the front of the bytes and moves past it, or returns false for bytes that end first.
+    [[nodiscard]] virtual bool restoreState(std::span<const std::byte>& bytes) = 0;
+
+    // Mixes what the motion keeps between moves bit for bit into the state hash of the world.
+    virtual void hashState(core::Fnv1a<std::uint64_t>& hash) const = 0;
 };
 
 } // namespace haylen::physics2d

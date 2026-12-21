@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -21,6 +22,7 @@ ForceField2D::ForceField2D(World2D& owner, const Options& settings) : world(owne
 
     check();
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    world.addHelper(*this);
     wake();
 }
 
@@ -29,6 +31,7 @@ ForceField2D::~ForceField2D() {
 }
 
 void ForceField2D::destroy() {
+    world.removeHelper(*this);
     world.removeStepHook(hook);
     hook = 0;
     bodyCount = 0;
@@ -331,6 +334,43 @@ std::vector<math::Vec2> ForceField2D::clip(std::vector<math::Vec2> polygon) cons
     }
 
     return polygon;
+}
+
+// The area, the kind and the filter never change, so the state holds what the setters change and the count of the last step.
+void ForceField2D::saveState(std::vector<std::byte>& bytes) const {
+    StateBytes2D::write(bytes, options.enabled);
+    StateBytes2D::write(bytes, options.position);
+    StateBytes2D::write(bytes, options.direction);
+    StateBytes2D::write(bytes, options.flow);
+    for (const float value : {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift}) {
+        StateBytes2D::write(bytes, value);
+    }
+
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(bodyCount));
+}
+
+bool ForceField2D::restoreState(std::span<const std::byte>& bytes) {
+    const bool placed = StateBytes2D::read(bytes, options.enabled) && StateBytes2D::read(bytes, options.position) && StateBytes2D::read(bytes, options.direction) && StateBytes2D::read(bytes, options.flow);
+    const bool strengths = placed && StateBytes2D::read(bytes, options.strength) && StateBytes2D::read(bytes, options.density) && StateBytes2D::read(bytes, options.linearDrag);
+    const bool drags = strengths && StateBytes2D::read(bytes, options.angularDrag) && StateBytes2D::read(bytes, options.airDrag) && StateBytes2D::read(bytes, options.lift);
+    std::uint64_t count = 0;
+    if (!drags || !StateBytes2D::read(bytes, count)) {
+        return false;
+    }
+
+    bodyCount = static_cast<std::size_t>(count);
+    return true;
+}
+
+void ForceField2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void ForceField2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    StateBytes2D::mix(hash, {options.position.x, options.position.y, options.direction.x, options.direction.y, options.flow.x, options.flow.y});
+    StateBytes2D::mix(hash, {options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift});
+    hash.mix(options.enabled ? 1U : 0U);
+    hash.mix(static_cast<std::uint64_t>(bodyCount));
 }
 
 } // namespace haylen::physics2d

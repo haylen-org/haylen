@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -8,14 +9,19 @@
 
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/Fluid2D.hpp"
+#include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
+#include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "support/AllocationTracker.hpp"
 
 namespace haylen::physics2d {
 
@@ -189,6 +195,66 @@ TEST_F(PhysicsWorldState2DTest, EndsSavesAndRestoresOnceDestroyed) {
     scene.world.destroy();
     EXPECT_THROW(scene.world.save(state), std::logic_error);
     EXPECT_THROW(scene.world.restore(state), std::logic_error);
+}
+
+// The helpers keep a state of their own: a car that drives, a fan whose strength the app turns up, a fluid that the app pours more into and a character that walks. A restore brings each one back with the bodies, so the same changes after it reach the same hash.
+TEST_F(PhysicsWorldState2DTest, BringsTheHelpersBackWithTheBodies) {
+    Scene scene(backend);
+    Vehicle2D car(scene.world, {.position = {200.0F, 360.0F}});
+    ForceField2D fan(scene.world, {.kind = ForceField2D::Kind::Directional, .position = {0.0F, 300.0F}, .size = {300.0F, 200.0F}, .strength = 50.0F});
+    Fluid2D water(scene.world, {.maxParticles = 300});
+    ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 60.0F, .height = 60.0F}), 0U);
+    Character2D walker(scene.world, {.position = {-120.0F, 370.0F}});
+    // clang-format off
+    const auto play = [&](int steps) {
+        for (int step = 0; step < steps; ++step) {
+            walker.move({2.0F, 4.0F});
+            scene.world.step(kStep);
+        }
+    };
+    const auto change = [&] {
+        car.setForward(1.0F);
+        fan.setStrength(400.0F);
+        ASSERT_TRUE(water.spawn({-530.0F, 200.0F}));
+    };
+    // clang-format on
+
+    play(20);
+    World2D::State state;
+    scene.world.save(state);
+    const std::uint64_t saved = scene.world.computeStateHash();
+    const std::size_t drops = water.size();
+
+    change();
+    play(60);
+    const std::uint64_t ahead = scene.world.computeStateHash();
+    const math::Vec2 walked = walker.getPosition();
+
+    scene.world.restore(state);
+    EXPECT_EQ(scene.world.computeStateHash(), saved);
+    EXPECT_EQ(car.getForward(), 0.0F);
+    EXPECT_EQ(fan.getOptions().strength, 50.0F);
+    EXPECT_EQ(water.size(), drops);
+
+    change();
+    play(60);
+    EXPECT_EQ(scene.world.computeStateHash(), ahead);
+    EXPECT_EQ(walker.getPosition(), walked);
+}
+
+// A game that rolls back saves its world in every step, so a save into a state that kept its memory allocates nothing.
+TEST_F(PhysicsWorldState2DTest, SavesIntoAStateThatKeptItsMemoryWithoutAllocating) {
+    Scene scene(backend);
+    Fluid2D water(scene.world, {.maxParticles = 100});
+    ASSERT_GT(water.fill({.x = -560.0F, .y = 300.0F, .width = 40.0F, .height = 40.0F}), 0U);
+    scene.run(240);
+    World2D::State state;
+    scene.world.save(state);
+    scene.world.save(state);
+
+    const test::AllocationTracker tracker;
+    scene.world.save(state);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::physics2d

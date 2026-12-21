@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -33,6 +34,7 @@ Character2D::Character2D(World2D& owner, const Options& settings) : world(owner)
     }
 
     applyState(motion->setPosition(position));
+    world.addHelper(*this);
 }
 
 Character2D::~Character2D() {
@@ -40,6 +42,7 @@ Character2D::~Character2D() {
 }
 
 void Character2D::destroy() {
+    world.removeHelper(*this);
     body.destroy();
     motion.reset();
 }
@@ -120,6 +123,37 @@ CharacterGround2D Character2D::getGround() const {
     }
 
     return ground;
+}
+
+void Character2D::saveState(std::vector<std::byte>& bytes) const {
+    StateBytes2D::write(bytes, options.maxSlopeAngle);
+    StateBytes2D::write(bytes, options.floorDistance);
+    StateBytes2D::write(bytes, position);
+    StateBytes2D::write(bytes, grounded);
+    StateBytes2D::write(bytes, onWall);
+    StateBytes2D::write(bytes, onCeiling);
+    motion->saveState(bytes);
+}
+
+// A character leaves the world as it is destroyed, so a character that restores always has its motion.
+bool Character2D::restoreState(std::span<const std::byte>& bytes) {
+    const bool settled = StateBytes2D::read(bytes, options.maxSlopeAngle) && StateBytes2D::read(bytes, options.floorDistance) && StateBytes2D::read(bytes, position);
+    if (!settled || !StateBytes2D::read(bytes, grounded) || !StateBytes2D::read(bytes, onWall) || !StateBytes2D::read(bytes, onCeiling)) {
+        return false;
+    }
+
+    motion->configure(options.maxSlopeAngle, options.floorDistance);
+    return motion->restoreState(bytes);
+}
+
+void Character2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void Character2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    StateBytes2D::mix(hash, {options.maxSlopeAngle, options.floorDistance, position.x, position.y});
+    hash.mix((grounded ? 1U : 0U) | (onWall ? 2U : 0U) | (onCeiling ? 4U : 0U));
+    motion->hashState(hash);
 }
 
 } // namespace haylen::physics2d

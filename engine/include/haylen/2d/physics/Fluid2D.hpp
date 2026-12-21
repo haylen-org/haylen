@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -14,7 +16,7 @@ namespace haylen::physics2d {
 class World2D;
 
 // A liquid of particles kept in flat arrays outside the simulation of its world and simulated after every step of its world. The particles keep the density of particles half a smoothing radius apart with the position based density constraints of particle fluids over a spatial hash, so the liquid barely compresses under its own weight, collide with the shapes of the world through queries along the path of each step, and push the dynamic bodies they hit, so crates float and sink by their density. The passes run in parallel on the job system of the world when it has one. The fluid must go before its world.
-class Fluid2D final {
+class Fluid2D final : public WorldHelper2D {
   public:
     // The most particles and solver iterations of one fluid.
     static constexpr std::size_t kMaxParticles = std::size_t{1} << 20;
@@ -66,7 +68,14 @@ class Fluid2D final {
         return stepMilliseconds;
     }
 
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    static constexpr std::string_view kStateKind = "fluid2d";
+
     class Collider;
 
     // A particle keeps at most this many neighbors, which only a liquid squeezed far past its rest density reaches.

@@ -1,10 +1,15 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
+#include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -12,7 +17,7 @@ namespace haylen::physics2d {
 class World2D;
 
 // A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the hand brake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, so it must go before its world.
-class TopDownVehicle2D final {
+class TopDownVehicle2D final : public WorldHelper2D {
   public:
     // The axles are distances along the car from its center, front positive. Accelerations are in world units per second squared and speeds in world units per second. Grip is the sideways acceleration the tires hold before they slide, and the hand brake keeps `handBrakeGrip` of the rear grip. Steering turns the front tires up to `maxSteerAngle` radians at `steeringSpeed` radians per second, and the lock shrinks toward `highSpeedLock` of itself at the top speed. Rolling drag slows the car by that share of its speed every second.
     struct Options {
@@ -90,7 +95,14 @@ class TopDownVehicle2D final {
     }
     void destroy();
 
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    static constexpr std::string_view kStateKind = "topDownVehicle2d";
+
     // Cancels the sideways speed of one axle up to its grip and drives or brakes it, and returns whether it slid.
     bool updateAxle(float distance, float angle, float grip, bool driven, float deltaSeconds);
     void update(float deltaSeconds);

@@ -4,9 +4,11 @@
 #include <cfloat>
 #include <cmath>
 #include <span>
+#include <vector>
 
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/Simulation2D.hpp"
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -280,6 +282,43 @@ CharacterMotion2D::Ground CharacterMotion2D::getGround() const {
 void CharacterMotion2D::configure(float maxSlopeAngle, float floorDistance) {
     options.maxSlopeAngle = maxSlopeAngle;
     options.floorDistance = floorDistance;
+}
+
+// The surfaces of the last move stay, since `clip` takes the speed of the character along them until the next move.
+void CharacterMotion2D::saveState(std::vector<std::byte>& bytes) const {
+    StateBytes2D::write(bytes, position);
+    StateBytes2D::write(bytes, planes);
+    StateBytes2D::write(bytes, static_cast<std::uint64_t>(planeCount));
+    for (const bool value : {grounded, touching, onWall, onCeiling}) {
+        StateBytes2D::write(bytes, value);
+    }
+
+    StateBytes2D::write(bytes, groundNormal);
+    StateBytes2D::write(bytes, groundShape);
+    StateBytes2D::write(bytes, groundPoint);
+    StateBytes2D::write(bytes, groundAnchor);
+}
+
+bool CharacterMotion2D::restoreState(std::span<const std::byte>& bytes) {
+    std::uint64_t count = 0;
+    if (!StateBytes2D::read(bytes, position) || !StateBytes2D::read(bytes, planes) || !StateBytes2D::read(bytes, count) || count > planes.size()) {
+        return false;
+    }
+
+    planeCount = static_cast<std::size_t>(count);
+    const bool touches = StateBytes2D::read(bytes, grounded) && StateBytes2D::read(bytes, touching) && StateBytes2D::read(bytes, onWall) && StateBytes2D::read(bytes, onCeiling);
+    return touches && StateBytes2D::read(bytes, groundNormal) && StateBytes2D::read(bytes, groundShape) && StateBytes2D::read(bytes, groundPoint) && StateBytes2D::read(bytes, groundAnchor);
+}
+
+void CharacterMotion2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    StateBytes2D::mix(hash, {position.x, position.y, groundNormal.x, groundNormal.y, groundPoint.x, groundPoint.y, groundAnchor.x, groundAnchor.y});
+    hash.mix((grounded ? 1U : 0U) | (touching ? 2U : 0U) | (onWall ? 4U : 0U) | (onCeiling ? 8U : 0U));
+    hash.mix(groundShape);
+    hash.mix(static_cast<std::uint64_t>(planeCount));
+    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+        StateBytes2D::mix(hash, {plane.normal.x, plane.normal.y, plane.offset});
+        hash.mix(plane.shape);
+    }
 }
 
 // The body follows by velocity over the next step, so what it touches is pushed instead of shoved apart.

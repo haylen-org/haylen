@@ -1,11 +1,17 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CharacterGround2D.hpp"
 #include "haylen/2d/physics/CharacterMotion2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/WorldHelper2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics2d {
@@ -13,7 +19,7 @@ namespace haylen::physics2d {
 class World2D;
 
 // A kinematic character of a 2D world: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes it can climb, keeps its speed along them, steps onto ledges up to its step height, sticks to the floor over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies with its strength. The capsule that collides covers the character above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the character, so other bodies collide with it too. The character owns that body and must go before its world.
-class Character2D final {
+class Character2D final : public WorldHelper2D {
   public:
     // The position is the center of the character and the height runs from its feet to the top of its head. The slope is the steepest angle in radians it stands on and walks up, and the floor distance how far below its feet it sticks to the floor while it does not move up. The strength, in world units, is the most force it pushes the dynamic bodies it walks into with.
     struct Options {
@@ -76,7 +82,14 @@ class Character2D final {
     void setMaxSlopeAngle(float value);
     void setFloorDistance(float value);
 
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;
+    void hashLayout(core::Fnv1a<std::uint64_t>& hash) const override;
+    void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
+
   private:
+    static constexpr std::string_view kStateKind = "character2d";
+
     // The capsule of a character has a radius of more than this many meters.
     static constexpr float kMinRadiusMeters = 0.01F;
 

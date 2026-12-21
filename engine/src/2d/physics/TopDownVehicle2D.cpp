@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -18,9 +19,11 @@ TopDownVehicle2D::TopDownVehicle2D(World2D& owner, const Options& settings) : wo
 
     body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
     hook = world.addStepHook(World2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
+    world.addHelper(*this);
 }
 
 TopDownVehicle2D::~TopDownVehicle2D() {
+    world.removeHelper(*this);
     world.removeStepHook(hook);
     destroy();
 }
@@ -106,6 +109,29 @@ void TopDownVehicle2D::update(float deltaSeconds) {
 
 void TopDownVehicle2D::destroy() {
     body.destroy();
+}
+
+void TopDownVehicle2D::saveState(std::vector<std::byte>& bytes) const {
+    for (const float value : {forward, right, brake, steeringAngle}) {
+        StateBytes2D::write(bytes, value);
+    }
+
+    StateBytes2D::write(bytes, handBrake);
+    StateBytes2D::write(bytes, drifting);
+}
+
+bool TopDownVehicle2D::restoreState(std::span<const std::byte>& bytes) {
+    const bool controls = StateBytes2D::read(bytes, forward) && StateBytes2D::read(bytes, right) && StateBytes2D::read(bytes, brake) && StateBytes2D::read(bytes, steeringAngle);
+    return controls && StateBytes2D::read(bytes, handBrake) && StateBytes2D::read(bytes, drifting);
+}
+
+void TopDownVehicle2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void TopDownVehicle2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    StateBytes2D::mix(hash, {forward, right, brake, steeringAngle});
+    hash.mix((handBrake ? 1U : 0U) | (drifting ? 2U : 0U));
 }
 
 } // namespace haylen::physics2d

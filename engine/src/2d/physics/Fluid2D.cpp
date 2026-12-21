@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/2d/physics/StateBytes2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
@@ -578,9 +579,11 @@ Fluid2D::Fluid2D(World2D& owner, const Options& settings) : world(owner), option
 
     clumpKernel = kernel(kClumpDistance);
     hook = world.addStepHook(World2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
+    world.addHelper(*this);
 }
 
 Fluid2D::~Fluid2D() {
+    world.removeHelper(*this);
     world.removeStepHook(hook);
 }
 
@@ -843,6 +846,32 @@ void Fluid2D::step(float deltaSeconds) {
     forEachRange([this](std::size_t begin, std::size_t end) { smooth(begin, end); });
     velocities.swap(scratch);
     stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
+// Each step starts its positions of the step before from the particles, so the state holds the particles alone, whose count the app changes.
+void Fluid2D::saveState(std::vector<std::byte>& bytes) const {
+    StateBytes2D::writeList(bytes, std::span<const math::Vec2>(positions));
+    StateBytes2D::writeList(bytes, std::span<const math::Vec2>(velocities));
+}
+
+bool Fluid2D::restoreState(std::span<const std::byte>& bytes) {
+    if (!StateBytes2D::readList(bytes, positions) || !StateBytes2D::readList(bytes, velocities) || velocities.size() != positions.size()) {
+        return false;
+    }
+
+    previous.resize(positions.size());
+    return true;
+}
+
+void Fluid2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(kStateKind);
+}
+
+void Fluid2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
+    hash.mix(static_cast<std::uint64_t>(positions.size()));
+    for (std::size_t index = 0; index < positions.size(); ++index) {
+        StateBytes2D::mix(hash, {positions[index].x, positions[index].y, velocities[index].x, velocities[index].y});
+    }
 }
 
 } // namespace haylen::physics2d

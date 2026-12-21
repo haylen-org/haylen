@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "2d/physics/ValueValidator2D.hpp"
 #include "2d/physics/WorldQueries2D.hpp"
 #include "2d/physics/WorldSlots2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/port/Contract.hpp"
 
@@ -172,6 +174,16 @@ void World2D::removeContactListener(ContactListener2D& listener) {
     if (std::erase(listeners, &listener) > 0 && listeners.empty() && !isDestroyed()) {
         changeSimulation().setContactHandler(nullptr);
     }
+}
+
+void World2D::addHelper(WorldHelper2D& helper) {
+    if (std::ranges::find(helpers, &helper) == helpers.end()) {
+        helpers.push_back(&helper);
+    }
+}
+
+void World2D::removeHelper(WorldHelper2D& helper) noexcept {
+    std::erase(helpers, &helper);
 }
 
 std::uint64_t World2D::addStepHook(StepPhase phase, StepHook hook) {
@@ -575,14 +587,33 @@ void World2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const 
 }
 
 std::uint64_t World2D::computeStateHash() const {
-    return getSimulation().computeStateHash();
+    core::Fnv1a<std::uint64_t> hash(getSimulation().computeStateHash());
+    for (const WorldHelper2D* helper : helpers) {
+        helper->hashState(hash);
+    }
+
+    return hash.getValue();
+}
+
+std::uint64_t World2D::computeLayoutHash() const {
+    core::Fnv1a<std::uint64_t> hash(getSimulation().computeLayoutHash());
+    hash.mix(static_cast<std::uint64_t>(helpers.size()));
+    for (const WorldHelper2D* helper : helpers) {
+        helper->hashLayout(hash);
+    }
+
+    return hash.getValue();
 }
 
 void World2D::save(State& state) const {
-    const Simulation2D& simulated = getSimulation();
-    state.layout = simulated.computeLayoutHash();
+    state.layout = computeLayoutHash();
     state.bytes.clear();
-    simulated.saveState(state.bytes);
+    getSimulation().saveState(state.bytes);
+
+    state.helperBytes.clear();
+    for (const WorldHelper2D* helper : helpers) {
+        helper->saveState(state.helperBytes);
+    }
 }
 
 // The settings that the simulation restored take the place of those of the world, and the motion between steps and the events of the last step start again.
@@ -592,7 +623,7 @@ void World2D::restore(const State& state) {
         throw std::invalid_argument("No 2D physics world saved into this state. Save it with \"save\" before restoring it.");
     }
 
-    if (state.layout != getSimulation().computeLayoutHash()) {
+    if (state.layout != computeLayoutHash()) {
         throw std::invalid_argument("The state of the 2D physics world was saved from a world that holds other bodies, shapes or joints, or whose bodies changed their materials, filters, sensor flags or events since the save. Restore it into a world that holds the same ones, made in the same order.");
     }
 
@@ -609,6 +640,16 @@ void World2D::restore(const State& state) {
     events.sensorsRead = false;
     jointBreaks.clear();
     countObjects();
+
+    std::span<const std::byte> helperBytes = state.helperBytes;
+    bool restored = true;
+    for (WorldHelper2D* helper : helpers) {
+        restored = restored && helper->restoreState(helperBytes);
+    }
+
+    if (!restored || !helperBytes.empty()) {
+        throw std::logic_error("Haylen hit an internal error while it restored the state of a 2D physics world. Please report it.");
+    }
 }
 
 void World2D::debugDraw(const debug::DebugDrawClient& target) const {

@@ -189,7 +189,7 @@ print(#pieces)
 
 A `World2D`, named `haylen.World2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
 
-A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. A restore needs the same bodies, shapes and joints that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
+A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. The state holds the vehicles, force fields, fluids and characters of the world too. A restore needs the same bodies, shapes, joints and helpers that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
 
 A world has many methods. This section describes those that step and read the world, and the other sections describe the rest:
 
