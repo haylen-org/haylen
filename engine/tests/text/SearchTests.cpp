@@ -49,4 +49,22 @@ TEST_F(SearchTest, FindsMatchesAcrossChunksAndWraps) {
     EXPECT_THROW((void)Search::findNext(document, "", 0, {}), std::invalid_argument);
 }
 
+// A regular expression matches inside each line, by code points and on the starts of characters, and its replacement takes the groups of the match.
+TEST_F(SearchTest, FindsRegularExpressionsLineByLine) {
+    const Document document("width = 10\nHeight = 20\nnote = é€é\nwidthless = 3");
+    const Search::Options pattern{.regex = true};
+    EXPECT_EQ(findAll(document, "^\\w+ = \\d+$", pattern).size(), 3U);
+    EXPECT_EQ(findAll(document, "^height", pattern).size(), 1U);
+    EXPECT_EQ(findAll(document, "^height", {.matchCase = true, .regex = true}).size(), 0U);
+    EXPECT_EQ(findAll(document, "width", {.wholeWord = true, .regex = true}).size(), 1U);
+    EXPECT_EQ(findAll(document, "é.é", pattern), (std::vector<Search::Match>{{.from = 30, .to = 37}}));
+    EXPECT_EQ(findAll(document, "x*", pattern).size(), 0U);
+
+    const std::optional<Search::Match> width = Search::findNext(document, "(\\w+) = (\\d+)", 0, pattern);
+    ASSERT_TRUE(width.has_value());
+    EXPECT_EQ(Search::expand(document, "(\\w+) = (\\d+)", pattern, *width, "$2 = $1"), "10 = width");
+    EXPECT_EQ(Search::expand(document, "width", {}, *width, "$1"), "$1");
+    EXPECT_THROW((void)Search::findNext(document, "(", 0, pattern), std::invalid_argument);
+}
+
 } // namespace haylen::text

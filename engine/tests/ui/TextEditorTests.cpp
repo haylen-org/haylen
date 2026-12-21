@@ -179,4 +179,70 @@ TEST_F(TextEditorTest, DrawsALongDocumentWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// The search marks every match, replaces them all in one step of undo, and reports how many it found.
+TEST_F(TextEditorTest, ReplacesEveryMatchInOneStep) {
+    auto gui = mountEditor({{"value", "cat cat dog\nconcat"}, {"search", {{"query", "cat"}, {"wholeWord", true}}}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("search").value, (core::Json{{"count", 2}, {"error", ""}}));
+
+    run(*gui, "replaceAll", {{"text", "cow"}});
+    EXPECT_EQ(getValue(*gui), "cow cow dog\nconcat");
+    EXPECT_EQ(findLastEvent("search").value.at("count"), 0);
+
+    run(*gui, "undo");
+    EXPECT_EQ(getValue(*gui), "cat cat dog\nconcat");
+    EXPECT_EQ(findLastEvent("search").value.at("count"), 2);
+}
+
+// A regular expression selects its next match, and a replace puts its groups in place of the match it holds and selects the next one.
+TEST_F(TextEditorTest, ReplacesTheGroupsOfARegularExpression) {
+    auto gui = mountEditor({{"value", "a=1\nb=2"}, {"search", {{"query", "(\\w)=(\\d)"}, {"regex", true}}}});
+    run(*gui, "focus");
+    run(*gui, "findNext");
+    run(*gui, "replace", {{"text", "$2=$1"}});
+    run(*gui, "replace", {{"text", "$2=$1"}});
+    EXPECT_EQ(getValue(*gui), "1=a\n2=b");
+
+    gui->set("editor", {{"search", {{"query", "("}, {"regex", true}}}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("search").value, (core::Json{{"count", 0}, {"error", "The search \"(\" is not a valid regular expression."}}));
+    EXPECT_THROW(run(*gui, "replace", {{"with", "x"}}), std::invalid_argument);
+}
+
+// A long document searches on the task pool, and its matches arrive in a later frame.
+TEST_F(TextEditorTest, SearchesALongDocumentOnTheTaskPool) {
+    auto gui = mountEditor({{"value", makeLines(20000)}, {"search", {{"query", "Line 1999"}}}});
+    for (int frame = 0; frame < 300 && std::ranges::count(getEventNames(), "editor:search") == 0; ++frame) {
+        frames();
+    }
+
+    ASSERT_NO_THROW((void)findLastEvent("search"));
+    EXPECT_EQ(findLastEvent("search").value.at("count"), 11);
+
+    run(*gui, "focus");
+    run(*gui, "selectMatches");
+    type(U"X");
+    EXPECT_EQ(std::ranges::count(getValue(*gui), 'X'), 11);
+}
+
+// A drag with Shift and Alt selects the rectangle between the press and the pointer, which types on every line.
+TEST_F(TextEditorTest, SelectsARectangleThatTypesOnEveryLine) {
+    auto gui = mountEditor({{"value", "abcd\nefgh\nijkl"}, {"wrap", false}});
+    frames(2);
+    const DrawListPlayer::DrawnText first = findDrawnText(getUi(), "abcd");
+    const DrawListPlayer::DrawnText second = findDrawnText(getUi(), "efgh");
+    const DrawListPlayer::DrawnText third = findDrawnText(getUi(), "ijkl");
+    const float half = (second.origin.y - first.origin.y) * 0.5F;
+    const math::Vec2 from{first.origin.x + 1.0F, first.origin.y + half};
+    const math::Vec2 to{getBounds(*gui, "editor").getRight() - 20.0F, third.origin.y + half};
+
+    const input::KeyModifiers held{.shift = true, .alt = true};
+    getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::LeftAlt, .modifiers = held});
+    drag(from, to);
+    getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::LeftAlt, .modifiers = {}});
+    frames();
+    type(U"X");
+    EXPECT_EQ(getValue(*gui), "X\nX\nX");
+}
+
 } // namespace haylen::ui

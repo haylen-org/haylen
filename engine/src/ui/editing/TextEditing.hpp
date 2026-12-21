@@ -153,6 +153,9 @@ class TextEditing final {
     // Replaces a range with text and puts the selection where it is asked, as a native field or a screen reader edits the text, with the kind of edit that undo groups it by.
     Result replace(std::size_t from, std::size_t to, std::string_view value, const text::Selection& after, text::Transaction::Kind kind, double time);
 
+    // Replaces ranges that are sorted and lie apart at once, as one step of undo, such as every match of a search.
+    Result replace(std::vector<text::ChangeSet::Change> changes, const text::Selection& after, text::Transaction::Kind kind, double time);
+
     // Takes the whole text that the native field of the platform or the system reports for the field, with its selection from `selectionStart` to `selectionEnd` in code points, within the length limit of the field. The change between the document and the text is one edit, so undo steps back by what the platform changed alone.
     Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time);
 

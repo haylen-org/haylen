@@ -40,8 +40,9 @@ class DocumentBinding final {
     [[nodiscard]] static haylen::text::Selection readSelection(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 5> kFindFields{"from", "backward", "wrap", "matchCase", "wholeWord"};
-    static constexpr std::array<std::string_view, 5> kFindAllFields{"from", "to", "limit", "matchCase", "wholeWord"};
+    static constexpr std::array<std::string_view, 6> kFindFields{"from", "backward", "wrap", "matchCase", "wholeWord", "regex"};
+    static constexpr std::array<std::string_view, 6> kFindAllFields{"from", "to", "limit", "matchCase", "wholeWord", "regex"};
+    static constexpr std::array<std::string_view, 3> kExpandFields{"matchCase", "wholeWord", "regex"};
     static constexpr std::array<std::string_view, 1> kColumnFields{"tabSize"};
     static constexpr std::array<std::string_view, 2> kSelectionFields{"ranges", "main"};
     static constexpr std::array<std::string_view, 3> kRangeFields{"anchor", "head", "goalColumn"};
@@ -58,6 +59,7 @@ class DocumentBinding final {
     static int replace(lua_State* L);
     static int find(lua_State* L);
     static int findAll(lua_State* L);
+    static int expand(lua_State* L);
     static int column(lua_State* L);
     static int rectangle(lua_State* L);
 

@@ -182,6 +182,7 @@ int DocumentBinding::find(lua_State* L) {
         fields.read("wrap", wrap);
         fields.read("matchCase", options.matchCase);
         fields.read("wholeWord", options.wholeWord);
+        fields.read("regex", options.regex);
     }
 
     const std::optional<haylen::text::Search::Match> match = backward ? haylen::text::Search::findPrevious(document, query, from, options, wrap) : haylen::text::Search::findNext(document, query, from, options, wrap);
@@ -211,6 +212,7 @@ int DocumentBinding::findAll(lua_State* L) {
         fields.read("limit", limit);
         fields.read("matchCase", options.matchCase);
         fields.read("wholeWord", options.wholeWord);
+        fields.read("regex", options.regex);
     }
 
     std::vector<haylen::text::Search::Match> matches;
@@ -226,6 +228,26 @@ int DocumentBinding::findAll(lua_State* L) {
         lua_rawseti(L, -2, item++);
     }
 
+    return 1;
+}
+
+// The text that replaces the match from `from` to `to`, with the groups of a regular expression in place of their references.
+int DocumentBinding::expand(lua_State* L) {
+    const haylen::text::Document& document = lua::Userdata::check<haylen::text::Document>(L, 1);
+    const auto query = lua::Stack::read<std::string_view>(L, 2);
+    const auto from = lua::Stack::read<std::size_t>(L, 3);
+    const auto to = lua::Stack::read<std::size_t>(L, 4);
+    const auto replacement = lua::Stack::read<std::string_view>(L, 5);
+    haylen::text::Search::Options options;
+    if (!lua_isnoneornil(L, 6)) {
+        luaL_checktype(L, 6, LUA_TTABLE);
+        const lua::Options fields(L, 6, {kExpandFields});
+        fields.read("matchCase", options.matchCase);
+        fields.read("wholeWord", options.wholeWord);
+        fields.read("regex", options.regex);
+    }
+
+    lua::Stack::push(L, haylen::text::Search::expand(document, query, options, {.from = from, .to = to}, replacement));
     return 1;
 }
 
@@ -283,6 +305,7 @@ void DocumentBinding::install(lua_State* L) {
         .function("replace", &lua::Binding::native<&replace>)
         .function("find", &lua::Binding::native<&find>)
         .function("findAll", &lua::Binding::native<&findAll>)
+        .function("expand", &lua::Binding::native<&expand>)
         .function("column", &lua::Binding::native<&column>)
         .function("rectangle", &lua::Binding::native<&rectangle>)
         .install();

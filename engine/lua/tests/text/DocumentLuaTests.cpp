@@ -27,6 +27,8 @@ TEST_F(DocumentLuaTest, ReadsDocumentsAndSearchesThem) {
     EXPECT_EQ(lua("local from, to = doc:find('LINE') return from .. ' ' .. to"), "6 10");
     EXPECT_EQ(lua("local from = doc:find('line', {from = 7, matchCase = true}) return from"), "6");
     EXPECT_EQ(lua("return #doc:findAll('line') .. ' ' .. #doc:findAll('line', {matchCase = true, limit = 1}) .. ' ' .. tostring(doc:find('zzz'))"), "2 1 nil");
+    EXPECT_EQ(lua("local from, to = doc:find('(\\\\w+) (\\\\w+)', {regex = true, from = 11}) return doc:expand('(\\\\w+) (\\\\w+)', from, to, '$2 $1', {regex = true})"), "Line Second");
+    EXPECT_NE(lua("return doc:findAll('[', {regex = true})").find("The search \"[\" is not a valid regular expression."), std::string::npos);
     EXPECT_EQ(lua("local s = doc:rectangle(1, 2, 2, 4) return #s.ranges .. ' ' .. s.main .. ' ' .. s.ranges[2].anchor .. ' ' .. s.ranges[2].head .. ' ' .. doc:column(13)"), "2 2 12 14 3");
     EXPECT_NE(lua("return doc:line(4)").find("Line 4 lies outside the 3 lines of the text. Lines count from 1."), std::string::npos);
     EXPECT_NE(lua("return doc:find('x', {forward = true})").find("Unknown option \"forward\""), std::string::npos);

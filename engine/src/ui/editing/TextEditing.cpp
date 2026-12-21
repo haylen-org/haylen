@@ -116,7 +116,21 @@ TextEditing::Result TextEditing::replace(std::size_t from, std::size_t to, std::
 
     std::vector<text::ChangeSet::Change> changes;
     if (from != to || !value.empty()) {
-        changes.push_back({.from = from, .to = to, .text = prepare(value, std::nullopt)});
+        changes.push_back({.from = from, .to = to, .text = std::string(value)});
+    }
+
+    return replace(std::move(changes), after, kind, time);
+}
+
+TextEditing::Result TextEditing::replace(std::vector<text::ChangeSet::Change> changes, const text::Selection& after, text::Transaction::Kind kind, double time) {
+    std::size_t reached = 0;
+    for (text::ChangeSet::Change& change : changes) {
+        if (change.from < reached || change.from > change.to || change.to > document.size() || !document.isBoundary(change.from) || !document.isBoundary(change.to)) {
+            throw std::invalid_argument("The replaced ranges of a text field must lie inside its text in order and apart, each from the start of a character to the start of a character.");
+        }
+
+        reached = change.to;
+        change.text = prepare(change.text, std::nullopt);
     }
 
     text::ChangeSet set(document.size(), std::move(changes));

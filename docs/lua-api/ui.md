@@ -979,8 +979,9 @@ A text editor edits a long document, such as code, a script or a log, as the [te
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the document is taller than the editor. |
 | `scrollPhysics` | string | theme `scrollPhysics` | The curve that the lines fling along, as [scroll physics](#scroll-physics) describes. The lines always stop at their ends. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the lines as a finger does. |
+| `search` | table or `nil` | `nil` | What the editor finds: `query`, the text to find, with `matchCase`, `wholeWord` and `regex`, all `false` by default, as [`document:find`](text.md#documentfindquery-options) compares them. The editor marks every match in the background color of warnings, finds them again after every edit and reports `search`. A `query` that is empty, or `nil`, finds nothing. |
 
-The keys of each system add a caret on the line above the first caret or below the last one: Command, Option and an arrow on Apple platforms, and Control, Alt and an arrow on the others. A click with Option on Apple platforms, or with Alt on the others, adds a caret where it lands. The editor answers these commands of [`gui:command`](#guicommandid-name-arguments), which a toolbar of the app or a touch screen uses:
+The keys of each system add a caret on the line above the first caret or below the last one: Command, Option and an arrow on Apple platforms, and Control, Alt and an arrow on the others. A click with Option on Apple platforms, or with Alt on the others, adds a caret where it lands. A drag with Shift and Option, or Shift and Alt, selects the rectangle between the press and the pointer, with one range on each line, where a tab reaches the next stop of four columns. The editor answers these commands of [`gui:command`](#guicommandid-name-arguments), which a toolbar of the app or a touch screen uses:
 
 | Command | Arguments | What it does |
 | --- | --- | --- |
@@ -989,10 +990,15 @@ The keys of each system add a caret on the line above the first caret or below t
 | `'addCaretAbove'` and `'addCaretBelow'` | none | Add a caret on the line above the first caret or below the last one. |
 | `'goToLine'` | `{line = number}` | Puts one caret at the start of the line, counted from 1, and scrolls to it. A number past the last line goes to the last line. |
 | `'markSaved'` | none | Marks the text as the saved one, which `change` then reports. |
+| `'findNext'` and `'findPrevious'` | none | Select the next match of `search` after the main range, or the one before it, going on from the other end of the document. |
+| `'selectMatches'` | none | Selects every match of `search` with a range of its own. |
+| `'replace'` | `{text = string}` | Replaces the match that the main range holds and selects the next one, or selects the next match when the main range holds none. With `regex`, `$&` stands for the match, `$1` to `$99` for its groups and `$$` for a dollar sign. |
+| `'replaceAll'` | `{text = string}` | Replaces every match in one step of undo. |
 
 | Event | Fields | When |
 | --- | --- | --- |
 | `change` | `saved` | The person changed the text. The field `saved` tells whether the text is the one that `markSaved` last marked, which an undo reaches again. The event carries no text, and `gui:get(id).value` reads it. |
+| `search` | `count`, `error` | The search found its matches again, after `search` changed or an edit. The field `count` holds how many, at most 100000, and `error` the sentence that tells why a query finds nothing, such as `The search "(" is not a valid regular expression.`, or an empty string. A document longer than 64 KiB searches on the task pool, so its `search` arrives a few frames later. |
 
 The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`.
 
@@ -5893,13 +5899,13 @@ end
 
 ### gui:command(id, name, arguments)
 
-Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo` and `goToLine` take one.
+Sends the command `name` to the node `id`. The table `arguments` is optional, and only `scrollTo`, `goToLine`, `replace` and `replaceAll` take one.
 
 - The command `'focus'` moves the keyboard, gamepad and remote focus to the node. The focus ring stays visible when the player was already navigating. It shows at once when the player last used a gamepad or has no pointer device. A mouse or touch player sees it only once they start navigating. The first accept also counts as navigating: it shows the ring and presses the focused node.
 - The command `'open'` opens a `contextMenu` below its child, as a right click would.
 - The command `'scrollTo'` scrolls a `scroll` to a place, as described below.
 - The commands `'undo'` and `'redo'` step an `inspector` back and forth through its edits, and a `textEditor` through the history of its document.
-- The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'` and `'markSaved'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
+- The commands `'selectAll'`, `'addCaretAbove'`, `'addCaretBelow'`, `'goToLine'`, `'markSaved'`, `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` edit a `textEditor`, as [its section](#uitexteditorproperties) lists.
 
 These kinds take the focus: `button`, `imageButton`, `menuButton`, `chip`, `checkbox`, `toggle`, `radioGroup`, `combo`, `segmentedControl`, `textField`, `secretField`, `textArea`, `textEditor`, `filterField`, `numberField`, `slider`, `rangeSlider`, `stepper`, `keyCapture`, `colorField`, `list`, `tree`, `slotGrid`, `accordion`, `carousel`, `playArea`, `collection`, `dataGrid`, `treeTable`, `inspector` and a `richText` with links. Some of them choose an entry:
 
@@ -5915,6 +5921,7 @@ These errors can happen:
 - A kind without that command raises `The component kind "<kind>" does not answer the command "<name>".`.
 - Arguments for `'focus'` or `'open'` raise `The "focus" command takes no arguments.` or `The "open" command takes no arguments.`.
 - An unknown id raises `The GUI has no node with the id "<id>".`.
+- The commands `'findNext'`, `'findPrevious'`, `'selectMatches'`, `'replace'` and `'replaceAll'` of a `textEditor` without a query raise `The "<name>" command of a "textEditor" needs a query in its property "search".`, and a `'replace'` or a `'replaceAll'` without a string in `text` raises `The "<name>" command of a "textEditor" takes a table with "text", the text that replaces a match.`.
 - Arguments for a command of a `textEditor` that takes none raise `The "<name>" command of a "textEditor" takes no arguments.`, and a `'goToLine'` without a whole number from 1 in `line` raises `The "goToLine" command of a "textEditor" takes a table with "line", the number of a line from 1.`.
 - A `'scrollTo'` without exactly one of `offset` and `node` raises `The "scrollTo" command of a "scroll" takes a table with either "node" or "offset".`. An unknown argument raises `Unknown key "<key>" in the "scrollTo" command of a "scroll".`. A node outside the scroll raises `The scroll "<id>" holds no node with the id "<node>".`. Wrong values raise the errors of the properties of the same names.
 
@@ -6403,6 +6410,8 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `Unknown key "<key>" in the "scrollTo" command of a "scroll".` | Raised by `gui:command`, as its section explains. |
 | `The scroll "<id>" holds no node with the id "<node>".` | Raised by `gui:command`, as its section explains. |
 | `The "<name>" command of a "textEditor" takes no arguments.` | Raised by `gui:command`, as its section explains. |
+| `The "<name>" command of a "textEditor" needs a query in its property "search".` | Raised by `gui:command`, as its section explains. |
+| `The "<name>" command of a "textEditor" takes a table with "text", the text that replaces a match.` | Raised by `gui:command`, as its section explains. |
 | `The "goToLine" command of a "textEditor" takes a table with "line", the number of a line from 1.` | Raised by `gui:command`, as its section explains. |
 | `The node "<id>" is a "<kind>", not a "collection".` | Raised by `gui:collection`, as its section explains. |
 | `bad argument #1 to 'anchorTo' (GUI anchor expected, got <type>)` | Raised by `gui:anchorTo`, as its section explains. |

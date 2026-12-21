@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/text/Selection.hpp"
@@ -27,9 +29,10 @@ namespace haylen::ui {
 void TextEditor::describe(KindBuilder<TextEditor>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
-    builder.name("TextEditor").parts({"surface", "text", "gutter", "scrollbar"}).event<Changed>();
+    builder.name("TextEditor").parts({"surface", "text", "gutter", "scrollbar"}).event<Changed>().event<Searched>();
     builder.custom<&TextEditor::readDocument, &TextEditor::writeDocument>("document", {.invalidation = measured});
     builder.custom<&TextEditor::readValue, &TextEditor::writeValue>("value", {.invalidation = measured});
+    builder.custom<&TextEditor::readSearch, &TextEditor::writeSearch>("search", {.invalidation = Invalidation::kPaint});
     builder.property<&TextEditor::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
@@ -65,6 +68,7 @@ void TextEditor::readDocument(PropertyReader& reader, std::string_view name, Inv
 
     documentName = std::move(next);
     scrollX = 0.0;
+    forgetMatches();
     view.reset();
     unseen.reset();
     viewStale = true;
@@ -84,6 +88,7 @@ void TextEditor::readValue(PropertyReader& reader, std::string_view name, Invali
     reader.read(name, what, value);
     if (editing.reset(value)) {
         static_cast<void>(editing.select(text::Selection::cursor(0)));
+        forgetMatches();
         view.reset();
         unseen.reset();
         viewStale = true;
@@ -92,6 +97,55 @@ void TextEditor::readValue(PropertyReader& reader, std::string_view name, Invali
 
 core::Json TextEditor::writeValue(std::string_view) const {
     return editing.getDocument().getText();
+}
+
+// A search is a table with the text of its query and how it compares, and a query without text or `null` searches nothing.
+void TextEditor::readSearch(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    std::optional<Query> next;
+    if (!value->is_null()) {
+        if (!value->is_object()) {
+            reader.fail(name, "must be a table with the text of its query in \"query\"");
+        }
+
+        core::JsonValidator::requireKnownKeys(*value, {"query", "matchCase", "wholeWord", "regex"}, "\"textEditor.search\"");
+        const auto text = value->find("query");
+        if (text == value->end() || !text->is_string()) {
+            reader.fail(name, "must be a table with the text of its query in \"query\"");
+        }
+
+        Query read{.text = text->get<std::string>(), .options = {}};
+        for (const auto& [key, flag] : {std::pair{"matchCase", &read.options.matchCase}, std::pair{"wholeWord", &read.options.wholeWord}, std::pair{"regex", &read.options.regex}}) {
+            const auto found = value->find(key);
+            if (found != value->end() && !found->is_boolean()) {
+                reader.fail(name, std::string("takes true or false in \"") + key + "\"");
+            }
+
+            *flag = found != value->end() && found->get<bool>();
+        }
+
+        if (!read.text.empty()) {
+            next = std::move(read);
+        }
+    }
+
+    query = std::move(next);
+    forgetMatches();
+    if (!query) {
+        arrived = Searched{};
+    }
+}
+
+core::Json TextEditor::writeSearch(std::string_view) const {
+    if (!query) {
+        return nullptr;
+    }
+
+    return core::Json{{"query", query->text}, {"matchCase", query->options.matchCase}, {"wholeWord", query->options.wholeWord}, {"regex", query->options.regex}};
 }
 
 bool TextEditor::isEditingCommand(TextEditing::Command command) noexcept {
@@ -127,7 +181,25 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
         return;
     }
 
-    const bool known = name == "undo" || name == "redo" || name == "selectAll" || name == "markSaved" || name == "addCaretAbove" || name == "addCaretBelow";
+    if (name == "replace" || name == "replaceAll") {
+        const auto text = arguments.is_object() ? arguments.find("text") : arguments.end();
+        if (text == arguments.end() || !text->is_string() || arguments.size() != 1) {
+            throw std::invalid_argument("The \"" + std::string(name) + "\" command of a \"textEditor\" takes a table with \"text\", the text that replaces a match.");
+        }
+
+        if (viewStale) {
+            refresh(context);
+        }
+
+        const std::string& replacement = text->get_ref<const std::string&>();
+        note(context, readOnly ? TextEditing::Result{} : name == "replace" ? replaceMatch(replacement) : replaceMatches(replacement));
+        following = true;
+        invalidatePaint();
+        return;
+    }
+
+    const bool searching = name == "findNext" || name == "findPrevious" || name == "selectMatches";
+    const bool known = searching || name == "undo" || name == "redo" || name == "selectAll" || name == "markSaved" || name == "addCaretAbove" || name == "addCaretBelow";
     if (!known) {
         Component::command(context, name, arguments);
         return;
@@ -147,7 +219,9 @@ void TextEditor::command(Context& context, std::string_view name, const core::Js
     }
 
     TextEditing::Result result;
-    if (name == "addCaretAbove" || name == "addCaretBelow") {
+    if (searching) {
+        result = name == "selectMatches" ? selectMatches() : findMatch(name == "findPrevious");
+    } else if (name == "addCaretAbove" || name == "addCaretBelow") {
         if (viewStale) {
             refresh(context);
         }
@@ -262,6 +336,10 @@ void TextEditor::note(Context& context, TextEditing::Result result) {
 
     textChanged = true;
     viewStale = true;
+    if (result.changes && query) {
+        mapMatches(*result.changes);
+    }
+
     if (result.changes && unseen) {
         unseen = unseen->compose(*result.changes);
     } else if (result.changes) {
@@ -279,7 +357,7 @@ void TextEditor::refresh(Context& context) {
     viewStale = false;
 }
 
-// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead.
+// A right click or a finger held still opens the edit menu of the editor. A press puts the caret under the pointer, or extends the selection to it with shift, two clicks select the word there and three its line, and a drag of the mouse extends the selection by the unit of its press. The Option key of Apple platforms and the Alt key of the others add a caret where the mouse presses instead, and with Shift too the drag selects the rectangle between the press and the pointer.
 void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::optional<EditableText::EditingPress>& pressed, std::optional<math::Vec2> menuPoint) {
     TextSession& session = context.getBackend().getTextSession();
     const PointerFrame& frame = context.getBackend().getPointer();
@@ -296,6 +374,10 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     const PointerFrame::Button& button = frame.getButton();
+    if (!button.down) {
+        rectangleAnchor.reset();
+    }
+
     const std::optional<math::Vec2> pointer = frame.getPosition();
     const bool framePressed = button.began && pointer && bounds.contains(*pointer);
     if (pressed || framePressed) {
@@ -306,6 +388,14 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
         const int clicks = word ? 2 : (pressed ? pressed->clicks : std::max(1, button.clicks));
         const input::KeyModifiers& modifiers = context.getBackend().getKeys().getModifiers();
         const std::size_t at = hitTest(point);
+        rectangleAnchor.reset();
+        if (!finger && clicks == 1 && modifiers.alt && modifiers.shift) {
+            const text::Document& document = editing.getDocument();
+            rectangleAnchor = std::pair{document.getLineOf(at), text::Selection::getColumn(document, at)};
+            note(context, editing.select(text::Selection::cursor(at)));
+            return;
+        }
+
         if (!finger && clicks == 1 && modifiers.alt) {
             std::vector<text::Selection::Range> ranges = editing.getSelection().getRanges();
             ranges.push_back({.anchor = at, .head = at});
@@ -323,8 +413,20 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     const bool dragged = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, EditableText::kMouseDragDistance) && bounds.contains(button.start);
-    if (dragged) {
-        note(context, editing.drag(hitTest(frame.getLastPosition())));
+    if (!dragged) {
+        return;
+    }
+
+    const std::size_t at = hitTest(frame.getLastPosition());
+    if (!rectangleAnchor) {
+        note(context, editing.drag(at));
+        return;
+    }
+
+    const text::Document& document = editing.getDocument();
+    const text::Selection rectangle = text::Selection::rectangle(document, rectangleAnchor->first, rectangleAnchor->second, document.getLineOf(at), text::Selection::getColumn(document, at));
+    if (rectangle != editing.getSelection()) {
+        note(context, editing.select(rectangle));
     }
 }
 
@@ -426,8 +528,6 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     item = id;
     keys = TextEditing::getKeys(context.getBackend().getSystem().getInfo().os);
     now = context.getTime();
-    changedThisFrame = false;
-    textChanged = false;
     editingNow = context.getItems().getActive() == id;
     TextSession& session = context.getBackend().getTextSession();
     const platform::TextInput::Options input{.keyboard = platform::TextInput::Keyboard::Multiline, .capitalization = platform::TextInput::Capitalization::None, .autocorrect = false};
@@ -536,6 +636,19 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         context.emit(*this, Changed{.saved = editing.getHistory().isSaved()});
     }
 
+    changedThisFrame = false;
+    textChanged = false;
+
+    if (query && searchStale) {
+        startSearch(context);
+    }
+
+    if (arrived) {
+        const Searched searched = std::move(*arrived);
+        arrived.reset();
+        context.emit(*this, searched);
+    }
+
     // The editor shows its lines moved by the scroll, and the lines that continue past the area fade out along its edges, as the content of the other areas that scroll does.
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
     const math::Vec2 back = math::Vec2{} - offset;
@@ -572,7 +685,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         invalidatePaint();
     }
 
-    if (keepSelection(context, offset)) {
+    const bool matchesChanged = keepMatches(context, offset);
+    if (keepSelection(context, offset) || matchesChanged) {
         recordSelection(context);
     }
 
@@ -638,27 +752,211 @@ bool TextEditor::keepLines(Context& context, const Geometry& geometry, math::Vec
     return changed;
 }
 
+// Only the ranges on the lines that show have boxes, so a document with many carets or matches costs the ones that show.
+void TextEditor::appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const {
+    const std::span<const TextEditorView::Line> lines = view.getLines();
+    if (lines.empty() || from == to || to < lines.front().begin || from > lines.back().end) {
+        return;
+    }
+
+    const std::size_t first = boxes.size();
+    view.getSelection(toView(from), toView(to), boxes);
+    const math::Vec2 shift = getOrigin() - offset;
+    for (std::size_t index = first; index < boxes.size(); ++index) {
+        boxes[index] = boxes[index].translated(shift);
+    }
+}
+
+bool TextEditor::keepBoxes(const std::vector<math::Rect2D>& boxes, std::vector<math::Rect2D>& kept) {
+    if (boxes == kept) {
+        return false;
+    }
+
+    kept.assign(boxes.begin(), boxes.end());
+    return true;
+}
+
 bool TextEditor::keepSelection(Context& context, math::Vec2 offset) {
     std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
     boxes.clear();
     if (editingNow) {
         for (const text::Selection::Range& range : editing.getSelection().getRanges()) {
-            if (!range.empty()) {
-                view.getSelection(toView(range.getFrom()), toView(range.getTo()), boxes);
-            }
-        }
-
-        for (math::Rect2D& box : boxes) {
-            box = box.translated(getOrigin() - offset);
+            appendBoxes(range.getFrom(), range.getTo(), offset, boxes);
         }
     }
 
-    if (boxes == look.selection) {
-        return false;
+    return keepBoxes(boxes, look.selection);
+}
+
+// The matches of the search mark the lines that show, from the first match that ends on them.
+bool TextEditor::keepMatches(Context& context, math::Vec2 offset) {
+    std::vector<math::Rect2D>& boxes = context.getSelectionBoxes();
+    boxes.clear();
+    const std::span<const TextEditorView::Line> lines = view.getLines();
+    if (!lines.empty()) {
+        const std::size_t end = lines.back().end;
+        auto match = std::ranges::lower_bound(matches, lines.front().begin, std::less{}, &text::Search::Match::to);
+        for (; match != matches.end() && match->from <= end; ++match) {
+            appendBoxes(match->from, match->to, offset, boxes);
+        }
     }
 
-    look.selection.assign(boxes.begin(), boxes.end());
-    return true;
+    return keepBoxes(boxes, look.matches);
+}
+
+// The matches follow an edit of the text until the search finds them again, and a match that the edit emptied goes.
+void TextEditor::mapMatches(const text::ChangeSet& changes) {
+    std::size_t kept = 0;
+    for (const text::Search::Match& match : matches) {
+        const std::size_t from = changes.map(match.from, text::ChangeSet::Side::After);
+        const std::size_t to = changes.map(match.to, text::ChangeSet::Side::Before);
+        if (from < to) {
+            matches[kept++] = {.from = from, .to = to};
+        }
+    }
+
+    matches.resize(kept);
+    searchStale = true;
+}
+
+// A short document searches as the editor draws, and a long one on the task pool on a copy of its text, which costs nothing since a document never changes. Only the matches of the last search that started arrive, so a search that typing made old changes nothing.
+void TextEditor::startSearch(Context& context) {
+    searchStale = false;
+    const std::uint64_t started = ++searchCount;
+    const text::Document& document = editing.getDocument();
+    if (document.size() <= kInlineSearch) {
+        std::vector<text::Search::Match> found;
+        try {
+            text::Search::findAll(document, query->text, query->options, found, 0, document.size(), kMatchLimit);
+        } catch (const std::invalid_argument& error) {
+            takeMatches({}, error.what());
+            return;
+        }
+
+        takeMatches(std::move(found), {});
+        return;
+    }
+
+    searchPending = true;
+    // clang-format off
+    context.getJobs().run([document, searched = *query] {
+        std::vector<text::Search::Match> found;
+        text::Search::findAll(document, searched.text, searched.options, found, 0, document.size(), kMatchLimit);
+        return found;
+    }, [this, started](core::JobSystem::Result<std::vector<text::Search::Match>> result) {
+        if (started != searchCount) {
+            return;
+        }
+
+        searchPending = false;
+        takeMatches(result.value ? std::move(*result.value) : std::vector<text::Search::Match>{}, std::move(result.error));
+        invalidatePaint();
+    }, {.owner = getLifetime()});
+    // clang-format on
+}
+
+// The matches of another query or another document go at once, and the search runs again as the editor draws next.
+void TextEditor::forgetMatches() {
+    matches.clear();
+    searchStale = query.has_value();
+    searchPending = false;
+    ++searchCount;
+}
+
+void TextEditor::takeMatches(std::vector<text::Search::Match> found, std::string error) {
+    matches = std::move(found);
+    arrived = Searched{.count = static_cast<int>(matches.size()), .error = std::move(error)};
+}
+
+void TextEditor::settleMatches() {
+    if (!searchStale && !searchPending) {
+        return;
+    }
+
+    const text::Document& document = editing.getDocument();
+    std::vector<text::Search::Match> found;
+    text::Search::findAll(document, query->text, query->options, found, 0, document.size(), kMatchLimit);
+    ++searchCount;
+    searchStale = false;
+    searchPending = false;
+    takeMatches(std::move(found), {});
+}
+
+const TextEditor::Query& TextEditor::requireQuery(std::string_view command) const {
+    if (!query) {
+        throw std::invalid_argument("The \"" + std::string(command) + "\" command of a \"textEditor\" needs a query in its property \"search\".");
+    }
+
+    return *query;
+}
+
+// The next match starts at the end of the main range or after it, and the previous one ends at its start or before it, and both go on from the other end of the document.
+TextEditing::Result TextEditor::findMatch(bool backward) {
+    const Query& searched = requireQuery(backward ? "findPrevious" : "findNext");
+    const text::Document& document = editing.getDocument();
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    const std::optional<text::Search::Match> found = backward ? text::Search::findPrevious(document, searched.text, range.getFrom(), searched.options) : text::Search::findNext(document, searched.text, range.getTo(), searched.options);
+    if (!found) {
+        return {};
+    }
+
+    return editing.select(text::Selection({{.anchor = found->from, .head = found->to}}));
+}
+
+// Every match takes a range of its own, and the main range is the first match from the main caret on.
+TextEditing::Result TextEditor::selectMatches() {
+    requireQuery("selectMatches");
+    settleMatches();
+    if (matches.empty()) {
+        return {};
+    }
+
+    const std::size_t head = editing.getSelection().getMain().getFrom();
+    std::vector<text::Selection::Range> ranges;
+    ranges.reserve(matches.size());
+    for (const text::Search::Match& match : matches) {
+        ranges.push_back({.anchor = match.from, .head = match.to});
+    }
+
+    const auto main = std::ranges::lower_bound(matches, head, std::less{}, &text::Search::Match::from);
+    const auto index = main == matches.end() ? std::size_t{0} : static_cast<std::size_t>(main - matches.begin());
+    return editing.select(text::Selection(std::move(ranges), index));
+}
+
+// A main range that holds a match takes its replacement, with the groups of a regular expression, and the next match is selected after it. A main range that holds none moves to the next match first, so the person sees what a replace changes.
+TextEditing::Result TextEditor::replaceMatch(std::string_view replacement) {
+    const Query& searched = requireQuery("replace");
+    const text::Document& document = editing.getDocument();
+    const text::Selection::Range& range = editing.getSelection().getMain();
+    const std::optional<text::Search::Match> held = text::Search::findNext(document, searched.text, range.getFrom(), searched.options, false);
+    if (!held || held->from != range.getFrom() || held->to != range.getTo()) {
+        return findMatch(false);
+    }
+
+    const std::string text = text::Search::expand(document, searched.text, searched.options, *held, replacement);
+    const std::size_t end = held->from + text.size();
+    TextEditing::Result result = editing.replace(held->from, held->to, text, text::Selection::cursor(end), text::Transaction::Kind::Command, now);
+    result.merge(findMatch(false));
+    return result;
+}
+
+// Every match takes its replacement in one step of undo, and the carets follow the text they stood in.
+TextEditing::Result TextEditor::replaceMatches(std::string_view replacement) {
+    const Query& searched = requireQuery("replaceAll");
+    settleMatches();
+    if (matches.empty()) {
+        return {};
+    }
+
+    const text::Document& document = editing.getDocument();
+    std::vector<text::ChangeSet::Change> changes;
+    changes.reserve(matches.size());
+    for (const text::Search::Match& match : matches) {
+        changes.push_back({.from = match.from, .to = match.to, .text = text::Search::expand(document, searched.text, searched.options, match, replacement)});
+    }
+
+    const text::Selection after = editing.getSelection().map(text::ChangeSet(document.size(), changes));
+    return editing.replace(std::move(changes), after, text::Transaction::Kind::Command, now);
 }
 
 // Every caret blinks together with the time of the frames, which keep coming while they show, and lights again at every change. The platform shows its input method at the main caret.
@@ -751,8 +1049,14 @@ void TextEditor::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Scrollbar::paintLook(painter, paintContext.getContext(), look.bar);
 }
 
+// The matches of the search lie under the selection, so a selected match shows as selected.
 void TextEditor::recordSelection(Context& context) {
     Painter painter(beginLayer(PaintLayer::Selection));
+    const math::Color found = context.getColor(Theme::Color::WarningBackground);
+    for (const math::Rect2D& box : look.matches) {
+        Surfaces::fill(painter, box, found, 0.0F);
+    }
+
     const math::Color color = context.getColor(Theme::Color::Selection);
     for (const math::Rect2D& box : look.selection) {
         Surfaces::fill(painter, box, color, 0.0F);

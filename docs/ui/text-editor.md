@@ -45,6 +45,35 @@ Every caret of the editor takes every command: typing, deleting, moving by chara
 
 The commands `addCaretAbove` and `addCaretBelow` of `gui:command` add carets on touch screens, where no key does, such as from a button of the toolbar of the app. Escape with one caret ends the editing, so a second escape and then Tab move the focus on, while Tab inside the editor types a tab.
 
+## Rectangles
+
+A drag with Shift and Option on Apple platforms, or Shift and Alt on the others, selects a rectangle: one range on each line from the line of the press to the line of the pointer, between the columns of both. A column counts one for each character, and a tab reaches the next stop of four columns. Every line of the rectangle then edits at once, as several carets do, so typing writes the same text on every line, which aligns a column of a table or comments out a block.
+
+## Find and replace
+
+The property `search` names what the editor finds, with the same options as [`document:find`](../lua-api/text.md#documentfindquery-options): the case, whole words and regular expressions. The editor marks every match on the lines that show and finds the matches again after every edit, so the marks follow the text as the person types. A document of up to 64 KiB searches as the editor draws, and a longer one searches on the task pool, so the frame never waits for it. Only the last search hands its matches over, so a search that typing made old changes nothing. The event `search` reports how many matches the search found, and the sentence of a query that finds nothing, such as a regular expression that is not valid, so a find bar shows both as the person types.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.column{
+    ui.textField{id = 'query', placeholder = 'Find', onChange = function(event)
+        event.gui:set('code', {search = {query = event.value, regex = true}})
+    end},
+    ui.label{id = 'matches', text = 'No search'},
+    ui.textEditor{id = 'code', grow = 1, onSearch = function(event)
+        local found = 'Matches: ' .. event.count
+        event.gui:set('matches', {text = event.error ~= '' and event.error or found})
+    end},
+})
+
+gui:command('code', 'findNext')
+gui:command('code', 'replace', {text = 'total = $1'})
+gui:command('code', 'replaceAll', {text = 'count'})
+```
+
+The commands `findNext` and `findPrevious` select the next match or the one before it. The command `replace` replaces the match that the main range holds and selects the next one, and `replaceAll` replaces every match in one step of undo, so one undo brings the text back. With a regular expression, `$1` to `$99` in the text of a replace stand for the groups of each match. The command `selectMatches` puts a range on every match, so the person edits them all at once.
+
 ## Documents
 
 The property `document` names the document that the editor shows, such as the path of a file. When it changes, the editor keeps the text, the carets, the history and the scroll of the document it leaves under its name, and brings back the one it kept under the name it shows next, or starts an empty one. The property `value` sets the text of the document that shows, which starts its history again.

@@ -15,6 +15,7 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/ChangeSet.hpp"
+#include "haylen/text/Search.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ItemStack.hpp"
@@ -45,15 +46,35 @@ class TextEditor final : public Component {
         }
     };
 
+    // The search of the editor found its matches again: how many, at most `kMatchLimit`, and the sentence that tells why a query found none, such as one that is no valid regular expression, or nothing.
+    struct Searched {
+        static constexpr std::string_view kName = "search";
+
+        int count = 0;
+        std::string error;
+
+        static void describe(core::TypeBuilder<Searched>& type) {
+            type.name("TextEditorSearched").category(core::TypeDescriptor::Category::Event).field<&Searched::count>("count").field<&Searched::error>("error");
+        }
+    };
+
+    // The most matches that the search of an editor finds and shows.
+    static constexpr std::size_t kMatchLimit = 100000;
+
+    // A document up to this many bytes searches as it draws, and a longer one on the task pool, so the frame never waits for its search.
+    static constexpr std::size_t kInlineSearch = 65536;
+
     static void describe(KindBuilder<TextEditor>& builder);
 
-    // Reads the document and the text that a GUI gives the editor, and reads the text back whole.
+    // Reads the search, the document and the text that a GUI gives the editor, and reads them back.
+    void readSearch(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeSearch(std::string_view name) const;
     void readDocument(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeDocument(std::string_view name) const;
     void readValue(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeValue(std::string_view name) const;
 
-    // The commands `undo`, `redo`, `selectAll`, `markSaved`, `addCaretAbove`, `addCaretBelow` and `goToLine`, which takes the number of a line from one.
+    // The commands `undo`, `redo`, `selectAll`, `markSaved`, `addCaretAbove`, `addCaretBelow`, `goToLine`, which takes the number of a line from one, `findNext`, `findPrevious` and `selectMatches`, which follow the search, and `replace` and `replaceAll`, which take the text that replaces a match.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
@@ -88,6 +109,12 @@ class TextEditor final : public Component {
         char32_t character = 0;
     };
 
+    // What the search of the editor looks for, which the property `search` sets.
+    struct Query {
+        std::string text;
+        text::Search::Options options;
+    };
+
     // The state of a document that the editor stopped showing, with the scroll it showed from.
     struct Kept {
         TextEditing::State state;
@@ -120,6 +147,7 @@ class TextEditor final : public Component {
         std::size_t lineCount = 0;
         std::vector<ShownNumber> numbers;
         std::size_t numberCount = 0;
+        std::vector<math::Rect2D> matches;
         std::vector<math::Rect2D> selection;
         std::vector<math::Rect2D> carets;
         std::vector<math::Rect2D> composition;
@@ -160,6 +188,28 @@ class TextEditor final : public Component {
     // Keeps what the editor shows in the look, and returns which of its parts changed.
     [[nodiscard]] bool keepLines(Context& context, const Geometry& geometry, math::Vec2 offset);
     [[nodiscard]] bool keepSelection(Context& context, math::Vec2 offset);
+    [[nodiscard]] bool keepMatches(Context& context, math::Vec2 offset);
+
+    // Appends the boxes of the range of the document on the lines that show, in the coordinates the node paints in, and keeps them in the look when they changed.
+    void appendBoxes(std::size_t from, std::size_t to, math::Vec2 offset, std::vector<math::Rect2D>& boxes) const;
+    [[nodiscard]] static bool keepBoxes(const std::vector<math::Rect2D>& boxes, std::vector<math::Rect2D>& kept);
+
+    // Starts the search again, as it draws for a short document and on the task pool for a long one, and takes its matches once they arrived.
+    void startSearch(Context& context);
+    void mapMatches(const text::ChangeSet& changes);
+    void forgetMatches();
+    void takeMatches(std::vector<text::Search::Match> found, std::string error);
+
+    // Finds every match at once for a command that needs them, when the last search no longer holds them.
+    void settleMatches();
+
+    // Runs the commands that follow the search.
+    [[nodiscard]] TextEditing::Result findMatch(bool backward);
+    [[nodiscard]] TextEditing::Result selectMatches();
+    [[nodiscard]] TextEditing::Result replaceMatch(std::string_view replacement);
+    [[nodiscard]] TextEditing::Result replaceMatches(std::string_view replacement);
+    // Returns the query of the search, and throws for a command that needs one while the editor has none.
+    const Query& requireQuery(std::string_view command) const;
     [[nodiscard]] bool keepCarets(Context& context, math::Vec2 offset);
     [[nodiscard]] bool keepComposition(Context& context, const TextSession& session, math::Vec2 offset);
 
@@ -184,6 +234,17 @@ class TextEditor final : public Component {
     bool penScrolls = true;
     EditableText::Scrolling scrolling;
 
+    // The search, its matches in the document as it is now, whether the text or the query changed since the search ran, whether a search runs on the task pool, the count of the searches that started, whose last one alone hands its matches over, and the count and the sentence of a search that arrived, which the next frame reports.
+    std::optional<Query> query;
+    std::vector<text::Search::Match> matches;
+    bool searchStale = false;
+    bool searchPending = false;
+    std::uint64_t searchCount = 0;
+    std::optional<Searched> arrived;
+
+    // Where a press with Shift and Alt started a rectangular selection, as the line and the column that its drag selects from.
+    std::optional<std::pair<std::size_t, std::size_t>> rectangleAnchor;
+
     TextEditing editing{TextEditing::Options{.multiline = true}};
     TextEditorView view;
     std::optional<text::ChangeSet> unseen;
@@ -199,6 +260,7 @@ class TextEditor final : public Component {
     double now = 0.0;
     double blinkStart = 0.0;
     double wordPress = -1.0;
+    // Whether the text or the selection changed, and whether the text changed, since the editor last drew, through the input or the commands of the app between frames.
     bool changedThisFrame = false;
     bool textChanged = false;
     bool following = false;

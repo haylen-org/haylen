@@ -45,6 +45,10 @@
 #include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 
+namespace haylen::core {
+class JobSystem;
+}
+
 namespace haylen::input {
 class Input;
 class VirtualInput;
@@ -172,7 +176,7 @@ class Context final {
         SoundLoader soundFiles;
     };
 
-    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
+    Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
@@ -400,6 +404,11 @@ class Context final {
     }
     [[nodiscard]] const input::Input& getInput() const noexcept {
         return input;
+    }
+
+    // The job system of the engine, whose task pool runs the work of a component that would hold a frame up, such as a search of a long document.
+    [[nodiscard]] core::JobSystem& getJobs() const noexcept {
+        return jobs;
     }
 
     // On-screen controls report every frame the virtual buttons they hold and the stick values they set. Applying them sets what the frame reported and releases what stops being reported, and the names stay while they are reported, so a steady frame allocates nothing.
@@ -692,6 +701,7 @@ class Context final {
     ItemStack& items;
     const localization::Catalog& catalog;
     const input::Input& input;
+    core::JobSystem& jobs;
     Sources sources;
     std::shared_ptr<text::RichTextRegistry> textRegistry;
 

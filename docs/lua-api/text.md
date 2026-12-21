@@ -188,11 +188,11 @@ Returns a new `TextDocument` with the range from `from` to `to` replaced by `tex
 
 ### document:find(query, options)
 
-Returns the offsets where the next match of `query` starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, and `wholeWord`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores.
+Returns the offsets where the next match of `query` starts and ends, or `nil`. The table `options` is optional and takes `from`, the offset to search from, `0` by default, `backward`, which finds the last match that ends before `from`, `false` by default, `wrap`, which goes on from the other end of the text, `true` by default, `matchCase`, `false` by default, `wholeWord`, `false` by default, and `regex`, `false` by default. Without `matchCase`, letters compare by the case folding of Unicode, so `Ä` finds `ä`. With `wholeWord`, a match stands between characters that are no letters, digits or underscores. With `regex`, `query` is a regular expression in the syntax of JavaScript, which matches inside one line and finds no match of no characters, and without `matchCase` it compares only the letters of ASCII without their case. On Windows, whose wide characters hold two bytes, a dot of the expression reads a character past the basic plane of Unicode, such as an emoji, as two. A query that is no valid regular expression raises `The search "<query>" is not a valid regular expression.`.
 
 ### document:findAll(query, options)
 
-Returns every match of `query` as a list of `{from, to}` tables, which never overlap. The table `options` is optional and takes `from` and `to`, the range to search, the whole text by default, `limit`, the most matches to return, and `matchCase` and `wholeWord` as `document:find` takes them.
+Returns every match of `query` as a list of `{from, to}` tables, which never overlap. The table `options` is optional and takes `from` and `to`, the range to search, the whole text by default, `limit`, the most matches to return, and `matchCase`, `wholeWord` and `regex` as `document:find` takes them.
 
 ```lua
 local text = require('haylen.text')
@@ -201,6 +201,18 @@ local document = text.newDocument('Cat, cat and concat.')
 for _, match in ipairs(document:findAll('cat', {wholeWord = true})) do
     print(match.from, match.to)
 end
+```
+
+### document:expand(query, from, to, replacement, options)
+
+Returns the text that replaces the match of `query` from `from` to `to`. The table `options` takes `matchCase`, `wholeWord` and `regex` as `document:find` takes them. Without `regex`, it returns `replacement` as it is. With `regex`, `$&` stands for the match, `$1` to `$99` for its groups and `$$` for a dollar sign.
+
+```lua
+local text = require('haylen.text')
+
+local document = text.newDocument('width = 10')
+local from, to = document:find('(\\w+) = (\\d+)', {regex = true})
+print(document:expand('(\\w+) = (\\d+)', from, to, '$2 = $1', {regex = true}))
 ```
 
 ### document:column(offset, options)
