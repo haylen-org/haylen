@@ -66,6 +66,7 @@ set(HAYLEN_TEST_SOURCES
   2d/procedural/Procedural2DTests.cpp
   2d/procedural/TilingTests.cpp
   2d/spatial/GridAlgorithmTests.cpp
+  2d/spatial/Indexes2DServiceTests.cpp
   2d/spatial/OverlapWorldTests.cpp
   2d/spatial/Spatial2DTests.cpp
   2d/tiled/AutoMapperTests.cpp

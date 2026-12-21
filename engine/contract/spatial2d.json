@@ -1,0 +1,219 @@
+{
+  "context": "spatial2d",
+  "documentation": "The spatial indexes of 2D, which the built-in plugin `haylen.spatial2d` provides: the dynamic tree of boxes, the spatial hash, the k-d tree of circles and the quadtree, which plugins of every language make, fill and query by their handles, each entry known by an id of the plugin.",
+  "luaModules": ["haylen.spatial2d"],
+  "services": [
+    {
+      "name": "Indexes2D",
+      "kind": "singleton",
+      "documentation": "The spatial indexes of plugins, each one kept until it is released or its owner ends. The queries fill sinks from lists that each index keeps between calls, so queries that repeat allocate nothing.",
+      "lua": {"module": "haylen.spatial2d"},
+      "enums": [
+        {
+          "name": "Structure",
+          "documentation": "The structure of an index.",
+          "values": [
+            {"name": "aabbTree", "documentation": "A dynamic tree of enlarged boxes, which suits many moving entries of any size over unbounded space."},
+            {"name": "hashGrid", "documentation": "A spatial hash of square cells, which suits many entries of similar size that move every frame."},
+            {"name": "kdTree", "documentation": "A balanced k-d tree of circles, which suits points that rarely change when nearest queries come most often, and whose changes take effect when `build` runs."},
+            {"name": "quadTree", "documentation": "A tree of quadrants over a fixed area, which suits entries of varied sizes spread over a known area."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How an index is made.",
+          "fields": [
+            {"name": "structure", "type": "enum<Structure>", "documentation": "The structure of the index."},
+            {"name": "margin", "type": "f32", "documentation": "The margin that enlarges the box of each entry of a dynamic tree on every side, in units of the world."},
+            {"name": "cellSize", "type": "f32", "documentation": "The edge of every square cell of a spatial hash, in units of the world."},
+            {"name": "area", "type": "rect", "documentation": "The area of a quadtree, which its root quadrant covers."},
+            {"name": "maxEntries", "type": "u32", "documentation": "The entries that a quadrant of a quadtree holds before it splits, at least 1."},
+            {"name": "maxDepth", "type": "u32", "documentation": "The levels of quadrants below the root of a quadtree, from 0 to 16."}
+          ]
+        },
+        {
+          "name": "Entry",
+          "documentation": "An entry that a query found.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."}
+          ]
+        },
+        {
+          "name": "Hit",
+          "documentation": "Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts inside them hits at distance zero with a zero normal.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."},
+            {"name": "point", "type": "vec2", "documentation": "The point where the ray meets the bounds."},
+            {"name": "normal", "type": "vec2", "documentation": "The normal of the bounds at the point."},
+            {"name": "distance", "type": "f32", "documentation": "The distance from the origin of the ray to the point."}
+          ]
+        },
+        {
+          "name": "Neighbor",
+          "documentation": "An entry near a point.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."},
+            {"name": "distance", "type": "f32", "documentation": "The distance from the point to the bounds of the entry, 0 for bounds that hold the point."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an empty index of a structure, kept until it is released or the owner ends.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the index."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the index is made."}
+          ],
+          "returns": {"type": "handle<Index2D>", "documentation": "The handle of the index."}
+        },
+        {
+          "name": "release",
+          "documentation": "Lets go of an index and its entries.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."}
+          ]
+        },
+        {
+          "name": "set",
+          "documentation": "Adds an entry with its bounds to a tree of boxes, a spatial hash or a quadtree, or moves an entry that it holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."},
+            {"name": "bounds", "type": "rect", "documentation": "The bounds of the entry, with a width and a height of 0 or more."}
+          ]
+        },
+        {
+          "name": "setAll",
+          "documentation": "Sets every entry of a batch in order, as `set` does for each id with the bounds at the same place, and checks every entry before it sets any, so a batch with a wrong entry or with counts that differ changes nothing.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "ids", "type": "list<u64>", "documentation": "The ids of the entries."},
+            {"name": "bounds", "type": "list<rect>", "documentation": "The bounds of the entries."}
+          ]
+        },
+        {
+          "name": "setCircle",
+          "documentation": "Adds an entry with its circle to a k-d tree, or moves an entry that it holds, which takes effect when `build` runs.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."},
+            {"name": "center", "type": "vec2", "documentation": "The center of the circle."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the circle, 0 for a point."}
+          ]
+        },
+        {
+          "name": "removeEntry",
+          "documentation": "Takes an entry out of an index, and returns whether the index held it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "id", "type": "u64", "documentation": "The id of the entry."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the index held the entry."}
+        },
+        {
+          "name": "clear",
+          "documentation": "Takes every entry out of an index.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."}
+          ]
+        },
+        {
+          "name": "build",
+          "documentation": "Builds a k-d tree again from its entries, in time proportional to n log n, so its changes take effect. Every other structure is always ready.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."}
+          ]
+        },
+        {
+          "name": "getCount",
+          "documentation": "Returns how many entries an index holds.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."}
+          ],
+          "returns": {"type": "u64", "documentation": "The count of entries."}
+        },
+        {
+          "name": "query",
+          "documentation": "Writes each entry whose bounds touch an area once, in ascending order of ids. A k-d tree changed since its last build fails with `invalid`, as every query of it does.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "area", "type": "rect", "documentation": "The area."},
+            {"name": "entries", "type": "sink<Entry>", "documentation": "Receives each entry."}
+          ]
+        },
+        {
+          "name": "queryCircle",
+          "documentation": "Writes each entry whose bounds touch a circle once, in ascending order of ids.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "center", "type": "vec2", "documentation": "The center of the circle."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the circle."},
+            {"name": "entries", "type": "sink<Entry>", "documentation": "Receives each entry."}
+          ]
+        },
+        {
+          "name": "queryPoint",
+          "documentation": "Writes each entry whose bounds hold a point once, in ascending order of ids.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "point", "type": "vec2", "documentation": "The point."},
+            {"name": "entries", "type": "sink<Entry>", "documentation": "Receives each entry."}
+          ]
+        },
+        {
+          "name": "raycast",
+          "documentation": "Writes the entries that a segment crosses, by distance and then by id.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "from", "type": "vec2", "documentation": "Where the segment starts."},
+            {"name": "to", "type": "vec2", "documentation": "Where the segment ends."},
+            {"name": "limit", "type": "u32", "documentation": "The most hits to write, or 0 for every hit."},
+            {"name": "hits", "type": "sink<Hit>", "documentation": "Receives each hit."}
+          ]
+        },
+        {
+          "name": "nearest",
+          "documentation": "Writes the entries whose bounds lie within a distance of a point, closest first and then by id.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "index", "type": "handle<Index2D>", "documentation": "The index."},
+            {"name": "point", "type": "vec2", "documentation": "The point."},
+            {"name": "count", "type": "u32", "documentation": "The most entries to write."},
+            {"name": "maxDistance", "type": "f32", "documentation": "The farthest distance from the point."},
+            {"name": "neighbors", "type": "sink<Neighbor>", "documentation": "Receives each entry."}
+          ]
+        }
+      ]
+    }
+  ]
+}

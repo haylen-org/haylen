@@ -250,9 +250,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/spatial/FloodFill.cpp
   src/2d/spatial/GridRay.cpp
   src/2d/spatial/HashGrid2D.cpp
+  src/2d/spatial/Indexes2DService.cpp
   src/2d/spatial/KdTree2D.cpp
   src/2d/spatial/OverlapWorld.cpp
   src/2d/spatial/QuadTree.cpp
+  src/2d/spatial/Spatial2DPlugin.cpp
   src/2d/spatial/UnionFind.cpp
   src/2d/spatial/VisibilityPolygon.cpp
   src/2d/tiled/AutoMapper.cpp

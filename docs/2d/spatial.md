@@ -455,6 +455,20 @@ The grid algorithms cost what they touch:
 
 The command `haylen engine bench --suite algorithms` times the AABB and k-d tree queries on the machine, as [the bench command](../tools/benchmarks.md) describes.
 
+## Indexes from plugins
+
+A plugin of any language makes and queries the spatial indexes of 2D through the service `haylen.spatial2d.Indexes2D` of the plugin contract, which the [contract reference](../reference/contract.md#haylenspatial2dindexes2d) lists, such as the broad phase of a physics engine written in another language. The plugin hands `create` the structure of the index, `aabbTree`, `hashGrid`, `kdTree` or `quadTree`, with the setting of that structure, and gets a handle of the index. It keys each entry by an id of its own, sets entries one by one with `set` or in a batch with `setAll`, gives the circles of a k-d tree with `setCircle`, which take effect when `build` runs, and asks with `query`, `queryCircle`, `queryPoint`, `raycast` and `nearest`, whose results reach a sink of the plugin from lists that the index keeps between calls, so queries that repeat allocate nothing. An index ends with `release` or with its owner. A setting that the structure refuses, bounds of the wrong kind for the structure, a batch whose counts differ and a query of a k-d tree changed since its last build fail with `invalid`, and a handle that was released or whose owner ended fails with `stale`.
+
+```cpp
+const auto indexes = engine.getClient<haylen::spatial2d::Indexes2DClient>();
+const HaylenHandle grid = indexes.create(0, {.structure = haylen::spatial2d::Indexes2DClient::Structure::HashGrid, .cellSize = 64.0F});
+indexes.set(grid, 7, {100.0F, 100.0F, 32.0F, 32.0F});
+haylen::core::Log::info("The grid holds {} entries.", indexes.getCount(grid));
+indexes.release(grid);
+```
+
+The contract describes the four indexes alone. The class templates of `haylen/spatial/` take the geometry of their dimension when they compile, so no running plugin reaches them, and a plugin uses their classes of 2D through this service. The grid algorithms and the overlap worlds stay classes of C++ and objects of Lua.
+
 ## C++
 
 The C++ types live in `haylen/2d/spatial/` in the namespace `haylen::spatial2d`: `HashGrid2D`, `QuadTree`, `AabbTree2D`, `KdTree2D`, `CellGrid`, `UnionFind`, `OverlapWorld` and the algorithms `GridRay`, `Bresenham`, `FieldOfView`, `VisibilityPolygon`, `FloodFill` and `ConnectedComponents`. The structures of 2D and of 3D are one code: the class templates `spatial::HashGrid`, `spatial::AabbTree` and `spatial::KdTree` of `haylen/spatial/` take the bounds of a dimension, `Rect2D` or `Box3D`, and its hit, and `HashGrid2D`, `AabbTree2D` and `KdTree2D` are their classes of 2D with the queries by a circle. A ray hit of a structure is a `SpatialRayHit2D`, the id of the entry with the `math::RayHit2D` of the ray in `hit`, and a nearest query fills `spatial::Neighbor` values. Their queries fill vectors that the caller owns, so a query that repeats allocates nothing, and `setAll` stores a batch whose every entry it checks first.

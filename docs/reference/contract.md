@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 129 of the contract.
+The engine follows version 130 of the contract.
 
 ## The context audio
 
@@ -4548,6 +4548,87 @@ In Lua: the module `haylen.plugins` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, type: object<SceneType>, owner: owner)` | `handle<SceneType>` | `frame` | `invalid`, `stale` | Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`. |
 | `remove(type: handle<SceneType>)` | Nothing | `frame` | `stale` | Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload. |
+
+## The context spatial2d
+
+The spatial indexes of 2D, which the built-in plugin `haylen.spatial2d` provides: the dynamic tree of boxes, the spatial hash, the k-d tree of circles and the quadtree, which plugins of every language make, fill and query by their handles, each entry known by an id of the plugin.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.spatial2d`.
+
+### `haylen.spatial2d.Indexes2D`
+
+A singleton service. The spatial indexes of plugins, each one kept until it is released or its owner ends. The queries fill sinks from lists that each index keeps between calls, so queries that repeat allocate nothing. The C++ layer calls it through `spatial2d::Indexes2DClient` and implements it through `spatial2d::Indexes2DProvider`.
+
+In Lua: the module `haylen.spatial2d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(owner: owner, options: struct<Options>)` | `handle<Index2D>` | `frame` | `invalid`, `unsupported` | Makes an empty index of a structure, kept until it is released or the owner ends. |
+| `release(index: handle<Index2D>)` | Nothing | `frame` | `stale` | Lets go of an index and its entries. |
+| `set(index: handle<Index2D>, id: u64, bounds: rect)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its bounds to a tree of boxes, a spatial hash or a quadtree, or moves an entry that it holds. |
+| `setAll(index: handle<Index2D>, ids: list<u64>, bounds: list<rect>)` | Nothing | `frame` | `invalid`, `stale` | Sets every entry of a batch in order, as `set` does for each id with the bounds at the same place, and checks every entry before it sets any, so a batch with a wrong entry or with counts that differ changes nothing. |
+| `setCircle(index: handle<Index2D>, id: u64, center: vec2, radius: f32)` | Nothing | `frame` | `invalid`, `stale` | Adds an entry with its circle to a k-d tree, or moves an entry that it holds, which takes effect when `build` runs. |
+| `removeEntry(index: handle<Index2D>, id: u64)` | `bool` | `frame` | `stale` | Takes an entry out of an index, and returns whether the index held it. |
+| `clear(index: handle<Index2D>)` | Nothing | `frame` | `stale` | Takes every entry out of an index. |
+| `build(index: handle<Index2D>)` | Nothing | `frame` | `stale` | Builds a k-d tree again from its entries, in time proportional to n log n, so its changes take effect. Every other structure is always ready. |
+| `getCount(index: handle<Index2D>)` | `u64` | `frame` | `stale` | Returns how many entries an index holds. |
+| `query(index: handle<Index2D>, area: rect, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds touch an area once, in ascending order of ids. A k-d tree changed since its last build fails with `invalid`, as every query of it does. |
+| `queryCircle(index: handle<Index2D>, center: vec2, radius: f32, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds touch a circle once, in ascending order of ids. |
+| `queryPoint(index: handle<Index2D>, point: vec2, entries: sink<Entry>)` | Nothing | `frame` | `invalid`, `stale` | Writes each entry whose bounds hold a point once, in ascending order of ids. |
+| `raycast(index: handle<Index2D>, from: vec2, to: vec2, limit: u32, hits: sink<Hit>)` | Nothing | `frame` | `invalid`, `stale` | Writes the entries that a segment crosses, by distance and then by id. |
+| `nearest(index: handle<Index2D>, point: vec2, count: u32, maxDistance: f32, neighbors: sink<Neighbor>)` | Nothing | `frame` | `invalid`, `stale` | Writes the entries whose bounds lie within a distance of a point, closest first and then by id. |
+
+#### The enum `Indexes2D.Structure` of spatial2d
+
+The structure of an index.
+
+| Value | Description |
+| --- | --- |
+| `aabbTree` | A dynamic tree of enlarged boxes, which suits many moving entries of any size over unbounded space. |
+| `hashGrid` | A spatial hash of square cells, which suits many entries of similar size that move every frame. |
+| `kdTree` | A balanced k-d tree of circles, which suits points that rarely change when nearest queries come most often, and whose changes take effect when `build` runs. |
+| `quadTree` | A tree of quadrants over a fixed area, which suits entries of varied sizes spread over a known area. |
+
+#### The struct `Indexes2D.Options` of spatial2d
+
+How an index is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `structure` | `enum<Structure>` | The structure of the index. |
+| `margin` | `f32` | The margin that enlarges the box of each entry of a dynamic tree on every side, in units of the world. |
+| `cellSize` | `f32` | The edge of every square cell of a spatial hash, in units of the world. |
+| `area` | `rect` | The area of a quadtree, which its root quadrant covers. |
+| `maxEntries` | `u32` | The entries that a quadrant of a quadtree holds before it splits, at least 1. |
+| `maxDepth` | `u32` | The levels of quadrants below the root of a quadtree, from 0 to 16. |
+
+#### The struct `Indexes2D.Entry` of spatial2d
+
+An entry that a query found.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+
+#### The struct `Indexes2D.Hit` of spatial2d
+
+Where a ray meets the bounds of an entry. Bounds are solid, so a ray that starts inside them hits at distance zero with a zero normal.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+| `point` | `vec2` | The point where the ray meets the bounds. |
+| `normal` | `vec2` | The normal of the bounds at the point. |
+| `distance` | `f32` | The distance from the origin of the ray to the point. |
+
+#### The struct `Indexes2D.Neighbor` of spatial2d
+
+An entry near a point.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The id of the entry. |
+| `distance` | `f32` | The distance from the point to the bounds of the entry, 0 for bounds that hold the point. |
 
 ## The context storage
 
