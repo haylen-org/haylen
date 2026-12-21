@@ -8,8 +8,27 @@ class EditorCheck {
     // Every step runs in the page with the project and the editor of the page in reach, once the script of the page ran, which a tab that just opened waits for.
     static kScope = "for (let tries = 0; tries < 300 && typeof EditorCheckPage === 'undefined'; ++tries) { await new Promise((resolve) => setTimeout(resolve, 100)); } const { check, editor } = EditorCheckPage;";
     static kLoadMilliseconds = 30000;
-    // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for.
-    static kMirror = "const mirror = Module.haylenPage.accessibility; const element = (id, parent, order, role, label) => ({ id, parent, order, bounds: [0, order * 20, 100, 20], offset: [0, 0], clipsChildren: false, role, label, value: '', hint: '', states: 0, actions: 3 }); const update = (replaces, focused, elements) => mirror.update(JSON.stringify({ replaces, focused, removed: [], elements }));";
+    // The steps of the mirror of screen readers hand the mirror of the page updates of their own once the runtime is disposed of, so no update of the engine comes between, and every element they give takes the focus and activates, which no step asks the engine for. Each update is the records that the engine writes, in little-endian order: whether it replaces the tree, the focus, the removed ids and each element with its id, parent, order, bounds, offset, role, states, actions, live setting, whether it clips its children, the native view that it shows, its texts, its places in its text and its selection.
+    static kMirror = [
+        "const mirror = Module.haylenPage.accessibility;",
+        "const element = (id, parent, order, role, label) => ({ id, parent, order, bounds: [0, order * 20, 100, 20], role, label });",
+        "const records = (replaces, focused, elements) => {",
+        "    const bytes = [];",
+        "    const add = (size, value) => { const view = new DataView(new ArrayBuffer(8)); view.setBigUint64(0, BigInt(value), true); bytes.push(...new Uint8Array(view.buffer, 0, size)); };",
+        "    const decimal = (value) => { const view = new DataView(new ArrayBuffer(4)); view.setFloat32(0, value, true); bytes.push(...new Uint8Array(view.buffer)); };",
+        "    const text = (value) => { const encoded = new TextEncoder().encode(value); add(4, encoded.length); bytes.push(...encoded); };",
+        "    add(1, replaces ? 1 : 0); add(8, focused); add(4, 0); add(4, elements.length);",
+        "    for (const each of elements) {",
+        "        add(8, each.id); add(8, each.parent); add(4, each.order);",
+        "        [...each.bounds, 0, 0].forEach(decimal);",
+        "        [mirror.constructor.kRoleNames.indexOf(each.role), 0, 3, 0, 0].forEach((small) => add(1, small));",
+        "        add(8, 0); text(each.label); text(''); text('');",
+        "        add(4, 0); add(4, 0); add(4, 0); add(4, 0); add(4, 0);",
+        "    }",
+        "    return new Uint8Array(bytes);",
+        "};",
+        "const update = (replaces, focused, elements) => mirror.update(records(replaces, focused, elements));",
+    ].join(" ");
     // A list of five buttons whose third one has the focus of the page moves that button to the front, with `moveBefore` or without it, and the button stays the same element of the page that keeps the focus without a focus event.
     static kReorder = "const list = element(1, 0, 0, 'list', 'Items'); const items = (ids) => ids.map((id, order) => element(id, 1, order, 'button', 'Item ' + id)); update(true, 4, [list, ...items([2, 3, 4, 5, 6])]); const focused = mirror.nodes.get(4); focused.focus({ preventScroll: true }); const held = document.activeElement === focused; const events = []; const heard = (event) => events.push(event.type); const layer = document.getElementById('haylen-accessibility'); layer.addEventListener('focusin', heard); layer.addEventListener('focusout', heard); const moveBefore = Object.getOwnPropertyDescriptor(Element.prototype, 'moveBefore'); if (hideMoveBefore) { delete Element.prototype.moveBefore; } try { update(false, 4, items([4, 2, 3, 5, 6])); } finally { if (hideMoveBefore && moveBefore) { Object.defineProperty(Element.prototype, 'moveBefore', moveBefore); } layer.removeEventListener('focusin', heard); layer.removeEventListener('focusout', heard); } const labels = Array.from(focused.parentElement.children, (child) => child.getAttribute('aria-label')).join(', '); return held && document.activeElement === focused && mirror.nodes.get(4) === focused && events.length === 0 && labels === 'Item 4, Item 2, Item 3, Item 5, Item 6';";
 
