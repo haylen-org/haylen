@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "2d/graphics/GpuVertex.hpp"
@@ -16,7 +17,7 @@ namespace haylen::graphics2d {
 class PolygonMesh;
 class StrokeBuilder;
 
-// The triangles of the fill and the stroke of a path, kept between draws in the units of the path. It keeps a few builds of each, one for every size of a pixel, fill rule or look of a stroke that the path draws with, and builds again only the least recently drawn one when a draw matches none. So a path that draws again unchanged copies its triangles and allocates nothing, also when it draws at several scales, by both rules or with several strokes in every frame. The vertices are white with the coverage of their point in their alpha, and the fill spans the texture coordinates over the bounds of the path, so a draw only tints and places them.
+// The triangles of the fill and the stroke of a path, kept between draws in the units of the path. It keeps a few builds of each, one for every size of a pixel, fill rule or look of a stroke that the path draws with, and builds again only the least recently drawn one when a draw matches none. So a path that draws again unchanged copies its triangles and allocates nothing, also when it draws at several scales, by both rules or with several strokes in every frame. A build reuses the storage of the build it replaces, so a path whose shape changes every frame allocates nothing either once that storage has grown, as long as its outlines neither cross nor touch and the bounds of no two of them meet. The vertices are white with the coverage of their point in their alpha, and the fill spans the texture coordinates over the bounds of the path, so a draw only tints and places them.
 class PathTessellation final {
   public:
     struct Triangles {
@@ -73,11 +74,27 @@ class PathTessellation final {
         StrokeLook look;
     };
 
+    // The box of an edge of an outline, or of a whole outline, with the place of the point that starts it.
+    struct Box {
+        float left = 0.0F;
+        float right = 0.0F;
+        float top = 0.0F;
+        float bottom = 0.0F;
+        std::uint32_t point = 0;
+    };
+
     // Takes a new revision when the commands of the path differ from the commands it keeps, which makes every build of an older revision stale.
     void update(const Path& path);
     [[nodiscard]] bool isCurrent(const Build& build, float pixel) const noexcept;
     void buildFill(FillBuild& fill, float pixel, PolygonMesh& polygons);
     void resolveOutlines(const Path::Outlines& outlines, Path::FillRule rule, double scale);
+    [[nodiscard]] bool isSimple(const Path::Outlines& outlines);
+    [[nodiscard]] bool crossesItself(std::span<const math::Vec2> outline);
+    [[nodiscard]] bool anyMeet(std::span<const math::Vec2> outline);
+    [[nodiscard]] static bool touch(math::Vec2 a, math::Vec2 b, math::Vec2 c, math::Vec2 d) noexcept;
+    [[nodiscard]] static bool foldsBack(math::Vec2 before, math::Vec2 corner, math::Vec2 after) noexcept;
+    [[nodiscard]] static double orient(math::Vec2 a, math::Vec2 b, math::Vec2 c) noexcept;
+    [[nodiscard]] static bool isWithin(math::Vec2 a, math::Vec2 b, math::Vec2 point) noexcept;
     void buildStroke(StrokeBuild& stroke, const Stroke& value, float pixel, math::Vec2 textureSize, StrokeBuilder& strokes);
     [[nodiscard]] static bool isLook(const StrokeLook& look, const Stroke& stroke, math::Vec2 textureSize) noexcept;
 
@@ -90,6 +107,7 @@ class PathTessellation final {
     std::array<FillBuild, kBuildsKept> fillBuilds;
     std::vector<math::Vec2> simplePoints;
     std::vector<std::uint32_t> simpleCounts;
+    std::vector<Box> boxes;
 
     std::array<StrokeBuild, kBuildsKept> strokeBuilds;
 };

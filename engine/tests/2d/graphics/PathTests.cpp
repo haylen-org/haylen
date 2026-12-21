@@ -336,4 +336,83 @@ TEST(PathDrawTest, DrawsPathsEveryFrameWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// A wave and a circle beside it whose shapes change every frame fill and stroke without allocating once a cycle of their shapes has grown every storage, since outlines that neither cross nor touch fill as they are. The cycle of 60 frames repeats the same shapes in each build that the path keeps and in each frame in flight.
+TEST(PathDrawTest, DrawsAPathThatChangesEveryFrameWithoutAllocating) {
+    test::EngineFixture fixture;
+    Path wave;
+    int frame = 0;
+    const std::array<float, 2> dashes{8.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&wave, &frame, &dashes](haylen::core::Engine& engine) {
+        const float phase = static_cast<float>(frame % 60) * haylen::math::Math::kTau / 60.0F;
+        wave.clear();
+        wave.moveTo({10.0F, 100.0F});
+        for (int step = 0; step < 8; ++step) {
+            const float x = 10.0F + static_cast<float>(step) * 40.0F;
+            wave.quadraticTo({x + 20.0F, 100.0F + std::sin(phase + static_cast<float>(step)) * 60.0F}, {x + 40.0F, 100.0F});
+        }
+
+        wave.lineTo({330.0F, 200.0F});
+        wave.lineTo({10.0F, 200.0F});
+        wave.close();
+        wave.arc({420.0F, 150.0F}, 30.0F + std::cos(phase) * 10.0F, 0.0F, haylen::math::Math::kTau);
+        wave.close();
+        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginScreen();
+        renderer.fillPath(wave, {.color = haylen::math::Color{0.2F, 0.7F, 0.5F, 1.0F}, .rule = Path::FillRule::EvenOdd});
+        renderer.strokePath(wave, {.width = 4.0F, .join = Stroke::Join::Round, .dashes = dashes});
+        ++frame;
+    }));
+    // clang-format on
+    fixture.frames(60);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    const test::AllocationTracker tracker;
+    fixture.frames(60);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A fill whose outlines touch, cross or lie inside each other resolves them by its rule, while outlines apart from each other fill as they are with the same edges.
+TEST_F(PathCoverageTest, FillsSimpleOutlinesAsTheyAreAndResolvesTheOthers) {
+    Path apart;
+    apart.moveTo({0.0F, 0.0F});
+    apart.lineTo({20.0F, 0.0F});
+    apart.lineTo({20.0F, 20.0F});
+    apart.lineTo({0.0F, 20.0F});
+    apart.close();
+    apart.moveTo({40.0F, 0.0F});
+    apart.lineTo({40.0F, 20.0F});
+    apart.lineTo({60.0F, 20.0F});
+    apart.lineTo({60.0F, 0.0F});
+    apart.close();
+    const PathTessellation::Triangles& both = apart.getTessellation().getFill(apart, Path::FillRule::EvenOdd, 1.0F, polygons);
+    EXPECT_FLOAT_EQ(coverage(both, {10.0F, 10.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(both, {50.0F, 10.0F}), 255.0F) << "An outline wound the other way fills too.";
+    EXPECT_NEAR(coverage(both, {50.0F, 0.0F}), 127.5F, 1.0F);
+    EXPECT_FLOAT_EQ(coverage(both, {30.0F, 10.0F}), 0.0F);
+
+    // An outline that crosses itself into two triangles, and a square with a spike that runs out along one of its edges and back.
+    Path bow;
+    bow.moveTo({0.0F, 0.0F});
+    bow.lineTo({40.0F, 40.0F});
+    bow.lineTo({40.0F, 0.0F});
+    bow.lineTo({0.0F, 40.0F});
+    bow.close();
+    const PathTessellation::Triangles& crossed = bow.getTessellation().getFill(bow, Path::FillRule::NonZero, 1.0F, polygons);
+    EXPECT_FLOAT_EQ(coverage(crossed, {5.0F, 20.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(crossed, {35.0F, 20.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(crossed, {20.0F, 5.0F}), 0.0F);
+
+    Path spike;
+    spike.moveTo({0.0F, 0.0F});
+    spike.lineTo({20.0F, 0.0F});
+    spike.lineTo({40.0F, 0.0F});
+    spike.lineTo({20.0F, 0.0F});
+    spike.lineTo({20.0F, 20.0F});
+    spike.lineTo({0.0F, 20.0F});
+    spike.close();
+    const PathTessellation::Triangles& folded = spike.getTessellation().getFill(spike, Path::FillRule::NonZero, 1.0F, polygons);
+    EXPECT_FLOAT_EQ(coverage(folded, {10.0F, 10.0F}), 255.0F);
+    EXPECT_FLOAT_EQ(coverage(folded, {30.0F, 1.0F}), 0.0F) << "The spike has no area to fill.";
+}
+
 } // namespace haylen::graphics2d

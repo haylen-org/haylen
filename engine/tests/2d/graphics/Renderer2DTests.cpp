@@ -1096,4 +1096,34 @@ TEST(Renderer2DTest, SplitsADestinationIntoWholePixels) {
     EXPECT_EQ(right, (math::Rect{683.0F, 384.0F, 682.0F, 383.0F}));
 }
 
+// Labels whose numbers change every frame lay out new text in the layouts that the font gives up and draw it without allocating, once the font holds as many layouts as it keeps and their storage has grown.
+TEST(Renderer2DTest, DrawsTextThatChangesEveryFrameWithoutAllocating) {
+    test::EngineFixture fixture;
+    std::string label = "Score 00000 of the player";
+    int frame = 0;
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&label, &frame](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+        renderer.beginScreen();
+        for (int index = 0; index < 20; ++index) {
+            int value = frame * 20 + index;
+            for (std::size_t digit = 10; digit > 5; --digit) {
+                label[digit] = static_cast<char>('0' + value % 10);
+                value /= 10;
+            }
+
+            renderer.drawText(font, label, {0.0F, static_cast<float>(index) * 24.0F}, {.size = 20.0F});
+        }
+
+        ++frame;
+    }));
+    // clang-format on
+    fixture.frames(40);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    const test::AllocationTracker tracker;
+    fixture.frames(6);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
 } // namespace haylen::graphics2d

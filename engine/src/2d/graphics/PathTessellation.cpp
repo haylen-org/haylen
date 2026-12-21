@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <stdexcept>
 
@@ -55,7 +57,7 @@ const PathTessellation::Triangles& PathTessellation::getFill(const Path& path, P
     return build.triangles;
 }
 
-// Every outline fills as if it closes. The union of the outlines by the rule gives simple outlines and holes that touch at most at corners, whose edges all fade, on a grid fine enough that its steps never show.
+// Every outline fills as if it closes. The union of the outlines by the rule gives simple outlines and holes that touch at most at corners, whose edges all fade, on a grid fine enough that its steps never show. Outlines that are simple already fill as they are, since the union would give them back.
 void PathTessellation::buildFill(FillBuild& fill, float pixel, PolygonMesh& polygons) {
     Triangles& triangles = fill.build.triangles;
     const Path::Outlines& outlines = fill.build.outlines;
@@ -67,10 +69,16 @@ void PathTessellation::buildFill(FillBuild& fill, float pixel, PolygonMesh& poly
     }
 
     const math::Rect bounds = math::Geometry2D::bounds(outlines.points);
-    const double extent = std::max({std::fabs(static_cast<double>(bounds.getLeft())), std::fabs(static_cast<double>(bounds.getRight())), std::fabs(static_cast<double>(bounds.getTop())), std::fabs(static_cast<double>(bounds.getBottom())), 1.0});
-    const double scale = std::min(kGridSteps / static_cast<double>(pixel), kGridLimit / extent);
-    resolveOutlines(outlines, fill.rule, scale);
-    polygons.build(simplePoints, simpleCounts, math::Color::white().toRgba8(), pixel);
+    const std::uint32_t white = math::Color::white().toRgba8();
+    if (isSimple(outlines)) {
+        polygons.build(outlines.points, outlines.counts, white, pixel);
+    } else {
+        const double extent = std::max({std::fabs(static_cast<double>(bounds.getLeft())), std::fabs(static_cast<double>(bounds.getRight())), std::fabs(static_cast<double>(bounds.getTop())), std::fabs(static_cast<double>(bounds.getBottom())), 1.0});
+        const double scale = std::min(kGridSteps / static_cast<double>(pixel), kGridLimit / extent);
+        resolveOutlines(outlines, fill.rule, scale);
+        polygons.build(simplePoints, simpleCounts, white, pixel);
+    }
+
     triangles.vertices.assign(polygons.getVertices().begin(), polygons.getVertices().end());
     triangles.indices.assign(polygons.getIndices().begin(), polygons.getIndices().end());
 
@@ -114,6 +122,118 @@ void PathTessellation::resolveOutlines(const Path::Outlines& outlines, Path::Fil
 
         simpleCounts.push_back(static_cast<std::uint32_t>(outline.size()));
     }
+}
+
+// Outlines with an area that neither cross nor touch themselves, and whose bounds share no point, are the simple outlines that their union gives by either rule, so a fill skips the union for them.
+bool PathTessellation::isSimple(const Path::Outlines& outlines) {
+    const std::span<const math::Vec2> points = outlines.points;
+    boxes.clear();
+    std::size_t first = 0;
+    for (const std::uint32_t count : outlines.counts) {
+        const std::span<const math::Vec2> outline = points.subspan(first, count);
+        if (count < 3 || math::Geometry2D::signedArea(outline) == 0.0F) {
+            return false;
+        }
+
+        const math::Rect bounds = math::Geometry2D::bounds(outline);
+        boxes.push_back({.left = bounds.x, .right = bounds.x + bounds.width, .top = bounds.y, .bottom = bounds.y + bounds.height, .point = static_cast<std::uint32_t>(first)});
+        first += count;
+    }
+
+    if (anyMeet({})) {
+        return false;
+    }
+
+    first = 0;
+    for (const std::uint32_t count : outlines.counts) {
+        if (crossesItself(points.subspan(first, count))) {
+            return false;
+        }
+
+        first += count;
+    }
+
+    return true;
+}
+
+bool PathTessellation::crossesItself(std::span<const math::Vec2> outline) {
+    boxes.clear();
+    for (std::size_t index = 0; index < outline.size(); ++index) {
+        const math::Vec2 start = outline[index];
+        const math::Vec2 end = outline[(index + 1) % outline.size()];
+        boxes.push_back({.left = std::min(start.x, end.x), .right = std::max(start.x, end.x), .top = std::min(start.y, end.y), .bottom = std::max(start.y, end.y), .point = static_cast<std::uint32_t>(index)});
+    }
+
+    return anyMeet(outline);
+}
+
+// Sorts the boxes by their left side and walks the pairs of boxes that share a point, comparing each box only with the boxes that start before it ends. Without an outline the boxes are whole outlines, and any such pair meets. With one they are its edges, and a pair meets where its edges touch, besides the corner that neighbouring edges share, unless one of them folds back over the other there.
+bool PathTessellation::anyMeet(std::span<const math::Vec2> outline) {
+    std::ranges::sort(boxes, {}, &Box::left);
+    const std::size_t count = outline.size();
+    for (std::size_t first = 0; first < boxes.size(); ++first) {
+        const Box& box = boxes[first];
+        for (std::size_t second = first + 1; second < boxes.size() && boxes[second].left <= box.right; ++second) {
+            const Box& other = boxes[second];
+            if (other.top > box.bottom || box.top > other.bottom) {
+                continue;
+            }
+
+            if (count == 0) {
+                return true;
+            }
+
+            const std::size_t one = box.point;
+            const std::size_t two = other.point;
+            const math::Vec2 a = outline[one];
+            const math::Vec2 b = outline[(one + 1) % count];
+            const math::Vec2 c = outline[two];
+            const math::Vec2 d = outline[(two + 1) % count];
+            const bool follows = (one + 1) % count == two;
+            const bool precedes = (two + 1) % count == one;
+            if (follows ? foldsBack(a, b, d) : precedes ? foldsBack(c, a, b) : touch(a, b, c, d)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Whether the segment from `a` to `b` and the segment from `c` to `d` cross or share a point.
+bool PathTessellation::touch(math::Vec2 a, math::Vec2 b, math::Vec2 c, math::Vec2 d) noexcept {
+    const double abc = orient(a, b, c);
+    const double abd = orient(a, b, d);
+    const double cda = orient(c, d, a);
+    const double cdb = orient(c, d, b);
+    if (((abc > 0.0 && abd < 0.0) || (abc < 0.0 && abd > 0.0)) && ((cda > 0.0 && cdb < 0.0) || (cda < 0.0 && cdb > 0.0))) {
+        return true;
+    }
+
+    return (abc == 0.0 && isWithin(a, b, c)) || (abd == 0.0 && isWithin(a, b, d)) || (cda == 0.0 && isWithin(c, d, a)) || (cdb == 0.0 && isWithin(c, d, b));
+}
+
+// Whether the edges that meet at the corner run back over each other, as at the tip of a spike.
+bool PathTessellation::foldsBack(math::Vec2 before, math::Vec2 corner, math::Vec2 after) noexcept {
+    const double backX = static_cast<double>(before.x) - static_cast<double>(corner.x);
+    const double backY = static_cast<double>(before.y) - static_cast<double>(corner.y);
+    const double aheadX = static_cast<double>(after.x) - static_cast<double>(corner.x);
+    const double aheadY = static_cast<double>(after.y) - static_cast<double>(corner.y);
+    return orient(before, corner, after) == 0.0 && backX * aheadX + backY * aheadY > 0.0;
+}
+
+// Twice the signed area of the triangle, which is 0 when its points stand on one line and has the sign of the way it turns otherwise.
+double PathTessellation::orient(math::Vec2 a, math::Vec2 b, math::Vec2 c) noexcept {
+    const double abX = static_cast<double>(b.x) - static_cast<double>(a.x);
+    const double abY = static_cast<double>(b.y) - static_cast<double>(a.y);
+    const double acX = static_cast<double>(c.x) - static_cast<double>(a.x);
+    const double acY = static_cast<double>(c.y) - static_cast<double>(a.y);
+    return abX * acY - abY * acX;
+}
+
+// Whether a point on the line of the segment from `a` to `b` lies within the segment.
+bool PathTessellation::isWithin(math::Vec2 a, math::Vec2 b, math::Vec2 point) noexcept {
+    return point.x >= std::min(a.x, b.x) && point.x <= std::max(a.x, b.x) && point.y >= std::min(a.y, b.y) && point.y <= std::max(a.y, b.y);
 }
 
 bool PathTessellation::isLook(const StrokeLook& look, const Stroke& value, math::Vec2 textureSize) noexcept {
