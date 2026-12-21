@@ -112,6 +112,7 @@ class Accessibility final {
         std::uint8_t states = 0;
         std::uint8_t actions = 0;
         AccessibilityElement::Live live = AccessibilityElement::Live::Off;
+        std::uint64_t nativeView = 0;
         AccessibilityElement::TextRuns text;
     };
 

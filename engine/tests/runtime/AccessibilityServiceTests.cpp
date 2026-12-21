@@ -261,14 +261,14 @@ TEST_F(AccessibilityServiceTest, AnUpdateThatOnlyMovesElementsAllocatesNothing) 
     EXPECT_FALSE(changes.structureChanged);
 }
 
-// The records of Android and the web carry each element with its place, its texts as UTF-8, where bytes that are no UTF-8 become replacement characters instead of stopping the changes, and the characters of its value at their starts in UTF-16 units, as those platforms count them.
+// The records of Android and the web carry each element with its place, the number of the native view that it shows, its texts as UTF-8, where bytes that are no UTF-8 become replacement characters instead of stopping the changes, and the characters of its value at their starts in UTF-16 units, as those platforms count them.
 TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb) {
     const std::vector<std::uint32_t> graphemes{1, 2, 4, 1};
     const std::vector<std::uint32_t> wordStarts{0, 3};
     const std::vector<std::uint32_t> lineStarts{0};
     const std::string value = "H\xC3\xA9\xF0\x9F\x98\x80!";
     const std::uint32_t actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::SetSelection);
-    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .label = "Caf\xE9"}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3}};
+    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .label = "Caf\xE9", .nativeView = 9}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3}};
     update(tree, {}, true, 2);
     ASSERT_NE(shownElements, nullptr);
 
@@ -289,6 +289,7 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     EXPECT_EQ(place, (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 12.0F}));
     EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Role::Button));
     records.offset += 4;
+    EXPECT_EQ(records.number(8), 9U);
     EXPECT_EQ(records.text(), "Caf\xEF\xBF\xBD");
     EXPECT_EQ(records.text(), "");
     EXPECT_EQ(records.text(), "");
@@ -308,6 +309,7 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     EXPECT_EQ(records.number(1), actions);
     EXPECT_EQ(records.number(1), static_cast<std::uint64_t>(AccessibilityElement::Live::Polite));
     EXPECT_EQ(records.number(1), 0U);
+    EXPECT_EQ(records.number(8), 0U);
     EXPECT_EQ(records.text(), "");
     EXPECT_EQ(records.text(), value);
     EXPECT_EQ(records.text(), "");

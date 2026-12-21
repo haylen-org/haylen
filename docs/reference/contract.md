@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 106 of the contract.
+The engine follows version 107 of the contract.
 
 ## The context content
 
@@ -2220,6 +2220,7 @@ An element of the interface as a screen reader sees it, which an update hands ov
 | `states` | `u32` | The states of the element, as the bits of `State`. |
 | `actions` | `u32` | The actions that the reader can take on the element, as the bits of `Action`. |
 | `live` | `enum<Live>` | How the reader tells the person a change of the label or the value of the element. |
+| `nativeView` | `u64` | The number of the native view that the element shows, whose own elements a reader reaches inside the element in its place among the elements of the interface, or 0. |
 | `graphemes` | `list<u32>` | The length in bytes of each character of the value, where a character is a letter with its marks, so a reader moves through the text by character, or an empty list for an element without text to move through. |
 | `wordStarts` | `list<u32>` | The characters of the value where words start, by their place in `graphemes`. |
 | `lineStarts` | `list<u32>` | The characters of the value where lines start as they show, by their place in `graphemes`. |

@@ -243,6 +243,7 @@ public class HaylenAccessibilityTreeTest {
                 write(records, 1, small);
             }
 
+            write(records, 8, 0);
             for (String text : new String[] {element.label, element.value, ""}) {
                 byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
                 write(records, 4, bytes.length);

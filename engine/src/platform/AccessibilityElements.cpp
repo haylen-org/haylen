@@ -118,6 +118,7 @@ std::vector<std::byte> AccessibilityElements::write(const Changes& changes) cons
             writeNumber(bytes, small, 1);
         }
 
+        writeNumber(bytes, element.nativeView, 8);
         writeText(bytes, element.label);
         writeText(bytes, element.value);
         writeText(bytes, element.hint);
@@ -316,6 +317,7 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.states = static_cast<std::uint8_t>(element.states & kStates);
     entry.element.actions = static_cast<std::uint8_t>(element.actions);
     entry.element.live = static_cast<AccessibilityElement::Live>(element.live);
+    entry.element.nativeView = element.nativeView;
     AccessibilityElement::TextRuns& text = entry.element.text;
     text.graphemes.assign(element.graphemes.begin(), element.graphemes.end());
     text.wordStarts.assign(element.wordStarts.begin(), element.wordStarts.end());

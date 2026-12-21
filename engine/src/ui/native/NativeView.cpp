@@ -355,6 +355,16 @@ bool NativeView::asksFor(const Request& request) const noexcept {
     return request.plugin == plugin && request.view == view && request.mode == mode && request.interaction == interaction && request.focusable == focusable;
 }
 
+bool NativeView::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
+    if (!isShowingView() || showsPicture()) {
+        return false;
+    }
+
+    element.role = platform::AccessibilityElement::Role::Group;
+    element.nativeView = platformView->getId();
+    return true;
+}
+
 bool NativeView::isShowingView() const noexcept {
     return platformView != nullptr && platformView->isReady();
 }

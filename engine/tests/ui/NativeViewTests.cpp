@@ -23,6 +23,8 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
@@ -359,6 +361,33 @@ TEST_F(NativeViewTest, TabsThroughAFocusableViewInTheOrderOfItsGui) {
     key(input::Key::Tab);
     EXPECT_TRUE(isFocused(*gui, "after"));
     EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first", "last", "first", "blur"}));
+}
+
+// A screen reader reaches the elements of a view that the platform shows itself inside the element of its node, between the elements of the nodes around it.
+TEST_F(NativeViewTest, IsAnElementThatHoldsItsViewAmongTheElementsOfItsGui) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "text": "Before"},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]},
+        {"kind": "button", "text": "After"}
+    ]})");
+    // clang-format on
+    getEngine().getAccessibility().setTreeEnabled(true);
+    frames(2);
+    const std::optional<std::uint64_t> viewId = getViewId(*gui, "map");
+    ASSERT_TRUE(viewId.has_value());
+
+    std::vector<std::string> order;
+    for (const platform::AccessibilityElement& element : getEngine().getAccessibility().getElements()) {
+        if (element.nativeView == *viewId) {
+            EXPECT_EQ(element.role, platform::AccessibilityElement::Role::Group);
+            order.emplace_back("map");
+        } else if (element.role == platform::AccessibilityElement::Role::Button) {
+            order.push_back(element.label);
+        }
+    }
+
+    EXPECT_EQ(order, (std::vector<std::string>{"Before", "map", "After"}));
 }
 
 TEST_F(NativeViewTest, FitsTheSizeThatTheContentOfTheViewPrefers) {

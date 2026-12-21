@@ -136,9 +136,23 @@ When the view is ready, the platform names the video stream of the plugin that h
 
 Since the platform shows such a view only as a picture, the node hands the view the input that it takes. Pointers reach the view in framebuffer pixels from its top left before the transform of the node, and `interaction` decides which pointers the node takes: a tap that a drag of an area around it takes away with `cooperative`, every pointer at once with `nativeFirst`, and none with `none`. While a `focusable` node holds the focus, the view takes the keys, the text they type and the directions, except tab and escape, which move the focus out of the node and go back.
 
+## Screen readers
+
+A view that the platform shows itself is an element of the [screen reader tree](../lua-api/accessibility.md#screen-readers) in the place of its node, between the elements of the nodes around it, and a screen reader reaches the elements of the view inside it, so a person moves from the controls of the GUI into the view and on in the order that they see. The element is a group that names the number of its view in `nativeView`, which [`accessibility.elements`](../lua-api/accessibility.md#accessibilityelements) shows. A picture of a view is no element, since its pixels hold no elements that a reader reaches, and the node of a view that does not show describes its placeholder.
+
+```lua
+local accessibility = require('haylen.accessibility')
+
+for _, element in ipairs(accessibility.elements()) do
+    if element.nativeView then
+        print('The view ' .. element.nativeView .. ' sits under the element ' .. element.parent .. '.')
+    end
+end
+```
+
 ## What a platform provides
 
-The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`. Its `focus` gives a view the focus of the keyboard at its first or its last control, its `blur` takes it back, and a view tells that the focus left its controls forward or backward with the events `focusNext` and `focusPrevious`. Its `getStacking` tells how it stacks its views, and with the `overlays` stacking its `openOverlay` opens an overlay of the interface `haylen.platform.NativeOverlay`, which `update` places over the view of its layer and whose `getSurface` names the surface that the GPU device of the app draws it into, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
+The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`. Its `focus` gives a view the focus of the keyboard at its first or its last control, its `blur` takes it back, and a view tells that the focus left its controls forward or backward with the events `focusNext` and `focusPrevious`. The element of a view in the tree of the service `haylen.platform.Accessibility` names the view in its field `nativeView`, so the screen reader of the platform reaches the view inside that element. Its `getStacking` tells how it stacks its views, and with the `overlays` stacking its `openOverlay` opens an overlay of the interface `haylen.platform.NativeOverlay`, which `update` places over the view of its layer and whose `getSurface` names the surface that the GPU device of the app draws it into, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
 
 | Platform | Native views |
 | --- | --- |
@@ -157,7 +171,7 @@ On the web a view is an HTML element that the web module of its plugin makes, as
 | WebGPU | `overlays` | A WebGPU device draws into any canvas of the page, so the overlay of each view is a canvas of its own right over the view. |
 | WebGL2 | `cutouts` | A WebGL2 context draws only into the canvas of the window. Overlay canvases would need a copy of the drawing buffer into a canvas of every overlay in every frame, which reads the pixels back on the browsers that draw 2D canvases without the GPU, while a cutout costs one draw for each view. |
 
-With WebGL2 the canvas lies over the views, so it lets the pointer through while a view shows, and an element under the views hands the pointer that lands outside every view to the canvas. An element that Tab reaches and that shows nothing lies before and after each view, so the Tab that leaves the controls of a view lands on one of them, which gives the focus back to the canvas and tells the engine which way it left, and the Tab that comes into the page from the browser enters the view. In the Worker mode the WebGPU device draws each overlay into a canvas of the worker, and the page shows the picture of each frame in the canvas over the view, which arrives with the places of the views of that frame.
+With WebGL2 the canvas lies over the views, so it lets the pointer through while a view shows, and an element under the views hands the pointer that lands outside every view to the canvas. An element that Tab reaches and that shows nothing lies before and after each view, so the Tab that leaves the controls of a view lands on one of them, which gives the focus back to the canvas and tells the engine which way it left, and the Tab that comes into the page from the browser enters the view. The element of the node of a view in the mirror of the UI for screen readers owns the element that wraps the view through `aria-owns`, so a screen reader reads the view in the place of its node, while the view keeps its place over the canvas. In the Worker mode the WebGPU device draws each overlay into a canvas of the worker, and the page shows the picture of each frame in the canvas over the view, which arrives with the places of the views of that frame.
 
 A view of the `texture` mode fails, since a page cannot read the pixels of its elements, so a picture of a view on the web is a view of the `stream` mode, whose frames the plugin draws. A page has these limits too:
 

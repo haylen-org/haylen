@@ -108,6 +108,9 @@ class NativeView final : public Component {
         return showsPicture();
     }
 
+    // A view that the platform shows itself is an element whose own elements a screen reader reaches in the place of the node.
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
+
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
     void render(Context& context, const math::Rect2D& bounds) override;

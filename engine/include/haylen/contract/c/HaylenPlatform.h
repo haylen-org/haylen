@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8df52771d1264074c2aa9f7f0323468c48323521936e1076aae20cc7e6a74613`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `52d8180d6b89430440236a8edcf48ebac8155092dbbaa21000537b3fe45b9463`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -250,6 +250,7 @@ typedef struct HaylenPlatformAccessibilityElement {
     uint32_t states;
     uint32_t actions;
     uint32_t live;
+    uint64_t nativeView;
     const uint32_t* graphemes;
     size_t graphemesCount;
     const uint32_t* wordStarts;

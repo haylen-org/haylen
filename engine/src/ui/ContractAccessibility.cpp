@@ -39,6 +39,7 @@ void ContractAccessibility::Elements::add(const platform::AccessibilityClient::E
     element.states = static_cast<std::uint8_t>(described.states);
     element.actions = static_cast<std::uint8_t>(described.actions);
     element.live = static_cast<platform::AccessibilityElement::Live>(described.live);
+    element.nativeView = described.nativeView;
     element.text.graphemes.assign(described.graphemes.begin(), described.graphemes.end());
     element.text.wordStarts.assign(described.wordStarts.begin(), described.wordStarts.end());
     element.text.lineStarts.assign(described.lineStarts.begin(), described.lineStarts.end());

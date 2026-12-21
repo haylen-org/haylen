@@ -72,6 +72,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             int actions = Byte.toUnsignedInt(records.get());
             int live = records.get();
             boolean clipsChildren = records.get() != 0;
+            // Android shows no native views of plugins, so no element holds the number of one.
+            records.position(records.position() + Long.BYTES);
             String label = readText(records);
             String value = readText(records);
             String hint = readText(records);

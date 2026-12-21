@@ -88,7 +88,7 @@ void Accessibility::send() {
         const math::Rect2D bounds{element.box.x - content.x, element.box.y - content.y, element.box.width, element.box.height};
         const std::uint32_t order = parent ? childCounts[*parent]++ : rootCount++;
         const AccessibilityElement::TextRuns& text = element.text;
-        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
+        const AccessibilityClient::Element described{.id = element.id, .parent = element.parent, .order = order, .bounds = bounds, .offset = element.offset, .role = AccessibilityElements::toContract(element.role), .label = element.label, .value = element.value, .hint = element.hint, .states = element.states, .actions = element.actions, .live = static_cast<AccessibilityClient::Live>(element.live), .nativeView = element.nativeView, .graphemes = text.graphemes, .wordStarts = text.wordStarts, .lineStarts = text.lineStarts, .selectionStart = text.selectionStart, .selectionEnd = text.selectionEnd};
         const auto [entry, added] = delivered.try_emplace(element.id);
         Delivered& last = entry->second;
         if (!replacing && !added && isSame(last, described)) {
@@ -107,6 +107,7 @@ void Accessibility::send() {
         last.states = element.states;
         last.actions = element.actions;
         last.live = element.live;
+        last.nativeView = element.nativeView;
         last.text = element.text;
         sent.push_back(AccessibilityClient::Element::toC(described));
     }
@@ -141,7 +142,7 @@ bool Accessibility::isSame(const Delivered& last, const AccessibilityClient::Ele
     const bool content = AccessibilityElements::toContract(last.role) == element.role && last.label == element.label && last.value == element.value && last.hint == element.hint;
     const AccessibilityElement::TextRuns& text = last.text;
     const bool runs = std::ranges::equal(text.graphemes, element.graphemes) && std::ranges::equal(text.wordStarts, element.wordStarts) && std::ranges::equal(text.lineStarts, element.lineStarts) && text.selectionStart == element.selectionStart && text.selectionEnd == element.selectionEnd;
-    return place && content && runs && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live;
+    return place && content && runs && last.states == element.states && last.actions == element.actions && static_cast<AccessibilityClient::Live>(last.live) == element.live && last.nativeView == element.nativeView;
 }
 
 void Accessibility::registerEvents(core::TypeRegistry& types) {

@@ -99,6 +99,9 @@ struct AccessibilityElement {
     std::uint8_t states = 0;
     std::uint8_t actions = 0;
     Live live = Live::Off;
+
+    // The number of the native view that the element shows, whose own elements a screen reader reaches inside the element, or 0.
+    std::uint64_t nativeView = 0;
     TextRuns text{};
 
     [[nodiscard]] bool operator==(const AccessibilityElement&) const = default;

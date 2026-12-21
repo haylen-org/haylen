@@ -1106,6 +1106,7 @@ class HaylenAccessibilityRecords {
         const actions = this.number(1);
         const live = HaylenAccessibilityMirror.kLive[this.number(1)];
         const clipsChildren = this.number(1) !== 0;
+        const nativeView = this.number(8);
         const label = this.text();
         const value = this.text();
         const hint = this.text();
@@ -1114,11 +1115,11 @@ class HaylenAccessibilityRecords {
         const lineStarts = this.list(4);
         const selectionStart = this.number(4);
         const selectionEnd = this.number(4);
-        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
+        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
     }
 }
 
-// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
+// The mirror of the UI for screen readers: a layer over the canvas that nothing shows, where every element of the UI is an element of the page with its ARIA role, name, value and states, nested in the element of its parent and placed where the app draws it, and two live regions that say the announcements of the app. Each update of the engine brings only the elements that changed, as records in little-endian order, and an element of the page follows its parent as it moves, since it lies in the content box of its parent, which the offset of the parent shifts and which cuts it where the parent clips its children. An element that shows a native view owns the wrapper of the view through `aria-owns`, so a reader reaches the elements of the view in the place of its node. A live element is a live region of the page whose text says its label and value. An element whose text a reader selects or replaces holds a text area of the page with that text and its selection, which screen readers move through by their own characters, words and lines. Activating, focusing, adjusting, selecting in or typing into an element of the mirror asks the engine for the same action through `haylen_web_accessibility_action`, and a focus that moves in the UI moves along in the mirror while the focus of the page is in it.
 class HaylenAccessibilityMirror {
     static kStates = { disabled: 1, checked: 2, selected: 4, focused: 8, expanded: 16, busy: 32 };
     static kActions = { focus: 1, activate: 2, increment: 4, decrement: 8, setSelection: 16, replaceText: 32 };
@@ -1334,6 +1335,7 @@ class HaylenAccessibilityMirror {
         set(node, "aria-disabled", element.states & states.disabled ? "true" : null);
         set(node, "aria-busy", element.states & states.busy ? "true" : null);
         set(node, "tabindex", element.actions & HaylenAccessibilityMirror.kActions.focus && !editable ? -1 : null);
+        set(node, "aria-owns", element.nativeView !== 0 ? HaylenNativeViews.wrapperId(element.nativeView) : null);
         if (editable) {
             this.describeField(node, element);
         } else if (node.haylenField !== null) {
@@ -3948,6 +3950,7 @@ class HaylenNativeViews {
         element.style.width = "100%";
         element.style.height = "100%";
         element.style.boxSizing = "border-box";
+        wrapper.id = HaylenNativeViews.wrapperId(entry.id);
         wrapper.appendChild(element);
         entry.before = this.createSentinel(entry, false);
         entry.after = this.createSentinel(entry, true);
@@ -3977,6 +3980,11 @@ class HaylenNativeViews {
         }
 
         this.layout();
+    }
+
+    // The id of the wrapper of a view, which the element of its node in the mirror of the UI owns, so a screen reader reaches the elements of the view in the place of the node.
+    static wrapperId(id) {
+        return "haylen-native-view-" + id;
     }
 
     // A sentinel takes no room and shows nothing.

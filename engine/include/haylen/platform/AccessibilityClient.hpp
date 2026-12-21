@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b517c0b5cb293f32ab431f3ca2b315dcf2be719ff2e561d8424ddebacf68dfb6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `208867bf4f6cf40d769a701e2a3b2565f7746a6946e613e571f1052651c5d6b8`.
 #pragma once
 
 #include <array>
@@ -95,6 +95,7 @@ class AccessibilityClient final {
         std::uint32_t states{};
         std::uint32_t actions{};
         AccessibilityClient::Live live{};
+        std::uint64_t nativeView{};
         std::span<const uint32_t> graphemes{};
         std::span<const uint32_t> wordStarts{};
         std::span<const uint32_t> lineStarts{};
@@ -118,6 +119,7 @@ class AccessibilityClient final {
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<std::uint32_t>(value.live);
+            result.nativeView = value.nativeView;
             result.graphemes = value.graphemes.data();
             result.graphemesCount = value.graphemes.size();
             result.wordStarts = value.wordStarts.data();
@@ -142,6 +144,7 @@ class AccessibilityClient final {
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<AccessibilityClient::Live>(value.live);
+            result.nativeView = value.nativeView;
             result.graphemes = value.graphemesCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.graphemes, value.graphemesCount);
             result.wordStarts = value.wordStartsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.wordStarts, value.wordStartsCount);
             result.lineStarts = value.lineStartsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.lineStarts, value.lineStartsCount);

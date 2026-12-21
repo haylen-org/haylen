@@ -69,4 +69,25 @@ TEST_F(NativeViewLuaTest, CallsThePluginOfTheViewAndHearsItsEvents) {
     EXPECT_NE(script.lua("label:node('title'):callAsync('setZoom')").find("Only a \"nativeView\" node has \"callAsync\"."), std::string::npos);
 }
 
+// The element of a view that the platform shows itself names the view by the number that its calls carry.
+TEST_F(NativeViewLuaTest, NamesItsViewInTheElementsOfScreenReaders) {
+    test::LuaFixture& script = getFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        accessibility = require('haylen.accessibility')
+        accessibility.setTreeEnabled(true)
+        ui.mount(ui.column{ui.nativeView{plugin = 'maps', view = 'map', width = 200, height = 100}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(2);
+    // clang-format off
+    EXPECT_EQ(script.lua(R"(
+        for _, element in ipairs(accessibility.elements()) do
+            if element.nativeView ~= nil then return element.role .. ' ' .. element.nativeView end
+        end
+    )"), "group " + std::to_string(getViews().getLast().getId()));
+    // clang-format on
+}
+
 } // namespace haylen::lua::ui
