@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -47,7 +49,7 @@ class NodeBenchmark final {
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", engine.getJobs().getWorkerCount());
-        std::printf("%-62s %12s %8s %10s %10s\n", "Scene", "Average ms", "Frames", "Frame ms", "GPU ms");
+        BenchmarkTable::printTitles("Scene", BenchmarkGpu::kColumns);
 
         for (const bool parallel : {false, true}) {
             measureUpdate(engine, texture, parallel, 1);
@@ -74,11 +76,6 @@ class NodeBenchmark final {
         return {text.begin(), text.end()};
     }
 
-    // Prints a row, whose frame and GPU columns only rows that draw whole frames fill.
-    static void report(const std::string& name, double milliseconds, const std::string& frame = "-", const std::string& gpu = "-") {
-        std::printf("%-62s %12.3f %8d %10s %10s\n", name.c_str(), milliseconds, kFrames, frame.c_str(), gpu.c_str());
-    }
-
     // A tree of `kRoots` units of a body and `kChildren` parts each, every node a sprite, spread over an area of 32000 by 32000 units.
     [[nodiscard]] static std::pair<std::shared_ptr<nodes2d::NodeTree2D>, std::vector<nodes2d::Node2D>> makeTree(core::Engine& engine, const graphics::Texture& texture) {
         nodes::NodesPlugin& plugin = engine.getService<nodes::NodesPlugin>();
@@ -103,7 +100,7 @@ class NodeBenchmark final {
     // Moves every `stride`-th root each frame and times the update that follows.
     static void measureUpdate(core::Engine& engine, const graphics::Texture& texture, bool parallel, int stride) {
         auto [tree, roots] = makeTree(engine, texture);
-        double total = 0.0;
+        std::vector<double> milliseconds;
         for (int frame = 0; frame < kFrames; ++frame) {
             for (std::size_t root = static_cast<std::size_t>(frame % stride); root < roots.size(); root += static_cast<std::size_t>(stride)) {
                 roots[root].setRotation(static_cast<float>(frame) * 0.01F);
@@ -111,11 +108,11 @@ class NodeBenchmark final {
 
             const auto start = std::chrono::steady_clock::now();
             tree->update(parallel ? &engine.getJobs() : nullptr);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
         const std::string moved = stride == 1 ? "every root moved" : "1 root in 100 moved";
-        report("Update of 100000 nodes, " + moved + ", " + (parallel ? "job system" : "one thread"), total / kFrames);
+        BenchmarkTable::addRow("Update of 100000 nodes, " + moved + ", " + (parallel ? "job system" : "one thread"), milliseconds);
     }
 
     // Moves every `stride`-th root of a 3D tree of `kRoots` roots with `kChildren` children each and times the update that follows, which computes the world matrices of the subtrees that moved.
@@ -130,7 +127,7 @@ class NodeBenchmark final {
         }
 
         tree->update();
-        double total = 0.0;
+        std::vector<double> milliseconds;
         for (int frame = 0; frame < kFrames; ++frame) {
             for (std::size_t root = static_cast<std::size_t>(frame % stride); root < roots.size(); root += static_cast<std::size_t>(stride)) {
                 roots[root].setRotation(math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(frame) * 0.01F));
@@ -138,11 +135,11 @@ class NodeBenchmark final {
 
             const auto start = std::chrono::steady_clock::now();
             tree->update(parallel ? &engine.getJobs() : nullptr);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
         const std::string moved = stride == 1 ? "every root moved" : "1 root in 100 moved";
-        report("Update of 100000 3D nodes, " + moved + ", " + (parallel ? "job system" : "one thread"), total / kFrames);
+        BenchmarkTable::addRow("Update of 100000 3D nodes, " + moved + ", " + (parallel ? "job system" : "one thread"), milliseconds);
     }
 
     // Times the draw of the whole tree into a world canvas whose view covers every node, or a corner of 2000 by 1000 units.
@@ -156,7 +153,7 @@ class NodeBenchmark final {
         const float zoom = culled ? visible.x / 2000.0F : std::min(visible.x, visible.y) / 33000.0F;
         camera.setMinZoom(0.01F);
         camera.setZoom({zoom, zoom});
-        double total = 0.0;
+        std::vector<double> milliseconds;
         std::size_t drawn = 0;
         gpu.resetFrames();
 
@@ -166,12 +163,12 @@ class NodeBenchmark final {
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             drawn = graphics.drawTree(*tree).drawn;
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
-        report("Draw of 100000 sprite nodes, " + std::to_string(drawn) + " in view", total / kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
+        BenchmarkTable::addRow("Draw of 100000 sprite nodes, " + std::to_string(drawn) + " in view", milliseconds, gpu.getColumns());
     }
 };
 

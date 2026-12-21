@@ -28,13 +28,22 @@ The benchmark `sprites` is an app that opens a window of the player instead. The
 
 ## What the numbers mean
 
-The first line of a headless benchmark names the graphics API and the GPU it draws through, such as `Graphics API "vulkan" on "llvmpipe (LLVM 19.1.7, 128 bits)"`, or the null device. Each table then has these columns:
+The first line of a headless benchmark names the graphics API and the GPU it draws through, such as `Graphics API "vulkan" on "llvmpipe (LLVM 19.1.7, 128 bits)"`, or the null device. Every benchmark prints its rows through one table, which times each run of a row on its own, so a row shows how the runs spread and not only their average. Each table starts with these columns:
 
 | Column | Meaning |
 | --- | --- |
-| `Frame ms` | The average CPU time of a whole frame, from its start to the return of the submission. On a real device it includes the time the frame thread waits for the GPU when the GPU falls behind. So a frame bound by the GPU shows the time of the GPU here too. |
+| `Average ms` | The average time of one run of the row, such as one frame, one step of a world or one pass over a file. In the `particles`, `nodes`, `animation` and `physics` benchmarks it is the part of the frame that the row measures, such as building the instances of the emitters, and in the `render` and `ui` benchmarks the whole frame. |
+| `P50 ms` | The median: half of the runs took this time or less. |
+| `P95 ms` | The time that 95 runs in 100 stayed within, which shows the slow runs that a game feels as a hitch. |
+| `P99 ms` | The time that 99 runs in 100 stayed within, which shows the rare spikes, such as a collection of the garbage of Lua. |
+| `Runs` | The number of runs that the row timed. A row of one run, such as building a release, shows the same time in every column. |
+
+The columns that follow depend on the benchmark:
+
+| Column | Meaning |
+| --- | --- |
+| `Frame ms` | In the rows that draw whole frames, the average CPU time of a whole frame, from its start to the return of the submission. On a real device it includes the time the frame thread waits for the GPU when the GPU falls behind. So a frame bound by the GPU shows the time of the GPU here too. |
 | `GPU ms` | The average time the GPU took for a frame, from the timestamps of the API, where the device measures it. A dash means the null device or an API that cannot measure it. The value of each frame arrives a frame or two late, so short measurements read a little of the frames before them. |
-| `Average ms` | In the `particles`, `nodes`, `animation` and `physics` benchmarks, the part of the frame that the row measures, such as building the instances of the emitters. Their rows that draw whole frames fill `Frame ms` and `GPU ms` too, and the rows that do not draw show dashes there. |
 
 The `render` benchmark also measures a 3D view of the whole screen, 768 lit boxes on a floor under a sun with four cascades of shadows, once with one sample in each pixel and once with the default samples of the device, so the difference between the two rows is what the samples that smooth the edges of 3D views cost on that GPU, once with the ambient occlusion of the view, whose difference from the row before is what its G-buffer, its horizons and its denoiser cost, then a lit floor that covers the screen through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, both with the same G-buffer, so the difference between those two rows is what the lit program pays on each pixel to read the light of the screen, and once more in the row `lights-1000` with 1000 lamps over the boxes, all of which the view takes while its clusters hand each surface only the lamps that reach it. It then measures 100 spot lights that cast shadows, each over a box, while nothing moves, so the shadow atlas keeps every tile and draws none, with one box that moves in every frame, which draws only the tile of its spot, with every spot moving, which draws all 100 tiles in every frame, so the difference from the first row is what the cache of the atlas saves, and still again with the soft shadows of the `pcss` and `vsm` filters, whose difference from the first row is what the view pays to filter them. Its `Draws` and `Instances` count every renderer of the frame.
 
@@ -63,3 +72,11 @@ haylen engine bench --suite render --gpu
 The first line of each table names the GPU, which matters on a laptop with two GPUs. Direct3D and Vulkan take the most powerful GPU, while OpenGL on Windows draws on the GPU that the driver gives the process, often the integrated one. So the tables of two APIs can come from two GPUs of one machine.
 
 Numbers compare well only on one machine at a time, in the Release build that `engine bench` makes, with the machine idle and plugged in. Compare `Frame ms` to see what each API costs the frame thread, and `GPU ms` to see what it costs the GPU. A frame whose `Frame ms` stays well above its `GPU ms` is bound by the CPU, and one whose `Frame ms` follows its `GPU ms` is bound by the GPU.
+
+## The file of the results
+
+A benchmark also writes each row into a file when the variable `HAYLEN_BENCHMARK_RESULTS` names one, one line of JSON for each row, so a tool reads the results of a run without reading the table. The `engine bench` command reads that file to show the same report on every machine and device. Each line holds the name of the row, its runs, its average and percentiles in milliseconds and the columns of the benchmark by their titles:
+
+```json
+{"name": "Pile of 4000 boxes, 4 threads", "runs": 240, "average": 1.53, "p50": 1.49, "p95": 1.71, "p99": 1.92, "columns": {"Frame ms": "-", "GPU ms": "-"}}
+```

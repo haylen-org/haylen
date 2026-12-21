@@ -3,11 +3,12 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
-#include <functional>
+#include <format>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -43,6 +44,8 @@
 #include "haylen/text/FontLibrary.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkTable.hpp"
+#include "support/BenchmarkLua.hpp"
 
 namespace haylen::bench {
 
@@ -61,7 +64,7 @@ class PhysicsBenchmark final {
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", jobs.getWorkerCount());
-        std::printf("%-62s %12s %8s %10s %10s\n", "Scene", "Average ms", "Steps", "Frame ms", "GPU ms");
+        BenchmarkTable::printTitles("Scene", BenchmarkGpu::kColumns);
 
         for (const int threads : {1, 2, 4, 8}) {
             measurePile(jobs, threads);
@@ -112,25 +115,20 @@ class PhysicsBenchmark final {
         return std::to_string(threads) + (threads == 1 ? " thread" : " threads");
     }
 
-    // Prints a row, whose frame and GPU columns only rows that draw whole frames fill.
-    static void report(const std::string& name, double milliseconds, int steps, const std::string& frame = "-", const std::string& gpu = "-") {
-        std::printf("%-62s %12.3f %8d %10s %10s\n", name.c_str(), milliseconds, steps, frame.c_str(), gpu.c_str());
-    }
-
     // Runs `warmup` steps, then times `steps` steps and reports the average.
     static void measureSteps(const std::string& name, physics2d::World2D& world, int warmup, int steps) {
         for (int step = 0; step < warmup; ++step) {
             world.step(kStep);
         }
 
-        double total = 0.0;
+        std::vector<double> milliseconds;
         for (int step = 0; step < steps; ++step) {
             const auto start = std::chrono::steady_clock::now();
             world.step(kStep);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
-        report(name, total / steps, steps);
+        BenchmarkTable::addRow(name, milliseconds);
     }
 
     static void addPit(physics2d::World2D& world, float width, float depth) {
@@ -168,14 +166,14 @@ class PhysicsBenchmark final {
             world.step(kStep);
         }
 
-        double total = 0.0;
+        std::vector<double> milliseconds;
         for (int step = 0; step < steps; ++step) {
             const auto start = std::chrono::steady_clock::now();
             world.step(kStep);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
-        report(name, total / steps, steps);
+        BenchmarkTable::addRow(name, milliseconds);
     }
 
     // Drops boxes of half a meter into a pit of 30 meters, in a grid of columns.
@@ -238,14 +236,8 @@ class PhysicsBenchmark final {
             const std::vector<physics3d::Body> bodies = addPile3D(physics3d, *world, 5000);
             world->step(kStep);
             std::vector<float> values(bodies.size() * physics3d::World::kTransformFloats);
-            constexpr int kRuns = 200;
-            const auto start = std::chrono::steady_clock::now();
-
-            for (int run = 0; run < kRuns; ++run) {
-                world->readTransforms(bodies, values, blended ? std::optional(0.5F) : std::nullopt);
-            }
-
-            report(std::string("Read the transforms of 5000 3D bodies") + (blended ? ", interpolated" : ""), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kRuns, kRuns);
+            const std::optional<float> blend = blended ? std::optional(0.5F) : std::nullopt;
+            BenchmarkTable::measureCold(std::string("Read the transforms of 5000 3D bodies") + (blended ? ", interpolated" : ""), 200, [&world, &bodies, &values, blend] { world->readTransforms(bodies, values, blend); });
         }
     }
 
@@ -305,30 +297,26 @@ class PhysicsBenchmark final {
         std::vector<physics3d::Body> bodies;
         int hits = 0;
         std::size_t found = 0;
-        const auto start = std::chrono::steady_clock::now();
-        for (std::size_t index = 0; index < kCount; ++index) {
-            hits += world->raycast(batch.getRay(index)) ? 1 : 0;
-        }
-
-        const auto rays = std::chrono::steady_clock::now();
-        for (std::size_t index = 0; index < kCount; ++index) {
-            world->querySphere({.center = batch.getRay(index).at(10.0F), .radius = 1.0F}, bodies);
-            found += bodies.size();
-        }
-
-        const auto spheres = std::chrono::steady_clock::now();
-        for (std::size_t index = 0; index < kCount; ++index) {
-            hits += world->castShape(*probe, {.position = batch.getRay(index).origin}, {0.0F, -20.0F, 0.0F}) ? 1 : 0;
-        }
-
-        const auto shapes = std::chrono::steady_clock::now();
-        world->raycastBatch(batch);
-        const auto end = std::chrono::steady_clock::now();
-        report("10000 3D ray casts through a pile of 2000 crates", std::chrono::duration<double, std::milli>(rays - start).count(), 1);
-        report("10000 3D sphere queries in a pile of 2000 crates", std::chrono::duration<double, std::milli>(spheres - rays).count(), 1);
-        report("10000 3D sphere casts through a pile of 2000 crates", std::chrono::duration<double, std::milli>(shapes - spheres).count(), 1);
-        report("A batch of 10000 3D rays on the workers", std::chrono::duration<double, std::milli>(end - shapes).count(), 1);
-        std::printf("%-62s %12d %8zu\n", "3D hits and bodies found", hits, found);
+        // clang-format off
+        BenchmarkTable::measureCold("10000 3D ray casts through a pile of 2000 crates", 1, [&world, &batch, &hits] {
+            for (std::size_t index = 0; index < kCount; ++index) {
+                hits += world->raycast(batch.getRay(index)) ? 1 : 0;
+            }
+        });
+        BenchmarkTable::measureCold("10000 3D sphere queries in a pile of 2000 crates", 1, [&world, &batch, &bodies, &found] {
+            for (std::size_t index = 0; index < kCount; ++index) {
+                world->querySphere({.center = batch.getRay(index).at(10.0F), .radius = 1.0F}, bodies);
+                found += bodies.size();
+            }
+        });
+        BenchmarkTable::measureCold("10000 3D sphere casts through a pile of 2000 crates", 1, [&world, &batch, &probe, &hits] {
+            for (std::size_t index = 0; index < kCount; ++index) {
+                hits += world->castShape(*probe, {.position = batch.getRay(index).origin}, {0.0F, -20.0F, 0.0F}) ? 1 : 0;
+            }
+        });
+        // clang-format on
+        BenchmarkTable::measureCold("A batch of 10000 3D rays on the workers", 1, [&world, &batch] { world->raycastBatch(batch); });
+        BenchmarkTable::printValue("3D hits and bodies found", std::format("{} and {}", hits, found));
     }
 
     // The pile of crates steps with the events of every contact reported, then inside a wind field that acts on every crate before each step.
@@ -435,19 +423,19 @@ class PhysicsBenchmark final {
         physics2d::Fluid2D fluid(world, {.radius = 6.0F, .smoothingRadius = 22.0F, .maxParticles = particles});
         (void)fluid.fill({-620.0F, -480.0F, 1240.0F, 860.0F});
 
-        double total = 0.0;
-        double fluidTotal = 0.0;
+        std::vector<double> milliseconds;
+        std::vector<double> passes;
         constexpr int kSteps = 240;
         for (int step = 0; step < kSteps; ++step) {
             const auto start = std::chrono::steady_clock::now();
             world.step(kStep);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            fluidTotal += fluid.getStepMilliseconds();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            passes.push_back(fluid.getStepMilliseconds());
         }
 
         const std::string name = "Fluid of " + std::to_string(fluid.size()) + " particles";
-        report(name + ", fluid pass", fluidTotal / kSteps, kSteps);
-        report(name + ", whole step", total / kSteps, kSteps);
+        BenchmarkTable::addRow(name + ", fluid pass", passes);
+        BenchmarkTable::addRow(name + ", whole step", milliseconds);
     }
 
     static void measureQueries() {
@@ -465,24 +453,23 @@ class PhysicsBenchmark final {
             points.emplace_back(random.range(-1150.0F, 1150.0F), random.range(-800.0F, 0.0F));
         }
 
-        const auto start = std::chrono::steady_clock::now();
         int hits = 0;
-        for (const math::Vec2 point : points) {
-            hits += world.raycast({.origin = point, .direction = {0.0F, 1.0F}, .length = 600.0F}) ? 1 : 0;
-        }
-
-        const auto middle = std::chrono::steady_clock::now();
         std::vector<physics2d::Body2D> bodies;
         std::size_t found = 0;
-        for (const math::Vec2 point : points) {
-            world.queryCircle({.center = point, .radius = 40.0F}, bodies);
-            found += bodies.size();
-        }
-
-        const auto end = std::chrono::steady_clock::now();
-        report("10000 ray casts through a pile of 2000 boxes", std::chrono::duration<double, std::milli>(middle - start).count(), 1);
-        report("10000 circle queries in a pile of 2000 boxes", std::chrono::duration<double, std::milli>(end - middle).count(), 1);
-        std::printf("%-62s %12d %8zu\n", "Hits and bodies found", hits, found);
+        // clang-format off
+        BenchmarkTable::measureCold("10000 ray casts through a pile of 2000 boxes", 1, [&world, &points, &hits] {
+            for (const math::Vec2 point : points) {
+                hits += world.raycast({.origin = point, .direction = {0.0F, 1.0F}, .length = 600.0F}) ? 1 : 0;
+            }
+        });
+        BenchmarkTable::measureCold("10000 circle queries in a pile of 2000 boxes", 1, [&world, &points, &bodies, &found] {
+            for (const math::Vec2 point : points) {
+                world.queryCircle({.center = point, .radius = 40.0F}, bodies);
+                found += bodies.size();
+            }
+        });
+        // clang-format on
+        BenchmarkTable::printValue("Hits and bodies found", std::format("{} and {}", hits, found));
     }
 
     static void measureSync() {
@@ -492,14 +479,8 @@ class PhysicsBenchmark final {
             const std::vector<physics2d::Body2D> bodies = addBoxes(world, 5000, 2300.0F, 16.0F);
             world.step(kStep);
             std::vector<float> values(bodies.size() * 3);
-            constexpr int kRuns = 200;
-            const auto start = std::chrono::steady_clock::now();
-
-            for (int run = 0; run < kRuns; ++run) {
-                world.readTransforms(bodies, values, blended ? std::optional(0.5F) : std::nullopt);
-            }
-
-            report(std::string("Read the transforms of 5000 bodies") + (blended ? ", interpolated" : ""), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kRuns, kRuns);
+            const std::optional<float> blend = blended ? std::optional(0.5F) : std::nullopt;
+            BenchmarkTable::measureCold(std::string("Read the transforms of 5000 bodies") + (blended ? ", interpolated" : ""), 200, [&world, &bodies, &values, blend] { world.readTransforms(bodies, values, blend); });
         }
     }
 
@@ -510,7 +491,7 @@ class PhysicsBenchmark final {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
         constexpr int kRuns = 60;
-        double total = 0.0;
+        std::vector<double> milliseconds;
         gpu.resetFrames();
 
         for (int run = 0; run < kRuns; ++run) {
@@ -520,22 +501,12 @@ class PhysicsBenchmark final {
             const auto start = std::chrono::steady_clock::now();
             graphics2d::DebugDraw2D drawing(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), {});
             world.debugDraw(drawing.getClient());
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
-        report("Debug drawing of 2000 boxes", total / kRuns, kRuns, gpu.formatFrameTime(), gpu.formatGpuTime());
-    }
-
-    static bool runLua(lua_State* L, const char* source) {
-        if (luaL_dostring(L, source) == LUA_OK) {
-            return true;
-        }
-
-        std::fprintf(stderr, "%s\n", lua_tostring(L, -1));
-        lua_pop(L, 1);
-        return false;
+        BenchmarkTable::addRow("Debug drawing of 2000 boxes", milliseconds, gpu.getColumns());
     }
 
     // Steps a pile from Lua with and without the hit and contact callbacks set, which is what reaches scripts.
@@ -565,26 +536,26 @@ class PhysicsBenchmark final {
             busyWorld:on('contactBegin', function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end)
         )";
         // clang-format on
-        if (!runLua(L, setup)) {
+        if (!BenchmarkLua::run(L, setup)) {
             return;
         }
 
         for (const std::string world : {"quietWorld", "busyWorld"}) {
-            const std::string steps = "for step = 1, 240 do " + world + ":step(1 / 60) end";
-            const auto start = std::chrono::steady_clock::now();
-
-            if (!runLua(L, steps.c_str())) {
+            const std::string step = "function benchmarkStep() " + world + ":step(1 / 60) end";
+            if (!BenchmarkLua::run(L, step.c_str())) {
                 return;
             }
 
-            const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 240.0;
-            report(world == "busyWorld" ? "Pile of 2000 boxes stepped from Lua with callbacks" : "Pile of 2000 boxes stepped from Lua", milliseconds, 240);
+            const std::string_view name = world == "busyWorld" ? "Pile of 2000 boxes stepped from Lua with callbacks" : "Pile of 2000 boxes stepped from Lua";
+            if (!BenchmarkLua::measureFrames(L, name, "benchmarkStep", 240)) {
+                return;
+            }
         }
 
         lua_getglobal(L, "benchmarkEvents");
-        std::printf("%-62s %12.0f %8d\n", "Events that reached Lua", lua_tonumber(L, -1), 240);
+        BenchmarkTable::printValue("Events that reached Lua", std::format("{:.0f}", lua_tonumber(L, -1)));
         lua_pop(L, 1);
-        (void)runLua(L, "quietWorld, busyWorld = nil, nil collectgarbage()");
+        (void)BenchmarkLua::run(L, "quietWorld, busyWorld, benchmarkStep = nil, nil, nil collectgarbage()");
     }
     // Hands 4000 3D bodies over to the mesh instances of a render world from Lua, as a frame of a game does, while they rest and while they move. Only the hand-over is timed, not the steps between.
     static void measureLuaHandOver3D(core::Engine& engine) {
@@ -616,26 +587,26 @@ class PhysicsBenchmark final {
             end
         )";
         // clang-format on
-        if (!runLua(L, setup)) {
+        if (!BenchmarkLua::run(L, setup)) {
             return;
         }
 
         for (const bool moving : {false, true}) {
-            if (moving && !runLua(L, "handOverWake()")) {
+            if (moving && !BenchmarkLua::run(L, "handOverWake()")) {
                 return;
             }
 
             constexpr int kRuns = 240;
-            double total = 0.0;
+            std::vector<double> milliseconds;
             for (int run = 0; run < kRuns; ++run) {
-                if (moving && !runLua(L, "handOverWorld:step(1 / 60)")) {
+                if (moving && !BenchmarkLua::run(L, "handOverWorld:step(1 / 60)")) {
                     return;
                 }
 
                 lua_getglobal(L, "handOver");
                 const auto start = std::chrono::steady_clock::now();
                 const int status = lua_pcall(L, 0, 0, 0);
-                total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
                 if (status != LUA_OK) {
                     std::fprintf(stderr, "%s\n", lua_tostring(L, -1));
                     lua_pop(L, 1);
@@ -643,10 +614,10 @@ class PhysicsBenchmark final {
                 }
             }
 
-            report(moving ? "Hand-over of 4000 moving 3D bodies to meshes from Lua" : "Hand-over of 4000 3D bodies at rest to meshes from Lua", total / kRuns, kRuns);
+            BenchmarkTable::addRow(moving ? "Hand-over of 4000 moving 3D bodies to meshes from Lua" : "Hand-over of 4000 3D bodies at rest to meshes from Lua", milliseconds);
         }
 
-        (void)runLua(L, "handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil collectgarbage()");
+        (void)BenchmarkLua::run(L, "handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil collectgarbage()");
     }
 };
 

@@ -1,3 +1,4 @@
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
@@ -22,6 +24,7 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
 #include "support/BenchmarkApp.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -48,7 +51,7 @@ class NetBenchmark final {
     };
 
     static int run() {
-        std::printf("%-64s %12s %12s %8s\n", "Measurement", "Average us", "Allocations", "Runs");
+        BenchmarkTable::printTitles("Measurement", std::array{kAllocations});
         try {
             measureServer();
             measureMembers();
@@ -67,6 +70,7 @@ class NetBenchmark final {
     static constexpr std::size_t kMessages = 10000;
     static constexpr double kStepSeconds = 1.0 / 60.0;
     static constexpr int kWarmRuns = 8;
+    static constexpr std::string_view kAllocations = "Allocations";
 
     // The Lua that builds the state of 64 players in binary and in MessagePack, and the functions that decode it, each 100 times for one run.
     static constexpr std::string_view kDecoding = R"(
@@ -127,20 +131,24 @@ class NetBenchmark final {
     )";
 
     // Runs the work once for each warm run, then times its runs and counts their allocations.
+    // Times each run on its own after the warm runs, with the allocations of one run as a column of its own, since a session of players allocates nothing in a step once it warmed up.
     static void measure(const char* name, int runs, const std::function<void()>& work) {
         for (int run = 0; run < kWarmRuns; ++run) {
             work();
         }
 
+        std::vector<double> milliseconds;
+        milliseconds.reserve(static_cast<std::size_t>(runs));
         AllocationMeter::reset();
-        const auto start = std::chrono::steady_clock::now();
         for (int run = 0; run < runs; ++run) {
+            const auto start = std::chrono::steady_clock::now();
             work();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
-        const double elapsed = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
         const double allocations = static_cast<double>(AllocationMeter::getCount()) / runs;
-        std::printf("%-64s %12.3f %12.2f %8d\n", name, elapsed / runs, allocations, runs);
+        const std::array<BenchmarkTable::Column, 1> columns{{{kAllocations, std::format("{:.2f}", allocations)}}};
+        BenchmarkTable::addRow(name, milliseconds, columns);
     }
 
     static void runLua(core::Engine& engine, std::string_view source) {

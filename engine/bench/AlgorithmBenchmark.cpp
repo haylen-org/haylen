@@ -3,7 +3,6 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,6 +46,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -55,7 +55,7 @@ class AlgorithmBenchmark final {
   public:
     static int run() {
         core::JobSystem jobs([](const std::string& message) { std::fprintf(stderr, "%s\n", message.c_str()); });
-        std::printf("%-52s %12s %8s\n", "Algorithm", "Average ms", "Runs");
+        BenchmarkTable::printTitles("Algorithm");
 
         measureGridPaths();
         measureNavMesh();
@@ -72,17 +72,6 @@ class AlgorithmBenchmark final {
   private:
     static constexpr int kGridSize = 512;
     static constexpr int kPathPairs = 100;
-
-    static void measure(const char* name, int runs, const std::function<void()>& work) {
-        work();
-        const auto start = std::chrono::steady_clock::now();
-
-        for (int run = 0; run < runs; ++run) {
-            work();
-        }
-
-        std::printf("%-52s %12.3f %8d\n", name, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / runs, runs);
-    }
 
     // Fills a grid with random walls, keeping every chosen start and goal open so each pair has a real search to do.
     [[nodiscard]] static navigation2d::Grid mazeGrid(float wallChance, std::vector<std::pair<navigation2d::Grid::Cell, navigation2d::Grid::Cell>>& pairs) {
@@ -112,36 +101,36 @@ class AlgorithmBenchmark final {
         const navigation2d::Grid grid = mazeGrid(0.25F, pairs);
         navigation2d::GridSearch search;
         // clang-format off
-        measure("A* 512x512, 5% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("A* 512x512, 5% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second);
             pair = (pair + 1) % sparsePairs.size();
         });
-        measure("Jump point search 512x512, 5% walls", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("Jump point search 512x512, 5% walls", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)search.findPath(sparse, sparsePairs[pair].first, sparsePairs[pair].second, {.jumpPoint = true});
             pair = (pair + 1) % sparsePairs.size();
         });
-        measure("A* 512x512, 25% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("A* 512x512, 25% walls, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)search.findPath(grid, pairs[pair].first, pairs[pair].second);
             pair = (pair + 1) % pairs.size();
         });
-        measure("Weighted A* 512x512, weight 2", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("Weighted A* 512x512, weight 2", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)search.findPath(grid, pairs[pair].first, pairs[pair].second, {.weight = 2.0F});
             pair = (pair + 1) % pairs.size();
         });
-        measure("Jump point search 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("Jump point search 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)search.findPath(grid, pairs[pair].first, pairs[pair].second, {.jumpPoint = true});
             pair = (pair + 1) % pairs.size();
         });
-        measure("Flow field 512x512, 4 goals", 10, [&grid, &pairs] {
+        BenchmarkTable::measure("Flow field 512x512, 4 goals", 10, [&grid, &pairs] {
             navigation2d::FlowField field;
             field.compute(grid, std::vector<navigation2d::Grid::Cell>{pairs.front().second, {0, 0}, {511, 511}, {256, 256}});
         });
         // clang-format on
 
-        measure("HPA* build 512x512, clusters of 16", 3, [&grid] { navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16}); });
+        BenchmarkTable::measure("HPA* build 512x512, clusters of 16", 3, [&grid] { navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16}); });
         navigation2d::HierarchicalPathfinder hierarchy(grid, {.clusterSize = 16});
         // clang-format off
-        measure("HPA* 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("HPA* 512x512, one path across", kPathPairs, [&, pair = std::size_t{0}]() mutable {
             (void)hierarchy.findPath(grid, pairs[pair].first, pairs[pair].second);
             pair = (pair + 1) % pairs.size();
         });
@@ -149,21 +138,6 @@ class AlgorithmBenchmark final {
     }
 
     // Times runs without a warm-up, since the first run matters, and prints the slowest run next to the average.
-    static void measureCold(const char* name, int runs, const std::function<void()>& work) {
-        double total = 0.0;
-        double slowest = 0.0;
-        for (int run = 0; run < runs; ++run) {
-            const auto start = std::chrono::steady_clock::now();
-            work();
-            const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            total += milliseconds;
-            slowest = std::max(slowest, milliseconds);
-        }
-
-        std::printf("%-52s %12.3f %8d\n", name, total / runs, runs);
-        std::printf("%-52s %12.3f %8d\n", "  slowest run", slowest, 1);
-    }
-
     // Returns a navmesh of 4096 by 4096 units with 400 square obstacles, before it is built.
     [[nodiscard]] static navigation2d::NavMesh obstacleMesh(math::Random& random) {
         navigation2d::NavMesh mesh;
@@ -180,7 +154,7 @@ class AlgorithmBenchmark final {
     static void measureNavMesh() {
         math::Random random(12);
         navigation2d::NavMesh mesh = obstacleMesh(random);
-        measure("Navmesh build 4096x4096, 400 obstacles", 5, [&mesh] { mesh.build(); });
+        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&mesh] { mesh.build(); });
 
         std::vector<std::pair<math::Vec2, math::Vec2>> trips;
         while (trips.size() < 200) {
@@ -192,7 +166,7 @@ class AlgorithmBenchmark final {
         }
 
         // clang-format off
-        measure("Navmesh path with the funnel, radius 8", 1000, [&, trip = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("Navmesh path with the funnel, radius 8", 1000, [&, trip = std::size_t{0}]() mutable {
             (void)mesh.findPath(trips[trip].first, trips[trip].second, 8.0F);
             trip = (trip + 1) % trips.size();
         });
@@ -208,8 +182,8 @@ class AlgorithmBenchmark final {
             crowd.setTarget(id, {3000.0F - position.x, 3000.0F - position.y});
         }
 
-        measure("Crowd step, 2000 ORCA agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
-        measure("Crowd step, 2000 ORCA agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measure("Crowd step, 2000 ORCA agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
+        BenchmarkTable::measure("Crowd step, 2000 ORCA agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
 
         // Navmesh builds keep every worker busy, like a level that builds its mesh in the background while its crowd walks.
         navigation2d::NavMesh mesh = obstacleMesh(random);
@@ -223,7 +197,7 @@ class AlgorithmBenchmark final {
             // clang-format on
         }
 
-        measureCold("Crowd step, 2000 ORCA agents, pool busy building", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measureCold("Crowd step, 2000 ORCA agents, pool busy building", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
 
         while (building > 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -250,7 +224,7 @@ class AlgorithmBenchmark final {
         const navigation3d::SourceGeometry yard = crateYard(random);
         navigation3d::BuildSettings settings;
         settings.agentRadius = 0.4F;
-        measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh::build(yard, settings); });
+        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh::build(yard, settings); });
         const navigation3d::NavMesh mesh = navigation3d::NavMesh::build(yard, settings);
 
         std::vector<std::pair<math::Vec3, math::Vec3>> trips;
@@ -263,7 +237,7 @@ class AlgorithmBenchmark final {
         }
 
         // clang-format off
-        measure("3D navmesh path with the funnel across the yard", 1000, [&, trip = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("3D navmesh path with the funnel across the yard", 1000, [&, trip = std::size_t{0}]() mutable {
             (void)mesh.findPath(trips[trip].first, trips[trip].second);
             trip = (trip + 1) % trips.size();
         });
@@ -279,8 +253,8 @@ class AlgorithmBenchmark final {
         for (int step = 0; step < 30; ++step) {
             crowd.step(1.0F / 30.0F, &jobs);
         }
-        measure("3D crowd step, 2000 agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
-        measure("3D crowd step, 2000 agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measure("3D crowd step, 2000 agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
+        BenchmarkTable::measure("3D crowd step, 2000 agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
 
         // A crate that moves rebuilds the tiles around it from their layers.
         settings.obstacles = true;
@@ -288,7 +262,7 @@ class AlgorithmBenchmark final {
         const std::uint32_t crate = carved.addObstacle(navigation3d::Obstacle::box({0.0F, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
         carved.update(nullptr);
         // clang-format off
-        measure("3D navmesh obstacle move, tiles rebuilt", 50, [&carved, crate, x = 0.0F]() mutable {
+        BenchmarkTable::measure("3D navmesh obstacle move, tiles rebuilt", 50, [&carved, crate, x = 0.0F]() mutable {
             x = x > 40.0F ? -40.0F : x + 0.5F;
             carved.setObstacle(crate, navigation3d::Obstacle::box({x, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
             carved.update(nullptr);
@@ -306,8 +280,8 @@ class AlgorithmBenchmark final {
             towers.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = {random.range(2.0F, 6.0F), 15.0F, random.range(2.0F, 6.0F)}});
         }
         const navigation3d::NavVolume3D::Settings settings{.cellSize = 0.5F, .agentRadius = 0.5F, .bounds = math::Box3D{{-100.0F, 0.0F, -100.0F}, {100.0F, 40.0F, 100.0F}}};
-        measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings); });
-        measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings, &jobs); });
+        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, one thread", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings); });
+        BenchmarkTable::measureCold("3D volume bake 200x40x200 m, job system", 3, [&] { (void)navigation3d::NavVolume3D::build(towers, settings, &jobs); });
 
         const navigation3d::NavVolume3D volume = navigation3d::NavVolume3D::build(towers, settings, &jobs);
         std::vector<std::pair<math::Vec3, math::Vec3>> flights;
@@ -318,7 +292,7 @@ class AlgorithmBenchmark final {
         navigation3d::VolumeSearch3D search;
         navigation3d::NavVolume3D::Path path;
         // clang-format off
-        measure("3D volume path across the towers", 200, [&, flight = std::size_t{0}]() mutable {
+        BenchmarkTable::measure("3D volume path across the towers", 200, [&, flight = std::size_t{0}]() mutable {
             (void)search.findPath(volume, flights[flight].first, flights[flight].second, path);
             flight = (flight + 1) % flights.size();
         });
@@ -340,18 +314,18 @@ class AlgorithmBenchmark final {
         std::vector<spatial2d::Neighbor> neighbors;
         std::vector<spatial2d::RayHit> hits;
         // clang-format off
-        measure("AABB tree, 1000 area queries in 100000 entries", 10, [&] {
+        BenchmarkTable::measure("AABB tree, 1000 area queries in 100000 entries", 10, [&] {
             for (int query = 0; query < 1000; ++query) {
                 tree.query({random.range(0.0F, 9900.0F), random.range(0.0F, 9900.0F), 100.0F, 100.0F}, ids);
             }
         });
-        measure("AABB tree, 1000 rays of 500 units", 10, [&] {
+        BenchmarkTable::measure("AABB tree, 1000 rays of 500 units", 10, [&] {
             for (int ray = 0; ray < 1000; ++ray) {
                 const math::Vec2 start{random.range(0.0F, 10000.0F), random.range(0.0F, 10000.0F)};
                 tree.raycast(math::Ray2D::fromAngle(start, random.range(0.0F, 6.28F), 500.0F), 1, hits);
             }
         });
-        measure("k-d tree, 1000 queries for the 8 nearest", 10, [&] {
+        BenchmarkTable::measure("k-d tree, 1000 queries for the 8 nearest", 10, [&] {
             for (int query = 0; query < 1000; ++query) {
                 points.nearest({random.range(0.0F, 10000.0F), random.range(0.0F, 10000.0F)}, 8, 1e9F, neighbors);
             }
@@ -390,22 +364,22 @@ class AlgorithmBenchmark final {
         std::vector<spatial3d::Neighbor> neighbors;
         const std::string prefix = name;
         // clang-format off
-        measure((prefix + ", 1000 box queries").c_str(), 5, [&] {
+        BenchmarkTable::measure((prefix + ", 1000 box queries").c_str(), 5, [&] {
             for (const math::Box3D& area : queries.areas) {
                 structure.query(area, ids);
             }
         });
-        measure((prefix + ", 100 frustum queries").c_str(), 5, [&] {
+        BenchmarkTable::measure((prefix + ", 100 frustum queries").c_str(), 5, [&] {
             for (const math::Frustum3D& frustum : queries.frustums) {
                 structure.queryFrustum(frustum, ids);
             }
         });
-        measure((prefix + ", 1000 rays for the first hit").c_str(), 5, [&] {
+        BenchmarkTable::measure((prefix + ", 1000 rays for the first hit").c_str(), 5, [&] {
             for (const math::Ray3D& ray : queries.rays) {
                 structure.raycast(ray, 1, hits);
             }
         });
-        measure((prefix + ", 1000 queries for the 8 nearest").c_str(), 5, [&] {
+        BenchmarkTable::measure((prefix + ", 1000 queries for the 8 nearest").c_str(), 5, [&] {
             for (const math::Vec3& point : queries.points) {
                 structure.nearest(point, 8, 1e9F, neighbors);
             }
@@ -435,15 +409,15 @@ class AlgorithmBenchmark final {
         spatial3d::Bvh bvh;
         spatial3d::KdTree points;
         // clang-format off
-        measureCold("3D hash grid, set 100000 boxes", 1, [&] { grid.setAll(ids, boxes); });
-        measureCold("3D octree, set 100000 boxes", 1, [&] { octree.setAll(ids, boxes); });
-        measureCold("3D AABB tree, set 100000 boxes", 1, [&] { tree.setAll(ids, boxes); });
-        measureCold("BVH, set and build 100000 boxes", 1, [&] {
+        BenchmarkTable::measureCold("3D hash grid, set 100000 boxes", 1, [&] { grid.setAll(ids, boxes); });
+        BenchmarkTable::measureCold("3D octree, set 100000 boxes", 1, [&] { octree.setAll(ids, boxes); });
+        BenchmarkTable::measureCold("3D AABB tree, set 100000 boxes", 1, [&] { tree.setAll(ids, boxes); });
+        BenchmarkTable::measureCold("BVH, set and build 100000 boxes", 1, [&] {
             bvh.setAll(ids, boxes);
             bvh.build();
         });
-        measure("BVH, refit 100000 boxes", 5, [&] { bvh.refit(); });
-        measureCold("3D k-d tree, set and build 100000 spheres", 1, [&] {
+        BenchmarkTable::measure("BVH, refit 100000 boxes", 5, [&] { bvh.refit(); });
+        BenchmarkTable::measureCold("3D k-d tree, set and build 100000 spheres", 1, [&] {
             points.setAll(ids, spheres);
             points.build();
         });
@@ -457,7 +431,7 @@ class AlgorithmBenchmark final {
 
         std::size_t found = 0;
         // clang-format off
-        measure("Every box, 10 box queries", 3, [&] {
+        BenchmarkTable::measure("Every box, 10 box queries", 3, [&] {
             for (std::size_t query = 0; query < 10; ++query) {
                 found = static_cast<std::size_t>(std::ranges::count_if(boxes, [&](const math::Box3D& box) { return box.intersects(queries.areas[query]); }));
             }
@@ -487,7 +461,7 @@ class AlgorithmBenchmark final {
         }
 
         std::optional<spatial3d::MeshBvh> mesh;
-        measureCold("Mesh BVH, build 200000 triangles", 1, [&] { mesh.emplace(positions, indices); });
+        BenchmarkTable::measureCold("Mesh BVH, build 200000 triangles", 1, [&] { mesh.emplace(positions, indices); });
         const auto side = static_cast<float>(kSide);
         std::vector<math::Ray3D> rays;
         for (int ray = 0; ray < 10000; ++ray) {
@@ -498,18 +472,18 @@ class AlgorithmBenchmark final {
 
         std::size_t hits = 0;
         // clang-format off
-        measure("Mesh BVH, 10000 rays", 5, [&] {
+        BenchmarkTable::measure("Mesh BVH, 10000 rays", 5, [&] {
             hits = 0;
             for (const math::Ray3D& ray : rays) {
                 hits += mesh->raycast(ray).has_value() ? std::size_t{1} : std::size_t{0};
             }
         });
-        measure("Mesh BVH, 10000 closest points", 5, [&] {
+        BenchmarkTable::measure("Mesh BVH, 10000 closest points", 5, [&] {
             for (const math::Ray3D& ray : rays) {
                 (void)mesh->closestPoint(ray.origin);
             }
         });
-        measure("Every triangle, 10 rays", 3, [&] {
+        BenchmarkTable::measure("Every triangle, 10 rays", 3, [&] {
             for (std::size_t ray = 0; ray < 10; ++ray) {
                 for (std::uint32_t triangle = 0; triangle < mesh->getTriangleCount(); ++triangle) {
                     (void)math::Geometry3D::raycast(rays[ray], mesh->getTriangle(triangle));
@@ -539,8 +513,8 @@ class AlgorithmBenchmark final {
             batch.setRay(ray, math::Ray2D::fromAngle(start, random.range(0.0F, 6.28F), 400.0F));
         }
 
-        measure("Physics batch of 100000 rays, one thread", 5, [&] { alone.raycastBatch(batch); });
-        measure("Physics batch of 100000 rays, job system", 5, [&] { shared.raycastBatch(batch); });
+        BenchmarkTable::measure("Physics batch of 100000 rays, one thread", 5, [&] { alone.raycastBatch(batch); });
+        BenchmarkTable::measure("Physics batch of 100000 rays, job system", 5, [&] { shared.raycastBatch(batch); });
         std::printf("Job system workers: %zu, hardware threads: %u\n", jobs.getWorkerCount(), std::thread::hardware_concurrency());
     }
 
@@ -568,19 +542,19 @@ class AlgorithmBenchmark final {
 
         std::printf("Batch math instructions: %.*s\n", static_cast<int>(math::MatrixBatch::getInstructions().size()), math::MatrixBatch::getInstructions().data());
         // clang-format off
-        measure("Parent times 100000 matrices, scalar", 20, [&] {
+        BenchmarkTable::measure("Parent times 100000 matrices, scalar", 20, [&] {
             for (std::size_t index = 0; index < kCount; ++index) {
                 worlds[index] = parent * matrices[index];
             }
         });
-        measure("Parent times 100000 matrices, batch", 20, [&] { math::MatrixBatch::multiply(parent, matrices, worlds); });
-        measure("Apply a matrix to 100000 points, scalar", 20, [&] {
+        BenchmarkTable::measure("Parent times 100000 matrices, batch", 20, [&] { math::MatrixBatch::multiply(parent, matrices, worlds); });
+        BenchmarkTable::measure("Apply a matrix to 100000 points, scalar", 20, [&] {
             for (std::size_t index = 0; index < kCount; ++index) {
                 mapped[index] = viewProjection.apply(points[index]);
             }
         });
-        measure("Apply a matrix to 100000 points, batch", 20, [&] { math::MatrixBatch::transformPoints(viewProjection, points, mapped); });
-        measure("Cull 100000 boxes, scalar", 20, [&] {
+        BenchmarkTable::measure("Apply a matrix to 100000 points, batch", 20, [&] { math::MatrixBatch::transformPoints(viewProjection, points, mapped); });
+        BenchmarkTable::measure("Cull 100000 boxes, scalar", 20, [&] {
             kept = 0;
             for (std::size_t index = 0; index < kCount; ++index) {
                 if (frustum.classify(boxes[index]) != math::Frustum3D::Containment::Outside) {
@@ -589,7 +563,7 @@ class AlgorithmBenchmark final {
                 }
             }
         });
-        measure("Cull 100000 boxes, batch", 20, [&] { kept = frustum.cull(boxes, visible); });
+        BenchmarkTable::measure("Cull 100000 boxes, batch", 20, [&] { kept = frustum.cull(boxes, visible); });
         // clang-format on
         std::printf("Boxes inside the frustum: %zu of %zu\n", kept, kCount);
     }

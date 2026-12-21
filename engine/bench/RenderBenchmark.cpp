@@ -74,6 +74,7 @@
 #include "platform/SdkShaders.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -97,7 +98,7 @@ class RenderBenchmark final {
         core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
         gpu.printDevice(engine);
-        std::printf("%-44s %9s %9s %7s %9s %11s %9s %11s\n", "Scene", "Frame ms", "GPU ms", "Draws", "Instances", "Upload KB", "Allocs", "Alloc KB");
+        BenchmarkTable::printTitles("Scene", kTableColumns);
         measureSprites(engine, gpu);
         measureShapes(engine, gpu);
         measureGlass(engine, gpu);
@@ -177,6 +178,7 @@ class RenderBenchmark final {
 
     static constexpr int kWarmupFrames = 30;
     static constexpr int kFrames = 300;
+    static constexpr std::array<std::string_view, 6> kTableColumns{"GPU ms", "Draws", "Instances", "Upload KB", "Allocs", "Alloc KB"};
     static constexpr double kFrameSeconds = 1.0 / 60.0;
 
     // The packings that warm the packing up before the ones that the row times.
@@ -214,13 +216,21 @@ class RenderBenchmark final {
 
         // A frame of an app that stopped draws nothing, so its row would time an empty frame.
         if (engine.getError() != nullptr) {
-            std::printf("%-44.*s Failed, the app stopped with the error above.\n", static_cast<int>(name.size()), name.data());
+            BenchmarkTable::printValue(name, "Failed, the app stopped with the error above.");
             return;
         }
 
         const std::size_t drawCalls = counters.get("drawCalls");
         const std::size_t instances = counters.get("instances") + counters.get("instances3D");
-        std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
+        const std::array<BenchmarkTable::Column, 6> columns{{
+            gpu.getGpuColumn(),
+            {kTableColumns[1], std::to_string(drawCalls)},
+            {kTableColumns[2], std::to_string(instances)},
+            {kTableColumns[3], std::format("{:.1f}", static_cast<double>(uploaded) / kFrames / 1024.0)},
+            {kTableColumns[4], std::format("{:.1f}", static_cast<double>(Allocations::count) / kFrames)},
+            {kTableColumns[5], std::format("{:.2f}", static_cast<double>(Allocations::total) / kFrames / 1024.0)},
+        }};
+        BenchmarkTable::addRow(name, gpu.getFrameTimes(), columns);
     }
 
     // The views of 3D draw once the shader packages of 3D read on the I/O pool, so the benchmark reads them before it measures a view.
@@ -694,7 +704,7 @@ class RenderBenchmark final {
     }
 
     static void printHandOver(const HandOver& handOver) {
-        std::printf("%-44s %9.3f\n", "  Placing the toys in each frame", handOver.milliseconds / std::max(handOver.calls, 1));
+        BenchmarkTable::printValue("  Placing the toys in each frame, average ms", std::format("{:.3f}", handOver.milliseconds / std::max(handOver.calls, 1)));
     }
 
     // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.
@@ -785,14 +795,9 @@ class RenderBenchmark final {
             static_cast<void>(builder.pack(options));
         }
 
-        const auto start = std::chrono::steady_clock::now();
-        for (int run = 1; run < kPackingRuns; ++run) {
-            static_cast<void>(builder.pack(options));
-        }
-
+        BenchmarkTable::measureCold("Packing 400 images into a linear atlas", kPackingRuns, [&builder, &options] { static_cast<void>(builder.pack(options)); });
         const animation2d::AtlasBuilder::Packed packed = builder.pack(options);
-        const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kPackingRuns;
-        std::printf("Packing 400 images into a linear atlas of %d by %d pixels: %.2f ms\n", packed.image.getWidth(), packed.image.getHeight(), milliseconds);
+        BenchmarkTable::printValue("Size of the atlas in pixels", std::format("{} by {}", packed.image.getWidth(), packed.image.getHeight()));
     }
 
     static void measureShapes(core::Engine& engine, BenchmarkGpu& gpu) {

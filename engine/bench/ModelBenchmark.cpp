@@ -1,8 +1,7 @@
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-#include <functional>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -12,6 +11,7 @@
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -20,19 +20,19 @@ class ModelBenchmark final {
   public:
     static int run() {
         const std::vector<std::uint8_t> file = buildGrid();
-        std::printf("%-52s %12s %8s\n", "Step", "Average ms", "Runs");
-        std::printf("%-52s %12.1f %8s\n", "File size in MiB", static_cast<double>(file.size()) / (1024.0 * 1024.0), "-");
+        BenchmarkTable::printTitles("Step");
+        BenchmarkTable::printValue("File size in MiB", std::format("{:.1f}", static_cast<double>(file.size()) / (1024.0 * 1024.0)));
 
-        measure("Open: container, JSON, shape and links", 10, [&file] { (void)gltf::Reader::open(file, "grid.glb"); });
+        BenchmarkTable::measure("Open: container, JSON, shape and links", 10, [&file] { (void)gltf::Reader::open(file, "grid.glb"); });
         // clang-format off
-        measure("Open and load the buffers", 10, [&file] {
+        BenchmarkTable::measure("Open and load the buffers", 10, [&file] {
             gltf::Reader reader = gltf::Reader::open(file, "grid.glb");
             reader.loadResources();
         });
         // clang-format on
 
         // The rules of the data run on a reader that already loaded, so their time stands alone.
-        double rules = 0.0;
+        std::vector<double> rules;
         constexpr int kRuns = 10;
         gltf::Document document;
         for (int run = 0; run < kRuns; ++run) {
@@ -40,11 +40,11 @@ class ModelBenchmark final {
             reader.loadResources();
             const auto start = std::chrono::steady_clock::now();
             document = reader.finish();
-            rules += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            rules.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
-        std::printf("%-52s %12.2f %8d\n", "Rules of the data, one pass over 1M vertices", rules / kRuns, kRuns);
-        measure("Read the positions as floats", 10, [&document] { (void)gltf::AccessorReader::readFloats(document, 0); });
+        BenchmarkTable::addRow("Rules of the data, one pass over 1M vertices", rules);
+        BenchmarkTable::measure("Read the positions as floats", 10, [&document] { (void)gltf::AccessorReader::readFloats(document, 0); });
         measureMeshTools();
         return 0;
     }
@@ -57,29 +57,18 @@ class ModelBenchmark final {
         using graphics3d::Primitives3D;
         const graphics3d::MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 512, .heightSegments = 256});
         const graphics3d::MeshData3D small = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 96, .heightSegments = 48});
-        std::printf("%-52s %12zu %8s\n", "Triangles of the sphere", sphere.getIndexCount() / 3, "-");
-        std::printf("%-52s %12zu %8s\n", "Triangles of the small sphere", small.getIndexCount() / 3, "-");
+        BenchmarkTable::printValue("Triangles of the sphere", std::to_string(sphere.getIndexCount() / 3));
+        BenchmarkTable::printValue("Triangles of the small sphere", std::to_string(small.getIndexCount() / 3));
 
-        measure("Weld the vertices of the sphere", 5, [&sphere] { (void)MeshTools3D::weld(sphere, {}); });
-        measure("Simplify the sphere to a quarter", 5, [&sphere] { (void)MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.01F}); });
-        measure("Generate 3 levels of detail of the sphere", 5, [&sphere] { (void)MeshTools3D::generateLods(sphere, {.levels = 3}); });
-        measure("Order the sphere for the GPU", 5, [&sphere] { (void)MeshTools3D::optimize(sphere); });
-        measure("Split the sphere into meshlets", 5, [&sphere] { (void)MeshTools3D::buildMeshlets(sphere); });
-        measure("Sample 100000 points on the sphere", 5, [&sphere] { (void)MeshTools3D::samplePoints(sphere, {.count = 100000}); });
-        measure("Subdivide the small sphere twice by Loop", 5, [&small] { (void)MeshTools3D::subdivide(small, MeshTools3D::Subdivision::Loop, 2); });
-        measure("Convex hull of the corners of the sphere", 5, [&sphere] { (void)MeshTools3D::convexHull(sphere.positions); });
-        measure("Unwrap a lightmap of the small sphere", 3, [&small] { (void)MeshTools3D::unwrap(small, {}); });
-    }
-
-    static void measure(const char* name, int runs, const std::function<void()>& work) {
-        work();
-        const auto start = std::chrono::steady_clock::now();
-        for (int run = 0; run < runs; ++run) {
-            work();
-        }
-
-        const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-        std::printf("%-52s %12.2f %8d\n", name, total / runs, runs);
+        BenchmarkTable::measure("Weld the vertices of the sphere", 5, [&sphere] { (void)MeshTools3D::weld(sphere, {}); });
+        BenchmarkTable::measure("Simplify the sphere to a quarter", 5, [&sphere] { (void)MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.01F}); });
+        BenchmarkTable::measure("Generate 3 levels of detail of the sphere", 5, [&sphere] { (void)MeshTools3D::generateLods(sphere, {.levels = 3}); });
+        BenchmarkTable::measure("Order the sphere for the GPU", 5, [&sphere] { (void)MeshTools3D::optimize(sphere); });
+        BenchmarkTable::measure("Split the sphere into meshlets", 5, [&sphere] { (void)MeshTools3D::buildMeshlets(sphere); });
+        BenchmarkTable::measure("Sample 100000 points on the sphere", 5, [&sphere] { (void)MeshTools3D::samplePoints(sphere, {.count = 100000}); });
+        BenchmarkTable::measure("Subdivide the small sphere twice by Loop", 5, [&small] { (void)MeshTools3D::subdivide(small, MeshTools3D::Subdivision::Loop, 2); });
+        BenchmarkTable::measure("Convex hull of the corners of the sphere", 5, [&sphere] { (void)MeshTools3D::convexHull(sphere.positions); });
+        BenchmarkTable::measure("Unwrap a lightmap of the small sphere", 3, [&small] { (void)MeshTools3D::unwrap(small, {}); });
     }
 
     template <typename T> static std::uint32_t append(std::vector<std::uint8_t>& binary, const std::vector<T>& values) {

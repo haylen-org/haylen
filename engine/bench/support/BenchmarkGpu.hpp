@@ -1,13 +1,18 @@
 #pragma once
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -26,6 +31,9 @@ class BenchmarkGpu final {
     static constexpr int kInvalidArguments = 2;
     static constexpr int kUnavailable = 3;
     static constexpr int kLost = 4;
+
+    // The titles of the columns of the whole frames that the rows of a benchmark of the renderer add to their times.
+    static constexpr std::array<std::string_view, 2> kColumns{"Frame ms", "GPU ms"};
 
     // Thrown when the device of the API cannot start on this machine.
     class Unavailable final : public std::runtime_error {
@@ -54,11 +62,16 @@ class BenchmarkGpu final {
     // Prints the line that names the graphics API and the GPU that the frames of the engine draw through.
     void printDevice(core::Engine& engine) const;
 
-    // Starts a measurement of whole frames, adds each frame once it ended with the CPU milliseconds it took and the time the GPU took for the last frame it finished, and formats the average milliseconds per frame for the columns of the output, a dash where the measurement had no frame or nothing measures the GPU. Adding a frame throws `Lost` once the GPU lost the device.
+    // Starts a measurement of whole frames, adds each frame once it ended with the CPU milliseconds it took and the time the GPU took for the last frame it finished, and gives the average milliseconds per frame as the columns of a row of the table, a dash where the measurement had no frame or nothing measures the GPU. Adding a frame throws `Lost` once the GPU lost the device.
     void resetFrames() noexcept;
     void addFrame(core::Engine& engine, double milliseconds);
-    [[nodiscard]] std::string formatFrameTime() const;
-    [[nodiscard]] std::string formatGpuTime() const;
+    [[nodiscard]] std::array<BenchmarkTable::Column, 2> getColumns() const;
+    [[nodiscard]] BenchmarkTable::Column getGpuColumn() const;
+
+    // The CPU milliseconds of each whole frame since the measurement started.
+    [[nodiscard]] std::span<const double> getFrameTimes() const noexcept {
+        return frameTimes;
+    }
 
   private:
     [[nodiscard]] std::unique_ptr<gpu::Device> makeDevice();
@@ -68,8 +81,7 @@ class BenchmarkGpu final {
     gpu::Device* device = nullptr;
     int width = 0;
     int height = 0;
-    double frameMilliseconds = 0.0;
-    int frames = 0;
+    std::vector<double> frameTimes;
     double gpuSeconds = 0.0;
     int gpuFrames = 0;
 };

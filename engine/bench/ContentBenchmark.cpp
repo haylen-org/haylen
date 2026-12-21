@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <memory>
@@ -16,6 +17,7 @@
 #include <random>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -37,6 +39,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -76,39 +79,39 @@ class ContentBenchmark final {
         const content::Compatibility compatibility{.application = content::Manifest::identifyApplication(kIdentifier), .appBuild = 1, .profile = "desktop", .luaAbi = compiler.getAbi()};
         const content::VerifyingKey trusted = signing->getVerifyingKey();
 
-        std::printf("%-52s %16s %14s\n", "Measurement", "Result", "Largest alloc");
+        BenchmarkTable::printTitles("Measurement", kColumns);
         const double sourceMegabytes = static_cast<double>(kLargeFile + kTextFile + kSmallFiles * kSmallFile) / kMegabyte;
-        report("Build a release", [&] { (void)builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, sourceMegabytes, "MiB/s");
+        report("Build a release", [&] { (void)builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, sourceMegabytes);
 
         std::unique_ptr<content::ReleasePackage> release;
-        report("Open the release", [&] { release = content::ReleasePackage::open(io::Package::openDirectory(root / "release"), keys, std::span(&trusted, 1), compatibility); }, 0.0, "ms");
+        report("Open the release", [&] { release = content::ReleasePackage::open(io::Package::openDirectory(root / "release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
 
         // The same reads from the folder of the app, as development reads it, show what protection adds.
         const std::shared_ptr<const io::Package> folder = io::Package::openDirectory(root / "source");
-        report("Read an incompressible file in order", [&] { readInOrder(*release, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte, "MiB/s");
-        report("Read it in order from the folder of the app", [&] { readInOrder(*folder, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte, "MiB/s");
-        report("Read a compressible file in order", [&] { readInOrder(*release, "content/data/text.txt"); }, static_cast<double>(kTextFile) / kMegabyte, "MiB/s");
-        report("Read the incompressible file on 4 threads at once", [&] { readOnThreads(*release, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte, "MiB/s");
-        report("Read 4 KiB at 2000 random offsets", [&] { readAtRandom(*release, "content/media/large.bin"); }, 0.0, "ms");
-        report("Find 2000 files in the catalog", [&] { findFiles(*release); }, 0.0, "ms");
+        report("Read an incompressible file in order", [&] { readInOrder(*release, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte);
+        report("Read it in order from the folder of the app", [&] { readInOrder(*folder, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte);
+        report("Read a compressible file in order", [&] { readInOrder(*release, "content/data/text.txt"); }, static_cast<double>(kTextFile) / kMegabyte);
+        report("Read the incompressible file on 4 threads at once", [&] { readOnThreads(*release, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte);
+        report("Read 4 KiB at 2000 random offsets", [&] { readAtRandom(*release, "content/media/large.bin"); }, 0.0);
+        report("Find 2000 files in the catalog", [&] { findFiles(*release); }, 0.0);
 
         // The codec and the cipher alone, on the chunks of the text file, show what a read costs beyond them.
         const std::vector<std::uint8_t> text = release->read("content/data/text.txt");
         std::vector<content::Compressor::Encoded> encoded;
-        report("Compress the text in chunks with Zstandard", [&] { encoded = compressChunks(text); }, static_cast<double>(text.size()) / kMegabyte, "MiB/s");
-        report("Decompress the text in chunks", [&] { decompressChunks(encoded, text.size()); }, static_cast<double>(text.size()) / kMegabyte, "MiB/s");
-        report("Encrypt and decrypt the text with XChaCha20-Poly1305", [&] { encryptChunks(text); }, 2.0 * static_cast<double>(text.size()) / kMegabyte, "MiB/s");
+        report("Compress the text in chunks with Zstandard", [&] { encoded = compressChunks(text); }, static_cast<double>(text.size()) / kMegabyte);
+        report("Decompress the text in chunks", [&] { decompressChunks(encoded, text.size()); }, static_cast<double>(text.size()) / kMegabyte);
+        report("Encrypt and decrypt the text with XChaCha20-Poly1305", [&] { encryptChunks(text); }, 2.0 * static_cast<double>(text.size()) / kMegabyte);
 
         // Lua modules ship as bytecode, and maps and images load from the folder in development and from the release the way an app loads them.
-        report("Load a Lua module of 2 MiB from its text in the folder", [&] { loadChunk(folder->read("source/world.lua"), "t"); }, 0.0, "ms");
-        report("Load the same module as bytecode from the release", [&] { loadChunk(release->read("source/world.lua"), "b"); }, 0.0, "ms");
-        report("Read and parse a map of JSON from the folder", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(folder->readAssetText("maps/island.json")); }, 0.0, "ms");
-        report("Read and parse the map from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(release->readAssetText("maps/island.json")); }, 0.0, "ms");
-        report("Read the map cooked as CBOR from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::from_cbor(release->read("content/maps/island.cbor")); }, 0.0, "ms");
-        report("Read and decode a 1024 px PNG from the folder", [&] { (void)graphics::Image::decode(folder->read("content/images/scene.png")); }, 0.0, "ms");
-        report("Read and decode the PNG from the release", [&] { (void)graphics::Image::decode(release->read("content/images/scene.png")); }, 0.0, "ms");
-        report("Read the same pixels raw from the folder", [&] { (void)folder->read("content/images/scene.rgba"); }, 0.0, "ms");
-        report("Read the raw pixels from the release", [&] { (void)release->read("content/images/scene.rgba"); }, 0.0, "ms");
+        report("Load a Lua module of 2 MiB from its text in the folder", [&] { loadChunk(folder->read("source/world.lua"), "t"); }, 0.0);
+        report("Load the same module as bytecode from the release", [&] { loadChunk(release->read("source/world.lua"), "b"); }, 0.0);
+        report("Read and parse a map of JSON from the folder", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(folder->readAssetText("maps/island.json")); }, 0.0);
+        report("Read and parse the map from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::parse(release->readAssetText("maps/island.json")); }, 0.0);
+        report("Read the map cooked as CBOR from the release", [&] { [[maybe_unused]] const core::Json map = core::Json::from_cbor(release->read("content/maps/island.cbor")); }, 0.0);
+        report("Read and decode a 1024 px PNG from the folder", [&] { (void)graphics::Image::decode(folder->read("content/images/scene.png")); }, 0.0);
+        report("Read and decode the PNG from the release", [&] { (void)graphics::Image::decode(release->read("content/images/scene.png")); }, 0.0);
+        report("Read the same pixels raw from the folder", [&] { (void)folder->read("content/images/scene.rgba"); }, 0.0);
+        report("Read the raw pixels from the release", [&] { (void)release->read("content/images/scene.rgba"); }, 0.0);
         printValue("Bytes the map of JSON takes in the release", static_cast<double>(storedSize(*release, "content/maps/island.json")) / 1024.0, "KiB");
         printValue("Bytes the map as CBOR takes in the release", static_cast<double>(storedSize(*release, "content/maps/island.cbor")) / 1024.0, "KiB");
         printValue("Bytes the PNG takes in the release", static_cast<double>(storedSize(*release, "content/images/scene.png")) / kMegabyte, "MiB");
@@ -117,19 +120,19 @@ class ContentBenchmark final {
         // A small update keeps every unchanged chunk of the release it follows.
         writeUpdate(root / "source");
         content::ReleaseBuilder::Result update;
-        report("Build an update that changed two files", [&] { update = builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "update", root / "release", {.profile = "desktop", .appBuild = 1}); }, 0.0, "ms");
+        report("Build an update that changed two files", [&] { update = builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "update", root / "release", {.profile = "desktop", .appBuild = 1}); }, 0.0);
         printValue("Bytes the update stores beyond the release", static_cast<double>(update.content.statistics.storedBytes) / 1024.0, "KiB");
         printValue("Bytes of chunks the update reuses", static_cast<double>(update.content.statistics.reusedBytes) / kMegabyte, "MiB");
 
-        report("Plan the ranges of 100000 records", [] { planRanges(); }, 0.0, "ms");
-        report("Add 256 records of 256 KiB to the local store", [&] { addRecords(root / "store", compatibility.application); }, 256.0 * kRecordSize / kMegabyte, "MiB/s");
+        report("Plan the ranges of 100000 records", [] { planRanges(); }, 0.0);
+        report("Add 256 records of 256 KiB to the local store", [&] { addRecords(root / "store", compatibility.application); }, 256.0 * kRecordSize / kMegabyte);
 
         // A release of tens of thousands of small files keeps opening and finding files cheap.
         writeManyFiles(root / "many");
-        report("Build a release of 20000 files", [&] { (void)builder.build(*io::Package::openDirectory(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, 0.0, "ms");
+        report("Build a release of 20000 files", [&] { (void)builder.build(*io::Package::openDirectory(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1}); }, 0.0);
         std::unique_ptr<content::ReleasePackage> many;
-        report("Open the release of 20000 files", [&] { many = content::ReleasePackage::open(io::Package::openDirectory(root / "many-release"), keys, std::span(&trusted, 1), compatibility); }, 0.0, "ms");
-        report("Find and read 20000 files in it", [&] { readManyFiles(*many); }, 0.0, "ms");
+        report("Open the release of 20000 files", [&] { many = content::ReleasePackage::open(io::Package::openDirectory(root / "many-release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
+        report("Find and read 20000 files in it", [&] { readManyFiles(*many); }, 0.0);
 
         std::filesystem::remove_all(root);
         return 0;
@@ -138,6 +141,7 @@ class ContentBenchmark final {
   private:
     static constexpr const char* kIdentifier = "com.haylen.app.contentbenchmark";
     static constexpr double kMegabyte = 1024.0 * 1024.0;
+    static constexpr std::array<std::string_view, 2> kColumns{"MiB/s", "Largest MiB"};
     static constexpr std::uint64_t kLargeFile = std::uint64_t{64} << 20;
     static constexpr std::uint64_t kTextFile = std::uint64_t{16} << 20;
     static constexpr int kSmallFiles = 2000;
@@ -218,16 +222,18 @@ class ContentBenchmark final {
     }
 
     static void printValue(const char* name, double value, const char* unit) {
-        std::printf("%-52s %10.2f %-5s\n", name, value, unit);
+        BenchmarkTable::printValue(name, std::format("{:.2f} {}", value, unit));
     }
 
-    static void report(const char* name, const std::function<void()>& work, double megabytes, const char* unit) {
+    // Times one run of the work, whose rate over the megabytes it moves and largest allocation are columns of its row, so the largest allocation shows that a read streams in bounded memory.
+    static void report(const char* name, const std::function<void()>& work, double megabytes) {
         AllocationMeter::reset();
         const auto start = std::chrono::steady_clock::now();
         work();
-        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-        const double result = megabytes > 0.0 ? megabytes / seconds : seconds * 1000.0;
-        std::printf("%-52s %10.1f %-5s %10.2f MiB\n", name, result, unit, static_cast<double>(AllocationMeter::getLargest()) / kMegabyte);
+        const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        const std::string rate = megabytes > 0.0 ? std::format("{:.1f}", megabytes * 1000.0 / milliseconds) : std::string("-");
+        const std::array<BenchmarkTable::Column, 2> columns{{{kColumns[0], rate}, {kColumns[1], std::format("{:.2f}", static_cast<double>(AllocationMeter::getLargest()) / kMegabyte)}}};
+        BenchmarkTable::addRow(name, std::span(&milliseconds, 1), columns);
     }
 
     static void readInOrder(const io::Package& package, const std::string& path) {

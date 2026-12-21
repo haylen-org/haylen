@@ -3,7 +3,9 @@
 #include <cstdio>
 #include <exception>
 #include <format>
+#include <numeric>
 #include <string_view>
+#include <utility>
 
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/core/Engine.hpp"
@@ -83,8 +85,7 @@ void BenchmarkGpu::printDevice(core::Engine& engine) const {
 }
 
 void BenchmarkGpu::resetFrames() noexcept {
-    frameMilliseconds = 0.0;
-    frames = 0;
+    frameTimes.clear();
     gpuSeconds = 0.0;
     gpuFrames = 0;
 }
@@ -94,8 +95,7 @@ void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
         throw Lost(std::format("The GPU lost the device of \"{}\", so the benchmark stops.", core::EnumNames<gpu::Device::Api>::name(*api)));
     }
 
-    frameMilliseconds += milliseconds;
-    ++frames;
+    frameTimes.push_back(milliseconds);
 
     if (const std::optional<double> seconds = engine.getGraphics().getGpuFrameSeconds()) {
         gpuSeconds += *seconds;
@@ -103,12 +103,14 @@ void BenchmarkGpu::addFrame(core::Engine& engine, double milliseconds) {
     }
 }
 
-std::string BenchmarkGpu::formatFrameTime() const {
-    return frames == 0 ? std::string("-") : std::format("{:.3f}", frameMilliseconds / frames);
+std::array<BenchmarkTable::Column, 2> BenchmarkGpu::getColumns() const {
+    const double total = std::accumulate(frameTimes.begin(), frameTimes.end(), 0.0);
+    std::string frame = frameTimes.empty() ? std::string("-") : std::format("{:.3f}", total / static_cast<double>(frameTimes.size()));
+    return {{{kColumns[0], std::move(frame)}, getGpuColumn()}};
 }
 
-std::string BenchmarkGpu::formatGpuTime() const {
-    return gpuFrames == 0 ? std::string("-") : std::format("{:.3f}", gpuSeconds * 1000.0 / gpuFrames);
+BenchmarkTable::Column BenchmarkGpu::getGpuColumn() const {
+    return {kColumns[1], gpuFrames == 0 ? std::string("-") : std::format("{:.3f}", gpuSeconds * 1000.0 / gpuFrames)};
 }
 
 } // namespace haylen::bench

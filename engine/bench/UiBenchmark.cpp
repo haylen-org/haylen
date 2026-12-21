@@ -1,8 +1,8 @@
-#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <memory>
 #include <string>
@@ -23,6 +23,7 @@
 #include "haylen/ui/Ui.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -41,7 +42,7 @@ class UiBenchmark final {
         core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
         gpu.printDevice(engine);
-        std::printf("%-6s %-6s %7s %9s %9s %9s %8s %10s %8s %7s\n", "layout", "phase", "frames", "frame ms", "worst ms", "gpu ms", "binds", "binder", "created", "alive");
+        BenchmarkTable::printTitles("Layout and phase", kColumns);
         measure(engine, gpu, "list", kList, [](std::size_t index) { return index % 50 == 0 ? "header" : index % 3 == 0 ? "detail" : "plain"; }, "detail");
         measure(engine, gpu, "grid", kGrid, [](std::size_t index) { return index % 40 == 0 ? "header" : index % 7 == 0 ? "wide" : "tile"; }, "tile");
         const bool failed = engine.getError() != nullptr;
@@ -62,6 +63,7 @@ class UiBenchmark final {
     };
 
     static constexpr std::size_t kItems = 100000;
+    static constexpr std::array<std::string_view, 5> kColumns{"GPU ms", "Binds", "Binder calls", "Cells made", "Cells alive"};
     static constexpr int kFlingFrames = 900;
     static constexpr int kRestFrames = 300;
     static constexpr int kFlingEvery = 45;
@@ -129,22 +131,24 @@ class UiBenchmark final {
         const debug::ObjectCounter::Snapshot cellsBefore = *debug::ObjectCounter::find("UiCell");
         const std::uint64_t bindsBefore = source.binds;
         const std::uint64_t callsBefore = binderCalls;
-        double total = 0.0;
-        double worst = 0.0;
         gpu.resetFrames();
 
         for (int frame = 0; frame < count; ++frame) {
             step(frame);
             const auto started = std::chrono::steady_clock::now();
             engine.frame(kFrameSeconds);
-            const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-            total += milliseconds;
-            worst = std::max(worst, milliseconds);
-            gpu.addFrame(engine, milliseconds);
+            gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
         }
 
         const debug::ObjectCounter::Snapshot cells = *debug::ObjectCounter::find("UiCell");
-        std::printf("%-6s %-6s %7d %9.3f %9.3f %9s %8llu %10llu %8llu %7llu\n", name, phase, count, total / count, worst, gpu.formatGpuTime().c_str(), static_cast<unsigned long long>(source.binds - bindsBefore), static_cast<unsigned long long>(binderCalls - callsBefore), static_cast<unsigned long long>(cells.created - cellsBefore.created), static_cast<unsigned long long>(cells.alive));
+        const std::array<BenchmarkTable::Column, 5> columns{{
+            gpu.getGpuColumn(),
+            {kColumns[1], std::to_string(source.binds - bindsBefore)},
+            {kColumns[2], std::to_string(binderCalls - callsBefore)},
+            {kColumns[3], std::to_string(cells.created - cellsBefore.created)},
+            {kColumns[4], std::to_string(cells.alive)},
+        }};
+        BenchmarkTable::addRow(std::format("{}, {}", name, phase), gpu.getFrameTimes(), columns);
     }
 
     // A finger drags the content up across most of the view in the first frames of every fling and lets go, which flings it.

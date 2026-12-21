@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,6 +29,8 @@
 #include "haylen/math/Color.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkLua.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -46,7 +49,7 @@ class AnimationBenchmark final {
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", engine.getJobs().getWorkerCount());
-        std::printf("%-62s %12s %8s %10s %10s\n", "Scene", "Average ms", "Frames", "Frame ms", "GPU ms");
+        BenchmarkTable::printTitles("Scene", BenchmarkGpu::kColumns);
         measureBatch(engine, texture, false);
         measureBatch(engine, texture, true);
         measureDraw(engine, gpu, texture);
@@ -69,21 +72,6 @@ class AnimationBenchmark final {
         return {text.begin(), text.end()};
     }
 
-    // Prints a row, whose frame and GPU columns only rows that draw whole frames fill.
-    static void report(const std::string& name, double milliseconds, const std::string& frame = "-", const std::string& gpu = "-") {
-        std::printf("%-62s %12.3f %8d %10s %10s\n", name.c_str(), milliseconds, kFrames, frame.c_str(), gpu.c_str());
-    }
-
-    static bool runLua(lua_State* L, const char* source) {
-        if (luaL_dostring(L, source) == LUA_OK) {
-            return true;
-        }
-
-        std::fprintf(stderr, "%s\n", lua_tostring(L, -1));
-        lua_pop(L, 1);
-        return false;
-    }
-
     // Fills a batch with 100000 walkers on a grid of 400 columns, 4 units apart.
     static void addWalkers(graphics2d::AnimatedBatch2D& batch, const graphics::Texture& texture) {
         batch.addAnimation("walk", animation2d::Animation::fromGrid(texture, {.frameSize = {32.0F, 32.0F}, .framesPerSecond = 12.0F}));
@@ -96,13 +84,15 @@ class AnimationBenchmark final {
     static void measureBatch(core::Engine& engine, const graphics::Texture& texture, bool parallel) {
         graphics2d::AnimatedBatch2D batch(texture);
         addWalkers(batch, texture);
-        const auto start = std::chrono::steady_clock::now();
-
+        std::vector<double> milliseconds;
+        milliseconds.reserve(kFrames);
         for (int frame = 0; frame < kFrames; ++frame) {
+            const auto start = std::chrono::steady_clock::now();
             batch.getAnimator().update(1.0F / 60.0F, parallel ? &engine.getJobs() : nullptr);
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
         }
 
-        report(std::string("Animated batch of 100000 sprites, ") + (parallel ? "job system" : "one thread"), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames);
+        BenchmarkTable::addRow(std::string("Animated batch of 100000 sprites, ") + (parallel ? "job system" : "one thread"), milliseconds);
     }
 
     // Times the draw of the batch, which advances on the job system every frame, and the whole frames around it, with a camera that shows every sprite.
@@ -115,7 +105,8 @@ class AnimationBenchmark final {
         const math::Vec2 visible = engine.getService<graphics::Viewport>().getVisibleRect().getSize();
         const float zoom = std::min(visible.x / 1600.0F, visible.y / 1000.0F);
         camera.setZoom({zoom, zoom});
-        double total = 0.0;
+        std::vector<double> milliseconds;
+        milliseconds.reserve(kFrames);
         gpu.resetFrames();
 
         for (int frame = 0; frame < kFrames; ++frame) {
@@ -125,12 +116,12 @@ class AnimationBenchmark final {
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             batch.draw(renderer);
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
-        report("Draw of an animated batch of 100000 sprites", total / kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
+        BenchmarkTable::addRow("Draw of an animated batch of 100000 sprites", milliseconds, gpu.getColumns());
     }
 
     // Builds 2000 units both ways on a sheet of 8 frames and times the body of a frame.
@@ -157,18 +148,15 @@ class AnimationBenchmark final {
             end
         )";
         // clang-format on
-        if (!runLua(L, setup.c_str())) {
+        if (!BenchmarkLua::run(L, setup.c_str())) {
             return;
         }
 
-        const auto start = std::chrono::steady_clock::now();
-
-        if (!runLua(L, "for frame = 1, 240 do benchmarkFrame() end")) {
+        if (!BenchmarkLua::measureFrames(L, name, "benchmarkFrame", kFrames)) {
             return;
         }
 
-        report(name, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames);
-        (void)runLua(L, "benchmarkUnits = nil benchmarkCrowd = nil collectgarbage()");
+        (void)BenchmarkLua::run(L, "benchmarkUnits = nil benchmarkCrowd = nil collectgarbage()");
     }
 };
 

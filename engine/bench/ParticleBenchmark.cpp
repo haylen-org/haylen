@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,8 @@
 #include "haylen/math/Rect2D.hpp"
 #include "support/BenchmarkApp.hpp"
 #include "support/BenchmarkGpu.hpp"
+#include "support/BenchmarkLua.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -47,7 +50,7 @@ class ParticleBenchmark final {
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", engine.getJobs().getWorkerCount());
-        std::printf("%-62s %12s %8s %10s %10s\n", "Scene", "Average ms", "Frames", "Frame ms", "GPU ms");
+        BenchmarkTable::printTitles("Scene", BenchmarkGpu::kColumns);
         measureLarge(engine, texture, false);
         measureLarge(engine, texture, true);
         measureMany(engine, texture);
@@ -68,11 +71,6 @@ class ParticleBenchmark final {
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
-    }
-
-    // Prints a row, whose frame and GPU columns only rows that draw whole frames fill.
-    static void report(const std::string& name, double milliseconds, int frames, const std::string& frame = "-", const std::string& gpu = "-") {
-        std::printf("%-62s %12.3f %8d %10s %10s\n", name.c_str(), milliseconds, frames, frame.c_str(), gpu.c_str());
     }
 
     // A fountain whose rate keeps about `count` particles alive, with gravity, damping and both accelerations, as busy effects use.
@@ -98,15 +96,14 @@ class ParticleBenchmark final {
         };
     }
 
-    // Times `frames` updates of the emitters after one update that runs their prewarm.
-    static double timeUpdates(std::vector<particles2d::Emitter>& emitters, core::JobSystem* jobs) {
+    // Times each of `kFrames` updates of the emitters after one update that runs their prewarm.
+    static void measureUpdates(std::string_view name, std::vector<particles2d::Emitter>& emitters, core::JobSystem* jobs) {
         for (particles2d::Emitter& emitter : emitters) {
             emitter.update(kStep);
         }
 
-        const auto start = std::chrono::steady_clock::now();
-
-        for (int frame = 0; frame < kFrames; ++frame) {
+        // clang-format off
+        BenchmarkTable::measureCold(name, kFrames, [&emitters, jobs] {
             for (particles2d::Emitter& emitter : emitters) {
                 if (jobs != nullptr) {
                     emitter.update(kStep, *jobs);
@@ -114,16 +111,14 @@ class ParticleBenchmark final {
                     emitter.update(kStep);
                 }
             }
-        }
-
-        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames;
+        });
+        // clang-format on
     }
 
     static void measureLarge(core::Engine& engine, const graphics::Texture& texture, bool parallel) {
         std::vector<particles2d::Emitter> emitters;
         emitters.emplace_back(fountain(texture, 100000), 1);
-        const double milliseconds = timeUpdates(emitters, parallel ? &engine.getJobs() : nullptr);
-        report(std::string("One emitter of 100000 particles, ") + (parallel ? "job system" : "one thread"), milliseconds, kFrames);
+        measureUpdates(std::string("One emitter of 100000 particles, ") + (parallel ? "job system" : "one thread"), emitters, parallel ? &engine.getJobs() : nullptr);
     }
 
     static void measureMany(core::Engine& engine, const graphics::Texture& texture) {
@@ -132,7 +127,7 @@ class ParticleBenchmark final {
             emitters.emplace_back(fountain(texture, 100), index);
         }
 
-        report("1000 emitters of 100 particles", timeUpdates(emitters, &engine.getJobs()), kFrames);
+        measureUpdates("1000 emitters of 100 particles", emitters, &engine.getJobs());
     }
 
     // Short lives replace every particle several times per second, so the cost is mostly spawning.
@@ -143,7 +138,7 @@ class ParticleBenchmark final {
         config.prewarm = 0.0F;
         std::vector<particles2d::Emitter> emitters;
         emitters.emplace_back(config, 2);
-        report("Spawning 200000 particles per second", timeUpdates(emitters, &engine.getJobs()), kFrames);
+        measureUpdates("Spawning 200000 particles per second", emitters, &engine.getJobs());
     }
 
     // Turbulence samples noise twice for every particle, and the attractor and the floor test every particle each step.
@@ -154,7 +149,7 @@ class ParticleBenchmark final {
         config.collision = {.type = particles2d::EmitterConfig::Collision::Type::Floor, .y = 200.0F, .bounce = 0.3F};
         std::vector<particles2d::Emitter> emitters;
         emitters.emplace_back(config, 3);
-        report("One emitter of 100000 particles with turbulence, attractor, floor", timeUpdates(emitters, &engine.getJobs()), kFrames);
+        measureUpdates("One emitter of 100000 particles with turbulence, attractor, floor", emitters, &engine.getJobs());
     }
 
     // Every drop that reaches the ground spawns a splash of three particles in the emitter of its sub-emitter.
@@ -164,7 +159,7 @@ class ParticleBenchmark final {
         rain.subEmitters = {{.config = splash, .trigger = particles2d::EmitterConfig::SubEmitter::Trigger::Death, .count = {3, 3}}};
         std::vector<particles2d::Emitter> emitters;
         emitters.emplace_back(rain, 4);
-        report("Rain of 2500 drops per second that splash where they die", timeUpdates(emitters, &engine.getJobs()), kFrames);
+        measureUpdates("Rain of 2500 drops per second that splash where they die", emitters, &engine.getJobs());
     }
 
     // Every particle draws a ribbon through its last eight positions, which the emitter builds as one mesh.
@@ -184,7 +179,7 @@ class ParticleBenchmark final {
 
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         const graphics2d::Camera camera;
-        double total = 0.0;
+        std::vector<double> milliseconds;
         gpu.resetFrames();
 
         for (int frame = 0; frame < kFrames; ++frame) {
@@ -197,12 +192,12 @@ class ParticleBenchmark final {
                 emitter.draw(renderer);
             }
 
-            total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
         }
 
-        report("Drawing 100 emitters of 100 particles with trails", total / kFrames, kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
+        BenchmarkTable::addRow("Drawing 100 emitters of 100 particles with trails", milliseconds, gpu.getColumns());
     }
 
     // Times the draw calls of the emitters alone, which build the instances of every particle, inside real frames.
@@ -216,7 +211,7 @@ class ParticleBenchmark final {
                 emitters.back().update(kStep);
             }
 
-            double total = 0.0;
+            std::vector<double> milliseconds;
             gpu.resetFrames();
 
             for (int frame = 0; frame < kFrames; ++frame) {
@@ -229,12 +224,12 @@ class ParticleBenchmark final {
                     emitter.draw(renderer);
                 }
 
-                total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
                 engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
                 gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
             }
 
-            report("Drawing " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles", total / kFrames, kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
+            BenchmarkTable::addRow("Drawing " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles", milliseconds, gpu.getColumns());
         }
     }
 
@@ -245,32 +240,12 @@ class ParticleBenchmark final {
             fountain.update(kStep);
         }
 
-        const auto start = std::chrono::steady_clock::now();
-        for (int frame = 0; frame < kFrames; ++frame) {
-            fountain.update(kStep);
-        }
-
-        report("3D emitter of " + std::to_string(fountain.getCount()) + " particles, update", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames, kFrames);
+        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, update", kFrames, [&fountain] { fountain.update(kStep); });
 
         graphics3d::RenderWorld3D world;
         const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(engine.getGraphics(), particles3d::Emitter3D::makeQuad());
         const graphics3d::MeshInstance3D sparks = world.add({.mesh = quad});
-        const auto written = std::chrono::steady_clock::now();
-        for (int frame = 0; frame < kFrames; ++frame) {
-            fountain.writeTo(world, sparks, math::Vec3{0.0F, 2.0F, 10.0F});
-        }
-
-        report("3D emitter of " + std::to_string(fountain.getCount()) + " particles, sorted into a batch", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - written).count() / kFrames, kFrames);
-    }
-
-    static bool runLua(lua_State* L, const char* source) {
-        if (luaL_dostring(L, source) == LUA_OK) {
-            return true;
-        }
-
-        std::fprintf(stderr, "%s\n", lua_tostring(L, -1));
-        lua_pop(L, 1);
-        return false;
+        BenchmarkTable::measureCold("3D emitter of " + std::to_string(fountain.getCount()) + " particles, sorted into a batch", kFrames, [&fountain, &world, &sparks] { fountain.writeTo(world, sparks, math::Vec3{0.0F, 2.0F, 10.0F}); });
     }
 
     // Updates many emitters from Lua every frame, one call each, which is what scenes full of effects cost the frame thread.
@@ -296,18 +271,12 @@ class ParticleBenchmark final {
             benchmarkFrame()
         )";
         // clang-format on
-        if (!runLua(L, setup)) {
+        if (!BenchmarkLua::run(L, setup)) {
             return;
         }
 
-        const auto start = std::chrono::steady_clock::now();
-
-        if (!runLua(L, "for frame = 1, 240 do benchmarkFrame() end")) {
-            return;
-        }
-
-        report("500 emitters of about 60 particles updated from Lua", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames, kFrames);
-        (void)runLua(L, "benchmarkEmitters = nil collectgarbage()");
+        (void)BenchmarkLua::measureFrames(L, "500 emitters of about 60 particles updated from Lua", "benchmarkFrame", kFrames);
+        (void)BenchmarkLua::run(L, "benchmarkEmitters = nil collectgarbage()");
     }
 };
 

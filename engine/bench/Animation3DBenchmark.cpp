@@ -1,9 +1,7 @@
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +11,7 @@
 #include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Quat.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -23,13 +22,13 @@ class Animation3DBenchmark final {
         const std::shared_ptr<const animation3d::Skeleton3D> skeleton = buildSkeleton();
         const std::shared_ptr<const animation3d::Clip3D> clip = buildClip();
         auto skin = std::make_shared<const animation3d::Skin3D>(skeleton, buildJoints());
-        std::printf("%-56s %12s %8s\n", "Scene", "Average ms", "Runs");
+        BenchmarkTable::printTitles("Scene");
 
         std::vector<float> values(clip->getValueCount());
         std::vector<std::size_t> cursors(clip->getTracks().size());
         float time = 0.0F;
         // clang-format off
-        measure("Sample a clip of 64 bones into one buffer", 2000, [&] {
+        BenchmarkTable::measure("Sample a clip of 64 bones into one buffer", 2000, [&] {
             time = std::fmod(time + 1.0F / 60.0F, clip->getDuration());
             clip->sample(time, values, cursors);
         });
@@ -40,7 +39,7 @@ class Animation3DBenchmark final {
         std::vector<std::size_t> poseCursors(sampler.getBoundTrackCount());
         std::vector<math::Mat4> palette(skin->getJointCount());
         // clang-format off
-        measure("Pose 64 bones and build their palette", 2000, [&] {
+        BenchmarkTable::measure("Pose 64 bones and build their palette", 2000, [&] {
             time = std::fmod(time + 1.0F / 60.0F, clip->getDuration());
             sampler.sample(time, pose.getLocalTransforms(), poseCursors);
             pose.computeModelMatrices();
@@ -54,8 +53,8 @@ class Animation3DBenchmark final {
         }
 
         core::JobSystem jobs([](const std::string& error) { std::fprintf(stderr, "%s\n", error.c_str()); });
-        measure("Crowd of 500 characters of 64 joints, one thread", 100, [&crowd] { crowd.update(1.0F / 60.0F); });
-        measure("Crowd of 500 characters of 64 joints, job system", 100, [&crowd, &jobs] { crowd.update(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measure("Crowd of 500 characters of 64 joints, one thread", 100, [&crowd] { crowd.update(1.0F / 60.0F); });
+        BenchmarkTable::measure("Crowd of 500 characters of 64 joints, job system", 100, [&crowd, &jobs] { crowd.update(1.0F / 60.0F, &jobs); });
 
         const animation3d::SkinWeights3D weights = buildWeights();
         std::vector<math::Vec3> positions(kVertices);
@@ -69,8 +68,8 @@ class Animation3DBenchmark final {
         std::vector<math::DualQuat> dualQuats(skin->getJointCount());
         skin->computeDualQuatPalette(pose, dualQuats);
         const animation3d::Skinning3D::Vertices vertices{.positions = positions, .normals = normals, .skinnedPositions = skinned, .skinnedNormals = skinnedNormals};
-        measure("Skin 10 thousand vertices with matrices", 200, [&] { animation3d::Skinning3D::applyLinear(weights, palette, vertices); });
-        measure("Skin 10 thousand vertices with dual quaternions", 200, [&] { animation3d::Skinning3D::applyDualQuat(weights, dualQuats, vertices); });
+        BenchmarkTable::measure("Skin 10 thousand vertices with matrices", 200, [&] { animation3d::Skinning3D::applyLinear(weights, palette, vertices); });
+        BenchmarkTable::measure("Skin 10 thousand vertices with dual quaternions", 200, [&] { animation3d::Skinning3D::applyDualQuat(weights, dualQuats, vertices); });
         return 0;
     }
 
@@ -78,17 +77,6 @@ class Animation3DBenchmark final {
     static constexpr int kBones = 64;
     static constexpr int kCharacters = 500;
     static constexpr std::size_t kVertices = 10000;
-
-    static void measure(const char* name, int runs, const std::function<void()>& work) {
-        work();
-        const auto start = std::chrono::steady_clock::now();
-        for (int run = 0; run < runs; ++run) {
-            work();
-        }
-
-        const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-        std::printf("%-56s %12.4f %8d\n", name, total / runs, runs);
-    }
 
     // A spine of eight bones with seven limbs of eight bones each, the shape of a character of 64 joints.
     [[nodiscard]] static std::shared_ptr<const animation3d::Skeleton3D> buildSkeleton() {

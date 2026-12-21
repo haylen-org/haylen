@@ -4,7 +4,6 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -34,6 +33,7 @@
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "varn/runtime/Runtime.h"
 #include "support/BenchmarkApp.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -54,7 +54,7 @@ class CoreBenchmark final {
         const auto package = std::make_shared<io::MemoryPackage>("core-benchmark", std::move(files));
         core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
 
-        std::printf("%-58s %12s %8s\n", "Measurement", "Average ms", "Runs");
+        BenchmarkTable::printTitles("Measurement");
         std::string failure;
         try {
             measureFrames(engine);
@@ -105,30 +105,19 @@ class CoreBenchmark final {
     // The jobs come back through the event loop, which the benchmark polls with the largest budget of a frame.
     static constexpr std::chrono::nanoseconds kPollBudget = std::chrono::milliseconds(8);
 
-    static void measure(const char* name, int runs, const std::function<void()>& work) {
-        work();
-        const auto start = std::chrono::steady_clock::now();
-
-        for (int run = 0; run < runs; ++run) {
-            work();
-        }
-
-        std::printf("%-58s %12.4f %8d\n", name, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / runs, runs);
-    }
-
     static void runLua(core::Engine& engine, const std::string& source) {
         lua::Runtime::runChunk(engine.getService<lua::ScriptPlugin>().getState(), source, "=benchmark");
     }
 
     static void measureFrames(core::Engine& engine) {
-        measure("frame of an app at rest", 2000, [&engine] { engine.frame(kFrameSeconds); });
+        BenchmarkTable::measure("frame of an app at rest", 2000, [&engine] { engine.frame(kFrameSeconds); });
         runLua(engine, R"(
             local scene = require('haylen.scene')
             local counter = {value = 0}
             scene.push({update = function(self, dt) counter.value = counter.value + dt end, render = function() end})
         )");
         engine.frame(kFrameSeconds);
-        measure("frame of an app with a Lua scene", 2000, [&engine] { engine.frame(kFrameSeconds); });
+        BenchmarkTable::measure("frame of an app with a Lua scene", 2000, [&engine] { engine.frame(kFrameSeconds); });
         runLua(engine, "require('haylen.scene').clear()");
     }
 
@@ -141,7 +130,7 @@ class CoreBenchmark final {
             connections.push_back(bus.on<BenchmarkPulse>([&calls](const BenchmarkPulse& pulse, core::EventBus::Event&) { calls += static_cast<std::uint64_t>(pulse.amount); }));
         }
 
-        measure("emit to 100 C++ listeners, 1000 times", 20, [&bus] {
+        BenchmarkTable::measure("emit to 100 C++ listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
                 (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
@@ -159,8 +148,8 @@ class CoreBenchmark final {
                 events.on('benchmarkPulse', function(pulse) benchmarkCalls = benchmarkCalls + pulse.amount end)
             end
         )");
-        measure("emit from Lua to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "local events = require('haylen.events') for emit = 1, 1000 do events.emit('benchmarkLua', 1) end"); });
-        measure("emit from C++ to 100 Lua listeners, 1000 times", 20, [&bus] {
+        BenchmarkTable::measure("emit from Lua to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "local events = require('haylen.events') for emit = 1, 1000 do events.emit('benchmarkLua', 1) end"); });
+        BenchmarkTable::measure("emit from C++ to 100 Lua listeners, 1000 times", 20, [&bus] {
             for (int emit = 0; emit < 1000; ++emit) {
                 (void)bus.emit(BenchmarkPulse{.amount = 1});
             }
@@ -172,12 +161,12 @@ class CoreBenchmark final {
                 benchmarkSignal:connect(function(amount) benchmarkCalls = benchmarkCalls + amount end)
             end
         )");
-        measure("signal emit to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "for emit = 1, 1000 do benchmarkSignal:emit(1) end"); });
+        BenchmarkTable::measure("signal emit to 100 Lua listeners, 1000 times", 20, [&engine] { runLua(engine, "for emit = 1, 1000 do benchmarkSignal:emit(1) end"); });
     }
 
     // Owners end what they hold when they are collected, which the frame queue finishes at the end of the frame.
     static void measureOwners(core::Engine& engine) {
-        measure("1000 owned listeners, timers and tweens created and ended", 20, [&engine] {
+        BenchmarkTable::measure("1000 owned listeners, timers and tweens created and ended", 20, [&engine] {
             runLua(engine, R"(
                 local events = require('haylen.events')
                 local timer = require('haylen.timer')
@@ -203,7 +192,7 @@ class CoreBenchmark final {
             (void)timers.every(10.0F + static_cast<float>(index), [&fired] { ++fired; });
         }
 
-        measure("update 10000 waiting timers", 200, [&clock, &timers] {
+        BenchmarkTable::measure("update 10000 waiting timers", 200, [&clock, &timers] {
             clock.advance(kFrameSeconds);
             timers.count(clock);
             timers.fire(clock);
@@ -214,7 +203,7 @@ class CoreBenchmark final {
             (void)due.every(0.0F, [&fired] { ++fired; });
         }
 
-        measure("update 10000 timers that fire every frame", 20, [&clock, &due] {
+        BenchmarkTable::measure("update 10000 timers that fire every frame", 20, [&clock, &due] {
             clock.advance(kFrameSeconds);
             due.count(clock);
             due.fire(clock);
@@ -239,7 +228,7 @@ class CoreBenchmark final {
             tweens.add(std::move(tween));
         }
 
-        measure("update 10000 native tweens", 200, [&clock, &tweens] {
+        BenchmarkTable::measure("update 10000 native tweens", 200, [&clock, &tweens] {
             clock.advance(kFrameSeconds);
             tweens.update(clock);
         });
@@ -255,7 +244,7 @@ class CoreBenchmark final {
                 tween.to(boxes[index], 1000, {x = 1})
             end
         )");
-        measure("frame with 1000 tweens of Lua tables", 200, [&engine] { engine.frame(kFrameSeconds); });
+        BenchmarkTable::measure("frame with 1000 tweens of Lua tables", 200, [&engine] { engine.frame(kFrameSeconds); });
         runLua(engine, R"(
             local tween = require('haylen.tween')
             local scene = require('haylen.scene')
@@ -267,14 +256,14 @@ class CoreBenchmark final {
             end
         )");
         engine.frame(kFrameSeconds);
-        measure("frame with 1000 tweens of Lua tables owned by a scene", 200, [&engine] { engine.frame(kFrameSeconds); });
+        BenchmarkTable::measure("frame with 1000 tweens of Lua tables owned by a scene", 200, [&engine] { engine.frame(kFrameSeconds); });
         runLua(engine, "require('haylen.tween').cancelAll() require('haylen.scene').clear()");
         engine.frame(kFrameSeconds);
     }
 
     static void measureJobs(core::Engine& engine) {
         core::JobSystem& jobs = engine.getJobs();
-        measure("1000 jobs from the frame thread to a worker and back", 20, [&jobs] {
+        BenchmarkTable::measure("1000 jobs from the frame thread to a worker and back", 20, [&jobs] {
             int completed = 0;
             for (int index = 0; index < 1000; ++index) {
                 jobs.run([index] { return index * 2; }, [&completed](core::JobSystem::Result<int>) { ++completed; });
@@ -286,7 +275,7 @@ class CoreBenchmark final {
         });
 
         std::vector<float> values(1000000, 1.0F);
-        measure("parallelFor over a million values", 100, [&jobs, &values] {
+        BenchmarkTable::measure("parallelFor over a million values", 100, [&jobs, &values] {
             // clang-format off
             jobs.parallelFor(0, values.size(), 4096, [&values](std::size_t begin, std::size_t end) {
                 for (std::size_t index = begin; index < end; ++index) {
@@ -299,7 +288,7 @@ class CoreBenchmark final {
 
     static void measureAssets(core::Engine& engine) {
         assets::Manager& assets = engine.getAssets();
-        measure("1000 JSON assets loaded in the background", 5, [&engine, &assets] {
+        BenchmarkTable::measure("1000 JSON assets loaded in the background", 5, [&engine, &assets] {
             int loaded = 0;
             std::string failure;
             std::vector<assets::Handle<std::shared_ptr<const core::Json>>> held;
@@ -328,7 +317,7 @@ class CoreBenchmark final {
             held.clear();
             (void)assets.releaseUnused();
         });
-        measure("1000 JSON assets loaded on the frame thread", 5, [&assets] {
+        BenchmarkTable::measure("1000 JSON assets loaded on the frame thread", 5, [&assets] {
             std::vector<std::shared_ptr<const core::Json>> held;
             held.reserve(kAssets);
             for (int index = 0; index < kAssets; ++index) {

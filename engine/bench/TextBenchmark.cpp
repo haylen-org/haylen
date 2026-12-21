@@ -1,7 +1,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
-#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +11,7 @@
 #include "haylen/text/LineHeights.hpp"
 #include "haylen/text/RuleHighlighter.hpp"
 #include "haylen/text/Search.hpp"
+#include "support/BenchmarkTable.hpp"
 
 namespace haylen::bench {
 
@@ -20,10 +20,10 @@ class TextBenchmark final {
   public:
     static int run() {
         const std::string source = buildSource();
-        std::printf("%-56s %12s %8s\n", "Scene", "Average ms", "Runs");
+        BenchmarkTable::printTitles("Scene");
 
         // clang-format off
-        measure("Load a document of 100 thousand lines", 20, [&source] {
+        BenchmarkTable::measure("Load a document of 100 thousand lines", 20, [&source] {
             const text::Document document(source);
             (void)document.getLineCount();
         });
@@ -33,7 +33,7 @@ class TextBenchmark final {
         const std::size_t middle = buffer.getDocument().getLineStart(kLines / 2);
         double time = 0.0;
         // clang-format off
-        measure("Type a character in the middle", 5000, [&buffer, middle, &time] {
+        BenchmarkTable::measure("Type a character in the middle", 5000, [&buffer, middle, &time] {
             time += 0.01;
             buffer.replace(middle, middle, "x", text::Transaction::Kind::Typing, time);
         });
@@ -42,7 +42,7 @@ class TextBenchmark final {
         const text::Document document(source);
         std::size_t sink = 0;
         // clang-format off
-        measure("Find 10 thousand lines and the lines of their offsets", 200, [&document, &sink] {
+        BenchmarkTable::measure("Find 10 thousand lines and the lines of their offsets", 200, [&document, &sink] {
             for (std::size_t step = 0; step < 10000; ++step) {
                 const std::size_t line = (step * 7919) % kLines;
                 const std::size_t start = document.getLineStart(line);
@@ -53,7 +53,7 @@ class TextBenchmark final {
 
         const auto rules = std::make_shared<const text::HighlightRules>(text::HighlightRules::getBuiltIn("lua"));
         // clang-format off
-        measure("Highlight 100 thousand lines of Lua", 5, [&rules, &source] {
+        BenchmarkTable::measure("Highlight 100 thousand lines of Lua", 5, [&rules, &source] {
             text::Buffer fresh{text::Document(source)};
             text::RuleHighlighter highlighter(rules, fresh);
             (void)highlighter.update(std::chrono::hours(1));
@@ -65,7 +65,7 @@ class TextBenchmark final {
         (void)highlighter.update(std::chrono::hours(1));
         const std::size_t editAt = edited.getDocument().getLineStart(kLines / 2);
         // clang-format off
-        measure("Highlight again after typing in the middle", 2000, [&edited, &highlighter, editAt] {
+        BenchmarkTable::measure("Highlight again after typing in the middle", 2000, [&edited, &highlighter, editAt] {
             edited.replace(editAt, editAt, "y");
             (void)highlighter.update(std::chrono::hours(1));
         });
@@ -73,7 +73,7 @@ class TextBenchmark final {
 
         std::vector<text::Search::Match> matches;
         // clang-format off
-        measure("Find every whole word in 100 thousand lines", 20, [&document, &matches] {
+        BenchmarkTable::measure("Find every whole word in 100 thousand lines", 20, [&document, &matches] {
             matches.clear();
             (void)text::Search::findAll(document, "value", {.wholeWord = true}, matches);
         });
@@ -85,7 +85,7 @@ class TextBenchmark final {
         }
 
         // clang-format off
-        measure("Find 10 thousand lines of a view by their tops", 200, [&heights, &sink] {
+        BenchmarkTable::measure("Find 10 thousand lines of a view by their tops", 200, [&heights, &sink] {
             const double total = heights.getTotal();
             for (std::size_t step = 0; step < 10000; ++step) {
                 const double top = total * static_cast<double>((step * 7919) % 10000) / 10000.0;
@@ -94,24 +94,13 @@ class TextBenchmark final {
         });
         // clang-format on
 
-        measure("Insert and remove 100 lines in a view", 2000, [&heights] { heights.splice(kLines / 2, 100, 100); });
+        BenchmarkTable::measure("Insert and remove 100 lines in a view", 2000, [&heights] { heights.splice(kLines / 2, 100, 100); });
         std::printf("%zu matches, checksum %zu\n", matches.size(), sink);
         return 0;
     }
 
   private:
     static constexpr std::size_t kLines = 100000;
-
-    static void measure(const char* name, int runs, const std::function<void()>& work) {
-        work();
-        const auto start = std::chrono::steady_clock::now();
-        for (int run = 0; run < runs; ++run) {
-            work();
-        }
-
-        const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-        std::printf("%-56s %12.4f %8d\n", name, total / runs, runs);
-    }
 
     // Lua with functions, strings, numbers, line comments and long comments that span lines, the mix of a real module.
     [[nodiscard]] static std::string buildSource() {
