@@ -396,9 +396,9 @@ void Video::finishOpening(std::string failure) {
 
     // A size that the device cannot hold fails the video like a file that its decoder refuses, and the picture takes the size of the video, transparent until its first frame.
     const platform::VideoDecoderClient::Info& info = shared->info;
-    const int maxSide = device.getMaxTextureSize();
-    if (info.width > maxSide || info.height > maxSide) {
-        error = std::format("The video is {} by {} pixels, larger than the {} pixels that a texture of this GPU holds on each side.", info.width, info.height, maxSide);
+    std::string oversize = describeOversize(info.width, info.height);
+    if (!oversize.empty()) {
+        error = std::move(oversize);
         fail();
         return;
     }
@@ -438,8 +438,22 @@ void Video::fail() {
     failed.emit(error);
 }
 
-// The picture takes the frame and hands back the storage of an older one, which goes back to the spare frames.
+std::string Video::describeOversize(int width, int height) const {
+    const int maxSide = device.getMaxTextureSize();
+    if (width <= maxSide && height <= maxSide) {
+        return {};
+    }
+
+    return std::format("The video is {} by {} pixels, larger than the {} pixels that a texture of this GPU holds on each side.", width, height, maxSide);
+}
+
+// The picture takes the frame and hands back the storage of an older one, which goes back to the spare frames. A frame larger than the device holds fails the video with the sentence of its size, as a video that opens at that size does.
 void Video::present(ExternalTexture::Frame& frame) {
+    const std::string oversize = describeOversize(frame.width, frame.height);
+    if (!oversize.empty()) {
+        throw std::invalid_argument(oversize);
+    }
+
     picture->push(frame);
     ++frameCount;
 }
