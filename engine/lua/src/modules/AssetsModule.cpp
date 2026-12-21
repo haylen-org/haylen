@@ -97,19 +97,19 @@ const AssetsModule::Form& AssetsModule::getForm(std::string_view type) const {
     return found->second;
 }
 
-void AssetsModule::load(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const {
+void AssetsModule::load(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options) const {
     const Form& form = getForm(type);
-    form.load(L, Runtime::getEngine(L).getAssets(), type, path, options);
+    form.load(L, Runtime::getEngine(L).getAssets(), type, std::move(source), options);
 }
 
 // The load gives up through a cancellation of its own, which the tie ends when the owner or the cancellation of the call ends first.
-void AssetsModule::loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, int tieOptions) const {
+void AssetsModule::loadAsync(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options, int tieOptions, std::string_view function) const {
     const Form& form = getForm(type);
     haylen::core::Engine& engine = Runtime::getEngine(L);
     const Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
-    form.loadAsync(engine.getAssets(), type, path, options, cancellation->getLifetime(), promise);
-    promise.tie(L, tieOptions, "assets.loadAsync", [cancellation] { cancellation->end(); });
+    form.loadAsync(engine.getAssets(), type, std::move(source), options, cancellation->getLifetime(), promise);
+    promise.tie(L, tieOptions, function, [cancellation] { cancellation->end(); });
     promise.push(L);
 }
 

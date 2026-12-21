@@ -78,7 +78,7 @@ bool VideoPlugin::isMoving() const {
 std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::shared_ptr<VideoFile> file, const Video::Options& options) {
     auto video = std::make_shared<Video>(engine.getJobs(), engine.getGraphics(), engine.getService<ExternalTextures>(), engine.getService<audio::Audio>().getMixer(), options);
     videos.push_back(video);
-    Video::Opener opener = makeOpener(engine, file->getPath());
+    Video::Opener opener = makeOpener(engine, *file);
     video->load(std::move(file), std::move(opener));
     return video;
 }
@@ -102,7 +102,7 @@ std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::string_vie
         }
 
         const std::shared_ptr<VideoFile>& source = loaded.get();
-        alive->load(source, makeOpener(engine, source->getPath()));
+        alive->load(source, makeOpener(engine, *source));
     }, getLifetime());
     // clang-format on
     loading.push_back({.video = video, .file = std::move(file), .done = core::ScopedConnection(std::move(done))});
@@ -114,25 +114,25 @@ bool VideoPlugin::isSettled(const Loading& entry) {
     return video == nullptr || video->getFile() != nullptr || video->getState() == Video::State::Failed;
 }
 
-Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const std::string& path) const {
+Video::Opener VideoPlugin::makeOpener(core::Engine& engine, const VideoFile& file) const {
     // clang-format off
-    return [target = decoders, &package = engine.getPackage(), path] {
+    return [target = decoders, &package = engine.getPackage(), path = file.getPath(), reader = file.getReader()] {
         // A platform without decoders answers before the file opens, so no lent reader waits for a release.
         if (!target.isPresent()) {
             return target.open({}, path);
         }
 
-        return target.open(io::LentPackageReader::lend(package.openAssetReader(path)), path);
+        return target.open(io::LentPackageReader::lend(reader ? reader : package.openAssetReader(path)), path);
     };
     // clang-format on
 }
 
-// Opening a video runs no code of the app, so the videos of the file reopen in place.
+// Opening a video runs no code of the app, so the videos of the file reopen in place, while a video from bytes names no file of the package.
 void VideoPlugin::reopen(core::Engine& engine, const std::string& path) {
     for (const std::shared_ptr<Video>& video : videos) {
         const std::shared_ptr<VideoFile>& file = video->getFile();
-        if (file && file->getPath() == path) {
-            video->reopen(makeOpener(engine, path));
+        if (file && !file->getReader() && file->getPath() == path) {
+            video->reopen(makeOpener(engine, *file));
         }
     }
 }

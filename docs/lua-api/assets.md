@@ -198,6 +198,22 @@ for index = 0, count - 1 do
 end
 ```
 
+#### assets.decode(name, bytes, type, options)
+
+Makes an asset from bytes that the app holds and returns it, such as a file that the app downloaded, a file that the person picked or a file of the [storage](storage.md). The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer. Every asset type takes bytes as it takes a file, the types of plugins and of scripts too, with the same `type` and `options` as [`assets.load`](#assetsloadpath-type-options): an image, a font, a shader, a Tiled map or world, a color table, a sound, a video and any other.
+
+The `name` stands for the path of a file. The extension of the name picks the type when `type` is `nil`, the messages name it, and the files that the asset names, such as the tilesets of a map or the pages of a bitmap font, load from the folder of the name in the package. An asset from bytes stays out of the cache and its events, so every call makes a new asset, and it is released once nothing holds it. A video from bytes plays from the bytes it holds, so a file of the package with the same path never reaches it. A failure raises the sentence of [`assets.load`](#assetsloadpath-type-options), which names the asset by its name.
+
+```lua
+local assets = require('haylen.assets')
+local storage = require('haylen.storage')
+
+local avatar = assets.decode('downloads/avatar.png', storage.readText('downloads/avatar.png'))
+local level = assets.decode('levels/custom.tmj', storage.readText('levels/custom.tmj'))
+local title = assets.decode('downloads/title', storage.readText('fonts/title.otf'), 'font', {bakeSize = 48})
+print(avatar.width, level.width, title:lineHeight(48))
+```
+
 ### Loading in the background
 
 #### assets.loadAsync(path, type, options)
@@ -249,6 +265,26 @@ scene.push({
         end
     end,
 })
+```
+
+#### assets.decodeAsync(name, bytes, type, options)
+
+Makes an asset from bytes in the background, as [`assets.decode`](#assetsdecodename-bytes-type-options) does, and returns a promise of it. The bytes are copied once, so the app may change its own bytes at once. The options take the `owner` and the `cancel` of [`assets.loadAsync`](#assetsloadasyncpath-type-options), and the promise rejects with the same codes, whose `data.path` is the name. The message of a cancellation is `The call "assets.decodeAsync" was cancelled.`.
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local bytes = storage.readTextAsync('photos/beach.jpg'):await()
+    local photo, message = assets.decodeAsync('photos/beach.jpg', bytes, nil, {filter = 'linear'}):await()
+    if not photo then
+        print(message)
+        return
+    end
+    print(photo.width, photo.height)
+end)
 ```
 
 Several loads can run at once. Wait for them together with `async.all()`, which returns `nil` and the first error when any of them fails.

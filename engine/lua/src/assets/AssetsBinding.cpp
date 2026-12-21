@@ -192,7 +192,7 @@ int AssetsBinding::list(lua_State* L) {
 int AssetsBinding::load(lua_State* L) {
     const std::string path = lua::Stack::read<std::string>(L, 1);
     const std::string type = readType(L, 2, path);
-    getForms(L).load(L, type, path, readOptions(L, 3));
+    getForms(L).load(L, type, {.path = path}, readOptions(L, 3));
     return 1;
 }
 
@@ -206,8 +206,36 @@ int AssetsBinding::loadAsync(lua_State* L) {
         options = readTypeOptions(L, 3);
     }
 
-    getForms(L).loadAsync(L, type, path, options, 3);
+    getForms(L).loadAsync(L, type, {.path = path}, options, 3, "assets.loadAsync");
     return 1;
+}
+
+// Makes an asset from bytes that the app holds, such as a download or a file that the person picked, by the extension of the name unless the type is given.
+int AssetsBinding::decode(lua_State* L) {
+    lua::modules::AssetsModule::Source source = readSource(L);
+    const std::string type = readType(L, 3, source.path);
+    getForms(L).load(L, type, std::move(source), readOptions(L, 4));
+    return 1;
+}
+
+// Returns a promise that resolves with the asset that the bytes make, which the `owner` and the `cancel` of the options give up as they do for `loadAsync`.
+int AssetsBinding::decodeAsync(lua_State* L) {
+    lua::modules::AssetsModule::Source source = readSource(L);
+    const std::string type = readType(L, 3, source.path);
+    haylen::core::Json options = haylen::core::Json::object();
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        options = readTypeOptions(L, 4);
+    }
+
+    getForms(L).loadAsync(L, type, std::move(source), options, 4, "assets.decodeAsync");
+    return 1;
+}
+
+lua::modules::AssetsModule::Source AssetsBinding::readSource(lua_State* L) {
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
+    return {.path = name, .bytes = std::vector<std::uint8_t>(bytes.begin(), bytes.end())};
 }
 
 int AssetsBinding::defineGroups(lua_State* L) {
@@ -457,7 +485,7 @@ int AssetsBinding::uploadCount(lua_State* L) {
 
 int AssetsBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"loaded", &lua::Binding::native<&loaded>}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
+        {"texture", &lua::Binding::native<&texture>}, {"font", &lua::Binding::native<&font>}, {"shader", &lua::Binding::native<&shader>}, {"vectorImage", &lua::Binding::native<&vectorImage>}, {"json", &lua::Binding::native<&json>}, {"text", &lua::Binding::native<&text>}, {"bytes", &lua::Binding::native<&bytes>}, {"bytesAsync", &lua::Binding::native<&bytesAsync>}, {"fileSize", &lua::Binding::native<&fileSize>}, {"exists", &lua::Binding::native<&exists>}, {"list", &lua::Binding::native<&list>}, {"typeForPath", &lua::Binding::native<&typeForPath>}, {"hasType", &hasType}, {"load", &lua::Binding::native<&load>}, {"loadAsync", &lua::Binding::native<&loadAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {"defineGroups", &lua::Binding::native<&defineGroups>}, {"defineGroup", &lua::Binding::native<&defineGroup>}, {"preloadAsync", &lua::Binding::native<&preload>}, {"unloadGroup", &lua::Binding::native<&unloadGroup>}, {"groupProgress", &lua::Binding::native<&groupProgress>}, {"groupLoaded", &lua::Binding::native<&groupLoaded>}, {"groups", &lua::Binding::native<&groups>}, {"groupPaths", &lua::Binding::native<&groupPaths>}, {"cachedCount", &cachedCount}, {"loaded", &lua::Binding::native<&loaded>}, {"pendingCount", &pendingCount}, {"addSource", &lua::Binding::native<&addSource>}, {"addExtensions", &lua::Binding::native<&addExtensions>}, {"addType", &lua::Binding::native<&addType>}, {"replaceType", &lua::Binding::native<&replaceType>}, {"normalizeOptions", &lua::Binding::native<&normalizeOptions>}, {"reload", &lua::Binding::native<&reload>}, {"acquireAsync", &lua::Binding::native<&acquireAsync>}, {"requireLocal", &lua::Binding::native<&requireLocal>}, {"releaseUnused", &releaseUnused}, {"setUploadBudget", &lua::Binding::native<&setUploadBudget>}, {"uploadBudget", &uploadBudget}, {"uploadCount", &uploadCount}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

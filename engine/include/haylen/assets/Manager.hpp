@@ -44,7 +44,7 @@ namespace haylen::assets {
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
-    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread.
+    // What a loader receives: the bytes of the file, or a reader of it for an asset that streams. Decoders may read companion files, such as the image of an atlas, through the package from their worker thread. The bytes of a request in memory come from the app instead of a file, and its path only names them.
     struct Request {
         std::string type;
         std::string path;
@@ -52,6 +52,7 @@ class Manager final {
         std::vector<std::uint8_t> bytes{};
         std::shared_ptr<io::PackageReader> reader{};
         const io::Package* package = nullptr;
+        bool inMemory = false;
     };
 
     // An asset that another asset needs before its finalizer runs, such as the image that an effect file names.
@@ -181,37 +182,18 @@ class Manager final {
 
     // Loads in the background as the value that the type hands out, and returns the handle of the load. Throws a `LoadError` at once for a type or options that cannot load.
     template <typename T> [[nodiscard]] Handle<T> loadAsync(std::string_view type, std::string_view path, AsyncOptions options) {
+        return follow<T>(type, makeRequest(type, path, options.options), options.cancellation);
+    }
+
+    // Makes an asset of a type from bytes in memory, such as a download or a file that the person picked, through the decoder and the finalizer of the type, outside the cache and its events, so every type, the types of plugins too, takes bytes as it takes a file. The name stands for the path of the file: messages name it, the decoders that read the extension read it there, such as `downloads/level.tmj`, and the files that the asset names, such as the tilesets of a map, load from its folder in the package. A load that fails throws a `LoadError` with its reason.
+    template <typename T> [[nodiscard]] T decode(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options = core::Json::object()) {
         const std::shared_ptr<const View<T>> view = getView<T>(type);
-        auto shared = std::make_shared<typename Handle<T>::Shared>();
-        shared->jobs = &jobs;
-        const std::weak_ptr<typename Handle<T>::Shared> weak = shared;
-        Request request = makeRequest(type, path, options.options);
-        const std::string loaded = request.path;
+        return (*view)(decodeResource(makeMemoryRequest(type, name, std::move(bytes), options)));
+    }
 
-        // clang-format off
-        const auto isWaiting = [weak] {
-            const auto state = weak.lock();
-            return state != nullptr && state->state == LoadState::Loading;
-        };
-        const auto done = [weak, view](const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
-            const auto state = weak.lock();
-            if (state == nullptr || state->state != LoadState::Loading) {
-                return;
-            }
-
-            const Handle<T> handle(state);
-            handle.settle(asset ? std::optional<T>((*view)(asset)) : std::nullopt, error);
-        };
-        const auto cancel = [weak, loaded] {
-            const auto state = weak.lock();
-            if (state != nullptr && state->state == LoadState::Loading) {
-                Handle<T>(state).settle(std::nullopt, LoadError(LoadError::Problem::Cancelled, "The load of the asset \"" + loaded + "\" was cancelled before it finished."));
-            }
-        };
-        // clang-format on
-        shared->cancelling = core::ScopedConnection(options.cancellation.onEnd([frame = &jobs, cancel] { frame->postToFrame(cancel); }));
-        startLoad(std::move(request), {.done = done, .isWanted = isWaiting});
-        return Handle<T>(std::move(shared));
+    // Makes an asset of a type from bytes in memory in the background, as `decode` does, and returns the handle of the load.
+    template <typename T> [[nodiscard]] Handle<T> decodeAsync(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, AsyncOptions options) {
+        return follow<T>(type, makeMemoryRequest(type, name, std::move(bytes), options.options), options.cancellation);
     }
 
     [[nodiscard]] std::string text(std::string_view path) const;
@@ -435,6 +417,51 @@ class Manager final {
         bool blocked = false;
     };
 
+    // The key of the loads from memory starts with a mark that no type name holds, so they never meet a load of a file in the cache or among the pending loads.
+    static constexpr std::string_view kMemoryKey = "#memory|";
+
+    // Starts a load in the background, from the package or from the bytes that the request holds, and settles its handle on the frame thread.
+    template <typename T> [[nodiscard]] Handle<T> follow(std::string_view type, Request request, core::Lifetime cancellation) {
+        const std::shared_ptr<const View<T>> view = getView<T>(type);
+        auto shared = std::make_shared<typename Handle<T>::Shared>();
+        shared->jobs = &jobs;
+        const std::weak_ptr<typename Handle<T>::Shared> weak = shared;
+        const std::string loaded = request.path;
+
+        // clang-format off
+        const auto isWaiting = [weak] {
+            const auto state = weak.lock();
+            return state != nullptr && state->state == LoadState::Loading;
+        };
+        const auto done = [weak, view](const std::shared_ptr<void>& asset, const std::optional<LoadError>& error) {
+            const auto state = weak.lock();
+            if (state == nullptr || state->state != LoadState::Loading) {
+                return;
+            }
+
+            const Handle<T> handle(state);
+            handle.settle(asset ? std::optional<T>((*view)(asset)) : std::nullopt, error);
+        };
+        const auto cancel = [weak, loaded] {
+            const auto state = weak.lock();
+            if (state != nullptr && state->state == LoadState::Loading) {
+                Handle<T>(state).settle(std::nullopt, LoadError(LoadError::Problem::Cancelled, "The load of the asset \"" + loaded + "\" was cancelled before it finished."));
+            }
+        };
+        // clang-format on
+        shared->cancelling = core::ScopedConnection(cancellation.onEnd([frame = &jobs, cancel] { frame->postToFrame(cancel); }));
+        startLoad(std::move(request), {.done = done, .isWanted = isWaiting});
+        return Handle<T>(std::move(shared));
+    }
+
+    [[nodiscard]] Request makeMemoryRequest(std::string_view type, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const;
+
+    // Decodes and finalizes the asset of a request from memory on the frame thread.
+    [[nodiscard]] std::shared_ptr<void> decodeResource(Request request);
+
+    // Decodes and finalizes the asset of a request that holds its bytes, with the files that it names loaded through the cache first.
+    [[nodiscard]] std::shared_ptr<void> makeResource(Request& request, const Loader& loader);
+
     [[nodiscard]] static std::string cacheKey(std::string_view type, std::string_view path, const core::Json& options);
 
     core::Connection addLoader(Loader type, std::type_index held, core::Lifetime owner, bool replacing);
@@ -529,6 +556,7 @@ class Manager final {
     std::unordered_map<std::string, Group> groups;
     std::vector<std::shared_ptr<SourceLink>> sources;
     std::deque<Upload> uploads;
+    std::uint64_t memoryLoads = 0;
     double uploadBudget = kDefaultUploadBudget;
     core::LifetimeSource lifetime;
     std::shared_ptr<Publisher> publisher;

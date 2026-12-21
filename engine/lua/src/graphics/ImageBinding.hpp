@@ -38,8 +38,9 @@ class ImageBinding final {
 
     static void install(lua_State* L);
 
-    // Creates an image with `graphics.newImage(width, height, fill)`.
+    // Creates an image with `graphics.newImage(width, height, fill)`, and from RGBA bytes with `graphics.newImageFromPixels(width, height, pixels)`.
     static int create(lua_State* L);
+    static int createFromPixels(lua_State* L);
 
     // Decodes the bytes of an image file with `graphics.decodeImage(bytes, {maxSize})`, and on the task pool with `graphics.decodeImageAsync(bytes, {maxSize})`, which returns a promise of the image.
     static int decode(lua_State* L);
@@ -99,6 +100,10 @@ class ImageBinding final {
     static void pushLight(lua_State* L, int width, int height, const std::shared_ptr<haylen::core::FloatBuffer>& light);
     static int pixel(lua_State* L);
     static int setPixel(lua_State* L);
+
+    // Reads and writes the RGBA bytes of an area in one call, row after row from the top, with `readPixels(rect)` and `writePixels(pixels, rect)`, the whole image without a rectangle.
+    static int readPixels(lua_State* L);
+    static int writePixels(lua_State* L);
     static int fill(lua_State* L);
     static int blit(lua_State* L);
     static int blitAsync(lua_State* L);

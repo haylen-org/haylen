@@ -53,8 +53,8 @@ class VideoPlugin final : public core::Plugin {
     // Whether the video of a load took its file or its failure, or went away.
     [[nodiscard]] static bool isSettled(const Loading& entry);
 
-    // Opens the decoder of a file of the package on a worker, which answers at once on a platform without decoders.
-    [[nodiscard]] Video::Opener makeOpener(core::Engine& engine, const std::string& path) const;
+    // Opens the decoder of a file of the package, or of the bytes of a file from memory, on a worker, which answers at once on a platform without decoders.
+    [[nodiscard]] Video::Opener makeOpener(core::Engine& engine, const VideoFile& file) const;
 
     // Whether a video loads or plays in a frame that its process mode runs, so its picture changes.
     [[nodiscard]] bool isMoving() const;

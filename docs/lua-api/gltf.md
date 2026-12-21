@@ -30,9 +30,9 @@ local wind = tree.nodes[1].extensions.VENDOR_wind
 print(wind.node, wind.strength)
 ```
 
-### gltf.read(path)
+### gltf.read(path, limits)
 
-Reads the `.glb` or `.gltf` file at a path of the content folder, with the files beside it, and returns its `Document`. It runs on the frame thread, so it suits small files and tools. It fails for a file that is not on the device yet, and so does it for a file beside the document, since a synchronous read never waits for a download.
+Reads the `.glb` or `.gltf` file at a path of the content folder, with the files beside it, and returns its `Document`. It runs on the frame thread, so it suits small files and tools. It fails for a file that is not on the device yet, and so does it for a file beside the document, since a synchronous read never waits for a download. The optional table `limits` bounds what one file may ask the reader to hold, as [limits](#limits) lists.
 
 ```lua
 local gltf = require('haylen.gltf')
@@ -54,6 +54,8 @@ The optional table `options` takes:
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
+The options also take the keys of [limits](#limits).
+
 ```lua
 local async = require('async')
 local gltf = require('haylen.gltf')
@@ -67,6 +69,47 @@ async.spawn(function()
     print(document.asset.generator)
 end)
 ```
+
+### gltf.decode(name, bytes, limits)
+
+Reads a document from bytes that the app holds, such as a model that the app downloaded or that the person picked, and returns its `Document`. The bytes are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer, and they hold a GLB file or a `.gltf` file whose buffers and images are `data:` URIs, since bytes in memory have no files beside them. The `name` stands for the path of the file in the messages and in the `file` of the document. Bytes from outside the app may be hostile, so the optional table `limits` bounds them, as [limits](#limits) lists.
+
+```lua
+local gltf = require('haylen.gltf')
+local storage = require('haylen.storage')
+
+local document = gltf.decode('downloads/ship.glb', storage.readText('downloads/ship.glb'), {maxBufferBytes = 16 * 1024 * 1024})
+print(document.file, #document.meshes)
+```
+
+### gltf.decodeAsync(name, bytes, options)
+
+Reads the same as `gltf.decode` on the task pool and returns a promise of the `Document`. The bytes are copied once, so the app may change its own bytes at once. The options take the `owner` and the `cancel` of [`gltf.readAsync`](#gltfreadasyncpath-options) and the keys of [limits](#limits).
+
+```lua
+local async = require('async')
+local gltf = require('haylen.gltf')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local bytes = storage.readTextAsync('downloads/ship.glb'):await()
+    local document, failure = gltf.decodeAsync('downloads/ship.glb', bytes, {maxObjects = 100000}):await()
+    print(document and #document.nodes or failure)
+end)
+```
+
+### Limits
+
+Every read takes the most that one file may ask the reader to hold, so a hostile file never runs out the memory or the time of the app. A file past a limit fails with a sentence that names the limit it passed.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxJsonBytes` | integer | 67108864 | The bytes of the JSON of the document. |
+| `maxJsonDepth` | integer | 128 | How deep the objects and arrays of the JSON nest. |
+| `maxBufferBytes` | integer | 1073741824 | The bytes of every buffer of the file together. |
+| `maxDataUriBytes` | integer | 33554432 | The bytes of one `data:` URI. |
+| `maxImageBytes` | integer | 268435456 | The bytes of one image. |
+| `maxObjects` | integer | 2097152 | The objects of every list of the document together. |
 
 ### Enum names
 

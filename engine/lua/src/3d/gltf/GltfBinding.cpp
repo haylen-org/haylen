@@ -1,10 +1,13 @@
 #include "3d/gltf/GltfBinding.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <exception>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -39,10 +42,7 @@ using haylen::gltf::Document;
 
 int GltfBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"addExtension", &lua::Binding::native<&addExtension>},
-        {"read", &lua::Binding::native<&read>},
-        {"readAsync", &lua::Binding::native<&readAsync>},
-        {nullptr, nullptr},
+        {"addExtension", &lua::Binding::native<&addExtension>}, {"read", &lua::Binding::native<&read>}, {"readAsync", &lua::Binding::native<&readAsync>}, {"decode", &lua::Binding::native<&decode>}, {"decodeAsync", &lua::Binding::native<&decodeAsync>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
@@ -57,8 +57,9 @@ int GltfBinding::read(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     assets::Manager& assets = engine.getAssets();
     assets.requireLocal(path);
+    const haylen::gltf::Limits limits = readLimits(L, 2, {});
     const std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
-    haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), path, {}, *extensions);
+    haylen::gltf::Reader reader = haylen::gltf::Reader::open(engine.getPackage(), path, limits, *extensions);
     for (const std::string& file : reader.getExternalFiles()) {
         assets.requireLocal(file);
     }
@@ -72,7 +73,7 @@ int GltfBinding::read(lua_State* L) {
 // The owner and the cancellation of the options end the lifetime that every step of the read runs with, so a read that they give up brings, opens and loads nothing more.
 int GltfBinding::readAsync(lua_State* L) {
     const std::string path = io::Path::normalize(lua::Stack::read<std::string_view>(L, 1));
-    lua::Promise::checkOptions(L, 2);
+    const haylen::gltf::Limits limits = readLimits(L, 2, lua::Promise::kTieOptions);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     lua_State* main = lua::Runtime::getMainThread(L);
@@ -81,13 +82,13 @@ int GltfBinding::readAsync(lua_State* L) {
     const haylen::core::Lifetime lifetime = steps->getLifetime();
     std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
     // clang-format off
-    engine.getAssets().acquireAsync({path}, [&engine, main, promise, lifetime, path, extensions = std::move(extensions)](const std::string& error) {
+    engine.getAssets().acquireAsync({path}, [&engine, main, promise, lifetime, path, limits, extensions = std::move(extensions)](const std::string& error) {
         if (!error.empty()) {
             promise.reject(error);
             return;
         }
 
-        openAsync(engine, main, promise, lifetime, path, extensions);
+        openAsync(engine, main, promise, lifetime, path, limits, extensions);
     }, lifetime);
     // clang-format on
     promise.tie(L, 2, "gltf.readAsync", [steps] { steps->end(); });
@@ -95,10 +96,66 @@ int GltfBinding::readAsync(lua_State* L) {
     return 1;
 }
 
-void GltfBinding::openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions) {
+int GltfBinding::decode(lua_State* L) {
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
+    const haylen::gltf::Limits limits = readLimits(L, 3, {});
+    const std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(lua::Runtime::getEngine(L)).getNames();
+    const std::span<const std::uint8_t> data(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+    push(L, std::make_shared<Document>(haylen::gltf::Reader::read(data, name, limits, *extensions)));
+    applyReaders(L, -1, *extensions);
+    return 1;
+}
+
+// The bytes are copied once, so the task pool reads them while Lua runs on, and the owner and the cancellation of the options give the read up.
+int GltfBinding::decodeAsync(lua_State* L) {
+    std::string name = lua::Stack::read<std::string>(L, 1);
+    const std::string_view view = lua::TypeConverter::readBytes(L, 2);
+    auto bytes = std::make_shared<const std::vector<std::uint8_t>>(view.begin(), view.end());
+    const haylen::gltf::Limits limits = readLimits(L, 3, lua::Promise::kTieOptions);
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    const lua::Promise promise(engine);
+    const auto steps = std::make_shared<haylen::core::LifetimeSource>();
+    std::shared_ptr<const std::vector<std::string>> extensions = getExtensions(engine).getNames();
     // clang-format off
-    engine.getJobs().run([&package = engine.getPackage(), path, extensions] {
-        return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path, {}, *extensions));
+    engine.getJobs().run([bytes = std::move(bytes), name = std::move(name), limits, extensions = std::move(extensions)] {
+        return std::make_shared<Document>(haylen::gltf::Reader::read(*bytes, name, limits, *extensions));
+    }, [&engine, main, promise](haylen::core::JobSystem::Result<std::shared_ptr<Document>> result) {
+        if (!result.isOk()) {
+            promise.reject(std::move(result.error));
+            return;
+        }
+
+        resolveDocument(engine, main, promise, std::move(*result.value));
+    }, {.owner = steps->getLifetime()});
+    // clang-format on
+    promise.tie(L, 3, "gltf.decodeAsync", [steps] { steps->end(); });
+    promise.push(L);
+    return 1;
+}
+
+haylen::gltf::Limits GltfBinding::readLimits(lua_State* L, int index, Table::FieldNames extra) {
+    haylen::gltf::Limits limits;
+    const std::optional<lua::Options> fields = lua::Options::find(L, index, {kLimitFields, extra});
+    if (!fields) {
+        return limits;
+    }
+
+    fields->read("maxJsonBytes", limits.maxJsonBytes);
+    fields->read("maxJsonDepth", limits.maxJsonDepth);
+    fields->read("maxBufferBytes", limits.maxBufferBytes);
+    fields->read("maxDataUriBytes", limits.maxDataUriBytes);
+    fields->read("maxImageBytes", limits.maxImageBytes);
+    fields->read("maxObjects", limits.maxObjects);
+    return limits;
+}
+
+void GltfBinding::openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const haylen::gltf::Limits& limits, const std::shared_ptr<const std::vector<std::string>>& extensions) {
+    // clang-format off
+    engine.getJobs().run([&package = engine.getPackage(), path, limits, extensions] {
+        return std::make_shared<haylen::gltf::Reader>(haylen::gltf::Reader::open(package, path, limits, *extensions));
     }, [&engine, main, promise, lifetime](haylen::core::JobSystem::Result<SharedReader> result) {
         if (!result.isOk()) {
             promise.reject(std::move(result.error));

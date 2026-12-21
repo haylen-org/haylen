@@ -267,6 +267,26 @@ TEST(GraphicsLuaTest, UpdatesTheLayersOfDynamicTextures) {
     EXPECT_NE(fixture.lua("faces:update(string.rep('\\0', 16), {layer = 6})").find("The dynamic texture has 6 layers from 0, so it has no layer 6."), std::string::npos);
 }
 
+// The pixels of an area cross the boundary of Lua in one call each way, as a string or a data view of RGBA bytes, and an image comes from such bytes.
+TEST(GraphicsLuaTest, ReadsAndWritesThePixelsOfImagesInBulk) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        graphics = require('haylen.graphics')
+        dataview = require('dataview')
+        image = graphics.newImageFromPixels(2, 2, string.char(255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255))
+        canvas = graphics.newImage(4, 4, '#000000')
+        canvas:writePixels(image:readPixels(), {1, 1, 2, 2})
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return image:pixel(1, 0):toHex() .. ' ' .. canvas:pixel(2, 2):toHex() .. ' ' .. canvas:pixel(0, 0):toHex()"), "#FF00FF00 #FFFFFFFF #FF000000");
+    EXPECT_EQ(fixture.lua("local row = canvas:readPixels({0, 1, 4, 1}) return #row .. ' ' .. row:byte(5) .. ' ' .. #canvas:readPixels()"), "16 255 64");
+    EXPECT_EQ(fixture.lua("local view = dataview.new(4) view[0] = 9 view[3] = 255 canvas:writePixels(view, {3, 3, 1, 1}) return canvas:readPixels({3, 3, 1, 1}):byte(1)"), "9");
+    EXPECT_NE(fixture.lua("canvas:readPixels({3, 3, 2, 2})").find("is not inside the image of 4 by 4 pixels."), std::string::npos);
+    EXPECT_NE(fixture.lua("canvas:writePixels('abc', {0, 0, 1, 1})").find("The pixels of 1 by 1 are 4 bytes, four for each pixel, but 3 were given."), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics.newImageFromPixels(2, 1, 'abcd')").find("The pixels of 2 by 1 are 8 bytes, four for each pixel, but 4 were given."), std::string::npos);
+}
+
 // Images keep pixels on the CPU, decode and blit on the task pool, pack into atlases and become textures, and work on the pool never sees what Lua changes later.
 TEST(GraphicsLuaTest, EditsImagesAndPacksThemIntoAtlases) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(6, 4, 0x336699FFU);

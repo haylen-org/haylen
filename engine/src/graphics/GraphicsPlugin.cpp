@@ -168,7 +168,7 @@ Texture GraphicsPlugin::makeColorLutTexture(Device& device, const ColorLut& lut)
     return device.createTexture(data, {.filter = Texture::Filter::Linear, .mipmaps = false});
 }
 
-// A video file plays as it streams from the package, so its asset only brings the file onto the device and keeps it there while a video holds it. A change of the file keeps the asset, and the video plugin opens the videos of the file again.
+// A video file plays as it streams from the package, so its asset only brings the file onto the device and keeps it there while a video holds it. A change of the file keeps the asset, and the video plugin opens the videos of the file again. A video from the bytes of the app keeps the reader of its bytes, which every video of it reads.
 void GraphicsPlugin::addVideos(assets::Manager& assets) {
     // clang-format off
     assets.addType<std::shared_ptr<VideoFile>, std::string, VideoFile>({
@@ -176,7 +176,7 @@ void GraphicsPlugin::addVideos(assets::Manager& assets) {
         .extensions = {".mp4", ".m4v", ".mov", ".webm"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) { return request.path; },
-        .finalize = [](std::string path, const assets::Manager::Request&) { return std::make_shared<VideoFile>(std::move(path)); },
+        .finalize = [](std::string path, const assets::Manager::Request& request) { return std::make_shared<VideoFile>(std::move(path), request.inMemory ? request.reader : nullptr); },
         .streams = [](const core::Json&) { return true; },
         .reload = [](const std::shared_ptr<VideoFile>&, assets::Manager::Request&) {},
     }, getLifetime());

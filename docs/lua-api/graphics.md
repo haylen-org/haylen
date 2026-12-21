@@ -242,7 +242,7 @@ Makes a `Texture` of `width` by `height` pixels from code. The table `options` i
 | `layers` | integer | 6 for `'cube'` and `'cubeArray'`, 1 otherwise | The layers of an array, or the faces of the cubes of a cube array, six for each cube. |
 | `depth` | integer | 1 | The slices of a volume. |
 | `fill` | Color | `'#FFFFFFFF'` | The color of every pixel when `pixels` is absent. |
-| `pixels` | string or data view | none | Raw RGBA bytes, four per pixel, row by row from the top, in a string or in a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md). Its length must be `width * height * 4`, or the call raises `Image pixel data does not match its dimensions.`. A texture of another kind takes every layer or slice one after another, the first one first. |
+| `pixels` | string or data view | none | Raw RGBA bytes, four per pixel, row by row from the top, in a string or in a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md). Its length must be `width * height * 4`, or the call raises `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.`. A texture of another kind takes every layer or slice one after another, the first one first. |
 | `dynamic` | boolean | `false` | Makes a texture whose pixels change in place with [`texture:update(pixels, options)`](#textureupdatepixels-options), such as a minimap that code draws. |
 | `filter` | string | `'nearest'` | The `'nearest'` or `'linear'` sampling. |
 | `wrap` | string | `'clamp'` | The addressing of every axis, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`, which reads `borderColor` outside the texture where [`graphics.capabilities()`](#graphicscapabilities) has `borderColors`. |
@@ -267,7 +267,7 @@ A texture made in a format checks it before any byte reaches the GPU. A depth fo
 
 The sampling options check against the device before the texture is made. An `anisotropy` beyond the device raises `The texture option "anisotropy" takes from 1 to <most> samples on this device, not <anisotropy>.`, and more than one without the `'linear'` filter and mipmaps raises `Anisotropic filtering takes the filter "linear" and mipmaps.`. Levels of detail out of order raise `The levels of detail of a texture run from "minLod" up to "maxLod", from 0 on.`. A bias on a device without one raises `The graphics API "<api>" of this device takes no bias of the level of detail.`, and a bias beyond the device raises `The bias of the level of detail of a texture lies within <most> on this device, not <bias>.`. The wrap `'border'` on a device without border colors raises `The graphics API "<api>" of this device reads no border color, so its textures take no wrap "border".`. The color space `'displayP3'` for a dynamic texture, a render target or texture made in a format raises `Only a texture made from an image takes the color space "displayP3", which the engine brings to sRGB as it uploads the image, so a dynamic texture, a render target or texture data takes "srgb" or "linear".`, and `'linear'` for a format of sRGB raises `A texture in the format "<format>" holds colors of sRGB that the GPU decodes as it samples them, so it takes the color space "srgb", not "linear".`.
 
-A size of 0 or less raises `Texture dimensions must be positive.`, and a size above [`graphics.maxTextureSize()`](#graphicsmaxtexturesize) raises `Texture dimensions exceed the device limit.`. A filled texture checks its size before it makes any pixel. With `pixels`, the image of the pixels checks its size first: a negative size raises `Image dimensions cannot be negative.`, a side above 16384 raises `The image of <width> by <height> pixels is too large. An image has at most 16384 pixels on a side.`, and pixels of another length, an empty string among them, raise `Image pixel data does not match its dimensions.`.
+A size of 0 or less raises `Texture dimensions must be positive.`, and a size above [`graphics.maxTextureSize()`](#graphicsmaxtexturesize) raises `Texture dimensions exceed the device limit.`. A filled texture checks its size before it makes any pixel. With `pixels`, the image of the pixels checks its size first: a negative size raises `Image dimensions cannot be negative.`, a side above 16384 raises `The image of <width> by <height> pixels is too large. An image has at most 16384 pixels on a side.`, and pixels of another length, an empty string among them, raise `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -665,6 +665,23 @@ local canvas = graphics.newImage(256, 128, '#FF1E2A44')
 print(canvas.width, canvas.height)
 ```
 
+### graphics.newImageFromPixels(width, height, pixels)
+
+Makes an `Image` of `width` by `height` pixels from raw RGBA bytes, four for each pixel, row after row from the top, such as the frame of a camera, the output of a generator or bytes of the [storage](storage.md). The pixels are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer, and the image keeps a copy of them. A size under one pixel raises `An image needs a width and a height of one pixel or more.`, and pixels of another length raise `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.`.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local rows = {}
+for y = 0, 63 do
+    for x = 0, 63 do
+        rows[#rows + 1] = string.char(x * 4, y * 4, 128, 255)
+    end
+end
+local ramp = graphics.newImageFromPixels(64, 64, table.concat(rows))
+print(ramp:pixel(63, 0):toHex())
+```
+
 ### graphics.decodeImage(bytes, options)
 
 Decodes the bytes of a PNG, JPEG, WebP, TGA, BMP or GIF file into an `Image` on the frame thread. Bytes that are not an image raise `The image is damaged, or it is not a PNG, JPEG, WebP, TGA, BMP or GIF file.`. The `image` asset type of [`haylen.assets`](assets.md) loads the images of the package the same way, and `assets.loadAsync(path, 'image')` does it off the frame thread.
@@ -854,6 +871,37 @@ local image = graphics.newImage(8, 8)
 for index = 0, 7 do
     image:setPixel(index, index, '#FFFFFFFF')
 end
+```
+
+### image:readPixels(area)
+
+Returns the RGBA bytes of an area as one string, four for each pixel, row after row from the top, so a script reads every pixel of the area in one call instead of one call for each pixel. An area that is not inside the image raises `The area <x>, <y>, <width> by <height> is not inside the image of <width> by <height> pixels.`.
+
+```lua
+local graphics = require('haylen.graphics')
+
+local image = graphics.newImage(16, 16, '#FF336699')
+local pixels = image:readPixels({0, 0, 4, 4})
+local red, green, blue, alpha = pixels:byte(1, 4)
+print(#pixels, red, green, blue, alpha)
+```
+
+### image:writePixels(pixels, area)
+
+Writes raw RGBA bytes over an area in one call, four for each pixel, row after row from the top. The pixels are a string, a view of [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) or a float buffer. An area that is not inside the image raises the sentence of `image:readPixels`, and pixels of another length than the area raise `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.`.
+
+```lua
+local dataview = require('dataview')
+local graphics = require('haylen.graphics')
+
+local frame = dataview.new(32 * 32 * 4)
+for index = 0, #frame - 1, 4 do
+    frame[index] = 255
+    frame[index + 3] = 255
+end
+local image = graphics.newImage(64, 64)
+image:writePixels(frame, {16, 16, 32, 32})
+print(image:pixel(20, 20):toHex())
 ```
 
 ### image:fill(color, area)
@@ -1806,7 +1854,7 @@ These messages come from the functions and methods of the module.
 | `The "endCapture" call has no matching "beginCapture".` | The function `graphics.endCapture` had no open capture. |
 | `Texture dimensions exceed the device limit.` | A texture or render target is larger than `graphics.maxTextureSize()`. |
 | `Image dimensions cannot be negative.` | The size of `graphics.newTexture` with `pixels` is negative. |
-| `Image pixel data does not match its dimensions.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
+| `The pixels of <width> by <height> are <bytes> bytes, four for each pixel, but <count> were given.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
 | `The external texture has no event "<name>". Its only event is "frame".` | The method `external:on` of an external texture names another event. |
 | `A texture that changes in place has no mipmaps.` | A dynamic texture asked for mipmaps. |
 | `A render target has no mipmaps.` | A render target asked for mipmaps. |

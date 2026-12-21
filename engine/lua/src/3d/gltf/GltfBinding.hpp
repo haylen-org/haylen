@@ -13,9 +13,11 @@
 
 #include "3d/gltf/ExtensionReader.hpp"
 #include "haylen/3d/gltf/Document.hpp"
+#include "haylen/3d/gltf/Limits.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::core {
@@ -56,6 +58,7 @@ class GltfBinding final {
     static constexpr std::array<const char*, 13> kLists{"accessors", "animations", "buffers", "bufferViews", "cameras", "images", "materials", "meshes", "nodes", "samplers", "scenes", "skins", "textures"};
     static constexpr std::array<const char*, 7> kFields{"file", "asset", "scene", "extensionsUsed", "extensionsRequired", "extras", "extensions"};
     static constexpr std::array<std::string_view, 2> kExtensionFields{"owner", "read"};
+    static constexpr std::array<std::string_view, 6> kLimitFields{"maxJsonBytes", "maxJsonDepth", "maxBufferBytes", "maxDataUriBytes", "maxImageBytes", "maxObjects"};
 
     // The readers of the extensions of the state by their names, and the fields of the graph that a reader visits: the tables of extensions of an object, the objects inside one, such as the texture of a material, and the lists of objects inside one, such as the primitives of a mesh.
     static constexpr const char* kReaders = "haylen.gltfExtensionReaders";
@@ -84,8 +87,15 @@ class GltfBinding final {
     static int read(lua_State* L);
     static int readAsync(lua_State* L);
 
+    // Reads a document from bytes that the app holds, a GLB file or a `.gltf` file whose resources are `data:` URIs, with `gltf.decode(name, bytes[, limits])`, and on the task pool with `gltf.decodeAsync(name, bytes[, {owner, cancel, limits}])`.
+    static int decode(lua_State* L);
+    static int decodeAsync(lua_State* L);
+
+    // Reads the limits of a read, `maxJsonBytes`, `maxJsonDepth`, `maxBufferBytes`, `maxDataUriBytes`, `maxImageBytes` and `maxObjects`, from the options at the index, which may also hold the names of the extra list, such as the owner and the cancellation of a read in the background.
+    [[nodiscard]] static haylen::gltf::Limits readLimits(lua_State* L, int index, Table::FieldNames extra);
+
     // The steps of `readAsync` after the file is on the device: opening it on the I/O pool, bringing the files beside it and loading them on the I/O pool, and checking the data on the task pool.
-    static void openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const std::shared_ptr<const std::vector<std::string>>& extensions);
+    static void openAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const std::string& path, const haylen::gltf::Limits& limits, const std::shared_ptr<const std::vector<std::string>>& extensions);
     static void loadAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
     static void finishAsync(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, const haylen::core::Lifetime& lifetime, const SharedReader& reader);
     static void resolveDocument(haylen::core::Engine& engine, lua_State* main, const lua::Promise& promise, std::shared_ptr<haylen::gltf::Document> document);

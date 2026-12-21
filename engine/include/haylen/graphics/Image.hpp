@@ -83,6 +83,10 @@ class Image final {
     // Returns a copy of an area. Throws `std::out_of_range` for an area that is not inside the image.
     [[nodiscard]] Image crop(const Area& area) const;
 
+    // Copies the RGBA bytes of an area into the target, or the source into the area, row after row from the top, in one pass. Throws `std::out_of_range` for an area that is not inside the image and `std::invalid_argument` for bytes that are not four for each pixel of the area.
+    void readPixels(const Area& area, std::span<std::uint8_t> target) const;
+    void writePixels(const Area& area, std::span<const std::uint8_t> source);
+
     // Repeats the edge pixels of the area outward by the amount on every side, inside the image, so filtered sampling at the edges of the area reads its own colors.
     void extrude(const Area& area, int amount) noexcept;
 
@@ -149,6 +153,10 @@ class Image final {
     static constexpr std::size_t kDecodeSlack = 65536;
 
     Image(int imageWidth, int imageHeight, Pixels data) noexcept;
+
+    // Throws `std::out_of_range` for an area that is not inside the image, and `std::invalid_argument` for bytes that are not four for each pixel of a size.
+    void checkInside(const Area& area) const;
+    static void checkByteCount(int columns, int rows, std::size_t count);
 
     [[nodiscard]] static Image decodeWebp(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file);
 

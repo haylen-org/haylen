@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -33,6 +34,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/graphics/VideoFile.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
 #include "haylen/platform/Event.hpp"
@@ -931,6 +933,64 @@ TEST_F(AssetsManagerTest, LoadsTheDependenciesOfAnAssetOnceThroughTheCache) {
     // A synchronous load loads the dependencies first as well, and finds the tile in the cache.
     EXPECT_EQ(assets.load<std::shared_ptr<int>>("map", "maps/one.map"), maps.front().get());
     EXPECT_EQ(decodedTiles->load(), 1);
+}
+
+// Bytes of the app make an asset of any type through its decoder and its finalizer, with the files it names loaded from the package through the cache, while the asset itself stays out of the cache and its events.
+TEST_F(AssetsManagerTest, MakesAssetsFromBytesOutsideTheCache) {
+    test::LuaFixture fixture({{"content/tiles/grass.tile", "7"}, {"content/clips/intro.mp4", "package"}});
+    haylen::assets::Manager& assets = fixture.engine().getAssets();
+    haylen::core::LifetimeSource plugin;
+    // clang-format off
+    assets.addType<std::shared_ptr<int>, int, int>({
+        .name = "tile",
+        .extensions = {".tile"},
+        .normalize = [](const haylen::core::Json& options) { return options; },
+        .decode = [](haylen::assets::Manager::Request& request) { return std::stoi(std::string(request.bytes.begin(), request.bytes.end())); },
+        .finalize = [](int decoded, const haylen::assets::Manager::Request&) { return std::make_shared<int>(decoded); },
+    }, plugin.getLifetime());
+    assets.addType<std::shared_ptr<int>, std::string, int>({
+        .name = "map",
+        .extensions = {".map"},
+        .normalize = [](const haylen::core::Json& options) { return options; },
+        .decode = [](haylen::assets::Manager::Request& request) { return std::string(request.bytes.begin(), request.bytes.end()); },
+        .finalize = [&assets](std::string decoded, const haylen::assets::Manager::Request&) { return std::make_shared<int>(*assets.load<std::shared_ptr<int>>("tile", decoded) * 2); },
+        .dependencies = [](const std::string& decoded, const haylen::assets::Manager::Request&) {
+            return std::vector<haylen::assets::Manager::Dependency>{{.type = "tile", .path = decoded, .options = haylen::core::Json::object()}};
+        },
+    }, plugin.getLifetime());
+    // clang-format on
+    std::vector<std::string> loadedPaths;
+    // clang-format off
+    const haylen::core::Connection loaded = fixture.engine().getEvents().on<haylen::assets::Manager::AssetLoaded>([&loadedPaths](const haylen::assets::Manager::AssetLoaded& asset, haylen::core::EventBus::Event&) {
+        loadedPaths.push_back(asset.path);
+    });
+    // clang-format on
+
+    const std::string text = "tiles/grass.tile";
+    const std::shared_ptr<int> map = assets.decode<std::shared_ptr<int>>("map", "downloads/one.map", std::vector<std::uint8_t>(text.begin(), text.end()));
+    EXPECT_EQ(*map, 14);
+    EXPECT_NE(assets.decode<std::shared_ptr<int>>("map", "downloads/one.map", std::vector<std::uint8_t>(text.begin(), text.end())), map);
+    EXPECT_EQ(assets.getCachedCount(), 1U);
+
+    const haylen::assets::Handle<std::shared_ptr<int>> later = assets.decodeAsync<std::shared_ptr<int>>("map", "downloads/two.map", std::vector<std::uint8_t>(text.begin(), text.end()), {});
+    ASSERT_TRUE(fixture.frameUntil([&later] { return later.getState() != haylen::assets::LoadState::Loading; }));
+    ASSERT_EQ(later.getError(), nullptr);
+    EXPECT_EQ(*later.get(), 14);
+    EXPECT_EQ(assets.getCachedCount(), 1U);
+    EXPECT_EQ(assets.getPendingCount(), 0U);
+    fixture.frames(1);
+    EXPECT_EQ(loadedPaths, (std::vector<std::string>{"tiles/grass.tile"}));
+
+    // A failure names the bytes by their name, and a type that streams reads the bytes instead of the file of the package with the same path.
+    const std::string broken = "{";
+    EXPECT_EQ(messageOf([&] { (void)assets.decode<std::shared_ptr<const haylen::core::Json>>("json", "downloads/settings.json", std::vector<std::uint8_t>(broken.begin(), broken.end())); }), "The asset \"downloads/settings.json\" is not valid JSON, since it ends before its last value is complete.");
+    const std::string clip = "memory";
+    const std::shared_ptr<haylen::graphics::VideoFile> video = assets.decode<std::shared_ptr<haylen::graphics::VideoFile>>("video", "clips/intro.mp4", std::vector<std::uint8_t>(clip.begin(), clip.end()));
+    ASSERT_NE(video->getReader(), nullptr);
+    std::array<std::uint8_t, 6> read{};
+    EXPECT_EQ(video->getReader()->read(0, read), clip.size());
+    EXPECT_EQ(std::string(read.begin(), read.end()), clip);
+    EXPECT_EQ(assets.load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "clips/intro.mp4")->getReader(), nullptr);
 }
 
 } // namespace haylen::lua::assets

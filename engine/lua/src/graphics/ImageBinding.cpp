@@ -7,7 +7,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -73,6 +75,18 @@ int ImageBinding::create(lua_State* L) {
     return 1;
 }
 
+int ImageBinding::createFromPixels(lua_State* L) {
+    const auto columns = lua::Stack::read<int>(L, 1);
+    const auto rows = lua::Stack::read<int>(L, 2);
+    if (columns < 1 || rows < 1) {
+        throw std::invalid_argument("An image needs a width and a height of one pixel or more.");
+    }
+
+    const std::string_view pixels = lua::TypeConverter::readBytes(L, 3);
+    push(L, haylen::graphics::Image(columns, rows, std::vector<std::uint8_t>(pixels.begin(), pixels.end())));
+    return 1;
+}
+
 int ImageBinding::maxSize(lua_State* L) {
     lua::Stack::push(L, haylen::graphics::Image::kMaxSide);
     return 1;
@@ -131,6 +145,25 @@ int ImageBinding::pixel(lua_State* L) {
 
 int ImageBinding::setPixel(lua_State* L) {
     checkWritable(L, 1).setPixel(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<haylen::math::Color>(L, 4));
+    return 0;
+}
+
+// The bytes of the area go into one Lua string, so a script reads every pixel of the area with one call.
+int ImageBinding::readPixels(lua_State* L) {
+    const haylen::graphics::Image& image = lua::Userdata::check<haylen::graphics::Image>(L, 1);
+    const haylen::graphics::Image::Area area = readArea(L, 2, image);
+    const std::size_t count = static_cast<std::size_t>(std::max(area.width, 0)) * static_cast<std::size_t>(std::max(area.height, 0)) * 4;
+    luaL_Buffer buffer;
+    char* target = luaL_buffinitsize(L, &buffer, count);
+    image.readPixels(area, std::span(reinterpret_cast<std::uint8_t*>(target), count));
+    luaL_pushresultsize(&buffer, count);
+    return 1;
+}
+
+int ImageBinding::writePixels(lua_State* L) {
+    const std::string_view source = lua::TypeConverter::readBytes(L, 2);
+    haylen::graphics::Image& image = checkWritable(L, 1);
+    image.writePixels(readArea(L, 3, image), std::span(reinterpret_cast<const std::uint8_t*>(source.data()), source.size()));
     return 0;
 }
 
@@ -642,6 +675,8 @@ void ImageBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::Image>(L)
         .function("pixel", &lua::Binding::native<&pixel>)
         .function("setPixel", &lua::Binding::native<&setPixel>)
+        .function("readPixels", &lua::Binding::native<&readPixels>)
+        .function("writePixels", &lua::Binding::native<&writePixels>)
         .function("fill", &lua::Binding::native<&fill>)
         .function("fillGradient", &lua::Binding::native<&fillGradient>)
         .function("blit", &lua::Binding::native<&blit>)

@@ -89,6 +89,30 @@ TEST_F(GltfLuaTest, RaisesTheSentencesOfTheReader) {
     EXPECT_NE(fixture.lua("gltf.read('cube/cube.gltf')").find("The asset \"cube/cube.bin\" is not on the device yet"), std::string::npos);
 }
 
+// Bytes that the app holds read as a document named by the name the app gives them, within the limits it gives, at once and on the task pool, while a file beside them is refused.
+TEST_F(GltfLuaTest, ReadsBytesInMemoryWithinTheirLimits) {
+    test::LuaFixture fixture(files());
+    fixture.runLua("gltf = require('haylen.gltf') async = require('async') bytes = require('haylen.assets').bytes('cube.glb')");
+    EXPECT_EQ(fixture.lua("local document = gltf.decode('downloads/cube.glb', bytes) return document.file .. ' ' .. document.scene.nodes[1].name"), "downloads/cube.glb Cube");
+    EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxBufferBytes = 16})").find("holds buffers of more than the 16 bytes the reader takes from one file"), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.gltf', require('haylen.assets').bytes('cube/cube.gltf'))").find("while bytes in memory read no file beside them"), std::string::npos);
+    EXPECT_NE(fixture.lua("gltf.decode('downloads/cube.glb', bytes, {maxFiles = 2})").find("Unknown option \"maxFiles\"."), std::string::npos);
+    // clang-format off
+    fixture.runLua(R"(
+        async.spawn(function()
+            done = gltf.decodeAsync('downloads/cube.glb', bytes):await().meshes[1].primitives[1].indices.count
+        end)
+        async.spawn(function()
+            local _, message = gltf.decodeAsync('downloads/cube.glb', bytes, {maxBufferBytes = 16}):await()
+            refused = message
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return tostring(done ~= nil and refused ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return done"), "36");
+    EXPECT_NE(fixture.lua("return refused").find("holds buffers of more than the 16 bytes"), std::string::npos);
+}
+
 // An asynchronous read brings the file and then the files beside it onto the device before it reads them, and a failure rejects its promise with its sentence.
 TEST_F(GltfLuaTest, ReadsAsynchronouslyAfterTheFilesComeOntoTheDevice) {
     test::LuaFixture fixture(files());

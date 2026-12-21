@@ -3,10 +3,12 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -23,6 +25,12 @@ namespace haylen::lua::modules {
 class AssetsModule final : public Module {
   public:
     template <typename T> using Pusher = std::function<void(lua_State*, const T&)>;
+
+    // What one load reads: the file at a path of the package, or the bytes of the app that the path names, as `assets::Manager::decode` describes.
+    struct Source {
+        std::string path;
+        std::optional<std::vector<std::uint8_t>> bytes{};
+    };
 
     AssetsModule();
 
@@ -43,14 +51,20 @@ class AssetsModule final : public Module {
 
         // clang-format off
         addForm(std::move(type), {
-            .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options) {
-                (*push)(L, assets.load<T>(name, path, options));
+            .load = [push](lua_State* L, haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options) {
+                if (source.bytes) {
+                    (*push)(L, assets.decode<T>(name, source.path, std::move(*source.bytes), options));
+                    return;
+                }
+
+                (*push)(L, assets.load<T>(name, source.path, options));
             },
-            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, std::string_view path, const haylen::core::Json& options, haylen::core::Lifetime cancellation, Promise promise) {
+            .loadAsync = [this, push](haylen::assets::Manager& assets, std::string_view name, Source source, const haylen::core::Json& options, haylen::core::Lifetime cancellation, Promise promise) {
                 const std::uint64_t id = ++lastLoad;
-                const haylen::assets::Handle<T> handle = assets.loadAsync<T>(name, path, {.options = options, .cancellation = std::move(cancellation)});
+                haylen::assets::Manager::AsyncOptions async{.options = options, .cancellation = std::move(cancellation)};
+                const haylen::assets::Handle<T> handle = source.bytes ? assets.decodeAsync<T>(name, source.path, std::move(*source.bytes), std::move(async)) : assets.loadAsync<T>(name, source.path, std::move(async));
                 loading.insert_or_assign(id, std::make_shared<const haylen::assets::Handle<T>>(handle));
-                handle.onDone([this, id, push, promise, loaded = std::string(path)](const haylen::assets::Handle<T>& done) {
+                handle.onDone([this, id, push, promise, loaded = source.path](const haylen::assets::Handle<T>& done) {
                     loading.erase(id);
                     if (const haylen::assets::LoadError* error = done.getError()) {
                         reject(promise, *error, loaded);
@@ -73,9 +87,9 @@ class AssetsModule final : public Module {
     }
 
     // Load an asset and push it, or push a promise that resolves with it. Throw `std::logic_error` when no module added how the assets of the type reach Lua.
-    void load(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options) const;
-    // Pushes the promise of a load in the background, which the `owner` and the `cancel` of the options table at index give up with the code `cancelled`, as `Promise::tie` describes.
-    void loadAsync(lua_State* L, std::string_view type, std::string_view path, const haylen::core::Json& options, int tieOptions) const;
+    void load(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options) const;
+    // Pushes the promise of a load in the background, which the `owner` and the `cancel` of the options table at index give up with the code `cancelled`, as `Promise::tie` describes, where the function names the call.
+    void loadAsync(lua_State* L, std::string_view type, Source source, const haylen::core::Json& options, int tieOptions, std::string_view function) const;
 
   private:
     // Rejects with the one failure shape, whose code is the name of the problem and whose data holds the path of the asset, and a cancellation that the app asked for never stops the app.
@@ -83,8 +97,8 @@ class AssetsModule final : public Module {
 
     // How the assets of one type reach Lua, through the typed loads of the value that the type hands out.
     struct Form {
-        std::function<void(lua_State*, haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&)> load;
-        std::function<void(haylen::assets::Manager&, std::string_view, std::string_view, const haylen::core::Json&, haylen::core::Lifetime, Promise)> loadAsync;
+        std::function<void(lua_State*, haylen::assets::Manager&, std::string_view, Source, const haylen::core::Json&)> load;
+        std::function<void(haylen::assets::Manager&, std::string_view, Source, const haylen::core::Json&, haylen::core::Lifetime, Promise)> loadAsync;
         bool scripted = false;
     };
 

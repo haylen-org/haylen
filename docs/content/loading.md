@@ -168,6 +168,22 @@ async.spawn(function()
 end)
 ```
 
+### Assets from bytes
+
+An app also makes assets from bytes that never were files of its package, such as a picture or a level that it downloaded, a model that the person picked or a recording of the [storage](../lua-api/storage.md). The function [`assets.decode(name, bytes)`](../lua-api/assets.md#assetsdecodename-bytes-type-options) runs the decoder and the finalizer of the type of the name on them, at once, and `assets.decodeAsync` decodes on the task pool. Every asset type takes bytes this way, the types of plugins and scripts too, so nothing about a type changes for bytes. The name stands for the path: its extension picks the type, messages name it, and the files that the asset names, such as the tilesets of a map, load from the package as a load of a file loads them. An asset from bytes stays out of the asset cache and its events, since no path of the package names it.
+
+```lua
+local async = require('async')
+local assets = require('haylen.assets')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local bytes = storage.readTextAsync('levels/shared.tmj'):await()
+    local level, message = assets.decodeAsync('levels/shared.tmj', bytes):await()
+    print(level and level.width or message)
+end)
+```
+
 ## Preload groups
 
 A preload group names assets that load together in the background, report their progress, stay in memory while the group holds them and leave together. A later `assets.load` of one of them returns the loaded asset at once. Assets of the group that are not on the device download first, in one request that takes the first half of the progress of the group, so a group needs no code for downloads. A group defines no delivery: it only says what decodes into memory together.
@@ -616,6 +632,8 @@ hero.onDone([this](const haylen::assets::Handle<haylen::graphics::Texture>& done
     }
 }, lifetime.getLifetime());
 ```
+
+- The typed `decode<T>(type, name, bytes, options)` makes an asset from bytes of the app at once and `decodeAsync<T>(type, name, bytes, {options, cancellation})` in the background with an `assets::Handle<T>`, through the decoder and the finalizer of the type, with the files it names loaded through the cache and the asset itself outside the cache and its events.
 
 - A load that fails throws an `assets::LoadError`, whose `getProblem()` tells why: `UnknownType`, `OtherKind`, `Options`, `Missing`, `NotLocal`, `Download`, `Unreadable`, `Creation`, `TypeRemoved` or `Cancelled`. Its message names the asset and says what to do.
 

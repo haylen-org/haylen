@@ -174,6 +174,26 @@ TEST(ImageTest, FillsBlitsCropsAndExtrudesAreas) {
     EXPECT_EQ(graphics::Image(3, 3).getVisibleArea(), graphics::Image::Area{});
 }
 
+// The bytes of an area cross in one pass, row after row from the top, and an area outside the image or bytes of another length are refused before a byte moves.
+TEST(ImageTest, ReadsAndWritesThePixelsOfAnAreaInOnePass) {
+    graphics::Image image(4, 3);
+    const std::vector<std::uint8_t> block{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    image.writePixels({1, 1, 2, 2}, block);
+    EXPECT_EQ(image.getPixel(0, 1), math::Color::transparent());
+
+    std::vector<std::uint8_t> read(16);
+    image.readPixels({1, 1, 2, 2}, read);
+    EXPECT_EQ(read, block);
+    std::vector<std::uint8_t> row(16);
+    image.readPixels({0, 1, 4, 1}, row);
+    EXPECT_EQ((std::vector<std::uint8_t>(row.begin() + 4, row.begin() + 12)), (std::vector<std::uint8_t>{1, 2, 3, 4, 5, 6, 7, 8}));
+
+    EXPECT_THROW(image.readPixels({3, 2, 2, 1}, std::span<std::uint8_t>(read).first(8)), std::out_of_range);
+    EXPECT_THROW(image.writePixels({0, 0, 2, 2}, std::span<const std::uint8_t>(block).first(12)), std::invalid_argument);
+    EXPECT_EQ(image.getPixel(0, 0), math::Color::transparent());
+    EXPECT_THROW(graphics::Image(2, 2, std::vector<std::uint8_t>(12)), std::invalid_argument);
+}
+
 TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     graphics::Image image(6, 1);
     image.setPixel(0, 0, math::Color::fromHex(0xFF0000FFU));

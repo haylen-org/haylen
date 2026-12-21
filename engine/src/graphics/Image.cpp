@@ -75,9 +75,7 @@ Image::Image(int imageWidth, int imageHeight, math::Color fill) : width(imageWid
 }
 
 Image::Image(int imageWidth, int imageHeight, std::vector<std::uint8_t> data) : width(imageWidth), height(imageHeight), pixels(std::move(data)) {
-    if (pixels.size() != byteCount(imageWidth, imageHeight)) {
-        throw std::invalid_argument("Image pixel data does not match its dimensions.");
-    }
+    checkByteCount(imageWidth, imageHeight, pixels.size());
 }
 
 Image::Image(int imageWidth, int imageHeight, Pixels data) noexcept : width(imageWidth), height(imageHeight), pixels(std::move(data)) {}
@@ -297,13 +295,46 @@ void Image::blit(const Image& source, const Area& from, int x, int y, BlitMode m
 }
 
 Image Image::crop(const Area& area) const {
-    if (area.x < 0 || area.y < 0 || area.width < 0 || area.height < 0 || area.x > width || area.y > height || area.width > width - area.x || area.height > height - area.y) {
-        throw std::out_of_range("The area " + std::to_string(area.x) + ", " + std::to_string(area.y) + ", " + std::to_string(area.width) + " by " + std::to_string(area.height) + " is not inside the image of " + std::to_string(width) + " by " + std::to_string(height) + " pixels.");
-    }
-
+    checkInside(area);
     Image result(area.width, area.height);
     result.blit(*this, area, 0, 0);
     return result;
+}
+
+void Image::readPixels(const Area& area, std::span<std::uint8_t> target) const {
+    checkInside(area);
+    checkByteCount(area.width, area.height, target.size());
+    const auto rowBytes = static_cast<std::size_t>(area.width) * 4;
+    const std::size_t stride = static_cast<std::size_t>(width) * 4;
+    for (int row = 0; row < area.height; ++row) {
+        const std::size_t offset = static_cast<std::size_t>(area.y + row) * stride + static_cast<std::size_t>(area.x) * 4;
+        std::copy_n(pixels.data() + offset, rowBytes, target.subspan(static_cast<std::size_t>(row) * rowBytes, rowBytes).begin());
+    }
+}
+
+void Image::writePixels(const Area& area, std::span<const std::uint8_t> source) {
+    checkInside(area);
+    checkByteCount(area.width, area.height, source.size());
+    const auto rowBytes = static_cast<std::size_t>(area.width) * 4;
+    const std::span<std::uint8_t> written = getWritablePixels();
+    const std::size_t stride = static_cast<std::size_t>(width) * 4;
+    for (int row = 0; row < area.height; ++row) {
+        const std::size_t offset = static_cast<std::size_t>(area.y + row) * stride + static_cast<std::size_t>(area.x) * 4;
+        std::copy_n(source.subspan(static_cast<std::size_t>(row) * rowBytes, rowBytes).begin(), rowBytes, written.subspan(offset, rowBytes).begin());
+    }
+}
+
+void Image::checkInside(const Area& area) const {
+    if (area.x < 0 || area.y < 0 || area.width < 0 || area.height < 0 || area.x > width || area.y > height || area.width > width - area.x || area.height > height - area.y) {
+        throw std::out_of_range("The area " + std::to_string(area.x) + ", " + std::to_string(area.y) + ", " + std::to_string(area.width) + " by " + std::to_string(area.height) + " is not inside the image of " + std::to_string(width) + " by " + std::to_string(height) + " pixels.");
+    }
+}
+
+void Image::checkByteCount(int columns, int rows, std::size_t count) {
+    const std::size_t expected = byteCount(columns, rows);
+    if (count != expected) {
+        throw std::invalid_argument("The pixels of " + std::to_string(columns) + " by " + std::to_string(rows) + " are " + std::to_string(expected) + " bytes, four for each pixel, but " + std::to_string(count) + " were given.");
+    }
 }
 
 void Image::extrude(const Area& area, int amount) noexcept {

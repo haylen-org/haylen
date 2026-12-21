@@ -885,6 +885,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"newRenderTarget", &lua::Binding::native<&newRenderTarget>},
         {"newVectorImage", &lua::Binding::native<&newVectorImage>},
         {"newImage", &lua::Binding::native<&ImageBinding::create>},
+        {"newImageFromPixels", &lua::Binding::native<&ImageBinding::createFromPixels>},
         {"decodeImage", &lua::Binding::native<&ImageBinding::decode>},
         {"maxImageSize", &ImageBinding::maxSize},
         {"decodeImageAsync", &lua::Binding::native<&ImageBinding::decodeAsync>},

@@ -7,15 +7,12 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/lua/modules/AssetsModule.hpp"
 
 struct lua_State;
 
 namespace haylen::assets {
 class Manager;
-}
-
-namespace haylen::lua::modules {
-class AssetsModule;
 }
 
 namespace haylen::lua::assets {
@@ -55,6 +52,9 @@ class AssetsBinding final {
     static int list(lua_State* L);
     static int load(lua_State* L);
     static int loadAsync(lua_State* L);
+    static int decode(lua_State* L);
+    static int decodeAsync(lua_State* L);
+    [[nodiscard]] static lua::modules::AssetsModule::Source readSource(lua_State* L);
     static int defineGroups(lua_State* L);
     static int defineGroup(lua_State* L);
     static int preload(lua_State* L);

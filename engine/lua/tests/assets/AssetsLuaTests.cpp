@@ -215,6 +215,24 @@ TEST_F(AssetsLuaTest, LoadsAssetsWithPromises) {
     EXPECT_NE(lua("return reason").find("images/missing.png"), std::string::npos);
 }
 
+// Bytes that the app holds make assets of every type, by the extension of their name or by the type given, at once or with a promise.
+TEST_F(AssetsLuaTest, MakesAssetsFromBytes) {
+    lua("picture = assets.bytes('images/hero.png')");
+    EXPECT_EQ(lua("return assets.decode('downloads/hero.png', picture).width"), "8");
+    EXPECT_EQ(lua("return #assets.decode('downloads/level', '{\"trees\": [1, 2]}', 'json').trees"), "2");
+    EXPECT_EQ(lua("return assets.decode('downloads/ui.ttf', assets.bytes('fonts/ui.ttf'), nil, {bakeSize = 32}):lineHeight(16) > 0"), "true");
+    EXPECT_NE(lua("return assets.decode('downloads/notes.txt', 'notes')").find("No asset type handles the file \"downloads/notes.txt\"."), std::string::npos);
+    EXPECT_NE(lua("return assets.decode('downloads/level.json', '{')").find("The asset \"downloads/level.json\" is not valid JSON"), std::string::npos);
+    EXPECT_EQ(lua("return assets.cachedCount()"), "0");
+
+    lua("async.spawn(function() local hero = assets.decodeAsync('downloads/hero.png', picture, nil, {filter = 'linear'}):await() decoded = hero.width .. ' ' .. hero.height end)");
+    ASSERT_TRUE(waitFor("decoded ~= nil"));
+    EXPECT_EQ(lua("return decoded"), "8 4");
+    lua("async.spawn(function() local _, message, failure = assets.decodeAsync('downloads/broken.png', 'no picture'):await() refused = failure.code .. ' ' .. failure.data.path end)");
+    ASSERT_TRUE(waitFor("refused ~= nil"));
+    EXPECT_EQ(lua("return refused"), "unreadable downloads/broken.png");
+}
+
 TEST_F(AssetsLuaTest, PreloadsGroupsWithProgress) {
     // clang-format off
     lua(R"(

@@ -6,12 +6,14 @@
 #include <new>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/debug/TraceSpan.hpp"
+#include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
 
@@ -215,6 +217,37 @@ Manager::Request Manager::makeRequest(std::string_view typeName, std::string_vie
     return {.type = std::string(typeName), .path = io::Path::normalizeAsset(path), .options = normalizeOptions(typeName, options), .package = &package};
 }
 
+Manager::Request Manager::makeMemoryRequest(std::string_view typeName, std::string_view name, std::vector<std::uint8_t> bytes, const core::Json& options) const {
+    Request request = makeRequest(typeName, name, options);
+    request.inMemory = true;
+    if (isStreamed(request, getType(typeName)->type)) {
+        request.reader = std::make_shared<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes)));
+        return request;
+    }
+
+    request.bytes = std::move(bytes);
+    return request;
+}
+
+std::shared_ptr<void> Manager::decodeResource(Request request) {
+    const std::shared_ptr<const TypeEntry> source = getType(request.type);
+    return makeResource(request, source->type);
+}
+
+std::shared_ptr<void> Manager::makeResource(Request& request, const Loader& loader) {
+    std::shared_ptr<void> decoded = decode(request, loader);
+
+    // The dependencies stay cached while the finalizer takes them.
+    std::vector<std::shared_ptr<void>> held;
+    if (loader.dependencies) {
+        for (const Dependency& dependency : loader.dependencies(decoded, request)) {
+            held.push_back(loadResource(dependency.type, dependency.path, dependency.options));
+        }
+    }
+
+    return finalize(std::move(decoded), request, loader);
+}
+
 std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     const auto found = cache.find(key);
     return found == cache.end() ? nullptr : found->second.asset.lock();
@@ -257,17 +290,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
 
     requireLocal(loading.path);
     readFile(loading, isStreamed(loading, assetType));
-    std::shared_ptr<void> decoded = decode(loading, assetType);
-
-    // The dependencies stay cached while the finalizer takes them.
-    std::vector<std::shared_ptr<void>> held;
-    if (assetType.dependencies) {
-        for (const Dependency& dependency : assetType.dependencies(decoded, loading)) {
-            held.push_back(loadResource(dependency.type, dependency.path, dependency.options));
-        }
-    }
-
-    std::shared_ptr<void> asset = track(finalize(std::move(decoded), loading, assetType), loading);
+    std::shared_ptr<void> asset = track(makeResource(loading, assetType), loading);
     cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options});
     return asset;
 }
@@ -288,6 +311,14 @@ std::shared_ptr<void> Manager::track(std::shared_ptr<void> asset, const Request&
 }
 
 void Manager::startLoad(Request request, Waiter waiter) {
+    if (request.inMemory) {
+        const std::shared_ptr<const TypeEntry> source = getType(request.type);
+        const std::string key = std::string(kMemoryKey) + std::to_string(++memoryLoads);
+        pending[key].waiters.push_back(std::move(waiter));
+        readAndDecode(std::make_shared<Request>(std::move(request)), key, source);
+        return;
+    }
+
     const std::string key = cacheKey(request.type, request.path, request.options);
 
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
@@ -355,7 +386,9 @@ void Manager::readAndDecode(const std::shared_ptr<Request>& loading, const std::
 
     jobs.schedule([this, loading, decodeFile, deliver, streamed = isStreamed(*loading, source->type)] {
         try {
-            readFile(*loading, streamed);
+            if (!loading->inMemory) {
+                readFile(*loading, streamed);
+            }
         } catch (const LoadError& failure) {
             deliver(nullptr, failure);
             return;
@@ -909,8 +942,9 @@ bool Manager::finalizePending() {
             continue;
         }
 
-        // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object.
-        std::shared_ptr<void> asset = findCached(upload.key);
+        // A synchronous load may have cached the asset while this one decoded, and every load of an asset shares that one object, while an asset from memory stays out of the cache and its events.
+        const bool cached = !upload.request->inMemory;
+        std::shared_ptr<void> asset = cached ? findCached(upload.key) : nullptr;
         if (asset) {
             upload.error.reset();
         } else if (!upload.error) {
@@ -920,8 +954,11 @@ bool Manager::finalizePending() {
                     throw LoadError(LoadError::Problem::TypeRemoved, "The asset type \"" + request.type + "\" was removed before the asset \"" + request.path + "\" finished loading. Load it again once a plugin adds the type.");
                 }
 
-                asset = track(finalize(std::move(upload.decoded), request, upload.source->type), request);
-                cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
+                asset = finalize(std::move(upload.decoded), request, upload.source->type);
+                if (cached) {
+                    asset = track(std::move(asset), request);
+                    cache.insert_or_assign(upload.key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options});
+                }
             } catch (const LoadError& failure) {
                 upload.error = failure;
             }

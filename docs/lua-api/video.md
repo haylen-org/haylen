@@ -221,6 +221,18 @@ right.time = 2
 print(file.path, left.file == right.file)
 ```
 
+A `VideoFile` also comes from bytes that the app holds, such as a clip that the app downloaded or recorded, through [`assets.decode`](assets.md#assetsdecodename-bytes-type-options) and `assets.decodeAsync`. Its videos stream from those bytes, which the file keeps while a value or a video holds it, and its `path` is the name that the app gave it.
+
+```lua
+local assets = require('haylen.assets')
+local storage = require('haylen.storage')
+local video = require('haylen.video')
+
+local file = assets.decode('recordings/goal.mp4', storage.readText('recordings/goal.mp4'))
+local replay = video.load(file, {autoplay = true})
+print(replay.file.path)
+```
+
 ## Events
 
 The method [`clip:on`](#cliponevent-fn-options) listens to these events, which reach Lua on the frame thread.
