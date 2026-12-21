@@ -14,6 +14,9 @@ class StoredJson final {
 
     // Throws `std::invalid_argument` when a key is not valid UTF-8.
     static void validateKey(std::string_view key);
+
+    // Reads JSON text that a plugin hands the storage, and throws `std::invalid_argument` with a sentence that starts with the subject and names the line and the column of the mistake.
+    [[nodiscard]] static core::Json parse(std::string_view text, std::string_view subject);
 };
 
 } // namespace haylen::storage

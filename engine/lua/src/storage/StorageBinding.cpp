@@ -23,7 +23,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
-#include "haylen/storage/ResumeState.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/storage/UserStorage.hpp"
@@ -419,23 +419,24 @@ int StorageBinding::listSlotsAsync(lua_State* L) {
     return 1;
 }
 
-// Keeps a value that only a launch after the system ended the app in the background reads, or nothing for `nil`.
+// Keeps a value that only a launch after the system ended the app in the background, or a restart, reads, or nothing for `nil`. The value is the section `app` of the resume store, whichever plugin provides it.
 int StorageBinding::setResumeState(lua_State* L) {
     luaL_checkany(L, 1);
-    haylen::storage::ResumeState& state = lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getResumeState();
-    state.set(lua_isnil(L, 1) ? haylen::core::Json() : readStorable(L, 1));
+    const std::string value = lua_isnil(L, 1) ? std::string() : readStorable(L, 1).dump();
+    lua::Runtime::getEngine(L).getClient<haylen::storage::ResumeStoreClient>().keep(kResumeSection, value);
     return 0;
 }
 
 // Returns the value the run before kept and how many seconds ago the app went to the background with it, or nothing when that run ended normally or never reached the background.
 int StorageBinding::resumeState(lua_State* L) {
-    const std::optional<haylen::storage::ResumeState::Restored>& restored = lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getResumeState().getRestored();
-    if (!restored) {
+    const auto store = lua::Runtime::getEngine(L).getClient<haylen::storage::ResumeStoreClient>();
+    const haylen::storage::ResumeStoreClient::Restored restored = store.getRestored(kResumeSection);
+    if (restored.value.empty()) {
         return 0;
     }
 
-    lua::JsonConverter::push(L, restored->value);
-    lua_pushnumber(L, restored->age);
+    lua::JsonConverter::push(L, haylen::storage::StoredJson::parse(restored.value, "The resume state that the resume store restored"));
+    lua_pushnumber(L, restored.age);
     return 2;
 }
 

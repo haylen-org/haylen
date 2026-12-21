@@ -1,0 +1,136 @@
+{
+  "context": "storage",
+  "documentation": "The files that the app keeps for the person, which the built-in plugin `haylen.storage` provides: the preferences of the app, the sections of the settings that subsystems and plugins keep in them, and the resume state, which brings the app back where it was after the system ended it in the background.",
+  "luaModules": ["haylen.storage"],
+  "interfaces": [
+    {
+      "name": "SettingsSection",
+      "documentation": "A section of the settings that a subsystem or a plugin keeps for the person in the preferences of the app, under one key, such as the volumes of the audio buses. The section turns its state into JSON and back itself, so the storage knows nothing of it.",
+      "functions": [
+        {
+          "name": "capture",
+          "documentation": "Returns the JSON text of the object that the preferences hold under the key, an empty object when they hold none, with the state of the section written into it. Keys that the section does not own stay as they are, since the app may keep its own keys there.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "stored", "type": "string", "documentation": "The JSON text of the object that the preferences hold under the key."}
+          ],
+          "returns": {"type": "string", "documentation": "The JSON text of the object with the state of the section, which stays valid until the next call of the section."}
+        },
+        {
+          "name": "apply",
+          "documentation": "Sets the state of the section from the object that the preferences hold under the key.",
+          "thread": "frame",
+          "errors": ["invalid", "failed"],
+          "parameters": [
+            {"name": "stored", "type": "string", "documentation": "The JSON text of the object that the preferences hold under the key."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Preferences",
+      "kind": "singleton",
+      "documentation": "The preferences of the app, one JSON object whose keys are dotted paths into nested objects, such as `audio.volume.music`. Changes reach the disk when the app goes to the background and when it stops, on the I/O pool.",
+      "functions": [
+        {
+          "name": "get",
+          "documentation": "Returns the JSON text of the value of a key, which is `null` for a key that the preferences do not hold.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key, such as `audio.volume.music`."}
+          ],
+          "returns": {"type": "string", "documentation": "The JSON text of the value, which stays valid until the next call of the service."}
+        },
+        {
+          "name": "set",
+          "documentation": "Sets the value of a key, creating the objects of its path, or removes the key for `null`.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key."},
+            {"name": "value", "type": "string", "documentation": "The JSON text of the value, which holds only valid UTF-8 and finite numbers."}
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a key and answers whether the preferences held it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the preferences held the key."}
+        }
+      ]
+    },
+    {
+      "name": "SettingsSections",
+      "kind": "registry",
+      "documentation": "The sections of the settings that subsystems and plugins keep in the preferences. Capturing the settings asks every section for its state, and applying them hands every section what the preferences hold under its key.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a section under a key of the preferences while its owner lasts.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The key of the preferences, without a dot, that no other section holds, such as `audio`."},
+            {"name": "section", "type": "object<SettingsSection>", "documentation": "The section."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the section, or 0 for a section that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<SettingsSection>", "documentation": "The handle of the section, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a section, whose key the preferences keep with what it last captured.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "section", "type": "handle<SettingsSection>", "documentation": "The handle of the section."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ResumeStore",
+      "kind": "singleton",
+      "documentation": "The state that brings the app back where it was after the system ended it in the background, as mobile systems do to free memory, in named sections such as `app`, which the scripts keep, and `navigation`, which the navigation of the interface keeps. The built-in store writes each section to the user storage when the app goes to the background and removes it when the app comes back or stops, and keeps it across a restart, so only a launch after the system ended the app, or a restart, finds it. A plugin that provides this service keeps the state elsewhere, such as in the storage of a platform.",
+      "structs": [
+        {
+          "name": "Restored",
+          "documentation": "What the launch found of a section from the run before.",
+          "fields": [
+            {"name": "value", "type": "string", "documentation": "The JSON text of the state, which is empty when the run before left none."},
+            {"name": "age", "type": "f64", "documentation": "How many seconds ago the app went to the background with the state."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "keep",
+          "documentation": "Keeps the state of a section for the next time the app goes to the background, or forgets it for an empty text.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "section", "type": "string", "documentation": "The name of the section: letters, digits, dashes and dots that start with a letter, such as `app` or `maps.camera`."},
+            {"name": "value", "type": "string", "documentation": "The JSON text of the state, or an empty text."}
+          ]
+        },
+        {
+          "name": "getRestored",
+          "documentation": "Returns what the launch found of a section from the run before, which stays the same for the whole run.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "section", "type": "string", "documentation": "The name of the section."}
+          ],
+          "returns": {"type": "struct<Restored>", "documentation": "The state and its age, whose text stays valid until the next call of the service."}
+        }
+      ]
+    }
+  ]
+}

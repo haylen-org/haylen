@@ -634,11 +634,11 @@ end)
 
 ## Resume state
 
-Mobile systems end apps in the background to free memory. A player who comes back expects the app where they left it, not at the start. The resume state is a value that only the launch after such an end reads, such as the screen and the open tab.
+Mobile systems end apps in the background to free memory. A player who comes back expects the app where they left it, not at the start. The resume state is a value that only the launch after such an end reads, such as the screen and the open tab. It is the section `app` of the resume store of the engine, the service `haylen.storage.ResumeStore`, where the navigation of `haylen.ui` keeps its own section, and a plugin that provides that service keeps both elsewhere.
 
 - The app keeps its current state with `storage.setResumeState`.
-- The engine writes it to the file `resume-state.json` of the storage folder when the app goes to the background, after the listeners of `appBackground` have run.
-- The engine removes the file when the app comes back to the foreground or stops normally.
+- The engine writes it to the file `resume/app.json` of the storage folder when the app goes to the background, after the listeners of `appBackground` have run.
+- The engine removes the file when the app comes back to the foreground or stops normally, and keeps it when the app restarts, such as after a change of the code in development.
 - So a launch after the system ended the app finds the state, and a launch after the player quit finds nothing. On the web, a page that the browser closes or discards in the background leaves the state as well.
 
 ### storage.setResumeState(value)
@@ -658,7 +658,7 @@ end
 
 ### storage.resumeState()
 
-Returns the value that the run before kept, and how many seconds ago that run went to the background. Returns nothing when the run before ended normally or never reached the background. The engine reads the file once when the app starts and removes it from the disk, so a later launch never finds it again. Every call during the run returns the same values. The app decides by the age whether the state is still worth restoring. A damaged file is removed, and the log shows the warning `The resume state "resume-state.json" is damaged, so the app starts without it.`.
+Returns the value that the run before kept, and how many seconds ago that run went to the background. Returns nothing when the run before ended normally, never reached the background and did not restart. The engine reads the file once when the app starts and removes it from the disk, so a later launch never finds it again. Every call during the run returns the same values. The app decides by the age whether the state is still worth restoring. A damaged file is removed, and the log shows the warning `The resume state "resume/app.json" is damaged, so the app starts without it.`.
 
 ```lua
 local scene = require('haylen.scene')

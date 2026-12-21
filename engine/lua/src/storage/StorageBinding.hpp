@@ -43,6 +43,9 @@ class StorageBinding final {
     static void install(lua_State* L);
 
   private:
+    // The section of the resume store that the scripts of the app keep.
+    static constexpr std::string_view kResumeSection = "app";
+
     [[nodiscard]] static haylen::storage::UserStorage& getUserStorage(lua_State* L);
     [[nodiscard]] static haylen::storage::SaveSlots& getSaveSlots(lua_State* L);
 

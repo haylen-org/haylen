@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Utf8.hpp"
 
 namespace haylen::storage {
@@ -32,6 +33,14 @@ void StoredJson::validate(const core::Json& value) {
 void StoredJson::validateKey(std::string_view key) {
     if (!core::Utf8::isValid(key)) {
         throw std::invalid_argument("A key that is not valid UTF-8 cannot be converted to JSON.");
+    }
+}
+
+core::Json StoredJson::parse(std::string_view text, std::string_view subject) {
+    try {
+        return core::Json::parse(text);
+    } catch (const core::Json::exception& failure) {
+        throw std::invalid_argument(core::JsonValidator::describe(failure, text, subject));
     }
 }
 

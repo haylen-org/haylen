@@ -544,34 +544,34 @@ TEST(ResumeStateTest, ReachesOnlyTheLaunchAfterTheBackground) {
     const test::TemporaryDirectory directory;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     UserStorage storage(jobs, directory.getPath());
-    ResumeState state(storage);
+    ResumeState state(storage, "resume/app.json");
     state.load();
     EXPECT_FALSE(state.getRestored());
 
     state.set(haylen::core::Json{{"screen", "map"}, {"day", 4}});
     state.save();
-    ASSERT_TRUE(storage.exists("resume-state.json"));
+    ASSERT_TRUE(storage.exists("resume/app.json"));
     state.discard();
-    EXPECT_FALSE(storage.exists("resume-state.json"));
+    EXPECT_FALSE(storage.exists("resume/app.json"));
 
     state.save();
-    ResumeState next(storage);
+    ResumeState next(storage, "resume/app.json");
     next.load();
     ASSERT_TRUE(next.getRestored());
     EXPECT_EQ(next.getRestored()->value, (haylen::core::Json{{"screen", "map"}, {"day", 4}}));
     EXPECT_GE(next.getRestored()->age, 0.0);
     EXPECT_LT(next.getRestored()->age, 60.0);
-    EXPECT_FALSE(storage.exists("resume-state.json"));
+    EXPECT_FALSE(storage.exists("resume/app.json"));
 
     state.set(nullptr);
     state.save();
-    EXPECT_FALSE(storage.exists("resume-state.json"));
+    EXPECT_FALSE(storage.exists("resume/app.json"));
     EXPECT_THROW(state.set(std::string(1, '\xFF')), std::invalid_argument);
 
-    storage.writeText("resume-state.json", "{\"value\": 1}");
+    storage.writeText("resume/app.json", "{\"value\": 1}");
     EXPECT_THROW(next.load(), std::runtime_error);
     EXPECT_FALSE(next.getRestored());
-    EXPECT_FALSE(storage.exists("resume-state.json"));
+    EXPECT_FALSE(storage.exists("resume/app.json"));
 }
 
 TEST(UserStorageTest, ReadsAndWritesOfTheSameFileOnTwoThreadsNeverMix) {

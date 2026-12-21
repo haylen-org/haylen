@@ -4,7 +4,6 @@
 #include <mutex>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -16,17 +15,26 @@
 #include "haylen/platform/BackgroundHoldClient.hpp"
 #include "haylen/platform/BackgroundHoldsClient.hpp"
 #include "haylen/storage/Preferences.hpp"
-#include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/SettingsStore.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
 namespace haylen::storage {
 
-// Owns the save slots, the preferences, the settings that the subsystems keep in them and the resume state of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The resume state of the run before loads when the engine starts, the current one is written when the app goes to the background, after those listeners, and removed when the app comes back or stops. These writes run on the I/O pool with the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine.
+class PreferencesService;
+class ResumeStoreService;
+class SettingsSectionsService;
+
+// Owns the save slots, the preferences, the settings that the subsystems keep in them and the resume store of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The sections of the resume store that the run before left load when the engine starts, the kept ones are written when the app goes to the background, after those listeners, and removed when the app comes back or stops, and a restart keeps them. These writes run on the I/O pool with the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine. Plugins of every language reach the preferences, the sections of the settings and the resume store through `haylen.storage.Preferences`, `haylen.storage.SettingsSections` and `haylen.storage.ResumeStore`.
 class StoragePlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.storage.Storage";
+
+    StoragePlugin();
+    ~StoragePlugin() override;
+
+    StoragePlugin(const StoragePlugin&) = delete;
+    StoragePlugin& operator=(const StoragePlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -37,10 +45,6 @@ class StoragePlugin final : public core::Plugin {
     [[nodiscard]] SettingsStore& getSettings() noexcept {
         return settings;
     }
-    [[nodiscard]] ResumeState& getResumeState();
-
-    // The state of the navigation that a router keeps, which reaches user storage when the app goes to the background or restarts and leaves it when the app comes back or stops normally.
-    [[nodiscard]] ResumeState& getNavigationState();
 
   private:
     // The writes that the app queued when it went to the background or stopped, under a hold of the time in the background. The hold ends once the writes finished, or when the system ends that time first, which logs the writes that had not finished.
@@ -48,7 +52,7 @@ class StoragePlugin final : public core::Plugin {
       public:
         // Takes the hold where the platform provides holds, and logs why the writes go on without one when the system refuses it.
         void hold(platform::BackgroundHoldsClient holds, HaylenOwner holder, const std::shared_ptr<AwayWrites>& self);
-        void add(std::string_view name, core::TaskHandle task);
+        void add(std::string name, core::TaskHandle task);
 
         // Ends the hold once the writes finished, which the I/O pool calls after them.
         void finish() noexcept;
@@ -57,7 +61,7 @@ class StoragePlugin final : public core::Plugin {
 
       private:
         struct Write {
-            std::string_view name;
+            std::string name;
             core::TaskHandle task;
         };
 
@@ -68,20 +72,21 @@ class StoragePlugin final : public core::Plugin {
 
     static constexpr std::string_view kHoldReason = "The storage writes the preferences and the resume state of the app.";
     static constexpr std::string_view kPreferences = "the preferences";
-    static constexpr std::string_view kResumeState = "the resume state";
-    static constexpr std::string_view kNavigationState = "the state of the navigation";
 
     // Logs a write of the lifecycle that failed, where the app goes on as it would without the write.
-    [[nodiscard]] static UserStorage::Done<std::monostate> reporting(std::string_view name);
+    [[nodiscard]] static UserStorage::Done<std::monostate> reporting();
 
-    // Queues the write of the changed preferences and the write or the removal of each resume state under a hold, and returns them.
-    [[nodiscard]] std::shared_ptr<AwayWrites> writeAway(core::Engine& engine, bool keepResume, bool keepNavigation);
+    // Queues the write of the changed preferences and the write or the removal of the sections of the resume store under a hold, and returns them.
+    [[nodiscard]] std::shared_ptr<AwayWrites> writeAway(core::Engine& engine, bool keepResume);
 
-    // Saves what the app changed and keeps its resume states when it goes to the background, and removes them when it comes back.
+    // Saves what the app changed and keeps its resume state when it goes to the background, and removes it when it comes back.
     void keepAway(core::Engine& engine);
     void comeBack();
 
     SettingsStore settings;
+    std::unique_ptr<PreferencesService> preferencesService;
+    std::unique_ptr<SettingsSectionsService> sections;
+    std::unique_ptr<ResumeStoreService> resume;
     HaylenObject holdsObject{};
     HaylenObject lifetimesObject{};
 
@@ -94,8 +99,6 @@ class StoragePlugin final : public core::Plugin {
     bool away = false;
     std::unique_ptr<SaveSlots> saveSlots;
     std::unique_ptr<Preferences> preferences;
-    std::unique_ptr<ResumeState> resumeState;
-    std::unique_ptr<ResumeState> navigationState;
 };
 
 } // namespace haylen::storage

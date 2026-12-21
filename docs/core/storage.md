@@ -186,7 +186,7 @@ On the web, the user data of a site belongs to one tab at a time. A second tab s
 
 ## The resume state
 
-Phones and tablets end apps in the background to free memory. The player who comes back sees the app start from scratch, unless the app brings back what they saw. The resume state does that. The app keeps a small value with [`storage.setResumeState`](../lua-api/storage.md#storagesetresumestatevalue) whenever what the player would want back changes, such as the screen, the tab or the open item. The engine writes it only when the app goes to the background and removes it when the app comes back or quits normally.
+Phones and tablets end apps in the background to free memory. The player who comes back sees the app start from scratch, unless the app brings back what they saw. The resume state does that. The app keeps a small value with [`storage.setResumeState`](../lua-api/storage.md#storagesetresumestatevalue) whenever what the player would want back changes, such as the screen, the tab or the open item. The engine writes it only when the app goes to the background and removes it when the app comes back or quits normally, and a restart, such as one after a change of the code in development, keeps it.
 
 So at the next start, [`storage.resumeState`](../lua-api/storage.md#storageresumestate) returns a value only when the system ended the app, and nothing after a normal quit. It also returns how long ago the app went to the background, and the app decides whether the state is still worth bringing back. A player who left a shop open a week ago probably wants the menu instead.
 
@@ -215,7 +215,7 @@ The resume state is not a save. It brings back a place, never progress, so the p
 
 ## From C++
 
-The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the `storage::ResumeState` of the app. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
+The context `haylen::storage` holds the same parts for C++ apps and plugins. `storage::UserStorage` is the storage folder with atomic reads and writes, which `core::Engine::getStorage` returns. The storage plugin, `storage::StoragePlugin`, owns the `storage::SaveSlots`, the `storage::Preferences`, the `storage::SettingsStore` and the resume store of the app, which keeps each of its sections in a `storage::ResumeState`. The Lua module is a thin layer over these classes, so a C++ app and a Lua app read and write the same files.
 
 Every operation of the user storage and of the save slots has a form with the suffix `Async`, such as `UserStorage::writeJsonAsync` and `SaveSlots::writeAsync`, and `Preferences` and `ResumeState` have `saveAsync`. It runs on the I/O pool, one operation at a time in the order they were queued, and hands its answer to a function on the frame thread: a `core::JobSystem::Result` with the value or the sentence of the failure. A durable operation, such as the write of a slot, commits the user storage on the I/O pool before it answers. The last argument is an owner, whose end drops the operation that did not start and the answer that did not arrive. Every Lua function with the suffix `Async` is this C++ call with a promise around it.
 
@@ -290,6 +290,63 @@ class CameraPlugin final : public core::Plugin {
 
   private:
     double fieldOfView = 60.0;
+};
+
+}
+```
+
+### Services of the contract
+
+Plugins of every language reach the storage through three services of the [plugin contract](../tools/contract.md), whose C++ clients the engine generates. A C++ plugin or app takes a client with `core::Engine::getClient`, which throws when no plugin provides the service.
+
+| Service | What it does |
+| --- | --- |
+| `haylen.storage.Preferences` | Reads, writes and removes a preference by its key, with the value as JSON text. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. |
+| `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
+| `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
+
+A plugin replaces the resume store when it provides `haylen.storage.ResumeStore` and the app chooses it, such as one that keeps the state in the storage of a platform. The scripts and the navigation then keep their state there, and the storage folder holds no file of it.
+
+```cpp
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "haylen/core/Application.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/storage/ResumeStoreClient.hpp"
+#include "haylen/storage/ResumeStoreProvider.hpp"
+
+namespace haylen::app {
+
+class CloudResume final : public storage::ResumeStoreProvider, public core::Plugin {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("cloud-resume");
+        definition.setName("Cloud resume");
+        definition.provide(storage::ResumeStoreClient::kName, getObject());
+    }
+
+    void keep(std::string_view section, std::string_view value) override {
+        // The platform keeps the text of the section.
+    }
+
+    [[nodiscard]] storage::ResumeStoreClient::Restored getRestored(std::string_view section) override {
+        return {.value = restored, .age = 0.0};
+    }
+
+  private:
+    std::string restored;
+};
+
+class Game final : public core::Application {
+  public:
+    void configurePlugins(core::PluginSet& plugins) override {
+        plugins.add(std::make_unique<CloudResume>());
+        plugins.choose(storage::ResumeStoreClient::kName, "cloud-resume");
+    }
 };
 
 }
