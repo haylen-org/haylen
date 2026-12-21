@@ -15,10 +15,10 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -159,11 +159,11 @@ int WindowBinding::fullscreen(lua_State* L) {
 // A mode is a table with its size in pixels and an optional refresh rate, such as one of the modes of `display.list()`, whose scale it ignores.
 haylen::platform::Display::Mode WindowBinding::readMode(lua_State* L, int index) {
     luaL_argexpected(L, lua_istable(L, index), 2, "table with the width and the height of a mode");
-    lua::Table::checkFields(L, index, {kModeFields});
+    const lua::Options fields(L, index, {kModeFields});
     haylen::platform::Display::Mode mode{};
-    lua::Table::readField(L, index, "width", mode.width);
-    lua::Table::readField(L, index, "height", mode.height);
-    lua::Table::readField(L, index, "refreshRate", mode.refreshRate);
+    fields.read("width", mode.width);
+    fields.read("height", mode.height);
+    fields.read("refreshRate", mode.refreshRate);
     if (mode.width <= 0 || mode.height <= 0) {
         luaL_error(L, "A fullscreen mode needs a positive \"width\" and \"height\" in pixels.");
     }
@@ -178,8 +178,8 @@ int WindowBinding::setFullscreen(lua_State* L) {
     haylen::platform::Window::Fullscreen target;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFullscreenOptions, lua::Promise::kTieOptions});
-        lua::Table::readField(L, 2, "display", target.display);
+        const lua::Options fields(L, 2, {kFullscreenOptions, lua::Promise::kTieOptions});
+        fields.read("display", target.display);
         lua_getfield(L, 2, "mode");
         if (!lua_isnil(L, -1)) {
             target.mode = readMode(L, lua_gettop(L));

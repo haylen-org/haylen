@@ -25,18 +25,19 @@ int GroupBinding::beginGroup(lua_State* L) {
     haylen::graphics2d::Renderer2D::GroupOptions options;
     if (!lua_isnoneornil(L, 1)) {
         options.order = lua::TypeConverter2D::readDrawOrder(L, 1, {kGroupFields});
-        lua::Table::readField(L, 1, "opacity", options.opacity);
-        lua::Table::readField(L, 1, "dither", options.dither);
-        if (lua_getfield(L, 1, "filter") != LUA_TNIL) {
-            options.filter = FilterBinding::read(L, "filter");
-        }
-
-        lua_pop(L, 1);
-        if (lua_getfield(L, 1, "mask") != LUA_TNIL) {
-            readMask(L, options.mask.emplace());
-        }
-
-        lua_pop(L, 1);
+        // clang-format off
+        lua::Table::readFields(L, 1, kGroupFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &options](std::string_view key) {
+            if (key == "opacity") {
+                lua::Table::readValue(L, key, options.opacity);
+            } else if (key == "dither") {
+                lua::Table::readValue(L, key, options.dither);
+            } else if (key == "filter") {
+                options.filter = FilterBinding::read(L, "filter");
+            } else {
+                readMask(L, options.mask.emplace());
+            }
+        });
+        // clang-format on
     }
 
     lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginGroup(options);
@@ -73,8 +74,15 @@ int GroupBinding::beginMask(lua_State* L) {
     haylen::graphics2d::Renderer2D::MaskOptions options;
     if (!lua_isnoneornil(L, 1)) {
         options.order = lua::TypeConverter2D::readDrawOrder(L, 1, {kMaskFields});
-        lua::Table::readField(L, 1, "mode", options.mode);
-        lua::Table::readField(L, 1, "dither", options.dither);
+        // clang-format off
+        lua::Table::readFields(L, 1, kMaskFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &options](std::string_view key) {
+            if (key == "mode") {
+                lua::Table::readValue(L, key, options.mode);
+            } else {
+                lua::Table::readValue(L, key, options.dither);
+            }
+        });
+        // clang-format on
     }
 
     lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().pushMask(options);

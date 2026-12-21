@@ -6,6 +6,7 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -18,11 +19,11 @@ void TrackedVehicle3DBinding::readWheels(lua_State* L, int index, Vehicle::Optio
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, -1, item);
         lua::Table::requireItemType(L, "wheels", item, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {VehicleParts3DBinding::kWheelFields, kWheelFields});
+        const lua::Options fields(L, -1, {VehicleParts3DBinding::kWheelFields, kWheelFields});
         Vehicle::Wheel wheel;
-        VehicleParts3DBinding::readWheel(L, -1, wheel);
-        lua::Table::readField(L, -1, "longitudinalFriction", wheel.longitudinalFriction);
-        lua::Table::readField(L, -1, "lateralFriction", wheel.lateralFriction);
+        VehicleParts3DBinding::readWheel(fields, wheel);
+        fields.read("longitudinalFriction", wheel.longitudinalFriction);
+        fields.read("lateralFriction", wheel.lateralFriction);
         options.wheels.push_back(wheel);
         lua_pop(L, 1);
     }
@@ -39,7 +40,7 @@ void TrackedVehicle3DBinding::readTrack(lua_State* L, int index, const char* fie
     }
 
     lua_pop(L, 2);
-    lua::Table::checkFields(L, -1, {kTrackFields});
+    const lua::Options fields(L, -1, {kTrackFields});
     lua_getfield(L, -1, "wheels");
     const auto count = static_cast<lua_Integer>(lua_rawlen(L, -1));
     for (lua_Integer item = 1; item <= count; ++item) {
@@ -52,18 +53,18 @@ void TrackedVehicle3DBinding::readTrack(lua_State* L, int index, const char* fie
 
     lua_pop(L, 1);
     VehicleParts3DBinding::readWheelIndex(L, -1, "drivenWheel", track.drivenWheel);
-    lua::Table::readField(L, -1, "inertia", track.inertia);
-    lua::Table::readField(L, -1, "angularDamping", track.angularDamping);
-    lua::Table::readField(L, -1, "maxBrakeTorque", track.maxBrakeTorque);
-    lua::Table::readField(L, -1, "differentialRatio", track.differentialRatio);
+    fields.read("inertia", track.inertia);
+    fields.read("angularDamping", track.angularDamping);
+    fields.read("maxBrakeTorque", track.maxBrakeTorque);
+    fields.read("differentialRatio", track.differentialRatio);
     lua_pop(L, 1);
 }
 
 TrackedVehicle3DBinding::Vehicle::Options TrackedVehicle3DBinding::readOptions(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {VehicleParts3DBinding::kChassisFields, kVehicleFields});
+    const lua::Options fields(L, index, {VehicleParts3DBinding::kChassisFields, kVehicleFields});
     Vehicle::Options options;
-    VehicleParts3DBinding::readChassis(L, index, options);
+    VehicleParts3DBinding::readChassis(L, index, fields, options);
     readWheels(L, index, options);
     readTrack(L, index, "leftTrack", options.leftTrack);
     readTrack(L, index, "rightTrack", options.rightTrack);

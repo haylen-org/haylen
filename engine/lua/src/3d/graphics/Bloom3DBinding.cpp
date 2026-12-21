@@ -9,9 +9,9 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -25,18 +25,18 @@ Bloom3D::Options Bloom3DBinding::readOptions(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFields});
-    lua::Table::readField(L, index, "intensity", options.intensity);
-    lua::Table::readField(L, index, "threshold", options.threshold);
-    lua::Table::readField(L, index, "knee", options.knee);
-    lua::Table::readField(L, index, "radius", options.radius);
-    lua::Table::readField(L, index, "levels", options.levels);
+    const lua::Options fields(L, index, {kFields});
+    fields.read("intensity", options.intensity);
+    fields.read("threshold", options.threshold);
+    fields.read("knee", options.knee);
+    fields.read("radius", options.radius);
+    fields.read("levels", options.levels);
     lua_getfield(L, index, "dirt");
     if (!lua_isnil(L, -1)) {
         options.dirt = lua::Stack::read<haylen::graphics::Texture>(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "dirtIntensity", options.dirtIntensity);
+    fields.read("dirtIntensity", options.dirtIntensity);
     return options;
 }
 

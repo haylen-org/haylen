@@ -10,6 +10,7 @@
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/3d/graphics/CameraShake3D.hpp"
 #include "haylen/3d/graphics/CameraTransition3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Ray3D.hpp"
 
@@ -67,11 +68,10 @@ class CameraControl3DBinding final {
     static constexpr std::array<std::string_view, 5> kShakeFields{"maxAngles", "maxOffset", "decay", "frequency", "seed"};
     static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
 
-    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields);
-    [[nodiscard]] static haylen::graphics3d::CameraControl3D::ReadOptions readRead(lua_State* L, int index);
+    [[nodiscard]] static haylen::graphics3d::CameraControl3D::ReadOptions readRead(const std::optional<lua::Options>& fields);
 
     // Pushes the control, keeps the camera at the index and the object to follow of the options in its user value and attaches it to the camera.
-    static Control3D& push(lua_State* L, Kind kind, int camera, int options);
+    static Control3D& push(lua_State* L, Kind kind, int camera, int options, const std::optional<lua::Options>& fields);
     [[nodiscard]] static Control3D& check(lua_State* L);
     [[nodiscard]] static std::optional<float> probe(const Control3D& control, const haylen::math::Ray3D& ray);
     [[nodiscard]] static haylen::graphics3d::CameraControl3D::Input readInput(lua_State* L, int index);

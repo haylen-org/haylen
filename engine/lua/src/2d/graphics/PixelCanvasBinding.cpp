@@ -8,9 +8,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -20,8 +20,8 @@ int PixelCanvasBinding::create(lua_State* L) {
     haylen::graphics2d::PixelCanvas::Options options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOptionFields});
-        lua::Table::readField(L, 3, "smooth", options.smooth);
+        const lua::Options fields(L, 3, {kOptionFields});
+        fields.read("smooth", options.smooth);
     }
 
     lua::Userdata::emplace<haylen::graphics2d::PixelCanvas>(L, std::make_shared<haylen::graphics2d::PixelCanvas>(lua::Runtime::getEngine(L).getGraphics(), lua::Stack::read<int>(L, 1), lua::Stack::read<int>(L, 2), options));

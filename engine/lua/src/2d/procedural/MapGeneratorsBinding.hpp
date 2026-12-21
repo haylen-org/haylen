@@ -12,6 +12,7 @@
 #include "haylen/2d/procedural/Dungeon.hpp"
 #include "haylen/2d/procedural/Maze.hpp"
 #include "haylen/2d/procedural/WaveFunctionCollapse.hpp"
+#include "haylen/lua/Options.hpp"
 
 namespace haylen::lua::procedural2d {
 
@@ -35,8 +36,8 @@ class MapGeneratorsBinding final {
     [[nodiscard]] static haylen::procedural2d::CellularAutomaton::Options readCaves(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::procedural2d::DrunkardWalk::Options readWalk(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::procedural2d::Dungeon::Options readDungeon(lua_State* L, int index, std::span<const std::string_view> extra);
-    [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Rules readRules(lua_State* L, int index);
-    [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Options readCollapse(lua_State* L, int index);
+    [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Rules readRules(lua_State* L, int index, const lua::Options& fields);
+    [[nodiscard]] static haylen::procedural2d::WaveFunctionCollapse::Options readCollapse(lua_State* L, int index, const lua::Options& fields);
     static void pushDungeon(lua_State* L, haylen::procedural2d::Dungeon::Result result);
     static void pushCollapse(lua_State* L, std::optional<haylen::spatial2d::CellGrid> tiles);
 

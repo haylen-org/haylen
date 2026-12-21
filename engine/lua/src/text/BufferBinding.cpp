@@ -10,6 +10,7 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -31,9 +32,9 @@ int BufferBinding::newBuffer(lua_State* L) {
     haylen::text::History::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kBufferFields});
-        lua::Table::readField(L, 2, "pause", options.pause);
-        lua::Table::readField(L, 2, "limit", options.limit);
+        const lua::Options fields(L, 2, {kBufferFields});
+        fields.read("pause", options.pause);
+        fields.read("limit", options.limit);
     }
 
     lua::Userdata::emplace<haylen::text::Buffer>(L, std::make_shared<haylen::text::Buffer>(haylen::text::Document(content), options));
@@ -90,7 +91,7 @@ int BufferBinding::saved(lua_State* L) {
 int BufferBinding::apply(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kTransactionFields});
+    const lua::Options fields(L, 2, {kTransactionFields});
     lua_getfield(L, 2, "changes");
     haylen::text::Transaction transaction{.changes = readChanges(L, buffer.getDocument().size()), .selectionBefore = buffer.getSelection(), .selectionAfter = {}};
     lua_pop(L, 1);
@@ -99,8 +100,8 @@ int BufferBinding::apply(lua_State* L) {
     transaction.selectionAfter = lua_isnil(L, -1) ? buffer.getSelection().map(transaction.changes) : DocumentBinding::readSelection(L, -1);
     lua_pop(L, 1);
     transaction.time = now();
-    lua::Table::readField(L, 2, "kind", transaction.kind);
-    lua::Table::readField(L, 2, "time", transaction.time);
+    fields.read("kind", transaction.kind);
+    fields.read("time", transaction.time);
 
     const EditingScope scope(L);
     buffer.apply(transaction);
@@ -116,9 +117,9 @@ int BufferBinding::replace(lua_State* L) {
     double time = now();
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kReplaceFields});
-        lua::Table::readField(L, 5, "kind", kind);
-        lua::Table::readField(L, 5, "time", time);
+        const lua::Options fields(L, 5, {kReplaceFields});
+        fields.read("kind", kind);
+        fields.read("time", time);
     }
 
     const EditingScope scope(L);
@@ -200,12 +201,12 @@ haylen::text::ChangeSet BufferBinding::readChanges(lua_State* L, std::size_t len
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, list, item);
         lua::Table::requireItemType(L, "changes", item, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kChangeFields});
+        const lua::Options fields(L, -1, {kChangeFields});
         haylen::text::ChangeSet::Change change;
-        lua::Table::readField(L, -1, "from", change.from);
+        fields.read("from", change.from);
         change.to = change.from;
-        lua::Table::readField(L, -1, "to", change.to);
-        lua::Table::readField(L, -1, "text", change.text);
+        fields.read("to", change.to);
+        fields.read("text", change.text);
         changes.push_back(std::move(change));
         lua_pop(L, 1);
     }

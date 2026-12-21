@@ -14,8 +14,8 @@
 #include "haylen/2d/physics/Terrain2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "math/Polygon2DBinding.hpp"
 
@@ -32,14 +32,14 @@ namespace haylen::lua::physics2d {
 
 haylen::physics2d::Explosion2D::Options DestructionBinding::readExplosion(lua_State* L, int index, haylen::physics2d::Explosion2D::Options options) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kExplosionFields});
-    lua::Table::readField(L, index, "x", options.center.x);
-    lua::Table::readField(L, index, "y", options.center.y);
-    lua::Table::readField(L, index, "radius", options.radius);
-    lua::Table::readField(L, index, "impulse", options.impulse);
-    lua::Table::readField(L, index, "falloff", options.falloff);
-    lua::Table::readField(L, index, "occlusion", options.occlusion);
-    options.filter = ShapeBinding::readFilter(L, index, options.filter);
+    const lua::Options fields(L, index, {kExplosionFields});
+    fields.read("x", options.center.x);
+    fields.read("y", options.center.y);
+    fields.read("radius", options.radius);
+    fields.read("impulse", options.impulse);
+    fields.read("falloff", options.falloff);
+    fields.read("occlusion", options.occlusion);
+    options.filter = ShapeBinding::readFilter(fields, options.filter);
     return options;
 }
 
@@ -68,17 +68,17 @@ int DestructionBinding::newTerrain(lua_State* L) {
     haylen::physics2d::Terrain2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kTerrainFields});
-        lua::Table::readField(L, 2, "columns", options.columns);
-        lua::Table::readField(L, 2, "rows", options.rows);
-        lua::Table::readField(L, 2, "cellSize", options.cellSize);
-        lua::Table::readField(L, 2, "x", options.origin.x);
-        lua::Table::readField(L, 2, "y", options.origin.y);
-        lua::Table::readField(L, 2, "chunkSize", options.chunkSize);
-        lua::Table::readField(L, 2, "simplifyTolerance", options.simplifyTolerance);
-        lua::Table::readField(L, 2, "friction", options.shape.friction);
-        lua::Table::readField(L, 2, "restitution", options.shape.restitution);
-        options.shape.filter = ShapeBinding::readFilter(L, 2, {});
+        const lua::Options fields(L, 2, {kTerrainFields});
+        fields.read("columns", options.columns);
+        fields.read("rows", options.rows);
+        fields.read("cellSize", options.cellSize);
+        fields.read("x", options.origin.x);
+        fields.read("y", options.origin.y);
+        fields.read("chunkSize", options.chunkSize);
+        fields.read("simplifyTolerance", options.simplifyTolerance);
+        fields.read("friction", options.shape.friction);
+        fields.read("restitution", options.shape.restitution);
+        options.shape.filter = ShapeBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Terrain2D>>(L, world, options);
@@ -234,11 +234,11 @@ int DestructionBinding::fracture(lua_State* L) {
     haylen::physics2d::Fracture2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFractureFields});
-        lua::Table::readField(L, 2, "pieces", options.pieces);
-        lua::Table::readField(L, 2, "impact", options.impact);
-        lua::Table::readField(L, 2, "seed", options.seed);
-        lua::Table::readField(L, 2, "minimumArea", options.minimumArea);
+        const lua::Options fields(L, 2, {kFractureFields});
+        fields.read("pieces", options.pieces);
+        fields.read("impact", options.impact);
+        fields.read("seed", options.seed);
+        fields.read("minimumArea", options.minimumArea);
     }
 
     const std::vector<haylen::physics2d::Body2D> pieces = haylen::physics2d::Fracture2D::shatter(body, options);
@@ -251,11 +251,11 @@ int DestructionBinding::splitPolygon(lua_State* L) {
     haylen::physics2d::Fracture2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFractureFields});
-        lua::Table::readField(L, 2, "pieces", options.pieces);
-        lua::Table::readField(L, 2, "impact", options.impact);
-        lua::Table::readField(L, 2, "seed", options.seed);
-        lua::Table::readField(L, 2, "minimumArea", options.minimumArea);
+        const lua::Options fields(L, 2, {kFractureFields});
+        fields.read("pieces", options.pieces);
+        fields.read("impact", options.impact);
+        fields.read("seed", options.seed);
+        fields.read("minimumArea", options.minimumArea);
     }
 
     lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::Polygon2DBinding::readShape(L, 1), options));

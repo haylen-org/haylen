@@ -14,9 +14,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -52,23 +52,23 @@ std::size_t CrowdBinding::findFilter(ScriptedCrowd3D& self, const haylen::naviga
 haylen::navigation3d::Crowd::AgentOptions CrowdBinding::readAgent(lua_State* L, ScriptedCrowd3D& self, int index) {
     haylen::navigation3d::Crowd::AgentOptions options;
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {NavigationOptions::kAgentFields});
-    lua::Table::readField(L, index, "position", options.position);
-    lua::Table::readField(L, index, "radius", options.radius);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "maxSpeed", options.maxSpeed);
-    lua::Table::readField(L, index, "maxAcceleration", options.maxAcceleration);
-    lua::Table::readField(L, index, "collisionRange", options.collisionRange);
-    lua::Table::readField(L, index, "pathOptimizationRange", options.pathOptimizationRange);
-    lua::Table::readField(L, index, "separationWeight", options.separationWeight);
-    lua::Table::readField(L, index, "avoidance", options.avoidance);
-    lua::Table::readField(L, index, "anticipateTurns", options.anticipateTurns);
-    lua::Table::readField(L, index, "optimizeVisibility", options.optimizeVisibility);
-    lua::Table::readField(L, index, "optimizeTopology", options.optimizeTopology);
-    lua::Table::readField(L, index, "separation", options.separation);
-    lua::Table::readField(L, index, "linkTraversal", options.linkTraversal);
-    lua::Table::readField(L, index, "jumpHeight", options.jumpHeight);
-    lua::Table::readField(L, index, "climbSpeed", options.climbSpeed);
+    const lua::Options fields(L, index, {NavigationOptions::kAgentFields});
+    fields.read("position", options.position);
+    fields.read("radius", options.radius);
+    fields.read("height", options.height);
+    fields.read("maxSpeed", options.maxSpeed);
+    fields.read("maxAcceleration", options.maxAcceleration);
+    fields.read("collisionRange", options.collisionRange);
+    fields.read("pathOptimizationRange", options.pathOptimizationRange);
+    fields.read("separationWeight", options.separationWeight);
+    fields.read("avoidance", options.avoidance);
+    fields.read("anticipateTurns", options.anticipateTurns);
+    fields.read("optimizeVisibility", options.optimizeVisibility);
+    fields.read("optimizeTopology", options.optimizeTopology);
+    fields.read("separation", options.separation);
+    fields.read("linkTraversal", options.linkTraversal);
+    fields.read("jumpHeight", options.jumpHeight);
+    fields.read("climbSpeed", options.climbSpeed);
 
     lua_getfield(L, index, "filter");
     if (!lua_isnil(L, -1)) {

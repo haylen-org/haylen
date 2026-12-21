@@ -1,6 +1,7 @@
 #include "3d/graphics/Gizmo3DBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <initializer_list>
 #include <memory>
@@ -18,6 +19,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -36,7 +38,7 @@ Gizmo3D& Gizmo3DBinding::check(lua_State* L) {
 }
 
 // The mode takes the first mode of the list when the table names the list without a mode, so a gizmo that only rotates needs no mode of its own.
-Gizmo::Options Gizmo3DBinding::readOptions(lua_State* L, int index, Gizmo::Options options) {
+Gizmo::Options Gizmo3DBinding::readOptions(lua_State* L, const lua::Options& fields, int index, Gizmo::Options options) {
     lua_getfield(L, index, "modes");
     const bool hasModes = !lua_isnil(L, -1);
     if (hasModes) {
@@ -51,8 +53,8 @@ Gizmo::Options Gizmo3DBinding::readOptions(lua_State* L, int index, Gizmo::Optio
         options.mode = options.modes.move ? GizmoMode::Move : (options.modes.rotate ? GizmoMode::Rotate : GizmoMode::Scale);
     }
 
-    lua::Table::readField(L, index, "mode", options.mode);
-    lua::Table::readField(L, index, "space", options.space);
+    fields.read("mode", options.mode);
+    fields.read("space", options.space);
     for (const auto& [name, axes] : {std::pair{"moveAxes", &options.moveAxes}, std::pair{"rotateAxes", &options.rotateAxes}, std::pair{"scaleAxes", &options.scaleAxes}}) {
         lua_getfield(L, index, name);
         if (!lua_isnil(L, -1)) {
@@ -61,20 +63,20 @@ Gizmo::Options Gizmo3DBinding::readOptions(lua_State* L, int index, Gizmo::Optio
         lua_pop(L, 1);
     }
 
-    lua::Table::readField(L, index, "viewMove", options.viewMove);
-    lua::Table::readField(L, index, "viewRotate", options.viewRotate);
-    lua::Table::readField(L, index, "uniformScale", options.uniformScale);
-    lua::Table::readField(L, index, "size", options.size);
-    lua::Table::readField(L, index, "hitRadius", options.hitRadius);
-    lua::Table::readField(L, index, "touchHitRadius", options.touchHitRadius);
+    fields.read("viewMove", options.viewMove);
+    fields.read("viewRotate", options.viewRotate);
+    fields.read("uniformScale", options.uniformScale);
+    fields.read("size", options.size);
+    fields.read("hitRadius", options.hitRadius);
+    fields.read("touchHitRadius", options.touchHitRadius);
     lua_getfield(L, index, "snap");
     if (!lua_isnil(L, -1)) {
         options.snap = readSnap(L, lua_gettop(L));
     }
     lua_pop(L, 1);
 
-    lua::Table::readField(L, index, "snapping", options.snapping);
-    lua::Table::readField(L, index, "steerSpeed", options.steerSpeed);
+    fields.read("snapping", options.snapping);
+    fields.read("steerSpeed", options.steerSpeed);
     return options;
 }
 
@@ -108,11 +110,11 @@ void Gizmo3DBinding::pushModes(lua_State* L, const Gizmo::Modes& modes) {
 
 Gizmo::Axes Gizmo3DBinding::readAxes(lua_State* L, int index, std::string_view option) {
     lua::Table::requireType(L, option, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kAxesFields});
+    const lua::Options fields(L, index, {kAxesFields});
     Gizmo::Axes axes{};
-    lua::Table::readField(L, index, "x", axes.x);
-    lua::Table::readField(L, index, "y", axes.y);
-    lua::Table::readField(L, index, "z", axes.z);
+    fields.read("x", axes.x);
+    fields.read("y", axes.y);
+    fields.read("z", axes.z);
     return axes;
 }
 
@@ -128,11 +130,11 @@ void Gizmo3DBinding::pushAxes(lua_State* L, const Gizmo::Axes& axes) {
 
 Gizmo::Snap Gizmo3DBinding::readSnap(lua_State* L, int index) {
     lua::Table::requireType(L, "snap", LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kSnapFields});
+    const lua::Options fields(L, index, {kSnapFields});
     Gizmo::Snap snap{};
-    lua::Table::readField(L, index, "move", snap.move);
-    lua::Table::readField(L, index, "rotate", snap.rotate);
-    lua::Table::readField(L, index, "scale", snap.scale);
+    fields.read("move", snap.move);
+    fields.read("rotate", snap.rotate);
+    fields.read("scale", snap.scale);
     return snap;
 }
 
@@ -148,18 +150,18 @@ void Gizmo3DBinding::pushSnap(lua_State* L, const Gizmo::Snap& snap) {
 
 Gizmo::Input Gizmo3DBinding::readInput(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kInputFields});
+    const lua::Options fields(L, index, {kInputFields});
     Gizmo::Input input{};
-    lua::Table::readField(L, index, "pointer", input.pointer);
-    lua::Table::readField(L, index, "ray", input.ray);
-    lua::Table::readField(L, index, "down", input.down);
-    lua::Table::readField(L, index, "touch", input.touch);
-    lua::Table::readField(L, index, "steer", input.steer);
-    lua::Table::readField(L, index, "mode", input.mode);
-    lua::Table::readField(L, index, "nextMode", input.nextMode);
-    lua::Table::readField(L, index, "toggleSpace", input.toggleSpace);
-    lua::Table::readField(L, index, "nextHandle", input.nextHandle);
-    lua::Table::readField(L, index, "snap", input.snap);
+    fields.read("pointer", input.pointer);
+    fields.read("ray", input.ray);
+    fields.read("down", input.down);
+    fields.read("touch", input.touch);
+    fields.read("steer", input.steer);
+    fields.read("mode", input.mode);
+    fields.read("nextMode", input.nextMode);
+    fields.read("toggleSpace", input.toggleSpace);
+    fields.read("nextHandle", input.nextHandle);
+    fields.read("snap", input.snap);
     return input;
 }
 
@@ -177,9 +179,9 @@ Gizmo3DBinding::Pointer Gizmo3DBinding::readPointer(lua_State* L, const Camera3D
     std::optional<haylen::math::Rect2D> destination;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
-        lua::Table::checkFields(L, options, {kPointerFields});
-        lua::Table::readField(L, options, "touch", pointer.touch);
-        lua::Table::readField(L, options, "destination", destination);
+        const lua::Options fields(L, options, {kPointerFields});
+        fields.read("touch", pointer.touch);
+        fields.read("destination", destination);
     }
 
     pointer.destination = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();
@@ -205,29 +207,30 @@ void Gizmo3DBinding::pushHandle(lua_State* L, const haylen::graphics::GizmoHandl
 
 int Gizmo3DBinding::create(lua_State* L) {
     Gizmo::Options options{};
+    std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        options = readOptions(L, 1, options);
+        fields = lua::Options(L, 1, {kFields});
+        options = readOptions(L, *fields, 1, options);
     }
 
     const auto gizmo = std::make_shared<Gizmo3D>(lua::Runtime::getEngine(L).getGraphics(), options);
     lua::Userdata::emplace<Gizmo3D>(L, gizmo);
     const int created = lua_gettop(L);
-    if (lua_isnoneornil(L, 1)) {
+    if (!fields) {
         return 1;
     }
 
     haylen::math::Transform3D transform = gizmo->getGizmo().getTransform();
-    lua::Table::readField(L, 1, "position", transform.position);
-    lua::Table::readField(L, 1, "rotation", transform.rotation);
-    lua::Table::readField(L, 1, "scale", transform.scale);
+    fields->read("position", transform.position);
+    fields->read("rotation", transform.rotation);
+    fields->read("scale", transform.scale);
     gizmo->getGizmo().setTransform(transform);
 
     bool visible = true;
     std::uint32_t layers = gizmo->getLayers();
-    lua::Table::readField(L, 1, "visible", visible);
-    lua::Table::readField(L, 1, "layers", layers);
+    fields->read("visible", visible);
+    fields->read("layers", layers);
     gizmo->setVisible(visible);
     gizmo->setLayers(layers);
     lua_getfield(L, 1, "world");
@@ -443,8 +446,8 @@ int Gizmo3DBinding::readInputTable(lua_State* L) {
     std::size_t gamepad = 1;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kReadFields});
-        lua::Table::readField(L, 2, "gamepad", gamepad);
+        const lua::Options fields(L, 2, {kReadFields});
+        fields.read("gamepad", gamepad);
     }
     if (gamepad < 1 || gamepad > haylen::input::Input::kMaxGamepads) {
         throw std::invalid_argument("The option \"gamepad\" of a gizmo counts the gamepads from 1.");
@@ -557,15 +560,15 @@ int Gizmo3DBinding::nextMode(lua_State* L) {
 int Gizmo3DBinding::addPointHandle(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kPointHandleFields});
+    const lua::Options fields(L, 2, {kPointHandleFields});
     GizmoPointHandle::Options options{};
-    lua::Table::readField(L, 2, "name", options.name);
-    lua::Table::readField(L, 2, "point", options.point);
-    lua::Table::readField(L, 2, "anchor", options.anchor);
-    lua::Table::readField(L, 2, "constraint", options.constraint);
-    lua::Table::readField(L, 2, "direction", options.direction);
-    lua::Table::readField(L, 2, "color", options.color);
-    lua::Table::readField(L, 2, "radius", options.radius);
+    fields.read("name", options.name);
+    fields.read("point", options.point);
+    fields.read("anchor", options.anchor);
+    fields.read("constraint", options.constraint);
+    fields.read("direction", options.direction);
+    fields.read("color", options.color);
+    fields.read("radius", options.radius);
     lua_getfield(L, 2, "modes");
     if (!lua_isnil(L, -1)) {
         options.modes = readModes(L, lua_gettop(L));
@@ -582,8 +585,10 @@ int Gizmo3DBinding::addPointHandle(lua_State* L) {
 int Gizmo3DBinding::addHandle(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
     luaL_checktype(L, 2, LUA_TTABLE);
-    std::string name;
-    lua::Table::readField(L, 2, "name", name);
+    // The handler is a table of the app, which may hold fields of its own, so only its name and functions are read.
+    lua_getfield(L, 2, "name");
+    const std::string name = lua_isstring(L, -1) != 0 ? lua::Stack::read<std::string>(L, -1) : std::string();
+    lua_pop(L, 1);
     if (name.empty()) {
         throw std::invalid_argument("A gizmo handler needs a \"name\" that no other handle of the gizmo takes.");
     }

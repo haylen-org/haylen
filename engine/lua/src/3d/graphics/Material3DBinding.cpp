@@ -9,8 +9,8 @@
 #include "graphics/ShaderValueBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -21,33 +21,33 @@ int Material3DBinding::create(lua_State* L) {
     Material3D::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        lua::Table::readField(L, 1, "shader", options.shader);
-        lua::Table::readField(L, 1, "softDistance", options.softDistance);
-        lua::Table::readField(L, 1, "model", options.model);
-        lua::Table::readField(L, 1, "baseColor", options.baseColor);
-        lua::Table::readField(L, 1, "baseColorTexture", options.baseColorTexture);
-        lua::Table::readField(L, 1, "metallic", options.metallic);
-        lua::Table::readField(L, 1, "roughness", options.roughness);
-        lua::Table::readField(L, 1, "metallicRoughnessTexture", options.metallicRoughnessTexture);
-        lua::Table::readField(L, 1, "normalTexture", options.normalTexture);
-        lua::Table::readField(L, 1, "normalScale", options.normalScale);
-        lua::Table::readField(L, 1, "occlusionTexture", options.occlusionTexture);
-        lua::Table::readField(L, 1, "occlusionStrength", options.occlusionStrength);
-        lua::Table::readField(L, 1, "emissiveColor", options.emissiveColor);
-        lua::Table::readField(L, 1, "emissiveTexture", options.emissiveTexture);
-        lua::Table::readField(L, 1, "emissiveStrength", options.emissiveStrength);
-        lua::Table::readField(L, 1, "alphaMode", options.alphaMode);
-        lua::Table::readField(L, 1, "alphaCutoff", options.alphaCutoff);
-        lua::Table::readField(L, 1, "depthWrite", options.depthWrite);
-        lua::Table::readField(L, 1, "transmission", options.transmission);
-        lua::Table::readField(L, 1, "ior", options.ior);
-        lua::Table::readField(L, 1, "refraction", options.refraction);
-        lua::Table::readField(L, 1, "thickness", options.thickness);
-        lua::Table::readField(L, 1, "attenuationColor", options.attenuationColor);
-        lua::Table::readField(L, 1, "attenuationDistance", options.attenuationDistance);
-        lua::Table::readField(L, 1, "doubleSided", options.doubleSided);
-        lua::Table::readField(L, 1, "overlay", options.overlay);
+        const lua::Options fields(L, 1, {kFields});
+        fields.read("shader", options.shader);
+        fields.read("softDistance", options.softDistance);
+        fields.read("model", options.model);
+        fields.read("baseColor", options.baseColor);
+        fields.read("baseColorTexture", options.baseColorTexture);
+        fields.read("metallic", options.metallic);
+        fields.read("roughness", options.roughness);
+        fields.read("metallicRoughnessTexture", options.metallicRoughnessTexture);
+        fields.read("normalTexture", options.normalTexture);
+        fields.read("normalScale", options.normalScale);
+        fields.read("occlusionTexture", options.occlusionTexture);
+        fields.read("occlusionStrength", options.occlusionStrength);
+        fields.read("emissiveColor", options.emissiveColor);
+        fields.read("emissiveTexture", options.emissiveTexture);
+        fields.read("emissiveStrength", options.emissiveStrength);
+        fields.read("alphaMode", options.alphaMode);
+        fields.read("alphaCutoff", options.alphaCutoff);
+        fields.read("depthWrite", options.depthWrite);
+        fields.read("transmission", options.transmission);
+        fields.read("ior", options.ior);
+        fields.read("refraction", options.refraction);
+        fields.read("thickness", options.thickness);
+        fields.read("attenuationColor", options.attenuationColor);
+        fields.read("attenuationDistance", options.attenuationDistance);
+        fields.read("doubleSided", options.doubleSided);
+        fields.read("overlay", options.overlay);
     }
 
     lua::Userdata::emplace<Material3D>(L, Material3D::create(options));

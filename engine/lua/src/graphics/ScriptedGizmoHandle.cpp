@@ -1,11 +1,12 @@
 #include "graphics/ScriptedGizmoHandle.hpp"
 
 #include <cmath>
+#include <optional>
 #include <utility>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics {
@@ -224,12 +225,12 @@ GizmoPiece ScriptedGizmoHandle::readPiece(lua_State* L) {
     }
 
     const int index = lua_gettop(L);
-    lua::Table::checkFields(L, index, {kPieceFields});
+    const lua::Options fields(L, index, {kPieceFields});
     GizmoPiece piece{};
-    lua::Table::readField(L, index, "shape", piece.shape);
-    lua::Table::readField(L, index, "transform", piece.transform);
-    lua::Table::readField(L, index, "color", piece.color);
-    lua::Table::readField(L, index, "tube", piece.tube);
+    fields.read("shape", piece.shape);
+    fields.read("transform", piece.transform);
+    fields.read("color", piece.color);
+    fields.read("tube", piece.tube);
     return piece;
 }
 

@@ -1,6 +1,7 @@
 #include "3d/physics/Cast3DBinding.hpp"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "3d/physics/BodyBinding.hpp"
@@ -10,8 +11,8 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -44,14 +45,14 @@ int Cast3DBinding::addRaycast(lua_State* L) {
     haylen::physics3d::Raycast3D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kRayFields, World3DQueryBinding::kFilterFields});
+        const lua::Options fields(L, 2, {kRayFields, World3DQueryBinding::kFilterFields});
         options.body = readBody(L, 2);
-        lua::Table::readField(L, 2, "origin", options.origin);
-        lua::Table::readField(L, 2, "direction", options.direction);
-        lua::Table::readField(L, 2, "length", options.length);
-        lua::Table::readField(L, 2, "enabled", options.enabled);
+        fields.read("origin", options.origin);
+        fields.read("direction", options.direction);
+        fields.read("length", options.length);
+        fields.read("enabled", options.enabled);
         World3DQueryBinding::Filter filter;
-        World3DQueryBinding::readFilterFields(L, 2, filter);
+        World3DQueryBinding::readFilterFields(L, 2, fields, filter);
         options.mask = filter.mask;
         options.sensors = filter.sensors;
         options.ignore = std::move(filter.ignore);
@@ -68,7 +69,7 @@ int Cast3DBinding::addRaycast(lua_State* L) {
 int Cast3DBinding::addShapeCast(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kShapeFields, World3DQueryBinding::kFilterFields});
+    const lua::Options fields(L, 2, {kShapeFields, World3DQueryBinding::kFilterFields});
     haylen::physics3d::ShapeCast3D::Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
         luaL_error(L, "A shape cast needs the option \"shape\", such as \"physics3d.newSphere(0.3)\".");
@@ -77,12 +78,12 @@ int Cast3DBinding::addShapeCast(lua_State* L) {
     options.shape = CollisionShape3DBinding::check(L, -1);
     lua_pop(L, 1);
     options.body = readBody(L, 2);
-    lua::Table::readField(L, 2, "position", options.position);
-    lua::Table::readField(L, 2, "rotation", options.rotation);
-    lua::Table::readField(L, 2, "motion", options.motion);
-    lua::Table::readField(L, 2, "enabled", options.enabled);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("motion", options.motion);
+    fields.read("enabled", options.enabled);
     World3DQueryBinding::Filter filter;
-    World3DQueryBinding::readFilterFields(L, 2, filter);
+    World3DQueryBinding::readFilterFields(L, 2, fields, filter);
     options.mask = filter.mask;
     options.sensors = filter.sensors;
     options.ignore = std::move(filter.ignore);
@@ -159,7 +160,7 @@ template <typename Cast> int Cast3DBinding::setIgnore(lua_State* L) {
     lua_pushvalue(L, 3);
     lua_setfield(L, -2, "ignore");
     World3DQueryBinding::Filter filter;
-    World3DQueryBinding::readFilterFields(L, lua_gettop(L), filter);
+    World3DQueryBinding::readFilterFields(L, lua_gettop(L), lua::Options::unchecked(L, -1), filter);
     scripted.helper.setIgnore(std::move(filter.ignore));
     return 0;
 }

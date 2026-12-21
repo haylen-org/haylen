@@ -24,6 +24,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -33,9 +34,9 @@
 
 namespace haylen::lua::animation2d {
 
-float Animation2DBinding::readFramesPerSecond(lua_State* L, int index) {
+float Animation2DBinding::readFramesPerSecond(lua_State* L, const lua::Options& fields, int index) {
     float framesPerSecond = 10.0F;
-    lua::Table::readField(L, index, "framesPerSecond", framesPerSecond);
+    fields.read("framesPerSecond", framesPerSecond);
     luaL_argcheck(L, framesPerSecond > 0.0F, index, "framesPerSecond must be positive");
     return framesPerSecond;
 }
@@ -44,18 +45,18 @@ float Animation2DBinding::readFramesPerSecond(lua_State* L, int index) {
 int Animation2DBinding::fromGrid(lua_State* L) {
     haylen::graphics::Texture texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kGridFields});
+    const lua::Options fields(L, 2, {kGridFields});
 
     haylen::animation2d::Animation::GridOptions options;
-    lua::Table::readField(L, 2, "frameWidth", options.frameSize.x);
-    lua::Table::readField(L, 2, "frameHeight", options.frameSize.y);
-    lua::Table::readField(L, 2, "loop", options.loop);
-    lua::Table::readField(L, 2, "margin", options.margin);
-    lua::Table::readField(L, 2, "spacing", options.spacing);
-    lua::Table::readField(L, 2, "ticksPerFrame", options.ticksPerFrame);
-    options.framesPerSecond = readFramesPerSecond(L, 2);
+    fields.read("frameWidth", options.frameSize.x);
+    fields.read("frameHeight", options.frameSize.y);
+    fields.read("loop", options.loop);
+    fields.read("margin", options.margin);
+    fields.read("spacing", options.spacing);
+    fields.read("ticksPerFrame", options.ticksPerFrame);
+    options.framesPerSecond = readFramesPerSecond(L, fields, 2);
     std::vector<int> cells;
-    lua::Table::readField(L, 2, "cells", cells);
+    fields.read("cells", cells);
 
     for (const int cell : cells) {
         options.cells.push_back(cell - 1);
@@ -72,9 +73,9 @@ int Animation2DBinding::fromFrames(lua_State* L) {
     float fps = 10.0F;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kTimingFields});
-        fps = readFramesPerSecond(L, 3);
-        lua::Table::readField(L, 3, "loop", animation.loop);
+        const lua::Options fields(L, 3, {kTimingFields});
+        fps = readFramesPerSecond(L, fields, 3);
+        fields.read("loop", animation.loop);
     }
 
     const auto count = static_cast<lua_Integer>(luaL_len(L, 2));
@@ -102,18 +103,18 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
     }
 
     lua_pop(L, 1);
-    lua::Table::checkFields(L, table, {kFrameFields});
+    const lua::Options tableFields(L, table, {kFrameFields});
     haylen::animation2d::SpriteFrame frame{.duration = duration};
-    lua::Table::readField(L, table, "source", frame.source);
+    tableFields.read("source", frame.source);
     frame.originalSize = frame.source.getSize();
-    lua::Table::readField(L, table, "duration", frame.duration);
-    lua::Table::readField(L, table, "ticks", frame.ticks);
+    tableFields.read("duration", frame.duration);
+    tableFields.read("ticks", frame.ticks);
     if (lua_getfield(L, table, "pivot") != LUA_TNIL) {
         frame.pivot = lua::Stack::read<haylen::math::Vec2>(L, -1);
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, table, "events", frame.events);
+    tableFields.read("events", frame.events);
 
     if (lua_getfield(L, table, "boxes") != LUA_TNIL) {
         lua::Table::requireType(L, "boxes", LUA_TTABLE);
@@ -121,13 +122,13 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
         for (lua_Integer place = 1; place <= static_cast<lua_Integer>(luaL_len(L, boxes)); ++place) {
             lua_rawgeti(L, boxes, place);
             lua::Table::requireItemType(L, "boxes", place, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kBoxFields});
+            const lua::Options topFields(L, -1, {kBoxFields});
             haylen::animation2d::SpriteFrame::Box box;
-            lua::Table::readField(L, -1, "name", box.name);
-            lua::Table::readField(L, -1, "x", box.area.x);
-            lua::Table::readField(L, -1, "y", box.area.y);
-            lua::Table::readField(L, -1, "width", box.area.width);
-            lua::Table::readField(L, -1, "height", box.area.height);
+            topFields.read("name", box.name);
+            topFields.read("x", box.area.x);
+            topFields.read("y", box.area.y);
+            topFields.read("width", box.area.width);
+            topFields.read("height", box.area.height);
             frame.boxes.push_back(std::move(box));
             lua_pop(L, 1);
         }
@@ -141,11 +142,11 @@ haylen::animation2d::SpriteFrame Animation2DBinding::readFrame(lua_State* L, int
         for (lua_Integer place = 1; place <= static_cast<lua_Integer>(luaL_len(L, points)); ++place) {
             lua_rawgeti(L, points, place);
             lua::Table::requireItemType(L, "points", place, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kPointFields});
+            const lua::Options topFields(L, -1, {kPointFields});
             haylen::animation2d::SpriteFrame::Point point;
-            lua::Table::readField(L, -1, "name", point.name);
-            lua::Table::readField(L, -1, "x", point.position.x);
-            lua::Table::readField(L, -1, "y", point.position.y);
+            topFields.read("name", point.name);
+            topFields.read("x", point.position.x);
+            topFields.read("y", point.position.y);
             frame.points.push_back(std::move(point));
             lua_pop(L, 1);
         }
@@ -559,9 +560,9 @@ int Animation2DBinding::atlasAnimationFromFrames(lua_State* L) {
     haylen::animation2d::Animation::Loop loop = haylen::animation2d::Animation::Loop::Loop;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kTimingFields});
-        fps = readFramesPerSecond(L, 3);
-        lua::Table::readField(L, 3, "loop", loop);
+        const lua::Options fields(L, 3, {kTimingFields});
+        fps = readFramesPerSecond(L, fields, 3);
+        fields.read("loop", loop);
     }
 
     lua::Userdata::emplace<haylen::animation2d::Animation>(L, atlas.animationFromFrames(names, fps, loop));

@@ -16,9 +16,9 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 
@@ -42,8 +42,8 @@ int TapBinding::tapMaster(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kTapFields});
-        lua::Table::readField(L, 1, "seconds", seconds);
+        const lua::Options fields(L, 1, {kTapFields});
+        fields.read("seconds", seconds);
         if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);

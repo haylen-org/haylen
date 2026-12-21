@@ -15,9 +15,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -37,18 +37,18 @@ int FluidBinding::newFluid(lua_State* L) {
     haylen::physics2d::Fluid2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFluidFields});
-        lua::Table::readField(L, 2, "radius", options.radius);
-        lua::Table::readField(L, 2, "smoothingRadius", options.smoothingRadius);
-        lua::Table::readField(L, 2, "density", options.density);
-        lua::Table::readField(L, 2, "friction", options.friction);
-        lua::Table::readField(L, 2, "restitution", options.restitution);
-        lua::Table::readField(L, 2, "viscosity", options.viscosity);
-        lua::Table::readField(L, 2, "iterations", options.iterations);
-        lua::Table::readField(L, 2, "gravityScale", options.gravityScale);
-        lua::Table::readField(L, 2, "maxSpeed", options.maxSpeed);
-        lua::Table::readField(L, 2, "maxParticles", options.maxParticles);
-        options.filter = ShapeBinding::readFilter(L, 2, {});
+        const lua::Options fields(L, 2, {kFluidFields});
+        fields.read("radius", options.radius);
+        fields.read("smoothingRadius", options.smoothingRadius);
+        fields.read("density", options.density);
+        fields.read("friction", options.friction);
+        fields.read("restitution", options.restitution);
+        fields.read("viscosity", options.viscosity);
+        fields.read("iterations", options.iterations);
+        fields.read("gravityScale", options.gravityScale);
+        fields.read("maxSpeed", options.maxSpeed);
+        fields.read("maxParticles", options.maxParticles);
+        options.filter = ShapeBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Fluid2D>>(L, world, options);
@@ -142,12 +142,12 @@ int FluidBinding::draw(lua_State* L) {
     float ball = fluid.getOptions().smoothingRadius * kBallRadius;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields});
-        lua::Table::readField(L, 2, "radius", ball);
-        lua::Table::readField(L, 2, "color", style.color);
-        lua::Table::readField(L, 2, "outlineColor", style.outlineColor);
-        lua::Table::readField(L, 2, "outlineWidth", style.outlineWidth);
-        lua::Table::readField(L, 2, "threshold", style.threshold);
+        const lua::Options fields(L, 2, {kDrawFields, lua::TypeConverter2D::kDrawOrderFields});
+        fields.read("radius", ball);
+        fields.read("color", style.color);
+        fields.read("outlineColor", style.outlineColor);
+        fields.read("outlineWidth", style.outlineWidth);
+        fields.read("threshold", style.threshold);
     }
 
     if (fluid.size() > 0) {

@@ -25,7 +25,6 @@ class SignalFilterBinding final {
     // Reads the values of an update from the index on into the buffer, and returns whether they came as a `Vec2`.
     static bool readValues(lua_State* L, int index, int dimensions, std::span<float> values);
     static int pushValues(lua_State* L, std::span<const float> values, bool vector);
-    static void checkOptions(lua_State* L, std::span<const std::string_view> fields);
 
     static int newLowPass(lua_State* L);
     static int newMovingAverage(lua_State* L);

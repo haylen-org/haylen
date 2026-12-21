@@ -15,6 +15,7 @@
 #include "haylen/3d/physics/RayBatch3D.hpp"
 #include "haylen/3d/physics/RaycastHit3D.hpp"
 #include "haylen/3d/physics/ShapeHit3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/math/Quat.hpp"
 
@@ -65,7 +66,7 @@ class World3DQueryBinding final {
         }
     };
     static constexpr std::array<std::string_view, 3> kFilterFields{"mask", "sensors", "ignore"};
-    static void readFilterFields(lua_State* L, int index, Filter& filter);
+    static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter);
 
   private:
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};

@@ -6,8 +6,8 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/ShuffleBag.hpp"
@@ -48,9 +48,9 @@ int ChoiceBinding::newShuffleBag(lua_State* L) {
     std::optional<lua_Integer> seed;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kBagFields});
-        lua::Table::readField(L, 2, "counts", counts);
-        lua::Table::readField(L, 2, "seed", seed);
+        const lua::Options fields(L, 2, {kBagFields});
+        fields.read("counts", counts);
+        fields.read("seed", seed);
     }
 
     if (counts.size() != size) {

@@ -8,8 +8,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -19,10 +19,10 @@ int Fxaa3DBinding::create(lua_State* L) {
     Fxaa3D::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        lua::Table::readField(L, 1, "edgeThreshold", options.edgeThreshold);
-        lua::Table::readField(L, 1, "edgeThresholdMin", options.edgeThresholdMin);
-        lua::Table::readField(L, 1, "subpixel", options.subpixel);
+        const lua::Options fields(L, 1, {kFields});
+        fields.read("edgeThreshold", options.edgeThreshold);
+        fields.read("edgeThresholdMin", options.edgeThresholdMin);
+        fields.read("subpixel", options.subpixel);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);

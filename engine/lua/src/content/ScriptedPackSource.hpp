@@ -2,11 +2,13 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "haylen/content/PackSource.hpp"
 #include "runtime/Owners.hpp"
@@ -25,6 +27,7 @@ class ScriptedPackSource final : public haylen::content::PackSource {
   private:
     static constexpr const char* kRequestType = "haylen.PackRequest";
     static constexpr const char* kProgressType = "haylen.PackProgress";
+    static constexpr std::array<std::string_view, 2> kProgressFields{"receivedBytes", "totalBytes"};
     static constexpr lua_KContext kCalled = 0;
     static constexpr lua_KContext kAwaited = 1;
 

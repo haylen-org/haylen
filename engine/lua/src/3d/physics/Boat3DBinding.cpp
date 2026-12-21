@@ -8,8 +8,8 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -32,7 +32,7 @@ Boat3DBinding::Boat& Boat3DBinding::check(lua_State* L) {
 int Boat3DBinding::addBoat(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kBoatFields});
+    const lua::Options fields(L, 2, {kBoatFields});
     if (lua_getfield(L, 2, "body") == LUA_TNIL || lua_getfield(L, 2, "water") == LUA_TNIL) {
         luaL_error(L, "A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
     }
@@ -42,14 +42,14 @@ int Boat3DBinding::addBoat(lua_State* L) {
     Boat::Options options;
     options.body = BodyBinding::check(L, body);
     const haylen::physics3d::ForceField3D& field = lua::Userdata::check<ScriptedHelper3D<haylen::physics3d::ForceField3D>>(L, water).helper;
-    lua::Table::readField(L, 2, "thrustPoint", options.thrustPoint);
-    lua::Table::readField(L, 2, "forward", options.forward);
-    lua::Table::readField(L, 2, "up", options.up);
-    lua::Table::readField(L, 2, "maxThrust", options.maxThrust);
-    lua::Table::readField(L, 2, "maxRudderAngle", options.maxRudderAngle);
-    lua::Table::readField(L, 2, "forwardDrag", options.forwardDrag);
-    lua::Table::readField(L, 2, "sideDrag", options.sideDrag);
-    lua::Table::readField(L, 2, "turnDrag", options.turnDrag);
+    fields.read("thrustPoint", options.thrustPoint);
+    fields.read("forward", options.forward);
+    fields.read("up", options.up);
+    fields.read("maxThrust", options.maxThrust);
+    fields.read("maxRudderAngle", options.maxRudderAngle);
+    fields.read("forwardDrag", options.forwardDrag);
+    fields.read("sideDrag", options.sideDrag);
+    fields.read("turnDrag", options.turnDrag);
 
     lua::Userdata::emplace<ScriptedBoat>(L, world, field, options);
     lua_createtable(L, 3, 0);

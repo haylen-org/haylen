@@ -12,6 +12,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -22,12 +23,12 @@ namespace haylen::lua::graphics2d {
 
 void MeshBinding::readVertex(lua_State* L, int index, haylen::graphics2d::MeshVertex& vertex) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kVertexFields});
-    lua::Table::readField(L, index, "x", vertex.position.x);
-    lua::Table::readField(L, index, "y", vertex.position.y);
-    lua::Table::readField(L, index, "u", vertex.uv.x);
-    lua::Table::readField(L, index, "v", vertex.uv.y);
-    lua::Table::readField(L, index, "color", vertex.color);
+    const lua::Options fields(L, index, {kVertexFields});
+    fields.read("x", vertex.position.x);
+    fields.read("y", vertex.position.y);
+    fields.read("u", vertex.uv.x);
+    fields.read("v", vertex.uv.y);
+    fields.read("color", vertex.color);
 }
 
 void MeshBinding::readVertices(lua_State* L, int index, std::vector<haylen::graphics2d::MeshVertex>& vertices) {
@@ -66,12 +67,12 @@ int MeshBinding::createGrid(lua_State* L) {
     std::optional<haylen::math::Rect2D> source;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kGridFields});
-        lua::Table::readField(L, 4, "x", area.x);
-        lua::Table::readField(L, 4, "y", area.y);
-        lua::Table::readField(L, 4, "width", area.width);
-        lua::Table::readField(L, 4, "height", area.height);
-        lua::Table::readField(L, 4, "source", source);
+        const lua::Options fields(L, 4, {kGridFields});
+        fields.read("x", area.x);
+        fields.read("y", area.y);
+        fields.read("width", area.width);
+        fields.read("height", area.height);
+        fields.read("source", source);
     }
 
     lua::Userdata::emplace<haylen::graphics2d::Mesh>(L, std::make_shared<haylen::graphics2d::Mesh>(haylen::graphics2d::Mesh::grid(std::move(texture), columns, rows, area, source)));

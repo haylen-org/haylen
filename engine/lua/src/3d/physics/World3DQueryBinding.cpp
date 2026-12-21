@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -13,6 +14,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -33,13 +35,13 @@ using haylen::physics3d::ShapeHit3D;
 using haylen::physics3d::World;
 
 // The bodies to ignore are one body or a list of bodies.
-void World3DQueryBinding::readFilterFields(lua_State* L, int index, Filter& filter) {
+void World3DQueryBinding::readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter) {
     if (lua_getfield(L, index, "mask") != LUA_TNIL) {
         filter.mask = BodyBinding::readCategories(L, -1, "a 3D physics query", "mask");
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "sensors", filter.sensors);
+    fields.read("sensors", filter.sensors);
     const int type = lua_getfield(L, index, "ignore");
     if (type == LUA_TUSERDATA) {
         filter.ignore.push_back(lua::Userdata::check<ScriptedBody3D>(L, -1).body);
@@ -65,8 +67,8 @@ World3DQueryBinding::Filter World3DQueryBinding::readFilter(lua_State* L, int in
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFilterFields, extra});
-    readFilterFields(L, index, filter);
+    const lua::Options fields(L, index, {kFilterFields, extra});
+    readFilterFields(L, index, fields, filter);
     return filter;
 }
 
@@ -77,9 +79,9 @@ World3DQueryBinding::ShapeOptions World3DQueryBinding::readShapeOptions(lua_Stat
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kShapeFields, kFilterFields});
-    lua::Table::readField(L, index, "rotation", options.rotation);
-    readFilterFields(L, index, options.filter);
+    const lua::Options fields(L, index, {kShapeFields, kFilterFields});
+    fields.read("rotation", options.rotation);
+    readFilterFields(L, index, fields, options.filter);
     return options;
 }
 

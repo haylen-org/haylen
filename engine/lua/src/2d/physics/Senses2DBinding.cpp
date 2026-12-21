@@ -16,9 +16,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -130,12 +130,12 @@ int Senses2DBinding::newSight(lua_State* L) {
 
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSightFields});
-        lua::Table::readField(L, 2, "angle", options.angle);
-        lua::Table::readField(L, 2, "range", options.range);
-        lua::Table::readField(L, 2, "eye", options.eye);
-        lua::Table::readField(L, 2, "forward", options.forward);
-        lua::Table::readField(L, 2, "enabled", options.enabled);
+        const lua::Options fields(L, 2, {kSightFields});
+        fields.read("angle", options.angle);
+        fields.read("range", options.range);
+        fields.read("eye", options.eye);
+        fields.read("forward", options.forward);
+        fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "loseRange") != LUA_TNIL) {
             options.loseRange = lua::Stack::read<float>(L, -1);
         }
@@ -168,11 +168,11 @@ int Senses2DBinding::newHearing(lua_State* L) {
 
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kHearingFields});
-        lua::Table::readField(L, 2, "range", options.range);
-        lua::Table::readField(L, 2, "ear", options.ear);
-        lua::Table::readField(L, 2, "occlusion", options.occlusion);
-        lua::Table::readField(L, 2, "enabled", options.enabled);
+        const lua::Options fields(L, 2, {kHearingFields});
+        fields.read("range", options.range);
+        fields.read("ear", options.ear);
+        fields.read("occlusion", options.occlusion);
+        fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
             options.mask = readMask(L, -1);
         }
@@ -197,9 +197,9 @@ int Senses2DBinding::reportNoise(lua_State* L) {
     noise.position = {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kNoiseFields});
-        lua::Table::readField(L, 4, "range", noise.range);
-        lua::Table::readField(L, 4, "loudness", noise.loudness);
+        const lua::Options fields(L, 4, {kNoiseFields});
+        fields.read("range", noise.range);
+        fields.read("loudness", noise.loudness);
         if (lua_getfield(L, 4, "source") != LUA_TNIL) {
             noise.source = lua::Userdata::check<ScriptedHandle<Body2D>>(L, -1).handle;
         }

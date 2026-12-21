@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/TimerScheduler.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -28,7 +30,7 @@ class TimerBinding final {
     static constexpr std::array<std::string_view, 1> kCancelFields{"cancel"};
 
     static int start(lua_State* L, bool repeating);
-    static int pushOwner(lua_State* L, int options, haylen::core::TimerScheduler::Options& timerOptions);
+    static int pushOwner(lua_State* L, const std::optional<lua::Options>& fields, int options, haylen::core::TimerScheduler::Options& timerOptions);
     static int after(lua_State* L);
     static int every(lua_State* L);
     static int waitAsync(lua_State* L);

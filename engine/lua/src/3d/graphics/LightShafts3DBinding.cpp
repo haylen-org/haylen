@@ -9,8 +9,8 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -23,10 +23,10 @@ LightShafts3D::Options LightShafts3DBinding::readOptions(lua_State* L, int index
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFields});
-    lua::Table::readField(L, index, "intensity", options.intensity);
-    lua::Table::readField(L, index, "radius", options.radius);
-    lua::Table::readField(L, index, "length", options.length);
+    const lua::Options fields(L, index, {kFields});
+    fields.read("intensity", options.intensity);
+    fields.read("radius", options.radius);
+    fields.read("length", options.length);
     return options;
 }
 

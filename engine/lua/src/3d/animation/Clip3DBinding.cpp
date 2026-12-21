@@ -14,6 +14,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -40,10 +41,10 @@ std::vector<Clip3D::Event> Clip3DBinding::readEvents(lua_State* L, int index) {
         lua_rawgeti(L, index, place);
         lua::Table::requireItemType(L, "events", place, LUA_TTABLE);
         const int entry = lua_gettop(L);
-        lua::Table::checkFields(L, entry, {kEventFields});
+        const lua::Options fields(L, entry, {kEventFields});
         Clip3D::Event event;
-        lua::Table::readField(L, entry, "time", event.time);
-        lua::Table::readField(L, entry, "name", event.name);
+        fields.read("time", event.time);
+        fields.read("name", event.name);
         lua_getfield(L, entry, "data");
         if (!lua_isnil(L, -1)) {
             event.data = lua::JsonConverter::read(L, lua_gettop(L));
@@ -58,9 +59,9 @@ std::vector<Clip3D::Event> Clip3DBinding::readEvents(lua_State* L, int index) {
 
 int Clip3DBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFields});
+    const lua::Options fields(L, 1, {kFields});
     Clip3D::Description description;
-    lua::Table::readField(L, 1, "name", description.name);
+    fields.read("name", description.name);
     lua_getfield(L, 1, "tracks");
     if (!lua_isnil(L, -1)) {
         lua::Table::requireType(L, "tracks", LUA_TTABLE);
@@ -120,10 +121,10 @@ int Clip3DBinding::fromMorphSequence(lua_State* L) {
     sequence.targetCount = lua::Stack::read<std::size_t>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kSequenceFields});
-        lua::Table::readField(L, 3, "name", sequence.name);
-        lua::Table::readField(L, 3, "framesPerSecond", sequence.framesPerSecond);
-        lua::Table::readField(L, 3, "loop", sequence.loop);
+        const lua::Options fields(L, 3, {kSequenceFields});
+        fields.read("name", sequence.name);
+        fields.read("framesPerSecond", sequence.framesPerSecond);
+        fields.read("loop", sequence.loop);
     }
 
     push(L, std::make_shared<const Clip3D>(Clip3D::fromMorphSequence(sequence)));
@@ -256,8 +257,8 @@ int Clip3DBinding::toAdditive(lua_State* L) {
     float time = 0.0F;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kAdditiveFields});
-        lua::Table::readField(L, 3, "time", time);
+        const lua::Options fields(L, 3, {kAdditiveFields});
+        fields.read("time", time);
     }
 
     push(L, std::make_shared<const Clip3D>(clip.toAdditive(reference, time)));

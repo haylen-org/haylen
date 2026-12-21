@@ -7,8 +7,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Random.hpp"
 
@@ -46,12 +46,12 @@ haylen::ai::ResponseCurve UtilityBinding::readCurve(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kCurveFields});
-    lua::Table::readField(L, index, "shape", curve.shape);
-    lua::Table::readField(L, index, "slope", curve.slope);
-    lua::Table::readField(L, index, "exponent", curve.exponent);
-    lua::Table::readField(L, index, "shift", curve.shift);
-    lua::Table::readField(L, index, "offset", curve.offset);
+    const lua::Options fields(L, index, {kCurveFields});
+    fields.read("shape", curve.shape);
+    fields.read("slope", curve.slope);
+    fields.read("exponent", curve.exponent);
+    fields.read("shift", curve.shift);
+    fields.read("offset", curve.offset);
     return curve;
 }
 
@@ -108,10 +108,10 @@ int UtilityBinding::newSelector(lua_State* L) {
             return luaL_error(L, "An option of a utility selector must be a table, not %s.", luaL_typename(L, table));
         }
 
-        lua::Table::checkFields(L, table, {kOptionFields});
+        const lua::Options tableFields(L, table, {kOptionFields});
         haylen::ai::UtilitySelector::Option option;
-        lua::Table::readField(L, table, "name", option.name);
-        lua::Table::readField(L, table, "weight", option.weight);
+        tableFields.read("name", option.name);
+        tableFields.read("weight", option.weight);
 
         if (lua_getfield(L, table, "considerations") != LUA_TTABLE) {
             return luaL_error(L, "The \"considerations\" of an option of a utility selector must be a table, not %s.", luaL_typename(L, -1));
@@ -126,11 +126,11 @@ int UtilityBinding::newSelector(lua_State* L) {
                 return luaL_error(L, "A consideration of a utility selector must be a table, not %s.", luaL_typename(L, description));
             }
 
-            lua::Table::checkFields(L, description, {kConsiderationFields});
+            const lua::Options descriptionFields(L, description, {kConsiderationFields});
             haylen::ai::UtilitySelector::Consideration& consideration = option.considerations.emplace_back();
-            lua::Table::readField(L, description, "name", consideration.name);
-            lua::Table::readField(L, description, "minimum", consideration.minimum);
-            lua::Table::readField(L, description, "maximum", consideration.maximum);
+            descriptionFields.read("name", consideration.name);
+            descriptionFields.read("minimum", consideration.minimum);
+            descriptionFields.read("maximum", consideration.maximum);
             lua_getfield(L, description, "curve");
             consideration.curve = readCurve(L, -1);
             lua_pop(L, 1);

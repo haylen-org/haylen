@@ -1,5 +1,6 @@
 #include "2d/animation/SkeletonBinding.hpp"
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,10 +14,10 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "modules/Animation2DModule.hpp"
@@ -39,20 +40,20 @@ int SkeletonBinding::newSkeleton(lua_State* L) {
     auto skeleton = std::make_shared<haylen::animation2d::Skeleton>(lua::Userdata::checkShared<haylen::animation2d::SkeletonData>(L, 1));
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSkeletonFields});
+        const lua::Options fields(L, 2, {kSkeletonFields});
         std::string skin;
-        lua::Table::readField(L, 2, "skin", skin);
+        fields.read("skin", skin);
 
         if (!skin.empty()) {
             skeleton->setSkin(skin);
         }
 
-        lua::Table::readField(L, 2, "x", skeleton->position.x);
-        lua::Table::readField(L, 2, "y", skeleton->position.y);
-        lua::Table::readField(L, 2, "rotation", skeleton->rotation);
-        lua::Table::readField(L, 2, "scaleX", skeleton->scale.x);
-        lua::Table::readField(L, 2, "scaleY", skeleton->scale.y);
-        lua::Table::readField(L, 2, "color", skeleton->color);
+        fields.read("x", skeleton->position.x);
+        fields.read("y", skeleton->position.y);
+        fields.read("rotation", skeleton->rotation);
+        fields.read("scaleX", skeleton->scale.x);
+        fields.read("scaleY", skeleton->scale.y);
+        fields.read("color", skeleton->color);
     }
 
     skeleton->pose();
@@ -83,13 +84,13 @@ haylen::animation2d::Skeleton::PlayOptions SkeletonBinding::readPlayOptions(lua_
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPlayFields});
+    const lua::Options fields(L, index, {kPlayFields});
     lua_Integer track = 1;
-    lua::Table::readField(L, index, "track", track);
+    fields.read("track", track);
     luaL_argcheck(L, track >= 1, index, "tracks are numbered from one");
     options.track = static_cast<std::size_t>(track - 1);
-    lua::Table::readField(L, index, "loop", options.loop);
-    lua::Table::readField(L, index, "fade", options.fade);
+    fields.read("loop", options.loop);
+    fields.read("fade", options.fade);
     return options;
 }
 

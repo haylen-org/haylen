@@ -10,8 +10,8 @@
 #include "haylen/2d/physics/Grabber2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -31,12 +31,12 @@ int GrabberBinding::newGrabber(lua_State* L) {
     haylen::physics2d::Grabber2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kGrabberFields});
-        lua::Table::readField(L, 2, "pickRadius", options.pickRadius);
-        lua::Table::readField(L, 2, "strength", options.strength);
-        lua::Table::readField(L, 2, "hertz", options.hertz);
-        lua::Table::readField(L, 2, "dampingRatio", options.dampingRatio);
-        options.filter = ShapeBinding::readFilter(L, 2, {});
+        const lua::Options fields(L, 2, {kGrabberFields});
+        fields.read("pickRadius", options.pickRadius);
+        fields.read("strength", options.strength);
+        fields.read("hertz", options.hertz);
+        fields.read("dampingRatio", options.dampingRatio);
+        options.filter = ShapeBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Grabber2D>>(L, world, options);

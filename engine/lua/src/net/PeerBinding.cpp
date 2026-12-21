@@ -7,6 +7,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -20,13 +21,13 @@ int PeerBinding::newLocalNetwork(lua_State* L) {
     haylen::net::LocalNetwork::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kNetworkOptions});
-        lua::Table::readField(L, 1, "latency", options.latency);
-        lua::Table::readField(L, 1, "jitter", options.jitter);
-        lua::Table::readField(L, 1, "loss", options.loss);
-        lua::Table::readField(L, 1, "maxReliableSize", options.maxReliableSize);
-        lua::Table::readField(L, 1, "maxUnreliableSize", options.maxUnreliableSize);
-        lua::Table::readField(L, 1, "seed", options.seed);
+        const lua::Options fields(L, 1, {kNetworkOptions});
+        fields.read("latency", options.latency);
+        fields.read("jitter", options.jitter);
+        fields.read("loss", options.loss);
+        fields.read("maxReliableSize", options.maxReliableSize);
+        fields.read("maxUnreliableSize", options.maxUnreliableSize);
+        fields.read("seed", options.seed);
     }
 
     lua::Userdata::emplace<haylen::net::LocalNetwork>(L, haylen::net::LocalNetwork::create(options));
@@ -80,10 +81,10 @@ haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, i
     }
 
     haylen::net::WebRtcSession::IceServer server;
-    lua::Table::checkFields(L, index, {kIceServerFields});
-    lua::Table::readField(L, index, "urls", server.urls);
-    lua::Table::readField(L, index, "username", server.username);
-    lua::Table::readField(L, index, "credential", server.credential);
+    const lua::Options fields(L, index, {kIceServerFields});
+    fields.read("urls", server.urls);
+    fields.read("username", server.username);
+    fields.read("credential", server.credential);
     return server;
 }
 
@@ -164,8 +165,8 @@ int PeerBinding::send(lua_State* L) {
     haylen::net::Peer::Channel channel = haylen::net::Peer::Channel::ReliableOrdered;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kSendOptions});
-        lua::Table::readField(L, 4, "channel", channel);
+        const lua::Options fields(L, 4, {kSendOptions});
+        fields.read("channel", channel);
     }
 
     peer.send(player, channel, std::as_bytes(std::span(data.data(), data.size())));

@@ -23,6 +23,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -251,10 +252,10 @@ void RichTextBinding::runEffect(lua_State* main, ScriptedEffect& effect, const h
 
 // Reads `{keys = {{time = 0, offsetX = 0, offsetY = 0, color = 'white', easing = 'linear'}, ...}, stagger = 0, loop = true}`.
 haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int index) {
-    lua::Table::checkFields(L, index, {kKeyframeFields});
+    const lua::Options indexFields(L, index, {kKeyframeFields});
     haylen::text::KeyframeEffect::Options options;
-    lua::Table::readField(L, index, "stagger", options.stagger);
-    lua::Table::readField(L, index, "loop", options.loop);
+    indexFields.read("stagger", options.stagger);
+    indexFields.read("loop", options.loop);
 
     lua_getfield(L, index, "keys");
     lua::Table::requireType(L, "keys", LUA_TTABLE);
@@ -264,13 +265,13 @@ haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int in
         lua_rawgeti(L, keys, item);
         lua::Table::requireItemType(L, "keys", item, LUA_TTABLE);
         const int key = lua_gettop(L);
-        lua::Table::checkFields(L, key, {kKeyFields});
+        const lua::Options keyFields(L, key, {kKeyFields});
         haylen::text::KeyframeEffect::Key read;
-        lua::Table::readField(L, key, "time", read.time);
-        lua::Table::readField(L, key, "offsetX", read.offset.x);
-        lua::Table::readField(L, key, "offsetY", read.offset.y);
-        lua::Table::readField(L, key, "color", read.color);
-        lua::Table::readField(L, key, "easing", read.easing);
+        keyFields.read("time", read.time);
+        keyFields.read("offsetX", read.offset.x);
+        keyFields.read("offsetY", read.offset.y);
+        keyFields.read("color", read.color);
+        keyFields.read("easing", read.easing);
         options.keys.push_back(read);
         lua_pop(L, 1);
     }
@@ -323,10 +324,10 @@ int RichTextBinding::registerTextIcon(lua_State* L) {
     haylen::text::RichTextRegistry::Icon icon{.texture = lua::Stack::read<haylen::graphics::Texture>(L, 2)};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kIconFields});
-        lua::Table::readField(L, 3, "source", icon.source);
-        lua::Table::readField(L, 3, "width", icon.size.x);
-        lua::Table::readField(L, 3, "height", icon.size.y);
+        const lua::Options fields(L, 3, {kIconFields});
+        fields.read("source", icon.source);
+        fields.read("width", icon.size.x);
+        fields.read("height", icon.size.y);
     }
 
     getRegistry(L)->registerIcon(std::move(name), std::move(icon));

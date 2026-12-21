@@ -12,8 +12,8 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::core {
@@ -25,8 +25,8 @@ haylen::core::ByteOrder BytesBinding::readOrder(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kOptions});
-    lua::Table::readField(L, index, "order", order);
+    const lua::Options fields(L, index, {kOptions});
+    fields.read("order", order);
     return order;
 }
 

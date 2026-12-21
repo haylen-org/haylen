@@ -1,14 +1,15 @@
 #include "3d/physics/Grabber3DBinding.hpp"
 
 #include <memory>
+#include <optional>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -32,10 +33,10 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
     Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kGrabberFields});
-        lua::Table::readField(L, 2, "strength", options.strength);
-        lua::Table::readField(L, 2, "hertz", options.hertz);
-        lua::Table::readField(L, 2, "dampingRatio", options.dampingRatio);
+        const lua::Options fields(L, 2, {kGrabberFields});
+        fields.read("strength", options.strength);
+        fields.read("hertz", options.hertz);
+        fields.read("dampingRatio", options.dampingRatio);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
             options.mask = BodyBinding::readCategories(L, -1, "a 3D grabber", "mask");
         }

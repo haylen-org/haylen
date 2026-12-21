@@ -15,9 +15,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -47,21 +47,21 @@ NodeTree2D& Nodes2DBinding::checkTree(lua_State* L, int index) {
 }
 
 NodeProperties2D Nodes2DBinding::readProperties(lua_State* L, int index) {
-    lua::Table::checkFields(L, index, {kPropertyFields, NodeBinding::kCommonFields, NodeBinding::kAddedFields});
+    const lua::Options fields(L, index, {kPropertyFields, NodeBinding::kCommonFields, NodeBinding::kAddedFields});
     NodeProperties2D properties;
-    lua::Table::readField(L, index, "name", properties.name);
-    lua::Table::readField(L, index, "x", properties.position.x);
-    lua::Table::readField(L, index, "y", properties.position.y);
-    lua::Table::readField(L, index, "rotation", properties.rotation);
-    lua::Table::readField(L, index, "scaleX", properties.scale.x);
-    lua::Table::readField(L, index, "scaleY", properties.scale.y);
-    lua::Table::readField(L, index, "color", properties.color);
-    lua::Table::readField(L, index, "visible", properties.visible);
-    lua::Table::readField(L, index, "enabled", properties.enabled);
-    lua::Table::readField(L, index, "layer", properties.layer);
-    lua::Table::readField(L, index, "depth", properties.depth);
-    lua::Table::readField(L, index, "sortOffset", properties.sortOffset);
-    lua::Table::readField(L, index, "tags", properties.tags);
+    fields.read("name", properties.name);
+    fields.read("x", properties.position.x);
+    fields.read("y", properties.position.y);
+    fields.read("rotation", properties.rotation);
+    fields.read("scaleX", properties.scale.x);
+    fields.read("scaleY", properties.scale.y);
+    fields.read("color", properties.color);
+    fields.read("visible", properties.visible);
+    fields.read("enabled", properties.enabled);
+    fields.read("layer", properties.layer);
+    fields.read("depth", properties.depth);
+    fields.read("sortOffset", properties.sortOffset);
+    fields.read("tags", properties.tags);
     return properties;
 }
 

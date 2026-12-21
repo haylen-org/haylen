@@ -1,12 +1,13 @@
 #include "content/ScriptedPackSource.hpp"
 
 #include <new>
+#include <optional>
 #include <utility>
 
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Task.hpp"
 #include "toolkit/StackScope.hpp"
@@ -118,9 +119,10 @@ int ScriptedPackSource::reportProgress(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     // clang-format off
     return lua::Binding::guarded(L, [L] {
+        const lua::Options fields(L, 1, {kProgressFields});
         Progress value;
-        lua::Table::readField(L, 1, "receivedBytes", value.receivedBytes);
-        lua::Table::readField(L, 1, "totalBytes", value.totalBytes);
+        fields.read("receivedBytes", value.receivedBytes);
+        fields.read("totalBytes", value.totalBytes);
         (*static_cast<std::function<void(const Progress&)>*>(lua_touserdata(L, lua_upvalueindex(1))))(value);
         return 0;
     });

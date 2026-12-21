@@ -1,6 +1,7 @@
 #include "input/InputRecordingBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <cmath>
 #include <cstdint>
@@ -15,9 +16,9 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "input/ActionMapBinding.hpp"
 
@@ -35,12 +36,12 @@ std::size_t InputRecordingBinding::readPlayer(lua_State* L, int index, std::size
 // Creates a recording with `newRecorder({buttons, players = 1, data = ''})`, which keeps the identifier and the fixed rate of the app.
 int InputRecordingBinding::newRecorder(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kRecorderOptions});
+    const lua::Options fields(L, 1, {kRecorderOptions});
     const haylen::core::AppConfig& config = lua::Runtime::getEngine(L).getConfig();
     haylen::input::InputRecording::Header header{.identifier = config.identifier, .fixedRate = config.fixedRate};
-    lua::Table::readField(L, 1, "buttons", header.buttons);
-    lua::Table::readField(L, 1, "players", header.players);
-    lua::Table::readField(L, 1, "data", header.data);
+    fields.read("buttons", header.buttons);
+    fields.read("players", header.players);
+    fields.read("data", header.data);
     lua::Userdata::emplace<haylen::input::InputRecording>(L, std::make_shared<haylen::input::InputRecording>(std::move(header)));
     return 1;
 }

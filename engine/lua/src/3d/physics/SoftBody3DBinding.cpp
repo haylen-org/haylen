@@ -20,6 +20,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -58,15 +59,15 @@ SoftBody3D& SoftBody3DBinding::check(lua_State* L, int index) {
     return checkScripted(L, index).softBody;
 }
 
-void SoftBody3DBinding::readTemplate(lua_State* L, int index, SoftBodyShape3D::Settings& settings) {
-    lua::Table::readField(L, index, "mass", settings.mass);
-    lua::Table::readField(L, index, "stretchCompliance", settings.stretchCompliance);
-    lua::Table::readField(L, index, "shearCompliance", settings.shearCompliance);
-    lua::Table::readField(L, index, "bend", settings.bend);
-    lua::Table::readField(L, index, "bendCompliance", settings.bendCompliance);
-    lua::Table::readField(L, index, "volumeCompliance", settings.volumeCompliance);
-    lua::Table::readField(L, index, "tether", settings.tether);
-    lua::Table::readField(L, index, "tetherStretch", settings.tetherStretch);
+void SoftBody3DBinding::readTemplate(const lua::Options& fields, SoftBodyShape3D::Settings& settings) {
+    fields.read("mass", settings.mass);
+    fields.read("stretchCompliance", settings.stretchCompliance);
+    fields.read("shearCompliance", settings.shearCompliance);
+    fields.read("bend", settings.bend);
+    fields.read("bendCompliance", settings.bendCompliance);
+    fields.read("volumeCompliance", settings.volumeCompliance);
+    fields.read("tether", settings.tether);
+    fields.read("tetherStretch", settings.tetherStretch);
 }
 
 std::uint32_t SoftBody3DBinding::readVertex(lua_State* L, int index) {
@@ -105,7 +106,7 @@ void SoftBody3DBinding::readSkinned(lua_State* L, int index, SoftBodyShape3D::Se
         lua_rawgeti(L, index, item);
         const int entry = lua_gettop(L);
         lua::Table::requireItemType(L, "skinned", item, LUA_TTABLE);
-        lua::Table::checkFields(L, entry, {kSkinnedFields});
+        const lua::Options fields(L, entry, {kSkinnedFields});
         SoftBodyShape3D::SkinnedVertex skinned;
         lua_getfield(L, entry, "vertex");
         skinned.vertex = readVertex(L, -1);
@@ -124,9 +125,9 @@ void SoftBody3DBinding::readSkinned(lua_State* L, int index, SoftBodyShape3D::Se
             skinned.weights[joint] = {.joint = joints[joint], .weight = weights[joint]};
         }
 
-        lua::Table::readField(L, entry, "maxDistance", skinned.maxDistance);
-        lua::Table::readField(L, entry, "backStopDistance", skinned.backStopDistance);
-        lua::Table::readField(L, entry, "backStopRadius", skinned.backStopRadius);
+        fields.read("maxDistance", skinned.maxDistance);
+        fields.read("backStopDistance", skinned.backStopDistance);
+        fields.read("backStopRadius", skinned.backStopRadius);
         settings.skinned.push_back(skinned);
         lua_pop(L, 1);
     }
@@ -135,7 +136,7 @@ void SoftBody3DBinding::readSkinned(lua_State* L, int index, SoftBodyShape3D::Se
 // The vertices come from a float buffer of three numbers for each vertex or a list of `Vec3` values, and the faces, edges and tetrahedra from flat lists of vertices that take three, two and four each.
 SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<const std::string_view> extra) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMeshFields, kTemplateFields, Physics3DBinding::kBackendFields, extra});
+    const lua::Options fields(L, 1, {kMeshFields, kTemplateFields, Physics3DBinding::kBackendFields, extra});
     SoftBodyShape3D::Settings settings;
     lua_getfield(L, 1, "vertices");
     const std::vector<float> positions = lua::spatial3d::MeshBvhBinding::readPositions(L, -1);
@@ -213,7 +214,7 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<co
     }
 
     lua_pop(L, 1);
-    readTemplate(L, 1, settings);
+    readTemplate(fields, settings);
     return settings;
 }
 
@@ -231,14 +232,14 @@ int SoftBody3DBinding::newCloth(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kClothFields, kTemplateFields, Physics3DBinding::kBackendFields});
-    lua::Table::readField(L, 1, "width", cloth.width);
-    lua::Table::readField(L, 1, "height", cloth.height);
-    lua::Table::readField(L, 1, "columns", cloth.columns);
-    lua::Table::readField(L, 1, "rows", cloth.rows);
-    lua::Table::readField(L, 1, "pin", cloth.pin);
+    const lua::Options fields(L, 1, {kClothFields, kTemplateFields, Physics3DBinding::kBackendFields});
+    fields.read("width", cloth.width);
+    fields.read("height", cloth.height);
+    fields.read("columns", cloth.columns);
+    fields.read("rows", cloth.rows);
+    fields.read("pin", cloth.pin);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::cloth(cloth);
-    readTemplate(L, 1, settings);
+    readTemplate(fields, settings);
     return make(L, settings, 1);
 }
 
@@ -250,14 +251,14 @@ int SoftBody3DBinding::newRope(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kRopeFields, kTemplateFields, Physics3DBinding::kBackendFields});
-    lua::Table::readField(L, 1, "start", rope.start);
-    lua::Table::readField(L, 1, "end", rope.end);
-    lua::Table::readField(L, 1, "segments", rope.segments);
-    lua::Table::readField(L, 1, "pinStart", rope.pinStart);
-    lua::Table::readField(L, 1, "pinEnd", rope.pinEnd);
+    const lua::Options fields(L, 1, {kRopeFields, kTemplateFields, Physics3DBinding::kBackendFields});
+    fields.read("start", rope.start);
+    fields.read("end", rope.end);
+    fields.read("segments", rope.segments);
+    fields.read("pinStart", rope.pinStart);
+    fields.read("pinEnd", rope.pinEnd);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::rope(rope);
-    readTemplate(L, 1, settings);
+    readTemplate(fields, settings);
     return make(L, settings, 1);
 }
 
@@ -269,11 +270,11 @@ int SoftBody3DBinding::newSoftBox(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kBoxFields, kTemplateFields, Physics3DBinding::kBackendFields});
-    lua::Table::readField(L, 1, "size", box.size);
-    lua::Table::readField(L, 1, "resolution", box.resolution);
+    const lua::Options fields(L, 1, {kBoxFields, kTemplateFields, Physics3DBinding::kBackendFields});
+    fields.read("size", box.size);
+    fields.read("resolution", box.resolution);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::box(box);
-    readTemplate(L, 1, settings);
+    readTemplate(fields, settings);
     return make(L, settings, 1);
 }
 
@@ -285,12 +286,12 @@ int SoftBody3DBinding::newSoftSphere(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kSphereFields, kTemplateFields, Physics3DBinding::kBackendFields});
-    lua::Table::readField(L, 1, "radius", sphere.radius);
-    lua::Table::readField(L, 1, "rings", sphere.rings);
-    lua::Table::readField(L, 1, "segments", sphere.segments);
+    const lua::Options fields(L, 1, {kSphereFields, kTemplateFields, Physics3DBinding::kBackendFields});
+    fields.read("radius", sphere.radius);
+    fields.read("rings", sphere.rings);
+    fields.read("segments", sphere.segments);
     SoftBodyShape3D::Settings settings = SoftBodyShape3D::Settings::sphere(sphere);
-    readTemplate(L, 1, settings);
+    readTemplate(fields, settings);
     return make(L, settings, 1);
 }
 
@@ -362,25 +363,25 @@ int SoftBody3DBinding::getPinned(lua_State* L) {
 
 SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kOptionFields});
+    const lua::Options fields(L, index, {kOptionFields});
     SoftBody3D::Options options;
     if (lua_getfield(L, index, "shape") != LUA_TNIL) {
         options.shape = checkShape(L, -1);
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "position", options.position);
-    lua::Table::readField(L, index, "rotation", options.rotation);
-    lua::Table::readField(L, index, "iterations", options.iterations);
-    lua::Table::readField(L, index, "pressure", options.pressure);
-    lua::Table::readField(L, index, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, index, "maxLinearSpeed", options.maxLinearSpeed);
-    lua::Table::readField(L, index, "gravityScale", options.gravityScale);
-    lua::Table::readField(L, index, "friction", options.friction);
-    lua::Table::readField(L, index, "restitution", options.restitution);
-    lua::Table::readField(L, index, "vertexRadius", options.vertexRadius);
-    lua::Table::readField(L, index, "sleepEnabled", options.sleepEnabled);
-    lua::Table::readField(L, index, "doubleSided", options.doubleSided);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("iterations", options.iterations);
+    fields.read("pressure", options.pressure);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("maxLinearSpeed", options.maxLinearSpeed);
+    fields.read("gravityScale", options.gravityScale);
+    fields.read("friction", options.friction);
+    fields.read("restitution", options.restitution);
+    fields.read("vertexRadius", options.vertexRadius);
+    fields.read("sleepEnabled", options.sleepEnabled);
+    fields.read("doubleSided", options.doubleSided);
     if (lua_getfield(L, index, "category") != LUA_TNIL) {
         options.filter.category = BodyBinding::readCategories(L, -1, "a 3D soft body", "category");
     }
@@ -391,7 +392,7 @@ SoftBody3D::Options SoftBody3DBinding::readOptions(lua_State* L, int index) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "group", options.filter.group);
+    fields.read("group", options.filter.group);
     return options;
 }
 
@@ -598,8 +599,8 @@ int SoftBody3DBinding::applyWind(lua_State* L) {
     bool acceleration = true;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kWindFields});
-        lua::Table::readField(L, 5, "acceleration", acceleration);
+        const lua::Options fields(L, 5, {kWindFields});
+        fields.read("acceleration", acceleration);
     }
 
     softBody.applyWind(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<float>(L, 3), acceleration, lua::Stack::read<float>(L, 4));

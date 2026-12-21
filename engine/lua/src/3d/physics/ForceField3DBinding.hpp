@@ -10,6 +10,7 @@
 #include "haylen/3d/physics/Explosion3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
@@ -47,7 +48,7 @@ class ForceField3DBinding final {
     template <auto Field> static int getOption(lua_State* L);
     template <auto Field, typename Value> static int setOption(lua_State* L);
     // Reads the waves, the flow map and the exclusions of water from the options table at the index.
-    static void readWater(lua_State* L, int index, Options& options);
+    static void readWater(lua_State* L, int index, const lua::Options& fields, Options& options);
     static int getWaves(lua_State* L);
     static int setWaves(lua_State* L);
     static int getTime(lua_State* L);

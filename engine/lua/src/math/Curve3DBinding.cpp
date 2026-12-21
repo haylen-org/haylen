@@ -7,8 +7,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -20,14 +20,14 @@ int Curve3DBinding::newSpline(lua_State* L) {
     haylen::math::Spline3D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSplineFields});
-        lua::Table::readField(L, 2, "kind", options.kind);
-        lua::Table::readField(L, 2, "closed", options.closed);
-        lua::Table::readField(L, 2, "alpha", options.alpha);
-        lua::Table::readField(L, 2, "tension", options.tension);
-        lua::Table::readField(L, 2, "weights", options.weights);
-        lua::Table::readField(L, 2, "knots", options.knots);
-        lua::Table::readField(L, 2, "degree", options.degree);
+        const lua::Options fields(L, 2, {kSplineFields});
+        fields.read("kind", options.kind);
+        fields.read("closed", options.closed);
+        fields.read("alpha", options.alpha);
+        fields.read("tension", options.tension);
+        fields.read("weights", options.weights);
+        fields.read("knots", options.knots);
+        fields.read("degree", options.degree);
     }
 
     lua::Userdata::emplace<haylen::math::Spline3D>(L, std::move(points), options);
@@ -43,9 +43,9 @@ int Curve3DBinding::newEllipse(lua_State* L) {
     float endAngle = haylen::math::Math::kTau;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kEllipseFields});
-        lua::Table::readField(L, 4, "startAngle", startAngle);
-        lua::Table::readField(L, 4, "endAngle", endAngle);
+        const lua::Options fields(L, 4, {kEllipseFields});
+        fields.read("startAngle", startAngle);
+        fields.read("endAngle", endAngle);
     }
 
     lua::Userdata::emplace<haylen::math::Spline3D>(L, haylen::math::Spline3D::ellipse(center, xAxis, yAxis, startAngle, endAngle));
@@ -82,8 +82,8 @@ int Curve3DBinding::newPath(lua_State* L) {
     bool closed = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kPathFields});
-        lua::Table::readField(L, 2, "closed", closed);
+        const lua::Options fields(L, 2, {kPathFields});
+        fields.read("closed", closed);
     }
 
     lua::Userdata::emplace<haylen::math::CurvePath3D>(L, std::move(curves), closed);
@@ -95,13 +95,13 @@ int Curve3DBinding::newHelix(lua_State* L) {
     haylen::math::ParametricCurve3D::Helix helix;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kHelixFields});
-        lua::Table::readField(L, 1, "radius", helix.radius);
+        const lua::Options fields(L, 1, {kHelixFields});
+        fields.read("radius", helix.radius);
         float endRadius = helix.radius;
-        lua::Table::readField(L, 1, "endRadius", endRadius);
+        fields.read("endRadius", endRadius);
         helix.endRadius = endRadius;
-        lua::Table::readField(L, 1, "pitch", helix.pitch);
-        lua::Table::readField(L, 1, "turns", helix.turns);
+        fields.read("pitch", helix.pitch);
+        fields.read("turns", helix.turns);
     }
 
     lua::Userdata::emplace<haylen::math::ParametricCurve3D>(L, haylen::math::ParametricCurve3D::helix(helix));
@@ -113,11 +113,11 @@ int Curve3DBinding::newTorusKnot(lua_State* L) {
     haylen::math::ParametricCurve3D::TorusKnot knot;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kTorusKnotFields});
-        lua::Table::readField(L, 1, "p", knot.p);
-        lua::Table::readField(L, 1, "q", knot.q);
-        lua::Table::readField(L, 1, "radius", knot.radius);
-        lua::Table::readField(L, 1, "tubeRadius", knot.tubeRadius);
+        const lua::Options fields(L, 1, {kTorusKnotFields});
+        fields.read("p", knot.p);
+        fields.read("q", knot.q);
+        fields.read("radius", knot.radius);
+        fields.read("tubeRadius", knot.tubeRadius);
     }
 
     lua::Userdata::emplace<haylen::math::ParametricCurve3D>(L, haylen::math::ParametricCurve3D::torusKnot(knot));
@@ -129,10 +129,10 @@ int Curve3DBinding::newLissajous(lua_State* L) {
     haylen::math::ParametricCurve3D::Lissajous figure;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kLissajousFields});
-        lua::Table::readField(L, 1, "amplitude", figure.amplitude);
-        lua::Table::readField(L, 1, "frequency", figure.frequency);
-        lua::Table::readField(L, 1, "phase", figure.phase);
+        const lua::Options fields(L, 1, {kLissajousFields});
+        fields.read("amplitude", figure.amplitude);
+        fields.read("frequency", figure.frequency);
+        fields.read("phase", figure.phase);
     }
 
     lua::Userdata::emplace<haylen::math::ParametricCurve3D>(L, haylen::math::ParametricCurve3D::lissajous(figure));
@@ -143,14 +143,14 @@ int Curve3DBinding::newLissajous(lua_State* L) {
 int Curve3DBinding::newSurface(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kSurfaceFields});
+    const lua::Options fields(L, 2, {kSurfaceFields});
     haylen::math::NurbsSurface::Options options;
-    lua::Table::readField(L, 2, "columns", options.columns);
-    lua::Table::readField(L, 2, "weights", options.weights);
-    lua::Table::readField(L, 2, "knotsU", options.knotsU);
-    lua::Table::readField(L, 2, "knotsV", options.knotsV);
-    lua::Table::readField(L, 2, "degreeU", options.degreeU);
-    lua::Table::readField(L, 2, "degreeV", options.degreeV);
+    fields.read("columns", options.columns);
+    fields.read("weights", options.weights);
+    fields.read("knotsU", options.knotsU);
+    fields.read("knotsV", options.knotsV);
+    fields.read("degreeU", options.degreeU);
+    fields.read("degreeV", options.degreeV);
     lua::Userdata::emplace<haylen::math::NurbsSurface>(L, std::move(points), std::move(options));
     return 1;
 }
@@ -159,17 +159,17 @@ int Curve3DBinding::newSurface(lua_State* L) {
 int Curve3DBinding::newVolume(lua_State* L) {
     auto points = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kVolumeFields});
+    const lua::Options fields(L, 2, {kVolumeFields});
     haylen::math::NurbsVolume::Options options;
-    lua::Table::readField(L, 2, "columns", options.columns);
-    lua::Table::readField(L, 2, "rows", options.rows);
-    lua::Table::readField(L, 2, "weights", options.weights);
-    lua::Table::readField(L, 2, "knotsU", options.knotsU);
-    lua::Table::readField(L, 2, "knotsV", options.knotsV);
-    lua::Table::readField(L, 2, "knotsW", options.knotsW);
-    lua::Table::readField(L, 2, "degreeU", options.degreeU);
-    lua::Table::readField(L, 2, "degreeV", options.degreeV);
-    lua::Table::readField(L, 2, "degreeW", options.degreeW);
+    fields.read("columns", options.columns);
+    fields.read("rows", options.rows);
+    fields.read("weights", options.weights);
+    fields.read("knotsU", options.knotsU);
+    fields.read("knotsV", options.knotsV);
+    fields.read("knotsW", options.knotsW);
+    fields.read("degreeU", options.degreeU);
+    fields.read("degreeV", options.degreeV);
+    fields.read("degreeW", options.degreeW);
     lua::Userdata::emplace<haylen::math::NurbsVolume>(L, std::move(points), std::move(options));
     return 1;
 }
@@ -503,8 +503,8 @@ haylen::math::Vec3 Curve3DBinding::readUp(lua_State* L, int index) {
     haylen::math::Vec3 up = haylen::math::Vec3::up();
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kFrameFields});
-        lua::Table::readField(L, index, "up", up);
+        const lua::Options fields(L, index, {kFrameFields});
+        fields.read("up", up);
     }
 
     return up;

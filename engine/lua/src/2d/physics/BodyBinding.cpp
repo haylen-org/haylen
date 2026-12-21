@@ -10,9 +10,9 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::physics2d {
@@ -56,8 +56,8 @@ bool BodyBinding::readWake(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPushFields});
-    lua::Table::readField(L, index, "wake", wake);
+    const lua::Options fields(L, index, {kPushFields});
+    fields.read("wake", wake);
     return wake;
 }
 

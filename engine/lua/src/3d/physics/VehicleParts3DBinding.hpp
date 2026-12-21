@@ -16,6 +16,7 @@
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -34,16 +35,16 @@ class VehicleParts3DBinding final {
     static constexpr std::array<std::string_view, 10> kWheelFields{"position", "suspensionDirection", "up", "forward", "suspensionMinLength", "suspensionMaxLength", "suspensionFrequency", "suspensionDamping", "radius", "width"};
 
     // Reads the options of the chassis of the options table at index, which needs `shape`.
-    template <typename Options> static void readChassis(lua_State* L, int index, Options& options) {
+    template <typename VehicleOptions> static void readChassis(lua_State* L, int index, const lua::Options& fields, VehicleOptions& options) {
         if (lua_getfield(L, index, "shape") == LUA_TNIL) {
             luaL_error(L, "A 3D vehicle needs the option \"shape\", the shape of its chassis, such as \"physics3d.newBox({1.8, 0.8, 4.2})\".");
         }
 
         options.shape = CollisionShape3DBinding::check(L, -1);
         lua_pop(L, 1);
-        lua::Table::readField(L, index, "position", options.position);
-        lua::Table::readField(L, index, "rotation", options.rotation);
-        lua::Table::readField(L, index, "mass", options.mass);
+        fields.read("position", options.position);
+        fields.read("rotation", options.rotation);
+        fields.read("mass", options.mass);
         if (lua_getfield(L, index, "centerOfMass") != LUA_TNIL) {
             options.centerOfMass = lua::Stack::read<haylen::math::Vec3>(L, -1);
         }
@@ -59,23 +60,23 @@ class VehicleParts3DBinding final {
         }
 
         lua_pop(L, 1);
-        lua::Table::readField(L, index, "up", options.up);
-        lua::Table::readField(L, index, "forward", options.forward);
-        lua::Table::readField(L, index, "maxPitchRollAngle", options.maxPitchRollAngle);
+        fields.read("up", options.up);
+        fields.read("forward", options.forward);
+        fields.read("maxPitchRollAngle", options.maxPitchRollAngle);
     }
 
-    // Reads the keys that every wheel has from the wheel table at index.
-    template <typename Wheel> static void readWheel(lua_State* L, int index, Wheel& wheel) {
-        lua::Table::readField(L, index, "position", wheel.position);
-        lua::Table::readField(L, index, "suspensionDirection", wheel.suspensionDirection);
-        lua::Table::readField(L, index, "up", wheel.up);
-        lua::Table::readField(L, index, "forward", wheel.forward);
-        lua::Table::readField(L, index, "suspensionMinLength", wheel.suspensionMinLength);
-        lua::Table::readField(L, index, "suspensionMaxLength", wheel.suspensionMaxLength);
-        lua::Table::readField(L, index, "suspensionFrequency", wheel.suspensionFrequency);
-        lua::Table::readField(L, index, "suspensionDamping", wheel.suspensionDamping);
-        lua::Table::readField(L, index, "radius", wheel.radius);
-        lua::Table::readField(L, index, "width", wheel.width);
+    // Reads the keys that every wheel has from the wheel table.
+    template <typename Wheel> static void readWheel(const lua::Options& fields, Wheel& wheel) {
+        fields.read("position", wheel.position);
+        fields.read("suspensionDirection", wheel.suspensionDirection);
+        fields.read("up", wheel.up);
+        fields.read("forward", wheel.forward);
+        fields.read("suspensionMinLength", wheel.suspensionMinLength);
+        fields.read("suspensionMaxLength", wheel.suspensionMaxLength);
+        fields.read("suspensionFrequency", wheel.suspensionFrequency);
+        fields.read("suspensionDamping", wheel.suspensionDamping);
+        fields.read("radius", wheel.radius);
+        fields.read("width", wheel.width);
     }
 
     // Pushes the list `wheels` of the options at index, which a vehicle needs, and returns its length.

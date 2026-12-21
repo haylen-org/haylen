@@ -4,9 +4,9 @@
 
 #include <stdexcept>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::core {
@@ -14,8 +14,8 @@ namespace haylen::lua::core {
 // An effect that covers the screen at its `switchProgress` exits there, and only an effect that shows both scenes, with a `switchProgress` of 0, chooses where the leaving scenes exit, at the end by default.
 ScriptedTransition::ScriptedTransition(lua_State* L, int index) : table(L, index) {
     const int effect = lua_absindex(L, index);
-    Table::readField(L, effect, "switchProgress", switchProgress);
-
+    const lua::Options fields = lua::Options::unchecked(L, effect);
+    fields.read("switchProgress", switchProgress);
     if (switchProgress < 0.0F || switchProgress > 1.0F) {
         throw std::invalid_argument("A transition effect needs a \"switchProgress\" between 0 and 1.");
     }
@@ -29,7 +29,7 @@ ScriptedTransition::ScriptedTransition(lua_State* L, int index) : table(L, index
     }
 
     exitProgress = switchProgress > 0.0F ? switchProgress : 1.0F;
-    Table::readField(L, effect, "exitProgress", exitProgress);
+    fields.read("exitProgress", exitProgress);
 
     if (exitProgress < 0.0F || exitProgress > 1.0F) {
         throw std::invalid_argument("A transition effect needs an \"exitProgress\" between 0 and 1.");

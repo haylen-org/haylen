@@ -1,4 +1,5 @@
 #include "3d/physics/VehicleParts3DBinding.hpp"
+#include "haylen/lua/Options.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -14,12 +15,12 @@ lua_Integer VehicleParts3DBinding::pushWheels(lua_State* L, int index) {
 void VehicleParts3DBinding::readEngine(lua_State* L, int index, haylen::physics3d::VehicleEngine3D& engine) {
     if (lua_getfield(L, index, "engine") != LUA_TNIL) {
         lua::Table::requireType(L, "engine", LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kEngineFields});
-        lua::Table::readField(L, -1, "maxTorque", engine.maxTorque);
-        lua::Table::readField(L, -1, "minRPM", engine.minRPM);
-        lua::Table::readField(L, -1, "maxRPM", engine.maxRPM);
-        lua::Table::readField(L, -1, "inertia", engine.inertia);
-        lua::Table::readField(L, -1, "angularDamping", engine.angularDamping);
+        const lua::Options fields(L, -1, {kEngineFields});
+        fields.read("maxTorque", engine.maxTorque);
+        fields.read("minRPM", engine.minRPM);
+        fields.read("maxRPM", engine.maxRPM);
+        fields.read("inertia", engine.inertia);
+        fields.read("angularDamping", engine.angularDamping);
     }
 
     lua_pop(L, 1);
@@ -28,16 +29,16 @@ void VehicleParts3DBinding::readEngine(lua_State* L, int index, haylen::physics3
 void VehicleParts3DBinding::readGearbox(lua_State* L, int index, haylen::physics3d::VehicleGearbox3D& gearbox) {
     if (lua_getfield(L, index, "gearbox") != LUA_TNIL) {
         lua::Table::requireType(L, "gearbox", LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kGearboxFields});
-        lua::Table::readField(L, -1, "mode", gearbox.mode);
+        const lua::Options fields(L, -1, {kGearboxFields});
+        fields.read("mode", gearbox.mode);
         readNumbers(L, -1, "gearRatios", gearbox.gearRatios);
         readNumbers(L, -1, "reverseGearRatios", gearbox.reverseGearRatios);
-        lua::Table::readField(L, -1, "switchTime", gearbox.switchTime);
-        lua::Table::readField(L, -1, "clutchReleaseTime", gearbox.clutchReleaseTime);
-        lua::Table::readField(L, -1, "switchLatency", gearbox.switchLatency);
-        lua::Table::readField(L, -1, "shiftUpRPM", gearbox.shiftUpRPM);
-        lua::Table::readField(L, -1, "shiftDownRPM", gearbox.shiftDownRPM);
-        lua::Table::readField(L, -1, "clutchStrength", gearbox.clutchStrength);
+        fields.read("switchTime", gearbox.switchTime);
+        fields.read("clutchReleaseTime", gearbox.clutchReleaseTime);
+        fields.read("switchLatency", gearbox.switchLatency);
+        fields.read("shiftUpRPM", gearbox.shiftUpRPM);
+        fields.read("shiftDownRPM", gearbox.shiftDownRPM);
+        fields.read("clutchStrength", gearbox.clutchStrength);
     }
 
     lua_pop(L, 1);

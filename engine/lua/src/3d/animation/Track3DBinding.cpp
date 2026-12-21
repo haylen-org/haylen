@@ -12,6 +12,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -79,12 +80,12 @@ void Track3DBinding::pushValue(lua_State* L, const Track3D& track, std::span<con
 
 int Track3DBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFields});
+    const lua::Options fields(L, 1, {kFields});
     Track3D::Description description;
-    lua::Table::readField(L, 1, "target", description.target);
-    lua::Table::readField(L, 1, "property", description.property);
-    lua::Table::readField(L, 1, "type", description.type);
-    lua::Table::readField(L, 1, "interpolation", description.interpolation);
+    fields.read("target", description.target);
+    fields.read("property", description.property);
+    fields.read("type", description.type);
+    fields.read("interpolation", description.interpolation);
     for (const auto& [key, numbers] : {std::pair{"times", &description.times}, std::pair{"values", &description.values}, std::pair{"handles", &description.handles}}) {
         lua_getfield(L, 1, key);
         if (!lua_isnil(L, -1)) {

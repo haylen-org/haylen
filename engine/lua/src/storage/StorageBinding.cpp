@@ -18,11 +18,11 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
@@ -191,9 +191,9 @@ int StorageBinding::importSlot(lua_State* L) {
     haylen::storage::SaveSlots::ImportPolicy policy = haylen::storage::SaveSlots::ImportPolicy::KeepNewer;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kImportOptions});
+        const lua::Options fields(L, 3, {kImportOptions});
         std::string name;
-        lua::Table::readField(L, 3, "policy", name);
+        fields.read("policy", name);
         if (!name.empty()) {
             const std::optional<haylen::storage::SaveSlots::ImportPolicy> found = haylen::core::EnumNames<haylen::storage::SaveSlots::ImportPolicy>::fromName(name);
             if (!found) {

@@ -12,10 +12,10 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -78,10 +78,10 @@ haylen::core::Connection SignalBinding::connect(lua_State* L, int signal, int fu
     int ownerIndex = owner;
     if (options != 0) {
         luaL_checktype(L, options, LUA_TTABLE);
-        lua::Table::checkFields(L, options, {kConnectFields});
-        lua::Table::readField(L, options, "priority", settings.priority);
-        lua::Table::readField(L, options, "once", settings.once);
-        lua::Table::readField(L, options, "deferred", deferred);
+        const lua::Options fields(L, options, {kConnectFields});
+        fields.read("priority", settings.priority);
+        fields.read("once", settings.once);
+        fields.read("deferred", deferred);
         if (ownerIndex == 0 && lua_getfield(L, options, "owner") != LUA_TNIL) {
             ownerIndex = lua_gettop(L);
         }

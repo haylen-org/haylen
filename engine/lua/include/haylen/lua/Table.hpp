@@ -14,6 +14,8 @@
 
 namespace haylen::lua {
 
+class Options;
+
 // Reads option tables, whose fields are optional and whose unknown keys are errors.
 class Table final {
   public:
@@ -24,16 +26,6 @@ class Table final {
 
     static void checkFields(lua_State* L, int index, std::initializer_list<FieldNames> allowed) {
         checkFields(L, index, std::span<const FieldNames>(allowed.begin(), allowed.size()));
-    }
-
-    // Reads an optional field of the table at index into `target`, leaving `target` untouched when the field is absent.
-    template <typename T> static void readField(lua_State* L, int index, const char* field, T& target) {
-        lua_getfield(L, index, field);
-        if (!lua_isnil(L, -1)) {
-            readValue(L, field, target);
-        }
-
-        lua_pop(L, 1);
     }
 
     // Raises the error of the option named `field` when the value on top of the stack is not of the Lua type, and leaves the value there.
@@ -82,6 +74,18 @@ class Table final {
     static int raiseFieldError(lua_State* L, std::string_view field);
 
   private:
+    friend class Options;
+
+    // Reads an optional field of the table at index into `target`, leaving `target` untouched when the field is absent. Bindings read fields through `Options`, which checks the names of the table first.
+    template <typename T> static void readField(lua_State* L, int index, const char* field, T& target) {
+        lua_getfield(L, index, field);
+        if (!lua_isnil(L, -1)) {
+            readValue(L, field, target);
+        }
+
+        lua_pop(L, 1);
+    }
+
     template <typename T> static int readProtected(lua_State* L) {
         std::string message;
         try {

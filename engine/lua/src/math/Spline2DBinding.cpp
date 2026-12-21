@@ -6,8 +6,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Spline2D.hpp"
 
@@ -20,9 +20,9 @@ int Spline2DBinding::newSpline(lua_State* L) {
     bool closed = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSplineFields});
-        lua::Table::readField(L, 2, "kind", kind);
-        lua::Table::readField(L, 2, "closed", closed);
+        const lua::Options fields(L, 2, {kSplineFields});
+        fields.read("kind", kind);
+        fields.read("closed", closed);
     }
 
     lua::Userdata::emplace<haylen::math::Spline2D>(L, std::move(points), kind, closed);

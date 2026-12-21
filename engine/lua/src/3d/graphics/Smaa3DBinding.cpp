@@ -8,8 +8,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -19,12 +19,12 @@ int Smaa3DBinding::create(lua_State* L) {
     Smaa3D::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        lua::Table::readField(L, 1, "threshold", options.threshold);
-        lua::Table::readField(L, 1, "localContrast", options.localContrast);
-        lua::Table::readField(L, 1, "searchSteps", options.searchSteps);
-        lua::Table::readField(L, 1, "cornerRounding", options.cornerRounding);
-        lua::Table::readField(L, 1, "diagonalSteps", options.diagonalSteps);
+        const lua::Options fields(L, 1, {kFields});
+        fields.read("threshold", options.threshold);
+        fields.read("localContrast", options.localContrast);
+        fields.read("searchSteps", options.searchSteps);
+        fields.read("cornerRounding", options.cornerRounding);
+        fields.read("diagonalSteps", options.diagonalSteps);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);

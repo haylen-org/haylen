@@ -8,8 +8,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -26,16 +26,16 @@ namespace haylen::lua::ai {
 // Creates a map with `newInfluenceMap({columns, rows, cellSize = 32, x = 0, y = 0})`.
 int InfluenceMapBinding::newMap(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMapFields});
+    const lua::Options fields(L, 1, {kMapFields});
     int columnCount = 0;
     int rowCount = 0;
     float size = 32.0F;
     haylen::math::Vec2 corner{};
-    lua::Table::readField(L, 1, "columns", columnCount);
-    lua::Table::readField(L, 1, "rows", rowCount);
-    lua::Table::readField(L, 1, "cellSize", size);
-    lua::Table::readField(L, 1, "x", corner.x);
-    lua::Table::readField(L, 1, "y", corner.y);
+    fields.read("columns", columnCount);
+    fields.read("rows", rowCount);
+    fields.read("cellSize", size);
+    fields.read("x", corner.x);
+    fields.read("y", corner.y);
     lua::Userdata::emplace<haylen::ai::InfluenceMap>(L, columnCount, rowCount, size, corner);
     return 1;
 }

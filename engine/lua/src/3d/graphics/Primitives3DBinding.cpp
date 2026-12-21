@@ -1,6 +1,7 @@
 #include "3d/graphics/Primitives3DBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <limits>
 #include <memory>
@@ -11,8 +12,8 @@
 #include "3d/graphics/MeshData3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "math/Curve3DBinding.hpp"
 
@@ -20,16 +21,6 @@ namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::MeshData3D;
 using haylen::graphics3d::Primitives3D;
-
-bool Primitives3DBinding::takeOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
-    if (lua_isnoneornil(L, index)) {
-        return false;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {fields});
-    return true;
-}
 
 int Primitives3DBinding::pushData(lua_State* L, MeshData3D data) {
     lua::Userdata::emplace<MeshData3D>(L, std::move(data));
@@ -47,164 +38,164 @@ void Primitives3DBinding::pushSegments(lua_State* L, std::span<const haylen::mat
 
 int Primitives3DBinding::box(lua_State* L) {
     Primitives3D::BoxOptions options;
-    if (takeOptions(L, 1, kBoxFields)) {
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "widthSegments", options.widthSegments);
-        lua::Table::readField(L, 1, "heightSegments", options.heightSegments);
-        lua::Table::readField(L, 1, "depthSegments", options.depthSegments);
-        lua::Table::readField(L, 1, "inward", options.inward);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kBoxFields})) {
+        fields->read("size", options.size);
+        fields->read("widthSegments", options.widthSegments);
+        fields->read("heightSegments", options.heightSegments);
+        fields->read("depthSegments", options.depthSegments);
+        fields->read("inward", options.inward);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::box(options));
 }
 
 int Primitives3DBinding::roundedBox(lua_State* L) {
     Primitives3D::RoundedBoxOptions options;
-    if (takeOptions(L, 1, kRoundedBoxFields)) {
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "segments", options.segments);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kRoundedBoxFields})) {
+        fields->read("size", options.size);
+        fields->read("radius", options.radius);
+        fields->read("segments", options.segments);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::roundedBox(options));
 }
 
 int Primitives3DBinding::sphere(lua_State* L) {
     Primitives3D::SphereOptions options;
-    if (takeOptions(L, 1, kSphereFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "widthSegments", options.widthSegments);
-        lua::Table::readField(L, 1, "heightSegments", options.heightSegments);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSphereFields})) {
+        fields->read("radius", options.radius);
+        fields->read("widthSegments", options.widthSegments);
+        fields->read("heightSegments", options.heightSegments);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::sphere(options));
 }
 
 int Primitives3DBinding::icosphere(lua_State* L) {
     Primitives3D::IcosphereOptions options;
-    if (takeOptions(L, 1, kIcosphereFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "subdivisions", options.subdivisions);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kIcosphereFields})) {
+        fields->read("radius", options.radius);
+        fields->read("subdivisions", options.subdivisions);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::icosphere(options));
 }
 
 int Primitives3DBinding::capsule(lua_State* L) {
     Primitives3D::CapsuleOptions options;
-    if (takeOptions(L, 1, kCapsuleFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "height", options.height);
-        lua::Table::readField(L, 1, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 1, "capSegments", options.capSegments);
-        lua::Table::readField(L, 1, "heightSegments", options.heightSegments);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kCapsuleFields})) {
+        fields->read("radius", options.radius);
+        fields->read("height", options.height);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("capSegments", options.capSegments);
+        fields->read("heightSegments", options.heightSegments);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::capsule(options));
 }
 
 int Primitives3DBinding::cylinder(lua_State* L) {
     Primitives3D::CylinderOptions options;
-    if (takeOptions(L, 1, kCylinderFields)) {
-        lua::Table::readField(L, 1, "topRadius", options.topRadius);
-        lua::Table::readField(L, 1, "bottomRadius", options.bottomRadius);
-        lua::Table::readField(L, 1, "height", options.height);
-        lua::Table::readField(L, 1, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 1, "heightSegments", options.heightSegments);
-        lua::Table::readField(L, 1, "capped", options.capped);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kCylinderFields})) {
+        fields->read("topRadius", options.topRadius);
+        fields->read("bottomRadius", options.bottomRadius);
+        fields->read("height", options.height);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("heightSegments", options.heightSegments);
+        fields->read("capped", options.capped);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::cylinder(options));
 }
 
 int Primitives3DBinding::prism(lua_State* L) {
     Primitives3D::PrismOptions options;
-    if (takeOptions(L, 1, kPrismFields)) {
-        lua::Table::readField(L, 1, "sides", options.sides);
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "height", options.height);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kPrismFields})) {
+        fields->read("sides", options.sides);
+        fields->read("radius", options.radius);
+        fields->read("height", options.height);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::prism(options));
 }
 
 int Primitives3DBinding::plane(lua_State* L) {
     Primitives3D::PlaneOptions options;
-    if (takeOptions(L, 1, kPlaneFields)) {
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "widthSegments", options.widthSegments);
-        lua::Table::readField(L, 1, "depthSegments", options.depthSegments);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kPlaneFields})) {
+        fields->read("size", options.size);
+        fields->read("widthSegments", options.widthSegments);
+        fields->read("depthSegments", options.depthSegments);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::plane(options));
 }
 
 int Primitives3DBinding::quad(lua_State* L) {
     Primitives3D::QuadOptions options;
-    if (takeOptions(L, 1, kQuadFields)) {
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kQuadFields})) {
+        fields->read("size", options.size);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::quad(options));
 }
 
 int Primitives3DBinding::ring(lua_State* L) {
     Primitives3D::RingOptions options;
-    if (takeOptions(L, 1, kRingFields)) {
-        lua::Table::readField(L, 1, "innerRadius", options.innerRadius);
-        lua::Table::readField(L, 1, "outerRadius", options.outerRadius);
-        lua::Table::readField(L, 1, "thetaSegments", options.thetaSegments);
-        lua::Table::readField(L, 1, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 1, "thetaStart", options.thetaStart);
-        lua::Table::readField(L, 1, "thetaLength", options.thetaLength);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kRingFields})) {
+        fields->read("innerRadius", options.innerRadius);
+        fields->read("outerRadius", options.outerRadius);
+        fields->read("thetaSegments", options.thetaSegments);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("thetaStart", options.thetaStart);
+        fields->read("thetaLength", options.thetaLength);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::ring(options));
 }
 
 int Primitives3DBinding::torus(lua_State* L) {
     Primitives3D::TorusOptions options;
-    if (takeOptions(L, 1, kTorusFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "tube", options.tube);
-        lua::Table::readField(L, 1, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 1, "tubularSegments", options.tubularSegments);
-        lua::Table::readField(L, 1, "arc", options.arc);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTorusFields})) {
+        fields->read("radius", options.radius);
+        fields->read("tube", options.tube);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("tubularSegments", options.tubularSegments);
+        fields->read("arc", options.arc);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::torus(options));
 }
 
 int Primitives3DBinding::torusKnot(lua_State* L) {
     Primitives3D::TorusKnotOptions options;
-    if (takeOptions(L, 1, kTorusKnotFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "tube", options.tube);
-        lua::Table::readField(L, 1, "tubularSegments", options.tubularSegments);
-        lua::Table::readField(L, 1, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 1, "p", options.p);
-        lua::Table::readField(L, 1, "q", options.q);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTorusKnotFields})) {
+        fields->read("radius", options.radius);
+        fields->read("tube", options.tube);
+        fields->read("tubularSegments", options.tubularSegments);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("p", options.p);
+        fields->read("q", options.q);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::torusKnot(options));
 }
 
 template <auto Make> int Primitives3DBinding::solid(lua_State* L) {
     Primitives3D::PolyhedronOptions options;
-    if (takeOptions(L, 1, kPolyhedronFields)) {
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "subdivisions", options.subdivisions);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kPolyhedronFields})) {
+        fields->read("radius", options.radius);
+        fields->read("subdivisions", options.subdivisions);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Make(options));
 }
 
 int Primitives3DBinding::teapot(lua_State* L) {
     Primitives3D::TeapotOptions options;
-    if (takeOptions(L, 1, kTeapotFields)) {
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "segments", options.segments);
-        lua::Table::readField(L, 1, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTeapotFields})) {
+        fields->read("size", options.size);
+        fields->read("segments", options.segments);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::teapot(options));
 }
@@ -225,21 +216,21 @@ int Primitives3DBinding::polyhedron(lua_State* L) {
         options.faces.push_back(std::move(corners));
     }
 
-    if (takeOptions(L, 3, kPolyhedronFields)) {
-        lua::Table::readField(L, 3, "radius", options.radius);
-        lua::Table::readField(L, 3, "subdivisions", options.subdivisions);
-        lua::Table::readField(L, 3, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kPolyhedronFields})) {
+        fields->read("radius", options.radius);
+        fields->read("subdivisions", options.subdivisions);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::polyhedron(options));
 }
 
 Primitives3D::SurfaceOptions Primitives3DBinding::readSurface(lua_State* L, int index) {
     Primitives3D::SurfaceOptions options;
-    if (takeOptions(L, index, kSurfaceFields)) {
-        lua::Table::readField(L, index, "columns", options.columns);
-        lua::Table::readField(L, index, "rows", options.rows);
-        lua::Table::readField(L, index, "smoothingAngle", options.smoothingAngle);
-        lua::Table::readField(L, index, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kSurfaceFields})) {
+        fields->read("columns", options.columns);
+        fields->read("rows", options.rows);
+        fields->read("smoothingAngle", options.smoothingAngle);
+        fields->read("tangents", options.tangents);
     }
     return options;
 }
@@ -284,8 +275,8 @@ int Primitives3DBinding::parametric(lua_State* L) {
 int Primitives3DBinding::shape(lua_State* L) {
     const auto outlines = lua::Stack::read<std::vector<std::vector<haylen::math::Vec2>>>(L, 1);
     Primitives3D::ShapeOptions options;
-    if (takeOptions(L, 2, kShapeFields)) {
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kShapeFields})) {
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::shape(outlines, options));
 }
@@ -293,15 +284,15 @@ int Primitives3DBinding::shape(lua_State* L) {
 int Primitives3DBinding::extrude(lua_State* L) {
     const auto outlines = lua::Stack::read<std::vector<std::vector<haylen::math::Vec2>>>(L, 1);
     Primitives3D::ExtrudeOptions options;
-    if (takeOptions(L, 2, kExtrudeFields)) {
-        lua::Table::readField(L, 2, "depth", options.depth);
-        lua::Table::readField(L, 2, "steps", options.steps);
-        lua::Table::readField(L, 2, "bevelThickness", options.bevelThickness);
-        lua::Table::readField(L, 2, "bevelSize", options.bevelSize);
-        lua::Table::readField(L, 2, "bevelSegments", options.bevelSegments);
-        lua::Table::readField(L, 2, "capped", options.capped);
-        lua::Table::readField(L, 2, "smoothingAngle", options.smoothingAngle);
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kExtrudeFields})) {
+        fields->read("depth", options.depth);
+        fields->read("steps", options.steps);
+        fields->read("bevelThickness", options.bevelThickness);
+        fields->read("bevelSize", options.bevelSize);
+        fields->read("bevelSegments", options.bevelSegments);
+        fields->read("capped", options.capped);
+        fields->read("smoothingAngle", options.smoothingAngle);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::extrude(outlines, options));
 }
@@ -309,13 +300,13 @@ int Primitives3DBinding::extrude(lua_State* L) {
 int Primitives3DBinding::lathe(lua_State* L) {
     const auto points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     Primitives3D::LatheOptions options;
-    if (takeOptions(L, 2, kLatheFields)) {
-        lua::Table::readField(L, 2, "segments", options.segments);
-        lua::Table::readField(L, 2, "phiStart", options.phiStart);
-        lua::Table::readField(L, 2, "phiLength", options.phiLength);
-        lua::Table::readField(L, 2, "capped", options.capped);
-        lua::Table::readField(L, 2, "smoothingAngle", options.smoothingAngle);
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kLatheFields})) {
+        fields->read("segments", options.segments);
+        fields->read("phiStart", options.phiStart);
+        fields->read("phiLength", options.phiLength);
+        fields->read("capped", options.capped);
+        fields->read("smoothingAngle", options.smoothingAngle);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::lathe(points, options));
 }
@@ -323,12 +314,12 @@ int Primitives3DBinding::lathe(lua_State* L) {
 int Primitives3DBinding::tube(lua_State* L) {
     const haylen::math::Spline3D& curve = lua::Userdata::check<haylen::math::Spline3D>(L, 1);
     Primitives3D::TubeOptions options;
-    if (takeOptions(L, 2, kTubeFields)) {
-        lua::Table::readField(L, 2, "tubularSegments", options.tubularSegments);
-        lua::Table::readField(L, 2, "radius", options.radius);
-        lua::Table::readField(L, 2, "radialSegments", options.radialSegments);
-        lua::Table::readField(L, 2, "capped", options.capped);
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kTubeFields})) {
+        fields->read("tubularSegments", options.tubularSegments);
+        fields->read("radius", options.radius);
+        fields->read("radialSegments", options.radialSegments);
+        fields->read("capped", options.capped);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::tube(curve, options));
 }
@@ -337,11 +328,11 @@ int Primitives3DBinding::sweep(lua_State* L) {
     const auto profile = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1);
     const haylen::math::Spline3D& curve = lua::Userdata::check<haylen::math::Spline3D>(L, 2);
     Primitives3D::SweepOptions options;
-    if (takeOptions(L, 3, kSweepFields)) {
-        lua::Table::readField(L, 3, "segments", options.segments);
-        lua::Table::readField(L, 3, "capped", options.capped);
-        lua::Table::readField(L, 3, "smoothingAngle", options.smoothingAngle);
-        lua::Table::readField(L, 3, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kSweepFields})) {
+        fields->read("segments", options.segments);
+        fields->read("capped", options.capped);
+        fields->read("smoothingAngle", options.smoothingAngle);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::sweep(profile, curve, options));
 }
@@ -349,10 +340,10 @@ int Primitives3DBinding::sweep(lua_State* L) {
 int Primitives3DBinding::loft(lua_State* L) {
     const auto profiles = lua::Stack::read<std::vector<std::vector<haylen::math::Vec3>>>(L, 1);
     Primitives3D::LoftOptions options;
-    if (takeOptions(L, 2, kLoftFields)) {
-        lua::Table::readField(L, 2, "capped", options.capped);
-        lua::Table::readField(L, 2, "smoothingAngle", options.smoothingAngle);
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kLoftFields})) {
+        fields->read("capped", options.capped);
+        fields->read("smoothingAngle", options.smoothingAngle);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::loft(profiles, options));
 }
@@ -360,10 +351,10 @@ int Primitives3DBinding::loft(lua_State* L) {
 int Primitives3DBinding::nurbs(lua_State* L) {
     const haylen::math::NurbsSurface& source = lua::Userdata::check<haylen::math::NurbsSurface>(L, 1);
     Primitives3D::NurbsOptions options;
-    if (takeOptions(L, 2, kNurbsFields)) {
-        lua::Table::readField(L, 2, "segmentsU", options.segmentsU);
-        lua::Table::readField(L, 2, "segmentsV", options.segmentsV);
-        lua::Table::readField(L, 2, "tangents", options.tangents);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kNurbsFields})) {
+        fields->read("segmentsU", options.segmentsU);
+        fields->read("segmentsV", options.segmentsV);
+        fields->read("tangents", options.tangents);
     }
     return pushData(L, Primitives3D::nurbs(source, options));
 }

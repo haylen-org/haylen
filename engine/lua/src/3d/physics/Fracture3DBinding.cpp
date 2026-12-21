@@ -10,6 +10,7 @@
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -52,13 +53,13 @@ std::vector<Fracture3DBinding::Piece> Fracture3DBinding::readPieces(lua_State* L
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, list, item);
         luaL_checktype(L, -1, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kPieceFields});
+        const lua::Options fields(L, -1, {kPieceFields});
         Piece piece;
         lua_getfield(L, -1, "shape");
         piece.shape = CollisionShape3DBinding::check(L, -1);
         lua_pop(L, 1);
-        lua::Table::readField(L, -1, "position", piece.position);
-        lua::Table::readField(L, -1, "rotation", piece.rotation);
+        fields.read("position", piece.position);
+        fields.read("rotation", piece.rotation);
         pieces.push_back(std::move(piece));
         lua_pop(L, 1);
     }
@@ -98,9 +99,9 @@ int Fracture3DBinding::cutShape(lua_State* L) {
     float minPieceSize = Options{}.minPieceSize;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kCutFields});
-        lua::Table::readField(L, 3, "cuts", cuts);
-        lua::Table::readField(L, 3, "minPieceSize", minPieceSize);
+        const lua::Options fields(L, 3, {kCutFields});
+        fields.read("cuts", cuts);
+        fields.read("minPieceSize", minPieceSize);
         seed = readSeed(L, 3, seed);
     }
 
@@ -118,8 +119,8 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
     float minPieceSize = Options{}.minPieceSize;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kSplitFields});
-        lua::Table::readField(L, 3, "minPieceSize", minPieceSize);
+        const lua::Options fields(L, 3, {kSplitFields});
+        fields.read("minPieceSize", minPieceSize);
         seed = readSeed(L, 3, seed);
     }
 
@@ -148,13 +149,13 @@ int Fracture3DBinding::addFracture(lua_State* L) {
     Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFractureFields});
+        const lua::Options fields(L, 2, {kFractureFields});
         lua_Integer most = static_cast<lua_Integer>(options.maxPieces);
-        lua::Table::readField(L, 2, "maxPieces", most);
+        fields.read("maxPieces", most);
         luaL_argcheck(L, most > 0, 2, "a \"maxPieces\" above zero expected");
         options.maxPieces = static_cast<std::size_t>(most);
-        lua::Table::readField(L, 2, "pieceLifetime", options.pieceLifetime);
-        lua::Table::readField(L, 2, "minPieceSize", options.minPieceSize);
+        fields.read("pieceLifetime", options.pieceLifetime);
+        fields.read("minPieceSize", options.minPieceSize);
         options.seed = readSeed(L, 2, options.seed);
     }
 
@@ -172,9 +173,9 @@ int Fracture3DBinding::add(lua_State* L) {
     Fracture3D::Breakable breakable;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kBreakableFields});
-        lua::Table::readField(L, 3, "energy", breakable.energy);
-        lua::Table::readField(L, 3, "cuts", breakable.cuts);
+        const lua::Options fields(L, 3, {kBreakableFields});
+        fields.read("energy", breakable.energy);
+        fields.read("cuts", breakable.cuts);
         if (lua_getfield(L, 3, "pieces") != LUA_TNIL) {
             breakable.pieces = readPieces(L, -1);
         }

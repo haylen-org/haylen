@@ -2,11 +2,12 @@
 
 #include <array>
 #include <memory>
-#include <span>
+#include <optional>
 #include <string_view>
 
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/TransitionEffect.hpp"
+#include "haylen/lua/Options.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -27,9 +28,8 @@ class SceneBinding final {
     static constexpr std::array<std::string_view, 7> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion"};
     static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 
-    [[nodiscard]] static haylen::core::SceneManager::Transition readTransition(lua_State* L, int index);
-    [[nodiscard]] static haylen::core::SceneManager::Options readOptions(lua_State* L, int index);
-    [[nodiscard]] static int checkOptions(lua_State* L, int index, std::span<const std::string_view> fields);
+    [[nodiscard]] static haylen::core::SceneManager::Transition readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields);
+    [[nodiscard]] static haylen::core::SceneManager::Options readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields);
     [[nodiscard]] static haylen::core::SceneManager::Options readChange(lua_State* L);
 
     // Returns the completion of a change or a preload, which calls the `onComplete` of the options at index, when there are some, and settles the promise it pushes onto the stack.

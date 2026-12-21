@@ -18,6 +18,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -78,16 +79,16 @@ char32_t FontBinding::readCharacter(lua_State* L, int index) {
 // Creates a family with `newFontFamily({regular = font, bold = font, italic = font, boldItalic = font, mono = font, fallbacks = {font, ...}, systemFonts = true})`, which draws what none of its fonts holds with the fonts of the system unless `systemFonts` is false.
 int FontBinding::newFontFamily(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFamilyFields});
+    const lua::Options fields(L, 1, {kFamilyFields});
     haylen::text::FontFamily::Faces faces;
-    lua::Table::readField(L, 1, "regular", faces.regular);
-    lua::Table::readField(L, 1, "bold", faces.bold);
-    lua::Table::readField(L, 1, "italic", faces.italic);
-    lua::Table::readField(L, 1, "boldItalic", faces.boldItalic);
-    lua::Table::readField(L, 1, "mono", faces.mono);
-    lua::Table::readField(L, 1, "fallbacks", faces.fallbacks);
+    fields.read("regular", faces.regular);
+    fields.read("bold", faces.bold);
+    fields.read("italic", faces.italic);
+    fields.read("boldItalic", faces.boldItalic);
+    fields.read("mono", faces.mono);
+    fields.read("fallbacks", faces.fallbacks);
     bool system = true;
-    lua::Table::readField(L, 1, "systemFonts", system);
+    fields.read("systemFonts", system);
 
     if (system) {
         faces.systemFonts = getSystemFonts(L);
@@ -173,16 +174,16 @@ int FontBinding::newBitmapFont(lua_State* L) {
 int FontBinding::newGridFont(lua_State* L) {
     const haylen::graphics::Texture texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kGridFields});
+    const lua::Options fields(L, 2, {kGridFields});
     haylen::text::BitmapFont::Grid grid;
-    lua::Table::readField(L, 2, "characters", grid.characters);
-    lua::Table::readField(L, 2, "cellWidth", grid.cellWidth);
-    lua::Table::readField(L, 2, "cellHeight", grid.cellHeight);
-    lua::Table::readField(L, 2, "spacing", grid.spacing);
-    lua::Table::readField(L, 2, "margin", grid.margin);
-    lua::Table::readField(L, 2, "advance", grid.advance);
-    lua::Table::readField(L, 2, "lineHeight", grid.lineHeight);
-    lua::Table::readField(L, 2, "baseline", grid.baseline);
+    fields.read("characters", grid.characters);
+    fields.read("cellWidth", grid.cellWidth);
+    fields.read("cellHeight", grid.cellHeight);
+    fields.read("spacing", grid.spacing);
+    fields.read("margin", grid.margin);
+    fields.read("advance", grid.advance);
+    fields.read("lineHeight", grid.lineHeight);
+    fields.read("baseline", grid.baseline);
     lua::Stack::push(L, std::static_pointer_cast<haylen::text::Font>(std::make_shared<haylen::text::BitmapFont>(haylen::text::BitmapFont::describeGrid(grid, texture.getSize()), std::vector<haylen::graphics::Texture>{texture})));
     return 1;
 }
@@ -336,10 +337,10 @@ int FontBinding::shape(lua_State* L) {
     std::string language;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kShapeFields});
-        lua::Table::readField(L, 3, "size", size);
-        lua::Table::readField(L, 3, "direction", direction);
-        lua::Table::readField(L, 3, "language", language);
+        const lua::Options fields(L, 3, {kShapeFields});
+        fields.read("size", size);
+        fields.read("direction", direction);
+        fields.read("language", language);
     }
 
     const float factor = size / font.getNativeSize();
@@ -458,10 +459,10 @@ int FontBinding::familySelect(lua_State* L) {
     bool mono = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kStyleFields});
-        lua::Table::readField(L, 2, "bold", bold);
-        lua::Table::readField(L, 2, "italic", italic);
-        lua::Table::readField(L, 2, "mono", mono);
+        const lua::Options fields(L, 2, {kStyleFields});
+        fields.read("bold", bold);
+        fields.read("italic", italic);
+        fields.read("mono", mono);
     }
 
     return pushSelection(L, family, family.select(bold, italic, mono));
@@ -477,10 +478,10 @@ int FontBinding::familyResolve(lua_State* L) {
     bool mono = false;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kStyleFields});
-        lua::Table::readField(L, 3, "bold", bold);
-        lua::Table::readField(L, 3, "italic", italic);
-        lua::Table::readField(L, 3, "mono", mono);
+        const lua::Options fields(L, 3, {kStyleFields});
+        fields.read("bold", bold);
+        fields.read("italic", italic);
+        fields.read("mono", mono);
     }
 
     return pushSelection(L, family, family.resolve(family.select(bold, italic, mono), character, bold, italic));

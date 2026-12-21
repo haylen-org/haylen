@@ -14,7 +14,8 @@ struct lua_State;
 
 namespace haylen::lua {
 class ObjectEvents;
-}
+class Options;
+} // namespace haylen::lua
 
 namespace haylen::lua::animation2d {
 
@@ -39,7 +40,7 @@ class Animation2DBinding final {
     // The pivot of `atlas:apply` for the frames without a pivot of their own, the center of the untrimmed frame.
     static constexpr haylen::math::Vec2 kCenterPivot{0.5F, 0.5F};
 
-    [[nodiscard]] static float readFramesPerSecond(lua_State* L, int index);
+    [[nodiscard]] static float readFramesPerSecond(lua_State* L, const lua::Options& fields, int index);
 
     // Reads a frame of `fromFrames`, a source rectangle or a table with its source and its data.
     [[nodiscard]] static haylen::animation2d::SpriteFrame readFrame(lua_State* L, int index, float duration);

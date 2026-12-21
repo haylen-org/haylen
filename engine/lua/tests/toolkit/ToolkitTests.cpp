@@ -20,6 +20,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/NativeProperty.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -795,17 +796,17 @@ TEST(TableTest, ReadsTheKeysAnOptionTableHoldsInOnePass) {
 }
 
 // A reader that checks the keys first rejects every key it does not name, and an option whose converter throws names the option with the reason.
-TEST(TableTest, ChecksTheKeysAndValuesOfAnOptionTable) {
+TEST(OptionsTest, ChecksTheKeysAndValuesOfAnOptionTable) {
     test::LuaFixture fixture;
     lua_State* L = fixture.lua();
     // clang-format off
     constexpr lua_CFunction read = [](lua_State* state) -> int {
         static constexpr std::array<std::string_view, 2> kFields{"name", "data"};
-        Table::checkFields(state, 1, {kFields});
+        const Options fields(state, 1, {kFields});
         std::string name = "none";
         haylen::core::Json data;
-        Table::readField(state, 1, "name", name);
-        Table::readField(state, 1, "data", data);
+        fields.read("name", name);
+        fields.read("data", data);
         lua_pushfstring(state, "%s %s", name.c_str(), data.dump().c_str());
         return 1;
     };
@@ -912,8 +913,10 @@ TEST(ConverterTest, RefusesNumbersPastTheRangeOfFloats) {
     lua_State* L = fixture.lua();
     // clang-format off
     constexpr lua_CFunction readOption = [](lua_State* state) -> int {
+        static constexpr std::array<std::string_view, 1> kFields{"size"};
+        const Options fields(state, 1, {kFields});
         float size = 0.0F;
-        Table::readField(state, 1, "size", size);
+        fields.read("size", size);
         lua_pushnumber(state, size);
         return 1;
     };

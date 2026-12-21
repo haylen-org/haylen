@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include <optional>
+#include <span>
 
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -51,7 +52,7 @@ class GraphicsBinding final {
     static void pushDataTexture(lua_State* L, int width, int height);
 
     // Reads the kind, the layers and the depth of a texture of the size from the options at index 3, with the six faces of a cube and of one cube by default.
-    [[nodiscard]] static haylen::graphics::Device::TextureData readShape(lua_State* L, int width, int height);
+    [[nodiscard]] static haylen::graphics::Device::TextureData readShape(lua_State* L, std::span<const std::string_view> accepted, int width, int height);
 
     // Pushes a texture of a kind other than flat from its RGBA pixels or its fill color.
     static void pushLayeredTexture(lua_State* L, const haylen::graphics::Device::TextureData& shape, std::optional<std::string_view> pixels, haylen::math::Color fill, bool dynamic);

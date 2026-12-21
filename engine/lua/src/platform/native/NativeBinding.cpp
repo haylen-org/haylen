@@ -8,11 +8,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
@@ -35,9 +35,9 @@ int NativeBinding::load(lua_State* L) {
     bool global = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLoadOptions});
-        lua::Table::readField(L, 2, "init", init);
-        lua::Table::readField(L, 2, "global", global);
+        const lua::Options fields(L, 2, {kLoadOptions});
+        fields.read("init", init);
+        fields.read("global", global);
     }
 
     const haylen::platform::NativeLibraries::Library library = haylen::platform::NativeLibraries::open(name);
@@ -85,8 +85,8 @@ int NativeBinding::callback(lua_State* L) {
     std::string thread = "any";
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kCallbackOptions});
-        lua::Table::readField(L, 3, "thread", thread);
+        const lua::Options fields(L, 3, {kCallbackOptions});
+        fields.read("thread", thread);
     }
 
     if (thread != "any" && thread != "frame") {

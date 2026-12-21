@@ -1,6 +1,7 @@
 #include "3d/graphics/CameraControl3DBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <stdexcept>
 #include <utility>
@@ -14,9 +15,9 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "math/Curve3DBinding.hpp"
@@ -32,39 +33,29 @@ using haylen::graphics3d::FollowControl3D;
 using haylen::graphics3d::OrbitControl3D;
 using haylen::graphics3d::RailControl3D;
 
-bool CameraControl3DBinding::takeOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
-    if (lua_isnoneornil(L, index)) {
-        return false;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {fields});
-    return true;
-}
-
 // Lua counts gamepads from 1, like every other sequence in the language.
-CameraControl3D::ReadOptions CameraControl3DBinding::readRead(lua_State* L, int index) {
+CameraControl3D::ReadOptions CameraControl3DBinding::readRead(const std::optional<lua::Options>& fields) {
     CameraControl3D::ReadOptions options;
-    if (lua_isnoneornil(L, index)) {
+    if (!fields) {
         return options;
     }
 
     std::size_t gamepad = 1;
-    lua::Table::readField(L, index, "gamepad", gamepad);
+    fields->read("gamepad", gamepad);
     if (gamepad < 1 || gamepad > haylen::input::Input::kMaxGamepads) {
         throw std::invalid_argument("The option \"gamepad\" of a camera control counts the gamepads from 1.");
     }
 
     options.gamepad = gamepad - 1;
-    lua::Table::readField(L, index, "rotateWithoutButton", options.rotateWithoutButton);
-    lua::Table::readField(L, index, "stickSpeed", options.stickSpeed);
-    lua::Table::readField(L, index, "triggerZoom", options.triggerZoom);
+    fields->read("rotateWithoutButton", options.rotateWithoutButton);
+    fields->read("stickSpeed", options.stickSpeed);
+    fields->read("triggerZoom", options.triggerZoom);
     return options;
 }
 
-CameraControl3DBinding::Control3D& CameraControl3DBinding::push(lua_State* L, Kind kind, int camera, int options) {
+CameraControl3DBinding::Control3D& CameraControl3DBinding::push(lua_State* L, Kind kind, int camera, int options, const std::optional<lua::Options>& fields) {
     luaL_checkudata(L, camera, lua::Type<Camera3D>::kName);
-    Control3D& control = lua::Userdata::emplace<Control3D>(L, Control3D{.kind = kind, .read = readRead(L, options)});
+    Control3D& control = lua::Userdata::emplace<Control3D>(L, Control3D{.kind = kind, .read = readRead(fields)});
     lua::Userdata::setField(L, -1, "camera", camera);
     if (!lua_isnoneornil(L, options)) {
         lua_getfield(L, options, "follow");
@@ -76,22 +67,23 @@ CameraControl3DBinding::Control3D& CameraControl3DBinding::push(lua_State* L, Ki
 
 int CameraControl3DBinding::createOrbit(lua_State* L) {
     OrbitControl3D::Options options;
-    if (takeOptions(L, 2, kOrbitFields)) {
-        lua::Table::readField(L, 2, "mode", options.mode);
-        lua::Table::readField(L, 2, "target", options.target);
-        lua::Table::readField(L, 2, "targetBounds", options.targetBounds);
-        lua::Table::readField(L, 2, "distance", options.distance);
-        lua::Table::readField(L, 2, "minDistance", options.minDistance);
-        lua::Table::readField(L, 2, "maxDistance", options.maxDistance);
-        lua::Table::readField(L, 2, "minPitch", options.minPitch);
-        lua::Table::readField(L, 2, "maxPitch", options.maxPitch);
-        lua::Table::readField(L, 2, "rotateSpeed", options.rotateSpeed);
-        lua::Table::readField(L, 2, "panSpeed", options.panSpeed);
-        lua::Table::readField(L, 2, "moveSpeed", options.moveSpeed);
-        lua::Table::readField(L, 2, "zoomSpeed", options.zoomSpeed);
-        lua::Table::readField(L, 2, "fastFactor", options.fastFactor);
-        lua::Table::readField(L, 2, "smoothing", options.smoothing);
-        lua::Table::readField(L, 2, "inertia", options.inertia);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOrbitFields});
+    if (fields) {
+        fields->read("mode", options.mode);
+        fields->read("target", options.target);
+        fields->read("targetBounds", options.targetBounds);
+        fields->read("distance", options.distance);
+        fields->read("minDistance", options.minDistance);
+        fields->read("maxDistance", options.maxDistance);
+        fields->read("minPitch", options.minPitch);
+        fields->read("maxPitch", options.maxPitch);
+        fields->read("rotateSpeed", options.rotateSpeed);
+        fields->read("panSpeed", options.panSpeed);
+        fields->read("moveSpeed", options.moveSpeed);
+        fields->read("zoomSpeed", options.zoomSpeed);
+        fields->read("fastFactor", options.fastFactor);
+        fields->read("smoothing", options.smoothing);
+        fields->read("inertia", options.inertia);
     }
 
     // The control starts from the camera as it is, and a distance of the options then moves the camera to it.
@@ -104,26 +96,27 @@ int CameraControl3DBinding::createOrbit(lua_State* L) {
             control->setDistance(options.distance);
         }
     }
-    push(L, Kind::Orbit, 1, 2).control = std::move(control);
+    push(L, Kind::Orbit, 1, 2, fields).control = std::move(control);
     return 1;
 }
 
 int CameraControl3DBinding::createFly(lua_State* L) {
     FlyControl3D::Options options;
-    if (takeOptions(L, 2, kFlyFields)) {
-        lua::Table::readField(L, 2, "mode", options.mode);
-        lua::Table::readField(L, 2, "speed", options.speed);
-        lua::Table::readField(L, 2, "fastFactor", options.fastFactor);
-        lua::Table::readField(L, 2, "rotateSpeed", options.rotateSpeed);
-        lua::Table::readField(L, 2, "minPitch", options.minPitch);
-        lua::Table::readField(L, 2, "maxPitch", options.maxPitch);
-        lua::Table::readField(L, 2, "zoomSpeed", options.zoomSpeed);
-        lua::Table::readField(L, 2, "smoothing", options.smoothing);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kFlyFields});
+    if (fields) {
+        fields->read("mode", options.mode);
+        fields->read("speed", options.speed);
+        fields->read("fastFactor", options.fastFactor);
+        fields->read("rotateSpeed", options.rotateSpeed);
+        fields->read("minPitch", options.minPitch);
+        fields->read("maxPitch", options.maxPitch);
+        fields->read("zoomSpeed", options.zoomSpeed);
+        fields->read("smoothing", options.smoothing);
     }
 
     auto control = std::make_unique<FlyControl3D>(options);
     control->attach(lua::Userdata::check<Camera3D>(L, 1));
-    push(L, Kind::Fly, 1, 2).control = std::move(control);
+    push(L, Kind::Fly, 1, 2, fields).control = std::move(control);
     return 1;
 }
 
@@ -131,20 +124,21 @@ int CameraControl3DBinding::createFly(lua_State* L) {
 int CameraControl3DBinding::createFollow(lua_State* L) {
     FollowControl3D::Options options;
     bool probed = false;
-    if (takeOptions(L, 2, kFollowFields)) {
-        lua::Table::readField(L, 2, "target", options.target);
-        lua::Table::readField(L, 2, "pivot", options.pivot);
-        lua::Table::readField(L, 2, "distance", options.distance);
-        lua::Table::readField(L, 2, "minDistance", options.minDistance);
-        lua::Table::readField(L, 2, "maxDistance", options.maxDistance);
-        lua::Table::readField(L, 2, "minPitch", options.minPitch);
-        lua::Table::readField(L, 2, "maxPitch", options.maxPitch);
-        lua::Table::readField(L, 2, "rotateSpeed", options.rotateSpeed);
-        lua::Table::readField(L, 2, "zoomSpeed", options.zoomSpeed);
-        lua::Table::readField(L, 2, "margin", options.margin);
-        lua::Table::readField(L, 2, "followSmoothing", options.followSmoothing);
-        lua::Table::readField(L, 2, "turnSmoothing", options.turnSmoothing);
-        lua::Table::readField(L, 2, "armSmoothing", options.armSmoothing);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kFollowFields});
+    if (fields) {
+        fields->read("target", options.target);
+        fields->read("pivot", options.pivot);
+        fields->read("distance", options.distance);
+        fields->read("minDistance", options.minDistance);
+        fields->read("maxDistance", options.maxDistance);
+        fields->read("minPitch", options.minPitch);
+        fields->read("maxPitch", options.maxPitch);
+        fields->read("rotateSpeed", options.rotateSpeed);
+        fields->read("zoomSpeed", options.zoomSpeed);
+        fields->read("margin", options.margin);
+        fields->read("followSmoothing", options.followSmoothing);
+        fields->read("turnSmoothing", options.turnSmoothing);
+        fields->read("armSmoothing", options.armSmoothing);
         lua_getfield(L, 2, "probe");
         probed = !lua_isnil(L, -1);
         if (probed) {
@@ -153,7 +147,7 @@ int CameraControl3DBinding::createFollow(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    Control3D& control = push(L, Kind::Follow, 1, 2);
+    Control3D& control = push(L, Kind::Follow, 1, 2, fields);
     if (probed) {
         lua_getfield(L, 2, "probe");
         lua::Userdata::setField(L, -2, "probe", -1);
@@ -169,16 +163,17 @@ int CameraControl3DBinding::createFollow(lua_State* L) {
 int CameraControl3DBinding::createRail(lua_State* L) {
     haylen::math::Spline3D rail = lua::Userdata::check<haylen::math::Spline3D>(L, 2);
     RailControl3D::Options options;
-    if (takeOptions(L, 3, kRailFields)) {
-        lua::Table::readField(L, 3, "distance", options.distance);
-        lua::Table::readField(L, 3, "speed", options.speed);
-        lua::Table::readField(L, 3, "target", options.target);
-        lua::Table::readField(L, 3, "smoothing", options.smoothing);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kRailFields});
+    if (fields) {
+        fields->read("distance", options.distance);
+        fields->read("speed", options.speed);
+        fields->read("target", options.target);
+        fields->read("smoothing", options.smoothing);
     }
 
     auto control = std::make_unique<RailControl3D>(std::move(rail), options);
     control->attach(lua::Userdata::check<Camera3D>(L, 1));
-    push(L, Kind::Rail, 1, 3).control = std::move(control);
+    push(L, Kind::Rail, 1, 3, fields).control = std::move(control);
     return 1;
 }
 
@@ -206,13 +201,13 @@ CameraControl3DBinding::Control3D& CameraControl3DBinding::check(lua_State* L) {
 
 CameraControl3D::Input CameraControl3DBinding::readInput(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kInputFields});
+    const lua::Options fields(L, index, {kInputFields});
     CameraControl3D::Input input;
-    lua::Table::readField(L, index, "rotate", input.rotate);
-    lua::Table::readField(L, index, "pan", input.pan);
-    lua::Table::readField(L, index, "zoom", input.zoom);
-    lua::Table::readField(L, index, "move", input.move);
-    lua::Table::readField(L, index, "fast", input.fast);
+    fields.read("rotate", input.rotate);
+    fields.read("pan", input.pan);
+    fields.read("zoom", input.zoom);
+    fields.read("move", input.move);
+    fields.read("fast", input.fast);
     return input;
 }
 
@@ -390,12 +385,13 @@ int CameraControl3DBinding::getCamera(lua_State* L) {
 
 int CameraControl3DBinding::createShake(lua_State* L) {
     CameraShake3D::Options options;
-    if (takeOptions(L, 1, kShakeFields)) {
-        lua::Table::readField(L, 1, "maxAngles", options.maxAngles);
-        lua::Table::readField(L, 1, "maxOffset", options.maxOffset);
-        lua::Table::readField(L, 1, "decay", options.decay);
-        lua::Table::readField(L, 1, "frequency", options.frequency);
-        lua::Table::readField(L, 1, "seed", options.seed);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kShakeFields});
+    if (fields) {
+        fields->read("maxAngles", options.maxAngles);
+        fields->read("maxOffset", options.maxOffset);
+        fields->read("decay", options.decay);
+        fields->read("frequency", options.frequency);
+        fields->read("seed", options.seed);
     }
 
     lua::Userdata::emplace<CameraShake3D>(L, options);
@@ -427,9 +423,10 @@ int CameraControl3DBinding::applyShake(lua_State* L) {
 int CameraControl3DBinding::createTransition(lua_State* L) {
     const Camera3D& from = lua::Userdata::check<Camera3D>(L, 1);
     CameraTransition3D::Options options;
-    if (takeOptions(L, 2, kTransitionFields)) {
-        lua::Table::readField(L, 2, "duration", options.duration);
-        lua::Table::readField(L, 2, "easing", options.easing);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kTransitionFields});
+    if (fields) {
+        fields->read("duration", options.duration);
+        fields->read("easing", options.easing);
     }
 
     lua::Userdata::emplace<CameraTransition3D>(L, from, options);
@@ -469,9 +466,9 @@ int CameraControl3DBinding::framing(lua_State* L) {
     CameraControl3D::FramingOptions options;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kFramingFields});
-        lua::Table::readField(L, 4, "area", options.area);
-        lua::Table::readField(L, 4, "padding", options.padding);
+        const lua::Options fields(L, 4, {kFramingFields});
+        fields.read("area", options.area);
+        fields.read("padding", options.padding);
     }
 
     const CameraControl3D::Framing framed = CameraControl3D::getFraming(camera, box, aspect, options);

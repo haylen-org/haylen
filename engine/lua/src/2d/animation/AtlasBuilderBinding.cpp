@@ -14,10 +14,10 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -35,10 +35,11 @@ haylen::animation2d::AtlasBuilder::Options AtlasBuilderBinding::readOptions(lua_
     }
 
     options.texture = lua::TypeConverter::readTextureOptions(L, index, {kOptionFields, extra});
-    lua::Table::readField(L, index, "padding", options.padding);
-    lua::Table::readField(L, index, "extrude", options.extrude);
-    lua::Table::readField(L, index, "maxSize", options.maxSize);
-    lua::Table::readField(L, index, "trim", options.trim);
+    const lua::Options fields = lua::Options::unchecked(L, index);
+    fields.read("padding", options.padding);
+    fields.read("extrude", options.extrude);
+    fields.read("maxSize", options.maxSize);
+    fields.read("trim", options.trim);
     options.maxSize = std::min(options.maxSize, lua::Runtime::getEngine(L).getGraphics().getMaxTextureSize());
     return options;
 }

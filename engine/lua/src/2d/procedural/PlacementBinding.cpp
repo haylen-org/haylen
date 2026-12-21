@@ -4,6 +4,7 @@
 
 #include "2d/procedural/Procedural2DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -15,25 +16,25 @@ namespace haylen::lua::procedural2d {
 // Reads `{kind, center, radius, width, height, points, rotation}`, a circle when it names no kind.
 haylen::procedural2d::Placement::Shape PlacementBinding::readShape(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kShapeFields});
+    const lua::Options fields(L, index, {kShapeFields});
     haylen::procedural2d::Placement::Shape shape;
-    lua::Table::readField(L, index, "kind", shape.kind);
-    lua::Table::readField(L, index, "center", shape.center);
-    lua::Table::readField(L, index, "radius", shape.radius);
-    lua::Table::readField(L, index, "width", shape.size.x);
-    lua::Table::readField(L, index, "height", shape.size.y);
-    lua::Table::readField(L, index, "points", shape.points);
-    lua::Table::readField(L, index, "rotation", shape.rotation);
+    fields.read("kind", shape.kind);
+    fields.read("center", shape.center);
+    fields.read("radius", shape.radius);
+    fields.read("width", shape.size.x);
+    fields.read("height", shape.size.y);
+    fields.read("points", shape.points);
+    fields.read("rotation", shape.rotation);
     return shape;
 }
 
 haylen::procedural2d::Placement::Options PlacementBinding::readOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFields, extra});
+    const lua::Options indexFields(L, index, {kFields, extra});
     haylen::procedural2d::Placement::Options options;
-    lua::Table::readField(L, index, "area", options.area);
-    lua::Table::readField(L, index, "order", options.order);
-    lua::Table::readField(L, index, "attempts", options.attempts);
+    indexFields.read("area", options.area);
+    indexFields.read("order", options.order);
+    indexFields.read("attempts", options.attempts);
 
     lua_getfield(L, index, "kinds");
     lua::Table::requireType(L, "kinds", LUA_TTABLE);
@@ -42,12 +43,12 @@ haylen::procedural2d::Placement::Options PlacementBinding::readOptions(lua_State
         lua_rawgeti(L, -1, place);
         const int kind = lua_gettop(L);
         luaL_checktype(L, kind, LUA_TTABLE);
-        lua::Table::checkFields(L, kind, {kKindFields});
+        const lua::Options kindFields(L, kind, {kKindFields});
         haylen::procedural2d::Placement::Kind& entry = options.kinds.emplace_back();
-        lua::Table::readField(L, kind, "count", entry.count);
-        lua::Table::readField(L, kind, "spacing", entry.spacing);
-        lua::Table::readField(L, kind, "margin", entry.margin);
-        lua::Table::readField(L, kind, "rotate", entry.rotate);
+        kindFields.read("count", entry.count);
+        kindFields.read("spacing", entry.spacing);
+        kindFields.read("margin", entry.margin);
+        kindFields.read("rotate", entry.rotate);
         lua_getfield(L, kind, "shape");
         entry.footprint = readShape(L, lua_gettop(L));
         lua_pop(L, 2);

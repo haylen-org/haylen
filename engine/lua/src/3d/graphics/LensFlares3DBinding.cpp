@@ -10,9 +10,9 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -27,11 +27,11 @@ std::vector<LensFlares3D::Element> LensFlares3DBinding::readElements(lua_State* 
     for (int item = 1; item <= count; ++item) {
         lua_rawgeti(L, table, item);
         luaL_checktype(L, -1, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kElementFields});
+        const lua::Options fields(L, -1, {kElementFields});
         LensFlares3D::Element element;
-        lua::Table::readField(L, -1, "distance", element.distance);
-        lua::Table::readField(L, -1, "size", element.size);
-        lua::Table::readField(L, -1, "color", element.color);
+        fields.read("distance", element.distance);
+        fields.read("size", element.size);
+        fields.read("color", element.color);
         lua_getfield(L, -1, "image");
         if (!lua_isnil(L, -1)) {
             element.image = lua::Stack::read<haylen::graphics::Texture>(L, -1);
@@ -50,9 +50,9 @@ LensFlares3D::Options LensFlares3DBinding::readOptions(lua_State* L, int index) 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFields});
-    lua::Table::readField(L, index, "intensity", options.intensity);
-    lua::Table::readField(L, index, "occlusionRadius", options.occlusionRadius);
+    const lua::Options fields(L, index, {kFields});
+    fields.read("intensity", options.intensity);
+    fields.read("occlusionRadius", options.occlusionRadius);
     lua_getfield(L, index, "elements");
     if (!lua_isnil(L, -1)) {
         options.elements = readElements(L, -1);

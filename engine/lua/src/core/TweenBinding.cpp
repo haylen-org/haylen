@@ -1,6 +1,7 @@
 #include "core/TweenBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/NativeProperty.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -133,8 +135,8 @@ void TweenBinding::readCallbacks(lua_State* L, int options, int owner, haylen::c
     }
 }
 
-void TweenBinding::configure(lua_State* L, int options, int owner, haylen::core::Tween& tween) {
-    if (options == 0) {
+void TweenBinding::configure(lua_State* L, const std::optional<lua::Options>& fields, int options, int owner, haylen::core::Tween& tween) {
+    if (!fields) {
         return;
     }
 
@@ -149,17 +151,17 @@ void TweenBinding::configure(lua_State* L, int options, int owner, haylen::core:
     bool fixed = tween.isFixedStep();
     bool autoRemove = tween.isAutoRemove();
     std::string tag;
-    lua::Table::readField(L, options, "delay", delay);
-    lua::Table::readField(L, options, "repeatCount", repeatCount);
-    lua::Table::readField(L, options, "loopMode", loop);
-    lua::Table::readField(L, options, "repeatDelay", repeatDelay);
-    lua::Table::readField(L, options, "timeScale", timeScale);
-    lua::Table::readField(L, options, "processMode", processMode);
-    lua::Table::readField(L, options, "reducedMotion", motionReduction);
-    lua::Table::readField(L, options, "unscaled", unscaled);
-    lua::Table::readField(L, options, "fixedStep", fixed);
-    lua::Table::readField(L, options, "autoRemove", autoRemove);
-    lua::Table::readField(L, options, "tag", tag);
+    fields->read("delay", delay);
+    fields->read("repeatCount", repeatCount);
+    fields->read("loopMode", loop);
+    fields->read("repeatDelay", repeatDelay);
+    fields->read("timeScale", timeScale);
+    fields->read("processMode", processMode);
+    fields->read("reducedMotion", motionReduction);
+    fields->read("unscaled", unscaled);
+    fields->read("fixedStep", fixed);
+    fields->read("autoRemove", autoRemove);
+    fields->read("tag", tag);
 
     tween.setDelay(delay);
     tween.setRepeatCount(repeatCount);
@@ -176,7 +178,7 @@ void TweenBinding::configure(lua_State* L, int options, int owner, haylen::core:
 }
 
 // Hands the tween to the manager, ties it to its owner and pushes its handle. A tween that inherits its process mode follows the one of its owner.
-void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween>& tween, int options, int owner) {
+void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween>& tween, const std::optional<lua::Options>& fields, int owner) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
 
     if (tween->getProcessMode() == haylen::core::ProcessMode::Inherit && owner != 0) {
@@ -191,8 +193,8 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
     }
 
     bool paused = false;
-    if (options != 0) {
-        lua::Table::readField(L, options, "paused", paused);
+    if (fields) {
+        fields->read("paused", paused);
     }
 
     if (paused) {
@@ -202,14 +204,14 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
     pushHandle(L, tween);
 }
 
-std::shared_ptr<haylen::core::PropertyTween> TweenBinding::createTween(lua_State* L, float length, int options, int owner) {
+std::shared_ptr<haylen::core::PropertyTween> TweenBinding::createTween(lua_State* L, float length, const std::optional<lua::Options>& fields, int options, int owner) {
     bool speedBased = false;
-    if (options != 0) {
-        lua::Table::readField(L, options, "speedBased", speedBased);
+    if (fields) {
+        fields->read("speedBased", speedBased);
     }
 
     auto tween = std::make_shared<haylen::core::PropertyTween>(length, speedBased);
-    configure(L, options, owner, *tween);
+    configure(L, fields, options, owner, *tween);
 
     if (options != 0) {
         tween->setEase(readEase(L, options, owner));
@@ -257,7 +259,7 @@ bool TweenBinding::isListed(lua_State* L, int options, const char* list, std::st
     return found;
 }
 
-haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_State* L, int options, std::string_view name, haylen::core::Variant::Kind kind) {
+haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_State* L, const std::optional<lua::Options>& fields, int options, std::string_view name, haylen::core::Variant::Kind kind) {
     if (kind == haylen::core::Variant::Kind::Number && isListed(L, options, "angles", name)) {
         return haylen::core::VariantMath::Interpolation::Angle;
     }
@@ -266,9 +268,9 @@ haylen::core::VariantMath::Interpolation TweenBinding::getInterpolation(lua_Stat
         return haylen::core::VariantMath::Interpolation::Integer;
     }
 
-    if (kind == haylen::core::Variant::Kind::Color && options != 0) {
+    if (kind == haylen::core::Variant::Kind::Color && fields) {
         std::string space = "rgb";
-        lua::Table::readField(L, options, "colorSpace", space);
+        fields->read("colorSpace", space);
         if (space != "rgb" && space != "hsv") {
             luaL_error(L, "The tween option \"colorSpace\" must be \"rgb\" or \"hsv\".");
         }
@@ -487,10 +489,10 @@ void TweenBinding::addProperty(Builder& builder, const std::vector<std::string>&
 }
 
 // Makes the tween the only one that animates its fields when its options ask for it with `overwrite`.
-void TweenBinding::applyOverwrite(lua_State* L, int options, const haylen::core::PropertyTween& tween) {
+void TweenBinding::applyOverwrite(const std::optional<lua::Options>& fields, lua_State* L, const haylen::core::PropertyTween& tween) {
     bool overwrite = false;
-    if (options != 0) {
-        lua::Table::readField(L, options, "overwrite", overwrite);
+    if (fields) {
+        fields->read("overwrite", overwrite);
     }
 
     if (overwrite) {
@@ -525,16 +527,17 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
     }
 
     int options = 0;
+    std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, optionsArgument)) {
         luaL_checktype(L, optionsArgument, LUA_TTABLE);
-        lua::Table::checkFields(L, optionsArgument, {kCommonFields, kTweenFields});
+        fields = lua::Options(L, optionsArgument, {kCommonFields, kTweenFields});
         options = optionsArgument;
     }
 
     const int owner = readOwner(L, options);
-    const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, options, owner);
+    const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, fields, options, owner);
 
-    Builder builder{.state = L, .target = 1, .options = options, .tween = tween.get()};
+    Builder builder{.state = L, .target = 1, .options = options, .fields = fields, .tween = tween.get()};
     lua_pushnil(L);
     while (lua_next(L, values) != 0) {
         luaL_argcheck(L, lua_type(L, -2) == LUA_TSTRING, values, "tween fields are named by strings");
@@ -558,7 +561,7 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
             lua_pop(L, 1);
         }
 
-        property.setInterpolation(getInterpolation(L, options, name, current.getKind()));
+        property.setInterpolation(getInterpolation(L, fields, options, name, current.getKind()));
         addProperty(builder, names, std::move(property));
     }
 
@@ -569,8 +572,8 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
         tween->renderStart();
     }
 
-    applyOverwrite(L, options, *tween);
-    start(L, tween, options, owner);
+    applyOverwrite(fields, L, *tween);
+    start(L, tween, fields, owner);
     return 1;
 }
 
@@ -628,23 +631,24 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
     const auto seconds = lua::Stack::read<float>(L, 2);
     luaL_checkany(L, 3);
     int options = 0;
+    std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         std::vector<lua::Table::FieldNames> allowed{kCommonFields, kTweenFields, kFieldFields};
         allowed.insert(allowed.end(), extra.begin(), extra.end());
-        lua::Table::checkFields(L, 4, std::span<const lua::Table::FieldNames>(allowed));
+        fields = lua::Options(L, 4, std::span<const lua::Table::FieldNames>(allowed));
         options = 4;
     }
 
     const int owner = readOwner(L, options);
-    const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, options, owner);
+    const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, fields, options, owner);
 
-    Builder builder{.state = L, .target = 1, .options = options, .tween = tween.get()};
+    Builder builder{.state = L, .target = 1, .options = options, .fields = fields, .tween = tween.get()};
     const std::vector<std::string> names = readFieldNames(L, options, std::move(defaults));
     const haylen::core::Variant current = readCurrent(builder, names);
     haylen::core::TweenProperty property = make(builder, current);
     if (property.getInterpolation() == haylen::core::VariantMath::Interpolation::Linear) {
-        property.setInterpolation(getInterpolation(L, options, names.front(), current.getKind()));
+        property.setInterpolation(getInterpolation(L, fields, options, names.front(), current.getKind()));
     }
 
     addProperty(builder, names, std::move(property));
@@ -657,8 +661,8 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
 
     finishTracks(builder);
 
-    applyOverwrite(L, options, *tween);
-    start(L, tween, options, owner);
+    applyOverwrite(fields, L, *tween);
+    start(L, tween, fields, owner);
     return 1;
 }
 
@@ -716,9 +720,9 @@ int TweenBinding::jump(lua_State* L) {
     return startReadyMade(L, {kJumpFields}, {"x", "y"}, [](Builder& builder, const haylen::core::Variant& current) {
         float power = 100.0F;
         int jumps = 1;
-        if (builder.options != 0) {
-            lua::Table::readField(builder.state, builder.options, "power", power);
-            lua::Table::readField(builder.state, builder.options, "jumps", jumps);
+        if (builder.fields) {
+            builder.fields->read("power", power);
+            builder.fields->read("jumps", jumps);
         }
 
         requireVector(builder.state, current, "jump");
@@ -739,11 +743,11 @@ int TweenBinding::path(lua_State* L) {
         bool closed = false;
         bool orient = false;
         std::string orientField = "rotation";
-        if (builder.options != 0) {
-            lua::Table::readField(state, builder.options, "curved", curved);
-            lua::Table::readField(state, builder.options, "closed", closed);
-            lua::Table::readField(state, builder.options, "orient", orient);
-            lua::Table::readField(state, builder.options, "orientField", orientField);
+        if (builder.fields) {
+            builder.fields->read("curved", curved);
+            builder.fields->read("closed", closed);
+            builder.fields->read("orient", orient);
+            builder.fields->read("orientField", orientField);
         }
 
         std::vector<haylen::math::Vec2> points = readPoints(state, 3);
@@ -823,10 +827,10 @@ int TweenBinding::shake(lua_State* L) {
         int vibrato = 10;
         float randomness = 90.0F;
         auto seed = static_cast<std::uint32_t>(std::random_device{}());
-        if (builder.options != 0) {
-            lua::Table::readField(state, builder.options, "vibrato", vibrato);
-            lua::Table::readField(state, builder.options, "randomness", randomness);
-            lua::Table::readField(state, builder.options, "seed", seed);
+        if (builder.fields) {
+            builder.fields->read("vibrato", vibrato);
+            builder.fields->read("randomness", randomness);
+            builder.fields->read("seed", seed);
         }
 
         requireNumberOrVector(state, current, "shake");
@@ -845,9 +849,9 @@ int TweenBinding::punch(lua_State* L) {
         lua_State* state = builder.state;
         int vibrato = 10;
         float elasticity = 1.0F;
-        if (builder.options != 0) {
-            lua::Table::readField(state, builder.options, "vibrato", vibrato);
-            lua::Table::readField(state, builder.options, "elasticity", elasticity);
+        if (builder.fields) {
+            builder.fields->read("vibrato", vibrato);
+            builder.fields->read("elasticity", elasticity);
         }
 
         requireNumberOrVector(state, current, "punch");
@@ -860,16 +864,17 @@ int TweenBinding::punch(lua_State* L) {
 
 int TweenBinding::timeline(lua_State* L) {
     int options = 0;
+    std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kCommonFields, kTimelineFields});
+        fields = lua::Options(L, 1, {kCommonFields, kTimelineFields});
         options = 1;
     }
 
     const int owner = readOwner(L, options);
     const auto created = std::make_shared<haylen::core::Timeline>();
-    configure(L, options, owner, *created);
-    start(L, created, options, owner);
+    configure(L, fields, options, owner, *created);
+    start(L, created, fields, owner);
     rememberOwner(L, lua_gettop(L), owner);
     return 1;
 }
@@ -880,11 +885,12 @@ int TweenBinding::stagger(lua_State* L) {
     const auto each = lua::Stack::read<float>(L, 2);
     luaL_checktype(L, 3, LUA_TFUNCTION);
     int options = 0;
+    std::optional<lua::Options> fields;
     haylen::core::Timeline::StaggerOrigin origin = haylen::core::Timeline::StaggerOrigin::Start;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kCommonFields, kTimelineFields, kStaggerFields});
-        lua::Table::readField(L, 4, "origin", origin);
+        fields = lua::Options(L, 4, {kCommonFields, kTimelineFields, kStaggerFields});
+        fields->read("origin", origin);
         options = 4;
     }
 
@@ -902,8 +908,8 @@ int TweenBinding::stagger(lua_State* L) {
     const int owner = readOwner(L, options);
     const auto created = std::make_shared<haylen::core::Timeline>();
     created->stagger(std::move(tweens), each, origin);
-    configure(L, options, owner, *created);
-    start(L, created, options, owner);
+    configure(L, fields, options, owner, *created);
+    start(L, created, fields, owner);
     rememberOwner(L, lua_gettop(L), owner);
     return 1;
 }

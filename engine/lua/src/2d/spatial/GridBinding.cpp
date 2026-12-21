@@ -16,8 +16,8 @@
 #include "haylen/2d/spatial/VisibilityPolygon.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -266,9 +266,9 @@ int GridBinding::floodFill(lua_State* L) {
     std::optional<std::int32_t> paint;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kFillFields});
-        lua::Table::readField(L, 4, "diagonal", diagonal);
-        lua::Table::readField(L, 4, "value", paint);
+        const lua::Options fields(L, 4, {kFillFields});
+        fields.read("diagonal", diagonal);
+        fields.read("value", paint);
     }
 
     std::vector<haylen::spatial2d::Cell> cells;
@@ -290,9 +290,9 @@ int GridBinding::components(lua_State* L) {
     haylen::spatial2d::ConnectedComponents::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kRegionFields});
-        lua::Table::readField(L, 2, "diagonal", options.diagonal);
-        lua::Table::readField(L, 2, "background", options.background);
+        const lua::Options fields(L, 2, {kRegionFields});
+        fields.read("diagonal", options.diagonal);
+        fields.read("background", options.background);
     }
 
     haylen::spatial2d::CellGrid& labels = lua::Userdata::emplace<haylen::spatial2d::CellGrid>(L, grid.getWidth(), grid.getHeight(), 0);

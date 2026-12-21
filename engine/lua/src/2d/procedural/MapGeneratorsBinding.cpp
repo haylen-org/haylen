@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -41,14 +43,14 @@ haylen::procedural2d::CellularAutomaton::Options MapGeneratorsBinding::readCaves
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kCaveFields, extra});
-    lua::Table::readField(L, index, "width", options.width);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "fillChance", options.fillChance);
-    lua::Table::readField(L, index, "steps", options.steps);
-    lua::Table::readField(L, index, "birthLimit", options.birthLimit);
-    lua::Table::readField(L, index, "survivalLimit", options.survivalLimit);
-    lua::Table::readField(L, index, "solidBorder", options.solidBorder);
+    const lua::Options fields(L, index, {kCaveFields, extra});
+    fields.read("width", options.width);
+    fields.read("height", options.height);
+    fields.read("fillChance", options.fillChance);
+    fields.read("steps", options.steps);
+    fields.read("birthLimit", options.birthLimit);
+    fields.read("survivalLimit", options.survivalLimit);
+    fields.read("solidBorder", options.solidBorder);
     return options;
 }
 
@@ -59,12 +61,12 @@ haylen::procedural2d::DrunkardWalk::Options MapGeneratorsBinding::readWalk(lua_S
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kWalkFields, extra});
-    lua::Table::readField(L, index, "width", options.width);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "coverage", options.coverage);
-    lua::Table::readField(L, index, "walkers", options.walkers);
-    lua::Table::readField(L, index, "maxSteps", options.maxSteps);
+    const lua::Options fields(L, index, {kWalkFields, extra});
+    fields.read("width", options.width);
+    fields.read("height", options.height);
+    fields.read("coverage", options.coverage);
+    fields.read("walkers", options.walkers);
+    fields.read("maxSteps", options.maxSteps);
     return options;
 }
 
@@ -75,29 +77,29 @@ haylen::procedural2d::Dungeon::Options MapGeneratorsBinding::readDungeon(lua_Sta
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kDungeonFields, extra});
-    lua::Table::readField(L, index, "method", options.method);
-    lua::Table::readField(L, index, "width", options.width);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "minimumRoomSize", options.minimumRoomSize);
-    lua::Table::readField(L, index, "maximumRoomSize", options.maximumRoomSize);
-    lua::Table::readField(L, index, "minimumLeafSize", options.minimumLeafSize);
-    lua::Table::readField(L, index, "maximumRooms", options.maximumRooms);
-    lua::Table::readField(L, index, "roomAttempts", options.roomAttempts);
-    lua::Table::readField(L, index, "padding", options.padding);
+    const lua::Options fields(L, index, {kDungeonFields, extra});
+    fields.read("method", options.method);
+    fields.read("width", options.width);
+    fields.read("height", options.height);
+    fields.read("minimumRoomSize", options.minimumRoomSize);
+    fields.read("maximumRoomSize", options.maximumRoomSize);
+    fields.read("minimumLeafSize", options.minimumLeafSize);
+    fields.read("maximumRooms", options.maximumRooms);
+    fields.read("roomAttempts", options.roomAttempts);
+    fields.read("padding", options.padding);
     return options;
 }
 
 // Rules come from a sample grid, or from a tile count with `allow = {{first, second, 'right'}, ...}`. Weights list the tiles from tile 0 on.
-haylen::procedural2d::WaveFunctionCollapse::Rules MapGeneratorsBinding::readRules(lua_State* L, int index) {
+haylen::procedural2d::WaveFunctionCollapse::Rules MapGeneratorsBinding::readRules(lua_State* L, int index, const lua::Options& fields) {
     std::optional<haylen::procedural2d::WaveFunctionCollapse::Rules> rules;
     if (lua_getfield(L, index, "sample") != LUA_TNIL) {
         bool periodic = false;
-        lua::Table::readField(L, index, "periodicSample", periodic);
+        fields.read("periodicSample", periodic);
         rules.emplace(haylen::procedural2d::WaveFunctionCollapse::Rules::fromSample(lua::Userdata::check<haylen::spatial2d::CellGrid>(L, -1), periodic));
     } else {
         std::size_t tiles = 0;
-        lua::Table::readField(L, index, "tiles", tiles);
+        fields.read("tiles", tiles);
         rules.emplace(tiles);
         if (lua_getfield(L, index, "allow") != LUA_TNIL) {
             lua::Table::requireType(L, "allow", LUA_TTABLE);
@@ -119,7 +121,7 @@ haylen::procedural2d::WaveFunctionCollapse::Rules MapGeneratorsBinding::readRule
     lua_pop(L, 1);
 
     std::vector<float> weights;
-    lua::Table::readField(L, index, "weights", weights);
+    fields.read("weights", weights);
 
     for (std::size_t tile = 0; tile < weights.size(); ++tile) {
         rules->setWeight(tile, weights[tile]);
@@ -128,12 +130,12 @@ haylen::procedural2d::WaveFunctionCollapse::Rules MapGeneratorsBinding::readRule
     return std::move(*rules);
 }
 
-haylen::procedural2d::WaveFunctionCollapse::Options MapGeneratorsBinding::readCollapse(lua_State* L, int index) {
+haylen::procedural2d::WaveFunctionCollapse::Options MapGeneratorsBinding::readCollapse(lua_State* L, int index, const lua::Options& fields) {
     haylen::procedural2d::WaveFunctionCollapse::Options options;
-    lua::Table::readField(L, index, "width", options.width);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "periodic", options.periodic);
-    lua::Table::readField(L, index, "attempts", options.attempts);
+    fields.read("width", options.width);
+    fields.read("height", options.height);
+    fields.read("periodic", options.periodic);
+    fields.read("attempts", options.attempts);
     if (lua_getfield(L, index, "fixed") != LUA_TNIL) {
         options.fixed = lua::Userdata::check<haylen::spatial2d::CellGrid>(L, -1);
     }
@@ -211,10 +213,10 @@ int MapGeneratorsBinding::cellularAutomatonStep(lua_State* L) {
     haylen::procedural2d::CellularAutomaton::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kStepFields});
-        lua::Table::readField(L, 2, "birthLimit", options.birthLimit);
-        lua::Table::readField(L, 2, "survivalLimit", options.survivalLimit);
-        lua::Table::readField(L, 2, "solidBorder", options.solidBorder);
+        const lua::Options fields(L, 2, {kStepFields});
+        fields.read("birthLimit", options.birthLimit);
+        fields.read("survivalLimit", options.survivalLimit);
+        fields.read("solidBorder", options.solidBorder);
     }
 
     lua::Userdata::emplace<haylen::spatial2d::CellGrid>(L, haylen::procedural2d::CellularAutomaton::step(grid, options));
@@ -260,13 +262,13 @@ int MapGeneratorsBinding::dungeonAsync(lua_State* L) {
 // Generates a maze with `maze({width, height, algorithm = 'backtracker', seed})`.
 int MapGeneratorsBinding::maze(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMazeFields});
+    const lua::Options fields(L, 1, {kMazeFields});
     int width = 16;
     int height = 16;
     haylen::procedural2d::Maze::Algorithm algorithm = haylen::procedural2d::Maze::Algorithm::Backtracker;
-    lua::Table::readField(L, 1, "width", width);
-    lua::Table::readField(L, 1, "height", height);
-    lua::Table::readField(L, 1, "algorithm", algorithm);
+    fields.read("width", width);
+    fields.read("height", height);
+    fields.read("algorithm", algorithm);
     haylen::math::Random local(0);
     lua::Userdata::emplace<haylen::procedural2d::Maze>(L, haylen::procedural2d::Maze::generate(width, height, algorithm, Procedural2DBinding::readGenerator(L, 1, local)));
     return 1;
@@ -282,13 +284,13 @@ int MapGeneratorsBinding::newMaze(lua_State* L) {
 
 int MapGeneratorsBinding::mazeAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMazeFields, lua::Promise::kTieOptions});
+    const lua::Options fields(L, 1, {kMazeFields, lua::Promise::kTieOptions});
     int width = 16;
     int height = 16;
     haylen::procedural2d::Maze::Algorithm algorithm = haylen::procedural2d::Maze::Algorithm::Backtracker;
-    lua::Table::readField(L, 1, "width", width);
-    lua::Table::readField(L, 1, "height", height);
-    lua::Table::readField(L, 1, "algorithm", algorithm);
+    fields.read("width", width);
+    fields.read("height", height);
+    fields.read("algorithm", algorithm);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
@@ -300,9 +302,9 @@ int MapGeneratorsBinding::mazeAsync(lua_State* L) {
 
 int MapGeneratorsBinding::waveFunctionCollapse(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kCollapseFields});
-    const haylen::procedural2d::WaveFunctionCollapse::Rules rules = readRules(L, 1);
-    const haylen::procedural2d::WaveFunctionCollapse::Options options = readCollapse(L, 1);
+    const lua::Options fields(L, 1, {kCollapseFields});
+    const haylen::procedural2d::WaveFunctionCollapse::Rules rules = readRules(L, 1, fields);
+    const haylen::procedural2d::WaveFunctionCollapse::Options options = readCollapse(L, 1, fields);
     haylen::math::Random local(0);
     pushCollapse(L, haylen::procedural2d::WaveFunctionCollapse::generate(rules, options, Procedural2DBinding::readGenerator(L, 1, local)));
     return 1;
@@ -310,9 +312,9 @@ int MapGeneratorsBinding::waveFunctionCollapse(lua_State* L) {
 
 int MapGeneratorsBinding::waveFunctionCollapseAsync(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kCollapseFields, lua::Promise::kTieOptions});
-    haylen::procedural2d::WaveFunctionCollapse::Rules rules = readRules(L, 1);
-    haylen::procedural2d::WaveFunctionCollapse::Options options = readCollapse(L, 1);
+    const lua::Options fields(L, 1, {kCollapseFields, lua::Promise::kTieOptions});
+    haylen::procedural2d::WaveFunctionCollapse::Rules rules = readRules(L, 1, fields);
+    haylen::procedural2d::WaveFunctionCollapse::Options options = readCollapse(L, 1, fields);
     haylen::math::Random local(0);
     haylen::math::Random random = Procedural2DBinding::readGenerator(L, 1, local);
     // clang-format off
@@ -325,8 +327,8 @@ int MapGeneratorsBinding::waveFunctionCollapseAsync(lua_State* L) {
 // Reads the rules of `waveFunctionCollapse` into an object with `waveFunctionCollapseRules(options)`, to inspect them or check tile maps against them.
 int MapGeneratorsBinding::newRules(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kRulesFields});
-    lua::Userdata::emplace<haylen::procedural2d::WaveFunctionCollapse::Rules>(L, readRules(L, 1));
+    const lua::Options fields(L, 1, {kRulesFields});
+    lua::Userdata::emplace<haylen::procedural2d::WaveFunctionCollapse::Rules>(L, readRules(L, 1, fields));
     return 1;
 }
 
@@ -425,16 +427,17 @@ int MapGeneratorsBinding::autotileWang(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const auto seed = static_cast<std::uint64_t>(luaL_optinteger(L, 3, 0));
     haylen::tiled::WangSet set;
-    lua::Table::readField(L, 2, "kind", set.kind);
+    lua::Options::unchecked(L, 2).read("kind", set.kind);
     lua_getfield(L, 2, "tiles");
     lua::Table::requireType(L, "tiles", LUA_TTABLE);
     const lua_Integer count = luaL_len(L, -1);
     for (lua_Integer tile = 1; tile <= count; ++tile) {
         lua_rawgeti(L, -1, tile);
         haylen::tiled::WangSet::Tile& entry = set.tiles.emplace_back();
-        lua::Table::readField(L, lua_gettop(L), "tileId", entry.tileId);
+        const lua::Options tileFields = lua::Options::unchecked(L, -1);
+        tileFields.read("tileId", entry.tileId);
         std::vector<std::uint8_t> wangId;
-        lua::Table::readField(L, lua_gettop(L), "wangId", wangId);
+        tileFields.read("wangId", wangId);
         std::copy_n(wangId.begin(), std::min(wangId.size(), entry.wangId.size()), entry.wangId.begin());
         lua_pop(L, 1);
     }

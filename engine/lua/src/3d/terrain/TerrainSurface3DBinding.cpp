@@ -9,6 +9,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -60,11 +61,11 @@ void TerrainSurface3DBinding::readLayers(lua_State* L, TerrainSurface3D::Options
         lua_rawgeti(L, -1, place);
         lua::Table::requireItemType(L, "layers", place, LUA_TTABLE);
         TerrainSurface3D::Layer layer;
-        lua::Table::checkFields(L, -1, {kLayerFields});
-        lua::Table::readField(L, -1, "tile", layer.tile);
-        lua::Table::readField(L, -1, "roughness", layer.roughness);
-        lua::Table::readField(L, -1, "metallic", layer.metallic);
-        lua::Table::readField(L, -1, "normalStrength", layer.normalStrength);
+        const lua::Options fields(L, -1, {kLayerFields});
+        fields.read("tile", layer.tile);
+        fields.read("roughness", layer.roughness);
+        fields.read("metallic", layer.metallic);
+        fields.read("normalStrength", layer.normalStrength);
         options.layers.push_back(layer);
         lua_pop(L, 1);
     }

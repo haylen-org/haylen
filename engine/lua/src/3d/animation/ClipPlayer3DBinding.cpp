@@ -17,6 +17,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -36,10 +37,10 @@ int ClipPlayer3DBinding::create(lua_State* L) {
     ClipPlayer3D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFields});
-        lua::Table::readField(L, 2, "loop", options.loop);
-        lua::Table::readField(L, 2, "speed", options.speed);
-        lua::Table::readField(L, 2, "paused", options.paused);
+        const lua::Options fields(L, 2, {kFields});
+        fields.read("loop", options.loop);
+        fields.read("speed", options.speed);
+        fields.read("paused", options.paused);
         lua_getfield(L, 2, "time");
         if (!lua_isnil(L, -1)) {
             float time = 0.0F;

@@ -13,9 +13,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/Dimension.hpp"
@@ -106,17 +106,17 @@ int ComponentBinding::addType(lua_State* L) {
 
 ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kTypeFields});
+    const lua::Options fields(L, index, {kTypeFields});
 
     ScriptedComponentType::Definition definition;
-    lua::Table::readField(L, index, "name", definition.name);
+    fields.read("name", definition.name);
     const bool named = !definition.name.empty() && std::islower(static_cast<unsigned char>(definition.name.front())) != 0 && std::ranges::all_of(definition.name, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; });
     if (!named) {
         throw std::invalid_argument("A component type of Lua needs a \"name\" of letters and digits that starts with a lowercase letter, such as \"spinner\".");
     }
 
     std::vector<lua_Integer> dimensions{2, 3};
-    lua::Table::readField(L, index, "dimensions", dimensions);
+    fields.read("dimensions", dimensions);
     for (const lua_Integer dimension : dimensions) {
         if (dimension != 2 && dimension != 3) {
             throw std::invalid_argument("The \"dimensions\" of the component type \"" + definition.name + "\" are 2, 3 or both.");
@@ -126,7 +126,7 @@ ScriptedComponentType::Definition ComponentBinding::readType(lua_State* L, int i
     }
 
     definition.phases = {ScriptedComponentType::Phase::Update};
-    lua::Table::readField(L, index, "phases", definition.phases);
+    fields.read("phases", definition.phases);
     if (definition.dimensions.empty() || definition.phases.empty()) {
         throw std::invalid_argument("The component type \"" + definition.name + "\" needs at least one dimension and one phase.");
     }

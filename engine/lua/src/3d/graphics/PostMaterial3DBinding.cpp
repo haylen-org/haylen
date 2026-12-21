@@ -15,6 +15,7 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -60,10 +61,10 @@ std::vector<PostMaterial3D::Pass> PostMaterial3DBinding::readPasses(lua_State* L
         lua_geti(L, -1, item);
         lua::Table::requireItemType(L, "passes", item, LUA_TTABLE);
         const int entry = lua_absindex(L, -1);
-        lua::Table::checkFields(L, entry, {kPassFields});
+        const lua::Options fields(L, entry, {kPassFields});
         PostMaterial3D::Pass& pass = passes.emplace_back();
-        lua::Table::readField(L, entry, "features", pass.features);
-        lua::Table::readField(L, entry, "scale", pass.scale);
+        fields.read("features", pass.features);
+        fields.read("scale", pass.scale);
         lua_pop(L, 1);
     }
 
@@ -71,12 +72,13 @@ std::vector<PostMaterial3D::Pass> PostMaterial3DBinding::readPasses(lua_State* L
     return passes;
 }
 
+// The options table holds the values of the uniforms of the shader next to `stage` and `passes`, so the names of the uniforms are its other keys.
 int PostMaterial3DBinding::create(lua_State* L) {
     PostMaterial3D::Options options{.shader = lua::Stack::read<haylen::graphics::Shader>(L, 1)};
     const bool hasOptions = !lua_isnoneornil(L, 2);
     if (hasOptions) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::readField(L, 2, "stage", options.stage);
+        lua::Options::unchecked(L, 2).read("stage", options.stage);
         options.passes = readPasses(L, 2);
     }
 

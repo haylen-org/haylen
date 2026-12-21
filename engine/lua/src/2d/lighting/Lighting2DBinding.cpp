@@ -6,8 +6,8 @@
 #include "2d/lighting/OccluderBinding.hpp"
 #include "haylen/2d/lighting/LightFlicker.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::lighting2d {
 
@@ -19,10 +19,10 @@ int Lighting2DBinding::flicker(lua_State* L) {
     lua_Integer seed = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFlickerFields});
-        lua::Table::readField(L, 2, "speed", speed);
-        lua::Table::readField(L, 2, "amount", amount);
-        lua::Table::readField(L, 2, "seed", seed);
+        const lua::Options fields(L, 2, {kFlickerFields});
+        fields.read("speed", speed);
+        fields.read("amount", amount);
+        fields.read("seed", seed);
     }
 
     lua::Stack::push(L, haylen::lighting2d::LightFlicker::intensity(time, speed, amount, static_cast<std::uint64_t>(seed)));

@@ -13,8 +13,8 @@
 #include "haylen/2d/physics/Vehicle2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -57,29 +57,29 @@ int VehicleBinding::newVehicle(lua_State* L) {
     haylen::physics2d::Vehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kVehicleFields});
-        lua::Table::readField(L, 2, "x", options.position.x);
-        lua::Table::readField(L, 2, "y", options.position.y);
-        lua::Table::readField(L, 2, "chassisWidth", options.chassisSize.x);
-        lua::Table::readField(L, 2, "chassisHeight", options.chassisSize.y);
-        lua::Table::readField(L, 2, "wheelRadius", options.wheelRadius);
-        lua::Table::readField(L, 2, "rearWheel", options.rearWheel);
-        lua::Table::readField(L, 2, "frontWheel", options.frontWheel);
-        lua::Table::readField(L, 2, "density", options.density);
-        lua::Table::readField(L, 2, "wheelDensity", options.wheelDensity);
-        lua::Table::readField(L, 2, "wheelFriction", options.wheelFriction);
-        lua::Table::readField(L, 2, "suspensionHertz", options.suspensionHertz);
-        lua::Table::readField(L, 2, "suspensionDamping", options.suspensionDamping);
-        lua::Table::readField(L, 2, "suspensionTravel", options.suspensionTravel);
-        lua::Table::readField(L, 2, "acceleration", options.acceleration);
-        lua::Table::readField(L, 2, "topSpeed", options.topSpeed);
-        lua::Table::readField(L, 2, "brakeAcceleration", options.brakeAcceleration);
-        lua::Table::readField(L, 2, "centerOfMass", options.centerOfMass);
-        lua::Table::readField(L, 2, "airControl", options.airControl);
-        lua::Table::readField(L, 2, "antiRoll", options.antiRoll);
-        lua::Table::readField(L, 2, "drive", options.drive);
-        lua::Table::readField(L, 2, "bullet", options.bullet);
-        options.filter = ShapeBinding::readFilter(L, 2, options.filter);
+        const lua::Options fields(L, 2, {kVehicleFields});
+        fields.read("x", options.position.x);
+        fields.read("y", options.position.y);
+        fields.read("chassisWidth", options.chassisSize.x);
+        fields.read("chassisHeight", options.chassisSize.y);
+        fields.read("wheelRadius", options.wheelRadius);
+        fields.read("rearWheel", options.rearWheel);
+        fields.read("frontWheel", options.frontWheel);
+        fields.read("density", options.density);
+        fields.read("wheelDensity", options.wheelDensity);
+        fields.read("wheelFriction", options.wheelFriction);
+        fields.read("suspensionHertz", options.suspensionHertz);
+        fields.read("suspensionDamping", options.suspensionDamping);
+        fields.read("suspensionTravel", options.suspensionTravel);
+        fields.read("acceleration", options.acceleration);
+        fields.read("topSpeed", options.topSpeed);
+        fields.read("brakeAcceleration", options.brakeAcceleration);
+        fields.read("centerOfMass", options.centerOfMass);
+        fields.read("airControl", options.airControl);
+        fields.read("antiRoll", options.antiRoll);
+        fields.read("drive", options.drive);
+        fields.read("bullet", options.bullet);
+        options.filter = ShapeBinding::readFilter(fields, options.filter);
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Vehicle2D>>(L, world, options);
@@ -167,32 +167,32 @@ int VehicleBinding::newTopDownVehicle(lua_State* L) {
     haylen::physics2d::TopDownVehicle2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kTopDownFields});
-        lua::Table::readField(L, 2, "x", options.position.x);
-        lua::Table::readField(L, 2, "y", options.position.y);
-        lua::Table::readField(L, 2, "rotation", options.rotation);
-        lua::Table::readField(L, 2, "length", options.size.x);
-        lua::Table::readField(L, 2, "width", options.size.y);
-        lua::Table::readField(L, 2, "density", options.density);
-        lua::Table::readField(L, 2, "friction", options.friction);
-        lua::Table::readField(L, 2, "restitution", options.restitution);
-        lua::Table::readField(L, 2, "frontAxle", options.frontAxle);
-        lua::Table::readField(L, 2, "rearAxle", options.rearAxle);
-        lua::Table::readField(L, 2, "acceleration", options.acceleration);
-        lua::Table::readField(L, 2, "reverseAcceleration", options.reverseAcceleration);
-        lua::Table::readField(L, 2, "topSpeed", options.topSpeed);
-        lua::Table::readField(L, 2, "reverseSpeed", options.reverseSpeed);
-        lua::Table::readField(L, 2, "brakeAcceleration", options.brakeAcceleration);
-        lua::Table::readField(L, 2, "grip", options.grip);
-        lua::Table::readField(L, 2, "handbrakeGrip", options.handbrakeGrip);
-        lua::Table::readField(L, 2, "steeringLock", options.steeringLock);
-        lua::Table::readField(L, 2, "steeringSpeed", options.steeringSpeed);
-        lua::Table::readField(L, 2, "highSpeedLock", options.highSpeedLock);
-        lua::Table::readField(L, 2, "rollingDrag", options.rollingDrag);
-        lua::Table::readField(L, 2, "angularDamping", options.angularDamping);
-        lua::Table::readField(L, 2, "drive", options.drive);
-        lua::Table::readField(L, 2, "bullet", options.bullet);
-        options.filter = ShapeBinding::readFilter(L, 2, options.filter);
+        const lua::Options fields(L, 2, {kTopDownFields});
+        fields.read("x", options.position.x);
+        fields.read("y", options.position.y);
+        fields.read("rotation", options.rotation);
+        fields.read("length", options.size.x);
+        fields.read("width", options.size.y);
+        fields.read("density", options.density);
+        fields.read("friction", options.friction);
+        fields.read("restitution", options.restitution);
+        fields.read("frontAxle", options.frontAxle);
+        fields.read("rearAxle", options.rearAxle);
+        fields.read("acceleration", options.acceleration);
+        fields.read("reverseAcceleration", options.reverseAcceleration);
+        fields.read("topSpeed", options.topSpeed);
+        fields.read("reverseSpeed", options.reverseSpeed);
+        fields.read("brakeAcceleration", options.brakeAcceleration);
+        fields.read("grip", options.grip);
+        fields.read("handbrakeGrip", options.handbrakeGrip);
+        fields.read("steeringLock", options.steeringLock);
+        fields.read("steeringSpeed", options.steeringSpeed);
+        fields.read("highSpeedLock", options.highSpeedLock);
+        fields.read("rollingDrag", options.rollingDrag);
+        fields.read("angularDamping", options.angularDamping);
+        fields.read("drive", options.drive);
+        fields.read("bullet", options.bullet);
+        options.filter = ShapeBinding::readFilter(fields, options.filter);
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::TopDownVehicle2D>>(L, world, options);

@@ -34,11 +34,11 @@
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/Window.hpp"
@@ -52,8 +52,8 @@ int CoreBinding::rootQuit(lua_State* L) {
     std::uint8_t status = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kQuitFields});
-        lua::Table::readField(L, 1, "status", status);
+        const lua::Options fields(L, 1, {kQuitFields});
+        fields.read("status", status);
     }
 
     lua::Runtime::getEngine(L).quit(status);
@@ -65,39 +65,39 @@ int CoreBinding::rootLaunch(lua_State* L) {
     haylen::core::Engine::Launch launch{.package = lua::Stack::read<std::string_view>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLaunchFields});
+        const lua::Options fieldsAt2(L, 2, {kLaunchFields});
         lua_getfield(L, 2, "address");
         const bool named = !lua_isnil(L, -1);
         lua_pop(L, 1);
         if (named) {
             std::string address;
-            lua::Table::readField(L, 2, "address", address);
+            fieldsAt2.read("address", address);
             launch.address = std::move(address);
         }
-        lua::Table::readField(L, 2, "developmentServer", launch.developmentServer);
-        lua::Table::readField(L, 2, "nativeAccess", launch.nativeAccess);
+        fieldsAt2.read("developmentServer", launch.developmentServer);
+        fieldsAt2.read("nativeAccess", launch.nativeAccess);
 
         lua_getfield(L, 2, "returnOverlay");
         if (!lua_isnil(L, -1)) {
             luaL_checktype(L, -1, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kReturnOverlayFields});
-            lua::Table::readField(L, -1, "panel", launch.returnOverlay.panel);
-            lua::Table::readField(L, -1, "border", launch.returnOverlay.border);
-            lua::Table::readField(L, -1, "text", launch.returnOverlay.text);
-            lua::Table::readField(L, -1, "track", launch.returnOverlay.track);
-            lua::Table::readField(L, -1, "progress", launch.returnOverlay.progress);
+            const lua::Options topFields(L, -1, {kReturnOverlayFields});
+            topFields.read("panel", launch.returnOverlay.panel);
+            topFields.read("border", launch.returnOverlay.border);
+            topFields.read("text", launch.returnOverlay.text);
+            topFields.read("track", launch.returnOverlay.track);
+            topFields.read("progress", launch.returnOverlay.progress);
         }
         lua_pop(L, 1);
 
         lua_getfield(L, 2, "returnHold");
         if (!lua_isnil(L, -1)) {
             luaL_checktype(L, -1, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kReturnHoldFields});
-            lua::Table::readField(L, -1, "escape", launch.returnHold.escape);
-            lua::Table::readField(L, -1, "playPause", launch.returnHold.playPause);
-            lua::Table::readField(L, -1, "gamepad", launch.returnHold.gamepad);
-            lua::Table::readField(L, -1, "fingers", launch.returnHold.fingers);
-            lua::Table::readField(L, -1, "back", launch.returnHold.back);
+            const lua::Options topFields(L, -1, {kReturnHoldFields});
+            topFields.read("escape", launch.returnHold.escape);
+            topFields.read("playPause", launch.returnHold.playPause);
+            topFields.read("gamepad", launch.returnHold.gamepad);
+            topFields.read("fingers", launch.returnHold.fingers);
+            topFields.read("back", launch.returnHold.back);
         }
         lua_pop(L, 1);
     }
@@ -336,12 +336,12 @@ int CoreBinding::rootLifecycle(lua_State* L) {
 // Changes the lifecycle options that the table names and keeps the others.
 int CoreBinding::rootSetLifecycle(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kLifecycleFields});
+    const lua::Options fields(L, 1, {kLifecycleFields});
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::core::AppConfig::Lifecycle lifecycle = engine.getLifecycle();
-    lua::Table::readField(L, 1, "pauseOnBackground", lifecycle.pauseOnBackground);
-    lua::Table::readField(L, 1, "pauseOnFocusLoss", lifecycle.pauseOnFocusLoss);
-    lua::Table::readField(L, 1, "muteOnFocusLoss", lifecycle.muteOnFocusLoss);
+    fields.read("pauseOnBackground", lifecycle.pauseOnBackground);
+    fields.read("pauseOnFocusLoss", lifecycle.pauseOnFocusLoss);
+    fields.read("muteOnFocusLoss", lifecycle.muteOnFocusLoss);
     engine.setLifecycle(lifecycle);
     return 0;
 }

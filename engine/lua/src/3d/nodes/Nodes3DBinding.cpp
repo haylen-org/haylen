@@ -10,9 +10,9 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -48,22 +48,22 @@ Node3D& Nodes3DBinding::checkNode(lua_State* L, int index) {
 }
 
 NodeProperties3D Nodes3DBinding::readProperties(lua_State* L, int index) {
-    lua::Table::checkFields(L, index, {kPropertyFields, NodeBinding::kCommonFields, NodeBinding::kAddedFields});
+    const lua::Options fields(L, index, {kPropertyFields, NodeBinding::kCommonFields, NodeBinding::kAddedFields});
     NodeProperties3D properties;
-    lua::Table::readField(L, index, "name", properties.name);
-    lua::Table::readField(L, index, "position", properties.position);
-    lua::Table::readField(L, index, "rotation", properties.rotation);
-    lua::Table::readField(L, index, "scale", properties.scale);
-    lua::Table::readField(L, index, "visible", properties.visible);
-    lua::Table::readField(L, index, "enabled", properties.enabled);
-    lua::Table::readField(L, index, "layers", properties.layers);
-    lua::Table::readField(L, index, "static", properties.isStatic);
-    lua::Table::readField(L, index, "frustumCulling", properties.frustumCulling);
-    lua::Table::readField(L, index, "renderOrder", properties.renderOrder);
-    lua::Table::readField(L, index, "inheritPosition", properties.inheritance.position);
-    lua::Table::readField(L, index, "inheritRotation", properties.inheritance.rotation);
-    lua::Table::readField(L, index, "inheritScale", properties.inheritance.scale);
-    lua::Table::readField(L, index, "tags", properties.tags);
+    fields.read("name", properties.name);
+    fields.read("position", properties.position);
+    fields.read("rotation", properties.rotation);
+    fields.read("scale", properties.scale);
+    fields.read("visible", properties.visible);
+    fields.read("enabled", properties.enabled);
+    fields.read("layers", properties.layers);
+    fields.read("static", properties.isStatic);
+    fields.read("frustumCulling", properties.frustumCulling);
+    fields.read("renderOrder", properties.renderOrder);
+    fields.read("inheritPosition", properties.inheritance.position);
+    fields.read("inheritRotation", properties.inheritance.rotation);
+    fields.read("inheritScale", properties.inheritance.scale);
+    fields.read("tags", properties.tags);
     return properties;
 }
 

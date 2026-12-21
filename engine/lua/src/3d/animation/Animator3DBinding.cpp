@@ -18,9 +18,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "nodes/ComponentBinding.hpp"
@@ -166,7 +166,7 @@ int Animator3DBinding::addLayer(lua_State* L) {
 
 Animator3D::Layer Animator3DBinding::readLayer(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kLayerFields});
+    const lua::Options fields(L, index, {kLayerFields});
     Animator3D::Layer layer;
     lua_getfield(L, index, "clip");
     if (lua_type(L, -1) != LUA_TSTRING) {
@@ -175,10 +175,10 @@ Animator3D::Layer Animator3DBinding::readLayer(lua_State* L, int index) {
     layer.clip = lua::Stack::read<std::string>(L, -1);
     lua_pop(L, 1);
 
-    lua::Table::readField(L, index, "mode", layer.mode);
-    lua::Table::readField(L, index, "weight", layer.weight);
-    lua::Table::readField(L, index, "loop", layer.loop);
-    lua::Table::readField(L, index, "speed", layer.speed);
+    fields.read("mode", layer.mode);
+    fields.read("weight", layer.weight);
+    fields.read("loop", layer.loop);
+    fields.read("speed", layer.speed);
     lua_getfield(L, index, "mask");
     const int mask = lua_gettop(L);
     if (!lua_isnil(L, mask)) {
@@ -237,10 +237,10 @@ int Animator3DBinding::addScriptNode(lua_State* L) {
     const Animator3D& animator = check(L);
     std::string name = lua::Stack::read<std::string>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kScriptNodeFields});
+    const lua::Options fields(L, 3, {kScriptNodeFields});
 
     haylen::animation3d::ScriptNode3D node;
-    lua::Table::readField(L, 3, "inputs", node.inputs);
+    fields.read("inputs", node.inputs);
     lua_getfield(L, 3, "evaluate");
     const int function = lua_gettop(L);
     if (!lua_isfunction(L, function)) {

@@ -12,6 +12,7 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -34,21 +35,21 @@ Ragdoll3DBinding::Ragdoll& Ragdoll3DBinding::check(lua_State* L) {
 
 Ragdoll3DBinding::Ragdoll::Part Ragdoll3DBinding::readPart(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
-    lua::Table::checkFields(L, table, {kPartFields});
+    const lua::Options fields(L, table, {kPartFields});
     Ragdoll::Part part;
-    lua::Table::readField(L, table, "bone", part.bone);
+    fields.read("bone", part.bone);
     if (lua_getfield(L, table, "shape") != LUA_TNIL) {
         part.shape = CollisionShape3DBinding::check(L, -1);
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, table, "position", part.position);
-    lua::Table::readField(L, table, "rotation", part.rotation);
-    lua::Table::readField(L, table, "mass", part.mass);
-    lua::Table::readField(L, table, "axis", part.axis);
-    lua::Table::readField(L, table, "swingLimit", part.swingLimit);
-    lua::Table::readField(L, table, "twistLower", part.twistLower);
-    lua::Table::readField(L, table, "twistUpper", part.twistUpper);
+    fields.read("position", part.position);
+    fields.read("rotation", part.rotation);
+    fields.read("mass", part.mass);
+    fields.read("axis", part.axis);
+    fields.read("swingLimit", part.swingLimit);
+    fields.read("twistLower", part.twistLower);
+    fields.read("twistUpper", part.twistUpper);
     return part;
 }
 
@@ -59,9 +60,9 @@ haylen::physics3d::Body::Transform Ragdoll3DBinding::readPlacement(lua_State* L,
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPlacementFields});
-    lua::Table::readField(L, index, "position", placement.position);
-    lua::Table::readField(L, index, "rotation", placement.rotation);
+    const lua::Options fields(L, index, {kPlacementFields});
+    fields.read("position", placement.position);
+    fields.read("rotation", placement.rotation);
     return placement;
 }
 
@@ -75,7 +76,7 @@ std::size_t Ragdoll3DBinding::readPartIndex(lua_State* L, int index, const Ragdo
 int Ragdoll3DBinding::addRagdoll(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kOptionFields});
+    const lua::Options fields(L, 2, {kOptionFields});
     Ragdoll::Options options;
     if (lua_getfield(L, 2, "skeleton") != LUA_TNIL) {
         options.skeleton = lua::animation3d::Skeleton3DBinding::checkSkeleton(L, -1);
@@ -95,13 +96,13 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "position", options.placement.position);
-    lua::Table::readField(L, 2, "rotation", options.placement.rotation);
-    lua::Table::readField(L, 2, "motorFrequency", options.motorFrequency);
-    lua::Table::readField(L, 2, "motorDamping", options.motorDamping);
-    lua::Table::readField(L, 2, "maxMotorTorque", options.maxMotorTorque);
-    lua::Table::readField(L, 2, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, 2, "angularDamping", options.angularDamping);
+    fields.read("position", options.placement.position);
+    fields.read("rotation", options.placement.rotation);
+    fields.read("motorFrequency", options.motorFrequency);
+    fields.read("motorDamping", options.motorDamping);
+    fields.read("maxMotorTorque", options.maxMotorTorque);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("angularDamping", options.angularDamping);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
         options.filter.category = BodyBinding::readCategories(L, -1, "a 3D ragdoll", "category");
     }
@@ -112,7 +113,7 @@ int Ragdoll3DBinding::addRagdoll(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "group", options.filter.group);
+    fields.read("group", options.filter.group);
     lua::Userdata::emplace<ScriptedRagdoll>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);

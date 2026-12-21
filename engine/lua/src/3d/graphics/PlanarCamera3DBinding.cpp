@@ -1,12 +1,13 @@
 #include "3d/graphics/PlanarCamera3DBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <stdexcept>
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
-#include "haylen/lua/Table.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -38,7 +39,7 @@ int PlanarCamera3DBinding::throughPortal(lua_State* L) {
 // A surface names all three of its corners, since no corner of a rectangle has a place of its own to keep.
 Camera3D::Screen PlanarCamera3DBinding::readSurface(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kSurfaceFields});
+    const lua::Options fields(L, index, {kSurfaceFields});
     for (const std::string_view field : kSurfaceFields) {
         lua_getfield(L, index, field.data());
         const bool missing = lua_isnil(L, -1);
@@ -49,9 +50,9 @@ Camera3D::Screen PlanarCamera3DBinding::readSurface(lua_State* L, int index) {
     }
 
     Camera3D::Screen surface;
-    lua::Table::readField(L, index, "lowerLeft", surface.lowerLeft);
-    lua::Table::readField(L, index, "lowerRight", surface.lowerRight);
-    lua::Table::readField(L, index, "upperLeft", surface.upperLeft);
+    fields.read("lowerLeft", surface.lowerLeft);
+    fields.read("lowerRight", surface.lowerRight);
+    fields.read("upperLeft", surface.upperLeft);
     return surface;
 }
 

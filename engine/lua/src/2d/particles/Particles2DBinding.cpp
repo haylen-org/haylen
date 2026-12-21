@@ -23,6 +23,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
@@ -161,10 +162,10 @@ void Particles2DBinding::readSimulation(lua_State* L, std::string_view key, hayl
     } else if (key == "turbulence") {
         lua::Table::requireType(L, key, LUA_TTABLE);
         const int table = lua_gettop(L);
-        lua::Table::checkFields(L, table, {kTurbulenceFields});
-        lua::Table::readField(L, table, "strength", config.turbulence.strength);
-        lua::Table::readField(L, table, "frequency", config.turbulence.frequency);
-        lua::Table::readField(L, table, "speed", config.turbulence.speed);
+        const lua::Options fields(L, table, {kTurbulenceFields});
+        fields.read("strength", config.turbulence.strength);
+        fields.read("frequency", config.turbulence.frequency);
+        fields.read("speed", config.turbulence.speed);
     } else if (key == "attractors") {
         readAttractors(L, config.attractors);
     } else if (key == "collision") {
@@ -197,11 +198,11 @@ void Particles2DBinding::readLook(lua_State* L, std::string_view key, haylen::pa
     } else if (key == "frameGrid") {
         lua::Table::requireType(L, key, LUA_TTABLE);
         const int table = lua_gettop(L);
-        lua::Table::checkFields(L, table, {kGridFields});
+        const lua::Options fields(L, table, {kGridFields});
         config.frameGrid = {.columns = 1, .rows = 1, .count = 0};
-        lua::Table::readField(L, table, "columns", config.frameGrid.columns);
-        lua::Table::readField(L, table, "rows", config.frameGrid.rows);
-        lua::Table::readField(L, table, "count", config.frameGrid.count);
+        fields.read("columns", config.frameGrid.columns);
+        fields.read("rows", config.frameGrid.rows);
+        fields.read("count", config.frameGrid.count);
     } else if (key == "frameMode") {
         lua::Table::readValue(L, key, config.frameMode);
     } else if (key == "frameRate") {
@@ -292,13 +293,13 @@ void Particles2DBinding::readBursts(lua_State* L, std::vector<haylen::particles2
         lua_rawgeti(L, list, entry);
         lua::Table::requireItemType(L, "bursts", entry, LUA_TTABLE);
         const int burst = lua_gettop(L);
-        lua::Table::checkFields(L, burst, {kBurstFields});
+        const lua::Options fields(L, burst, {kBurstFields});
         haylen::particles2d::EmitterConfig::Burst parsed;
-        lua::Table::readField(L, burst, "time", parsed.time);
-        lua::Table::readField(L, burst, "count", parsed.count);
-        lua::Table::readField(L, burst, "cycles", parsed.cycles);
-        lua::Table::readField(L, burst, "interval", parsed.interval);
-        lua::Table::readField(L, burst, "probability", parsed.probability);
+        fields.read("time", parsed.time);
+        fields.read("count", parsed.count);
+        fields.read("cycles", parsed.cycles);
+        fields.read("interval", parsed.interval);
+        fields.read("probability", parsed.probability);
         bursts.push_back(parsed);
         lua_pop(L, 1);
     }
@@ -312,14 +313,14 @@ void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::partic
         lua_rawgeti(L, list, entry);
         lua::Table::requireItemType(L, "attractors", entry, LUA_TTABLE);
         const int table = lua_gettop(L);
-        lua::Table::checkFields(L, table, {kAttractorFields});
+        const lua::Options fields(L, table, {kAttractorFields});
         haylen::particles2d::EmitterConfig::Attractor attractor;
-        lua::Table::readField(L, table, "x", attractor.position.x);
-        lua::Table::readField(L, table, "y", attractor.position.y);
-        lua::Table::readField(L, table, "strength", attractor.strength);
-        lua::Table::readField(L, table, "radius", attractor.radius);
-        lua::Table::readField(L, table, "killRadius", attractor.killRadius);
-        lua::Table::readField(L, table, "space", attractor.space);
+        fields.read("x", attractor.position.x);
+        fields.read("y", attractor.position.y);
+        fields.read("strength", attractor.strength);
+        fields.read("radius", attractor.radius);
+        fields.read("killRadius", attractor.killRadius);
+        fields.read("space", attractor.space);
         attractors.push_back(attractor);
         lua_pop(L, 1);
     }
@@ -328,15 +329,15 @@ void Particles2DBinding::readAttractors(lua_State* L, std::vector<haylen::partic
 void Particles2DBinding::readCollision(lua_State* L, haylen::particles2d::EmitterConfig::Collision& collision) {
     lua::Table::requireType(L, "collision", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kCollisionFields});
-    lua::Table::readField(L, table, "type", collision.type);
-    lua::Table::readField(L, table, "y", collision.y);
-    lua::Table::readField(L, table, "area", collision.area);
-    lua::Table::readField(L, table, "bounce", collision.bounce);
-    lua::Table::readField(L, table, "friction", collision.friction);
-    lua::Table::readField(L, table, "result", collision.result);
-    lua::Table::readField(L, table, "lifeLoss", collision.lifeLoss);
-    lua::Table::readField(L, table, "sizeScale", collision.sizeScale);
+    const lua::Options fields(L, table, {kCollisionFields});
+    fields.read("type", collision.type);
+    fields.read("y", collision.y);
+    fields.read("area", collision.area);
+    fields.read("bounce", collision.bounce);
+    fields.read("friction", collision.friction);
+    fields.read("result", collision.result);
+    fields.read("lifeLoss", collision.lifeLoss);
+    fields.read("sizeScale", collision.sizeScale);
 }
 
 // Each sub-emitter takes a `ParticleEffect` or an options table as its effect, with overrides on top of an effect.
@@ -348,7 +349,7 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         lua_rawgeti(L, list, entry);
         lua::Table::requireItemType(L, "subEmitters", entry, LUA_TTABLE);
         const int table = lua_gettop(L);
-        lua::Table::checkFields(L, table, {kSubEmitterFields});
+        const lua::Options fields(L, table, {kSubEmitterFields});
         haylen::particles2d::EmitterConfig::SubEmitter sub;
         lua_getfield(L, table, "effect");
         if (const auto* effect = lua::Userdata::test<haylen::particles2d::Effect>(L, -1)) {
@@ -378,12 +379,12 @@ void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::parti
         }
 
         lua_pop(L, 1);
-        lua::Table::readField(L, table, "trigger", sub.trigger);
-        lua::Table::readField(L, table, "count", sub.count);
-        lua::Table::readField(L, table, "rate", sub.rate);
-        lua::Table::readField(L, table, "probability", sub.probability);
-        lua::Table::readField(L, table, "inheritVelocity", sub.inheritVelocity);
-        lua::Table::readField(L, table, "inheritColor", sub.inheritColor);
+        fields.read("trigger", sub.trigger);
+        fields.read("count", sub.count);
+        fields.read("rate", sub.rate);
+        fields.read("probability", sub.probability);
+        fields.read("inheritVelocity", sub.inheritVelocity);
+        fields.read("inheritColor", sub.inheritColor);
         subEmitters.push_back(std::move(sub));
         lua_pop(L, 1);
     }
@@ -409,21 +410,21 @@ void Particles2DBinding::readLight(lua_State* L, haylen::particles2d::EmitterCon
 
     lua::Table::requireType(L, "light", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kLightFields});
+    const lua::Options tableFields(L, table, {kLightFields});
     haylen::particles2d::EmitterConfig::Light light;
-    lua::Table::readField(L, table, "type", light.type);
-    lua::Table::readField(L, table, "offset", light.offset);
-    lua::Table::readField(L, table, "radius", light.radius);
-    lua::Table::readField(L, table, "color", light.color);
-    lua::Table::readField(L, table, "intensity", light.intensity);
-    lua::Table::readField(L, table, "fade", light.fade);
+    tableFields.read("type", light.type);
+    tableFields.read("offset", light.offset);
+    tableFields.read("radius", light.radius);
+    tableFields.read("color", light.color);
+    tableFields.read("intensity", light.intensity);
+    tableFields.read("fade", light.fade);
     lua_getfield(L, table, "flicker");
     if (!lua_isnil(L, -1)) {
         lua::Table::requireType(L, "flicker", LUA_TTABLE);
         const int flicker = lua_gettop(L);
-        lua::Table::checkFields(L, flicker, {kFlickerFields});
-        lua::Table::readField(L, flicker, "speed", light.flicker.speed);
-        lua::Table::readField(L, flicker, "amount", light.flicker.amount);
+        const lua::Options flickerFields(L, flicker, {kFlickerFields});
+        flickerFields.read("speed", light.flicker.speed);
+        flickerFields.read("amount", light.flicker.amount);
     }
 
     lua_pop(L, 1);
@@ -438,24 +439,24 @@ void Particles2DBinding::readParticleLights(lua_State* L, haylen::particles2d::E
 
     lua::Table::requireType(L, "particleLights", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kParticleLightFields});
+    const lua::Options fields(L, table, {kParticleLightFields});
     haylen::particles2d::EmitterConfig::ParticleLights lights;
-    lua::Table::readField(L, table, "radius", lights.radius);
-    lua::Table::readField(L, table, "intensity", lights.intensity);
-    lua::Table::readField(L, table, "max", lights.max);
+    fields.read("radius", lights.radius);
+    fields.read("intensity", lights.intensity);
+    fields.read("max", lights.max);
     config.particleLights = lights;
 }
 
 void Particles2DBinding::readTrail(lua_State* L, haylen::particles2d::EmitterConfig::ParticleTrail& trail) {
     lua::Table::requireType(L, "trail", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kTrailFields});
-    lua::Table::readField(L, table, "length", trail.length);
-    lua::Table::readField(L, table, "lifetime", trail.lifetime);
-    lua::Table::readField(L, table, "widthStart", trail.widthStart);
-    lua::Table::readField(L, table, "widthEnd", trail.widthEnd);
-    lua::Table::readField(L, table, "colors", trail.colors);
-    lua::Table::readField(L, table, "texture", trail.texture);
+    const lua::Options fields(L, table, {kTrailFields});
+    fields.read("length", trail.length);
+    fields.read("lifetime", trail.lifetime);
+    fields.read("widthStart", trail.widthStart);
+    fields.read("widthEnd", trail.widthEnd);
+    fields.read("colors", trail.colors);
+    fields.read("texture", trail.texture);
 }
 
 template <typename T> void Particles2DBinding::setValue(lua_State* L, const char* name, const T& value) {
@@ -678,7 +679,7 @@ int Particles2DBinding::newEmitter(lua_State* L) {
     lua_Integer seed = 0;
     if (options == 1 || !lua_isnoneornil(L, options)) {
         config = readConfig(L, options, std::move(config), kSeedFields);
-        lua::Table::readField(L, options, "seed", seed);
+        lua::Table::readFields(L, options, kSeedFields, {kConfigFields}, [L, &seed](std::string_view key) { lua::Table::readValue(L, key, seed); });
     }
 
     const auto emitter = std::make_shared<haylen::particles2d::Emitter>(std::move(config), static_cast<std::uint64_t>(seed));
@@ -693,8 +694,8 @@ int Particles2DBinding::newSystem(lua_State* L) {
     lua_Integer seed = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSeedFields});
-        lua::Table::readField(L, 2, "seed", seed);
+        const lua::Options fields(L, 2, {kSeedFields});
+        fields.read("seed", seed);
     }
 
     const auto system = std::make_shared<haylen::particles2d::System>(effect, static_cast<std::uint64_t>(seed));
@@ -706,24 +707,24 @@ int Particles2DBinding::newSystem(lua_State* L) {
 // Reads the trail options and the draw order keys on top of the given options, so `configure` keeps whatever the table leaves out.
 haylen::particles2d::Trail::Options Particles2DBinding::readTrailOptions(lua_State* L, int index, haylen::particles2d::Trail::Options options) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kTrailOptionFields, kTrailOrderFields});
+    const lua::Options fields(L, index, {kTrailOptionFields, kTrailOrderFields});
     haylen::graphics2d::DrawOrder& order = options.order;
-    lua::Table::readField(L, index, "layer", order.layer);
-    lua::Table::readField(L, index, "depth", order.depth);
-    lua::Table::readField(L, index, "sortOffset", order.sortOffset);
-    lua::Table::readField(L, index, "visibility", order.visibility);
-    lua::Table::readField(L, index, "blend", order.blend);
-    lua::Table::readField(L, index, "material", order.material);
-    lua::Table::readField(L, index, "emission", order.emission);
-    lua::Table::readField(L, index, "unshaded", order.unshaded);
-    lua::Table::readField(L, index, "lightMask", order.lightMask);
-    lua::Table::readField(L, index, "lifetime", options.lifetime);
-    lua::Table::readField(L, index, "minDistance", options.minDistance);
-    lua::Table::readField(L, index, "maxPoints", options.maxPoints);
-    lua::Table::readField(L, index, "widthStart", options.widthStart);
-    lua::Table::readField(L, index, "widthEnd", options.widthEnd);
-    lua::Table::readField(L, index, "colors", options.colors);
-    lua::Table::readField(L, index, "texture", options.texture);
+    fields.read("layer", order.layer);
+    fields.read("depth", order.depth);
+    fields.read("sortOffset", order.sortOffset);
+    fields.read("visibility", order.visibility);
+    fields.read("blend", order.blend);
+    fields.read("material", order.material);
+    fields.read("emission", order.emission);
+    fields.read("unshaded", order.unshaded);
+    fields.read("lightMask", order.lightMask);
+    fields.read("lifetime", options.lifetime);
+    fields.read("minDistance", options.minDistance);
+    fields.read("maxPoints", options.maxPoints);
+    fields.read("widthStart", options.widthStart);
+    fields.read("widthEnd", options.widthEnd);
+    fields.read("colors", options.colors);
+    fields.read("texture", options.texture);
     return options;
 }
 
@@ -855,8 +856,8 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
     haylen::physics2d::CollisionFilter2D filter;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kFilterFields});
-        filter = lua::physics2d::ShapeBinding::readFilter(L, 3, {});
+        const lua::Options fields(L, 3, {kFilterFields});
+        filter = lua::physics2d::ShapeBinding::readFilter(fields, {});
     }
 
     emitter.setCollisionWorld(world, filter);

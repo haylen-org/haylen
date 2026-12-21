@@ -10,6 +10,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -542,8 +543,8 @@ int NodeBinding::nodeSetParent(lua_State* L) {
     bool keepWorld = false;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kSetParentFields});
-        lua::Table::readField(L, 3, "keepWorld", keepWorld);
+        const lua::Options fields(L, 3, {kSetParentFields});
+        fields.read("keepWorld", keepWorld);
     }
 
     const CallScope scope(L);

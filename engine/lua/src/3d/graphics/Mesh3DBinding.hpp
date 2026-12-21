@@ -12,6 +12,7 @@
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -40,8 +41,8 @@ class Mesh3DBinding final {
     static int createAsync(lua_State* L);
 
     // Reads the attributes, the indices, the submeshes and the levels of detail of the table at the index, and runs the steps it asks for.
-    [[nodiscard]] static haylen::graphics3d::MeshData3D readData(lua_State* L, int index);
-    [[nodiscard]] static haylen::graphics3d::MeshData3D readSource(lua_State* L, int index);
+    [[nodiscard]] static haylen::graphics3d::MeshData3D readData(lua_State* L, int index, const lua::Options& fields);
+    [[nodiscard]] static haylen::graphics3d::MeshData3D readSource(lua_State* L, int index, const lua::Options& fields);
     static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
 
     // The keys of the attributes, in the order of `kSemantics`, and of the rest of the data of a mesh.
@@ -75,14 +76,14 @@ class Mesh3DBinding final {
     static constexpr std::array<std::string_view, 8> kOptionFields{"dynamic", "pickable", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
-    static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options);
+    static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options, const lua::Options& fields);
     static void finish(haylen::core::Engine& engine, const lua::Promise& promise, Request& request);
 
-    [[nodiscard]] static Steps readSteps(lua_State* L, int index);
+    [[nodiscard]] static Steps readSteps(const lua::Options& fields);
     static void prepare(haylen::graphics3d::MeshData3D& data, const Steps& steps);
 
     // Reads the options of the mesh that hold no userdata, whose label the string keeps.
-    [[nodiscard]] static haylen::graphics3d::Mesh3D::Options readSettings(lua_State* L, int options, std::string& label);
+    [[nodiscard]] static haylen::graphics3d::Mesh3D::Options readSettings(const lua::Options& fields, std::string& label);
     [[nodiscard]] static std::optional<haylen::graphics3d::Mesh3D::DrawRange> readDrawRangeOption(lua_State* L, int options);
 
     // Reads an option that holds a userdata of `T` of `haylen.animation3d`, or nothing for an option the table leaves out, which raises a sentence that names the kind of value it takes for any other value.

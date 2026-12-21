@@ -16,9 +16,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "input/InputRecordingBinding.hpp"
 
@@ -38,11 +38,11 @@ template <bool (haylen::input::ActionMap::*Read)(std::string_view) const noexcep
 }
 
 // Reads `{keyboard, mouse, gamepad, virtual, virtualPrefix}`, where `gamepad` is an index from 1, `false` for none, or left out for every gamepad.
-void ActionMapBinding::readDevices(lua_State* L, int index, haylen::input::ActionMap::Devices& devices) {
-    lua::Table::readField(L, index, "keyboard", devices.keyboard);
-    lua::Table::readField(L, index, "mouse", devices.mouse);
-    lua::Table::readField(L, index, "virtual", devices.virtualControls);
-    lua::Table::readField(L, index, "virtualPrefix", devices.virtualPrefix);
+void ActionMapBinding::readDevices(lua_State* L, const lua::Options& fields, int index, haylen::input::ActionMap::Devices& devices) {
+    fields.read("keyboard", devices.keyboard);
+    fields.read("mouse", devices.mouse);
+    fields.read("virtual", devices.virtualControls);
+    fields.read("virtualPrefix", devices.virtualPrefix);
 
     const int type = lua_getfield(L, index, "gamepad");
     if (type == LUA_TBOOLEAN && lua_toboolean(L, -1) == 0) {
@@ -175,9 +175,9 @@ int ActionMapBinding::setContext(lua_State* L, haylen::input::ActionMap& map, in
     haylen::input::ActionMap::Context context{.name = std::string(lua::Stack::read<std::string_view>(L, first))};
     if (!lua_isnoneornil(L, first + 1)) {
         luaL_checktype(L, first + 1, LUA_TTABLE);
-        lua::Table::checkFields(L, first + 1, {kContextOptions});
-        lua::Table::readField(L, first + 1, "priority", context.priority);
-        lua::Table::readField(L, first + 1, "enabled", context.enabled);
+        const lua::Options fields(L, first + 1, {kContextOptions});
+        fields.read("priority", context.priority);
+        fields.read("enabled", context.enabled);
     }
 
     map.setContext(std::move(context));
@@ -212,8 +212,8 @@ int ActionMapBinding::play(lua_State* L, haylen::input::ActionMap& map, int firs
     lua_Integer player = 1;
     if (!lua_isnoneornil(L, first + 1)) {
         luaL_checktype(L, first + 1, LUA_TTABLE);
-        lua::Table::checkFields(L, first + 1, {kPlayOptions});
-        lua::Table::readField(L, first + 1, "player", player);
+        const lua::Options fields(L, first + 1, {kPlayOptions});
+        fields.read("player", player);
     }
 
     luaL_argcheck(L, player >= 1, first + 1, "the player counts from 1");
@@ -231,8 +231,8 @@ int ActionMapBinding::newActionMap(lua_State* L) {
     haylen::input::ActionMap::Devices devices;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kDeviceOptions, kMapOptions});
-        readDevices(L, 1, devices);
+        const lua::Options fields(L, 1, {kDeviceOptions, kMapOptions});
+        readDevices(L, fields, 1, devices);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -258,9 +258,9 @@ int ActionMapBinding::devices(lua_State* L) {
 int ActionMapBinding::setDevices(lua_State* L) {
     haylen::input::ActionMap& map = lua::Userdata::check<haylen::input::ActionMap>(L, 1);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kDeviceOptions});
+    const lua::Options fields(L, 3, {kDeviceOptions});
     haylen::input::ActionMap::Devices devices;
-    readDevices(L, 3, devices);
+    readDevices(L, fields, 3, devices);
     map.setDevices(std::move(devices));
     return 0;
 }
@@ -319,10 +319,10 @@ int ActionMapBinding::setDirections(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kDirectionOptions});
+    const lua::Options fields(L, 3, {kDirectionOptions});
     haylen::input::ActionMap::Directions value;
-    lua::Table::readField(L, 3, "back", value.back);
-    lua::Table::readField(L, 3, "forward", value.forward);
+    fields.read("back", value.back);
+    fields.read("forward", value.forward);
     map.setDirections(std::move(value));
     return 0;
 }

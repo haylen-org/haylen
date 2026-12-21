@@ -53,6 +53,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -209,9 +210,9 @@ void Graphics3DBinding::readBenders(lua_State* L, haylen::graphics3d::Wind3D& wi
         lua_rawgeti(L, -1, static_cast<lua_Integer>(place + 1));
         lua::Table::requireItemType(L, "benders", static_cast<lua_Integer>(place + 1), LUA_TTABLE);
         haylen::graphics3d::Wind3D::Bender& bender = wind.benders[place];
-        lua::Table::readField(L, -1, "center", bender.center);
-        lua::Table::readField(L, -1, "radius", bender.radius);
-        lua::Table::checkFields(L, -1, {kBenderFields});
+        const lua::Options benderFields(L, -1, {kBenderFields});
+        benderFields.read("center", bender.center);
+        benderFields.read("radius", bender.radius);
         lua_pop(L, 1);
     }
 }
@@ -290,11 +291,11 @@ int Graphics3DBinding::capture(lua_State* L) {
     const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world = lua::Userdata::checkShared<haylen::graphics3d::RenderWorld3D>(L, 1);
     const haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kCaptureFields, lua::Promise::kTieOptions});
+    const lua::Options fields(L, 3, {kCaptureFields, lua::Promise::kTieOptions});
     haylen::graphics3d::Renderer3D::CaptureOptions options;
-    lua::Table::readField(L, 3, "width", options.width);
-    lua::Table::readField(L, 3, "height", options.height);
-    lua::Table::readField(L, 3, "tileSize", options.tileSize);
+    fields.read("width", options.width);
+    fields.read("height", options.height);
+    fields.read("tileSize", options.tileSize);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     const auto cancellation = std::make_shared<haylen::core::LifetimeSource>();
@@ -315,9 +316,9 @@ int Graphics3DBinding::capturePanorama(lua_State* L) {
     haylen::graphics3d::Renderer3D::PanoramaOptions options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPanoramaFields, lua::Promise::kTieOptions});
-        lua::Table::readField(L, 3, "layout", options.layout);
-        lua::Table::readField(L, 3, "size", options.size);
+        const lua::Options fields(L, 3, {kPanoramaFields, lua::Promise::kTieOptions});
+        fields.read("layout", options.layout);
+        fields.read("size", options.size);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -397,7 +398,7 @@ int Graphics3DBinding::addToneMapping(lua_State* L) {
 int Graphics3DBinding::addPass(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kPassFields});
+    const lua::Options fields(L, 2, {kPassFields});
     haylen::graphics3d::Renderer3D::PassOptions options;
     lua_getfield(L, 2, "material");
     const haylen::graphics3d::Material3D* material = lua::Userdata::test<haylen::graphics3d::Material3D>(L, -1);
@@ -407,8 +408,8 @@ int Graphics3DBinding::addPass(lua_State* L) {
 
     options.material = *material;
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "point", options.point);
-    lua::Table::readField(L, 2, "layers", options.layers);
+    fields.read("point", options.point);
+    fields.read("layers", options.layers);
     const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().getRenderer();
     pushConnection(L, owner, renderer.addPass(std::move(name), std::move(options), getLifetime(L, owner)));

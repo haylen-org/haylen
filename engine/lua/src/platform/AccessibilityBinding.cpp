@@ -13,9 +13,9 @@
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/SystemColors.hpp"
@@ -76,8 +76,8 @@ int AccessibilityBinding::announce(lua_State* L) {
     bool interrupt = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kAnnounceOptions});
-        lua::Table::readField(L, 2, "interrupt", interrupt);
+        const lua::Options fields(L, 2, {kAnnounceOptions});
+        fields.read("interrupt", interrupt);
     }
 
     lua::Runtime::getEngine(L).getAccessibility().announce(text, interrupt);
@@ -181,11 +181,11 @@ int AccessibilityBinding::perform(lua_State* L) {
     haylen::platform::Accessibility::Request request{.element = id, .action = *action};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPerformOptions});
-        lua::Table::readField(L, 3, "selectionStart", request.selectionStart);
+        const lua::Options fields(L, 3, {kPerformOptions});
+        fields.read("selectionStart", request.selectionStart);
         request.selectionEnd = request.selectionStart;
-        lua::Table::readField(L, 3, "selectionEnd", request.selectionEnd);
-        lua::Table::readField(L, 3, "text", request.text);
+        fields.read("selectionEnd", request.selectionEnd);
+        fields.read("text", request.text);
     }
 
     if (request.selectionStart > request.selectionEnd) {

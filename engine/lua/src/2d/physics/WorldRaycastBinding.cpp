@@ -1,6 +1,7 @@
 #include "2d/physics/WorldRaycastBinding.hpp"
 
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "2d/physics/Physics2DBinding.hpp"
@@ -15,6 +16,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -48,13 +50,9 @@ haylen::physics2d::Raycaster::Filter WorldRaycastBinding::readFilter(lua_State* 
 
     luaL_checktype(L, index, LUA_TTABLE);
 
-    if (withLimit) {
-        lua::Table::checkFields(L, index, {kFilterFields, kLimitFields});
-    } else {
-        lua::Table::checkFields(L, index, {kFilterFields});
-    }
-
-    filter.collision = ShapeBinding::readFilter(L, index, {});
+    const std::span<const std::string_view> limit = withLimit ? std::span<const std::string_view>(kLimitFields) : std::span<const std::string_view>();
+    const lua::Options fields(L, index, {kFilterFields, limit});
+    filter.collision = ShapeBinding::readFilter(fields, {});
 
     // The `accept` function stays on the stack while the cast runs, and it receives the hit tables of the world at index 1.
     if (lua_getfield(L, index, "accept") == LUA_TNIL) {
@@ -80,7 +78,7 @@ haylen::physics2d::Raycaster::Filter WorldRaycastBinding::readFilter(lua_State* 
 std::size_t WorldRaycastBinding::readLimit(lua_State* L, int index) {
     std::size_t limit = 0;
     if (lua_istable(L, index)) {
-        lua::Table::readField(L, index, "limit", limit);
+        lua::Options::unchecked(L, index).read("limit", limit);
     }
 
     return limit;
@@ -324,9 +322,9 @@ int WorldRaycastBinding::pick(lua_State* L) {
     float radius = 0.0F;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kPickFields});
-        filter = ShapeBinding::readFilter(L, 4, {});
-        lua::Table::readField(L, 4, "radius", radius);
+        const lua::Options fields(L, 4, {kPickFields});
+        filter = ShapeBinding::readFilter(fields, {});
+        fields.read("radius", radius);
     }
 
     luaL_argcheck(L, radius >= 0.0F, 4, "the radius must be zero or more");
@@ -460,10 +458,11 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
     std::optional<haylen::physics2d::RayDebugDraw2D::Hit> hit;
     if (lua_istable(L, 5)) {
         haylen::physics2d::RayDebugDraw2D::Hit mark;
-        lua::Table::readField(L, 5, "x", mark.point.x);
-        lua::Table::readField(L, 5, "y", mark.point.y);
-        lua::Table::readField(L, 5, "normalX", mark.normal.x);
-        lua::Table::readField(L, 5, "normalY", mark.normal.y);
+        const lua::Options fields = lua::Options::unchecked(L, 5);
+        fields.read("x", mark.point.x);
+        fields.read("y", mark.point.y);
+        fields.read("normalX", mark.normal.x);
+        fields.read("normalY", mark.normal.y);
         hit = mark;
     }
 

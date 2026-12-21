@@ -1,12 +1,14 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 
 struct lua_State;
 
 #include "haylen/localization/Calendar.hpp"
+#include "haylen/lua/Options.hpp"
 
 namespace haylen::localization {
 class Catalog;
@@ -29,10 +31,10 @@ class LocalizationBinding final {
     [[nodiscard]] static haylen::localization::Catalog& getCatalog(lua_State* L);
 
     // Reads the `language` option of the table at the index, the current language by default.
-    [[nodiscard]] static std::string readLanguage(lua_State* L, int index);
+    [[nodiscard]] static std::string readLanguage(lua_State* L, const std::optional<lua::Options>& fields);
 
     // Reads the `width` of names from the option table at the index, which also takes `language`, the long names by default.
-    [[nodiscard]] static haylen::localization::Calendar::Width readWidth(lua_State* L, int index);
+    [[nodiscard]] static haylen::localization::Calendar::Width readWidth(const std::optional<lua::Options>& fields);
 
     static int add(lua_State* L);
     static int loadFolder(lua_State* L);

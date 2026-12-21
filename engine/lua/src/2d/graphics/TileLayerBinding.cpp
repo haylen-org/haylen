@@ -9,9 +9,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -28,10 +28,10 @@ int TileLayerBinding::create(lua_State* L) {
     haylen::graphics2d::TileLayer::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOptionFields});
-        lua::Table::readField(L, 2, "cellWidth", options.cellSize.x);
-        lua::Table::readField(L, 2, "cellHeight", options.cellSize.y);
-        lua::Table::readField(L, 2, "chunkSize", options.chunkSize);
+        const lua::Options fields(L, 2, {kOptionFields});
+        fields.read("cellWidth", options.cellSize.x);
+        fields.read("cellHeight", options.cellSize.y);
+        fields.read("chunkSize", options.chunkSize);
     }
 
     lua::Userdata::emplace<haylen::graphics2d::TileLayer>(L, std::make_shared<haylen::graphics2d::TileLayer>(std::move(textures), options));
@@ -47,17 +47,17 @@ int TileLayerBinding::defineFrame(lua_State* L) {
     haylen::graphics2d::TileLayer& layer = check(L);
     const auto id = lua::Stack::read<int>(L, 2);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kFrameFields});
+    const lua::Options fields(L, 3, {kFrameFields});
     lua_Integer texture = 1;
     haylen::graphics2d::TileLayer::Frame frame;
-    lua::Table::readField(L, 3, "texture", texture);
+    fields.read("texture", texture);
     luaL_argcheck(L, texture >= 1, 3, "textures are numbered from one");
     frame.texture = static_cast<std::size_t>(texture - 1);
-    lua::Table::readField(L, 3, "source", frame.source);
-    lua::Table::readField(L, 3, "offsetX", frame.offset.x);
-    lua::Table::readField(L, 3, "offsetY", frame.offset.y);
-    lua::Table::readField(L, 3, "width", frame.size.x);
-    lua::Table::readField(L, 3, "height", frame.size.y);
+    fields.read("source", frame.source);
+    fields.read("offsetX", frame.offset.x);
+    fields.read("offsetY", frame.offset.y);
+    fields.read("width", frame.size.x);
+    fields.read("height", frame.size.y);
     layer.defineFrame(id, frame);
     return 0;
 }

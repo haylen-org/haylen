@@ -8,8 +8,8 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -114,11 +114,11 @@ bool CollectionsBinding::releaseObject(lua_State* L, Pool& pool, int object) {
 // Creates a pool with `newPool({create = function() end, reset = function(object, ...) end, release = function(object) end, capacity = 0, prewarm = 0})`.
 int CollectionsBinding::newPool(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kPoolFields});
+    const lua::Options fields(L, 1, {kPoolFields});
     std::size_t capacity = 0;
     std::size_t warm = 0;
-    lua::Table::readField(L, 1, "capacity", capacity);
-    lua::Table::readField(L, 1, "prewarm", warm);
+    fields.read("capacity", capacity);
+    fields.read("prewarm", warm);
 
     const int options = 1;
     Pool& pool = lua::Userdata::emplace<Pool>(L, Pool{.capacity = capacity});

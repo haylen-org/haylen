@@ -15,6 +15,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -52,13 +53,13 @@ haylen::math::Vec2 CameraRig2DBinding::readZoom(lua_State* L, int index) {
 
 haylen::graphics2d::CameraRig2D::Zone CameraRig2DBinding::readZone(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kZoneFields});
+    const lua::Options fields(L, index, {kZoneFields});
     haylen::graphics2d::CameraRig2D::Zone zone;
-    lua::Table::readField(L, index, "name", zone.name);
-    lua::Table::readField(L, index, "area", zone.area);
-    lua::Table::readField(L, index, "limits", zone.limits);
-    lua::Table::readField(L, index, "offset", zone.offset);
-    lua::Table::readField(L, index, "priority", zone.priority);
+    fields.read("name", zone.name);
+    fields.read("area", zone.area);
+    fields.read("limits", zone.limits);
+    fields.read("offset", zone.offset);
+    fields.read("priority", zone.priority);
     if (lua_getfield(L, index, "zoom") != LUA_TNIL) {
         zone.zoom = readZoom(L, lua_gettop(L));
     }
@@ -68,32 +69,32 @@ haylen::graphics2d::CameraRig2D::Zone CameraRig2DBinding::readZone(lua_State* L,
 }
 
 // The dead zone and the drag margins are checked before they reach the rig, so options that fail leave its slack as it was.
-void CameraRig2DBinding::readFollowing(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig) {
+void CameraRig2DBinding::readFollowing(const lua::Options& fields, haylen::graphics2d::CameraRig2D& rig) {
     haylen::math::Vec2 deadZone = rig.deadZone;
     haylen::math::Insets dragMargins = rig.dragMargins;
-    lua::Table::readField(L, index, "deadZone", deadZone);
-    lua::Table::readField(L, index, "dragMargins", dragMargins);
+    fields.read("deadZone", deadZone);
+    fields.read("dragMargins", dragMargins);
     checkDeadZone(deadZone);
     checkDragMargins(dragMargins);
 
     rig.deadZone = deadZone;
     rig.dragMargins = dragMargins;
-    lua::Table::readField(L, index, "positionSmoothing", rig.positionSmoothing);
-    lua::Table::readField(L, index, "positionSmoothingSpeed", rig.positionSmoothingSpeed);
-    lua::Table::readField(L, index, "limitSmoothing", rig.limitSmoothing);
-    lua::Table::readField(L, index, "dragHorizontal", rig.dragHorizontal);
-    lua::Table::readField(L, index, "dragVertical", rig.dragVertical);
-    lua::Table::readField(L, index, "dragOffset", rig.dragOffset);
-    lua::Table::readField(L, index, "lookAheadTime", rig.lookAheadTime);
-    lua::Table::readField(L, index, "maxLookAhead", rig.maxLookAhead);
-    lua::Table::readField(L, index, "lookAheadSmoothingSpeed", rig.lookAheadSmoothingSpeed);
+    fields.read("positionSmoothing", rig.positionSmoothing);
+    fields.read("positionSmoothingSpeed", rig.positionSmoothingSpeed);
+    fields.read("limitSmoothing", rig.limitSmoothing);
+    fields.read("dragHorizontal", rig.dragHorizontal);
+    fields.read("dragVertical", rig.dragVertical);
+    fields.read("dragOffset", rig.dragOffset);
+    fields.read("lookAheadTime", rig.lookAheadTime);
+    fields.read("maxLookAhead", rig.maxLookAhead);
+    fields.read("lookAheadSmoothingSpeed", rig.lookAheadSmoothingSpeed);
 }
 
 // The zones of the options take the place of every zone the rig has.
-void CameraRig2DBinding::readZones(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig) {
+void CameraRig2DBinding::readZones(lua_State* L, int index, const lua::Options& fields, haylen::graphics2d::CameraRig2D& rig) {
     haylen::graphics2d::CameraRig2D::ZoneDefaults defaults = rig.getZoneDefaults();
-    lua::Table::readField(L, index, "limits", defaults.limits);
-    lua::Table::readField(L, index, "blendTime", defaults.blendTime);
+    fields.read("limits", defaults.limits);
+    fields.read("blendTime", defaults.blendTime);
     if (lua_getfield(L, index, "zoom") != LUA_TNIL) {
         defaults.zoom = readZoom(L, lua_gettop(L));
     }
@@ -121,24 +122,25 @@ void CameraRig2DBinding::readRail(lua_State* L, int index, haylen::graphics2d::C
     rig.setRail(std::move(points));
 }
 
+std::span<const std::string_view> CameraRig2DBinding::getKindFields(haylen::graphics2d::CameraRig2D::Kind kind) {
+    if (kind == haylen::graphics2d::CameraRig2D::Kind::Zones) {
+        return kZonesFields;
+    }
+
+    if (kind == haylen::graphics2d::CameraRig2D::Kind::Rail) {
+        return kRailFields;
+    }
+
+    return {};
+}
+
 // The options of every rig set how it follows, and the zones and the rail come with the kinds that have them.
 void CameraRig2DBinding::readOptions(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig) {
     luaL_checktype(L, index, LUA_TTABLE);
-    switch (rig.getKind()) {
-    case haylen::graphics2d::CameraRig2D::Kind::Follow:
-        lua::Table::checkFields(L, index, {kFollowFields});
-        break;
-    case haylen::graphics2d::CameraRig2D::Kind::Zones:
-        lua::Table::checkFields(L, index, {kFollowFields, kZonesFields});
-        break;
-    case haylen::graphics2d::CameraRig2D::Kind::Rail:
-        lua::Table::checkFields(L, index, {kFollowFields, kRailFields});
-        break;
-    }
-
-    readFollowing(L, index, rig);
+    const lua::Options fields(L, index, {kFollowFields, getKindFields(rig.getKind())});
+    readFollowing(fields, rig);
     if (rig.getKind() == haylen::graphics2d::CameraRig2D::Kind::Zones) {
-        readZones(L, index, rig);
+        readZones(L, index, fields, rig);
     }
 
     if (rig.getKind() == haylen::graphics2d::CameraRig2D::Kind::Rail && lua_getfield(L, index, "rail") != LUA_TNIL) {

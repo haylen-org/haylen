@@ -16,6 +16,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/GuiAnchorConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -56,9 +57,9 @@ std::optional<Anchor3D::LeaderStyle> Anchor3DBinding::readLeader(lua_State* L, i
     }
 
     lua::Table::requireType(L, "leader", LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kLeaderFields});
-    lua::Table::readField(L, index, "color", leader.color);
-    lua::Table::readField(L, index, "width", leader.width);
+    const lua::Options fields(L, index, {kLeaderFields});
+    fields.read("color", leader.color);
+    fields.read("width", leader.width);
     return leader;
 }
 
@@ -68,20 +69,20 @@ int Anchor3DBinding::create(lua_State* L) {
     Anchor3D::Options options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kFields});
-        lua::Table::readField(L, 3, "offset", options.offset);
+        const lua::Options fields(L, 3, {kFields});
+        fields.read("offset", options.offset);
         lua_getfield(L, 3, "leader");
         options.leader = readLeader(L, lua_gettop(L));
         lua_pop(L, 1);
-        lua::Table::readField(L, 3, "occlusion", options.occlusion);
-        lua::Table::readField(L, 3, "clampToScreen", options.clampToScreen);
-        lua::Table::readField(L, 3, "arrow", options.arrow);
-        lua::Table::readField(L, 3, "pivot", options.pivot);
-        lua::Table::readField(L, 3, "scaleDistance", options.scaleDistance);
-        lua::Table::readField(L, 3, "minScale", options.minScale);
-        lua::Table::readField(L, 3, "maxScale", options.maxScale);
-        lua::Table::readField(L, 3, "fadeTime", options.fadeTime);
-        lua::Table::readField(L, 3, "occlusionRadius", options.occlusionRadius);
+        fields.read("occlusion", options.occlusion);
+        fields.read("clampToScreen", options.clampToScreen);
+        fields.read("arrow", options.arrow);
+        fields.read("pivot", options.pivot);
+        fields.read("scaleDistance", options.scaleDistance);
+        fields.read("minScale", options.minScale);
+        fields.read("maxScale", options.maxScale);
+        fields.read("fadeTime", options.fadeTime);
+        fields.read("occlusionRadius", options.occlusionRadius);
     }
 
     const std::shared_ptr<Anchor3D> anchor = std::make_shared<Anchor3D>(camera, std::move(target), options);

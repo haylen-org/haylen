@@ -14,6 +14,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -46,9 +47,9 @@ int MorphTargets3DBinding::create(lua_State* L) {
         lua_rawgeti(L, 2, place);
         lua::Table::requireItemType(L, "targets", place, LUA_TTABLE);
         const int entry = lua_gettop(L);
-        lua::Table::checkFields(L, entry, {kTargetFields});
+        const lua::Options fields(L, entry, {kTargetFields});
         MorphTargets3D::Target target;
-        lua::Table::readField(L, entry, "name", target.name);
+        fields.read("name", target.name);
         lua_getfield(L, entry, "vertices");
         lua::core::FloatBufferBinding::readNumbers(L, lua_gettop(L), "vertices", numbers);
         lua_pop(L, 1);
@@ -83,8 +84,8 @@ int MorphTargets3DBinding::fromGltf(lua_State* L) {
     lua_Integer primitive = 1;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kGltfFields});
-        lua::Table::readField(L, 3, "primitive", primitive);
+        const lua::Options fields(L, 3, {kGltfFields});
+        fields.read("primitive", primitive);
     }
 
     const std::size_t primitives = document.meshes[mesh].primitives.size();

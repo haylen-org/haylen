@@ -29,6 +29,7 @@
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -45,24 +46,24 @@ int Physics3DBinding::newWorld(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
-        lua::Table::readField(L, 1, "gravity", settings.gravity);
-        lua::Table::readField(L, 1, "collisionSteps", settings.collisionSteps);
-        lua::Table::readField(L, 1, "velocitySteps", settings.velocitySteps);
-        lua::Table::readField(L, 1, "positionSteps", settings.positionSteps);
-        lua::Table::readField(L, 1, "sleepEnabled", settings.sleepEnabled);
-        lua::Table::readField(L, 1, "timeBeforeSleep", settings.timeBeforeSleep);
-        lua::Table::readField(L, 1, "sleepVelocity", settings.sleepVelocity);
-        lua::Table::readField(L, 1, "speculativeContactDistance", settings.speculativeContactDistance);
-        lua::Table::readField(L, 1, "penetrationSlop", settings.penetrationSlop);
-        lua::Table::readField(L, 1, "restitutionThreshold", settings.restitutionThreshold);
-        lua::Table::readField(L, 1, "hitThreshold", settings.hitThreshold);
-        lua::Table::readField(L, 1, "maxBodies", settings.maxBodies);
-        lua::Table::readField(L, 1, "maxBodyPairs", settings.maxBodyPairs);
-        lua::Table::readField(L, 1, "maxContactConstraints", settings.maxContactConstraints);
-        lua::Table::readField(L, 1, "threads", settings.threads);
-        lua::Table::readField(L, 1, "interpolate", settings.interpolate);
-        lua::Table::readField(L, 1, "enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
+        const lua::Options fields(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
+        fields.read("gravity", settings.gravity);
+        fields.read("collisionSteps", settings.collisionSteps);
+        fields.read("velocitySteps", settings.velocitySteps);
+        fields.read("positionSteps", settings.positionSteps);
+        fields.read("sleepEnabled", settings.sleepEnabled);
+        fields.read("timeBeforeSleep", settings.timeBeforeSleep);
+        fields.read("sleepVelocity", settings.sleepVelocity);
+        fields.read("speculativeContactDistance", settings.speculativeContactDistance);
+        fields.read("penetrationSlop", settings.penetrationSlop);
+        fields.read("restitutionThreshold", settings.restitutionThreshold);
+        fields.read("hitThreshold", settings.hitThreshold);
+        fields.read("maxBodies", settings.maxBodies);
+        fields.read("maxBodyPairs", settings.maxBodyPairs);
+        fields.read("maxContactConstraints", settings.maxContactConstraints);
+        fields.read("threads", settings.threads);
+        fields.read("interpolate", settings.interpolate);
+        fields.read("enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
         if (lua_getfield(L, 1, "owner") == LUA_TNIL) {
             lua_pop(L, 1);
         } else {

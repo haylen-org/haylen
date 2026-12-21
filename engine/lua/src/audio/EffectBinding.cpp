@@ -1,10 +1,12 @@
 #include "audio/EffectBinding.hpp"
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -46,10 +48,10 @@ void EffectBinding::newFilter(lua_State* L, haylen::audio::Filter::Kind kind) {
     haylen::audio::Filter::Settings settings;
     if (lua_istable(L, 2)) {
         const bool gain = kind == haylen::audio::Filter::Kind::Peak || kind == haylen::audio::Filter::Kind::LowShelf || kind == haylen::audio::Filter::Kind::HighShelf;
-        lua::Table::checkFields(L, 2, {gain ? lua::Table::FieldNames(kGainFilterFields) : lua::Table::FieldNames(kFilterFields)});
-        lua::Table::readField(L, 2, "cutoff", settings.cutoff);
-        lua::Table::readField(L, 2, "q", settings.q);
-        lua::Table::readField(L, 2, "gain", settings.gain);
+        const lua::Options fields(L, 2, {gain ? lua::Table::FieldNames(kGainFilterFields) : lua::Table::FieldNames(kFilterFields)});
+        fields.read("cutoff", settings.cutoff);
+        fields.read("q", settings.q);
+        fields.read("gain", settings.gain);
     }
 
     lua::Userdata::emplace<haylen::audio::Filter>(L, std::make_shared<haylen::audio::Filter>(kind, settings));
@@ -58,12 +60,12 @@ void EffectBinding::newFilter(lua_State* L, haylen::audio::Filter::Kind kind) {
 void EffectBinding::newDelay(lua_State* L) {
     haylen::audio::Delay::Settings settings;
     if (lua_istable(L, 2)) {
-        lua::Table::checkFields(L, 2, {kDelayFields});
-        lua::Table::readField(L, 2, "time", settings.time);
-        lua::Table::readField(L, 2, "maxTime", settings.maxTime);
-        lua::Table::readField(L, 2, "feedback", settings.feedback);
-        lua::Table::readField(L, 2, "wet", settings.wet);
-        lua::Table::readField(L, 2, "dry", settings.dry);
+        const lua::Options fields(L, 2, {kDelayFields});
+        fields.read("time", settings.time);
+        fields.read("maxTime", settings.maxTime);
+        fields.read("feedback", settings.feedback);
+        fields.read("wet", settings.wet);
+        fields.read("dry", settings.dry);
     }
 
     lua::Userdata::emplace<haylen::audio::Delay>(L, std::make_shared<haylen::audio::Delay>(settings));
@@ -72,12 +74,12 @@ void EffectBinding::newDelay(lua_State* L) {
 void EffectBinding::newReverb(lua_State* L) {
     haylen::audio::Reverb::Settings settings;
     if (lua_istable(L, 2)) {
-        lua::Table::checkFields(L, 2, {kReverbFields});
-        lua::Table::readField(L, 2, "roomSize", settings.roomSize);
-        lua::Table::readField(L, 2, "damping", settings.damping);
-        lua::Table::readField(L, 2, "width", settings.width);
-        lua::Table::readField(L, 2, "wet", settings.wet);
-        lua::Table::readField(L, 2, "dry", settings.dry);
+        const lua::Options fields(L, 2, {kReverbFields});
+        fields.read("roomSize", settings.roomSize);
+        fields.read("damping", settings.damping);
+        fields.read("width", settings.width);
+        fields.read("wet", settings.wet);
+        fields.read("dry", settings.dry);
     }
 
     lua::Userdata::emplace<haylen::audio::Reverb>(L, std::make_shared<haylen::audio::Reverb>(settings));
@@ -86,9 +88,9 @@ void EffectBinding::newReverb(lua_State* L) {
 void EffectBinding::newLimiter(lua_State* L) {
     haylen::audio::Limiter::Settings settings;
     if (lua_istable(L, 2)) {
-        lua::Table::checkFields(L, 2, {kLimiterFields});
-        lua::Table::readField(L, 2, "threshold", settings.threshold);
-        lua::Table::readField(L, 2, "release", settings.release);
+        const lua::Options fields(L, 2, {kLimiterFields});
+        fields.read("threshold", settings.threshold);
+        fields.read("release", settings.release);
     }
 
     lua::Userdata::emplace<haylen::audio::Limiter>(L, std::make_shared<haylen::audio::Limiter>(settings));

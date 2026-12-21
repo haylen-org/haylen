@@ -23,6 +23,7 @@
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -126,23 +127,23 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
 haylen::audio::Emitter::Cone AudioBinding::readCone(lua_State* L) {
     lua::Table::requireType(L, "cone", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kConeFields});
+    const lua::Options fields(L, table, {kConeFields});
     haylen::audio::Emitter::Cone cone;
-    lua::Table::readField(L, table, "innerAngle", cone.innerAngle);
-    lua::Table::readField(L, table, "outerAngle", cone.outerAngle);
-    lua::Table::readField(L, table, "outerGain", cone.outerGain);
+    fields.read("innerAngle", cone.innerAngle);
+    fields.read("outerAngle", cone.outerAngle);
+    fields.read("outerGain", cone.outerGain);
     return cone;
 }
 
 // Reads `{space, position, velocity, direction, cone}`, whose keys it leaves out take the defaults of an emitter in the world, whose velocity the mixer measures.
 haylen::audio::Emitter AudioBinding::readEmitter(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kEmitterFields});
+    const lua::Options fields(L, index, {kEmitterFields});
     haylen::audio::Emitter value;
-    lua::Table::readField(L, index, "space", value.space);
-    lua::Table::readField(L, index, "position", value.position);
-    lua::Table::readField(L, index, "velocity", value.velocity);
-    lua::Table::readField(L, index, "direction", value.direction);
+    fields.read("space", value.space);
+    fields.read("position", value.position);
+    fields.read("velocity", value.velocity);
+    fields.read("direction", value.direction);
 
     lua_getfield(L, index, "cone");
     if (!lua_isnil(L, -1)) {
@@ -231,11 +232,11 @@ int AudioBinding::newSound(lua_State* L) {
     std::uint32_t channels = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSoundFields});
-        lua::Table::readField(L, 2, "stream", stream);
-        lua::Table::readField(L, 2, "format", format);
-        lua::Table::readField(L, 2, "sampleRate", sampleRate);
-        lua::Table::readField(L, 2, "channels", channels);
+        const lua::Options fields(L, 2, {kSoundFields});
+        fields.read("stream", stream);
+        fields.read("format", format);
+        fields.read("sampleRate", sampleRate);
+        fields.read("channels", channels);
     }
 
     if (format.empty()) {
@@ -282,12 +283,12 @@ int AudioBinding::stop(lua_State* L) {
 int AudioBinding::setLimit(lua_State* L) {
     const haylen::audio::Sound sound = lua::Stack::read<haylen::audio::Sound>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kLimitFields});
+    const lua::Options fields(L, 2, {kLimitFields});
     haylen::audio::Mixer::Limit limit;
-    lua::Table::readField(L, 2, "voices", limit.voices);
-    lua::Table::readField(L, 2, "cooldown", limit.cooldown);
+    fields.read("voices", limit.voices);
+    fields.read("cooldown", limit.cooldown);
     std::string steal;
-    lua::Table::readField(L, 2, "steal", steal);
+    fields.read("steal", steal);
     if (!steal.empty()) {
         const std::optional<haylen::audio::Mixer::Limit::Steal> found = haylen::core::EnumNames<haylen::audio::Mixer::Limit::Steal>::fromName(steal);
         if (!found) {
@@ -474,14 +475,14 @@ int AudioBinding::playMusic(lua_State* L) {
     haylen::audio::Mixer::MusicOptions options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kMusicFields});
-        lua::Table::readField(L, 2, "bus", options.bus);
-        lua::Table::readField(L, 2, "volume", options.volume);
-        lua::Table::readField(L, 2, "fade", options.fade);
-        lua::Table::readField(L, 2, "loop", options.loop);
-        lua::Table::readField(L, 2, "startAt", options.startAt);
-        lua::Table::readField(L, 2, "loopStart", options.loopStart);
-        lua::Table::readField(L, 2, "loopEnd", options.loopEnd);
+        const lua::Options fields(L, 2, {kMusicFields});
+        fields.read("bus", options.bus);
+        fields.read("volume", options.volume);
+        fields.read("fade", options.fade);
+        fields.read("loop", options.loop);
+        fields.read("startAt", options.startAt);
+        fields.read("loopStart", options.loopStart);
+        fields.read("loopEnd", options.loopEnd);
     }
 
     lua::Stack::push(L, getMixer(L).playMusic(lua::Stack::read<haylen::audio::Sound>(L, 1), options));
@@ -597,18 +598,18 @@ int AudioBinding::listener(lua_State* L) {
 // Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound})` names in the settings of the space, the plane by default, and keeps the others.
 int AudioBinding::setSpatialization(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kSpatializationFields});
+    const lua::Options fields(L, 1, {kSpatializationFields});
     haylen::audio::Emitter::Space space = haylen::audio::Emitter::Space::Plane;
-    lua::Table::readField(L, 1, "space", space);
+    fields.read("space", space);
     haylen::audio::Mixer& mixer = getMixer(L);
     haylen::audio::Spatialization settings = mixer.getSpatialization(space);
-    lua::Table::readField(L, 1, "model", settings.model);
-    lua::Table::readField(L, 1, "minDistance", settings.minDistance);
-    lua::Table::readField(L, 1, "maxDistance", settings.maxDistance);
-    lua::Table::readField(L, 1, "rolloff", settings.rolloff);
-    lua::Table::readField(L, 1, "panDistance", settings.panDistance);
-    lua::Table::readField(L, 1, "doppler", settings.doppler);
-    lua::Table::readField(L, 1, "speedOfSound", settings.speedOfSound);
+    fields.read("model", settings.model);
+    fields.read("minDistance", settings.minDistance);
+    fields.read("maxDistance", settings.maxDistance);
+    fields.read("rolloff", settings.rolloff);
+    fields.read("panDistance", settings.panDistance);
+    fields.read("doppler", settings.doppler);
+    fields.read("speedOfSound", settings.speedOfSound);
     mixer.setSpatialization(space, settings);
     return 0;
 }

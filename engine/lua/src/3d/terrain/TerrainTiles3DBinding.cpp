@@ -10,8 +10,8 @@
 #include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -24,13 +24,13 @@ using haylen::terrain3d::TerrainTiles3D;
 // Makes the tiles with `newTiles({tile, loadRadius, unloadRadius})`, where `tile` holds the options of the terrain of every tile.
 int TerrainTiles3DBinding::newTiles(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFields});
+    const lua::Options fields(L, 1, {kFields});
     TerrainTiles3D::Options options;
     lua_getfield(L, 1, "tile");
     options.tile = Terrain3DBinding::readOptions(L, lua_gettop(L));
     lua_pop(L, 1);
-    lua::Table::readField(L, 1, "loadRadius", options.loadRadius);
-    lua::Table::readField(L, 1, "unloadRadius", options.unloadRadius);
+    fields.read("loadRadius", options.loadRadius);
+    fields.read("unloadRadius", options.unloadRadius);
     lua::Userdata::emplace<TerrainTiles3D>(L, options);
     return 1;
 }

@@ -8,6 +8,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -18,18 +19,18 @@ namespace haylen::lua::animation2d {
 // Takes the lengths of the segments as `lengths`, or as `segments` of the same `length`.
 int ChainBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kOptionFields});
+    const lua::Options fields(L, 1, {kOptionFields});
     haylen::animation2d::Chain::Options options;
-    lua::Table::readField(L, 1, "x", options.root.x);
-    lua::Table::readField(L, 1, "y", options.root.y);
-    lua::Table::readField(L, 1, "lengths", options.lengths);
-    lua::Table::readField(L, 1, "angle", options.angle);
-    lua::Table::readField(L, 1, "maxBend", options.maxBend);
+    fields.read("x", options.root.x);
+    fields.read("y", options.root.y);
+    fields.read("lengths", options.lengths);
+    fields.read("angle", options.angle);
+    fields.read("maxBend", options.maxBend);
 
     lua_Integer segments = 0;
     float length = 0.0F;
-    lua::Table::readField(L, 1, "segments", segments);
-    lua::Table::readField(L, 1, "length", length);
+    fields.read("segments", segments);
+    fields.read("length", length);
     const bool even = segments != 0 || length != 0.0F;
     if (even == !options.lengths.empty()) {
         return luaL_error(L, "A chain takes the lengths of its segments either as \"lengths\" or as \"segments\" of the same \"length\".");

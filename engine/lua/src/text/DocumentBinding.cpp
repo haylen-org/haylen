@@ -12,6 +12,7 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -63,9 +64,9 @@ haylen::text::Selection DocumentBinding::readSelection(lua_State* L, int index) 
 
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    lua::Table::checkFields(L, table, {kSelectionFields});
+    const lua::Options fields(L, table, {kSelectionFields});
     std::size_t main = 1;
-    lua::Table::readField(L, table, "main", main);
+    fields.read("main", main);
     lua_getfield(L, table, "ranges");
     lua::Table::requireType(L, "ranges", LUA_TTABLE);
     std::vector<haylen::text::Selection::Range> ranges;
@@ -87,12 +88,12 @@ haylen::text::Selection DocumentBinding::readSelection(lua_State* L, int index) 
 haylen::text::Selection::Range DocumentBinding::readRange(lua_State* L, int index, std::size_t item) {
     lua::Table::requireItemType(L, "ranges", static_cast<lua_Integer>(item), LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    lua::Table::checkFields(L, table, {kRangeFields});
+    const lua::Options fields(L, table, {kRangeFields});
     haylen::text::Selection::Range range;
-    lua::Table::readField(L, table, "anchor", range.anchor);
+    fields.read("anchor", range.anchor);
     range.head = range.anchor;
-    lua::Table::readField(L, table, "head", range.head);
-    lua::Table::readField(L, table, "goalColumn", range.goalColumn);
+    fields.read("head", range.head);
+    fields.read("goalColumn", range.goalColumn);
     return range;
 }
 
@@ -175,12 +176,12 @@ int DocumentBinding::find(lua_State* L) {
     bool wrap = true;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kFindFields});
-        lua::Table::readField(L, 3, "from", from);
-        lua::Table::readField(L, 3, "backward", backward);
-        lua::Table::readField(L, 3, "wrap", wrap);
-        lua::Table::readField(L, 3, "matchCase", options.matchCase);
-        lua::Table::readField(L, 3, "wholeWord", options.wholeWord);
+        const lua::Options fields(L, 3, {kFindFields});
+        fields.read("from", from);
+        fields.read("backward", backward);
+        fields.read("wrap", wrap);
+        fields.read("matchCase", options.matchCase);
+        fields.read("wholeWord", options.wholeWord);
     }
 
     const std::optional<haylen::text::Search::Match> match = backward ? haylen::text::Search::findPrevious(document, query, from, options, wrap) : haylen::text::Search::findNext(document, query, from, options, wrap);
@@ -204,12 +205,12 @@ int DocumentBinding::findAll(lua_State* L) {
     std::size_t limit = std::numeric_limits<std::size_t>::max();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kFindAllFields});
-        lua::Table::readField(L, 3, "from", from);
-        lua::Table::readField(L, 3, "to", to);
-        lua::Table::readField(L, 3, "limit", limit);
-        lua::Table::readField(L, 3, "matchCase", options.matchCase);
-        lua::Table::readField(L, 3, "wholeWord", options.wholeWord);
+        const lua::Options fields(L, 3, {kFindAllFields});
+        fields.read("from", from);
+        fields.read("to", to);
+        fields.read("limit", limit);
+        fields.read("matchCase", options.matchCase);
+        fields.read("wholeWord", options.wholeWord);
     }
 
     std::vector<haylen::text::Search::Match> matches;
@@ -256,8 +257,8 @@ std::size_t DocumentBinding::readTabSize(lua_State* L, int index) {
     std::size_t tabSize = 4;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kColumnFields});
-        lua::Table::readField(L, index, "tabSize", tabSize);
+        const lua::Options fields(L, index, {kColumnFields});
+        fields.read("tabSize", tabSize);
     }
 
     if (tabSize < 1) {

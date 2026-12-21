@@ -1,6 +1,7 @@
 #include "core/TimerBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <memory>
 #include <span>
@@ -11,10 +12,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -27,14 +28,13 @@ int TimerBinding::start(lua_State* L, bool repeating) {
     luaL_checktype(L, 2, LUA_TFUNCTION);
     haylen::core::TimerScheduler::Options options;
     int count = -1;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        const std::span<const std::string_view> fields(kTimerFields);
-        lua::Table::checkFields(L, 3, {repeating ? fields : fields.first(3)});
-        lua::Table::readField(L, 3, "count", count);
+    const std::span<const std::string_view> accepted(kTimerFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {repeating ? accepted : accepted.first(3)});
+    if (fields) {
+        fields->read("count", count);
     }
 
-    const int owner = pushOwner(L, 3, options);
+    const int owner = pushOwner(L, fields, 3, options);
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
@@ -57,11 +57,11 @@ int TimerBinding::start(lua_State* L, bool repeating) {
 }
 
 // Reads the `processMode` and `unscaled` of the options table at index and gives the timer the `owner` of the table, or the default owner, whose index on the stack it returns, or 0 without one. A timer that inherits its process mode follows the mode of its owner.
-int TimerBinding::pushOwner(lua_State* L, int options, haylen::core::TimerScheduler::Options& timerOptions) {
+int TimerBinding::pushOwner(lua_State* L, const std::optional<lua::Options>& fields, int options, haylen::core::TimerScheduler::Options& timerOptions) {
     int owner = 0;
-    if (lua_istable(L, options)) {
-        lua::Table::readField(L, options, "processMode", timerOptions.processMode);
-        lua::Table::readField(L, options, "unscaled", timerOptions.unscaled);
+    if (fields) {
+        fields->read("processMode", timerOptions.processMode);
+        fields->read("unscaled", timerOptions.unscaled);
         if (lua_getfield(L, options, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
@@ -87,13 +87,9 @@ int TimerBinding::pushOwner(lua_State* L, int options, haylen::core::TimerSchedu
 // Waits with `timer.waitAsync(seconds, {owner, processMode, unscaled, cancel})` on the clock of the timers, so the wait stops with the pause and follows the time scale, and returns a promise that resolves with `true` once the time passed. An owner or a cancellation that ends first stops the timer and rejects the promise with the code `cancelled`.
 int TimerBinding::waitAsync(lua_State* L) {
     const auto seconds = lua::Stack::read<float>(L, 1);
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kWaitFields, kCancelFields});
-    }
-
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWaitFields, kCancelFields});
     haylen::core::TimerScheduler::Options options;
-    static_cast<void>(pushOwner(L, 2, options));
+    static_cast<void>(pushOwner(L, fields, 2, options));
     const lua::Promise promise(lua::Runtime::getEngine(L));
     // clang-format off
     auto settle = [promise] {

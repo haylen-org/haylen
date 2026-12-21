@@ -32,6 +32,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/GuiAnchorConverter.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -408,7 +409,7 @@ int UiBinding::mount(lua_State* L) {
     bool sharedFocus = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kMountFields});
+        const lua::Options fields(L, 2, {kMountFields});
         const int kind = lua_getfield(L, 2, "placement");
         if (kind != LUA_TNIL) {
             const std::optional<haylen::ui::Placement> named = kind == LUA_TSTRING ? haylen::core::EnumNames<haylen::ui::Placement>::fromName(lua::Stack::read<std::string_view>(L, -1)) : std::nullopt;
@@ -420,8 +421,8 @@ int UiBinding::mount(lua_State* L) {
         }
 
         lua_pop(L, 1);
-        lua::Table::readField(L, 2, "layer", layer);
-        lua::Table::readField(L, 2, "sharedFocus", sharedFocus);
+        fields.read("layer", layer);
+        fields.read("sharedFocus", sharedFocus);
         if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
@@ -1361,10 +1362,10 @@ int UiBinding::placePopup(lua_State* L) {
 
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kPopupFields});
-        lua::Table::readField(L, 4, "side", request.side);
-        lua::Table::readField(L, 4, "align", request.align);
-        lua::Table::readField(L, 4, "gap", request.gap);
+        const lua::Options fields(L, 4, {kPopupFields});
+        fields.read("side", request.side);
+        fields.read("align", request.align);
+        fields.read("gap", request.gap);
     }
 
     const haylen::ui::PopupPlacement::Placement placement = haylen::ui::PopupPlacement::place(request);

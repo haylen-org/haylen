@@ -14,11 +14,11 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -66,12 +66,12 @@ haylen::navigation2d::GridSearch::Options NavGridBinding::readPathOptions(lua_St
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPathFields, extra});
-    lua::Table::readField(L, index, "diagonal", options.diagonal);
-    lua::Table::readField(L, index, "smooth", options.smooth);
-    lua::Table::readField(L, index, "heuristic", options.heuristic);
-    lua::Table::readField(L, index, "weight", options.weight);
-    lua::Table::readField(L, index, "jumpPoint", options.jumpPoint);
+    const lua::Options fields(L, index, {kPathFields, extra});
+    fields.read("diagonal", options.diagonal);
+    fields.read("smooth", options.smooth);
+    fields.read("heuristic", options.heuristic);
+    fields.read("weight", options.weight);
+    fields.read("jumpPoint", options.jumpPoint);
     return options;
 }
 
@@ -79,8 +79,8 @@ bool NavGridBinding::readDiagonal(lua_State* L, int index, std::span<const std::
     bool diagonal = true;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kMapFields, extra});
-        lua::Table::readField(L, index, "diagonal", diagonal);
+        const lua::Options fields(L, index, {kMapFields, extra});
+        fields.read("diagonal", diagonal);
     }
 
     return diagonal;
@@ -151,10 +151,10 @@ int NavGridBinding::newGrid(lua_State* L) {
     haylen::navigation2d::Grid::Layout layout;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kGridFields});
-        lua::Table::readField(L, 3, "topology", layout.topology);
-        lua::Table::readField(L, 3, "staggerX", layout.staggerX);
-        lua::Table::readField(L, 3, "staggerEven", layout.staggerEven);
+        const lua::Options fields(L, 3, {kGridFields});
+        fields.read("topology", layout.topology);
+        fields.read("staggerX", layout.staggerX);
+        fields.read("staggerEven", layout.staggerEven);
     }
 
     lua::Userdata::emplace<ScriptedGrid>(L, ScriptedGrid{.grid = haylen::navigation2d::Grid(lua::Stack::read<int>(L, 1), lua::Stack::read<int>(L, 2), layout), .search = {}});
@@ -361,9 +361,9 @@ haylen::navigation2d::HierarchicalPathfinder::Options NavGridBinding::readHierar
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kHierarchyFields, extra});
-    lua::Table::readField(L, index, "clusterSize", options.clusterSize);
-    lua::Table::readField(L, index, "diagonal", options.diagonal);
+    const lua::Options fields(L, index, {kHierarchyFields, extra});
+    fields.read("clusterSize", options.clusterSize);
+    fields.read("diagonal", options.diagonal);
     return options;
 }
 

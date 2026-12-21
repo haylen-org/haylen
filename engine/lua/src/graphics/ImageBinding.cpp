@@ -1,6 +1,7 @@
 #include "graphics/ImageBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <array>
@@ -24,6 +25,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -80,8 +82,8 @@ int ImageBinding::readMaxSide(lua_State* L, int index, std::span<const std::stri
     int maxSide = haylen::graphics::Image::kMaxSide;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kDecodeFields, extraFields});
-        lua::Table::readField(L, index, "maxSize", maxSide);
+        const lua::Options fields(L, index, {kDecodeFields, extraFields});
+        fields.read("maxSize", maxSide);
     }
 
     if (maxSide < 1 || maxSide > haylen::graphics::Image::kMaxSide) {
@@ -226,11 +228,11 @@ int ImageBinding::blit(lua_State* L) {
     bool blend = false;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kBlitFields});
+        const lua::Options fields(L, 5, {kBlitFields});
         lua_getfield(L, 5, "source");
         from = readArea(L, -1, *source);
         lua_pop(L, 1);
-        lua::Table::readField(L, 5, "blend", blend);
+        fields.read("blend", blend);
     }
 
     image.blit(*source, from, lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), blend ? haylen::graphics::Image::BlitMode::Blend : haylen::graphics::Image::BlitMode::Replace);
@@ -245,11 +247,11 @@ int ImageBinding::blitAsync(lua_State* L) {
     bool blend = false;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kBlitFields, lua::Promise::kTieOptions});
+        const lua::Options fields(L, 5, {kBlitFields, lua::Promise::kTieOptions});
         lua_getfield(L, 5, "source");
         from = readArea(L, -1, *source);
         lua_pop(L, 1);
-        lua::Table::readField(L, 5, "blend", blend);
+        fields.read("blend", blend);
     }
 
     const auto x = lua::Stack::read<int>(L, 3);
@@ -455,9 +457,9 @@ int ImageBinding::placeholder(lua_State* L) {
     haylen::graphics::ImagePlaceholder::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kPlaceholderFields});
-        lua::Table::readField(L, 2, "columns", options.columns);
-        lua::Table::readField(L, 2, "rows", options.rows);
+        const lua::Options fields(L, 2, {kPlaceholderFields});
+        fields.read("columns", options.columns);
+        fields.read("rows", options.rows);
     }
 
     lua::Stack::push(L, haylen::graphics::ImagePlaceholder::encode(image, options));
@@ -477,11 +479,11 @@ int ImageBinding::sharpen(lua_State* L) {
 haylen::graphics::ImageFilters::Adjustment ImageBinding::readAdjustment(lua_State* L, int index) {
     haylen::graphics::ImageFilters::Adjustment adjustment;
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kAdjustFields});
-    lua::Table::readField(L, index, "brightness", adjustment.brightness);
-    lua::Table::readField(L, index, "contrast", adjustment.contrast);
-    lua::Table::readField(L, index, "saturation", adjustment.saturation);
-    lua::Table::readField(L, index, "hue", adjustment.hue);
+    const lua::Options fields(L, index, {kAdjustFields});
+    fields.read("brightness", adjustment.brightness);
+    fields.read("contrast", adjustment.contrast);
+    fields.read("saturation", adjustment.saturation);
+    fields.read("hue", adjustment.hue);
     return adjustment;
 }
 
@@ -525,9 +527,9 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
     const std::string effect = luaL_checkstring(L, -1);
     lua_pop(L, 1);
     // clang-format off
-    const auto number = [L, index](const char* key, float fallback) {
+    const auto number = [](const lua::Options& fields, const char* key, float fallback) {
         float value = fallback;
-        lua::Table::readField(L, index, key, value);
+        fields.read(key, value);
         return value;
     };
     const auto color = [L, index](const char* key) {
@@ -538,24 +540,24 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
     };
     // clang-format on
     if (effect == "blur") {
-        lua::Table::checkFields(L, index, {kBlurEffectFields});
-        return [radius = number("radius", 0.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::blur(image, radius); };
+        const lua::Options fields(L, index, {kBlurEffectFields});
+        return [radius = number(fields, "radius", 0.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::blur(image, radius); };
     }
 
     if (effect == "sharpen") {
-        lua::Table::checkFields(L, index, {kAmountEffectFields});
-        return [amount = number("amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::sharpen(image, amount); };
+        const lua::Options fields(L, index, {kAmountEffectFields});
+        return [amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::sharpen(image, amount); };
     }
 
     if (effect == "adjust") {
-        lua::Table::checkFields(L, index, {kAdjustEffectFields});
-        haylen::graphics::ImageFilters::Adjustment adjustment{.brightness = number("brightness", 0.0F), .contrast = number("contrast", 1.0F), .saturation = number("saturation", 1.0F), .hue = number("hue", 0.0F)};
+        const lua::Options fields(L, index, {kAdjustEffectFields});
+        haylen::graphics::ImageFilters::Adjustment adjustment{.brightness = number(fields, "brightness", 0.0F), .contrast = number(fields, "contrast", 1.0F), .saturation = number(fields, "saturation", 1.0F), .hue = number(fields, "hue", 0.0F)};
         return [adjustment](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::adjust(image, adjustment); };
     }
 
     if (effect == "grayscale") {
-        lua::Table::checkFields(L, index, {kAmountEffectFields});
-        return [amount = number("amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::grayscale(image, amount); };
+        const lua::Options fields(L, index, {kAmountEffectFields});
+        return [amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::grayscale(image, amount); };
     }
 
     if (effect == "invert") {
@@ -564,20 +566,20 @@ std::function<void(haylen::graphics::Image&)> ImageBinding::readEffect(lua_State
     }
 
     if (effect == "tint") {
-        lua::Table::checkFields(L, index, {kTintEffectFields});
-        return [tinted = color("color"), amount = number("amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::tint(image, tinted, amount); };
+        const lua::Options fields(L, index, {kTintEffectFields});
+        return [tinted = color("color"), amount = number(fields, "amount", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::tint(image, tinted, amount); };
     }
 
     if (effect == "pixelate") {
-        lua::Table::checkFields(L, index, {kPixelateEffectFields});
+        const lua::Options fields(L, index, {kPixelateEffectFields});
         int size = 1;
-        lua::Table::readField(L, index, "size", size);
+        fields.read("size", size);
         return [size](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::pixelate(image, size); };
     }
 
     if (effect == "outline") {
-        lua::Table::checkFields(L, index, {kOutlineEffectFields});
-        return [outlined = color("color"), thickness = number("thickness", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::outline(image, outlined, thickness); };
+        const lua::Options fields(L, index, {kOutlineEffectFields});
+        return [outlined = color("color"), thickness = number(fields, "thickness", 1.0F)](haylen::graphics::Image& image) { haylen::graphics::ImageFilters::outline(image, outlined, thickness); };
     }
 
     luaL_error(L, "The image effect \"%s\" is unknown. It is \"blur\", \"sharpen\", \"adjust\", \"grayscale\", \"invert\", \"tint\", \"pixelate\" or \"outline\".", effect.c_str());

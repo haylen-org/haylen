@@ -7,8 +7,8 @@
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -63,8 +63,8 @@ int SegmenterBinding::lineBreaks(lua_State* L) {
     std::string language;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLineBreakFields});
-        lua::Table::readField(L, 2, "language", language);
+        const lua::Options fields(L, 2, {kLineBreakFields});
+        fields.read("language", language);
     }
 
     std::vector<haylen::text::Segmenter::Break> found;

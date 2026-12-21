@@ -43,9 +43,17 @@ haylen::graphics2d::TileMapRenderer2D::View TileMapRenderer2DBinding::readView(l
 haylen::graphics2d::TileMapRenderer2D::DrawOptions TileMapRenderer2DBinding::readDrawOptions(lua_State* L, int index) {
     haylen::graphics2d::TileMapRenderer2D::DrawOptions options{.order = lua::TypeConverter2D::readDrawOrder(L, index, {kDrawFields})};
     if (!lua_isnoneornil(L, index)) {
-        lua::Table::readField(L, index, "x", options.offset.x);
-        lua::Table::readField(L, index, "y", options.offset.y);
-        lua::Table::readField(L, index, "ysort", options.ysort);
+        // clang-format off
+        lua::Table::readFields(L, index, kDrawFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &options](std::string_view key) {
+            if (key == "x") {
+                lua::Table::readValue(L, key, options.offset.x);
+            } else if (key == "y") {
+                lua::Table::readValue(L, key, options.offset.y);
+            } else {
+                lua::Table::readValue(L, key, options.ysort);
+            }
+        });
+        // clang-format on
     }
 
     return options;

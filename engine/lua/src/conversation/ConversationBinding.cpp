@@ -17,9 +17,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -60,13 +60,13 @@ int ConversationBinding::start(lua_State* L) {
     std::uint64_t seed = std::random_device{}();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kStartFields});
+        const lua::Options fields(L, 3, {kStartFields});
         if (lua_getfield(L, 3, "variables") != LUA_TNIL) {
             values = lua::JsonConverter::read(L, -1);
         }
 
         std::optional<std::int64_t> chosen;
-        lua::Table::readField(L, 3, "seed", chosen);
+        fields.read("seed", chosen);
         if (chosen) {
             seed = static_cast<std::uint64_t>(*chosen);
         }

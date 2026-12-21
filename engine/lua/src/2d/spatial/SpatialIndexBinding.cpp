@@ -1,6 +1,7 @@
 #include "2d/spatial/SpatialIndexBinding.hpp"
 
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "haylen/2d/spatial/AabbTree.hpp"
@@ -9,8 +10,8 @@
 #include "haylen/2d/spatial/QuadTree.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -127,9 +128,9 @@ int SpatialIndexBinding::newQuadTree(lua_State* L) {
     haylen::spatial2d::QuadTree::Settings settings;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kQuadTreeFields});
-        lua::Table::readField(L, 2, "maxEntries", settings.maxEntries);
-        lua::Table::readField(L, 2, "maxDepth", settings.maxDepth);
+        const lua::Options fields(L, 2, {kQuadTreeFields});
+        fields.read("maxEntries", settings.maxEntries);
+        fields.read("maxDepth", settings.maxDepth);
     }
 
     haylen::spatial2d::QuadTree tree(lua::Stack::read<haylen::math::Rect2D>(L, 1), settings);

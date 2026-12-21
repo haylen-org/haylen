@@ -9,6 +9,7 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -47,12 +48,12 @@ int RangeSetBinding::replace(lua_State* L) {
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, 4, item);
         lua::Table::requireItemType(L, "ranges", item, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kRangeFields});
+        const lua::Options fields(L, -1, {kRangeFields});
         haylen::text::RangeSet::Range range;
-        lua::Table::readField(L, -1, "from", range.from);
+        fields.read("from", range.from);
         range.to = range.from;
-        lua::Table::readField(L, -1, "to", range.to);
-        lua::Table::readField(L, -1, "value", range.value);
+        fields.read("to", range.to);
+        fields.read("value", range.value);
         ranges.push_back(range);
         lua_pop(L, 1);
     }

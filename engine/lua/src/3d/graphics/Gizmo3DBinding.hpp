@@ -7,6 +7,7 @@
 
 #include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/graphics/Gizmo.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -50,7 +51,7 @@ class Gizmo3DBinding final {
     };
 
     [[nodiscard]] static haylen::graphics3d::Gizmo3D& check(lua_State* L);
-    [[nodiscard]] static haylen::graphics::Gizmo::Options readOptions(lua_State* L, int index, haylen::graphics::Gizmo::Options options);
+    [[nodiscard]] static haylen::graphics::Gizmo::Options readOptions(lua_State* L, const lua::Options& fields, int index, haylen::graphics::Gizmo::Options options);
     [[nodiscard]] static haylen::graphics::Gizmo::Modes readModes(lua_State* L, int index);
     static void pushModes(lua_State* L, const haylen::graphics::Gizmo::Modes& modes);
     [[nodiscard]] static haylen::graphics::Gizmo::Axes readAxes(lua_State* L, int index, std::string_view option);

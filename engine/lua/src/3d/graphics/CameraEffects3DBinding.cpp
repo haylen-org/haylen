@@ -9,9 +9,9 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -23,15 +23,15 @@ haylen::graphics3d::Lens3D::Options CameraEffects3DBinding::readLensOptions(lua_
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kLensFields});
-    lua::Table::readField(L, index, "chromaticAberration", options.chromaticAberration);
-    lua::Table::readField(L, index, "distortion", options.distortion);
-    lua::Table::readField(L, index, "sharpen", options.sharpen);
-    lua::Table::readField(L, index, "vignette", options.vignette);
-    lua::Table::readField(L, index, "vignetteSmoothness", options.vignetteSmoothness);
-    lua::Table::readField(L, index, "vignetteRoundness", options.vignetteRoundness);
-    lua::Table::readField(L, index, "grain", options.grain);
-    lua::Table::readField(L, index, "grainSize", options.grainSize);
+    const lua::Options fields(L, index, {kLensFields});
+    fields.read("chromaticAberration", options.chromaticAberration);
+    fields.read("distortion", options.distortion);
+    fields.read("sharpen", options.sharpen);
+    fields.read("vignette", options.vignette);
+    fields.read("vignetteSmoothness", options.vignetteSmoothness);
+    fields.read("vignetteRoundness", options.vignetteRoundness);
+    fields.read("grain", options.grain);
+    fields.read("grainSize", options.grainSize);
     return options;
 }
 
@@ -69,17 +69,17 @@ haylen::graphics3d::DepthOfField3D::Options CameraEffects3DBinding::readDepthOfF
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kDepthOfFieldFields});
-    lua::Table::readField(L, index, "mode", options.mode);
-    lua::Table::readField(L, index, "focusDistance", options.focusDistance);
-    lua::Table::readField(L, index, "focusRange", options.focusRange);
-    lua::Table::readField(L, index, "nearTransition", options.nearTransition);
-    lua::Table::readField(L, index, "farTransition", options.farTransition);
-    lua::Table::readField(L, index, "maxBlur", options.maxBlur);
-    lua::Table::readField(L, index, "blades", options.blades);
-    lua::Table::readField(L, index, "bandCenter", options.bandCenter);
-    lua::Table::readField(L, index, "bandWidth", options.bandWidth);
-    lua::Table::readField(L, index, "bandTransition", options.bandTransition);
+    const lua::Options fields(L, index, {kDepthOfFieldFields});
+    fields.read("mode", options.mode);
+    fields.read("focusDistance", options.focusDistance);
+    fields.read("focusRange", options.focusRange);
+    fields.read("nearTransition", options.nearTransition);
+    fields.read("farTransition", options.farTransition);
+    fields.read("maxBlur", options.maxBlur);
+    fields.read("blades", options.blades);
+    fields.read("bandCenter", options.bandCenter);
+    fields.read("bandWidth", options.bandWidth);
+    fields.read("bandTransition", options.bandTransition);
     return options;
 }
 
@@ -121,10 +121,10 @@ haylen::graphics3d::MotionBlur3D::Options CameraEffects3DBinding::readMotionBlur
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kMotionBlurFields});
-    lua::Table::readField(L, index, "intensity", options.intensity);
-    lua::Table::readField(L, index, "maxLength", options.maxLength);
-    lua::Table::readField(L, index, "samples", options.samples);
+    const lua::Options fields(L, index, {kMotionBlurFields});
+    fields.read("intensity", options.intensity);
+    fields.read("maxLength", options.maxLength);
+    fields.read("samples", options.samples);
     return options;
 }
 
@@ -152,11 +152,11 @@ haylen::graphics3d::RadialBlur3D::Options CameraEffects3DBinding::readRadialBlur
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kRadialBlurFields});
-    lua::Table::readField(L, index, "mode", options.mode);
-    lua::Table::readField(L, index, "strength", options.strength);
-    lua::Table::readField(L, index, "center", options.center);
-    lua::Table::readField(L, index, "samples", options.samples);
+    const lua::Options fields(L, index, {kRadialBlurFields});
+    fields.read("mode", options.mode);
+    fields.read("strength", options.strength);
+    fields.read("center", options.center);
+    fields.read("samples", options.samples);
     return options;
 }
 

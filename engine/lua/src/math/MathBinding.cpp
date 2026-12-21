@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <stdexcept>
 
 #include "core/FloatBufferBinding.hpp"
@@ -9,6 +10,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -427,15 +429,12 @@ int MathBinding::checkOctaves(int octaves) {
 haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronous, std::shared_ptr<haylen::core::FloatBuffer>& into) {
     luaL_checktype(L, 2, LUA_TTABLE);
 
-    if (asynchronous) {
-        lua::Table::checkFields(L, 2, {std::span<const std::string_view>(kGridFields).first(kGridFields.size() - 1), lua::Promise::kTieOptions});
-    } else {
-        lua::Table::checkFields(L, 2, {kGridFields});
-    }
+    const std::span<const std::string_view> gridFields(kGridFields);
+    const lua::Options fields = asynchronous ? lua::Options(L, 2, {gridFields.first(kGridFields.size() - 1), lua::Promise::kTieOptions}) : lua::Options(L, 2, {gridFields});
 
     haylen::math::Noise2D::Grid grid;
     std::string kind = "fractal";
-    lua::Table::readField(L, 2, "kind", kind);
+    fields.read("kind", kind);
     const std::optional<haylen::math::Noise2D::Kind> named = haylen::core::EnumNames<haylen::math::Noise2D::Kind>::fromName(kind);
     if (!named) {
         luaL_error(L, "The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\".");
@@ -460,8 +459,8 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
         luaL_error(L, "The grid holds %d samples, more than the limit of %d.", static_cast<int>(grid.columns * grid.rows), static_cast<int>(kMaxGridSamples));
     }
 
-    lua::Table::readField(L, 2, "x", grid.origin.x);
-    lua::Table::readField(L, 2, "y", grid.origin.y);
+    fields.read("x", grid.origin.x);
+    fields.read("y", grid.origin.y);
     lua_getfield(L, 2, "step");
     if (lua_type(L, -1) == LUA_TNUMBER) {
         const auto step = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
@@ -471,13 +470,13 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "octaves", grid.octaves);
+    fields.read("octaves", grid.octaves);
     if (grid.octaves < 1 || grid.octaves > kMaxOctaves) {
         luaL_error(L, "The option \"octaves\" must be a whole number from 1 to %d.", kMaxOctaves);
     }
 
-    lua::Table::readField(L, 2, "lacunarity", grid.lacunarity);
-    lua::Table::readField(L, 2, "gain", grid.gain);
+    fields.read("lacunarity", grid.lacunarity);
+    fields.read("gain", grid.gain);
     if (!asynchronous) {
         lua_getfield(L, 2, "into");
         if (!lua_isnil(L, -1)) {
@@ -596,12 +595,12 @@ int MathBinding::triangulatePolygon(lua_State* L) {
 // Samples points with `poissonDisk2d({area = rect, minimumDistance = 64, maximumDistance = 128, attempts = 30, random = rng or seed = n, accept = function(point), distance = function(point)})`.
 int MathBinding::poissonDisk2D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kPoissonFields});
+    const lua::Options fields(L, 1, {kPoissonFields});
     haylen::math::PoissonDisk2D::Options options;
-    lua::Table::readField(L, 1, "area", options.area);
-    lua::Table::readField(L, 1, "minimumDistance", options.minimumDistance);
-    lua::Table::readField(L, 1, "maximumDistance", options.maximumDistance);
-    lua::Table::readField(L, 1, "attempts", options.attempts);
+    fields.read("area", options.area);
+    fields.read("minimumDistance", options.minimumDistance);
+    fields.read("maximumDistance", options.maximumDistance);
+    fields.read("attempts", options.attempts);
 
     // The generator stays on the stack while sampling, so an `accept` function that drops it from the options cannot free it.
     haylen::math::Random local(0);
@@ -612,7 +611,7 @@ int MathBinding::poissonDisk2D(lua_State* L) {
     }
 
     lua_Integer seed = 0;
-    lua::Table::readField(L, 1, "seed", seed);
+    fields.read("seed", seed);
     local.reseed(static_cast<std::uint64_t>(seed));
 
     lua_getfield(L, 1, "accept");
@@ -658,11 +657,11 @@ int MathBinding::poissonDisk2D(lua_State* L) {
 // Takes `poissonDisk3d({volume = box, minimumDistance = 1, attempts = 30, random = generator, seed = 0, accept = function})`.
 int MathBinding::poissonDisk3D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kPoisson3Fields});
+    const lua::Options fields(L, 1, {kPoisson3Fields});
     haylen::math::PoissonDisk3D::Options options;
-    lua::Table::readField(L, 1, "volume", options.volume);
-    lua::Table::readField(L, 1, "minimumDistance", options.minimumDistance);
-    lua::Table::readField(L, 1, "attempts", options.attempts);
+    fields.read("volume", options.volume);
+    fields.read("minimumDistance", options.minimumDistance);
+    fields.read("attempts", options.attempts);
 
     // The generator stays on the stack while sampling, so an `accept` function that drops it from the options cannot free it.
     haylen::math::Random local(0);
@@ -673,7 +672,7 @@ int MathBinding::poissonDisk3D(lua_State* L) {
     }
 
     lua_Integer seed = 0;
-    lua::Table::readField(L, 1, "seed", seed);
+    fields.read("seed", seed);
     local.reseed(static_cast<std::uint64_t>(seed));
 
     lua_getfield(L, 1, "accept");

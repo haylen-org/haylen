@@ -9,6 +9,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -23,11 +24,11 @@ namespace haylen::lua::ui {
 
 int PropertyEditorBinding::add(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFields});
+    const lua::Options optionFields(L, 1, {kFields});
 
     haylen::ui::PropertyEditors::Match match;
-    lua::Table::readField(L, 1, "type", match.type);
-    lua::Table::readField(L, 1, "property", match.property);
+    optionFields.read("type", match.type);
+    optionFields.read("property", match.property);
 
     if (lua_getfield(L, 1, "cell") != LUA_TTABLE) {
         return luaL_error(L, "A property editor needs the node table of its cell in \"cell\".");

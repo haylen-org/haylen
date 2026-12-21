@@ -11,6 +11,8 @@ struct lua_State;
 
 namespace haylen::lua {
 
+class Options;
+
 template <> struct Type<haylen::input::ActionMap> {
     static constexpr const char* kName = "haylen.ActionMap";
     using Storage = std::shared_ptr<haylen::input::ActionMap>;
@@ -29,7 +31,7 @@ class ActionMapBinding final {
     static void addFunctions(lua_State* L);
 
     // Reads the keys of the devices that the table at index holds into the devices, whose other values stay as they are.
-    static void readDevices(lua_State* L, int index, haylen::input::ActionMap::Devices& devices);
+    static void readDevices(lua_State* L, const lua::Options& fields, int index, haylen::input::ActionMap::Devices& devices);
     static void pushDevices(lua_State* L, const haylen::input::ActionMap::Devices& devices);
 
     // Loads into the map the document table or the path of a JSON file in the content folder at index.

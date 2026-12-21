@@ -13,9 +13,9 @@
 #include "haylen/input/Users.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "input/ActionMapBinding.hpp"
 #include "runtime/Owners.hpp"
@@ -46,8 +46,8 @@ int UserBinding::addUser(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {ActionMapBinding::kDeviceOptions, kUserOptions});
-        ActionMapBinding::readDevices(L, 1, devices);
+        const lua::Options fields(L, 1, {ActionMapBinding::kDeviceOptions, kUserOptions});
+        ActionMapBinding::readDevices(L, fields, 1, devices);
         if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
@@ -120,9 +120,9 @@ int UserBinding::devices(lua_State* L) {
 int UserBinding::pair(lua_State* L) {
     const std::uint32_t user = lua::Userdata::check<Handle>(L, 1).id;
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {ActionMapBinding::kDeviceOptions});
+    const lua::Options fields(L, 3, {ActionMapBinding::kDeviceOptions});
     haylen::input::ActionMap::Devices devices{.keyboard = false, .mouse = false, .gamepads = haylen::input::ActionMap::Devices::Gamepads::None, .gamepad = 0, .virtualControls = false, .virtualPrefix = {}};
-    ActionMapBinding::readDevices(L, 3, devices);
+    ActionMapBinding::readDevices(L, fields, 3, devices);
     getUsers(L).pair(user, devices, lua::Runtime::getEngine(L).getService<haylen::input::Input>());
     return 0;
 }

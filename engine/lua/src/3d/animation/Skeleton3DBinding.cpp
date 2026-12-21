@@ -16,6 +16,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -67,12 +68,12 @@ int Skeleton3DBinding::create(lua_State* L) {
         lua_rawgeti(L, 1, place);
         lua::Table::requireItemType(L, "bones", place, LUA_TTABLE);
         const int entry = lua_gettop(L);
-        lua::Table::checkFields(L, entry, {kBoneFields});
+        const lua::Options fields(L, entry, {kBoneFields});
         Skeleton3D::Bone bone;
-        lua::Table::readField(L, entry, "name", bone.name);
-        lua::Table::readField(L, entry, "position", bone.rest.position);
-        lua::Table::readField(L, entry, "rotation", bone.rest.rotation);
-        lua::Table::readField(L, entry, "scale", bone.rest.scale);
+        fields.read("name", bone.name);
+        fields.read("position", bone.rest.position);
+        fields.read("rotation", bone.rest.rotation);
+        fields.read("scale", bone.rest.scale);
         lua_getfield(L, entry, "parent");
         if (!lua_isnil(L, -1)) {
             lua_Integer parent = 0;
@@ -221,8 +222,8 @@ void Skeleton3DBinding::sampleLayer(lua_State* L, bool additive) {
     self.mask.clear();
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kLayerFields});
-        lua::Table::readField(L, 4, "weight", weight);
+        const lua::Options fields(L, 4, {kLayerFields});
+        fields.read("weight", weight);
         lua_getfield(L, 4, "mask");
         if (!lua_isnil(L, -1)) {
             readMask(L, lua_gettop(L), self);

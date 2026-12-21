@@ -17,9 +17,9 @@
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "runtime/Owners.hpp"
 
@@ -85,20 +85,20 @@ int Physics2DBinding::newWorld(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kWorldFields});
-        lua::Table::readField(L, 1, "gravity", settings.gravity);
-        lua::Table::readField(L, 1, "pixelsPerMeter", settings.pixelsPerMeter);
-        lua::Table::readField(L, 1, "subSteps", settings.subSteps);
-        lua::Table::readField(L, 1, "threads", settings.threads);
-        lua::Table::readField(L, 1, "continuous", settings.continuous);
-        lua::Table::readField(L, 1, "sleepEnabled", settings.sleepEnabled);
-        lua::Table::readField(L, 1, "interpolate", settings.interpolate);
-        lua::Table::readField(L, 1, "contactHertz", settings.contactHertz);
-        lua::Table::readField(L, 1, "contactDampingRatio", settings.contactDampingRatio);
-        lua::Table::readField(L, 1, "contactPushSpeed", settings.contactPushSpeed);
-        lua::Table::readField(L, 1, "maxSpeed", settings.maxSpeed);
-        lua::Table::readField(L, 1, "restitutionThreshold", settings.restitutionThreshold);
-        lua::Table::readField(L, 1, "hitThreshold", settings.hitThreshold);
+        const lua::Options fields(L, 1, {kWorldFields});
+        fields.read("gravity", settings.gravity);
+        fields.read("pixelsPerMeter", settings.pixelsPerMeter);
+        fields.read("subSteps", settings.subSteps);
+        fields.read("threads", settings.threads);
+        fields.read("continuous", settings.continuous);
+        fields.read("sleepEnabled", settings.sleepEnabled);
+        fields.read("interpolate", settings.interpolate);
+        fields.read("contactHertz", settings.contactHertz);
+        fields.read("contactDampingRatio", settings.contactDampingRatio);
+        fields.read("contactPushSpeed", settings.contactPushSpeed);
+        fields.read("maxSpeed", settings.maxSpeed);
+        fields.read("restitutionThreshold", settings.restitutionThreshold);
+        fields.read("hitThreshold", settings.hitThreshold);
         if (lua_getfield(L, 1, "owner") == LUA_TNIL) {
             lua_pop(L, 1);
         } else {

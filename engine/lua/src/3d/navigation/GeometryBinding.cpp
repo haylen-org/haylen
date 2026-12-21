@@ -18,8 +18,8 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -34,8 +34,8 @@ std::string GeometryBinding::readArea(lua_State* L, int index) {
     std::string area(haylen::navigation3d::SourceGeometry::kGround);
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kAreaField});
-        lua::Table::readField(L, index, "area", area);
+        const lua::Options fields(L, index, {kAreaField});
+        fields.read("area", area);
     }
 
     return area;
@@ -66,9 +66,9 @@ int GeometryBinding::addMesh(lua_State* L) {
     std::string area(haylen::navigation3d::SourceGeometry::kGround);
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kMeshFields});
-        lua::Table::readField(L, 4, "transform", transform);
-        lua::Table::readField(L, 4, "area", area);
+        const lua::Options fields(L, 4, {kMeshFields});
+        fields.read("transform", transform);
+        fields.read("area", area);
     }
 
     self.addMesh(positions, indices, transform, area);
@@ -112,10 +112,10 @@ int GeometryBinding::addHeightfield(lua_State* L) {
     std::string area(haylen::navigation3d::SourceGeometry::kGround);
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kHeightfieldFields});
-        lua::Table::readField(L, 5, "origin", terrain.origin);
-        lua::Table::readField(L, 5, "spacing", terrain.spacing);
-        lua::Table::readField(L, 5, "area", area);
+        const lua::Options fields(L, 5, {kHeightfieldFields});
+        fields.read("origin", terrain.origin);
+        fields.read("spacing", terrain.spacing);
+        fields.read("area", area);
     }
 
     self.addHeightfield(terrain, area);

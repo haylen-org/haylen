@@ -14,9 +14,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::animation3d {
@@ -47,9 +47,9 @@ int PoseBatch3DBinding::add(lua_State* L) {
     PoseBatch3D::Options options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kFields});
-        lua::Table::readField(L, 3, "time", options.time);
-        lua::Table::readField(L, 3, "speed", options.speed);
+        const lua::Options fields(L, 3, {kFields});
+        fields.read("time", options.time);
+        fields.read("speed", options.speed);
     }
 
     lua::Stack::push(L, batch.add(clip, options) + 1);

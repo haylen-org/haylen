@@ -7,18 +7,18 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::physics2d {
 
-haylen::physics2d::CollisionFilter2D ShapeBinding::readFilter(lua_State* L, int index, haylen::physics2d::CollisionFilter2D filter) {
+haylen::physics2d::CollisionFilter2D ShapeBinding::readFilter(const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter) {
     auto category = static_cast<lua_Integer>(filter.category);
     auto mask = static_cast<lua_Integer>(filter.mask);
-    lua::Table::readField(L, index, "category", category);
-    lua::Table::readField(L, index, "mask", mask);
-    lua::Table::readField(L, index, "group", filter.group);
+    fields.read("category", category);
+    fields.read("mask", mask);
+    fields.read("group", filter.group);
     filter.category = static_cast<std::uint64_t>(category);
     filter.mask = static_cast<std::uint64_t>(mask);
     return filter;
@@ -31,21 +31,21 @@ haylen::physics2d::Shape::Options ShapeBinding::readOptions(lua_State* L, int in
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kOptionFields});
-    lua::Table::readField(L, index, "density", options.density);
-    lua::Table::readField(L, index, "friction", options.friction);
-    lua::Table::readField(L, index, "restitution", options.restitution);
-    lua::Table::readField(L, index, "rollingResistance", options.rollingResistance);
-    lua::Table::readField(L, index, "sensor", options.sensor);
-    lua::Table::readField(L, index, "offsetX", options.offset.x);
-    lua::Table::readField(L, index, "offsetY", options.offset.y);
-    lua::Table::readField(L, index, "rotation", options.rotation);
-    lua::Table::readField(L, index, "tangentSpeed", options.tangentSpeed);
-    lua::Table::readField(L, index, "oneWay", options.oneWay);
-    lua::Table::readField(L, index, "contactEvents", options.contactEvents);
-    lua::Table::readField(L, index, "hitEvents", options.hitEvents);
-    lua::Table::readField(L, index, "sensorEvents", options.sensorEvents);
-    options.filter = readFilter(L, index, {});
+    const lua::Options fields(L, index, {kOptionFields});
+    fields.read("density", options.density);
+    fields.read("friction", options.friction);
+    fields.read("restitution", options.restitution);
+    fields.read("rollingResistance", options.rollingResistance);
+    fields.read("sensor", options.sensor);
+    fields.read("offsetX", options.offset.x);
+    fields.read("offsetY", options.offset.y);
+    fields.read("rotation", options.rotation);
+    fields.read("tangentSpeed", options.tangentSpeed);
+    fields.read("oneWay", options.oneWay);
+    fields.read("contactEvents", options.contactEvents);
+    fields.read("hitEvents", options.hitEvents);
+    fields.read("sensorEvents", options.sensorEvents);
+    options.filter = readFilter(fields, {});
     return options;
 }
 

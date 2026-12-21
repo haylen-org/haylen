@@ -11,6 +11,7 @@
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -34,31 +35,31 @@ ForceField3D& ForceField3DBinding::check(lua_State* L) {
 int ForceField3DBinding::addForceField(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kFieldFields});
+    const lua::Options fields(L, 2, {kFieldFields});
     Options options;
-    lua::Table::readField(L, 2, "kind", options.kind);
-    lua::Table::readField(L, 2, "position", options.position);
-    lua::Table::readField(L, 2, "rotation", options.rotation);
-    lua::Table::readField(L, 2, "radius", options.radius);
-    lua::Table::readField(L, 2, "size", options.size);
-    lua::Table::readField(L, 2, "strength", options.strength);
-    lua::Table::readField(L, 2, "direction", options.direction);
-    lua::Table::readField(L, 2, "falloff", options.falloff);
-    lua::Table::readField(L, 2, "minDistance", options.minDistance);
-    lua::Table::readField(L, 2, "acceleration", options.acceleration);
-    lua::Table::readField(L, 2, "replaceGravity", options.replaceGravity);
-    lua::Table::readField(L, 2, "linearDrag", options.linearDrag);
-    lua::Table::readField(L, 2, "angularDrag", options.angularDrag);
-    lua::Table::readField(L, 2, "airDrag", options.airDrag);
-    lua::Table::readField(L, 2, "density", options.density);
-    lua::Table::readField(L, 2, "flow", options.flow);
-    lua::Table::readField(L, 2, "enabled", options.enabled);
+    fields.read("kind", options.kind);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("radius", options.radius);
+    fields.read("size", options.size);
+    fields.read("strength", options.strength);
+    fields.read("direction", options.direction);
+    fields.read("falloff", options.falloff);
+    fields.read("minDistance", options.minDistance);
+    fields.read("acceleration", options.acceleration);
+    fields.read("replaceGravity", options.replaceGravity);
+    fields.read("linearDrag", options.linearDrag);
+    fields.read("angularDrag", options.angularDrag);
+    fields.read("airDrag", options.airDrag);
+    fields.read("density", options.density);
+    fields.read("flow", options.flow);
+    fields.read("enabled", options.enabled);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
         options.mask = BodyBinding::readCategories(L, -1, "a 3D force field", "mask");
     }
 
     lua_pop(L, 1);
-    readWater(L, 2, options);
+    readWater(L, 2, fields, options);
     lua::Userdata::emplace<ScriptedField>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
@@ -67,7 +68,7 @@ int ForceField3DBinding::addForceField(lua_State* L) {
 }
 
 // The flow map is a list or a float buffer of two numbers for each place, the velocity along `x` and `z` of the box, and an exclusion moves with its `body` when it has one.
-void ForceField3DBinding::readWater(lua_State* L, int index, Options& options) {
+void ForceField3DBinding::readWater(lua_State* L, int index, const lua::Options& fields, Options& options) {
     if (lua_getfield(L, index, "waves") != LUA_TNIL) {
         options.waves = lua::math::GerstnerWaves3DBinding::read(L, -1);
     }
@@ -86,7 +87,7 @@ void ForceField3DBinding::readWater(lua_State* L, int index, Options& options) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "flowMapColumns", options.flowMapColumns);
+    fields.read("flowMapColumns", options.flowMapColumns);
     if (lua_getfield(L, index, "exclusions") != LUA_TNIL) {
         const int list = lua_gettop(L);
         luaL_checktype(L, list, LUA_TTABLE);
@@ -95,16 +96,16 @@ void ForceField3DBinding::readWater(lua_State* L, int index, Options& options) {
             lua_rawgeti(L, list, item);
             lua::Table::requireItemType(L, "exclusions", item, LUA_TTABLE);
             const int entry = lua_gettop(L);
-            lua::Table::checkFields(L, entry, {kExclusionFields});
+            const lua::Options exclusionFields(L, entry, {kExclusionFields});
             ForceField3D::Exclusion exclusion;
             if (lua_getfield(L, entry, "body") != LUA_TNIL) {
                 exclusion.body = BodyBinding::check(L, -1);
             }
 
             lua_pop(L, 1);
-            lua::Table::readField(L, entry, "position", exclusion.position);
-            lua::Table::readField(L, entry, "rotation", exclusion.rotation);
-            lua::Table::readField(L, entry, "size", exclusion.size);
+            exclusionFields.read("position", exclusion.position);
+            exclusionFields.read("rotation", exclusion.rotation);
+            exclusionFields.read("size", exclusion.size);
             options.exclusions.push_back(exclusion);
             lua_pop(L, 1);
         }
@@ -172,13 +173,13 @@ int ForceField3DBinding::explode(lua_State* L) {
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kExplosionFields});
+    const lua::Options fields(L, 2, {kExplosionFields});
     haylen::physics3d::Explosion3D::Options options;
-    lua::Table::readField(L, 2, "center", options.center);
-    lua::Table::readField(L, 2, "radius", options.radius);
-    lua::Table::readField(L, 2, "impulse", options.impulse);
-    lua::Table::readField(L, 2, "falloff", options.falloff);
-    lua::Table::readField(L, 2, "occlusion", options.occlusion);
+    fields.read("center", options.center);
+    fields.read("radius", options.radius);
+    fields.read("impulse", options.impulse);
+    fields.read("falloff", options.falloff);
+    fields.read("occlusion", options.occlusion);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
         options.mask = BodyBinding::readCategories(L, -1, "an explosion", "mask");
     }

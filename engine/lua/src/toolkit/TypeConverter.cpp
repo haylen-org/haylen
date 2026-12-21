@@ -1,4 +1,5 @@
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Options.hpp"
 
 #include <array>
 #include <memory>
@@ -389,14 +390,14 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     }
 
     const int table = lua_absindex(L, index);
-    Table::checkFields(L, table, {TypeConverter::kEasingFields});
+    const Options fields(L, table, {TypeConverter::kEasingFields});
 
     if (lua_getfield(L, table, "steps") != LUA_TNIL) {
         lua_pop(L, 1);
         int count = 0;
-        Table::readField(L, table, "steps", count);
+        fields.read("steps", count);
         haylen::math::Easing::StepPosition position = haylen::math::Easing::StepPosition::End;
-        Table::readField(L, table, "position", position);
+        fields.read("position", position);
         return haylen::math::EasingCurve::steps(count, position);
     }
 
@@ -440,7 +441,7 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     lua_pop(L, 1);
 
     haylen::math::Easing::Type curve = haylen::math::Easing::Type::Linear;
-    Table::readField(L, table, "curve", curve);
+    fields.read("curve", curve);
     if (lua_getfield(L, table, "overshoot") != LUA_TNIL) {
         const auto overshoot = Converter<float>::fromNumber(L, luaL_checknumber(L, -1));
         lua_pop(L, 1);
@@ -457,8 +458,8 @@ haylen::math::EasingCurve Converter<haylen::math::EasingCurve>::read(lua_State* 
     lua_pop(L, 2);
 
     if (elastic) {
-        Table::readField(L, table, "amplitude", amplitude);
-        Table::readField(L, table, "period", period);
+        fields.read("amplitude", amplitude);
+        fields.read("period", period);
         return haylen::math::EasingCurve::elastic(curve, amplitude, period);
     }
 
@@ -479,12 +480,12 @@ void Converter<haylen::audio::Listener>::push(lua_State* L, const haylen::audio:
 
 haylen::audio::Listener Converter<haylen::audio::Listener>::read(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    Table::checkFields(L, index, {kFields});
+    const Options fields(L, index, {kFields});
     haylen::audio::Listener listener;
-    Table::readField(L, index, "position", listener.position);
-    Table::readField(L, index, "forward", listener.forward);
-    Table::readField(L, index, "up", listener.up);
-    Table::readField(L, index, "velocity", listener.velocity);
+    fields.read("position", listener.position);
+    fields.read("forward", listener.forward);
+    fields.read("up", listener.up);
+    fields.read("velocity", listener.velocity);
     return listener;
 }
 

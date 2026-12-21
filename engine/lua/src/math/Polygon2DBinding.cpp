@@ -5,8 +5,8 @@
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/MarchingSquares.hpp"
 #include "haylen/math/Polygon2D.hpp"
@@ -112,9 +112,9 @@ int Polygon2DBinding::offset(lua_State* L) {
     float miterLimit = 2.0F;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOffsetFields});
-        lua::Table::readField(L, 3, "join", join);
-        lua::Table::readField(L, 3, "miterLimit", miterLimit);
+        const lua::Options fields(L, 3, {kOffsetFields});
+        fields.read("join", join);
+        fields.read("miterLimit", miterLimit);
     }
 
     lua::Stack::push(L, haylen::math::Polygon2D::offset(shape, distance, join, miterLimit));
@@ -149,10 +149,10 @@ int Polygon2DBinding::trace(lua_State* L) {
     haylen::math::MarchingSquares::Options options;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kTraceFields});
-        lua::Table::readField(L, 4, "threshold", options.threshold);
-        lua::Table::readField(L, 4, "spacing", options.spacing);
-        lua::Table::readField(L, 4, "origin", options.origin);
+        const lua::Options fields(L, 4, {kTraceFields});
+        fields.read("threshold", options.threshold);
+        fields.read("spacing", options.spacing);
+        fields.read("origin", options.origin);
     }
 
     lua::Stack::push(L, haylen::math::MarchingSquares::trace(values, width, height, options));
@@ -168,9 +168,9 @@ int Polygon2DBinding::traceBitmap(lua_State* L) {
     haylen::math::Vec2 origin{};
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kBitmapFields});
-        lua::Table::readField(L, 4, "spacing", spacing);
-        lua::Table::readField(L, 4, "origin", origin);
+        const lua::Options fields(L, 4, {kBitmapFields});
+        fields.read("spacing", spacing);
+        fields.read("origin", origin);
     }
 
     const auto count = static_cast<std::size_t>(lua_rawlen(L, 1));

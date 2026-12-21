@@ -17,6 +17,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -143,10 +144,10 @@ haylen::ui::NavigationTransition NavigationBinding::readTransition(lua_State* L,
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kTransitionFields});
-    lua::Table::readField(L, index, "effect", transition.effect);
-    lua::Table::readField(L, index, "duration", transition.duration);
-    lua::Table::readField(L, index, "ease", transition.ease);
+    const lua::Options fields(L, index, {kTransitionFields});
+    fields.read("effect", transition.effect);
+    fields.read("duration", transition.duration);
+    fields.read("ease", transition.ease);
     if (!(transition.duration >= 0.0F) || !std::isfinite(transition.duration)) {
         luaL_error(L, "The \"duration\" of a navigation transition is a finite number of seconds, 0 or more.");
     }
@@ -255,7 +256,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
 // Creates tabs with `ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Home() end}}, selected = 'home', owner = scene, onChange = function(event) end}`.
 int NavigationBinding::navigationTabs(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kTabsFields});
+    const lua::Options fieldsAt1(L, 1, {kTabsFields});
     haylen::ui::Region region = readRegion(L, 1, "Navigation tabs");
     std::vector<haylen::ui::NavigationTabs::Tab> list;
     if (lua_getfield(L, 1, "tabs") != LUA_TTABLE) {
@@ -266,9 +267,9 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     for (int position = 1; position <= count; ++position) {
         lua_rawgeti(L, -1, position);
         lua::Table::requireItemType(L, "tabs", position, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kTabFields});
+        const lua::Options topFields(L, -1, {kTabFields});
         haylen::ui::NavigationTabs::Tab tab;
-        lua::Table::readField(L, -1, "id", tab.id);
+        topFields.read("id", tab.id);
         lua_getfield(L, -1, "root");
         tab.root = readFactory(L, -1, "root");
         lua_pop(L, 2);
@@ -277,7 +278,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
 
     lua_pop(L, 1);
     std::string selected;
-    lua::Table::readField(L, 1, "selected", selected);
+    fieldsAt1.read("selected", selected);
     const bool notifies = lua_getfield(L, 1, "onChange") != LUA_TNIL;
     if (notifies) {
         lua::Table::requireType(L, "onChange", LUA_TFUNCTION);
@@ -318,12 +319,12 @@ int NavigationBinding::navigationTabs(lua_State* L) {
 // Creates a split with `ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = screen, placeholder = function() return Empty() end, collapsed = false, owner = scene}`.
 int NavigationBinding::navigationSplit(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kSplitFields});
+    const lua::Options fieldsAt1(L, 1, {kSplitFields});
     if (lua_getfield(L, 1, "primary") != LUA_TTABLE) {
         return luaL_error(L, "A navigation split names the area of its list with \"primary\", such as {gui = frame, id = \"list\"}.");
     }
 
-    lua::Table::checkFields(L, -1, {kRegionFields});
+    const lua::Options topFields(L, -1, {kRegionFields});
     haylen::ui::Region primary = readRegion(L, -1, "The \"primary\" area of a navigation split");
     lua_pop(L, 1);
     if (lua_getfield(L, 1, "detail") != LUA_TTABLE) {
@@ -343,7 +344,7 @@ int NavigationBinding::navigationSplit(lua_State* L) {
 
     lua_pop(L, 1);
     bool collapsed = false;
-    lua::Table::readField(L, 1, "collapsed", collapsed);
+    fieldsAt1.read("collapsed", collapsed);
     const int owner = pushOwner(L, 1);
     const std::shared_ptr<haylen::ui::NavigationSplit> split = getNavigation(L).createSplit(std::move(primary), std::move(detail), std::move(root), std::move(placeholder), collapsed);
     if (owner != 0) {
@@ -392,13 +393,13 @@ std::vector<haylen::ui::Presentation::Detent> NavigationBinding::readDetents(lua
 
 void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::Presentation::Options& options) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPresentFields});
-    lua::Table::readField(L, index, "style", options.style);
-    lua::Table::readField(L, index, "dismissible", options.dismissible);
-    lua::Table::readField(L, index, "modal", options.modal);
-    lua::Table::readField(L, index, "maxWidth", options.maxWidth);
-    lua::Table::readField(L, index, "maxHeight", options.maxHeight);
-    lua::Table::readField(L, index, "size", options.size);
+    const lua::Options indexFields(L, index, {kPresentFields});
+    indexFields.read("style", options.style);
+    indexFields.read("dismissible", options.dismissible);
+    indexFields.read("modal", options.modal);
+    indexFields.read("maxWidth", options.maxWidth);
+    indexFields.read("maxHeight", options.maxHeight);
+    indexFields.read("size", options.size);
     if (lua_getfield(L, index, "color") != LUA_TNIL) {
         options.color = lua::Stack::read<haylen::math::Color>(L, -1);
     }
@@ -574,9 +575,9 @@ int NavigationBinding::present(lua_State* L) {
 // Presents an alert with `ui.presentAlert{style = 'alert', title = 'Delete?', message = '...', actions = {{id = 'cancel', text = 'Cancel', role = 'cancel'}, {id = 'delete', text = 'Delete', role = 'destructive'}}, anchor = {gui = gui, id = 'share'}, owner = scene, onDismiss = function(event) end}`.
 int NavigationBinding::presentAlert(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kAlertFields});
+    const lua::Options fieldsAt1(L, 1, {kAlertFields});
     haylen::ui::Navigation::Alert alert;
-    lua::Table::readField(L, 1, "style", alert.style);
+    fieldsAt1.read("style", alert.style);
     if (lua_getfield(L, 1, "title") != LUA_TNIL) {
         alert.title = lua::JsonConverter::read(L, -1);
     }
@@ -595,10 +596,10 @@ int NavigationBinding::presentAlert(lua_State* L) {
     for (int position = 1; position <= count; ++position) {
         lua_rawgeti(L, -1, position);
         lua::Table::requireItemType(L, "actions", position, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kActionFields});
+        const lua::Options topFields(L, -1, {kActionFields});
         haylen::ui::Navigation::Alert::Action action;
-        lua::Table::readField(L, -1, "id", action.id);
-        lua::Table::readField(L, -1, "role", action.role);
+        topFields.read("id", action.id);
+        topFields.read("role", action.role);
         if (lua_getfield(L, -1, "text") != LUA_TNIL) {
             action.text = lua::JsonConverter::read(L, -1);
         }
@@ -696,13 +697,13 @@ int NavigationBinding::showMessage(lua_State* L) {
 haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
-    lua::Table::checkFields(L, table, {kRouteFields});
+    const lua::Options fields(L, table, {kRouteFields});
     haylen::ui::Router::Route route;
-    lua::Table::readField(L, table, "name", route.name);
-    lua::Table::readField(L, table, "path", route.path);
-    lua::Table::readField(L, table, "tab", route.tab);
-    lua::Table::readField(L, table, "parent", route.parent);
-    lua::Table::readField(L, table, "detail", route.detail);
+    fields.read("name", route.name);
+    fields.read("path", route.path);
+    fields.read("tab", route.tab);
+    fields.read("parent", route.parent);
+    fields.read("detail", route.detail);
     if (lua_getfield(L, table, "query") != LUA_TNIL) {
         lua::Table::requireType(L, "query", LUA_TTABLE);
         lua_pushnil(L);
@@ -753,7 +754,7 @@ haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) 
 // Creates a router with `ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, links = true, restore = true, routes = {...}, owner = scene, onUnmatched = function(event) end}`.
 int NavigationBinding::router(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kRouterFields});
+    const lua::Options fields(L, 1, {kRouterFields});
     haylen::ui::Router::Options options;
     if (lua_getfield(L, 1, "tabs") != LUA_TNIL) {
         options.tabs = lua::Userdata::checkShared<haylen::ui::NavigationTabs>(L, -1);
@@ -765,10 +766,10 @@ int NavigationBinding::router(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, 1, "schemes", options.schemes);
-    lua::Table::readField(L, 1, "hosts", options.hosts);
-    lua::Table::readField(L, 1, "links", options.links);
-    lua::Table::readField(L, 1, "restore", options.restores);
+    fields.read("schemes", options.schemes);
+    fields.read("hosts", options.hosts);
+    fields.read("links", options.links);
+    fields.read("restore", options.restores);
     if (lua_getfield(L, 1, "routes") != LUA_TTABLE) {
         return luaL_error(L, "A router lists its routes in \"routes\", each a table with a \"name\" and a \"path\".");
     }

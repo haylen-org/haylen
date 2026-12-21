@@ -6,6 +6,7 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -18,15 +19,15 @@ void WheeledVehicle3DBinding::readWheels(lua_State* L, int index, Vehicle::Optio
     for (lua_Integer item = 1; item <= count; ++item) {
         lua_rawgeti(L, -1, item);
         lua::Table::requireItemType(L, "wheels", item, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {VehicleParts3DBinding::kWheelFields, kWheelFields});
+        const lua::Options fields(L, -1, {VehicleParts3DBinding::kWheelFields, kWheelFields});
         Vehicle::Wheel wheel;
-        VehicleParts3DBinding::readWheel(L, -1, wheel);
-        lua::Table::readField(L, -1, "steeringAxis", wheel.steeringAxis);
-        lua::Table::readField(L, -1, "maxSteerAngle", wheel.maxSteerAngle);
-        lua::Table::readField(L, -1, "maxBrakeTorque", wheel.maxBrakeTorque);
-        lua::Table::readField(L, -1, "maxHandBrakeTorque", wheel.maxHandBrakeTorque);
-        lua::Table::readField(L, -1, "longitudinalFriction", wheel.longitudinalFriction);
-        lua::Table::readField(L, -1, "lateralFriction", wheel.lateralFriction);
+        VehicleParts3DBinding::readWheel(fields, wheel);
+        fields.read("steeringAxis", wheel.steeringAxis);
+        fields.read("maxSteerAngle", wheel.maxSteerAngle);
+        fields.read("maxBrakeTorque", wheel.maxBrakeTorque);
+        fields.read("maxHandBrakeTorque", wheel.maxHandBrakeTorque);
+        fields.read("longitudinalFriction", wheel.longitudinalFriction);
+        fields.read("lateralFriction", wheel.lateralFriction);
         options.wheels.push_back(wheel);
         lua_pop(L, 1);
     }
@@ -41,14 +42,14 @@ void WheeledVehicle3DBinding::readDifferentials(lua_State* L, int index, Vehicle
         for (lua_Integer item = 1; item <= count; ++item) {
             lua_rawgeti(L, -1, item);
             lua::Table::requireItemType(L, "differentials", item, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kDifferentialFields});
+            const lua::Options fields(L, -1, {kDifferentialFields});
             Vehicle::Differential differential;
             VehicleParts3DBinding::readWheelIndex(L, -1, "leftWheel", differential.leftWheel);
             VehicleParts3DBinding::readWheelIndex(L, -1, "rightWheel", differential.rightWheel);
-            lua::Table::readField(L, -1, "ratio", differential.ratio);
-            lua::Table::readField(L, -1, "leftRightSplit", differential.leftRightSplit);
-            lua::Table::readField(L, -1, "limitedSlipRatio", differential.limitedSlipRatio);
-            lua::Table::readField(L, -1, "engineTorqueRatio", differential.engineTorqueRatio);
+            fields.read("ratio", differential.ratio);
+            fields.read("leftRightSplit", differential.leftRightSplit);
+            fields.read("limitedSlipRatio", differential.limitedSlipRatio);
+            fields.read("engineTorqueRatio", differential.engineTorqueRatio);
             options.differentials.push_back(differential);
             lua_pop(L, 1);
         }
@@ -64,11 +65,11 @@ void WheeledVehicle3DBinding::readAntiRollBars(lua_State* L, int index, Vehicle:
         for (lua_Integer item = 1; item <= count; ++item) {
             lua_rawgeti(L, -1, item);
             lua::Table::requireItemType(L, "antiRollBars", item, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kAntiRollBarFields});
+            const lua::Options fields(L, -1, {kAntiRollBarFields});
             Vehicle::AntiRollBar bar;
             VehicleParts3DBinding::readWheelIndex(L, -1, "leftWheel", bar.leftWheel);
             VehicleParts3DBinding::readWheelIndex(L, -1, "rightWheel", bar.rightWheel);
-            lua::Table::readField(L, -1, "stiffness", bar.stiffness);
+            fields.read("stiffness", bar.stiffness);
             options.antiRollBars.push_back(bar);
             lua_pop(L, 1);
         }
@@ -80,11 +81,11 @@ void WheeledVehicle3DBinding::readAntiRollBars(lua_State* L, int index, Vehicle:
 void WheeledVehicle3DBinding::readLean(lua_State* L, int index, Vehicle::Options& options) {
     if (lua_getfield(L, index, "lean") != LUA_TNIL) {
         lua::Table::requireType(L, "lean", LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kLeanFields});
+        const lua::Options fields(L, -1, {kLeanFields});
         Vehicle::Lean lean;
-        lua::Table::readField(L, -1, "maxAngle", lean.maxAngle);
-        lua::Table::readField(L, -1, "springConstant", lean.springConstant);
-        lua::Table::readField(L, -1, "springDamping", lean.springDamping);
+        fields.read("maxAngle", lean.maxAngle);
+        fields.read("springConstant", lean.springConstant);
+        fields.read("springDamping", lean.springDamping);
         options.lean = lean;
     }
 
@@ -93,13 +94,13 @@ void WheeledVehicle3DBinding::readLean(lua_State* L, int index, Vehicle::Options
 
 WheeledVehicle3DBinding::Vehicle::Options WheeledVehicle3DBinding::readOptions(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {VehicleParts3DBinding::kChassisFields, kVehicleFields});
+    const lua::Options fields(L, index, {VehicleParts3DBinding::kChassisFields, kVehicleFields});
     Vehicle::Options options;
-    VehicleParts3DBinding::readChassis(L, index, options);
-    lua::Table::readField(L, index, "differentialLimitedSlipRatio", options.differentialLimitedSlipRatio);
-    lua::Table::readField(L, index, "steeringSpeed", options.steeringSpeed);
-    lua::Table::readField(L, index, "highSpeedLock", options.highSpeedLock);
-    lua::Table::readField(L, index, "highSpeed", options.highSpeed);
+    VehicleParts3DBinding::readChassis(L, index, fields, options);
+    fields.read("differentialLimitedSlipRatio", options.differentialLimitedSlipRatio);
+    fields.read("steeringSpeed", options.steeringSpeed);
+    fields.read("highSpeedLock", options.highSpeedLock);
+    fields.read("highSpeed", options.highSpeed);
     readWheels(L, index, options);
     VehicleParts3DBinding::readEngine(L, index, options.engine);
     VehicleParts3DBinding::readGearbox(L, index, options.gearbox);

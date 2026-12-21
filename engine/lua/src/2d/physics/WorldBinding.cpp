@@ -20,9 +20,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "runtime/Owners.hpp"
 
@@ -90,25 +90,25 @@ haylen::physics2d::Body2D::Options WorldBinding::readBodyOptions(lua_State* L, i
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kBodyFields});
-    lua::Table::readField(L, index, "type", options.type);
-    lua::Table::readField(L, index, "x", options.position.x);
-    lua::Table::readField(L, index, "y", options.position.y);
-    lua::Table::readField(L, index, "rotation", options.rotation);
-    lua::Table::readField(L, index, "vx", options.velocity.x);
-    lua::Table::readField(L, index, "vy", options.velocity.y);
-    lua::Table::readField(L, index, "angularVelocity", options.angularVelocity);
-    lua::Table::readField(L, index, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, index, "angularDamping", options.angularDamping);
-    lua::Table::readField(L, index, "gravityScale", options.gravityScale);
-    lua::Table::readField(L, index, "lockX", options.locks.x);
-    lua::Table::readField(L, index, "lockY", options.locks.y);
-    lua::Table::readField(L, index, "lockRotation", options.locks.rotation);
-    lua::Table::readField(L, index, "bullet", options.bullet);
-    lua::Table::readField(L, index, "continuousThreshold", options.continuousThreshold);
-    lua::Table::readField(L, index, "fastRotation", options.fastRotation);
-    lua::Table::readField(L, index, "sleepEnabled", options.sleepEnabled);
-    lua::Table::readField(L, index, "sleepThreshold", options.sleepThreshold);
+    const lua::Options fields(L, index, {kBodyFields});
+    fields.read("type", options.type);
+    fields.read("x", options.position.x);
+    fields.read("y", options.position.y);
+    fields.read("rotation", options.rotation);
+    fields.read("vx", options.velocity.x);
+    fields.read("vy", options.velocity.y);
+    fields.read("angularVelocity", options.angularVelocity);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("angularDamping", options.angularDamping);
+    fields.read("gravityScale", options.gravityScale);
+    fields.read("lockX", options.locks.x);
+    fields.read("lockY", options.locks.y);
+    fields.read("lockRotation", options.locks.rotation);
+    fields.read("bullet", options.bullet);
+    fields.read("continuousThreshold", options.continuousThreshold);
+    fields.read("fastRotation", options.fastRotation);
+    fields.read("sleepEnabled", options.sleepEnabled);
+    fields.read("sleepThreshold", options.sleepThreshold);
     return options;
 }
 
@@ -120,29 +120,29 @@ haylen::physics2d::Joint2D::Options WorldBinding::readJointOptions(lua_State* L,
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kJointFields});
-    lua::Table::readField(L, index, "ax", options.anchorA.x);
-    lua::Table::readField(L, index, "ay", options.anchorA.y);
-    lua::Table::readField(L, index, "bx", options.anchorB.x);
-    lua::Table::readField(L, index, "by", options.anchorB.y);
-    lua::Table::readField(L, index, "collideConnected", options.collideConnected);
-    lua::Table::readField(L, index, "enableLimit", options.enableLimit);
-    lua::Table::readField(L, index, "lower", options.lower);
-    lua::Table::readField(L, index, "upper", options.upper);
-    lua::Table::readField(L, index, "enableMotor", options.enableMotor);
-    lua::Table::readField(L, index, "motorSpeed", options.motorSpeed);
-    lua::Table::readField(L, index, "maxMotorForce", options.maxMotorForce);
-    lua::Table::readField(L, index, "maxMotorTorque", options.maxMotorTorque);
-    lua::Table::readField(L, index, "enableSpring", options.enableSpring);
-    lua::Table::readField(L, index, "hertz", options.hertz);
-    lua::Table::readField(L, index, "dampingRatio", options.dampingRatio);
-    lua::Table::readField(L, index, "targetAngle", options.targetAngle);
-    lua::Table::readField(L, index, "targetTranslation", options.targetTranslation);
-    lua::Table::readField(L, index, "axisX", options.axis.x);
-    lua::Table::readField(L, index, "axisY", options.axis.y);
-    lua::Table::readField(L, index, "length", options.length);
-    lua::Table::readField(L, index, "breakForce", options.breakForce);
-    lua::Table::readField(L, index, "breakTorque", options.breakTorque);
+    const lua::Options fields(L, index, {kJointFields});
+    fields.read("ax", options.anchorA.x);
+    fields.read("ay", options.anchorA.y);
+    fields.read("bx", options.anchorB.x);
+    fields.read("by", options.anchorB.y);
+    fields.read("collideConnected", options.collideConnected);
+    fields.read("enableLimit", options.enableLimit);
+    fields.read("lower", options.lower);
+    fields.read("upper", options.upper);
+    fields.read("enableMotor", options.enableMotor);
+    fields.read("motorSpeed", options.motorSpeed);
+    fields.read("maxMotorForce", options.maxMotorForce);
+    fields.read("maxMotorTorque", options.maxMotorTorque);
+    fields.read("enableSpring", options.enableSpring);
+    fields.read("hertz", options.hertz);
+    fields.read("dampingRatio", options.dampingRatio);
+    fields.read("targetAngle", options.targetAngle);
+    fields.read("targetTranslation", options.targetTranslation);
+    fields.read("axisX", options.axis.x);
+    fields.read("axisY", options.axis.y);
+    fields.read("length", options.length);
+    fields.read("breakForce", options.breakForce);
+    fields.read("breakTorque", options.breakTorque);
     return options;
 }
 
@@ -152,8 +152,8 @@ haylen::physics2d::CollisionFilter2D WorldBinding::readQueryFilter(lua_State* L,
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFilterFields});
-    return ShapeBinding::readFilter(L, index, {});
+    const lua::Options fields(L, index, {kFilterFields});
+    return ShapeBinding::readFilter(fields, {});
 }
 
 void WorldBinding::pushBodyOrNil(lua_State* L, int worldIndex, const haylen::physics2d::Body2D& body) {
@@ -482,13 +482,13 @@ int WorldBinding::predictPath(lua_State* L) {
     haylen::physics2d::PathPredictor2D::Options options{.step = static_cast<float>(lua::Runtime::getEngine(L).getClock().getFixedStep())};
     if (!lua_isnoneornil(L, 6)) {
         luaL_checktype(L, 6, LUA_TTABLE);
-        lua::Table::checkFields(L, 6, {kPredictFields, kFilterFields});
-        lua::Table::readField(L, 6, "steps", options.steps);
-        lua::Table::readField(L, 6, "step", options.step);
-        lua::Table::readField(L, 6, "radius", options.radius);
-        lua::Table::readField(L, 6, "gravityScale", options.gravityScale);
-        lua::Table::readField(L, 6, "linearDamping", options.linearDamping);
-        options.filter = ShapeBinding::readFilter(L, 6, {});
+        const lua::Options fields(L, 6, {kPredictFields, kFilterFields});
+        fields.read("steps", options.steps);
+        fields.read("step", options.step);
+        fields.read("radius", options.radius);
+        fields.read("gravityScale", options.gravityScale);
+        fields.read("linearDamping", options.linearDamping);
+        options.filter = ShapeBinding::readFilter(fields, {});
     }
 
     const haylen::math::Vec2 position{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};

@@ -13,8 +13,8 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua::physics3d {
@@ -36,14 +36,14 @@ Body& BodyBinding::check(lua_State* L, int index) {
 
 Body::MotionLocks BodyBinding::readLocks(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kLockFields});
+    const lua::Options fields(L, index, {kLockFields});
     Body::MotionLocks locks;
-    lua::Table::readField(L, index, "x", locks.x);
-    lua::Table::readField(L, index, "y", locks.y);
-    lua::Table::readField(L, index, "z", locks.z);
-    lua::Table::readField(L, index, "rotationX", locks.rotationX);
-    lua::Table::readField(L, index, "rotationY", locks.rotationY);
-    lua::Table::readField(L, index, "rotationZ", locks.rotationZ);
+    fields.read("x", locks.x);
+    fields.read("y", locks.y);
+    fields.read("z", locks.z);
+    fields.read("rotationX", locks.rotationX);
+    fields.read("rotationY", locks.rotationY);
+    fields.read("rotationZ", locks.rotationZ);
     return locks;
 }
 
@@ -66,7 +66,7 @@ void BodyBinding::pushLocks(lua_State* L, const Body::MotionLocks& locks) {
 // The shape is the one option a body needs, and every other option starts from the defaults of `Body::Options`.
 Body::Options BodyBinding::readOptions(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kOptionFields});
+    const lua::Options fields(L, index, {kOptionFields});
     Body::Options options;
     lua_getfield(L, index, "shape");
     if (lua_isnil(L, -1)) {
@@ -75,34 +75,34 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
 
     options.shape = CollisionShape3DBinding::check(L, -1);
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "type", options.type);
-    lua::Table::readField(L, index, "position", options.position);
-    lua::Table::readField(L, index, "rotation", options.rotation);
-    lua::Table::readField(L, index, "linearVelocity", options.linearVelocity);
-    lua::Table::readField(L, index, "angularVelocity", options.angularVelocity);
-    lua::Table::readField(L, index, "motionQuality", options.motionQuality);
+    fields.read("type", options.type);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("linearVelocity", options.linearVelocity);
+    fields.read("angularVelocity", options.angularVelocity);
+    fields.read("motionQuality", options.motionQuality);
     if (lua_getfield(L, index, "locks") != LUA_TNIL) {
         options.locks = readLocks(L, lua_gettop(L));
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "mass", options.mass);
-    lua::Table::readField(L, index, "inertia", options.inertia);
-    lua::Table::readField(L, index, "centerOfMass", options.centerOfMass);
-    lua::Table::readField(L, index, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, index, "angularDamping", options.angularDamping);
-    lua::Table::readField(L, index, "gravityScale", options.gravityScale);
-    lua::Table::readField(L, index, "maxLinearSpeed", options.maxLinearSpeed);
-    lua::Table::readField(L, index, "maxAngularSpeed", options.maxAngularSpeed);
-    lua::Table::readField(L, index, "friction", options.friction);
-    lua::Table::readField(L, index, "restitution", options.restitution);
-    lua::Table::readField(L, index, "frictionCombine", options.frictionCombine);
-    lua::Table::readField(L, index, "restitutionCombine", options.restitutionCombine);
-    lua::Table::readField(L, index, "sleepEnabled", options.sleepEnabled);
-    lua::Table::readField(L, index, "sensor", options.sensor);
-    lua::Table::readField(L, index, "collideWithStatic", options.collideWithStatic);
-    lua::Table::readField(L, index, "enhancedInternalEdgeRemoval", options.enhancedInternalEdgeRemoval);
-    lua::Table::readField(L, index, "enabled", options.enabled);
+    fields.read("mass", options.mass);
+    fields.read("inertia", options.inertia);
+    fields.read("centerOfMass", options.centerOfMass);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("angularDamping", options.angularDamping);
+    fields.read("gravityScale", options.gravityScale);
+    fields.read("maxLinearSpeed", options.maxLinearSpeed);
+    fields.read("maxAngularSpeed", options.maxAngularSpeed);
+    fields.read("friction", options.friction);
+    fields.read("restitution", options.restitution);
+    fields.read("frictionCombine", options.frictionCombine);
+    fields.read("restitutionCombine", options.restitutionCombine);
+    fields.read("sleepEnabled", options.sleepEnabled);
+    fields.read("sensor", options.sensor);
+    fields.read("collideWithStatic", options.collideWithStatic);
+    fields.read("enhancedInternalEdgeRemoval", options.enhancedInternalEdgeRemoval);
+    fields.read("enabled", options.enabled);
     if (lua_getfield(L, index, "category") != LUA_TNIL) {
         options.filter.category = readCategories(L, -1, "a 3D body", "category");
     }
@@ -113,12 +113,12 @@ Body::Options BodyBinding::readOptions(lua_State* L, int index) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "group", options.filter.group);
-    lua::Table::readField(L, index, "contactEvents", options.events.contact);
-    lua::Table::readField(L, index, "persistEvents", options.events.persist);
-    lua::Table::readField(L, index, "hitEvents", options.events.hit);
-    lua::Table::readField(L, index, "sensorEvents", options.events.sensor);
-    lua::Table::readField(L, index, "sleepEvents", options.events.sleep);
+    fields.read("group", options.filter.group);
+    fields.read("contactEvents", options.events.contact);
+    fields.read("persistEvents", options.events.persist);
+    fields.read("hitEvents", options.events.hit);
+    fields.read("sensorEvents", options.events.sensor);
+    fields.read("sleepEvents", options.events.sleep);
     return options;
 }
 
@@ -313,8 +313,8 @@ bool BodyBinding::readWake(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kPushFields});
-    lua::Table::readField(L, index, "wake", wake);
+    const lua::Options fields(L, index, {kPushFields});
+    fields.read("wake", wake);
     return wake;
 }
 
@@ -347,14 +347,14 @@ int BodyBinding::applyAngularImpulse(lua_State* L) {
 int BodyBinding::applyBuoyancy(lua_State* L) {
     Body& body = check(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kWaterFields});
+    const lua::Options fields(L, 2, {kWaterFields});
     Body::Water water;
-    lua::Table::readField(L, 2, "surface", water.surface);
-    lua::Table::readField(L, 2, "normal", water.normal);
-    lua::Table::readField(L, 2, "buoyancy", water.buoyancy);
-    lua::Table::readField(L, 2, "linearDrag", water.linearDrag);
-    lua::Table::readField(L, 2, "angularDrag", water.angularDrag);
-    lua::Table::readField(L, 2, "flow", water.flow);
+    fields.read("surface", water.surface);
+    fields.read("normal", water.normal);
+    fields.read("buoyancy", water.buoyancy);
+    fields.read("linearDrag", water.linearDrag);
+    fields.read("angularDrag", water.angularDrag);
+    fields.read("flow", water.flow);
     lua::Stack::push(L, body.applyBuoyancy(water, lua::Stack::read<float>(L, 3), readWake(L, 4)));
     return 1;
 }

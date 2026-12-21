@@ -34,9 +34,9 @@
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/System.hpp"
@@ -276,17 +276,17 @@ int InputBinding::gestures(lua_State* L) {
 // Tunes recognition with `setGestureSettings({tapMaxDuration, tapMaxMovement, doubleTapInterval, doubleTapDistance, longPressDuration, swipeMinDistance, swipeMaxDuration, mouse})`.
 int InputBinding::setGestureSettings(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kGestureFields});
+    const lua::Options fields(L, 1, {kGestureFields});
     haylen::input::GestureRecognizer& recognizer = lua::Runtime::getEngine(L).getService<haylen::input::GestureRecognizer>();
     haylen::input::GestureRecognizer::Settings settings = recognizer.getSettings();
-    lua::Table::readField(L, 1, "tapMaxDuration", settings.tapMaxDuration);
-    lua::Table::readField(L, 1, "tapMaxMovement", settings.tapMaxMovement);
-    lua::Table::readField(L, 1, "doubleTapInterval", settings.doubleTapInterval);
-    lua::Table::readField(L, 1, "doubleTapDistance", settings.doubleTapDistance);
-    lua::Table::readField(L, 1, "longPressDuration", settings.longPressDuration);
-    lua::Table::readField(L, 1, "swipeMinDistance", settings.swipeMinDistance);
-    lua::Table::readField(L, 1, "swipeMaxDuration", settings.swipeMaxDuration);
-    lua::Table::readField(L, 1, "mouse", settings.mouse);
+    fields.read("tapMaxDuration", settings.tapMaxDuration);
+    fields.read("tapMaxMovement", settings.tapMaxMovement);
+    fields.read("doubleTapInterval", settings.doubleTapInterval);
+    fields.read("doubleTapDistance", settings.doubleTapDistance);
+    fields.read("longPressDuration", settings.longPressDuration);
+    fields.read("swipeMinDistance", settings.swipeMinDistance);
+    fields.read("swipeMaxDuration", settings.swipeMaxDuration);
+    fields.read("mouse", settings.mouse);
     recognizer.setSettings(settings);
     return 0;
 }
@@ -336,10 +336,10 @@ InputBinding::Rumble InputBinding::readRumble(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kRumbleOptions});
-    lua::Table::readField(L, index, "low", motors.low);
-    lua::Table::readField(L, index, "high", motors.high);
-    lua::Table::readField(L, index, "seconds", motors.seconds);
+    const lua::Options fields(L, index, {kRumbleOptions});
+    fields.read("low", motors.low);
+    fields.read("high", motors.high);
+    fields.read("seconds", motors.seconds);
     return motors;
 }
 
@@ -526,7 +526,7 @@ template <typename Enum> void InputBinding::readChoice(lua_State* L, const char*
 // Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType})`, where the place is in design coordinates, and follows it on every later call.
 int InputBinding::editText(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kTextFieldOptions});
+    const lua::Options fields(L, 1, {kTextFieldOptions});
     haylen::input::AppTextField::State state;
 
     if (lua_getfield(L, 1, "text") != LUA_TSTRING) {
@@ -539,8 +539,8 @@ int InputBinding::editText(lua_State* L) {
     const auto length = static_cast<int>(haylen::core::Utf8::countCodePoints(state.text));
     std::optional<int> start;
     std::optional<int> end;
-    lua::Table::readField(L, 1, "selectionStart", start);
-    lua::Table::readField(L, 1, "selectionEnd", end);
+    fields.read("selectionStart", start);
+    fields.read("selectionEnd", end);
     state.selectionStart = start.value_or(end.value_or(length));
     state.selectionEnd = end.value_or(state.selectionStart);
     if (state.selectionStart < 0 || state.selectionEnd < state.selectionStart || state.selectionEnd > length) {
@@ -548,18 +548,18 @@ int InputBinding::editText(lua_State* L) {
     }
 
     haylen::math::Rect2D place;
-    lua::Table::readField(L, 1, "x", place.x);
-    lua::Table::readField(L, 1, "y", place.y);
-    lua::Table::readField(L, 1, "width", place.width);
-    lua::Table::readField(L, 1, "height", place.height);
+    fields.read("x", place.x);
+    fields.read("y", place.y);
+    fields.read("width", place.width);
+    fields.read("height", place.height);
     const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
     state.bounds = haylen::math::Rect2D::fromMinMax(viewport.toFramebuffer(place.getMin()), viewport.toFramebuffer(place.getMax()));
 
     readChoice(L, "keyboard", state.options.keyboard);
     readChoice(L, "returnKey", state.options.returnKey);
     readChoice(L, "autocapitalize", state.options.capitalization);
-    lua::Table::readField(L, 1, "autocorrect", state.options.autocorrect);
-    lua::Table::readField(L, 1, "maxLength", state.options.maxLength);
+    fields.read("autocorrect", state.options.autocorrect);
+    fields.read("maxLength", state.options.maxLength);
     readChoice(L, "contentType", state.options.contentType);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
@@ -698,16 +698,16 @@ int InputBinding::addRecognizer(lua_State* L) {
 // Emits a gesture with `input.emitGesture({type, x, y, dx, dy, scale, rotation})`, which the app reads in this frame while the recognizers run and in the next frame otherwise.
 int InputBinding::emitGesture(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kGestureKeys});
+    const lua::Options fields(L, 1, {kGestureKeys});
     std::string type;
     haylen::input::Gesture gesture;
-    lua::Table::readField(L, 1, "type", type);
-    lua::Table::readField(L, 1, "x", gesture.position.x);
-    lua::Table::readField(L, 1, "y", gesture.position.y);
-    lua::Table::readField(L, 1, "dx", gesture.delta.x);
-    lua::Table::readField(L, 1, "dy", gesture.delta.y);
-    lua::Table::readField(L, 1, "scale", gesture.scale);
-    lua::Table::readField(L, 1, "rotation", gesture.rotation);
+    fields.read("type", type);
+    fields.read("x", gesture.position.x);
+    fields.read("y", gesture.position.y);
+    fields.read("dx", gesture.delta.x);
+    fields.read("dy", gesture.delta.y);
+    fields.read("scale", gesture.scale);
+    fields.read("rotation", gesture.rotation);
     gesture.type = type;
     getInput(L).getRecognizers().emit(gesture);
     return 0;
@@ -734,8 +734,8 @@ int InputBinding::glyph(lua_State* L) {
     lua_Integer gamepad = 1;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kGlyphOptions});
-        lua::Table::readField(L, 2, "gamepad", gamepad);
+        const lua::Options fields(L, 2, {kGlyphOptions});
+        fields.read("gamepad", gamepad);
     }
 
     luaL_argcheck(L, gamepad >= 1 && gamepad <= static_cast<lua_Integer>(haylen::input::Input::kMaxGamepads), 2, "gamepad index out of range");

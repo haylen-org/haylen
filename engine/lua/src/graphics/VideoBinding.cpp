@@ -12,6 +12,7 @@
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -36,14 +37,14 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLoadOptions, extraFields});
-        lua::Table::readField(L, 2, "bus", options.bus);
-        lua::Table::readField(L, 2, "volume", options.volume);
-        lua::Table::readField(L, 2, "muted", options.muted);
-        lua::Table::readField(L, 2, "loop", options.loop);
-        lua::Table::readField(L, 2, "rate", options.rate);
-        lua::Table::readField(L, 2, "autoplay", options.autoplay);
-        lua::Table::readField(L, 2, "processMode", options.processMode);
+        const lua::Options fields(L, 2, {kLoadOptions, extraFields});
+        fields.read("bus", options.bus);
+        fields.read("volume", options.volume);
+        fields.read("muted", options.muted);
+        fields.read("loop", options.loop);
+        fields.read("rate", options.rate);
+        fields.read("autoplay", options.autoplay);
+        fields.read("processMode", options.processMode);
         if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
             owner = lua_gettop(L);
         }

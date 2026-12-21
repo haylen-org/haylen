@@ -11,9 +11,9 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::graphics3d {
@@ -25,11 +25,11 @@ int ViewGizmo3DBinding::create(lua_State* L) {
     ViewGizmo3D::Options options{};
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        lua::Table::readField(L, 1, "corner", options.corner);
-        lua::Table::readField(L, 1, "size", options.size);
-        lua::Table::readField(L, 1, "margin", options.margin);
-        lua::Table::readField(L, 1, "touchReach", options.touchReach);
+        const lua::Options fields(L, 1, {kFields});
+        fields.read("corner", options.corner);
+        fields.read("size", options.size);
+        fields.read("margin", options.margin);
+        fields.read("touchReach", options.touchReach);
     }
 
     lua::Userdata::emplace<ViewGizmo3D>(L, std::make_shared<ViewGizmo3D>(lua::Runtime::getEngine(L).getGraphics(), options));
@@ -84,9 +84,9 @@ int ViewGizmo3DBinding::pick(lua_State* L) {
     std::optional<haylen::math::Rect2D> destination;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kPickFields});
-        lua::Table::readField(L, 5, "touch", touch);
-        lua::Table::readField(L, 5, "destination", destination);
+        const lua::Options fields(L, 5, {kPickFields});
+        fields.read("touch", touch);
+        fields.read("destination", destination);
     }
 
     const haylen::math::Rect2D area = destination ? *destination : lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>().getVisibleRect();

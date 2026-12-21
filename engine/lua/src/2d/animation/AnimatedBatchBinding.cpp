@@ -14,9 +14,9 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -53,12 +53,13 @@ void AnimatedBatchBinding::readAnimationFields(lua_State* L, int table, haylen::
     }
 
     lua_pop(L, 1);
+    const lua::Options fields = lua::Options::unchecked(L, table);
     float speed = batch.getAnimator().getSpeed(index);
-    lua::Table::readField(L, table, "speed", speed);
+    fields.read("speed", speed);
     batch.getAnimator().setSpeed(index, speed);
     haylen::math::Vec2 scale = batch.getScale(index);
-    lua::Table::readField(L, table, "scaleX", scale.x);
-    lua::Table::readField(L, table, "scaleY", scale.y);
+    fields.read("scaleX", scale.x);
+    fields.read("scaleY", scale.y);
     batch.setScale(index, scale);
     if (lua_getfield(L, table, "partColors") != LUA_TNIL) {
         batch.setPartColors(index, lua::Stack::read<haylen::graphics2d::PartColors>(L, -1));
@@ -72,7 +73,7 @@ int AnimatedBatchBinding::add(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const haylen::graphics2d::SpriteInstance sprite = lua::TypeConverter2D::readSpriteInstance(L, 2, batch.getTexture(), {}, {kAnimationFields});
     std::string animation;
-    lua::Table::readField(L, 2, "animation", animation);
+    lua::Options::unchecked(L, 2).read("animation", animation);
     if (animation.empty()) {
         const std::vector<std::string> names = batch.getAnimator().getAnimationNames();
         if (names.empty()) {

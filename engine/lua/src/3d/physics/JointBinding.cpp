@@ -7,6 +7,7 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -49,25 +50,25 @@ Joint& JointBinding::check(lua_State* L, int index) {
 Joint::Spring JointBinding::readSpring(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
-    lua::Table::checkFields(L, table, {kSpringFields});
+    const lua::Options fields(L, table, {kSpringFields});
     Joint::Spring spring;
-    lua::Table::readField(L, table, "mode", spring.mode);
-    lua::Table::readField(L, table, "frequency", spring.frequency);
-    lua::Table::readField(L, table, "stiffness", spring.stiffness);
-    lua::Table::readField(L, table, "damping", spring.damping);
+    fields.read("mode", spring.mode);
+    fields.read("frequency", spring.frequency);
+    fields.read("stiffness", spring.stiffness);
+    fields.read("damping", spring.damping);
     return spring;
 }
 
 Joint::Motor JointBinding::readMotor(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
-    lua::Table::checkFields(L, table, {kMotorFields});
+    const lua::Options fields(L, table, {kMotorFields});
     Joint::Motor motor;
-    lua::Table::readField(L, table, "state", motor.state);
-    lua::Table::readField(L, table, "targetVelocity", motor.targetVelocity);
-    lua::Table::readField(L, table, "targetPosition", motor.targetPosition);
-    lua::Table::readField(L, table, "maxForce", motor.maxForce);
-    lua::Table::readField(L, table, "maxTorque", motor.maxTorque);
+    fields.read("state", motor.state);
+    fields.read("targetVelocity", motor.targetVelocity);
+    fields.read("targetPosition", motor.targetPosition);
+    fields.read("maxForce", motor.maxForce);
+    fields.read("maxTorque", motor.maxTorque);
     if (lua_getfield(L, table, "spring") != LUA_TNIL) {
         motor.spring = readSpring(L, -1);
     }
@@ -79,12 +80,12 @@ Joint::Motor JointBinding::readMotor(lua_State* L, int index) {
 Joint::AxisSettings JointBinding::readAxis(lua_State* L, int index) {
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
-    lua::Table::checkFields(L, table, {kAxisFields});
+    const lua::Options fields(L, table, {kAxisFields});
     Joint::AxisSettings axis;
-    lua::Table::readField(L, table, "mode", axis.mode);
-    lua::Table::readField(L, table, "lower", axis.lower);
-    lua::Table::readField(L, table, "upper", axis.upper);
-    lua::Table::readField(L, table, "friction", axis.friction);
+    fields.read("mode", axis.mode);
+    fields.read("lower", axis.lower);
+    fields.read("upper", axis.upper);
+    fields.read("friction", axis.friction);
     if (lua_getfield(L, table, "limitSpring") != LUA_TNIL) {
         axis.limitSpring = readSpring(L, -1);
     }
@@ -155,31 +156,31 @@ Joint::Options JointBinding::readOptions(lua_State* L, int index) {
 
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
-    lua::Table::checkFields(L, table, {kOptionFields});
-    lua::Table::readField(L, table, "point", options.point);
-    lua::Table::readField(L, table, "secondPoint", options.secondPoint);
-    lua::Table::readField(L, table, "axis", options.axis);
-    lua::Table::readField(L, table, "normal", options.normal);
-    lua::Table::readField(L, table, "secondAxis", options.secondAxis);
-    lua::Table::readField(L, table, "lower", options.lower);
-    lua::Table::readField(L, table, "upper", options.upper);
-    lua::Table::readField(L, table, "friction", options.friction);
-    lua::Table::readField(L, table, "halfConeAngle", options.halfConeAngle);
-    lua::Table::readField(L, table, "planeHalfConeAngle", options.planeHalfConeAngle);
-    lua::Table::readField(L, table, "targetRotation", options.targetRotation);
-    lua::Table::readField(L, table, "targetAngularVelocity", options.targetAngularVelocity);
-    lua::Table::readField(L, table, "pathRotation", options.pathRotation);
-    lua::Table::readField(L, table, "pathFraction", options.pathFraction);
-    lua::Table::readField(L, table, "ratio", options.ratio);
-    lua::Table::readField(L, table, "fixedPoint", options.fixedPoint);
-    lua::Table::readField(L, table, "secondFixedPoint", options.secondFixedPoint);
-    lua::Table::readField(L, table, "priority", options.priority);
-    lua::Table::readField(L, table, "velocitySteps", options.velocitySteps);
-    lua::Table::readField(L, table, "positionSteps", options.positionSteps);
-    lua::Table::readField(L, table, "collideConnected", options.collideConnected);
-    lua::Table::readField(L, table, "enabled", options.enabled);
-    lua::Table::readField(L, table, "breakForce", options.breakForce);
-    lua::Table::readField(L, table, "breakTorque", options.breakTorque);
+    const lua::Options fields(L, table, {kOptionFields});
+    fields.read("point", options.point);
+    fields.read("secondPoint", options.secondPoint);
+    fields.read("axis", options.axis);
+    fields.read("normal", options.normal);
+    fields.read("secondAxis", options.secondAxis);
+    fields.read("lower", options.lower);
+    fields.read("upper", options.upper);
+    fields.read("friction", options.friction);
+    fields.read("halfConeAngle", options.halfConeAngle);
+    fields.read("planeHalfConeAngle", options.planeHalfConeAngle);
+    fields.read("targetRotation", options.targetRotation);
+    fields.read("targetAngularVelocity", options.targetAngularVelocity);
+    fields.read("pathRotation", options.pathRotation);
+    fields.read("pathFraction", options.pathFraction);
+    fields.read("ratio", options.ratio);
+    fields.read("fixedPoint", options.fixedPoint);
+    fields.read("secondFixedPoint", options.secondFixedPoint);
+    fields.read("priority", options.priority);
+    fields.read("velocitySteps", options.velocitySteps);
+    fields.read("positionSteps", options.positionSteps);
+    fields.read("collideConnected", options.collideConnected);
+    fields.read("enabled", options.enabled);
+    fields.read("breakForce", options.breakForce);
+    fields.read("breakTorque", options.breakTorque);
     if (lua_getfield(L, table, "limitSpring") != LUA_TNIL) {
         options.limitSpring = readSpring(L, -1);
     }

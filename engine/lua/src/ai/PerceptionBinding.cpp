@@ -12,8 +12,8 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -37,9 +37,9 @@ int PerceptionBinding::create(lua_State* L) {
     haylen::ai::Perception::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kOptionFields});
-        lua::Table::readField(L, 1, "forgetAfter", options.forgetAfter);
-        lua::Table::readField(L, 1, "maxRecords", options.maxRecords);
+        const lua::Options fields(L, 1, {kOptionFields});
+        fields.read("forgetAfter", options.forgetAfter);
+        fields.read("maxRecords", options.maxRecords);
     }
 
     push(L, std::make_shared<haylen::ai::Perception>(options));
@@ -156,14 +156,14 @@ void PerceptionBinding::dispatch(lua_State* L, int perceptionIndex) {
 int PerceptionBinding::report(lua_State* L) {
     haylen::ai::Perception& self = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kStimulusFields});
+    const lua::Options fields(L, 2, {kStimulusFields});
     haylen::ai::Perception::Stimulus stimulus{.target = 0, .sense = haylen::ai::Perception::Sense::Touch, .team = 0, .position = {}, .strength = 1.0F};
     lua_getfield(L, 2, "target");
     stimulus.target = readTarget(L, 1, -1);
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "sense", stimulus.sense);
-    lua::Table::readField(L, 2, "team", stimulus.team);
-    lua::Table::readField(L, 2, "strength", stimulus.strength);
+    fields.read("sense", stimulus.sense);
+    fields.read("team", stimulus.team);
+    fields.read("strength", stimulus.strength);
 
     lua_getfield(L, 2, "position");
     if (lua_isnil(L, -1)) {

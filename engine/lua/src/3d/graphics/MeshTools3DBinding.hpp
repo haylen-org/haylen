@@ -53,7 +53,6 @@ class MeshTools3DBinding final {
     [[nodiscard]] static Subdivide readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::BendOptions readBend(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::graphics3d::MeshTools3D::UnwrapOptions readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra);
-    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const std::string_view> extra);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
     static void pushResult(lua_State* L, const haylen::graphics3d::MeshData3D& data);
 

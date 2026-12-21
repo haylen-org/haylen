@@ -11,8 +11,8 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -35,11 +35,11 @@ Chain3DBinding::Chain& Chain3DBinding::check(lua_State* L) {
 int Chain3DBinding::addChain(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kOptionFields});
+    const lua::Options fields(L, 2, {kOptionFields});
     Chain::Options options;
-    lua::Table::readField(L, 2, "start", options.start);
-    lua::Table::readField(L, 2, "end", options.end);
-    lua::Table::readField(L, 2, "links", options.links);
+    fields.read("start", options.start);
+    fields.read("end", options.end);
+    fields.read("links", options.links);
     if (lua_getfield(L, 2, "shape") != LUA_TNIL) {
         options.shape = CollisionShape3DBinding::check(L, -1);
     }
@@ -53,14 +53,14 @@ int Chain3DBinding::addChain(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Table::readField(L, 2, "radius", options.radius);
-    lua::Table::readField(L, 2, "mass", options.mass);
-    lua::Table::readField(L, 2, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, 2, "angularDamping", options.angularDamping);
-    lua::Table::readField(L, 2, "pinStart", options.pinStart);
-    lua::Table::readField(L, 2, "pinEnd", options.pinEnd);
-    lua::Table::readField(L, 2, "tethers", options.tethers);
-    lua::Table::readField(L, 2, "breakForce", options.breakForce);
+    fields.read("radius", options.radius);
+    fields.read("mass", options.mass);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("angularDamping", options.angularDamping);
+    fields.read("pinStart", options.pinStart);
+    fields.read("pinEnd", options.pinEnd);
+    fields.read("tethers", options.tethers);
+    fields.read("breakForce", options.breakForce);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
         options.filter.category = BodyBinding::readCategories(L, -1, "a 3D chain", "category");
     }
@@ -71,7 +71,7 @@ int Chain3DBinding::addChain(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "group", options.filter.group);
+    fields.read("group", options.filter.group);
     lua::Userdata::emplace<ScriptedChain>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);

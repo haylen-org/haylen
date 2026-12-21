@@ -7,8 +7,8 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -222,9 +222,9 @@ haylen::ai::BehaviorTree::Node BehaviorTreeBinding::readNode(lua_State* L, int i
     lua_pop(L, 1);
 
     haylen::ai::BehaviorTree::Node node{.kind = static_cast<haylen::ai::BehaviorTree::Kind>(found - kKinds.begin())};
-    lua::Table::checkFields(L, description, {getFields(node.kind)});
-    lua::Table::readField(L, description, "count", node.count);
-    lua::Table::readField(L, description, "seconds", node.seconds);
+    const lua::Options fields(L, description, {getFields(node.kind)});
+    fields.read("count", node.count);
+    fields.read("seconds", node.seconds);
 
     // The description stays in the path while its children are read, so a child that leads back to it is caught instead of recursing forever.
     if (lua_getfield(L, description, "children") == LUA_TTABLE) {

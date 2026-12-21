@@ -12,9 +12,9 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/Outputs.hpp"
@@ -28,12 +28,12 @@ int OutputBinding::open(lua_State* L) {
     haylen::platform::Output::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOptions});
-        lua::Table::readField(L, 2, "fullscreen", options.fullscreen);
-        lua::Table::readField(L, 2, "width", options.size.x);
-        lua::Table::readField(L, 2, "height", options.size.y);
-        lua::Table::readField(L, 2, "title", options.title);
-        lua::Table::readField(L, 2, "clearColor", options.clearColor);
+        const lua::Options fields(L, 2, {kOptions});
+        fields.read("fullscreen", options.fullscreen);
+        fields.read("width", options.size.x);
+        fields.read("height", options.size.y);
+        fields.read("title", options.title);
+        fields.read("clearColor", options.clearColor);
     }
 
     if (!(options.size.x > 0.0F && options.size.y > 0.0F)) {

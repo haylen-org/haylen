@@ -6,8 +6,8 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua::math {
@@ -64,13 +64,13 @@ haylen::math::Noise3D::FractalOptions Noise3DBinding::readFractal(lua_State* L, 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kFractalFields});
-    lua::Table::readField(L, index, "basis", options.basis);
-    lua::Table::readField(L, index, "fractal", options.fractal);
-    lua::Table::readField(L, index, "octaves", options.octaves);
-    lua::Table::readField(L, index, "lacunarity", options.lacunarity);
-    lua::Table::readField(L, index, "gain", options.gain);
-    lua::Table::readField(L, index, "pingPongStrength", options.pingPongStrength);
+    const lua::Options fields(L, index, {kFractalFields});
+    fields.read("basis", options.basis);
+    fields.read("fractal", options.fractal);
+    fields.read("octaves", options.octaves);
+    fields.read("lacunarity", options.lacunarity);
+    fields.read("gain", options.gain);
+    fields.read("pingPongStrength", options.pingPongStrength);
     return options;
 }
 

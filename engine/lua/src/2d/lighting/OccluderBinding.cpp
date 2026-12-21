@@ -6,8 +6,8 @@
 #include "2d/tiled/TiledBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -58,22 +58,22 @@ void OccluderBinding::read(lua_State* L, int index, haylen::lighting2d::Occluder
 
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    lua::Table::checkFields(L, table, {kFields});
+    const lua::Options fields(L, table, {kFields});
     lua_getfield(L, table, "points");
     if (!lua_isnil(L, -1)) {
         readPoints(L, -1, occluder.points);
     }
 
     lua_pop(L, 1);
-    lua::Table::readField(L, table, "closed", occluder.closed);
-    lua::Table::readField(L, table, "cull", occluder.cull);
-    lua::Table::readField(L, table, "mask", occluder.mask);
-    lua::Table::readField(L, table, "position", occluder.position);
-    lua::Table::readField(L, table, "x", occluder.position.x);
-    lua::Table::readField(L, table, "y", occluder.position.y);
-    lua::Table::readField(L, table, "rotation", occluder.rotation);
-    lua::Table::readField(L, table, "scaleX", occluder.scale.x);
-    lua::Table::readField(L, table, "scaleY", occluder.scale.y);
+    fields.read("closed", occluder.closed);
+    fields.read("cull", occluder.cull);
+    fields.read("mask", occluder.mask);
+    fields.read("position", occluder.position);
+    fields.read("x", occluder.position.x);
+    fields.read("y", occluder.position.y);
+    fields.read("rotation", occluder.rotation);
+    fields.read("scaleX", occluder.scale.x);
+    fields.read("scaleY", occluder.scale.y);
 }
 
 void OccluderBinding::pushList(lua_State* L, std::vector<haylen::lighting2d::Occluder> occluders) {

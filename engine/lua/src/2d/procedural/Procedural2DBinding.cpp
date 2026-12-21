@@ -14,6 +14,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -46,7 +47,7 @@ haylen::math::Random& Procedural2DBinding::readGenerator(lua_State* L, int index
 
     lua_pop(L, 1);
     lua_Integer seed = 0;
-    lua::Table::readField(L, options, "seed", seed);
+    lua::Options::unchecked(L, options).read("seed", seed);
     local.reseed(static_cast<std::uint64_t>(seed));
     return local;
 }
@@ -54,13 +55,14 @@ haylen::math::Random& Procedural2DBinding::readGenerator(lua_State* L, int index
 haylen::procedural2d::Region Procedural2DBinding::readTiledObject(lua_State* L, int table) {
     haylen::tiled::Object object;
     std::string shape;
-    lua::Table::readField(L, table, "shape", shape);
-    lua::Table::readField(L, table, "x", object.position.x);
-    lua::Table::readField(L, table, "y", object.position.y);
-    lua::Table::readField(L, table, "width", object.size.x);
-    lua::Table::readField(L, table, "height", object.size.y);
-    lua::Table::readField(L, table, "rotation", object.rotation);
-    lua::Table::readField(L, table, "points", object.points);
+    const lua::Options fields = lua::Options::unchecked(L, table);
+    fields.read("shape", shape);
+    fields.read("x", object.position.x);
+    fields.read("y", object.position.y);
+    fields.read("width", object.size.x);
+    fields.read("height", object.size.y);
+    fields.read("rotation", object.rotation);
+    fields.read("points", object.points);
 
     for (int kind = 0; kind <= static_cast<int>(haylen::tiled::Object::Shape::Tile); ++kind) {
         if (haylen::tiled::Object::shapeName(static_cast<haylen::tiled::Object::Shape>(kind)) == shape) {
@@ -99,13 +101,13 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
     lua_pop(L, 1);
     if (lua_getfield(L, table, "radius") != LUA_TNIL) {
         lua_pop(L, 1);
-        lua::Table::checkFields(L, table, {kCircleFields});
+        const lua::Options fields(L, table, {kCircleFields});
         haylen::math::Vec2 center{};
         float radius = 0.0F;
         float innerRadius = 0.0F;
-        lua::Table::readField(L, table, "center", center);
-        lua::Table::readField(L, table, "radius", radius);
-        lua::Table::readField(L, table, "innerRadius", innerRadius);
+        fields.read("center", center);
+        fields.read("radius", radius);
+        fields.read("innerRadius", innerRadius);
         return haylen::procedural2d::Region::ring(center, innerRadius, radius);
     }
 
@@ -114,15 +116,15 @@ haylen::procedural2d::Region Procedural2DBinding::readRegion(lua_State* L, int i
 }
 
 std::function<float(haylen::math::Vec2)> Procedural2DBinding::readNoise(lua_State* L, int index, bool normalized) {
-    lua::Table::checkFields(L, index, {kNoiseFields});
+    const lua::Options fields(L, index, {kNoiseFields});
     lua_Integer seed = 0;
     float frequency = 0.01F;
     int octaves = 4;
     float gain = 0.5F;
-    lua::Table::readField(L, index, "seed", seed);
-    lua::Table::readField(L, index, "frequency", frequency);
-    lua::Table::readField(L, index, "octaves", octaves);
-    lua::Table::readField(L, index, "gain", gain);
+    fields.read("seed", seed);
+    fields.read("frequency", frequency);
+    fields.read("octaves", octaves);
+    fields.read("gain", gain);
     // clang-format off
     return [noise = haylen::math::Noise2D(static_cast<std::uint64_t>(seed)), frequency, octaves, gain, normalized](haylen::math::Vec2 point) {
         const float value = noise.fractal(point.x * frequency, point.y * frequency, octaves, 2.0F, gain);
@@ -149,15 +151,15 @@ std::function<float(haylen::math::Vec2)> Procedural2DBinding::readCallback(lua_S
 haylen::procedural2d::Scatter::Options Procedural2DBinding::readScatter(lua_State* L, int index, bool asynchronous) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Table::FieldNames tieOptions = asynchronous ? lua::Table::FieldNames(lua::Promise::kTieOptions) : lua::Table::FieldNames();
-    lua::Table::checkFields(L, index, {kScatterFields, tieOptions});
+    const lua::Options indexFields(L, index, {kScatterFields, tieOptions});
     haylen::procedural2d::Scatter::Options options;
-    lua::Table::readField(L, index, "method", options.method);
-    lua::Table::readField(L, index, "density", options.density);
-    lua::Table::readField(L, index, "spacing", options.spacing);
-    lua::Table::readField(L, index, "maximumSpacing", options.maximumSpacing);
-    lua::Table::readField(L, index, "jitter", options.jitter);
-    lua::Table::readField(L, index, "attempts", options.attempts);
-    lua::Table::readField(L, index, "weights", options.weights);
+    indexFields.read("method", options.method);
+    indexFields.read("density", options.density);
+    indexFields.read("spacing", options.spacing);
+    indexFields.read("maximumSpacing", options.maximumSpacing);
+    indexFields.read("jitter", options.jitter);
+    indexFields.read("attempts", options.attempts);
+    indexFields.read("weights", options.weights);
 
     // Maps are noise tables, or Lua functions of the point outside of asynchronous calls.
     for (const auto& [field, map, normalized] : {std::tuple{"densityMap", &options.densityMap, true}, std::tuple{"biome", &options.biome, false}}) {
@@ -200,11 +202,11 @@ haylen::procedural2d::Scatter::Options Procedural2DBinding::readScatter(lua_Stat
         for (lua_Integer layer = 1; layer <= count; ++layer) {
             lua_rawgeti(L, -1, layer);
             lua::Table::requireItemType(L, "layers", layer, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kLayerFields});
+            const lua::Options layerFields(L, -1, {kLayerFields});
             haylen::procedural2d::Scatter::Layer& entry = options.layers.emplace_back();
-            lua::Table::readField(L, lua_gettop(L), "minimum", entry.minimum);
-            lua::Table::readField(L, lua_gettop(L), "maximum", entry.maximum);
-            lua::Table::readField(L, lua_gettop(L), "weights", entry.weights);
+            layerFields.read("minimum", entry.minimum);
+            layerFields.read("maximum", entry.maximum);
+            layerFields.read("weights", entry.weights);
             lua_pop(L, 1);
         }
     }

@@ -42,8 +42,6 @@ class Primitives3DBinding final {
     static constexpr std::array<std::string_view, 3> kLoftFields{"capped", "smoothingAngle", "tangents"};
     static constexpr std::array<std::string_view, 3> kNurbsFields{"segmentsU", "segmentsV", "tangents"};
 
-    // Checks the options at the index against the fields and tells whether a table is there to read.
-    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields);
     static int pushData(lua_State* L, haylen::graphics3d::MeshData3D data);
     static void pushSegments(lua_State* L, std::span<const haylen::math::Vec3> points);
 

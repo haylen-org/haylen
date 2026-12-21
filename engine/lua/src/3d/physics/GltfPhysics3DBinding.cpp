@@ -11,9 +11,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -51,14 +51,14 @@ int GltfPhysics3DBinding::addGltf(lua_State* L) {
     options.categories = &lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getCategories();
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOptionFields});
+        const lua::Options fields(L, 3, {kOptionFields});
         if (lua_getfield(L, 3, "scene") != LUA_TNIL) {
             options.scene = readIndex(L, lua_gettop(L), "a scene table of the glTF document expected");
         }
 
         lua_pop(L, 1);
-        lua::Table::readField(L, 3, "position", options.transform.position);
-        lua::Table::readField(L, 3, "rotation", options.transform.rotation);
+        fields.read("position", options.transform.position);
+        fields.read("rotation", options.transform.rotation);
     }
 
     lua::Userdata::emplace<ScriptedPhysics>(L, world, document, options);

@@ -1,4 +1,5 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
+#include "haylen/lua/Options.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -23,12 +24,12 @@ void Converter<haylen::graphics2d::PartColors>::push(lua_State* L, const haylen:
 haylen::graphics2d::PartColors Converter<haylen::graphics2d::PartColors>::read(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    Table::checkFields(L, table, {TypeConverter2D::kPartColorFields});
+    const Options fields(L, table, {TypeConverter2D::kPartColorFields});
     haylen::graphics2d::PartColors colors;
-    Table::readField(L, table, "red", colors.red);
-    Table::readField(L, table, "green", colors.green);
-    Table::readField(L, table, "blue", colors.blue);
-    Table::readField(L, table, "yellow", colors.yellow);
+    fields.read("red", colors.red);
+    fields.read("green", colors.green);
+    fields.read("blue", colors.blue);
+    fields.read("yellow", colors.yellow);
     return colors;
 }
 
@@ -55,16 +56,16 @@ void Converter<haylen::graphics2d::SpriteEffect>::push(lua_State* L, const hayle
 haylen::graphics2d::SpriteEffect Converter<haylen::graphics2d::SpriteEffect>::read(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    Table::checkFields(L, table, {TypeConverter2D::kSpriteEffectFields});
+    const Options fields(L, table, {TypeConverter2D::kSpriteEffectFields});
     haylen::graphics2d::SpriteEffect effect;
-    Table::readField(L, table, "dissolve", effect.dissolve);
-    Table::readField(L, table, "dissolveEdge", effect.dissolveEdge);
-    Table::readField(L, table, "dissolveSize", effect.dissolveSize);
-    Table::readField(L, table, "dissolveColor", effect.dissolveColor);
-    Table::readField(L, table, "outlineWidth", effect.outlineWidth);
-    Table::readField(L, table, "outlineColor", effect.outlineColor);
-    Table::readField(L, table, "glowSize", effect.glowSize);
-    Table::readField(L, table, "glowColor", effect.glowColor);
+    fields.read("dissolve", effect.dissolve);
+    fields.read("dissolveEdge", effect.dissolveEdge);
+    fields.read("dissolveSize", effect.dissolveSize);
+    fields.read("dissolveColor", effect.dissolveColor);
+    fields.read("outlineWidth", effect.outlineWidth);
+    fields.read("outlineColor", effect.outlineColor);
+    fields.read("glowSize", effect.glowSize);
+    fields.read("glowColor", effect.glowColor);
 
     // Properties of sprites read effects outside a protected call, so a problem becomes a Lua error here.
     std::string problem;

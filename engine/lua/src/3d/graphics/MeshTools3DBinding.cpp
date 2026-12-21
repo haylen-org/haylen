@@ -12,10 +12,10 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "math/Curve3DBinding.hpp"
 
@@ -23,16 +23,6 @@ namespace haylen::lua::graphics3d {
 
 using haylen::graphics3d::MeshData3D;
 using haylen::graphics3d::MeshTools3D;
-
-bool MeshTools3DBinding::takeOptions(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const std::string_view> extra) {
-    if (lua_isnoneornil(L, index)) {
-        return false;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {fields, extra});
-    return true;
-}
 
 int MeshTools3DBinding::pushData(lua_State* L, MeshData3D data) {
     lua::Userdata::emplace<MeshData3D>(L, std::move(data));
@@ -77,59 +67,59 @@ std::vector<MeshData3D> MeshTools3DBinding::readMeshes(lua_State* L, int index) 
 
 MeshTools3D::WeldOptions MeshTools3DBinding::readWeld(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::WeldOptions options;
-    if (takeOptions(L, index, kWeldFields, extra)) {
-        lua::Table::readField(L, index, "tolerance", options.tolerance);
-        lua::Table::readField(L, index, "attributeTolerance", options.attributeTolerance);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kWeldFields, extra})) {
+        fields->read("tolerance", options.tolerance);
+        fields->read("attributeTolerance", options.attributeTolerance);
     }
     return options;
 }
 
 MeshTools3D::SimplifyOptions MeshTools3DBinding::readSimplify(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::SimplifyOptions options;
-    if (takeOptions(L, index, kSimplifyFields, extra)) {
-        lua::Table::readField(L, index, "ratio", options.ratio);
-        lua::Table::readField(L, index, "maxError", options.maxError);
-        lua::Table::readField(L, index, "absoluteError", options.absoluteError);
-        lua::Table::readField(L, index, "lockBorder", options.lockBorder);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kSimplifyFields, extra})) {
+        fields->read("ratio", options.ratio);
+        fields->read("maxError", options.maxError);
+        fields->read("absoluteError", options.absoluteError);
+        fields->read("lockBorder", options.lockBorder);
     }
     return options;
 }
 
 MeshTools3D::LodOptions MeshTools3DBinding::readLods(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::LodOptions options;
-    if (takeOptions(L, index, kLodFields, extra)) {
-        lua::Table::readField(L, index, "levels", options.levels);
-        lua::Table::readField(L, index, "ratio", options.ratio);
-        lua::Table::readField(L, index, "maxError", options.maxError);
-        lua::Table::readField(L, index, "screenSize", options.screenSize);
-        lua::Table::readField(L, index, "lockBorder", options.lockBorder);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kLodFields, extra})) {
+        fields->read("levels", options.levels);
+        fields->read("ratio", options.ratio);
+        fields->read("maxError", options.maxError);
+        fields->read("screenSize", options.screenSize);
+        fields->read("lockBorder", options.lockBorder);
     }
     return options;
 }
 
 MeshTools3DBinding::Subdivide MeshTools3DBinding::readSubdivide(lua_State* L, int index, std::span<const std::string_view> extra) {
     Subdivide options;
-    if (takeOptions(L, index, kSubdivideFields, extra)) {
-        lua::Table::readField(L, index, "scheme", options.scheme);
-        lua::Table::readField(L, index, "iterations", options.iterations);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kSubdivideFields, extra})) {
+        fields->read("scheme", options.scheme);
+        fields->read("iterations", options.iterations);
     }
     return options;
 }
 
 MeshTools3D::BendOptions MeshTools3DBinding::readBend(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::BendOptions options;
-    if (takeOptions(L, index, kBendFields, extra)) {
-        lua::Table::readField(L, index, "offset", options.offset);
-        lua::Table::readField(L, index, "stretch", options.stretch);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kBendFields, extra})) {
+        fields->read("offset", options.offset);
+        fields->read("stretch", options.stretch);
     }
     return options;
 }
 
 MeshTools3D::UnwrapOptions MeshTools3DBinding::readUnwrap(lua_State* L, int index, std::span<const std::string_view> extra) {
     MeshTools3D::UnwrapOptions options;
-    if (takeOptions(L, index, kUnwrapFields, extra)) {
-        lua::Table::readField(L, index, "resolution", options.resolution);
-        lua::Table::readField(L, index, "padding", options.padding);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kUnwrapFields, extra})) {
+        fields->read("resolution", options.resolution);
+        fields->read("padding", options.padding);
     }
     return options;
 }
@@ -226,10 +216,10 @@ int MeshTools3DBinding::buildMeshlets(lua_State* L) {
     std::size_t maxVertices = 64;
     std::size_t maxTriangles = 124;
     float coneWeight = 0.25F;
-    if (takeOptions(L, 2, kMeshletFields, {})) {
-        lua::Table::readField(L, 2, "maxVertices", maxVertices);
-        lua::Table::readField(L, 2, "maxTriangles", maxTriangles);
-        lua::Table::readField(L, 2, "coneWeight", coneWeight);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kMeshletFields})) {
+        fields->read("maxVertices", maxVertices);
+        fields->read("maxTriangles", maxTriangles);
+        fields->read("coneWeight", coneWeight);
     }
 
     const MeshTools3D::Meshlets built = MeshTools3D::buildMeshlets(data, maxVertices, maxTriangles, coneWeight);
@@ -269,10 +259,10 @@ int MeshTools3DBinding::tessellate(lua_State* L) {
 int MeshTools3DBinding::samplePoints(lua_State* L) {
     const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     MeshTools3D::SampleOptions options;
-    if (takeOptions(L, 2, kSampleFields, {})) {
-        lua::Table::readField(L, 2, "count", options.count);
-        lua::Table::readField(L, 2, "seed", options.seed);
-        lua::Table::readField(L, 2, "weights", options.weights);
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kSampleFields})) {
+        fields->read("count", options.count);
+        fields->read("seed", options.seed);
+        fields->read("weights", options.weights);
     }
 
     const std::vector<MeshTools3D::Sample> samples = MeshTools3D::samplePoints(data, options);
@@ -302,13 +292,13 @@ int MeshTools3DBinding::bend(lua_State* L) {
 int MeshTools3DBinding::sculpt(lua_State* L) {
     MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kStrokeFields});
+    const lua::Options fields(L, 2, {kStrokeFields});
     MeshTools3D::Stroke stroke;
-    lua::Table::readField(L, 2, "brush", stroke.brush);
-    lua::Table::readField(L, 2, "center", stroke.center);
-    lua::Table::readField(L, 2, "radius", stroke.radius);
-    lua::Table::readField(L, 2, "strength", stroke.strength);
-    lua::Table::readField(L, 2, "direction", stroke.direction);
+    fields.read("brush", stroke.brush);
+    fields.read("center", stroke.center);
+    fields.read("radius", stroke.radius);
+    fields.read("strength", stroke.strength);
+    fields.read("direction", stroke.direction);
     lua::Userdata::emplace<MeshTools3D::SculptUndo>(L, MeshTools3D::sculpt(data, stroke));
     return 1;
 }

@@ -2,7 +2,7 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
-#include "haylen/lua/Table.hpp"
+#include "haylen/lua/Options.hpp"
 #include "math/NumberText.hpp"
 
 namespace haylen::lua::math {
@@ -61,13 +61,13 @@ int MatrixBinding::perspective(lua_State* L) {
     haylen::math::Mat4::Perspective options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kPerspectiveFields});
-        lua::Table::readField(L, 1, "fieldOfView", options.fieldOfView);
-        lua::Table::readField(L, 1, "aspect", options.aspect);
-        lua::Table::readField(L, 1, "nearPlane", options.nearPlane);
-        lua::Table::readField(L, 1, "farPlane", options.farPlane);
-        lua::Table::readField(L, 1, "depthRange", options.depthRange);
-        lua::Table::readField(L, 1, "reversedDepth", options.reversedDepth);
+        const lua::Options fields(L, 1, {kPerspectiveFields});
+        fields.read("fieldOfView", options.fieldOfView);
+        fields.read("aspect", options.aspect);
+        fields.read("nearPlane", options.nearPlane);
+        fields.read("farPlane", options.farPlane);
+        fields.read("depthRange", options.depthRange);
+        fields.read("reversedDepth", options.reversedDepth);
     }
 
     lua::Stack::push(L, haylen::math::Mat4::perspective(options));
@@ -78,15 +78,15 @@ int MatrixBinding::asymmetricPerspective(lua_State* L) {
     haylen::math::Mat4::AsymmetricPerspective options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kBoundsFields});
-        lua::Table::readField(L, 1, "left", options.left);
-        lua::Table::readField(L, 1, "right", options.right);
-        lua::Table::readField(L, 1, "bottom", options.bottom);
-        lua::Table::readField(L, 1, "top", options.top);
-        lua::Table::readField(L, 1, "nearPlane", options.nearPlane);
-        lua::Table::readField(L, 1, "farPlane", options.farPlane);
-        lua::Table::readField(L, 1, "depthRange", options.depthRange);
-        lua::Table::readField(L, 1, "reversedDepth", options.reversedDepth);
+        const lua::Options fields(L, 1, {kBoundsFields});
+        fields.read("left", options.left);
+        fields.read("right", options.right);
+        fields.read("bottom", options.bottom);
+        fields.read("top", options.top);
+        fields.read("nearPlane", options.nearPlane);
+        fields.read("farPlane", options.farPlane);
+        fields.read("depthRange", options.depthRange);
+        fields.read("reversedDepth", options.reversedDepth);
     }
 
     lua::Stack::push(L, haylen::math::Mat4::asymmetricPerspective(options));
@@ -97,15 +97,15 @@ int MatrixBinding::orthographic(lua_State* L) {
     haylen::math::Mat4::Orthographic options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kBoundsFields});
-        lua::Table::readField(L, 1, "left", options.left);
-        lua::Table::readField(L, 1, "right", options.right);
-        lua::Table::readField(L, 1, "bottom", options.bottom);
-        lua::Table::readField(L, 1, "top", options.top);
-        lua::Table::readField(L, 1, "nearPlane", options.nearPlane);
-        lua::Table::readField(L, 1, "farPlane", options.farPlane);
-        lua::Table::readField(L, 1, "depthRange", options.depthRange);
-        lua::Table::readField(L, 1, "reversedDepth", options.reversedDepth);
+        const lua::Options fields(L, 1, {kBoundsFields});
+        fields.read("left", options.left);
+        fields.read("right", options.right);
+        fields.read("bottom", options.bottom);
+        fields.read("top", options.top);
+        fields.read("nearPlane", options.nearPlane);
+        fields.read("farPlane", options.farPlane);
+        fields.read("depthRange", options.depthRange);
+        fields.read("reversedDepth", options.reversedDepth);
     }
 
     lua::Stack::push(L, haylen::math::Mat4::orthographic(options));
@@ -250,9 +250,9 @@ std::pair<haylen::math::Mat4::DepthRange, bool> MatrixBinding::readDepthOptions(
     bool reversedDepth = true;
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kDepthFields});
-        lua::Table::readField(L, index, "depthRange", depthRange);
-        lua::Table::readField(L, index, "reversedDepth", reversedDepth);
+        const lua::Options fields(L, index, {kDepthFields});
+        fields.read("depthRange", depthRange);
+        fields.read("reversedDepth", reversedDepth);
     }
 
     return {depthRange, reversedDepth};

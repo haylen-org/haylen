@@ -12,8 +12,8 @@
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -40,28 +40,28 @@ haylen::physics2d::ForceField2D& ForceFieldBinding::check(lua_State* L) {
 int ForceFieldBinding::newForceField(lua_State* L) {
     const std::shared_ptr<haylen::physics2d::World2D>& world = lua::Userdata::checkShared<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kFieldFields});
+    const lua::Options fields(L, 2, {kFieldFields});
     haylen::physics2d::ForceField2D::Options options;
-    lua::Table::readField(L, 2, "kind", options.kind);
-    lua::Table::readField(L, 2, "x", options.position.x);
-    lua::Table::readField(L, 2, "y", options.position.y);
-    lua::Table::readField(L, 2, "radius", options.radius);
-    lua::Table::readField(L, 2, "width", options.size.x);
-    lua::Table::readField(L, 2, "height", options.size.y);
-    lua::Table::readField(L, 2, "points", options.points);
-    lua::Table::readField(L, 2, "strength", options.strength);
-    lua::Table::readField(L, 2, "direction", options.direction);
-    lua::Table::readField(L, 2, "falloff", options.falloff);
-    lua::Table::readField(L, 2, "minDistance", options.minDistance);
-    lua::Table::readField(L, 2, "acceleration", options.acceleration);
-    lua::Table::readField(L, 2, "density", options.density);
-    lua::Table::readField(L, 2, "linearDrag", options.linearDrag);
-    lua::Table::readField(L, 2, "angularDrag", options.angularDrag);
-    lua::Table::readField(L, 2, "airDrag", options.airDrag);
-    lua::Table::readField(L, 2, "lift", options.lift);
-    lua::Table::readField(L, 2, "flow", options.flow);
-    lua::Table::readField(L, 2, "enabled", options.enabled);
-    options.filter = ShapeBinding::readFilter(L, 2, {});
+    fields.read("kind", options.kind);
+    fields.read("x", options.position.x);
+    fields.read("y", options.position.y);
+    fields.read("radius", options.radius);
+    fields.read("width", options.size.x);
+    fields.read("height", options.size.y);
+    fields.read("points", options.points);
+    fields.read("strength", options.strength);
+    fields.read("direction", options.direction);
+    fields.read("falloff", options.falloff);
+    fields.read("minDistance", options.minDistance);
+    fields.read("acceleration", options.acceleration);
+    fields.read("density", options.density);
+    fields.read("linearDrag", options.linearDrag);
+    fields.read("angularDrag", options.angularDrag);
+    fields.read("airDrag", options.airDrag);
+    fields.read("lift", options.lift);
+    fields.read("flow", options.flow);
+    fields.read("enabled", options.enabled);
+    options.filter = ShapeBinding::readFilter(fields, {});
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::ForceField2D>>(L, world, options);
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);

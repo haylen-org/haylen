@@ -341,6 +341,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Reference.cpp
   src/toolkit/Runtime.cpp
   src/toolkit/ScriptPlugin.cpp
+  src/toolkit/Options.cpp
   src/toolkit/Table.cpp
   src/toolkit/TypeConverter.cpp
   src/toolkit/Userdata.cpp

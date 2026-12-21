@@ -14,6 +14,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -150,10 +151,10 @@ haylen::core::Connection EventsBinding::subscribe(lua_State* L, int name, int fu
     int filterIndex = 0;
     if (options != 0) {
         luaL_checktype(L, options, LUA_TTABLE);
-        lua::Table::checkFields(L, options, {kListenFields});
-        lua::Table::readField(L, options, "channel", settings.channel);
-        lua::Table::readField(L, options, "priority", settings.priority);
-        lua::Table::readField(L, options, "once", settings.once);
+        const lua::Options fields(L, options, {kListenFields});
+        fields.read("channel", settings.channel);
+        fields.read("priority", settings.priority);
+        fields.read("once", settings.once);
 
         if (ownerIndex == 0 && lua_getfield(L, options, "owner") != LUA_TNIL) {
             ownerIndex = lua_gettop(L);

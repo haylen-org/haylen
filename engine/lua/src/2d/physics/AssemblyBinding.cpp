@@ -12,8 +12,8 @@
 #include "haylen/2d/physics/Rope2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -40,21 +40,21 @@ void AssemblyBinding::pushWorld(lua_State* L) {
 int AssemblyBinding::createRope(lua_State* L, bool bridge) {
     haylen::physics2d::World2D& world = lua::Userdata::check<haylen::physics2d::World2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kRopeFields});
+    const lua::Options fields(L, 2, {kRopeFields});
     haylen::physics2d::Rope2D::Options options;
-    lua::Table::readField(L, 2, "from", options.start);
-    lua::Table::readField(L, 2, "to", options.end);
-    lua::Table::readField(L, 2, "segments", options.segments);
-    lua::Table::readField(L, 2, "thickness", options.thickness);
-    lua::Table::readField(L, 2, "density", options.density);
-    lua::Table::readField(L, 2, "friction", options.friction);
-    lua::Table::readField(L, 2, "linearDamping", options.linearDamping);
-    lua::Table::readField(L, 2, "angularDamping", options.angularDamping);
-    lua::Table::readField(L, 2, "planks", options.planks);
-    lua::Table::readField(L, 2, "pinStart", options.pinStart);
-    lua::Table::readField(L, 2, "pinEnd", options.pinEnd);
-    lua::Table::readField(L, 2, "limitLength", options.limitLength);
-    options.filter = ShapeBinding::readFilter(L, 2, {});
+    fields.read("from", options.start);
+    fields.read("to", options.end);
+    fields.read("segments", options.segments);
+    fields.read("thickness", options.thickness);
+    fields.read("density", options.density);
+    fields.read("friction", options.friction);
+    fields.read("linearDamping", options.linearDamping);
+    fields.read("angularDamping", options.angularDamping);
+    fields.read("planks", options.planks);
+    fields.read("pinStart", options.pinStart);
+    fields.read("pinEnd", options.pinEnd);
+    fields.read("limitLength", options.limitLength);
+    options.filter = ShapeBinding::readFilter(fields, {});
     if (lua_getfield(L, 2, "startBody") != LUA_TNIL) {
         options.startBody = lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body2D>>(L, -1).handle;
     }
@@ -135,16 +135,16 @@ int AssemblyBinding::newRagdoll(lua_State* L) {
     haylen::physics2d::Ragdoll2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kRagdollFields});
-        lua::Table::readField(L, 2, "x", options.position.x);
-        lua::Table::readField(L, 2, "y", options.position.y);
-        lua::Table::readField(L, 2, "height", options.height);
-        lua::Table::readField(L, 2, "density", options.density);
-        lua::Table::readField(L, 2, "friction", options.friction);
-        lua::Table::readField(L, 2, "stiffness", options.stiffness);
-        options.filter = ShapeBinding::readFilter(L, 2, options.filter);
-        lua::Table::readField(L, 2, "vx", options.velocity.x);
-        lua::Table::readField(L, 2, "vy", options.velocity.y);
+        const lua::Options fields(L, 2, {kRagdollFields});
+        fields.read("x", options.position.x);
+        fields.read("y", options.position.y);
+        fields.read("height", options.height);
+        fields.read("density", options.density);
+        fields.read("friction", options.friction);
+        fields.read("stiffness", options.stiffness);
+        options.filter = ShapeBinding::readFilter(fields, options.filter);
+        fields.read("vx", options.velocity.x);
+        fields.read("vy", options.velocity.y);
     }
 
     Physics2DBinding::push(L, 1, haylen::physics2d::Ragdoll2D::create(world, options));

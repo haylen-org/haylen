@@ -20,6 +20,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -39,19 +40,19 @@ int Mesh3DBinding::create(lua_State* L) {
             lua_newtable(L);
         }
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOptionFields});
-        return push(L, *data, 2);
+        const lua::Options fields(L, 2, {kOptionFields});
+        return push(L, *data, 2, fields);
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields});
-    const MeshData3D data = readData(L, 1);
-    return push(L, data, 1);
+    const lua::Options fields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields});
+    const MeshData3D data = readData(L, 1, fields);
+    return push(L, data, 1, fields);
 }
 
-int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
+int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options, const lua::Options& fields) {
     std::string label;
-    Mesh3D::Options settings = readSettings(L, options, label);
+    Mesh3D::Options settings = readSettings(fields, label);
     settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
     settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
 
@@ -65,15 +66,15 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
     return 1;
 }
 
-Mesh3D::Options Mesh3DBinding::readSettings(lua_State* L, int options, std::string& label) {
+Mesh3D::Options Mesh3DBinding::readSettings(const lua::Options& fields, std::string& label) {
     Mesh3D::Options settings;
-    lua::Table::readField(L, options, "dynamic", settings.dynamic);
-    lua::Table::readField(L, options, "pickable", settings.pickable);
-    lua::Table::readField(L, options, "layout", settings.layout);
+    fields.read("dynamic", settings.dynamic);
+    fields.read("pickable", settings.pickable);
+    fields.read("layout", settings.layout);
     std::optional<gpu::Device::IndexType> indexType;
-    lua::Table::readField(L, options, "indexType", indexType);
+    fields.read("indexType", indexType);
     settings.indexType = indexType;
-    lua::Table::readField(L, options, "label", label);
+    fields.read("label", label);
     settings.label = label;
     return settings;
 }
@@ -93,23 +94,24 @@ std::optional<Mesh3D::DrawRange> Mesh3DBinding::readDrawRangeOption(lua_State* L
 int Mesh3DBinding::createAsync(lua_State* L) {
     auto request = std::make_shared<Request>();
     int options = 1;
+    std::optional<lua::Options> fields;
     if (const MeshData3D* data = lua::Userdata::test<MeshData3D>(L, 1)) {
         if (lua_isnoneornil(L, 2)) {
             lua_settop(L, 1);
             lua_newtable(L);
         }
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOptionFields, lua::Promise::kTieOptions});
+        fields = lua::Options(L, 2, {kOptionFields, lua::Promise::kTieOptions});
         request->data = *data;
         options = 2;
     } else {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields, lua::Promise::kTieOptions});
-        request->data = readSource(L, 1);
-        request->steps = readSteps(L, 1);
+        fields = lua::Options(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields, lua::Promise::kTieOptions});
+        request->data = readSource(L, 1, *fields);
+        request->steps = readSteps(*fields);
     }
 
-    request->settings = readSettings(L, options, request->label);
+    request->settings = readSettings(*fields, request->label);
     if (const auto* skin = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights")) {
         request->skinWeights = *skin;
     }
@@ -179,17 +181,17 @@ template <typename T> const T* Mesh3DBinding::readOption(lua_State* L, int optio
     return value;
 }
 
-MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
-    MeshData3D data = readSource(L, index);
-    prepare(data, readSteps(L, index));
+MeshData3D Mesh3DBinding::readData(lua_State* L, int index, const lua::Options& fields) {
+    MeshData3D data = readSource(L, index, fields);
+    prepare(data, readSteps(fields));
     return data;
 }
 
-MeshData3D Mesh3DBinding::readSource(lua_State* L, int index) {
+MeshData3D Mesh3DBinding::readSource(lua_State* L, int index, const lua::Options& fields) {
     MeshData3D data;
     readVertices(L, index, data);
     std::optional<gpu::Device::IndexType> indexType;
-    lua::Table::readField(L, index, "indexType", indexType);
+    fields.read("indexType", indexType);
 
     lua_getfield(L, index, "indices");
     if (!lua_isnil(L, -1)) {
@@ -208,9 +210,9 @@ MeshData3D Mesh3DBinding::readSource(lua_State* L, int index) {
         for (lua_Integer level = 1; level <= static_cast<lua_Integer>(lua_rawlen(L, lods)); ++level) {
             lua_rawgeti(L, lods, level);
             lua::Table::requireItemType(L, "lods", level, LUA_TTABLE);
-            lua::Table::checkFields(L, -1, {kLodFields});
+            const lua::Options lodFields(L, -1, {kLodFields});
             MeshData3D::Lod lod;
-            lua::Table::readField(L, -1, "screenSize", lod.screenSize);
+            lodFields.read("screenSize", lod.screenSize);
             lua_getfield(L, -1, "submeshes");
             lod.submeshes = readSubmeshes(L, lua_gettop(L));
             data.lods.push_back(std::move(lod));
@@ -222,11 +224,11 @@ MeshData3D Mesh3DBinding::readSource(lua_State* L, int index) {
     return data;
 }
 
-Mesh3DBinding::Steps Mesh3DBinding::readSteps(lua_State* L, int index) {
+Mesh3DBinding::Steps Mesh3DBinding::readSteps(const lua::Options& fields) {
     Steps steps;
-    lua::Table::readField(L, index, "removeDegenerateTriangles", steps.removeDegenerate);
-    lua::Table::readField(L, index, "generateNormals", steps.smoothingAngle);
-    lua::Table::readField(L, index, "generateTangents", steps.tangents);
+    fields.read("removeDegenerateTriangles", steps.removeDegenerate);
+    fields.read("generateNormals", steps.smoothingAngle);
+    fields.read("generateTangents", steps.tangents);
     return steps;
 }
 
@@ -333,17 +335,18 @@ void Mesh3DBinding::readJoints(lua_State* L, int value, MeshData3D& data) {
 // Reads `{data = bytes, stride = bytes, attributes = {position = offset, ...}}`, whose attributes name the offsets in bytes of the attributes in each vertex.
 void Mesh3DBinding::readInterleaved(lua_State* L, int value, MeshData3D& data) {
     luaL_checktype(L, value, LUA_TTABLE);
-    lua::Table::checkFields(L, value, {kVerticesFields});
+    const lua::Options fields(L, value, {kVerticesFields});
     std::size_t stride = 0;
-    lua::Table::readField(L, value, "stride", stride);
+    fields.read("stride", stride);
 
     std::vector<MeshData3D::VertexStream> streams;
     lua_getfield(L, value, "attributes");
     luaL_checktype(L, -1, LUA_TTABLE);
+    const lua::Options attributes = lua::Options::unchecked(L, -1);
     for (std::size_t attribute = 0; attribute < kSemantics.size(); ++attribute) {
         const std::string_view name = haylen::core::EnumNames<MeshData3D::Semantic>::name(kSemantics[attribute]);
         std::optional<std::size_t> offset;
-        lua::Table::readField(L, -1, name.data(), offset);
+        attributes.read(name.data(), offset);
         if (offset) {
             streams.push_back({.semantic = kSemantics[attribute], .offset = *offset});
         }
@@ -385,13 +388,13 @@ std::vector<MeshData3D::Submesh> Mesh3DBinding::readSubmeshes(lua_State* L, int 
     for (lua_Integer place = 1; place <= static_cast<lua_Integer>(lua_rawlen(L, value)); ++place) {
         lua_rawgeti(L, value, place);
         lua::Table::requireItemType(L, "submeshes", place, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kSubmeshFields});
+        const lua::Options fields(L, -1, {kSubmeshFields});
         std::uint32_t first = 1;
         std::uint32_t count = 0;
         std::uint32_t material = 1;
-        lua::Table::readField(L, -1, "firstIndex", first);
-        lua::Table::readField(L, -1, "indexCount", count);
-        lua::Table::readField(L, -1, "material", material);
+        fields.read("firstIndex", first);
+        fields.read("indexCount", count);
+        fields.read("material", material);
         if (first < 1 || material < 1) {
             throw std::invalid_argument("A submesh of a mesh counts its first index and its material slot from 1.");
         }
@@ -405,11 +408,11 @@ std::vector<MeshData3D::Submesh> Mesh3DBinding::readSubmeshes(lua_State* L, int 
 
 Mesh3D::DrawRange Mesh3DBinding::readDrawRange(lua_State* L, int value) {
     luaL_checktype(L, value, LUA_TTABLE);
-    lua::Table::checkFields(L, value, {kDrawRangeFields});
+    const lua::Options fields(L, value, {kDrawRangeFields});
     std::uint32_t first = 1;
     std::uint32_t count = 0;
-    lua::Table::readField(L, value, "firstIndex", first);
-    lua::Table::readField(L, value, "indexCount", count);
+    fields.read("firstIndex", first);
+    fields.read("indexCount", count);
     if (first < 1) {
         throw std::invalid_argument("The draw range of a mesh counts its first index from 1.");
     }
@@ -487,11 +490,11 @@ int Mesh3DBinding::setDrawRange(lua_State* L) {
 int Mesh3DBinding::updateVertices(lua_State* L) {
     Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kAttributeFields, kUpdateFields});
+    const lua::Options fields(L, 2, {kAttributeFields, kUpdateFields});
     MeshData3D data;
     readVertices(L, 2, data);
     std::uint32_t first = 1;
-    lua::Table::readField(L, 2, "first", first);
+    fields.read("first", first);
     if (first < 1) {
         throw std::invalid_argument("An update of the vertices of a mesh counts its first vertex from 1.");
     }

@@ -5,8 +5,8 @@
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -16,8 +16,8 @@ using haylen::graphics3d::MeshData3D;
 
 int MeshData3DBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {Mesh3DBinding::kAttributeFields, Mesh3DBinding::kSkinFields, Mesh3DBinding::kDataFields});
-    MeshData3D data = Mesh3DBinding::readData(L, 1);
+    const lua::Options fields(L, 1, {Mesh3DBinding::kAttributeFields, Mesh3DBinding::kSkinFields, Mesh3DBinding::kDataFields});
+    MeshData3D data = Mesh3DBinding::readData(L, 1, fields);
     lua::Userdata::emplace<MeshData3D>(L, std::move(data));
     return 1;
 }

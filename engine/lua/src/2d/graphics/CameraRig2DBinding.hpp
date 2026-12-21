@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -12,6 +13,8 @@
 struct lua_State;
 
 namespace haylen::lua {
+
+class Options;
 
 template <> struct Type<haylen::graphics2d::CameraRig2D> {
     static constexpr const char* kName = "haylen.CameraRig2D";
@@ -45,8 +48,9 @@ class CameraRig2DBinding final {
     [[nodiscard]] static haylen::math::Vec2 readZoom(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics2d::CameraRig2D::Zone readZone(lua_State* L, int index);
     static void readOptions(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
-    static void readFollowing(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
-    static void readZones(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
+    static void readFollowing(const lua::Options& fields, haylen::graphics2d::CameraRig2D& rig);
+    static void readZones(lua_State* L, int index, const lua::Options& fields, haylen::graphics2d::CameraRig2D& rig);
+    [[nodiscard]] static std::span<const std::string_view> getKindFields(haylen::graphics2d::CameraRig2D::Kind kind);
     static void readRail(lua_State* L, int index, haylen::graphics2d::CameraRig2D& rig);
     static void pushZone(lua_State* L, const haylen::graphics2d::CameraRig2D::Zone& zone);
     static void pushZones(lua_State* L, const haylen::graphics2d::CameraRig2D& rig);

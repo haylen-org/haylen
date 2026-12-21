@@ -13,6 +13,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -77,12 +78,12 @@ void Emitter3DBinding::readBursts(lua_State* L, Emitter3D::Options& options) {
     for (lua_Integer place = 1; place <= count; ++place) {
         lua_rawgeti(L, -1, place);
         lua::Table::requireItemType(L, "bursts", place, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kBurstFields});
+        const lua::Options fields(L, -1, {kBurstFields});
         Emitter3D::Burst burst;
-        lua::Table::readField(L, -1, "time", burst.time);
-        lua::Table::readField(L, -1, "count", burst.count);
-        lua::Table::readField(L, -1, "cycles", burst.cycles);
-        lua::Table::readField(L, -1, "interval", burst.interval);
+        fields.read("time", burst.time);
+        fields.read("count", burst.count);
+        fields.read("cycles", burst.cycles);
+        fields.read("interval", burst.interval);
         options.bursts.push_back(burst);
         lua_pop(L, 1);
     }

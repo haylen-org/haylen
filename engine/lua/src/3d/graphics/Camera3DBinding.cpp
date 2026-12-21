@@ -22,9 +22,9 @@
 #include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Ray3D.hpp"
 
@@ -48,7 +48,7 @@ int Camera3DBinding::create(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kFields});
+    const lua::Options fields(L, 1, {kFields});
     Camera3D& camera = lua::Userdata::emplace<Camera3D>(L);
     const int self = lua_gettop(L);
     for (const std::string_view field : kFields) {
@@ -66,7 +66,7 @@ int Camera3DBinding::create(lua_State* L) {
     }
 
     std::optional<haylen::math::Vec3> target;
-    lua::Table::readField(L, 1, "target", target);
+    fields.read("target", target);
     if (target) {
         camera.lookAt(*target);
     }
@@ -93,11 +93,11 @@ int Camera3DBinding::getEdges(lua_State* L) {
 int Camera3DBinding::setEdges(lua_State* L) {
     Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kEdgeFields});
-    lua::Table::readField(L, 3, "left", camera.edges.left);
-    lua::Table::readField(L, 3, "right", camera.edges.right);
-    lua::Table::readField(L, 3, "bottom", camera.edges.bottom);
-    lua::Table::readField(L, 3, "top", camera.edges.top);
+    const lua::Options fields(L, 3, {kEdgeFields});
+    fields.read("left", camera.edges.left);
+    fields.read("right", camera.edges.right);
+    fields.read("bottom", camera.edges.bottom);
+    fields.read("top", camera.edges.top);
     return 0;
 }
 
@@ -131,13 +131,13 @@ int Camera3DBinding::setPhysical(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kPhysicalFields});
+    const lua::Options fields(L, 3, {kPhysicalFields});
     Camera3D::Physical physical;
-    lua::Table::readField(L, 3, "focalLength", physical.focalLength);
-    lua::Table::readField(L, 3, "sensor", physical.sensor);
-    lua::Table::readField(L, 3, "aperture", physical.aperture);
-    lua::Table::readField(L, 3, "shutterTime", physical.shutterTime);
-    lua::Table::readField(L, 3, "iso", physical.iso);
+    fields.read("focalLength", physical.focalLength);
+    fields.read("sensor", physical.sensor);
+    fields.read("aperture", physical.aperture);
+    fields.read("shutterTime", physical.shutterTime);
+    fields.read("iso", physical.iso);
     physical.check();
     camera.physical = physical;
     return 0;
@@ -159,11 +159,11 @@ int Camera3DBinding::getScreen(lua_State* L) {
 int Camera3DBinding::setScreen(lua_State* L) {
     Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kScreenFields});
+    const lua::Options fields(L, 3, {kScreenFields});
     Camera3D::Screen screen = camera.screen;
-    lua::Table::readField(L, 3, "lowerLeft", screen.lowerLeft);
-    lua::Table::readField(L, 3, "lowerRight", screen.lowerRight);
-    lua::Table::readField(L, 3, "upperLeft", screen.upperLeft);
+    fields.read("lowerLeft", screen.lowerLeft);
+    fields.read("lowerRight", screen.lowerRight);
+    fields.read("upperLeft", screen.upperLeft);
     screen.check();
     camera.screen = screen;
     return 0;
@@ -193,15 +193,15 @@ int Camera3DBinding::setBackground(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kBackgroundFields});
+    const lua::Options fields(L, 3, {kBackgroundFields});
     Camera3D::Background background;
     lua_getfield(L, 3, "image");
     if (!lua_isnil(L, -1)) {
         background.image = lua::Stack::read<haylen::graphics::Texture>(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, 3, "fit", background.fit);
-    lua::Table::readField(L, 3, "intensity", background.intensity);
+    fields.read("fit", background.fit);
+    fields.read("intensity", background.intensity);
     background.check();
     camera.background = background;
     return 0;
@@ -253,12 +253,12 @@ int Camera3DBinding::setStereo(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kStereoFields});
+    const lua::Options fields(L, 3, {kStereoFields});
     Camera3D::Stereo stereo;
-    lua::Table::readField(L, 3, "eyeSeparation", stereo.eyeSeparation);
-    lua::Table::readField(L, 3, "convergence", stereo.convergence);
-    lua::Table::readField(L, 3, "layout", stereo.layout);
-    lua::Table::readField(L, 3, "swapEyes", stereo.swapEyes);
+    fields.read("eyeSeparation", stereo.eyeSeparation);
+    fields.read("convergence", stereo.convergence);
+    fields.read("layout", stereo.layout);
+    fields.read("swapEyes", stereo.swapEyes);
     stereo.check();
     camera.stereo = stereo;
     return 0;
@@ -294,13 +294,13 @@ int Camera3DBinding::setAutoExposure(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kAutoExposureFields});
+    const lua::Options fields(L, 3, {kAutoExposureFields});
     Camera3D::AutoExposure adapting;
-    lua::Table::readField(L, 3, "minStops", adapting.minStops);
-    lua::Table::readField(L, 3, "maxStops", adapting.maxStops);
-    lua::Table::readField(L, 3, "compensation", adapting.compensation);
-    lua::Table::readField(L, 3, "speedUp", adapting.speedUp);
-    lua::Table::readField(L, 3, "speedDown", adapting.speedDown);
+    fields.read("minStops", adapting.minStops);
+    fields.read("maxStops", adapting.maxStops);
+    fields.read("compensation", adapting.compensation);
+    fields.read("speedUp", adapting.speedUp);
+    fields.read("speedDown", adapting.speedDown);
     adapting.check();
     camera.autoExposure = adapting;
     return 0;
@@ -343,22 +343,22 @@ Camera3D::Grading Camera3DBinding::readGrading(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kGradingFields});
-    lua::Table::readField(L, index, "temperature", grading.temperature);
-    lua::Table::readField(L, index, "tint", grading.tint);
-    lua::Table::readField(L, index, "hue", grading.hue);
-    lua::Table::readField(L, index, "saturation", grading.saturation);
-    lua::Table::readField(L, index, "contrast", grading.contrast);
-    lua::Table::readField(L, index, "brightness", grading.brightness);
-    lua::Table::readField(L, index, "lift", grading.lift);
-    lua::Table::readField(L, index, "gamma", grading.gamma);
-    lua::Table::readField(L, index, "gain", grading.gain);
+    const lua::Options fields(L, index, {kGradingFields});
+    fields.read("temperature", grading.temperature);
+    fields.read("tint", grading.tint);
+    fields.read("hue", grading.hue);
+    fields.read("saturation", grading.saturation);
+    fields.read("contrast", grading.contrast);
+    fields.read("brightness", grading.brightness);
+    fields.read("lift", grading.lift);
+    fields.read("gamma", grading.gamma);
+    fields.read("gain", grading.gain);
     lua_getfield(L, index, "lut");
     if (!lua_isnil(L, -1)) {
         grading.lut = lua::Stack::read<haylen::graphics::Texture>(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, index, "lutStrength", grading.lutStrength);
+    fields.read("lutStrength", grading.lutStrength);
     grading.check();
     return grading;
 }
@@ -431,12 +431,14 @@ int Camera3DBinding::setPost(lua_State* L) {
     luaL_checktype(L, 3, LUA_TTABLE);
     Camera3D::Post post;
     std::vector<std::string> names;
-    lua::Table::readField(L, 3, "effects", names);
+    lua::Options::unchecked(L, 3).read("effects", names);
     checkPostKeys(L, 3, names);
-    lua::Table::readField(L, 3, "toneMapping", post.toneMapping);
-    lua::Table::readField(L, 3, "toneSettings", post.toneSettings);
-    lua::Table::readField(L, 3, "agxLook", post.agxLook);
-    lua::Table::readField(L, 3, "whitePoint", post.whitePoint);
+    const std::vector<std::string_view> effectNames(names.begin(), names.end());
+    const lua::Options fields(L, 3, {kPostFields, effectNames});
+    fields.read("toneMapping", post.toneMapping);
+    fields.read("toneSettings", post.toneSettings);
+    fields.read("agxLook", post.agxLook);
+    fields.read("whitePoint", post.whitePoint);
     Camera3D::checkWhitePoint(post.whitePoint);
     lua_getfield(L, 3, "grading");
     post.grading = readGrading(L, -1);
@@ -554,11 +556,11 @@ Camera3D::PostMask Camera3DBinding::readPostMask(lua_State* L, int index, const 
         luaL_error(L, "The mask of the effect \"%s\" in \"post\" must be a table with \"layers\", \"stencil\" and \"invert\".", name.c_str());
     }
 
-    lua::Table::checkFields(L, table, {kMaskFields});
+    const lua::Options fields(L, table, {kMaskFields});
     Camera3D::PostMask mask;
-    lua::Table::readField(L, table, "layers", mask.layers);
-    lua::Table::readField(L, table, "invert", mask.invert);
-    lua::Table::readField(L, table, "stencil", mask.stencil);
+    fields.read("layers", mask.layers);
+    fields.read("invert", mask.invert);
+    fields.read("stencil", mask.stencil);
     return mask;
 }
 

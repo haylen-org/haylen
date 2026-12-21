@@ -1,6 +1,7 @@
 #include "3d/terrain/Terrain3DBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <cmath>
 #include <cstdint>
@@ -25,6 +26,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -44,14 +46,14 @@ Terrain3D::Options Terrain3DBinding::readOptions(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kOptionFields});
-    lua::Table::readField(L, index, "resolution", options.resolution);
-    lua::Table::readField(L, index, "size", options.size);
-    lua::Table::readField(L, index, "height", options.height);
-    lua::Table::readField(L, index, "position", options.position);
-    lua::Table::readField(L, index, "chunkCells", options.chunkCells);
-    lua::Table::readField(L, index, "layers", options.layers);
-    lua::Table::readField(L, index, "densityMaps", options.densityMaps);
+    const lua::Options fields(L, index, {kOptionFields});
+    fields.read("resolution", options.resolution);
+    fields.read("size", options.size);
+    fields.read("height", options.height);
+    fields.read("position", options.position);
+    fields.read("chunkCells", options.chunkCells);
+    fields.read("layers", options.layers);
+    fields.read("densityMaps", options.densityMaps);
     return options;
 }
 
@@ -62,8 +64,8 @@ TerrainLod3D::Options Terrain3DBinding::readLodOptions(lua_State* L, int index) 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kLodFields});
-    lua::Table::readField(L, index, "lodDistance", options.lodDistance);
+    const lua::Options fields(L, index, {kLodFields});
+    fields.read("lodDistance", options.lodDistance);
     return options;
 }
 
@@ -129,13 +131,15 @@ TerrainLod3D::Chunk Terrain3DBinding::readChunk(lua_State* L, int index, std::sp
     lua_Integer stitches = 0;
     int tileColumn = 0;
     int tileRow = 0;
-    lua::Table::readField(L, index, "level", chunk.level);
-    lua::Table::readField(L, index, "column", chunk.column);
-    lua::Table::readField(L, index, "row", chunk.row);
-    lua::Table::readField(L, index, "stitches", stitches);
+    const lua::Options fields = lua::Options::unchecked(L, index);
+    fields.read("level", chunk.level);
+    fields.read("column", chunk.column);
+    fields.read("row", chunk.row);
+    fields.read("stitches", stitches);
     if (lua_getfield(L, index, "tile") == LUA_TTABLE) {
-        lua::Table::readField(L, -1, "column", tileColumn);
-        lua::Table::readField(L, -1, "row", tileRow);
+        const lua::Options tileFields = lua::Options::unchecked(L, -1);
+        tileFields.read("column", tileColumn);
+        tileFields.read("row", tileRow);
     }
     lua_pop(L, 1);
 
@@ -190,8 +194,8 @@ int Terrain3DBinding::setHeights(lua_State* L) {
     std::string format = "uint16";
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kHeightFields});
-        lua::Table::readField(L, 3, "format", format);
+        const lua::Options fields(L, 3, {kHeightFields});
+        fields.read("format", format);
     }
 
     const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
@@ -276,15 +280,15 @@ int Terrain3DBinding::raycast(lua_State* L) {
 int Terrain3DBinding::applyBrush(lua_State* L) {
     Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kBrushFields});
+    const lua::Options fields(L, 2, {kBrushFields});
     Terrain3D::Brush brush;
     haylen::math::Vec3 center{};
-    lua::Table::readField(L, 2, "kind", brush.kind);
-    lua::Table::readField(L, 2, "center", center);
-    lua::Table::readField(L, 2, "radius", brush.radius);
-    lua::Table::readField(L, 2, "strength", brush.strength);
-    lua::Table::readField(L, 2, "falloff", brush.falloff);
-    lua::Table::readField(L, 2, "target", brush.target);
+    fields.read("kind", brush.kind);
+    fields.read("center", center);
+    fields.read("radius", brush.radius);
+    fields.read("strength", brush.strength);
+    fields.read("falloff", brush.falloff);
+    fields.read("target", brush.target);
     if (lua_getfield(L, 2, "layer") != LUA_TNIL) {
         brush.layer = readLayer(L, -1);
     }
@@ -369,8 +373,8 @@ int Terrain3DBinding::addTo(lua_State* L) {
     std::string area(haylen::navigation3d::SourceGeometry::kGround);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kAreaFields});
-        lua::Table::readField(L, 3, "area", area);
+        const lua::Options fields(L, 3, {kAreaFields});
+        fields.read("area", area);
     }
 
     terrain.addTo(geometry, area);
@@ -381,23 +385,23 @@ int Terrain3DBinding::addTo(lua_State* L) {
 int Terrain3DBinding::scatter(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kScatterFields});
+    const lua::Options fields(L, 2, {kScatterFields});
     TerrainScatter3D::Options options;
     lua_Integer seed = 1;
     if (lua_getfield(L, 2, "map") != LUA_TNIL) {
         options.map = readLayer(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "spacing", options.spacing);
-    lua::Table::readField(L, 2, "seed", seed);
+    fields.read("spacing", options.spacing);
+    fields.read("seed", seed);
     if (lua_getfield(L, 2, "region") != LUA_TNIL) {
         options.region = lua::Stack::read<haylen::math::Box3D>(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "minScale", options.minScale);
-    lua::Table::readField(L, 2, "maxScale", options.maxScale);
-    lua::Table::readField(L, 2, "maxSlope", options.maxSlope);
-    lua::Table::readField(L, 2, "alignToNormal", options.alignToNormal);
+    fields.read("minScale", options.minScale);
+    fields.read("maxScale", options.maxScale);
+    fields.read("maxSlope", options.maxSlope);
+    fields.read("alignToNormal", options.alignToNormal);
     options.seed = static_cast<std::uint64_t>(seed);
 
     std::vector<TerrainScatter3D::Instance> instances;

@@ -22,6 +22,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -45,14 +46,14 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
     CollisionShape3D::Settings settings;
     if (!lua_isnoneornil(L, options)) {
         luaL_checktype(L, options, LUA_TTABLE);
-        if constexpr (requires { geometry.convexRadius; }) {
-            lua::Table::checkFields(L, options, {kRoundedFields, Physics3DBinding::kBackendFields, extra});
-            lua::Table::readField(L, options, "convexRadius", geometry.convexRadius);
-        } else {
-            lua::Table::checkFields(L, options, {kDensityFields, Physics3DBinding::kBackendFields, extra});
+        constexpr bool rounded = requires { geometry.convexRadius; };
+        const std::span<const std::string_view> own = rounded ? std::span<const std::string_view>(kRoundedFields) : std::span<const std::string_view>(kDensityFields);
+        const lua::Options fields(L, options, {own, Physics3DBinding::kBackendFields, extra});
+        if constexpr (rounded) {
+            fields.read("convexRadius", geometry.convexRadius);
         }
 
-        lua::Table::readField(L, options, "density", settings.density);
+        fields.read("density", settings.density);
     }
 
     settings.geometry = std::move(geometry);
@@ -248,9 +249,9 @@ CollisionShape3D::Settings CollisionShape3DBinding::readHeightField(lua_State* L
     field.sampleCount = lua::Stack::read<int>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kHeightFieldFields, Physics3DBinding::kBackendFields, extra});
-        lua::Table::readField(L, 3, "scale", field.scale);
-        lua::Table::readField(L, 3, "offset", field.offset);
+        const lua::Options fields(L, 3, {kHeightFieldFields, Physics3DBinding::kBackendFields, extra});
+        fields.read("scale", field.scale);
+        fields.read("offset", field.offset);
         if (lua_getfield(L, 3, "holes") != LUA_TNIL) {
             field.holes = readHoles(L, lua_gettop(L), field.heights.size());
         }
@@ -276,8 +277,8 @@ int CollisionShape3DBinding::newPlane(lua_State* L) {
     CollisionShape3D::Plane plane{.normal = lua::Stack::read<haylen::math::Vec3>(L, 1), .distance = lua::Stack::read<float>(L, 2)};
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kPlaneFields, Physics3DBinding::kBackendFields});
-        lua::Table::readField(L, 3, "halfExtent", plane.halfExtent);
+        const lua::Options fields(L, 3, {kPlaneFields, Physics3DBinding::kBackendFields});
+        fields.read("halfExtent", plane.halfExtent);
     }
 
     return make(L, {.geometry = plane}, Physics3DBinding::readBackend(L, 3));
@@ -292,13 +293,13 @@ std::vector<CollisionShape3D::Child> CollisionShape3DBinding::readChildren(lua_S
         lua_rawgeti(L, index, static_cast<lua_Integer>(item));
         lua::Table::requireItemType(L, "children", static_cast<lua_Integer>(item), LUA_TTABLE);
         const int entry = lua_gettop(L);
-        lua::Table::checkFields(L, entry, {kChildFields});
+        const lua::Options fields(L, entry, {kChildFields});
         CollisionShape3D::Child child;
         lua_getfield(L, entry, "shape");
         child.shape = check(L, -1);
         lua_pop(L, 1);
-        lua::Table::readField(L, entry, "position", child.position);
-        lua::Table::readField(L, entry, "rotation", child.rotation);
+        fields.read("position", child.position);
+        fields.read("rotation", child.rotation);
         lua_pop(L, 1);
         children.push_back(std::move(child));
     }
@@ -312,8 +313,8 @@ int CollisionShape3DBinding::newCompound(lua_State* L) {
     bool isMutable = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kCompoundFields, Physics3DBinding::kBackendFields});
-        lua::Table::readField(L, 2, "mutable", isMutable);
+        const lua::Options fields(L, 2, {kCompoundFields, Physics3DBinding::kBackendFields});
+        fields.read("mutable", isMutable);
     }
 
     const haylen::physics3d::Backend& backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));

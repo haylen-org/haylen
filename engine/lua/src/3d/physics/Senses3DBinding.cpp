@@ -18,8 +18,8 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Segment3D.hpp"
@@ -132,12 +132,12 @@ int Senses3DBinding::newSight(lua_State* L) {
     options.body = body;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSightFields});
-        lua::Table::readField(L, 2, "angle", options.angle);
-        lua::Table::readField(L, 2, "range", options.range);
-        lua::Table::readField(L, 2, "eye", options.eye);
-        lua::Table::readField(L, 2, "forward", options.forward);
-        lua::Table::readField(L, 2, "enabled", options.enabled);
+        const lua::Options fields(L, 2, {kSightFields});
+        fields.read("angle", options.angle);
+        fields.read("range", options.range);
+        fields.read("eye", options.eye);
+        fields.read("forward", options.forward);
+        fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "loseRange") != LUA_TNIL) {
             options.loseRange = lua::Stack::read<float>(L, -1);
         }
@@ -171,11 +171,11 @@ int Senses3DBinding::newHearing(lua_State* L) {
     options.body = body;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kHearingFields});
-        lua::Table::readField(L, 2, "range", options.range);
-        lua::Table::readField(L, 2, "ear", options.ear);
-        lua::Table::readField(L, 2, "occlusion", options.occlusion);
-        lua::Table::readField(L, 2, "enabled", options.enabled);
+        const lua::Options fields(L, 2, {kHearingFields});
+        fields.read("range", options.range);
+        fields.read("ear", options.ear);
+        fields.read("occlusion", options.occlusion);
+        fields.read("enabled", options.enabled);
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
             options.mask = BodyBinding::readCategories(L, -1, "hearing", "mask");
         }
@@ -200,9 +200,9 @@ int Senses3DBinding::reportNoise(lua_State* L) {
     noise.position = lua::Stack::read<haylen::math::Vec3>(L, 2);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kNoiseFields});
-        lua::Table::readField(L, 3, "range", noise.range);
-        lua::Table::readField(L, 3, "loudness", noise.loudness);
+        const lua::Options fields(L, 3, {kNoiseFields});
+        fields.read("range", noise.range);
+        fields.read("loudness", noise.loudness);
         if (lua_getfield(L, 3, "source") != LUA_TNIL) {
             noise.source = lua::Userdata::check<ScriptedBody3D>(L, -1).body;
         }

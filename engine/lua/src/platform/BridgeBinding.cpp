@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -38,9 +40,9 @@ void BridgeBinding::pushPayload(lua_State* L, const haylen::platform::Bridge::Pa
     lua::JsonConverter::pushBridged(L, payload.json, payload.buffers);
 }
 
-std::optional<std::chrono::steady_clock::duration> BridgeBinding::readTimeout(lua_State* L, int index, std::string_view what) {
+std::optional<std::chrono::steady_clock::duration> BridgeBinding::readTimeout(const lua::Options& fields, std::string_view what) {
     std::optional<double> seconds;
-    lua::Table::readField(L, index, "timeout", seconds);
+    fields.read("timeout", seconds);
     if (!seconds) {
         return std::nullopt;
     }
@@ -82,8 +84,8 @@ void BridgeBinding::pushMethodCall(lua_State* L, const std::string& method, int 
     std::optional<std::chrono::steady_clock::duration> timeout;
     if (!lua_isnoneornil(L, optionsIndex)) {
         luaL_checktype(L, optionsIndex, LUA_TTABLE);
-        lua::Table::checkFields(L, optionsIndex, {kCallOptions});
-        timeout = readTimeout(L, optionsIndex, "a bridge call");
+        const lua::Options fields(L, optionsIndex, {kCallOptions});
+        timeout = readTimeout(fields, "a bridge call");
     }
 
     // clang-format off
@@ -310,9 +312,9 @@ haylen::platform::Screens::Options BridgeBinding::readScreenOptions(lua_State* L
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kScreenOptions});
-    lua::Table::readField(L, index, "opaque", options.opaque);
-    options.timeout = readTimeout(L, index, "a screen");
+    const lua::Options fields(L, index, {kScreenOptions});
+    fields.read("opaque", options.opaque);
+    options.timeout = readTimeout(fields, "a screen");
 
     lua_getfield(L, index, "state");
     std::vector<std::vector<std::byte>> buffers;

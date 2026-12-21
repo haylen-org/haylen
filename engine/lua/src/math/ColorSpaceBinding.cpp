@@ -1,8 +1,8 @@
 #include "math/ColorSpaceBinding.hpp"
 
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Photometry.hpp"
@@ -31,8 +31,8 @@ float ColorSpaceBinding::readReferenceWhite(lua_State* L, int index) {
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kSignalFields});
-    lua::Table::readField(L, index, "referenceWhite", referenceWhite);
+    const lua::Options fields(L, index, {kSignalFields});
+    fields.read("referenceWhite", referenceWhite);
     return referenceWhite;
 }
 

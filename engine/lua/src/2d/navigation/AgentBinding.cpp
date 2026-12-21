@@ -8,9 +8,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -43,15 +43,15 @@ int AgentBinding::newAgent(lua_State* L) {
     lua_Integer seed = 1;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kAgentFields});
-        lua::Table::readField(L, 1, "x", agent.position.x);
-        lua::Table::readField(L, 1, "y", agent.position.y);
-        lua::Table::readField(L, 1, "maxSpeed", agent.maxSpeed);
-        lua::Table::readField(L, 1, "maxForce", agent.maxForce);
-        lua::Table::readField(L, 1, "wanderDistance", wander.distance);
-        lua::Table::readField(L, 1, "wanderRadius", wander.radius);
-        lua::Table::readField(L, 1, "wanderJitter", wander.jitter);
-        lua::Table::readField(L, 1, "seed", seed);
+        const lua::Options fields(L, 1, {kAgentFields});
+        fields.read("x", agent.position.x);
+        fields.read("y", agent.position.y);
+        fields.read("maxSpeed", agent.maxSpeed);
+        fields.read("maxForce", agent.maxForce);
+        fields.read("wanderDistance", wander.distance);
+        fields.read("wanderRadius", wander.radius);
+        fields.read("wanderJitter", wander.jitter);
+        fields.read("seed", seed);
     }
 
     lua::Userdata::emplace<ScriptedAgent>(L, ScriptedAgent{.agent = agent, .wanderer = haylen::navigation2d::Wanderer(static_cast<std::uint64_t>(seed), wander)});
@@ -131,10 +131,10 @@ int AgentBinding::newCrowd(lua_State* L) {
     haylen::navigation2d::Crowd::Flocking flocking;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFlockingFields});
-        lua::Table::readField(L, 1, "separation", flocking.separation);
-        lua::Table::readField(L, 1, "alignment", flocking.alignment);
-        lua::Table::readField(L, 1, "cohesion", flocking.cohesion);
+        const lua::Options fields(L, 1, {kFlockingFields});
+        fields.read("separation", flocking.separation);
+        fields.read("alignment", flocking.alignment);
+        fields.read("cohesion", flocking.cohesion);
     }
 
     lua::Userdata::emplace<haylen::navigation2d::Crowd>(L, flocking);
@@ -147,17 +147,17 @@ int AgentBinding::crowdAddAgent(lua_State* L) {
     haylen::navigation2d::Crowd::AgentOptions options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kCrowdAgentFields});
-        lua::Table::readField(L, 2, "x", options.position.x);
-        lua::Table::readField(L, 2, "y", options.position.y);
-        lua::Table::readField(L, 2, "vx", options.velocity.x);
-        lua::Table::readField(L, 2, "vy", options.velocity.y);
-        lua::Table::readField(L, 2, "radius", options.radius);
-        lua::Table::readField(L, 2, "maxSpeed", options.maxSpeed);
-        lua::Table::readField(L, 2, "neighborDistance", options.neighborDistance);
-        lua::Table::readField(L, 2, "maxNeighbors", options.maxNeighbors);
-        lua::Table::readField(L, 2, "timeHorizon", options.timeHorizon);
-        lua::Table::readField(L, 2, "obstacleTimeHorizon", options.obstacleTimeHorizon);
+        const lua::Options fields(L, 2, {kCrowdAgentFields});
+        fields.read("x", options.position.x);
+        fields.read("y", options.position.y);
+        fields.read("vx", options.velocity.x);
+        fields.read("vy", options.velocity.y);
+        fields.read("radius", options.radius);
+        fields.read("maxSpeed", options.maxSpeed);
+        fields.read("neighborDistance", options.neighborDistance);
+        fields.read("maxNeighbors", options.maxNeighbors);
+        fields.read("timeHorizon", options.timeHorizon);
+        fields.read("obstacleTimeHorizon", options.obstacleTimeHorizon);
     }
 
     lua::Stack::push(L, crowd.addAgent(options));

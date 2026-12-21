@@ -8,8 +8,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -19,12 +19,12 @@ int AmbientOcclusion3DBinding::create(lua_State* L) {
     AmbientOcclusion3D::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kFields});
-        lua::Table::readField(L, 1, "radius", options.radius);
-        lua::Table::readField(L, 1, "intensity", options.intensity);
-        lua::Table::readField(L, 1, "bias", options.bias);
-        lua::Table::readField(L, 1, "method", options.method);
-        lua::Table::readField(L, 1, "history", options.history);
+        const lua::Options fields(L, 1, {kFields});
+        fields.read("radius", options.radius);
+        fields.read("intensity", options.intensity);
+        fields.read("bias", options.bias);
+        fields.read("method", options.method);
+        fields.read("history", options.history);
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);

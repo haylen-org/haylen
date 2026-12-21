@@ -40,6 +40,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -227,7 +228,7 @@ int Graphics2DBinding::newCamera(lua_State* L) {
 int Graphics2DBinding::newNineSlice(lua_State* L) {
     const haylen::graphics::Texture texture = lua::Stack::read<haylen::graphics::Texture>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kNineSliceFields});
+    const lua::Options fields(L, 2, {kNineSliceFields});
 
     haylen::graphics2d::NineSlice slice;
     lua_getfield(L, 2, "pieces");
@@ -240,7 +241,7 @@ int Graphics2DBinding::newNineSlice(lua_State* L) {
     } else {
         haylen::math::Rect2D source{};
         std::array<float, 4> borders{};
-        lua::Table::readField(L, 2, "source", source);
+        fields.read("source", source);
         lua_getfield(L, 2, "borders");
         const std::vector<float> values = lua::Stack::read<std::vector<float>>(L, -1);
         luaL_argcheck(L, values.size() == 4, 2, "borders need left, top, right and bottom");
@@ -251,7 +252,7 @@ int Graphics2DBinding::newNineSlice(lua_State* L) {
 
     lua_pop(L, 1);
 
-    lua::Table::readField(L, 2, "fill", slice.fill);
+    fields.read("fill", slice.fill);
     lua::Userdata::emplace<haylen::graphics2d::NineSlice>(L, std::move(slice));
     return 1;
 }
@@ -675,7 +676,11 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
     MeshBinding::readIndices(L, 3, indices);
     bool fadeEdges = true;
     if (lua_istable(L, 4)) {
-        lua::Table::readField(L, 4, "fadeEdges", fadeEdges);
+        // clang-format off
+        lua::Table::readFields(L, 4, kMeshFields, {lua::TypeConverter2D::kDrawOrderFields}, [L, &fadeEdges](std::string_view key) {
+            lua::Table::readValue(L, key, fadeEdges);
+        });
+        // clang-format on
     }
 
     getRenderer(L).drawMesh(texture, vertices, indices, lua::TypeConverter2D::readDrawOrder(L, 4, {kMeshFields}), fadeEdges);

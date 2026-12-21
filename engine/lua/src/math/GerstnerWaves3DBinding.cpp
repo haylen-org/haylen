@@ -9,6 +9,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -31,13 +32,13 @@ GerstnerWaves3D GerstnerWaves3DBinding::read(lua_State* L, int index) {
         lua_rawgeti(L, list, item);
         lua::Table::requireItemType(L, "waves", item, LUA_TTABLE);
         const int table = lua_gettop(L);
-        lua::Table::checkFields(L, table, {kWaveFields});
+        const lua::Options fields(L, table, {kWaveFields});
         GerstnerWaves3D::Wave wave;
-        lua::Table::readField(L, table, "direction", wave.direction);
-        lua::Table::readField(L, table, "wavelength", wave.wavelength);
-        lua::Table::readField(L, table, "amplitude", wave.amplitude);
-        lua::Table::readField(L, table, "steepness", wave.steepness);
-        lua::Table::readField(L, table, "phase", wave.phase);
+        fields.read("direction", wave.direction);
+        fields.read("wavelength", wave.wavelength);
+        fields.read("amplitude", wave.amplitude);
+        fields.read("steepness", wave.steepness);
+        fields.read("phase", wave.phase);
         waves.push_back(wave);
         lua_pop(L, 1);
     }
@@ -72,7 +73,7 @@ int GerstnerWaves3DBinding::getDisplacement(lua_State* L) {
 int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
     const GerstnerWaves3D& waves = lua::Userdata::check<GerstnerWaves3D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kGridFields});
+    const lua::Options fields(L, 2, {kGridFields});
     GerstnerWaves3D::Grid grid;
     for (const char* side : {"columns", "rows"}) {
         lua_getfield(L, 2, side);
@@ -84,8 +85,8 @@ int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Table::readField(L, 2, "x", grid.origin.x);
-    lua::Table::readField(L, 2, "z", grid.origin.y);
+    fields.read("x", grid.origin.x);
+    fields.read("z", grid.origin.y);
     lua_getfield(L, 2, "step");
     if (lua_type(L, -1) == LUA_TNUMBER) {
         const auto step = lua::Converter<float>::fromNumber(L, lua_tonumber(L, -1));
@@ -96,7 +97,7 @@ int GerstnerWaves3DBinding::sampleGrid(lua_State* L) {
 
     lua_pop(L, 1);
     float time = 0.0F;
-    lua::Table::readField(L, 2, "time", time);
+    fields.read("time", time);
     const std::size_t floats = grid.columns * grid.rows * 3;
     std::shared_ptr<haylen::core::FloatBuffer> positions = readInto(L, "positions", floats);
     std::shared_ptr<haylen::core::FloatBuffer> normals = readInto(L, "normals", floats);

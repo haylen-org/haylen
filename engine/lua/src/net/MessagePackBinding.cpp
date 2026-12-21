@@ -1,6 +1,7 @@
 #include "net/MessagePackBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <cstddef>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include "haylen/core/MessagePack.hpp"
 #include "haylen/core/MessagePackWriter.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -33,10 +35,10 @@ MessagePackExtensions& MessagePackBinding::getExtensions(haylen::core::Engine& e
     return engine.getService<lua::ScriptPlugin>().getModule<lua::modules::NetModule>().getMessagePackExtensions();
 }
 
-MessagePackCodec::DecodeOptions MessagePackBinding::readDecodeOptions(lua_State* L, int index) {
+MessagePackCodec::DecodeOptions MessagePackBinding::readDecodeOptions(const std::optional<lua::Options>& fields) {
     MessagePackCodec::DecodeOptions options;
-    if (lua_istable(L, index)) {
-        lua::Table::readField(L, index, "largeIntegers", options.largeIntegers);
+    if (fields) {
+        fields->read("largeIntegers", options.largeIntegers);
     }
 
     return options;
@@ -54,12 +56,8 @@ int MessagePackBinding::encodeMessagePack(lua_State* L) {
 
 int MessagePackBinding::decodeMessagePack(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kDecodeOptions});
-    }
-
-    const MessagePackCodec::DecodeOptions options = readDecodeOptions(L, 2);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kDecodeOptions});
+    const MessagePackCodec::DecodeOptions options = readDecodeOptions(fields);
     const std::span<const std::byte> bytes = std::as_bytes(std::span(text.data(), text.size()));
     haylen::core::MessagePack::validate(bytes);
     MessagePackCodec::push(L, bytes, getExtensions(lua::Runtime::getEngine(L)), options);
@@ -69,12 +67,8 @@ int MessagePackBinding::decodeMessagePack(lua_State* L) {
 // The bytes are copied once and checked on the task pool, and the values are made once on the frame thread, where the decoders of the extensions run, so every coroutine that awaits the promise receives the same value.
 int MessagePackBinding::decodeMessagePackAsync(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kDecodeOptions, lua::Promise::kTieOptions});
-    }
-
-    const MessagePackCodec::DecodeOptions options = readDecodeOptions(L, 2);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kDecodeOptions, lua::Promise::kTieOptions});
+    const MessagePackCodec::DecodeOptions options = readDecodeOptions(fields);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     lua_State* main = lua::Runtime::getMainThread(L);
     const lua::Promise promise(engine);

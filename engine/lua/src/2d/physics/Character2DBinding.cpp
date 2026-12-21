@@ -11,8 +11,8 @@
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 
 namespace haylen::lua {
@@ -41,15 +41,15 @@ int Character2DBinding::addCharacter(lua_State* L) {
     haylen::physics2d::Character2D::Options options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kFields});
-        lua::Table::readField(L, 2, "position", options.position);
-        lua::Table::readField(L, 2, "radius", options.radius);
-        lua::Table::readField(L, 2, "height", options.height);
-        lua::Table::readField(L, 2, "maxSlopeAngle", options.maxSlopeAngle);
-        lua::Table::readField(L, 2, "stepHeight", options.stepHeight);
-        lua::Table::readField(L, 2, "floorDistance", options.floorDistance);
-        lua::Table::readField(L, 2, "strength", options.strength);
-        options.filter = ShapeBinding::readFilter(L, 2, {});
+        const lua::Options fields(L, 2, {kFields});
+        fields.read("position", options.position);
+        fields.read("radius", options.radius);
+        fields.read("height", options.height);
+        fields.read("maxSlopeAngle", options.maxSlopeAngle);
+        fields.read("stepHeight", options.stepHeight);
+        fields.read("floorDistance", options.floorDistance);
+        fields.read("strength", options.strength);
+        options.filter = ShapeBinding::readFilter(fields, {});
     }
 
     lua::Userdata::emplace<ScriptedOwner<haylen::physics2d::Character2D>>(L, world, options);

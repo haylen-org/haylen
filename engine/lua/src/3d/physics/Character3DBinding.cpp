@@ -1,6 +1,7 @@
 #include "3d/physics/Character3DBinding.hpp"
 
 #include <memory>
+#include <optional>
 
 #include "3d/physics/BodyBinding.hpp"
 #include "3d/physics/CharacterGround3DBinding.hpp"
@@ -9,8 +10,8 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -51,7 +52,7 @@ void Character3DBinding::readInnerShape(lua_State* L, Options& options) {
 int Character3DBinding::addCharacter(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kCharacterFields});
+    const lua::Options fields(L, 2, {kCharacterFields});
     Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
         luaL_error(L, "A 3D character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
@@ -59,19 +60,19 @@ int Character3DBinding::addCharacter(lua_State* L) {
 
     options.shape = CollisionShape3DBinding::check(L, -1);
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "position", options.position);
-    lua::Table::readField(L, 2, "rotation", options.rotation);
-    lua::Table::readField(L, 2, "up", options.up);
-    lua::Table::readField(L, 2, "maxSlopeAngle", options.maxSlopeAngle);
-    lua::Table::readField(L, 2, "stepHeight", options.stepHeight);
-    lua::Table::readField(L, 2, "floorDistance", options.floorDistance);
-    lua::Table::readField(L, 2, "mass", options.mass);
-    lua::Table::readField(L, 2, "strength", options.strength);
-    lua::Table::readField(L, 2, "padding", options.padding);
-    lua::Table::readField(L, 2, "recoverySpeed", options.recoverySpeed);
-    lua::Table::readField(L, 2, "predictiveDistance", options.predictiveDistance);
-    lua::Table::readField(L, 2, "gravity", options.gravity);
-    lua::Table::readField(L, 2, "enabled", options.enabled);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("up", options.up);
+    fields.read("maxSlopeAngle", options.maxSlopeAngle);
+    fields.read("stepHeight", options.stepHeight);
+    fields.read("floorDistance", options.floorDistance);
+    fields.read("mass", options.mass);
+    fields.read("strength", options.strength);
+    fields.read("padding", options.padding);
+    fields.read("recoverySpeed", options.recoverySpeed);
+    fields.read("predictiveDistance", options.predictiveDistance);
+    fields.read("gravity", options.gravity);
+    fields.read("enabled", options.enabled);
     if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
         options.mask = BodyBinding::readCategories(L, -1, "a 3D character", "mask");
     }

@@ -16,6 +16,7 @@
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -65,10 +66,10 @@ int OverlapWorldBinding::newOverlapWorld(lua_State* L) {
     haylen::spatial2d::OverlapWorld::Options options;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kOptions});
-        lua::Table::readField(L, 1, "kinds", options.kinds);
-        lua::Table::readField(L, 1, "touching", options.touching);
-        lua::Table::readField(L, 1, "cellSize", options.cellSize);
+        const lua::Options fields(L, 1, {kOptions});
+        fields.read("kinds", options.kinds);
+        fields.read("touching", options.touching);
+        fields.read("cellSize", options.cellSize);
     }
 
     lua::Userdata::emplace<ScriptedOverlapWorld>(L, ScriptedOverlapWorld{.world = haylen::spatial2d::OverlapWorld(std::move(options))});
@@ -85,17 +86,17 @@ int OverlapWorldBinding::defineSet(lua_State* L) {
     for (lua_Integer entry = 1; entry <= count; ++entry) {
         lua_rawgeti(L, 2, entry);
         lua::Table::requireItemType(L, "boxes", entry, LUA_TTABLE);
-        lua::Table::checkFields(L, -1, {kBoxFields});
+        const lua::Options fields(L, -1, {kBoxFields});
         haylen::spatial2d::OverlapWorld::Box box;
-        lua::Table::readField(L, -1, "x", box.rect.x);
-        lua::Table::readField(L, -1, "y", box.rect.y);
-        lua::Table::readField(L, -1, "width", box.rect.width);
-        lua::Table::readField(L, -1, "height", box.rect.height);
-        lua::Table::readField(L, -1, "depth", box.depth);
+        fields.read("x", box.rect.x);
+        fields.read("y", box.rect.y);
+        fields.read("width", box.rect.width);
+        fields.read("height", box.rect.height);
+        fields.read("depth", box.depth);
         box.layers = readMask(L, "layers", 1);
         box.mask = readMask(L, "mask", 0);
         std::string kind;
-        lua::Table::readField(L, -1, "kind", kind);
+        fields.read("kind", kind);
         if (!kind.empty()) {
             std::size_t found = 0;
             while (found < kinds.size() && kinds[found] != kind) {

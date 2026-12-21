@@ -17,6 +17,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -34,22 +35,22 @@ int MapBuilderBinding::newMap(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kMapFields});
+    const lua::Options fields(L, 1, {kMapFields});
     auto map = std::make_shared<haylen::tiled::Map2D>();
     std::string orientation = "orthogonal";
     std::string renderOrder = "rightDown";
     std::string staggerAxis = "y";
     std::string staggerIndex = "odd";
-    lua::Table::readField(L, 1, "orientation", orientation);
-    lua::Table::readField(L, 1, "renderOrder", renderOrder);
-    lua::Table::readField(L, 1, "width", map->width);
-    lua::Table::readField(L, 1, "height", map->height);
-    lua::Table::readField(L, 1, "tileWidth", map->tileSize.x);
-    lua::Table::readField(L, 1, "tileHeight", map->tileSize.y);
-    lua::Table::readField(L, 1, "infinite", map->infinite);
-    lua::Table::readField(L, 1, "staggerAxis", staggerAxis);
-    lua::Table::readField(L, 1, "staggerIndex", staggerIndex);
-    lua::Table::readField(L, 1, "hexSideLength", map->hexSideLength);
+    fields.read("orientation", orientation);
+    fields.read("renderOrder", renderOrder);
+    fields.read("width", map->width);
+    fields.read("height", map->height);
+    fields.read("tileWidth", map->tileSize.x);
+    fields.read("tileHeight", map->tileSize.y);
+    fields.read("infinite", map->infinite);
+    fields.read("staggerAxis", staggerAxis);
+    fields.read("staggerIndex", staggerIndex);
+    fields.read("hexSideLength", map->hexSideLength);
     if (lua_getfield(L, 1, "backgroundColor") != LUA_TNIL) {
         map->backgroundColor = lua::Stack::read<haylen::math::Color>(L, -1);
     }
@@ -86,17 +87,17 @@ int MapBuilderBinding::newMap(lua_State* L) {
 int MapBuilderBinding::addTileset(lua_State* L) {
     haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kTilesetFields});
+    const lua::Options fieldsAt2(L, 2, {kTilesetFields});
     auto tileset = std::make_shared<haylen::tiled::Tileset>();
-    lua::Table::readField(L, 2, "name", tileset->name);
-    lua::Table::readField(L, 2, "tileWidth", tileset->tileSize.x);
-    lua::Table::readField(L, 2, "tileHeight", tileset->tileSize.y);
-    lua::Table::readField(L, 2, "margin", tileset->margin);
-    lua::Table::readField(L, 2, "spacing", tileset->spacing);
-    lua::Table::readField(L, 2, "offsetX", tileset->tileOffset.x);
-    lua::Table::readField(L, 2, "offsetY", tileset->tileOffset.y);
-    lua::Table::readField(L, 2, "renderGridSize", tileset->renderGridSize);
-    lua::Table::readField(L, 2, "preserveAspect", tileset->preserveAspect);
+    fieldsAt2.read("name", tileset->name);
+    fieldsAt2.read("tileWidth", tileset->tileSize.x);
+    fieldsAt2.read("tileHeight", tileset->tileSize.y);
+    fieldsAt2.read("margin", tileset->margin);
+    fieldsAt2.read("spacing", tileset->spacing);
+    fieldsAt2.read("offsetX", tileset->tileOffset.x);
+    fieldsAt2.read("offsetY", tileset->tileOffset.y);
+    fieldsAt2.read("renderGridSize", tileset->renderGridSize);
+    fieldsAt2.read("preserveAspect", tileset->preserveAspect);
     if (!(tileset->tileSize.x > 0.0F && tileset->tileSize.y > 0.0F)) {
         return luaL_error(L, "A tileset needs a positive tile width and height.");
     }
@@ -123,7 +124,7 @@ int MapBuilderBinding::addTileset(lua_State* L) {
     tileset->columns = static_cast<int>(std::floor((tileset->imageSize.x - static_cast<float>(tileset->margin * 2) + static_cast<float>(tileset->spacing)) / stepX));
     const int rows = static_cast<int>(std::floor((tileset->imageSize.y - static_cast<float>(tileset->margin * 2) + static_cast<float>(tileset->spacing)) / stepY));
     tileset->tileCount = tileset->columns * rows;
-    lua::Table::readField(L, 2, "tileCount", tileset->tileCount);
+    fieldsAt2.read("tileCount", tileset->tileCount);
 
     if (lua_getfield(L, 2, "wangSets") != LUA_TNIL) {
         lua::Table::requireType(L, "wangSets", LUA_TTABLE);
@@ -132,16 +133,16 @@ int MapBuilderBinding::addTileset(lua_State* L) {
             lua_rawgeti(L, sets, index);
             const int entry = lua_gettop(L);
             luaL_checktype(L, entry, LUA_TTABLE);
-            lua::Table::checkFields(L, entry, {kWangSetFields});
+            const lua::Options entryFields(L, entry, {kWangSetFields});
             haylen::tiled::WangSet set{.kind = "corner"};
-            lua::Table::readField(L, entry, "name", set.name);
-            lua::Table::readField(L, entry, "type", set.kind);
+            entryFields.read("name", set.name);
+            entryFields.read("type", set.kind);
             if (set.kind != "corner" && set.kind != "edge" && set.kind != "mixed") {
                 return luaL_error(L, "A Wang set has the type \"corner\", \"edge\" or \"mixed\".");
             }
 
             std::vector<std::string> colors;
-            lua::Table::readField(L, entry, "colors", colors);
+            entryFields.read("colors", colors);
 
             for (std::string& color : colors) {
                 set.colors.push_back({.name = std::move(color)});
@@ -151,11 +152,11 @@ int MapBuilderBinding::addTileset(lua_State* L) {
                 const int tiles = lua_gettop(L);
                 for (lua_Integer place = 1; place <= static_cast<lua_Integer>(luaL_len(L, tiles)); ++place) {
                     lua_rawgeti(L, tiles, place);
-                    lua::Table::checkFields(L, -1, {kWangTileFields});
+                    const lua::Options topFields(L, -1, {kWangTileFields});
                     std::uint32_t tile = 0;
                     std::vector<int> wangId;
-                    lua::Table::readField(L, -1, "tile", tile);
-                    lua::Table::readField(L, -1, "wangId", wangId);
+                    topFields.read("tile", tile);
+                    topFields.read("wangId", wangId);
                     if (wangId.size() != 8) {
                         return luaL_error(L, "A tile of a Wang set needs \"wangId\", the eight colors of its edges and corners from the top clockwise.");
                     }
@@ -185,19 +186,19 @@ int MapBuilderBinding::addTileset(lua_State* L) {
 int MapBuilderBinding::addLayer(lua_State* L) {
     haylen::tiled::Map2D& map = lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kLayerFields});
+    const lua::Options fields(L, 2, {kLayerFields});
     haylen::tiled::Layer layer;
     std::string kind = "tile";
-    lua::Table::readField(L, 2, "name", layer.name);
-    lua::Table::readField(L, 2, "kind", kind);
-    lua::Table::readField(L, 2, "visible", layer.visible);
-    lua::Table::readField(L, 2, "opacity", layer.opacity);
-    lua::Table::readField(L, 2, "offsetX", layer.offset.x);
-    lua::Table::readField(L, 2, "offsetY", layer.offset.y);
-    lua::Table::readField(L, 2, "parallaxX", layer.parallax.x);
-    lua::Table::readField(L, 2, "parallaxY", layer.parallax.y);
-    lua::Table::readField(L, 2, "tint", layer.tint);
-    lua::Table::readField(L, 2, "blend", layer.blend);
+    fields.read("name", layer.name);
+    fields.read("kind", kind);
+    fields.read("visible", layer.visible);
+    fields.read("opacity", layer.opacity);
+    fields.read("offsetX", layer.offset.x);
+    fields.read("offsetY", layer.offset.y);
+    fields.read("parallaxX", layer.parallax.x);
+    fields.read("parallaxY", layer.parallax.y);
+    fields.read("tint", layer.tint);
+    fields.read("blend", layer.blend);
     if (kind != "tile" && kind != "object") {
         return luaL_error(L, "A layer built in code has the kind \"tile\" or \"object\".");
     }

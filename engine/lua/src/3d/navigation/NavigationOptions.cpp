@@ -1,12 +1,14 @@
 #include "3d/navigation/NavigationOptions.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
 
 #include "3d/navigation/QueryFilterBinding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -21,27 +23,27 @@ haylen::navigation3d::BuildSettings NavigationOptions::readSettings(lua_State* L
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kSettingFields, kBoundsField, extra});
-    lua::Table::readField(L, index, "cellSize", settings.cellSize);
-    lua::Table::readField(L, index, "cellHeight", settings.cellHeight);
-    lua::Table::readField(L, index, "agentHeight", settings.agentHeight);
-    lua::Table::readField(L, index, "agentRadius", settings.agentRadius);
-    lua::Table::readField(L, index, "agentMaxClimb", settings.agentMaxClimb);
-    lua::Table::readField(L, index, "agentMaxSlope", settings.agentMaxSlope);
-    lua::Table::readField(L, index, "regionMinArea", settings.regionMinArea);
-    lua::Table::readField(L, index, "regionMergeArea", settings.regionMergeArea);
-    lua::Table::readField(L, index, "edgeMaxLength", settings.edgeMaxLength);
-    lua::Table::readField(L, index, "edgeMaxError", settings.edgeMaxError);
-    lua::Table::readField(L, index, "polygonMaxVertices", settings.polygonMaxVertices);
-    lua::Table::readField(L, index, "detailSampleDistance", settings.detailSampleDistance);
-    lua::Table::readField(L, index, "detailSampleMaxError", settings.detailSampleMaxError);
-    lua::Table::readField(L, index, "partition", settings.partition);
-    lua::Table::readField(L, index, "tileSize", settings.tileSize);
-    lua::Table::readField(L, index, "filterLowObstacles", settings.filterLowObstacles);
-    lua::Table::readField(L, index, "filterLedges", settings.filterLedges);
-    lua::Table::readField(L, index, "filterLowCeilings", settings.filterLowCeilings);
-    lua::Table::readField(L, index, "obstacles", settings.obstacles);
-    lua::Table::readField(L, index, "maxObstacles", settings.maxObstacles);
+    const lua::Options fields(L, index, {kSettingFields, kBoundsField, extra});
+    fields.read("cellSize", settings.cellSize);
+    fields.read("cellHeight", settings.cellHeight);
+    fields.read("agentHeight", settings.agentHeight);
+    fields.read("agentRadius", settings.agentRadius);
+    fields.read("agentMaxClimb", settings.agentMaxClimb);
+    fields.read("agentMaxSlope", settings.agentMaxSlope);
+    fields.read("regionMinArea", settings.regionMinArea);
+    fields.read("regionMergeArea", settings.regionMergeArea);
+    fields.read("edgeMaxLength", settings.edgeMaxLength);
+    fields.read("edgeMaxError", settings.edgeMaxError);
+    fields.read("polygonMaxVertices", settings.polygonMaxVertices);
+    fields.read("detailSampleDistance", settings.detailSampleDistance);
+    fields.read("detailSampleMaxError", settings.detailSampleMaxError);
+    fields.read("partition", settings.partition);
+    fields.read("tileSize", settings.tileSize);
+    fields.read("filterLowObstacles", settings.filterLowObstacles);
+    fields.read("filterLedges", settings.filterLedges);
+    fields.read("filterLowCeilings", settings.filterLowCeilings);
+    fields.read("obstacles", settings.obstacles);
+    fields.read("maxObstacles", settings.maxObstacles);
 
     lua_getfield(L, index, "bounds");
     if (!lua_isnil(L, -1)) {
@@ -86,20 +88,24 @@ haylen::navigation3d::NavMesh::QueryOptions NavigationOptions::readQuery(lua_Sta
 }
 
 haylen::math::Random& NavigationOptions::readRandom(lua_State* L, int index, haylen::math::Random& own) {
-    if (lua_isnoneornil(L, index)) {
-        own = haylen::math::Random(0);
-        return own;
+    haylen::math::Random* random = nullptr;
+    lua_Integer seed = 0;
+    if (!lua_isnoneornil(L, index)) {
+        // clang-format off
+        lua::Table::readFields(L, index, kRandomFields, {kQueryFields}, [L, &random, &seed](std::string_view key) {
+            if (key == "random") {
+                random = &lua::Userdata::check<haylen::math::Random>(L, -1);
+            } else {
+                lua::Table::readValue(L, key, seed);
+            }
+        });
+        // clang-format on
     }
 
-    lua_getfield(L, index, "random");
-    haylen::math::Random* random = lua_isnil(L, -1) ? nullptr : &lua::Userdata::check<haylen::math::Random>(L, -1);
-    lua_pop(L, 1);
     if (random != nullptr) {
         return *random;
     }
 
-    lua_Integer seed = 0;
-    lua::Table::readField(L, index, "seed", seed);
     own = haylen::math::Random(static_cast<std::uint64_t>(seed));
     return own;
 }
@@ -111,24 +117,24 @@ haylen::navigation3d::Link NavigationOptions::readLink(lua_State* L, int start, 
     }
 
     luaL_checktype(L, options, LUA_TTABLE);
-    lua::Table::checkFields(L, options, {kLinkFields});
-    lua::Table::readField(L, options, "radius", link.radius);
-    lua::Table::readField(L, options, "bidirectional", link.bidirectional);
-    lua::Table::readField(L, options, "kind", link.kind);
-    lua::Table::readField(L, options, "area", link.area);
+    const lua::Options fields(L, options, {kLinkFields});
+    fields.read("radius", link.radius);
+    fields.read("bidirectional", link.bidirectional);
+    fields.read("kind", link.kind);
+    fields.read("area", link.area);
     return link;
 }
 
 haylen::navigation3d::Obstacle NavigationOptions::readObstacle(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kObstacleFields});
+    const lua::Options fields(L, index, {kObstacleFields});
     haylen::navigation3d::Obstacle obstacle;
-    lua::Table::readField(L, index, "shape", obstacle.shape);
-    lua::Table::readField(L, index, "position", obstacle.position);
-    lua::Table::readField(L, index, "radius", obstacle.radius);
-    lua::Table::readField(L, index, "height", obstacle.height);
-    lua::Table::readField(L, index, "halfExtents", obstacle.halfExtents);
-    lua::Table::readField(L, index, "yaw", obstacle.yaw);
+    fields.read("shape", obstacle.shape);
+    fields.read("position", obstacle.position);
+    fields.read("radius", obstacle.radius);
+    fields.read("height", obstacle.height);
+    fields.read("halfExtents", obstacle.halfExtents);
+    fields.read("yaw", obstacle.yaw);
     return obstacle;
 }
 
@@ -139,10 +145,10 @@ haylen::navigation3d::Crowd::Options NavigationOptions::readCrowd(lua_State* L, 
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kCrowdFields});
-    lua::Table::readField(L, index, "maxAgents", options.maxAgents);
-    lua::Table::readField(L, index, "maxAgentRadius", options.maxAgentRadius);
-    lua::Table::readField(L, index, "pathBudget", options.pathBudget);
+    const lua::Options fields(L, index, {kCrowdFields});
+    fields.read("maxAgents", options.maxAgents);
+    fields.read("maxAgentRadius", options.maxAgentRadius);
+    fields.read("pathBudget", options.pathBudget);
     return options;
 }
 
@@ -153,9 +159,9 @@ haylen::navigation3d::NavVolume3D::Settings NavigationOptions::readVolumeSetting
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kVolumeSettingFields, extra});
-    lua::Table::readField(L, index, "cellSize", settings.cellSize);
-    lua::Table::readField(L, index, "agentRadius", settings.agentRadius);
+    const lua::Options fields(L, index, {kVolumeSettingFields, extra});
+    fields.read("cellSize", settings.cellSize);
+    fields.read("agentRadius", settings.agentRadius);
     lua_getfield(L, index, "bounds");
     if (!lua_isnil(L, -1)) {
         haylen::math::Box3D bounds;

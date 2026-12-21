@@ -14,9 +14,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -59,8 +59,8 @@ int StateGraphBinding::newPlayer(lua_State* L) {
         lua_Integer track = 1;
         if (!lua_isnoneornil(L, 3)) {
             luaL_checktype(L, 3, LUA_TTABLE);
-            lua::Table::checkFields(L, 3, {kPlayerFields});
-            lua::Table::readField(L, 3, "track", track);
+            const lua::Options fields(L, 3, {kPlayerFields});
+            fields.read("track", track);
         }
 
         luaL_argcheck(L, track >= 1, 3, "tracks are numbered from one");
@@ -70,8 +70,8 @@ int StateGraphBinding::newPlayer(lua_State* L) {
         lua_Integer sprite = 0;
         if (!lua_isnoneornil(L, 3)) {
             luaL_checktype(L, 3, LUA_TTABLE);
-            lua::Table::checkFields(L, 3, {kPlayerFields});
-            lua::Table::readField(L, 3, "sprite", sprite);
+            const lua::Options fields(L, 3, {kPlayerFields});
+            fields.read("sprite", sprite);
         }
 
         if (sprite < 1 || static_cast<std::size_t>(sprite) > batch->size()) {

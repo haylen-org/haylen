@@ -11,9 +11,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -320,7 +320,7 @@ int CollectionBinding::setPages(lua_State* L) {
     const std::shared_ptr<haylen::ui::Gui> gui = checkGui(L);
     haylen::ui::Collection& collection = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kPageFields});
+    const lua::Options fields(L, 2, {kPageFields});
     checkUnbound(L, collection);
 
     if (lua_getfield(L, 2, "count") == LUA_TNIL) {
@@ -332,9 +332,9 @@ int CollectionBinding::setPages(lua_State* L) {
     lua_Integer count = 0;
     lua_Integer pageSize = static_cast<lua_Integer>(options.pageSize);
     lua_Integer maxPages = static_cast<lua_Integer>(options.maxPages);
-    lua::Table::readField(L, 2, "count", count);
-    lua::Table::readField(L, 2, "pageSize", pageSize);
-    lua::Table::readField(L, 2, "maxPages", maxPages);
+    fields.read("count", count);
+    fields.read("pageSize", pageSize);
+    fields.read("maxPages", maxPages);
     if (count < 0 || count > ScriptedPageSource::kMaxCount) {
         return luaL_error(L, "The option \"count\" must be from 0 to %d.", static_cast<int>(ScriptedPageSource::kMaxCount));
     }
@@ -463,7 +463,7 @@ int CollectionBinding::scrollTo(lua_State* L) {
     haylen::ui::Collection::ScrollRequest request;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kScrollFields});
+        const lua::Options fields(L, 3, {kScrollFields});
         if (lua_getfield(L, 3, "align") != LUA_TNIL) {
             const std::string_view name = lua_type(L, -1) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, -1) : std::string_view();
             const std::optional<haylen::ui::Collection::ScrollAlign> found = haylen::core::EnumNames<haylen::ui::Collection::ScrollAlign>::fromName(name);
@@ -475,8 +475,8 @@ int CollectionBinding::scrollTo(lua_State* L) {
         }
 
         lua_pop(L, 1);
-        lua::Table::readField(L, 3, "offset", request.offset);
-        lua::Table::readField(L, 3, "animated", request.animated);
+        fields.read("offset", request.offset);
+        fields.read("animated", request.animated);
     }
 
     collection.scrollTo(index, request);
@@ -489,8 +489,8 @@ int CollectionBinding::scrollBy(lua_State* L) {
     bool animated = true;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kAnimationFields});
-        lua::Table::readField(L, 3, "animated", animated);
+        const lua::Options fields(L, 3, {kAnimationFields});
+        fields.read("animated", animated);
     }
 
     collection.scrollBy(distance, animated);
@@ -559,11 +559,11 @@ int CollectionBinding::save(lua_State* L) {
 int CollectionBinding::restore(lua_State* L) {
     haylen::ui::Collection& collection = check(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kStateFields});
+    const lua::Options fields(L, 2, {kStateFields});
     haylen::ui::Collection::State state;
-    lua::Table::readField(L, 2, "item", state.item);
-    lua::Table::readField(L, 2, "distance", state.distance);
-    lua::Table::readField(L, 2, "focused", state.focused);
+    fields.read("item", state.item);
+    fields.read("distance", state.distance);
+    fields.read("focused", state.focused);
     collection.restore(state);
     return 0;
 }

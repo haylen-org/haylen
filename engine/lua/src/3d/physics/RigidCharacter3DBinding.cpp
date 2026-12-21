@@ -9,8 +9,8 @@
 #include "3d/physics/WorldBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -35,7 +35,7 @@ RigidCharacter3D& RigidCharacter3DBinding::check(lua_State* L) {
 int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kCharacterFields});
+    const lua::Options fields(L, 2, {kCharacterFields});
     Options options;
     if (lua_getfield(L, 2, "shape") == LUA_TNIL) {
         luaL_error(L, "A 3D rigid character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
@@ -43,13 +43,13 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
 
     options.shape = CollisionShape3DBinding::check(L, -1);
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "position", options.position);
-    lua::Table::readField(L, 2, "rotation", options.rotation);
-    lua::Table::readField(L, 2, "up", options.up);
-    lua::Table::readField(L, 2, "maxSlopeAngle", options.maxSlopeAngle);
-    lua::Table::readField(L, 2, "mass", options.mass);
-    lua::Table::readField(L, 2, "friction", options.friction);
-    lua::Table::readField(L, 2, "gravityScale", options.gravityScale);
+    fields.read("position", options.position);
+    fields.read("rotation", options.rotation);
+    fields.read("up", options.up);
+    fields.read("maxSlopeAngle", options.maxSlopeAngle);
+    fields.read("mass", options.mass);
+    fields.read("friction", options.friction);
+    fields.read("gravityScale", options.gravityScale);
     if (lua_getfield(L, 2, "category") != LUA_TNIL) {
         options.category = BodyBinding::readCategories(L, -1, "a 3D rigid character", "category");
     }

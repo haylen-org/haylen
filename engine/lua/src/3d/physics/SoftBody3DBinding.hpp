@@ -14,6 +14,7 @@
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Type.hpp"
 
 namespace haylen::lua {
@@ -63,7 +64,7 @@ class SoftBody3DBinding final {
     [[nodiscard]] static haylen::physics3d::SoftBody3D& check(lua_State* L, int index);
 
     // Reads the settings of a template that every maker takes into the settings that the maker built.
-    static void readTemplate(lua_State* L, int index, haylen::physics3d::SoftBodyShape3D::Settings& settings);
+    static void readTemplate(const lua::Options& fields, haylen::physics3d::SoftBodyShape3D::Settings& settings);
 
     // Reads a list of whole numbers from 1 on at the index into vertices counted from zero, as the option or argument `what`.
     static void readVertices(lua_State* L, int index, std::string_view what, std::vector<std::uint32_t>& vertices);

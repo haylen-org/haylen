@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/platform/AppPlugin.hpp"
@@ -39,7 +40,7 @@ class BridgeBinding final {
     static void pushPayload(lua_State* L, const haylen::platform::Bridge::Payload& payload);
 
     // Reads the option `timeout` of the options table at index as a positive number of seconds, or nothing without one.
-    [[nodiscard]] static std::optional<std::chrono::steady_clock::duration> readTimeout(lua_State* L, int index, std::string_view what);
+    [[nodiscard]] static std::optional<std::chrono::steady_clock::duration> readTimeout(const lua::Options& fields, std::string_view what);
 
     // Starts the call that `start` makes with the callback that settles its promise, ties it to the `owner` and the `cancel` of the options at the given index, and pushes its promise. The call gives up through `giveUp` with the id that `start` returned.
     static void pushCall(lua_State* L, int optionsIndex, const std::function<std::uint64_t(haylen::platform::Bridge::Callback)>& start, std::function<void(std::uint64_t)> giveUp);

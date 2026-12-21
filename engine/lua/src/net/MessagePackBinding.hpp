@@ -1,8 +1,10 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string_view>
 
+#include "haylen/lua/Options.hpp"
 #include "net/MessagePackCodec.hpp"
 
 struct lua_State;
@@ -24,7 +26,7 @@ class MessagePackBinding final {
     static constexpr std::array<std::string_view, 4> kExtensionOptions{"decode", "encode", "metatable", "owner"};
 
     [[nodiscard]] static MessagePackExtensions& getExtensions(haylen::core::Engine& engine);
-    [[nodiscard]] static MessagePackCodec::DecodeOptions readDecodeOptions(lua_State* L, int index);
+    [[nodiscard]] static MessagePackCodec::DecodeOptions readDecodeOptions(const std::optional<lua::Options>& fields);
 
     static int encodeMessagePack(lua_State* L);
     static int decodeMessagePack(lua_State* L);

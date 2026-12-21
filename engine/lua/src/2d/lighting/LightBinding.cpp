@@ -5,8 +5,8 @@
 #include "2d/lighting/OccluderBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 
@@ -24,31 +24,31 @@ haylen::lighting2d::Light LightBinding::read(lua_State* L, int index) {
 
     luaL_checktype(L, index, LUA_TTABLE);
     const int table = lua_absindex(L, index);
-    lua::Table::checkFields(L, table, {kFields});
-    lua::Table::readField(L, table, "type", light.type);
-    lua::Table::readField(L, table, "position", light.position);
-    lua::Table::readField(L, table, "x", light.position.x);
-    lua::Table::readField(L, table, "y", light.position.y);
-    lua::Table::readField(L, table, "radius", light.radius);
-    lua::Table::readField(L, table, "color", light.color);
-    lua::Table::readField(L, table, "intensity", light.intensity);
-    lua::Table::readField(L, table, "rotation", light.rotation);
-    lua::Table::readField(L, table, "scaleX", light.scale.x);
-    lua::Table::readField(L, table, "scaleY", light.scale.y);
-    lua::Table::readField(L, table, "texture", light.texture);
-    lua::Table::readField(L, table, "innerAngle", light.innerAngle);
-    lua::Table::readField(L, table, "outerAngle", light.outerAngle);
-    lua::Table::readField(L, table, "height", light.height);
-    lua::Table::readField(L, table, "enabled", light.enabled);
-    lua::Table::readField(L, table, "blend", light.blend);
-    lua::Table::readField(L, table, "itemMask", light.itemMask);
-    lua::Table::readField(L, table, "layerMin", light.layerMin);
-    lua::Table::readField(L, table, "layerMax", light.layerMax);
-    lua::Table::readField(L, table, "shadows", light.shadows);
-    lua::Table::readField(L, table, "shadowFilter", light.shadowFilter);
-    lua::Table::readField(L, table, "shadowColor", light.shadowColor);
-    lua::Table::readField(L, table, "shadowSmoothness", light.shadowSmoothness);
-    lua::Table::readField(L, table, "shadowMask", light.shadowMask);
+    const lua::Options fields(L, table, {kFields});
+    fields.read("type", light.type);
+    fields.read("position", light.position);
+    fields.read("x", light.position.x);
+    fields.read("y", light.position.y);
+    fields.read("radius", light.radius);
+    fields.read("color", light.color);
+    fields.read("intensity", light.intensity);
+    fields.read("rotation", light.rotation);
+    fields.read("scaleX", light.scale.x);
+    fields.read("scaleY", light.scale.y);
+    fields.read("texture", light.texture);
+    fields.read("innerAngle", light.innerAngle);
+    fields.read("outerAngle", light.outerAngle);
+    fields.read("height", light.height);
+    fields.read("enabled", light.enabled);
+    fields.read("blend", light.blend);
+    fields.read("itemMask", light.itemMask);
+    fields.read("layerMin", light.layerMin);
+    fields.read("layerMax", light.layerMax);
+    fields.read("shadows", light.shadows);
+    fields.read("shadowFilter", light.shadowFilter);
+    fields.read("shadowColor", light.shadowColor);
+    fields.read("shadowSmoothness", light.shadowSmoothness);
+    fields.read("shadowMask", light.shadowMask);
     return light;
 }
 
@@ -72,9 +72,9 @@ int LightBinding::illuminate(lua_State* L) {
     int layer = 0;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kIlluminateFields});
-        lua::Table::readField(L, 5, "lightMask", lightMask);
-        lua::Table::readField(L, 5, "layer", layer);
+        const lua::Options fields(L, 5, {kIlluminateFields});
+        fields.read("lightMask", lightMask);
+        fields.read("layer", layer);
     }
 
     lua::Stack::push(L, haylen::lighting2d::Light::illuminate(ambient, lights, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lightMask, layer));

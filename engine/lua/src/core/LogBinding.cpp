@@ -9,9 +9,9 @@
 #include "core/LogSinks.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "modules/LogModule.hpp"
@@ -48,8 +48,8 @@ int LogBinding::addSink(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSinkFields});
-        lua::Table::readField(L, 2, "level", level);
+        const lua::Options fields(L, 2, {kSinkFields});
+        fields.read("level", level);
         if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);

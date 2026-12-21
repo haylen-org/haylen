@@ -27,10 +27,10 @@
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -42,14 +42,14 @@ namespace haylen::lua::graphics {
 // Creates a buffer with `newBuffer(size or bytes, {usage = {...}, update, label})`, which starts with zeros or with the bytes, a string or a data view, and takes their size.
 int GraphicsBinding::newBuffer(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kBufferFields});
+    const lua::Options fields(L, 2, {kBufferFields});
     haylen::graphics::Buffer::Options options;
     lua_getfield(L, 2, "usage");
     options.usage = readUsage(L, -1);
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "update", options.update);
+    fields.read("update", options.update);
     std::string label;
-    lua::Table::readField(L, 2, "label", label);
+    fields.read("label", label);
     options.label = label;
 
     haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
@@ -138,10 +138,10 @@ int GraphicsBinding::copyBuffer(lua_State* L) {
     auto size = static_cast<lua_Integer>(source.getSize());
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kCopyFields});
-        lua::Table::readField(L, 3, "sourceOffset", sourceOffset);
-        lua::Table::readField(L, 3, "offset", offset);
-        lua::Table::readField(L, 3, "size", size);
+        const lua::Options fields(L, 3, {kCopyFields});
+        fields.read("sourceOffset", sourceOffset);
+        fields.read("offset", offset);
+        fields.read("size", size);
     }
 
     if (sourceOffset < 0 || offset < 0 || size <= 0) {
@@ -200,12 +200,13 @@ haylen::graphics::RenderTarget::Options GraphicsBinding::readTargetOptions(lua_S
         return attachments;
     }
 
-    lua::Table::readField(L, index, "colors", attachments.colors);
-    lua::Table::readField(L, index, "depthFormat", attachments.depthFormat);
-    lua::Table::readField(L, index, "samples", attachments.samples);
-    lua::Table::readField(L, index, "depthTexture", attachments.depthTexture);
-    lua::Table::readField(L, index, "depthResolve", attachments.depthResolve);
-    lua::Table::readField(L, index, "memoryless", attachments.memoryless);
+    const lua::Options fields(L, index, {lua::TypeConverter::kTextureOptionFields, kTargetFields});
+    fields.read("colors", attachments.colors);
+    fields.read("depthFormat", attachments.depthFormat);
+    fields.read("samples", attachments.samples);
+    fields.read("depthTexture", attachments.depthTexture);
+    fields.read("depthResolve", attachments.depthResolve);
+    fields.read("memoryless", attachments.memoryless);
     return attachments;
 }
 
@@ -233,15 +234,16 @@ int GraphicsBinding::newTexture(lua_State* L) {
     bool dynamic = false;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::readField(L, 3, "fill", fill);
-        lua::Table::readField(L, 3, "dynamic", dynamic);
+        const lua::Options fields(L, 3, {lua::TypeConverter::kTextureOptionFields, kTextureContentFields});
+        fields.read("fill", fill);
+        fields.read("dynamic", dynamic);
         lua_getfield(L, 3, "pixels");
         if (!lua_isnil(L, -1)) {
             pixels = lua::TypeConverter::readBytes(L, -1);
         }
     }
 
-    const haylen::graphics::Device::TextureData shape = readShape(L, width, height);
+    const haylen::graphics::Device::TextureData shape = readShape(L, kTextureContentFields, width, height);
     if (shape.type != haylen::gpu::Device::TextureType::Flat || shape.layers != 1 || shape.depth != 1) {
         pushLayeredTexture(L, shape, pixels, fill, dynamic);
         return 1;
@@ -259,18 +261,19 @@ int GraphicsBinding::newTexture(lua_State* L) {
     return 1;
 }
 
-haylen::graphics::Device::TextureData GraphicsBinding::readShape(lua_State* L, int width, int height) {
+haylen::graphics::Device::TextureData GraphicsBinding::readShape(lua_State* L, std::span<const std::string_view> accepted, int width, int height) {
     haylen::graphics::Device::TextureData shape{.width = width, .height = height};
     if (lua_isnoneornil(L, 3)) {
         return shape;
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::readField(L, 3, "kind", shape.type);
+    const lua::Options fields(L, 3, {lua::TypeConverter::kTextureOptionFields, accepted});
+    fields.read("kind", shape.type);
     const bool cube = shape.type == haylen::gpu::Device::TextureType::Cube || shape.type == haylen::gpu::Device::TextureType::CubeArray;
     shape.layers = cube ? 6 : 1;
-    lua::Table::readField(L, 3, "layers", shape.layers);
-    lua::Table::readField(L, 3, "depth", shape.depth);
+    fields.read("layers", shape.layers);
+    fields.read("depth", shape.depth);
     return shape;
 }
 
@@ -299,20 +302,21 @@ void GraphicsBinding::pushLayeredTexture(lua_State* L, const haylen::graphics::D
 int GraphicsBinding::viewTexture(lua_State* L) {
     const haylen::graphics::Texture& texture = lua::Userdata::check<haylen::graphics::Texture>(L, 1);
     haylen::graphics::Device::TextureView view{.type = texture.getType()};
+    std::optional<lua::Options> fields;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kViewFields});
-        lua::Table::readField(L, 2, "kind", view.type);
-        lua::Table::readField(L, 2, "mipLevel", view.mipLevel);
-        lua::Table::readField(L, 2, "layer", view.layer);
+        fields = lua::Options(L, 2, {kViewFields});
+        fields->read("kind", view.type);
+        fields->read("mipLevel", view.mipLevel);
+        fields->read("layer", view.layer);
     }
 
     const bool whole = view.type == haylen::gpu::Device::TextureType::Flat || view.type == haylen::gpu::Device::TextureType::Volume;
     view.mipLevels = texture.getMipLevels() - view.mipLevel;
     view.layers = whole ? 1 : (view.type == haylen::gpu::Device::TextureType::Cube ? 6 : texture.getLayers() - view.layer);
-    if (!lua_isnoneornil(L, 2)) {
-        lua::Table::readField(L, 2, "mipLevels", view.mipLevels);
-        lua::Table::readField(L, 2, "layers", view.layers);
+    if (fields) {
+        fields->read("mipLevels", view.mipLevels);
+        fields->read("layers", view.layers);
     }
 
     lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().createView(texture, view));
@@ -329,7 +333,8 @@ bool GraphicsBinding::hasField(lua_State* L, int index, const char* name) {
 // A texture made from its levels takes the bytes of each level from the list `levels`, which the table of options keeps alive while the device copies them.
 void GraphicsBinding::pushDataTexture(lua_State* L, int width, int height) {
     haylen::gpu::Device::PixelFormat format = haylen::gpu::Device::PixelFormat::Rgba8;
-    lua::Table::readField(L, 3, "format", format);
+    const lua::Options fields(L, 3, {lua::TypeConverter::kTextureOptionFields, kTextureDataFields});
+    fields.read("format", format);
     lua_getfield(L, 3, "levels");
     if (!lua_istable(L, -1)) {
         throw std::invalid_argument("A texture made in a format takes the bytes of each of its levels in the list \"levels\", the largest level first.");
@@ -347,7 +352,7 @@ void GraphicsBinding::pushDataTexture(lua_State* L, int width, int height) {
 
     lua_pop(L, 1);
     const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 3, {kTextureDataFields});
-    haylen::graphics::Device::TextureData data = readShape(L, width, height);
+    haylen::graphics::Device::TextureData data = readShape(L, kTextureDataFields, width, height);
     data.format = format;
     data.levels = levels;
     lua::Stack::push(L, lua::Runtime::getEngine(L).getGraphics().createTexture(data, options));
@@ -358,7 +363,8 @@ void GraphicsBinding::pushImageTexture(lua_State* L) {
     bool dynamic = false;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::readField(L, 2, "dynamic", dynamic);
+        const lua::Options fields(L, 2, {lua::TypeConverter::kTextureOptionFields, kImageTextureFields});
+        fields.read("dynamic", dynamic);
     }
 
     const haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2, {kImageTextureFields});
@@ -379,9 +385,9 @@ int GraphicsBinding::updateTexture(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kUpdateFields});
+    const lua::Options fields(L, 3, {kUpdateFields});
     int layer = 0;
-    lua::Table::readField(L, 3, "layer", layer);
+    fields.read("layer", layer);
     lua_getfield(L, 3, "region");
     const bool changedPart = !lua_isnil(L, -1);
     lua_pop(L, 1);
@@ -391,7 +397,7 @@ int GraphicsBinding::updateTexture(lua_State* L) {
     }
 
     haylen::math::Rect2D region;
-    lua::Table::readField(L, 3, "region", region);
+    fields.read("region", region);
     const auto whole = [](float value) { return std::trunc(value) == value; };
     if (!whole(region.x) || !whole(region.y) || !whole(region.width) || !whole(region.height)) {
         throw std::invalid_argument("The region of \"texture:update\" must hold whole pixels.");
@@ -851,8 +857,8 @@ int GraphicsBinding::beginCapture(lua_State* L) {
     haylen::math::Color clear = haylen::math::Color::transparent();
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kCaptureFields});
-        lua::Table::readField(L, 2, "clear", clear);
+        const lua::Options fields(L, 2, {kCaptureFields});
+        fields.read("clear", clear);
     }
 
     lua::Runtime::getEngine(L).getFrameComposer().beginCapture(lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1), clear);

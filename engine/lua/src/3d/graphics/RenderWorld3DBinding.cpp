@@ -21,6 +21,7 @@
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -92,24 +93,24 @@ std::vector<Material3D> RenderWorld3DBinding::readMaterials(lua_State* L, int in
 int RenderWorld3DBinding::add(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kInstanceFields});
+    const lua::Options fields(L, 2, {kInstanceFields});
 
     RenderWorld3D::InstanceOptions options;
-    lua::Table::readField(L, 2, "mesh", options.mesh);
+    fields.read("mesh", options.mesh);
     lua_getfield(L, 2, "materials");
     if (!lua_isnil(L, -1)) {
         options.materials = readMaterials(L, -1, "materials");
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, 2, "transform", options.transform);
-    lua::Table::readField(L, 2, "tint", options.tint);
-    lua::Table::readField(L, 2, "layers", options.layers);
-    lua::Table::readField(L, 2, "stencil", options.stencil);
-    lua::Table::readField(L, 2, "castsShadows", options.castsShadows);
-    lua::Table::readField(L, 2, "visible", options.visible);
-    lua::Table::readField(L, 2, "minDistance", options.minDistance);
-    lua::Table::readField(L, 2, "maxDistance", options.maxDistance);
-    lua::Table::readField(L, 2, "lodBias", options.lodBias);
+    fields.read("transform", options.transform);
+    fields.read("tint", options.tint);
+    fields.read("layers", options.layers);
+    fields.read("stencil", options.stencil);
+    fields.read("castsShadows", options.castsShadows);
+    fields.read("visible", options.visible);
+    fields.read("minDistance", options.minDistance);
+    fields.read("maxDistance", options.maxDistance);
+    fields.read("lodBias", options.lodBias);
     lua_getfield(L, 2, "outline");
     options.outline = readOutline(L);
     lua_pop(L, 1);
@@ -133,9 +134,9 @@ int RenderWorld3DBinding::raycast(lua_State* L) {
     RenderWorld3D::RaycastOptions options;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kRaycastFields});
-        lua::Table::readField(L, 3, "layers", options.layers);
-        lua::Table::readField(L, 3, "hidden", options.hidden);
+        const lua::Options fields(L, 3, {kRaycastFields});
+        fields.read("layers", options.layers);
+        fields.read("hidden", options.hidden);
     }
 
     const std::optional<RenderWorld3D::Hit> hit = world.raycast(ray, options);
@@ -181,10 +182,10 @@ std::optional<RenderWorld3D::Outline> RenderWorld3DBinding::readOutline(lua_Stat
 
     lua::Table::requireType(L, "outline", LUA_TTABLE);
     const int table = lua_gettop(L);
-    lua::Table::checkFields(L, table, {kOutlineFields});
-    lua::Table::readField(L, table, "color", outline.color);
-    lua::Table::readField(L, table, "width", outline.width);
-    lua::Table::readField(L, table, "hiddenOpacity", outline.hiddenOpacity);
+    const lua::Options fields(L, table, {kOutlineFields});
+    fields.read("color", outline.color);
+    fields.read("width", outline.width);
+    fields.read("hiddenOpacity", outline.hiddenOpacity);
     return outline;
 }
 
@@ -301,8 +302,8 @@ int RenderWorld3DBinding::writeTransforms(lua_State* L) {
     RenderWorld3D::TransformOptions options;
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
-        lua::Table::checkFields(L, 5, {kTransformFields});
-        lua::Table::readField(L, 5, "scale", options.scale);
+        const lua::Options fields(L, 5, {kTransformFields});
+        fields.read("scale", options.scale);
     }
 
     world.writeTransforms(instances, places, options);
@@ -373,31 +374,31 @@ int RenderWorld3DBinding::addLight(lua_State* L) {
     RenderWorld3D::LightOptions options;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kLightFields});
-        lua::Table::readField(L, 2, "type", options.type);
-        lua::Table::readField(L, 2, "color", options.color);
-        lua::Table::readField(L, 2, "groundColor", options.groundColor);
-        lua::Table::readField(L, 2, "intensity", options.intensity);
-        lua::Table::readField(L, 2, "position", options.position);
-        lua::Table::readField(L, 2, "direction", options.direction);
-        lua::Table::readField(L, 2, "range", options.range);
-        lua::Table::readField(L, 2, "innerConeAngle", options.innerConeAngle);
-        lua::Table::readField(L, 2, "outerConeAngle", options.outerConeAngle);
-        lua::Table::readField(L, 2, "castsShadows", options.castsShadows);
-        lua::Table::readField(L, 2, "shadowCascades", options.shadowCascades);
-        lua::Table::readField(L, 2, "shadowDistance", options.shadowDistance);
-        lua::Table::readField(L, 2, "shadowBias", options.shadowBias);
-        lua::Table::readField(L, 2, "shadowNormalBias", options.shadowNormalBias);
-        lua::Table::readField(L, 2, "shadowFilter", options.shadowFilter);
-        lua::Table::readField(L, 2, "sourceRadius", options.sourceRadius);
-        lua::Table::readField(L, 2, "sourceAngle", options.sourceAngle);
-        lua::Table::readField(L, 2, "shadowBlur", options.shadowBlur);
-        lua::Table::readField(L, 2, "contactShadows", options.contactShadows);
-        lua::Table::readField(L, 2, "lensFlare", options.lensFlare);
-        lua::Table::readField(L, 2, "lightShafts", options.lightShafts);
-        lua::Table::readField(L, 2, "size", options.size);
-        lua::Table::readField(L, 2, "widthAxis", options.widthAxis);
-        lua::Table::readField(L, 2, "visible", options.visible);
+        const lua::Options fields(L, 2, {kLightFields});
+        fields.read("type", options.type);
+        fields.read("color", options.color);
+        fields.read("groundColor", options.groundColor);
+        fields.read("intensity", options.intensity);
+        fields.read("position", options.position);
+        fields.read("direction", options.direction);
+        fields.read("range", options.range);
+        fields.read("innerConeAngle", options.innerConeAngle);
+        fields.read("outerConeAngle", options.outerConeAngle);
+        fields.read("castsShadows", options.castsShadows);
+        fields.read("shadowCascades", options.shadowCascades);
+        fields.read("shadowDistance", options.shadowDistance);
+        fields.read("shadowBias", options.shadowBias);
+        fields.read("shadowNormalBias", options.shadowNormalBias);
+        fields.read("shadowFilter", options.shadowFilter);
+        fields.read("sourceRadius", options.sourceRadius);
+        fields.read("sourceAngle", options.sourceAngle);
+        fields.read("shadowBlur", options.shadowBlur);
+        fields.read("contactShadows", options.contactShadows);
+        fields.read("lensFlare", options.lensFlare);
+        fields.read("lightShafts", options.lightShafts);
+        fields.read("size", options.size);
+        fields.read("widthAxis", options.widthAxis);
+        fields.read("visible", options.visible);
     }
 
     const LightInstance3D light = world.addLight(options);
@@ -421,10 +422,10 @@ int RenderWorld3DBinding::addOccluder(lua_State* L) {
     RenderWorld3D& world = checkWorld(L, 1);
     RenderWorld3D::OccluderOptions options;
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kOccluderFields});
-    lua::Table::readField(L, 2, "transform", options.transform);
-    lua::Table::readField(L, 2, "size", options.size);
-    lua::Table::readField(L, 2, "layers", options.layers);
+    const lua::Options fields(L, 2, {kOccluderFields});
+    fields.read("transform", options.transform);
+    fields.read("size", options.size);
+    fields.read("layers", options.layers);
 
     const OccluderInstance3D occluder = world.addOccluder(options);
     lua::Userdata::emplace<OccluderInstance3D>(L, occluder);

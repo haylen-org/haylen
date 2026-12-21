@@ -2,6 +2,7 @@
 
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -14,8 +15,8 @@
 #include "haylen/3d/spatial/Octree.hpp"
 #include "haylen/core/FloatBuffer.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -218,10 +219,10 @@ int SpatialIndexBinding::newOctree(lua_State* L) {
     haylen::spatial3d::Octree::Settings settings;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOctreeFields});
-        lua::Table::readField(L, 2, "maxEntries", settings.maxEntries);
-        lua::Table::readField(L, 2, "maxDepth", settings.maxDepth);
-        lua::Table::readField(L, 2, "looseness", settings.looseness);
+        const lua::Options fields(L, 2, {kOctreeFields});
+        fields.read("maxEntries", settings.maxEntries);
+        fields.read("maxDepth", settings.maxDepth);
+        fields.read("looseness", settings.looseness);
     }
 
     haylen::spatial3d::Octree tree(lua::Stack::read<haylen::math::Box3D>(L, 1), settings);

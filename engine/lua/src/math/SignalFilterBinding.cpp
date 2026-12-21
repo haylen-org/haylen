@@ -1,13 +1,14 @@
 #include "math/SignalFilterBinding.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/HampelFilter.hpp"
@@ -49,13 +50,6 @@ template <> struct Type<haylen::math::KalmanFilter> {
 
 namespace haylen::lua::math {
 
-void SignalFilterBinding::checkOptions(lua_State* L, std::span<const std::string_view> fields) {
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {fields});
-    }
-}
-
 bool SignalFilterBinding::readValues(lua_State* L, int index, int dimensions, std::span<float> values) {
     if (dimensions == 2 && lua_gettop(L) == index && lua::Stack::is<haylen::math::Vec2>(L, index)) {
         const haylen::math::Vec2 vector = lua::Stack::read<haylen::math::Vec2>(L, index);
@@ -89,12 +83,12 @@ int SignalFilterBinding::pushValues(lua_State* L, std::span<const float> values,
 }
 
 int SignalFilterBinding::newLowPass(lua_State* L) {
-    checkOptions(L, kLowPassFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kLowPassFields});
     float cutoff = 5.0F;
     int dimensions = 1;
-    if (lua_istable(L, 1)) {
-        lua::Table::readField(L, 1, "cutoff", cutoff);
-        lua::Table::readField(L, 1, "dimensions", dimensions);
+    if (fields) {
+        fields->read("cutoff", cutoff);
+        fields->read("dimensions", dimensions);
     }
 
     lua::Userdata::emplace<haylen::math::LowPassFilter>(L, cutoff, dimensions);
@@ -102,12 +96,12 @@ int SignalFilterBinding::newLowPass(lua_State* L) {
 }
 
 int SignalFilterBinding::newMovingAverage(lua_State* L) {
-    checkOptions(L, kWindowFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kWindowFields});
     int window = 10;
     int dimensions = 1;
-    if (lua_istable(L, 1)) {
-        lua::Table::readField(L, 1, "window", window);
-        lua::Table::readField(L, 1, "dimensions", dimensions);
+    if (fields) {
+        fields->read("window", window);
+        fields->read("dimensions", dimensions);
     }
 
     lua::Userdata::emplace<haylen::math::MovingAverage>(L, window, dimensions);
@@ -115,12 +109,12 @@ int SignalFilterBinding::newMovingAverage(lua_State* L) {
 }
 
 int SignalFilterBinding::newMedian(lua_State* L) {
-    checkOptions(L, kWindowFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kWindowFields});
     int window = 5;
     int dimensions = 1;
-    if (lua_istable(L, 1)) {
-        lua::Table::readField(L, 1, "window", window);
-        lua::Table::readField(L, 1, "dimensions", dimensions);
+    if (fields) {
+        fields->read("window", window);
+        fields->read("dimensions", dimensions);
     }
 
     lua::Userdata::emplace<haylen::math::MedianFilter>(L, window, dimensions);
@@ -128,14 +122,14 @@ int SignalFilterBinding::newMedian(lua_State* L) {
 }
 
 int SignalFilterBinding::newHampel(lua_State* L) {
-    checkOptions(L, kHampelFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kHampelFields});
     int window = 7;
     float threshold = 3.0F;
     int dimensions = 1;
-    if (lua_istable(L, 1)) {
-        lua::Table::readField(L, 1, "window", window);
-        lua::Table::readField(L, 1, "threshold", threshold);
-        lua::Table::readField(L, 1, "dimensions", dimensions);
+    if (fields) {
+        fields->read("window", window);
+        fields->read("threshold", threshold);
+        fields->read("dimensions", dimensions);
     }
 
     lua::Userdata::emplace<haylen::math::HampelFilter>(L, window, threshold, dimensions);
@@ -143,14 +137,14 @@ int SignalFilterBinding::newHampel(lua_State* L) {
 }
 
 int SignalFilterBinding::newKalman(lua_State* L) {
-    checkOptions(L, kKalmanFields);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kKalmanFields});
     float processNoise = 0.01F;
     float measurementNoise = 1.0F;
     int dimensions = 1;
-    if (lua_istable(L, 1)) {
-        lua::Table::readField(L, 1, "processNoise", processNoise);
-        lua::Table::readField(L, 1, "measurementNoise", measurementNoise);
-        lua::Table::readField(L, 1, "dimensions", dimensions);
+    if (fields) {
+        fields->read("processNoise", processNoise);
+        fields->read("measurementNoise", measurementNoise);
+        fields->read("dimensions", dimensions);
     }
 
     lua::Userdata::emplace<haylen::math::KalmanFilter>(L, processNoise, measurementNoise, dimensions);

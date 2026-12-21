@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -33,13 +34,13 @@ haylen::net::WebSocket::Reconnect NetBinding::readReconnect(lua_State* L, int in
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {kReconnectOptions});
+    const lua::Options fields(L, index, {kReconnectOptions});
     reconnect.enabled = true;
-    lua::Table::readField(L, index, "initialDelay", reconnect.initialDelay);
-    lua::Table::readField(L, index, "maxDelay", reconnect.maxDelay);
-    lua::Table::readField(L, index, "multiplier", reconnect.multiplier);
-    lua::Table::readField(L, index, "jitter", reconnect.jitter);
-    lua::Table::readField(L, index, "maxAttempts", reconnect.maxAttempts);
+    fields.read("initialDelay", reconnect.initialDelay);
+    fields.read("maxDelay", reconnect.maxDelay);
+    fields.read("multiplier", reconnect.multiplier);
+    fields.read("jitter", reconnect.jitter);
+    fields.read("maxAttempts", reconnect.maxAttempts);
     return reconnect;
 }
 
@@ -50,10 +51,10 @@ int NetBinding::connectWebSocket(lua_State* L) {
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSocketOptions});
-        lua::Table::readField(L, 2, "protocols", options.protocols);
-        lua::Table::readField(L, 2, "maxMessageSize", options.maxMessageSize);
-        lua::Table::readField(L, 2, "connectTimeout", options.connectTimeout);
+        const lua::Options fields(L, 2, {kSocketOptions});
+        fields.read("protocols", options.protocols);
+        fields.read("maxMessageSize", options.maxMessageSize);
+        fields.read("connectTimeout", options.connectTimeout);
         if (lua_getfield(L, 2, "reconnect") != LUA_TNIL) {
             options.reconnect = readReconnect(L, lua_gettop(L));
         }

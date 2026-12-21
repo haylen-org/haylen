@@ -17,6 +17,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -41,15 +42,15 @@ int Skin3DBinding::create(lua_State* L) {
         lua_rawgeti(L, 2, place);
         lua::Table::requireItemType(L, "joints", place, LUA_TTABLE);
         const int entry = lua_gettop(L);
-        lua::Table::checkFields(L, entry, {kJointFields});
+        const lua::Options fields(L, entry, {kJointFields});
         lua_Integer bone = 0;
-        lua::Table::readField(L, entry, "bone", bone);
+        fields.read("bone", bone);
         if (bone < 1) {
             throw std::invalid_argument(std::format("Joint {} of a skin names its bone by its place counted from 1, while it was given {}.", place, bone));
         }
 
         Skin3D::Joint joint{.bone = static_cast<std::size_t>(bone - 1)};
-        lua::Table::readField(L, entry, "inverseBindMatrix", joint.inverseBindMatrix);
+        fields.read("inverseBindMatrix", joint.inverseBindMatrix);
         lua_pop(L, 1);
         joints.push_back(joint);
     }
@@ -73,9 +74,9 @@ int Skin3DBinding::weightsFromGltf(lua_State* L) {
     lua_Integer influences = 4;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kWeightsFields});
-        lua::Table::readField(L, 4, "primitive", primitive);
-        lua::Table::readField(L, 4, "influences", influences);
+        const lua::Options fields(L, 4, {kWeightsFields});
+        fields.read("primitive", primitive);
+        fields.read("influences", influences);
     }
 
     const std::size_t primitives = document.meshes[mesh].primitives.size();
@@ -220,8 +221,8 @@ int Skin3DBinding::skin(lua_State* L) {
     normals.clear();
     if (!lua_isnoneornil(L, 6)) {
         luaL_checktype(L, 6, LUA_TTABLE);
-        lua::Table::checkFields(L, 6, {kSkinFields});
-        lua::Table::readField(L, 6, "dualQuaternions", dualQuaternions);
+        const lua::Options fields(L, 6, {kSkinFields});
+        fields.read("dualQuaternions", dualQuaternions);
         lua_getfield(L, 6, "normals");
         if (!lua_isnil(L, -1)) {
             VertexBuffers3D::read(lua::Userdata::check<haylen::core::FloatBuffer>(L, -1).getValues(), count, normals, "normals");

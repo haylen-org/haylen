@@ -20,6 +20,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -44,16 +45,16 @@ template <> struct Type<haylen::core::SceneLoad> {
 namespace haylen::lua::core {
 
 // A transition with a duration draws the effect that `effect` names, with its direction and color, or a custom effect table, and fades through its color, black by default, without one.
-haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L, int index) {
+haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields) {
     haylen::core::SceneManager::Transition transition;
-    if (index == 0) {
+    if (!fields) {
         return transition;
     }
 
-    lua::Table::readField(L, index, "duration", transition.duration);
-    lua::Table::readField(L, index, "ease", transition.ease);
-    lua::Table::readField(L, index, "blockInput", transition.blockInput);
-    lua::Table::readField(L, index, "reducedMotion", transition.motionReduction);
+    fields->read("duration", transition.duration);
+    fields->read("ease", transition.ease);
+    fields->read("blockInput", transition.blockInput);
+    fields->read("reducedMotion", transition.motionReduction);
 
     if (lua_getfield(L, index, "effect") == LUA_TTABLE) {
         lua_getfield(L, index, "color");
@@ -79,9 +80,9 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
     // The renderers offer the built-in effects to the scene manager by name, such as the effects of the 2D renderer.
     std::string name(kDefaultEffect);
     haylen::core::TransitionEffect::Options options;
-    lua::Table::readField(L, index, "effect", name);
-    lua::Table::readField(L, index, "direction", options.direction);
-    lua::Table::readField(L, index, "color", options.color);
+    fields->read("effect", name);
+    fields->read("direction", options.direction);
+    fields->read("color", options.color);
 
     std::shared_ptr<haylen::core::TransitionEffect> effect = lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().makeEffect(name, options);
     if (!effect) {
@@ -96,16 +97,16 @@ haylen::core::SceneManager::Transition SceneBinding::readTransition(lua_State* L
     return transition;
 }
 
-haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int index) {
-    haylen::core::SceneManager::Options options{.transition = readTransition(L, index)};
-    if (index == 0) {
+haylen::core::SceneManager::Options SceneBinding::readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields) {
+    haylen::core::SceneManager::Options options{.transition = readTransition(L, index, fields)};
+    if (!fields) {
         return options;
     }
 
-    lua::Table::readField(L, index, "loadingDelay", options.loadingDelay);
-    lua::Table::readField(L, index, "minimumLoadingTime", options.minimumLoadingTime);
-    lua::Table::readField(L, index, "loadingFadeOut", options.loadingFadeOut);
-    lua::Table::readField(L, index, "unloadBeforeLoad", options.unloadBeforeLoad);
+    fields->read("loadingDelay", options.loadingDelay);
+    fields->read("minimumLoadingTime", options.minimumLoadingTime);
+    fields->read("loadingFadeOut", options.loadingFadeOut);
+    fields->read("unloadBeforeLoad", options.unloadBeforeLoad);
 
     if (lua_getfield(L, index, "parameters") != LUA_TNIL) {
         options.parameters = lua::VariantConverter::read(L, -1);
@@ -144,23 +145,12 @@ void SceneBinding::pushLoad(lua_State* L, haylen::core::SceneLoad& load) {
     lua::Userdata::emplace<haylen::core::SceneLoad>(L, load.weak_from_this());
 }
 
-// Returns the index of the options table at index once its fields are checked, or 0 when the call passes no options.
-int SceneBinding::checkOptions(lua_State* L, int index, std::span<const std::string_view> fields) {
-    if (lua_isnoneornil(L, index)) {
-        return 0;
-    }
-
-    luaL_checktype(L, index, LUA_TTABLE);
-    lua::Table::checkFields(L, index, {fields});
-    return index;
-}
-
 // Reads the change of a push or a replace, with the scene at index 1 and its options at index 2.
 haylen::core::SceneManager::Options SceneBinding::readChange(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     (void)lua::core::ScriptedScene::readProcessMode(L, 1);
-    const int options = checkOptions(L, 2, kChangeFields);
-    return readOptions(L, options);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kChangeFields});
+    return readOptions(L, 2, fields);
 }
 
 // Asks for a change with `push(scene, options)`, which returns nothing, since the events of the scenes tell how the change goes.
@@ -177,21 +167,21 @@ int SceneBinding::replace(lua_State* L) {
 }
 
 int SceneBinding::pop(lua_State* L) {
-    const int options = checkOptions(L, 1, kTransitionFields);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().pop(readTransition(L, options));
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransitionFields});
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().pop(readTransition(L, 1, fields));
     return 0;
 }
 
 int SceneBinding::popTo(lua_State* L) {
     const auto level = lua::Stack::read<std::size_t>(L, 1);
-    const int options = checkOptions(L, 2, kTransitionFields);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popTo(level, readTransition(L, options));
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kTransitionFields});
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popTo(level, readTransition(L, 2, fields));
     return 0;
 }
 
 int SceneBinding::popToRoot(lua_State* L) {
-    const int options = checkOptions(L, 1, kTransitionFields);
-    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popToRoot(readTransition(L, options));
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransitionFields});
+    lua::Runtime::getEngine(L).getService<haylen::core::SceneManager>().popToRoot(readTransition(L, 1, fields));
     return 0;
 }
 
