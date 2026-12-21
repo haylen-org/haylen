@@ -261,7 +261,7 @@ TEST_F(UiLuaTest, HandsEventValuesAndListenersToLua) {
         ui = require('haylen.ui')
         seen = {}
         heard = {}
-        listener = ui.onEvent(function(event) heard[#heard + 1] = event.id .. ':' .. event.name .. ':' .. tostring(event.gui == menu) end)
+        listener = ui.on('event', function(event) heard[#heard + 1] = event.id .. ':' .. event.name .. ':' .. tostring(event.gui == menu) end)
         menu = ui.mount(ui.column{
             ui.list{id = 'slots', items = {{id = 'slot1', text = 'Slot 1'}}, onSelect = function(event) seen[#seen + 1] = event.id .. ' ' .. event.name .. ' ' .. event.item end},
             ui.dialog{id = 'quit', buttons = {{id = 'stay', text = 'Stay'}, {id = 'leave', text = 'Leave'}}, onAnswer = function(event) seen[#seen + 1] = event.id .. ' ' .. event.button end},
@@ -286,7 +286,8 @@ TEST_F(UiLuaTest, HandsEventValuesAndListenersToLua) {
 
     // Lua turns an empty table into an empty JSON object, and list properties read it as an empty list.
     EXPECT_EQ(fixture.lua("ui.mount(ui.column{ui.list{items = {}}, ui.tree{items = {}, expanded = {}}, ui.table{columns = {}, rows = {}}, ui.dialog{buttons = {}}}) return 'ok'"), "ok");
-    EXPECT_NE(fixture.lua("listener = ui.onEvent('not a function')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("listener = ui.on('event', 'not a function')").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.on('click', function() end)").find("The module \"haylen.ui\" has no event \"click\". Its only event is \"event\"."), std::string::npos);
 }
 
 TEST_F(UiLuaTest, EndsEventListenersWithTheirOwner) {
@@ -297,7 +298,7 @@ TEST_F(UiLuaTest, EndsEventListenersWithTheirOwner) {
         heard = {}
         menu = ui.mount(ui.button{id = 'play', text = 'Play'}, {placement = 'screen'})
         scene.push({enter = function(self)
-            ui.onEvent(function(event) if event.name == 'click' then heard[#heard + 1] = event.id end end, {owner = self})
+            ui.on('event', function(event) if event.name == 'click' then heard[#heard + 1] = event.id end end, {owner = self})
         end})
     )");
     // clang-format on
@@ -309,8 +310,8 @@ TEST_F(UiLuaTest, EndsEventListenersWithTheirOwner) {
     fixture.frames(2);
     click("menu", "play");
     EXPECT_EQ(fixture.lua("return table.concat(heard, ',')"), "play");
-    EXPECT_NE(fixture.lua("ui.onEvent(function() end, {depth = 1})").find("Unknown option \"depth\""), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.onEvent(function() end, {owner = 3})").find("An owner must be a table or a userdata"), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.on('event', function() end, {depth = 1})").find("Unknown option \"depth\""), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.on('event', function() end, {owner = 3})").find("An owner must be a table or a userdata"), std::string::npos);
 }
 
 TEST_F(UiLuaTest, ReplacesChildrenAndUnmounts) {

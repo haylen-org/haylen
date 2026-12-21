@@ -276,7 +276,7 @@ TEST_F(CollectionLuaTest, RunsNoLuaWhileIdle) {
             for i = 1, count do page[i] = {id = 'e' .. (first + i - 1), type = 'entry', title = 'Entry ' .. (first + i - 1)} end
             return page
         end})
-        ui.onEvent(function() events = events + 1 end)
+        ui.on('event', function() events = events + 1 end)
     )");
     // clang-format on
     fixture.frames(30);

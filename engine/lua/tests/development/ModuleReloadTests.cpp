@@ -378,7 +378,7 @@ timers[#timers + 1] = timer.every(1, function() end)
 tween.to(target, 10, {x = 100}, {tag = 'module'})
 debug.addMonitor('module', function() return 1 end)
 ui.mount(ui.label{text = 'Module'})
-ui.onEvent(function() end)
+ui.on('event', function() end)
 require('haylen.bridge').on('app.ping', function() pings = pings + 1 end)
 return {}
 )";

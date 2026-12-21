@@ -892,7 +892,7 @@ print(haylen.autoloads.music == music)
 
 ## Subscription scopes
 
-A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `haylen.spawn`, `ui.mount`, `ui.onEvent`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preloadAsync`.
+A listener, a timer or a tween that outlives the thing it belongs to keeps running code for something that is gone. Owners prevent that. Every function that registers something takes an `owner` option, a table or a userdata, and ends what it registered when the owner ends. These functions take an owner: `events.on`, `signal:connect`, `net.connectWebSocket`, `socket:on`, `timer.after`, `timer.every`, every tween of `haylen.tween`, `jobs.spawn`, `haylen.spawn`, `ui.mount`, `ui.on`, `debug.addMonitor`, `world:on` of `haylen.physics3d`, and the progress function of `assets.preloadAsync`.
 
 The function `haylen.spawn(fn, {owner})` runs a task that the owner holds. The task stops for good with its owner, so it never resumes, even when a promise it waits for settles later.
 

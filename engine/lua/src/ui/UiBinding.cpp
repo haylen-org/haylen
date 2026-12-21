@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1196,14 +1197,20 @@ int UiBinding::themeSound(lua_State* L) {
     return 1;
 }
 
-// Calls `listener(event)` for every event of every mounted GUI with `onEvent(listener[, {owner = scene}])` and returns the connection. The listener ends when its owner is released, such as a scene when it unloads, and without the option it belongs to the default owner.
-int UiBinding::onEvent(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TFUNCTION);
+// Calls `listener(event)` for every event of every mounted GUI with `on('event', listener[, {owner = scene}])` and returns the connection. The listener ends when its owner is released, such as a scene when it unloads, and without the option it belongs to the default owner.
+int UiBinding::on(lua_State* L) {
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
+    if (name != "event") {
+        const std::string message = std::format("The module \"haylen.ui\" has no event \"{}\". Its only event is \"event\".", name);
+        return luaL_error(L, "%s", message.c_str());
+    }
+
+    luaL_checktype(L, 2, LUA_TFUNCTION);
     int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kEventFields});
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kEventFields});
+        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
             lua::Owners::checkOwner(L, -1);
             owner = lua_gettop(L);
         }
@@ -1218,7 +1225,7 @@ int UiBinding::onEvent(lua_State* L) {
         options.owner = lua::Owners::getLifetime(L, owner);
     }
 
-    auto function = std::make_shared<lua::Owners::Function>(L, 1, owner);
+    auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
@@ -1540,7 +1547,7 @@ int UiBinding::open(lua_State* L) {
         {"setForcedColors", &lua::Binding::native<&setForcedColors>},
         {"textScale", &lua::Binding::native<&textScale>},
         {"kinds", &lua::Binding::native<&kinds>},
-        {"onEvent", &lua::Binding::native<&onEvent>},
+        {"on", &lua::Binding::native<&on>},
         {nullptr, nullptr},
     };
     // clang-format on

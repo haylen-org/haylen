@@ -4563,11 +4563,11 @@ for _, kind in ipairs(ui.kinds()) do
 end
 ```
 
-### ui.onEvent(listener, options)
+### ui.on(name, listener, options)
 
-Calls `listener(event)` for every event of every mounted GUI, with the same table that [handlers](#events-and-handlers) receive. It returns a `haylen.Connection`, whose `disconnect()` method stops the listener and whose `connected` property is `true` until then. Listeners run before the handlers of the node. Use it for screens loaded from JSON, for a sound on every click, or for analytics. The field `event.gui` is `nil` for GUIs that C++ code mounted.
+With `name` set to `'event'`, calls `listener(event)` for every event of every mounted GUI, with the same table that [handlers](#events-and-handlers) receive. It returns a `haylen.Connection`, whose `disconnect()` method stops the listener and whose `connected` property is `true` until then. Listeners run before the handlers of the node. Use it for screens loaded from JSON, for a sound on every click, or for analytics. The field `event.gui` is `nil` for GUIs that C++ code mounted.
 
-The table `options` is optional and takes `owner`, a table or userdata. The listener ends when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). Without an `owner`, the listener takes the default owner. An unknown key raises `Unknown option "<key>".`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. An error inside a listener stops the app and shows the error screen with the message and its stack trace.
+The table `options` is optional and takes `owner`, a table or userdata. The listener ends when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). Without an `owner`, the listener takes the default owner. Any other `name` raises `The module "haylen.ui" has no event "<name>". Its only event is "event".`. An unknown key raises `Unknown option "<key>".`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. An error inside a listener stops the app and shows the error screen with the message and its stack trace.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4575,7 +4575,7 @@ local audio = require('haylen.audio')
 local ui = require('haylen.ui')
 
 local click = assets.load('sfx/click.wav')
-local sounds = ui.onEvent(function(event)
+local sounds = ui.on('event', function(event)
     if event.name == 'click' then
         audio.play(click, {bus = 'ui'})
     end
@@ -4589,7 +4589,7 @@ local ui = require('haylen.ui')
 local shop = {}
 
 function shop:enter()
-    ui.onEvent(function(event)
+    ui.on('event', function(event)
         if event.name == 'click' then
             print('Clicked ' .. event.id .. '.')
         end

@@ -638,7 +638,7 @@ tween.to(title, 0.6, {opacity = 1, offset = math2d.vec2(0, 0)}, {ease = 'backOut
 
 Every node can also report its life and the pointer. The events `mount` and `unmount` tell when the node joins and leaves its GUI. The events `show` and `hide` tell when it starts and stops drawing. The events `hover`, `press`, `drag`, `release` and `scroll` report the pointer with positions and distances, which a custom control or a draggable card builds on. A node reports them only while it has a handler for them, because watching them costs a check every frame. The [reference](../lua-api/ui.md#the-events-of-every-kind) gives their values.
 
-The function [`ui.onEvent(listener)`](../lua-api/ui.md#uioneventlistener-options) hears every event of every mounted GUI. It suits screens loaded from JSON, a sound for every click and analytics.
+The function [`ui.on('event', listener)`](../lua-api/ui.md#uionname-listener-options) hears every event of every mounted GUI. It suits screens loaded from JSON, a sound for every click and analytics.
 
 ```lua
 local assets = require('haylen.assets')
@@ -646,7 +646,7 @@ local audio = require('haylen.audio')
 local ui = require('haylen.ui')
 
 local click = assets.load('sfx/click.wav')
-ui.onEvent(function(event)
+ui.on('event', function(event)
     if event.name == 'click' then
         audio.play(click, {bus = 'ui'})
     end

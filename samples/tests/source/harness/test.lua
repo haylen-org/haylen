@@ -103,7 +103,7 @@ function Test:frame(options)
         self:footer(options.hint, stage and options.controls ~= nil),
     }
     self.gui = ui.mount(ui.column{id = 'frame', padding = 24, gap = 12, onCancel = function() self:cancel() end, children = children}, {owner = self})
-    ui.onEvent(function(event)
+    ui.on('event', function(event)
         if Test.controlEvents[event.name] then
             Test.statusDue(self)
         end
