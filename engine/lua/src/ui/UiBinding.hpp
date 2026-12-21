@@ -44,6 +44,9 @@ class UiBinding final {
     // Returns the GUI of the userdata at the index, or null for any other value.
     [[nodiscard]] static std::shared_ptr<haylen::ui::Gui> toGui(lua_State* L, int index);
 
+    // Returns the GUI of the method that runs, the userdata at index 1, or raises an error for any other value.
+    [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
+
     [[nodiscard]] static haylen::plugins::UiPlugin& getPlugin(lua_State* L);
 
   private:
@@ -80,7 +83,6 @@ class UiBinding final {
     static void pushCell(lua_State* L, const haylen::ui::NodeEvent::Cell& cell);
     static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
     template <typename Mount> static void pushGuiEvent(lua_State* L, const Mount& event);
-    [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
 
     static int mount(lua_State* L);
     static int guiSet(lua_State* L);

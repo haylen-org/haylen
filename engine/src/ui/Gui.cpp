@@ -18,6 +18,7 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
 #include "ui/motion/MotionSet.hpp"
 
 namespace haylen::ui {
@@ -129,6 +130,48 @@ void Gui::release(Component& component) {
     component.relayoutRoots = nullptr;
     for (const auto& child : component.getChildren()) {
         release(*child);
+    }
+}
+
+GuiHandover::Kept Gui::saveHandover() const {
+    GuiHandover::Kept kept{.root = root->getKey()};
+    saveHandoverFrom(*root, kept);
+    return kept;
+}
+
+void Gui::saveHandoverFrom(const Component& component, GuiHandover::Kept& kept) {
+    NodeStateStore::State state;
+    component.saveKeptState(state);
+    if (!state.isEmpty()) {
+        kept.states.save(component.key, std::move(state));
+    }
+
+    if (component.getInteraction().has(InteractionState::State::Focused)) {
+        kept.focused = component.key;
+    }
+
+    for (const auto& child : component.getChildren()) {
+        saveHandoverFrom(*child, kept);
+    }
+}
+
+void Gui::takeHandover(Context& context, GuiHandover::Kept& kept) {
+    takeHandoverFrom(context, *root, kept);
+}
+
+// The node of the focused key asks for the focus as an autofocus does, so it takes it in its first frame.
+void Gui::takeHandoverFrom(Context& context, Component& component, GuiHandover::Kept& kept) {
+    if (const std::optional<NodeStateStore::State> state = kept.states.take(component.key)) {
+        component.restoreKeptState(*state);
+    }
+
+    if (kept.focused == component.key) {
+        component.requestFocus(context);
+        kept.focused.reset();
+    }
+
+    for (const auto& child : component.getChildren()) {
+        takeHandoverFrom(context, *child, kept);
     }
 }
 
@@ -513,11 +556,15 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
         context.pushReshape(fading, root->getArrangedRect().getCenter());
     }
 
+    GuiInspector& inspector = context.getInspector();
+    const std::size_t firstRecorded = inspector.getRecordedCount();
     root->draw(context);
 
     if (faded) {
         context.popReshape();
     }
+
+    inspector.drawLayoutBounds(firstRecorded);
 
     root->noticeStoppedDrawing(context);
     context.setAreaConditions(outerArea);

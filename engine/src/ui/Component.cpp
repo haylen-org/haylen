@@ -27,7 +27,10 @@
 #include "haylen/ui/input/InputContext.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintStats.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/StyleStats.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
 #include "ui/OverlayWindow.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -577,6 +580,15 @@ void Component::recordPaint(Context& context) {
     const math::Rect area = getPaintArea();
     const math::Insets padding = getStylePadding();
     const bool repainting = isRepaintDue(context);
+    PaintStats& stats = context.getPaintStats();
+    if (repainting) {
+        ++stats.records;
+    } else if (highlightDirty) {
+        ++stats.highlights;
+    } else {
+        ++stats.kept;
+    }
+
     if (repainting) {
         paintDirty = false;
         highlightDirty = true;
@@ -838,6 +850,9 @@ void Component::draw(Context& context) {
     drawnBounds = bounds;
     unliftedBounds = layoutBounds.translated(context.getUnliftedTranslation() + transform->offset);
     drawnFrame = context.getFrame();
+    if (GuiInspector& inspector = context.getInspector(); inspector.isRecording()) {
+        inspector.noteDrawn(context, *this, bounds);
+    }
 
     ImGui::PushID(static_cast<int>(key.getValue()));
     drawId = ImGui::GetID("##node");
@@ -1428,11 +1443,16 @@ void Component::updateStyle(Context& context, bool measuring) {
         return;
     }
 
+    StyleStats& stats = context.getStyleStats();
+    ++stats.changes;
     const ResolvedStyle* found = styleCache->find(stateKey, revision);
     if (found == nullptr) {
         ResolvedStyle& stored = styleCache->store(stateKey, revision);
         StyleResolver::resolve(context, layers, getKindDescriptor().getParts(), stateKey, stored);
         found = &stored;
+        ++stats.resolves;
+    } else {
+        ++stats.cacheHits;
     }
 
     const std::uint8_t reach = resolvedStyle != nullptr ? layers.getReach(styleKey, stateKey) : StyleBlock::kReachBox | StyleBlock::kReachText;

@@ -406,6 +406,7 @@ set(HAYLEN_TEST_SOURCES
   ui/editing/TextWindowTests.cpp
   ui/FocusRingTests.cpp
   ui/GuiAnchorTests.cpp
+  ui/GuiHandoverTests.cpp
   ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
   ui/LabelTests.cpp
@@ -448,6 +449,7 @@ set(HAYLEN_TEST_SOURCES
   ui/TimelineTests.cpp
   ui/TreeTableTests.cpp
   ui/tools/FuzzyMatchTests.cpp
+  ui/tools/GuiInspectorTests.cpp
   ui/tools/PropertyEditorsTests.cpp
   ui/tools/UndoStackTests.cpp
   ui/UiRedrawTests.cpp

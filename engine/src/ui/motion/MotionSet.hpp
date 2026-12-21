@@ -87,6 +87,17 @@ class MotionSet final {
     // How many nodes move.
     [[nodiscard]] std::size_t getRunningCount() const noexcept;
 
+    // One property of the node or of a part that moves to its style, for the tools: the place among the node and its parts, 0 for the node, with how it moves and the seconds it moved.
+    struct Moving {
+        std::size_t part = 0;
+        Transition::Property property = Transition::Property::Background;
+        Transition transition;
+        float elapsed = 0.0F;
+    };
+
+    // Lists the properties of the node that move to its style.
+    void collectMoving(const Component& node, std::vector<Moving>& out) const;
+
   private:
     // Where the numbers of a motion stand after a step: whether they still move and whether they passed the middle, where what has no number switches to its target.
     struct Progress {

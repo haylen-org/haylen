@@ -422,6 +422,19 @@ MotionSet::Slot& MotionSet::acquire(Component& node) {
     return slot;
 }
 
+void MotionSet::collectMoving(const Component& node, std::vector<Moving>& out) const {
+    const Slot* slot = findSlot(node);
+    if (slot == nullptr || !slot->styleMoving) {
+        return;
+    }
+
+    for (const Channel& channel : slot->channels) {
+        if (channel.progress.running) {
+            out.push_back({.part = channel.part, .property = channel.property, .transition = channel.transition, .elapsed = channel.elapsed});
+        }
+    }
+}
+
 MotionSet::Slot* MotionSet::findSlot(const Component& node) const noexcept {
     return node.motionSlot != kNoSlot ? slots[node.motionSlot].get() : nullptr;
 }

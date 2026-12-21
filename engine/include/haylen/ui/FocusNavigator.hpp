@@ -251,6 +251,22 @@ class FocusNavigator final {
     [[nodiscard]] const Gui* getFocusedGui() const noexcept;
     [[nodiscard]] std::string_view getFocusedName() const noexcept;
 
+    // A target of the last frame as the search of the focus sees it, for the tools: the node and the item and part of a collection cell it belongs to, its GUI, which is only compared, its bounds on the screen, and whether it holds the focus, is a play area, showed inside the clip of its window and takes text.
+    struct DrawnTarget {
+        std::string_view node;
+        std::string_view item;
+        std::string_view part;
+        const Gui* gui = nullptr;
+        math::Rect bounds;
+        bool focused = false;
+        bool play = false;
+        bool shown = false;
+        bool inputable = false;
+    };
+
+    // Lists the targets of the last frame in the order they drew. The names stay valid until the next frame draws.
+    void collectTargets(std::vector<DrawnTarget>& out) const;
+
     // The item and the part of a collection cell that hold the focus, empty outside cells.
     [[nodiscard]] std::string_view getFocusedItem() const noexcept;
     [[nodiscard]] std::string_view getFocusedPart() const noexcept;

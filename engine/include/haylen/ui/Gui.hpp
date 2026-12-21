@@ -20,6 +20,7 @@
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/GuiHandover.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
@@ -68,6 +69,10 @@ class Gui final {
 
     // Returns the collection with the id, and throws for an unknown id or a node of another kind.
     [[nodiscard]] Collection& getCollection(std::string_view id) const;
+
+    // Keeps what the person did to the nodes for a GUI that a hot reload builds in the place of this one, and takes over what the person did to the nodes of the same keys in the GUI that this one replaces, the focus included.
+    [[nodiscard]] GuiHandover::Kept saveHandover() const;
+    void takeHandover(Context& context, GuiHandover::Kept& kept);
 
     // Returns the current value of every property of a node, which reads back into the same node, or nothing for an unknown id.
     [[nodiscard]] std::optional<core::Json> getProperties(std::string_view id) const;
@@ -222,6 +227,8 @@ class Gui final {
     void deliver(const EventQueue& found);
     void adopt(Component& component);
     void release(Component& component);
+    static void saveHandoverFrom(const Component& component, GuiHandover::Kept& kept);
+    static void takeHandoverFrom(Context& context, Component& component, GuiHandover::Kept& kept);
     void clearChanges() noexcept;
 
     [[nodiscard]] Built build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const;

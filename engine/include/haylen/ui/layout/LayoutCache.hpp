@@ -31,6 +31,11 @@ class LayoutCache final {
     // Keeps a measure, which takes the place of the oldest one once the ring is full.
     void store(const LayoutContext& layout, const Constraints& constraints, math::Vec2 size, std::optional<float> baseline) noexcept;
 
+    // The measure the node worked out last, or null until it measures after a change, which tells the tools the room it was offered and the size it took.
+    [[nodiscard]] const Measure* getLast() const noexcept {
+        return count == 0 ? nullptr : &measures[(next + kMeasures - 1) % kMeasures];
+    }
+
     // Forgets every measure and asks for the next arrange, as a change in the node or in a node inside it does.
     void invalidate() noexcept;
 

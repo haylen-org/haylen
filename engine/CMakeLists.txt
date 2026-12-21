@@ -1023,6 +1023,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/FocusSearch.cpp
   src/ui/IconColor.cpp
   src/ui/Gui.cpp
+  src/ui/GuiHandover.cpp
   src/ui/ImGuiConverter.cpp
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
@@ -1097,6 +1098,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Theme.cpp
   src/ui/tools/BuiltInEditors.cpp
   src/ui/tools/FuzzyMatch.cpp
+  src/ui/tools/GuiInspector.cpp
   src/ui/tools/PropertyEditors.cpp
   src/ui/tools/UndoStack.cpp
   src/ui/tools/VariantJson.cpp

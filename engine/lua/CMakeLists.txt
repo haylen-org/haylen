@@ -333,6 +333,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/WeakReference.cpp
   src/ui/CollectionBinding.cpp
   src/ui/ImGuiBinding.cpp
+  src/ui/InspectorBinding.cpp
   src/ui/NavigationBinding.cpp
   src/ui/NodeBinding.cpp
   src/ui/ScriptedItemSource.cpp

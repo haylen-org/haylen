@@ -3525,6 +3525,128 @@ local scale, followsSystem = ui.textScale()
 print('Text draws at ' .. scale .. ' times its size.')
 ```
 
+## Inspecting GUIs
+
+These functions show the development tools what the GUIs hold, so a tool or a test finds why a node sits where it sits, looks the way it looks or takes the focus. The [developer tools guide](../tools/developer-tools.md#the-gui-inspector) explains how to use them. The tree and the style of one GUI come from its methods [`gui:inspect`](#guiinspect) and [`gui:inspectStyle`](#guiinspectstyleid). Sizes and positions are in the design coordinates of screen canvases, like `gui:bounds`. A UI that nobody inspects records nothing, so these tools cost nothing until they are on.
+
+### ui.setInspecting(inspecting)
+
+Turns the inspector of the GUIs on or off. While it is on, every node records the clip it draws in, which [`gui:inspect`](#guiinspect) reports, and the events of the nodes join the [event log](#uieventlog). Turning it off clears the log.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setInspecting(true)
+```
+
+### ui.inspecting()
+
+Returns `true` while the inspector of the GUIs is on.
+
+```lua
+local ui = require('haylen.ui')
+
+print('The inspector is ' .. (ui.inspecting() and 'on' or 'off') .. '.')
+```
+
+### ui.setLayoutBoundsVisible(visible)
+
+Draws the layout of every node over the GUIs, or stops drawing it. The margin of a node shades in orange, its padding in green, its border box outlines in blue, and a clip that cuts the node outlines in red, so a node that takes more or less room than you expect shows at once.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setLayoutBoundsVisible(true)
+```
+
+### ui.layoutBoundsVisible()
+
+Returns `true` while the layout of the nodes draws over the GUIs.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setLayoutBoundsVisible(not ui.layoutBoundsVisible())
+```
+
+### ui.focusPath()
+
+Returns the path of the focus, or `nil` when no mounted GUI holds it. The field `gui` is the [`Gui`](#gui) that holds it, `nodes` lists the nodes from the root of that GUI to the focused node, each a table with its `kind` and its `id`, which is `nil` for a node without one, and `item` and `part` tell the item and the part of a [collection](#uicollectionproperties) cell that holds the focus, as in [`ui.focused`](#uifocused).
+
+```lua
+local ui = require('haylen.ui')
+
+local path = ui.focusPath()
+if path then
+    local names = {}
+    for _, node in ipairs(path.nodes) do
+        names[#names + 1] = node.id or node.kind
+    end
+
+    print('The focus is on ' .. table.concat(names, ' > ') .. '.')
+end
+```
+
+### ui.focusTargets()
+
+Returns the controls that the focus could move to in the last frame, in the order they drew. Each target is a table with its `gui`, the `id` of its node, the `item` and the `part` of a collection cell, its `bounds`, and the booleans `focused` for the target that holds the focus, `playArea` for a [play area](#uiplayareaproperties), `shown` for a target that the screen shows and `editable` for a field that takes text. A tool draws them to show where the arrows, the gamepad and the remote can go.
+
+```lua
+local ui = require('haylen.ui')
+
+for _, target in ipairs(ui.focusTargets()) do
+    if target.focused then
+        print('The focus is on ' .. tostring(target.id) .. ' at ' .. target.bounds.x .. ', ' .. target.bounds.y .. '.')
+    end
+end
+```
+
+### ui.eventLog()
+
+Returns the events that the nodes reported while the inspector was on, the oldest first, up to the newest 200. Each event is a table with the `frame` it came in, the `kind` and the `id` of its node, its `name` as handlers hear it, its fields in `value`, and the `item` and the `index` of a collection cell that reported it.
+
+```lua
+local ui = require('haylen.ui')
+
+for _, event in ipairs(ui.eventLog()) do
+    print(event.frame .. ': ' .. event.kind .. ' ' .. tostring(event.id) .. ' reported ' .. event.name .. '.')
+end
+```
+
+### ui.clearEventLog()
+
+Empties the [event log](#uieventlog).
+
+```lua
+local ui = require('haylen.ui')
+
+ui.clearEventLog()
+```
+
+### ui.counters()
+
+Returns how much work the UI did in the last frame, so a frame that lays out or paints more than it should shows in numbers. The table holds three groups:
+
+| Field | Description |
+| --- | --- |
+| `layout.measures` | The measures that worked out the content of a node. |
+| `layout.cacheHits` | The measures that the cache of a node answered. |
+| `layout.arranges` | The arranges that placed the content of a node. |
+| `layout.roots.area`, `layout.roots.environment` and `layout.roots.change` | The subtrees that laid out again because their GUI got another area, because what every node reads changed, such as the theme or the text scale, or because a node in them changed. |
+| `style.changes` | The nodes whose states or conditions changed. |
+| `style.resolves` | The changes that resolved the style again. |
+| `style.cacheHits` | The changes that the style cache of the node answered. |
+| `paint.records` | The nodes that recorded their paint again. |
+| `paint.kept` | The nodes that kept the paint they recorded before. |
+| `paint.highlights` | The nodes that only changed their highlight, such as a hover or a press. |
+
+```lua
+local ui = require('haylen.ui')
+
+local counters = ui.counters()
+print(counters.layout.measures .. ' measures and ' .. counters.paint.records .. ' records in the last frame.')
+```
+
 ## Collections
 
 A [`collection`](#uicollectionproperties) builds its cells from templates and binds them to the items of the app. This section describes the types, templates and bindings that the property `types` holds, how the player reorders items, and complete examples. The [`UiCollection`](#uicollection) gives a collection its items, and a [`UiCell`](#uicell) is one of its cells. The [long lists guide](../ui/ui.md#long-lists) explains the ideas behind them.
@@ -5438,6 +5560,50 @@ local form = ui.mount(ui.column{ui.checkbox{id = 'remember', text = 'Remember me
 local states = form:states('remember')
 if states.checked and states.focused then
     print('The person is on the checked box.')
+end
+```
+
+### gui:inspect()
+
+Returns the nodes of the GUI in the order of its tree, each a table with these fields:
+
+| Field | Description |
+| --- | --- |
+| `depth` | How deep the node lies, `0` for the root. |
+| `kind` and `id` | The kind and the id of the node, `nil` for a node without an id. |
+| `bounds` | Where the node last drew, as a `haylen.Rect`. |
+| `clip` | The part of the screen where the node showed, as a `haylen.Rect`, only for a frame drawn while [the inspector](#uisetinspectinginspecting) was on. |
+| `constraints` | The room of the last measure that the node worked out, with `width` and `height`, each with its `mode`, `exactly`, `atMost` or `unbounded`, its `min` and its `max`, which an `unbounded` axis leaves out. |
+| `measured` | The size of that measure, with its `width` and `height`. |
+| `margin` and `padding` | The sides of the margin and of the padding, with `left`, `top`, `right` and `bottom`, which follow the direction of the UI. |
+| `states` | The states of the node, as in [`gui:states`](#guistatesid). |
+| `visible` and `enabled` | Whether the node shows and takes input. |
+
+The cells of a collection are not listed, since the collection draws them from its items.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.column{padding = 20, ui.button{id = 'play', text = 'Play'}})
+
+for _, node in ipairs(hud:inspect()) do
+    print(string.rep('  ', node.depth) .. node.kind .. ' ' .. node.bounds.width .. ' by ' .. node.bounds.height)
+end
+```
+
+### gui:inspectStyle(id)
+
+Returns the style of the node `id` with the origin of every value. The field `key` names the states and conditions that the node resolved for, joined by dots, such as `hovered.dark`. The list `values` holds every value that a layer of the [styles](#styles) gives the node or one of its parts, in the order they apply: the defaults of the kind, the theme, the variant, the classes and the style of the node. Each value is a table with its `part`, `nil` for the node itself, its `key` and its `value` as a style table writes them, its `layer`, `kind`, `theme`, `variant`, `class` or `node`, the `name` of the variant or the class, the `block` of states and conditions it came from, `nil` for the base of the layer, and `applied`, which is `true` for the value that shows and `false` for one that a later layer or block sets over. The list `motions` holds the transitions in progress, each with its `part`, its `property`, such as `background`, the seconds it has `elapsed`, its `timing`, `curve` or `spring`, its `duration`, which a spring leaves out, its `delay` and its `motion`. It raises `The GUI has no node with the id "<id>".` for an unknown id.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.button{id = 'play', text = 'Play', class = 'quiet', style = {hovered = {background = '#FF2E7D32'}}})
+
+for _, value in ipairs(hud:inspectStyle('play').values) do
+    if value.key == 'background' and value.applied then
+        print('The background comes from the ' .. value.layer .. ' layer.')
+    end
 end
 ```
 

@@ -604,6 +604,13 @@ std::string_view FocusNavigator::getFocusedPart() const noexcept {
     return focusedPart;
 }
 
+void FocusNavigator::collectTargets(std::vector<DrawnTarget>& out) const {
+    for (const Target& target : drawn.targets) {
+        const Node& node = drawn.nodes[target.node];
+        out.push_back({.node = node.name, .item = node.item, .part = node.part, .gui = node.gui, .bounds = target.bounds, .focused = focusedItem != 0 && target.id == focusedItem, .play = target.play, .shown = target.shown, .inputable = target.inputable});
+    }
+}
+
 const FocusNavigator::Target* FocusNavigator::find(const Frame& frame, TargetId item) const noexcept {
     if (item == 0) {
         return nullptr;

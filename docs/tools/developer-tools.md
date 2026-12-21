@@ -11,6 +11,7 @@ Each tool answers one kind of question. The table says how to reach it: a key on
 | [Statistics](../lua-api/debug.md#statistics) | How fast is the app, and what does it hold? | F3 | `s` | `stats` | `debug.setStatsMode` |
 | [Drawings](../lua-api/debug.md#drawings) | Where are the bodies, the sprites and the shapes I cannot see? | F4 | `p` | `draw` | `debug.setDrawing` |
 | [Inspector](../lua-api/debug.md#inspector) | What value does this field hold right now, and what if it held another? | F2 | `i` | `inspector`, `inspect` and `set` | `debug.setInspectorVisible` |
+| [GUI inspector](../lua-api/ui.md#inspecting-guis) | Why does this node sit, look or take the focus the way it does? | None | None | None | `ui.setInspecting` and `ui.setLayoutBoundsVisible` |
 | [Console](../lua-api/debug.md#console) | Can I run this command in the app without a button for it? | None | `d` | All of them | `debug.runCommand` |
 | [GPU captures](../lua-api/debug.md#gpu-captures) | Which draw went wrong on this device, and with which state? | None | `g` | `gpuCapture` | `debug.captureGpuAsync` |
 | [Profiler](../lua-api/debug.md#profiler) and [traces](../lua-api/debug.md#traces) | Where does the time of a frame go? | None | None | None | `debug.profile` and `debug.startTrace` |
@@ -222,6 +223,42 @@ scene.push({
         if picked and picked.x then
             self.label = string.format('The selection is at %.0f, %.0f.', picked.x, picked.y)
         end
+    end,
+})
+```
+
+## The GUI inspector
+
+The GUI inspector answers the questions of an interface: why a node sits where it sits, why it has the color it has, where the focus is and what the nodes reported. It reads what the GUIs hold as they draw, so it shows the real layout, the real style and the real focus of the running app.
+
+- The tree of a GUI, [`gui:inspect`](../lua-api/ui.md#guiinspect), lists every node with its bounds, the part of the screen where it showed, the room its parent gave it, the size it asked for, its margin, its padding and its states.
+- The style of a node, [`gui:inspectStyle`](../lua-api/ui.md#guiinspectstyleid), lists every value that a layer gives it: the defaults of its kind, the theme, the variant, the classes and its own style, each with the block of states it came from and whether it shows or a later one covers it, and the transitions that move it now. So a background that stays red under the pointer shows the block that sets it.
+- The layout bounds, [`ui.setLayoutBoundsVisible`](../lua-api/ui.md#uisetlayoutboundsvisiblevisible), draw the margin of every node in orange, its padding in green, its border box in blue and a clip that cuts it in red, over the GUIs.
+- The focus, [`ui.focusPath`](../lua-api/ui.md#uifocuspath) and [`ui.focusTargets`](../lua-api/ui.md#uifocustargets), tells which nodes lead to the focused one and which controls the arrows, the gamepad and the remote can reach.
+- The event log, [`ui.eventLog`](../lua-api/ui.md#uieventlog), keeps the newest events that the nodes reported, with their frame and their fields.
+- The counters, [`ui.counters`](../lua-api/ui.md#uicounters), tell how many nodes measured, arranged, resolved their style and painted again in the last frame, so a UI that does more work than it should shows in numbers.
+
+The inspector records nothing until [`ui.setInspecting`](../lua-api/ui.md#uisetinspectinginspecting) or the layout bounds turn it on, so a UI that nobody inspects pays nothing for it. In C++, `ui::Context::getInspector` returns the same `ui::GuiInspector`, and `ui::Context::getLastStyleStats` and `getLastPaintStats` return the counters.
+
+```lua
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+scene.push({
+    enter = function(self)
+        ui.setInspecting(true)
+        ui.setLayoutBoundsVisible(true)
+        self.menu = ui.mount(ui.column{padding = 24, ui.button{id = 'play', text = 'Play'}}, {owner = self})
+    end,
+
+    update = function(self, dt)
+        for _, value in ipairs(self.menu:inspectStyle('play').values) do
+            if value.key == 'background' and value.applied then
+                print('The background of the button comes from the ' .. value.layer .. ' layer.')
+            end
+        end
+
+        print(ui.counters().paint.records .. ' nodes painted again.')
     end,
 })
 ```

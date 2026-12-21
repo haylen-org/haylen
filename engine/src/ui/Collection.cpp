@@ -93,24 +93,67 @@ void Collection::readSelected(PropertyReader& reader, std::string_view name, Inv
     }
 }
 
-// A selection that the app set and the collection did not match with its items yet reads back as it was set.
 core::Json Collection::writeSelected(std::string_view) const {
     core::Json ids = core::Json::array();
-    if (requestedSelection) {
-        for (const std::string& item : *requestedSelection) {
-            ids.push_back(item);
-        }
-
-        return ids;
+    for (std::string& item : getSelectedIds()) {
+        ids.push_back(std::move(item));
     }
 
+    return ids;
+}
+
+// A selection that the app set and the collection did not match with its items yet reads back as it was set.
+std::vector<std::string> Collection::getSelectedIds() const {
+    if (requestedSelection) {
+        return *requestedSelection;
+    }
+
+    std::vector<std::string> ids;
     for (std::size_t index = 0; index < selected.size(); ++index) {
         if (selected[index] != 0) {
-            ids.push_back(std::string(source->getId(index)));
+            ids.emplace_back(source->getId(index));
         }
     }
 
     return ids;
+}
+
+// A collection keeps the item at the start of its view, the item with the focus and its selection for the collection that takes its place, and a place that it kept and has not shown yet stays kept.
+void Collection::saveKeptState(NodeStateStore::State& state) const {
+    if (keptPlace) {
+        state.place = keptPlace;
+    } else if (source && getCount() > 0) {
+        State saved = saveState();
+        state.place = NodeStateStore::State::Place{.item = std::move(saved.item), .distance = saved.distance, .focused = std::move(saved.focused)};
+    }
+
+    if (selection == Selection::None) {
+        return;
+    }
+
+    std::vector<std::string> ids = getSelectedIds();
+    if (!ids.empty()) {
+        state.selection = std::move(ids);
+    }
+}
+
+// A selection that the app sets for the new collection wins over the kept one, and the kept place waits until the collection has items.
+void Collection::restoreKeptState(const NodeStateStore::State& state) {
+    if (state.selection && !requestedSelection && selection != Selection::None) {
+        requestedSelection = *state.selection;
+    }
+
+    keptPlace = state.place;
+}
+
+void Collection::restoreKeptPlace() {
+    if (!keptPlace) {
+        return;
+    }
+
+    const NodeStateStore::State::Place place = std::move(*keptPlace);
+    keptPlace.reset();
+    restoreState({.item = place.item, .distance = place.distance, .focused = place.focused});
 }
 
 // A change of the arrangement or of the types arranges the items again, and a change of the types, the placeholder or the layout builds the table of types again.
@@ -1168,6 +1211,7 @@ void Collection::render(Context& context, const math::Rect& bounds) {
         return;
     }
 
+    restoreKeptPlace();
     resolveSelection();
     restoreHold();
     takeInput(context);

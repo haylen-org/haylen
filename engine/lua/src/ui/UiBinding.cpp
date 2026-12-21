@@ -56,6 +56,7 @@
 #include "text/FontBinding.hpp"
 #include "toolkit/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
+#include "ui/InspectorBinding.hpp"
 #include "ui/NavigationBinding.hpp"
 #include "ui/NodeBinding.hpp"
 #include "ui/TransformBinding.hpp"
@@ -1533,6 +1534,7 @@ int UiBinding::open(lua_State* L) {
     // clang-format on
     lua::Binding::newModule(L, functions);
     NavigationBinding::addTo(L, -1);
+    InspectorBinding::addTo(L, -1);
     lua_createtable(L, 0, 1);
     lua_pushcfunction(L, &lua::Binding::native<&moduleIndex>);
     lua_setfield(L, -2, "__index");
@@ -1558,6 +1560,8 @@ void UiBinding::install(lua_State* L) {
         .function("has", &lua::Binding::native<&guiHas>)
         .function("bounds", &lua::Binding::native<&guiBounds>)
         .function("hitTest", &lua::Binding::native<&guiHitTest>)
+        .function("inspect", &lua::Binding::native<&InspectorBinding::inspectGui>)
+        .function("inspectStyle", &lua::Binding::native<&InspectorBinding::inspectStyle>)
         .function("states", &lua::Binding::native<&guiStates>)
         .function("command", &lua::Binding::native<&guiCommand>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)

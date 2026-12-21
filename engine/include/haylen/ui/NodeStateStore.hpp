@@ -5,21 +5,31 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "haylen/ui/NodeKey.hpp"
 
 namespace haylen::ui {
 
-// Keeps what the person did to the nodes of a GUI that the app did not set, by the keys of the nodes, while the GUI builds a part of its tree again, so a node that takes the place of one that left goes on where that one was: the place of its scroll and the items it shows open.
+// Keeps what the person did to the nodes of a GUI that the app did not set, by the keys of the nodes, while the GUI builds a part of its tree again or a hot reload builds the GUI again, so a node that takes the place of one that left goes on where that one was: the place of its scroll, the items it shows open and the items it selects.
 class NodeStateStore final {
   public:
     // The state of one node, where what a kind does not keep stays empty.
     struct State {
+        // The place of a collection among its items: the item at the start of its view with its distance from there, and the item with the focus.
+        struct Place {
+            std::string item;
+            float distance = 0.0F;
+            std::string focused;
+        };
+
         std::optional<double> scrollOffset;
         std::optional<std::set<std::string, std::less<>>> expanded;
+        std::optional<Place> place;
+        std::optional<std::vector<std::string>> selection;
 
         [[nodiscard]] bool isEmpty() const noexcept {
-            return !scrollOffset && !expanded;
+            return !scrollOffset && !expanded && !place && !selection;
         }
     };
 

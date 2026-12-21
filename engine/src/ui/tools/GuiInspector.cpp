@@ -1,0 +1,266 @@
+#include "haylen/ui/tools/GuiInspector.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <span>
+#include <string>
+#include <tuple>
+
+#include <imgui.h>
+
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/PartStyle.hpp"
+#include "ui/motion/MotionSet.hpp"
+#include "ui/style/StyleResolver.hpp"
+#include "ui/style/StyleWriter.hpp"
+#include "ui/tools/VariantJson.hpp"
+
+namespace haylen::ui {
+
+void GuiInspector::collectNodes(const Context& context, const Gui& gui, std::vector<Node>& out) const {
+    collectNode(gui.getRoot(), 0, context.isRightToLeft(), out);
+}
+
+void GuiInspector::collectNode(const Component& node, std::size_t depth, bool rightToLeft, std::vector<Node>& out) const {
+    const Component::CommonProperties& common = node.getCommon();
+    const bool mirrored = common.direction == Component::Direction::Inherit ? rightToLeft : common.direction == Component::Direction::RightToLeft;
+    Node& entry = out.emplace_back();
+    entry.depth = depth;
+    entry.kind = node.getKind();
+    entry.id = node.getId();
+    entry.bounds = node.getBounds();
+    entry.margin = node.getMargin(mirrored);
+    entry.padding = node.getStylePadding();
+    entry.states = node.getInteraction();
+    entry.visible = common.visible;
+    entry.enabled = common.enabled;
+    if (const LayoutCache::Measure* measure = node.layoutCache.getLast()) {
+        entry.constraints = measure->constraints;
+        entry.measured = measure->size;
+    }
+
+    if (const Drawn* drawn = findDrawn(node)) {
+        entry.clip = drawn->clip;
+    }
+
+    for (const auto& child : node.getChildren()) {
+        collectNode(*child, depth + 1, mirrored, out);
+    }
+}
+
+// The style resolves under the themes and roles that the nodes around the node push, so the layers and the defaults of its kind read the theme the node draws in.
+GuiInspector::NodeStyle GuiInspector::inspectStyle(Context& context, const Component& node) {
+    std::vector<const Component*> around;
+    for (const Component* level = &node; level != nullptr; level = level->parent) {
+        around.push_back(level);
+    }
+
+    int pushed = 0;
+    for (auto level = around.rbegin(); level != around.rend(); ++level) {
+        const Component::CommonProperties& common = (*level)->getCommon();
+        const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
+        if (!common.theme.empty() || roles != nullptr) {
+            context.pushStyle(common.theme, roles, false);
+            ++pushed;
+        }
+    }
+
+    NodeStyle style{.key = node.styleKey.getName()};
+    collectStyleValues(context, node, {}, style.values);
+    for (const std::string& part : node.getKindDescriptor().getParts()) {
+        collectStyleValues(context, node, part, style.values);
+    }
+
+    for (int index = 0; index < pushed; ++index) {
+        context.popStyle();
+    }
+
+    markApplied(style.values);
+    if (node.motions == nullptr) {
+        return style;
+    }
+
+    std::vector<MotionSet::Moving> moving;
+    node.motions->collectMoving(node, moving);
+    const std::span<const std::string> parts = node.getKindDescriptor().getParts();
+    for (const MotionSet::Moving& entry : moving) {
+        const std::string part = entry.part == 0 || entry.part > parts.size() ? std::string() : parts[entry.part - 1];
+        style.motions.push_back({.part = part, .property = entry.property, .transition = entry.transition, .elapsed = entry.elapsed});
+    }
+
+    return style;
+}
+
+// Every layer gives its base values and then those of each of its blocks whose states and conditions the node holds, in the order the resolver applies them.
+void GuiInspector::collectStyleValues(Context& context, const Component& node, std::string_view part, std::vector<StyleValue>& out) {
+    ComponentStyle defaults;
+    node.writeDefaultStyle(context, defaults);
+    const Component::CommonProperties& common = node.getCommon();
+    const StyleResolver::Layers layers(defaults, context.getTheme(), node.getKind(), common.variant, common.classes, common.style.get());
+    const StyleKey key = node.styleKey;
+
+    // clang-format off
+    layers.visitNamed([&](const ComponentStyle& style, StyleLayer layer, std::string_view name) {
+        const PartStyle* values = part.empty() ? &style.getNode() : style.findPart(part);
+        if (values == nullptr) {
+            return;
+        }
+
+        const StyleValue origin{.part = std::string(part), .layer = layer, .name = std::string(name)};
+        addStyleBlock(values->getBase(), origin, out);
+        for (const auto& [blockKey, block] : values->getBlocks()) {
+            if (key.contains(blockKey)) {
+                addStyleBlock(block, {.part = origin.part, .layer = layer, .name = origin.name, .block = blockKey.getName()}, out);
+            }
+        }
+    });
+    // clang-format on
+}
+
+void GuiInspector::addStyleBlock(const StyleBlock& block, const StyleValue& origin, std::vector<StyleValue>& out) {
+    for (const auto& [key, value] : StyleWriter::write(block).items()) {
+        StyleValue& entry = out.emplace_back(origin);
+        entry.key = key;
+        entry.value = value;
+    }
+}
+
+// The last value of a key of a part applies, since every layer and block applies over those before it.
+void GuiInspector::markApplied(std::vector<StyleValue>& values) {
+    for (std::size_t index = values.size(); index-- > 0;) {
+        StyleValue& value = values[index];
+        const auto later = std::ranges::find_if(values.begin() + static_cast<std::ptrdiff_t>(index) + 1, values.end(), [&](const StyleValue& other) { return other.part == value.part && other.key == value.key; });
+        value.applied = later == values.end();
+    }
+}
+
+void GuiInspector::collectFocusPath(const Gui& gui, std::vector<const Component*>& out) {
+    out.clear();
+    if (!collectFocusPathFrom(gui.getRoot(), out)) {
+        out.clear();
+    }
+}
+
+// The path runs through the nodes that hold the focus within them down to the node that holds it.
+bool GuiInspector::collectFocusPathFrom(const Component& node, std::vector<const Component*>& out) {
+    out.push_back(&node);
+    if (node.getInteraction().has(InteractionState::State::Focused)) {
+        return true;
+    }
+
+    for (const auto& child : node.getChildren()) {
+        if (collectFocusPathFrom(*child, out)) {
+            return true;
+        }
+    }
+
+    out.pop_back();
+    return false;
+}
+
+void GuiInspector::setInspecting(bool value) {
+    inspecting = value;
+    if (!inspecting) {
+        events.clear();
+    }
+}
+
+// The record of a frame is sorted by node, so the tools find a node among thousands at once.
+void GuiInspector::beginFrame() {
+    recorded.swap(recording);
+    recording.clear();
+    std::ranges::sort(recorded, std::less<>(), &Drawn::node);
+}
+
+void GuiInspector::noteDrawn(const Context& context, const Component& node, const math::Rect& bounds) {
+    const Context::Reshape shape = context.getReshape();
+    const math::Insets margin = node.getMargin(context.isRightToLeft());
+    const std::optional<math::Rect> clip = context.getClip();
+    recording.push_back({
+        .node = &node,
+        .frame = context.getFrame(),
+        .clip = clip,
+        .margin = shape.apply(outset(bounds, margin)),
+        .border = shape.apply(bounds),
+        .content = shape.apply(bounds.inset(node.getStylePadding())),
+        .screenClip = clip ? std::optional(shape.apply(*clip)) : std::nullopt,
+    });
+}
+
+// A node of the record is the node that drew there only while it last drew in that frame, so a node made since then at the place of one that left finds nothing.
+const GuiInspector::Drawn* GuiInspector::findDrawn(const Component& node) const noexcept {
+    const auto found = std::ranges::lower_bound(recorded, &node, std::less<>(), &Drawn::node);
+    if (found == recorded.end() || found->node != &node || found->frame != node.getDrawnFrame()) {
+        return nullptr;
+    }
+
+    return &*found;
+}
+
+// The bands of the margin and of the padding shade between the boxes, the border box outlines, and a clip that cuts the node outlines where it cuts.
+void GuiInspector::drawLayoutBounds(std::size_t first) const {
+    if (!layoutBoundsVisible) {
+        return;
+    }
+
+    ImDrawList& list = *ImGui::GetForegroundDrawList();
+    const ImU32 marginColor = ImGuiConverter::toImU32(kMarginColor);
+    const ImU32 paddingColor = ImGuiConverter::toImU32(kPaddingColor);
+    const ImU32 borderColor = ImGuiConverter::toImU32(kBorderColor);
+    const ImU32 clipColor = ImGuiConverter::toImU32(kClipColor);
+    for (std::size_t index = first; index < recording.size(); ++index) {
+        const Drawn& drawn = recording[index];
+        for (const auto& [outer, inner, color] : {std::tuple{drawn.margin, drawn.border, marginColor}, std::tuple{drawn.border, drawn.content, paddingColor}}) {
+            list.AddRectFilled({outer.x, outer.y}, {outer.getRight(), inner.y}, color);
+            list.AddRectFilled({outer.x, inner.getBottom()}, {outer.getRight(), outer.getBottom()}, color);
+            list.AddRectFilled({outer.x, inner.y}, {inner.x, inner.getBottom()}, color);
+            list.AddRectFilled({inner.getRight(), inner.y}, {outer.getRight(), inner.getBottom()}, color);
+        }
+
+        list.AddRect({drawn.border.x, drawn.border.y}, {drawn.border.getRight(), drawn.border.getBottom()}, borderColor);
+        if (drawn.screenClip && !drawn.screenClip->contains(drawn.border)) {
+            const math::Rect& clip = *drawn.screenClip;
+            list.AddRect({clip.x, clip.y}, {clip.getRight(), clip.getBottom()}, clipColor, 0.0F, 2.0F);
+        }
+    }
+}
+
+// An event keeps its fields as the type registry describes them, so the log outlives the queue that held the event.
+void GuiInspector::logEvent(std::uint64_t frame, std::string_view kind, const NodeEvent& event) {
+    if (!inspecting) {
+        return;
+    }
+
+    if (events.size() == kEventLimit) {
+        events.pop_front();
+    }
+
+    Event& entry = events.emplace_back();
+    entry.frame = frame;
+    entry.kind = kind;
+    entry.node = event.getId();
+    entry.name = event.getName();
+    entry.value = core::Json::object();
+    const core::TypeDescriptor& type = event.getType();
+    for (const core::TypeDescriptor::Property& property : type.getProperties()) {
+        entry.value[property.getName()] = VariantJson::toJson(type.read(event.getValue(), property));
+    }
+
+    if (const NodeEvent::Cell* cell = event.getCell()) {
+        entry.item = cell->item;
+        entry.index = cell->index;
+    }
+}
+
+math::Rect GuiInspector::outset(const math::Rect& rect, const math::Insets& insets) noexcept {
+    return {rect.x - insets.left, rect.y - insets.top, rect.width + insets.getHorizontal(), rect.height + insets.getVertical()};
+}
+
+} // namespace haylen::ui

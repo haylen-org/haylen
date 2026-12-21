@@ -29,6 +29,7 @@
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/EventQueue.hpp"
+#include "haylen/ui/GuiHandover.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/Style.hpp"
@@ -39,7 +40,10 @@
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/paint/PaintStats.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
+#include "haylen/ui/style/StyleStats.hpp"
+#include "haylen/ui/tools/GuiInspector.hpp"
 
 struct ImGuiWindow;
 
@@ -453,13 +457,16 @@ class Context final {
         EventQueue& queue = requireEventQueue();
         if (redirectCell == nullptr) {
             queue.push(component.getId(), event);
-            return;
+        } else {
+            // The focus and a cancel change nothing of the item that the cell shows, so they reach the collection without writing the node back into it.
+            constexpr bool notice = T::kName == "focus" || T::kName == "blur" || T::kName == "cancel";
+            const NodeEvent::Cell& cell = describeCell(component, notice);
+            queue.push(getRedirectId(), event, &cell);
         }
 
-        // The focus and a cancel change nothing of the item that the cell shows, so they reach the collection without writing the node back into it.
-        constexpr bool notice = T::kName == "focus" || T::kName == "blur" || T::kName == "cancel";
-        const NodeEvent::Cell& cell = describeCell(component, notice);
-        queue.push(getRedirectId(), event, &cell);
+        if (inspector.isInspecting()) {
+            inspector.logEvent(frame, component.getKind(), queue[queue.size() - 1]);
+        }
     }
 
     // The node being drawn takes the pointer over an area of the window being built, such as the frame of its popup or the box of a touch control while it shows, which keeps the pointer from the app and from what lies under it, unless the node draws inside a node that lets the pointer through.
@@ -527,6 +534,33 @@ class Context final {
     }
     [[nodiscard]] const LayoutStats& getLastLayoutStats() const noexcept {
         return lastLayoutStats;
+    }
+
+    // The counters of the styles and of the paint of this frame, which the nodes add to as they draw, and those of the frame before.
+    [[nodiscard]] StyleStats& getStyleStats() noexcept {
+        return styleStats;
+    }
+    [[nodiscard]] const StyleStats& getLastStyleStats() const noexcept {
+        return lastStyleStats;
+    }
+    [[nodiscard]] PaintStats& getPaintStats() noexcept {
+        return paintStats;
+    }
+    [[nodiscard]] const PaintStats& getLastPaintStats() const noexcept {
+        return lastPaintStats;
+    }
+
+    // The inspector of the GUIs, which the development tools read.
+    [[nodiscard]] GuiInspector& getInspector() noexcept {
+        return inspector;
+    }
+    [[nodiscard]] const GuiInspector& getInspector() const noexcept {
+        return inspector;
+    }
+
+    // The handover of the GUIs that a hot reload builds again, which forgets the GUIs it kept as the next frame begins.
+    [[nodiscard]] GuiHandover& getHandover() noexcept {
+        return handover;
     }
 
     // Moves what the nodes draw next from where the layout placed them, such as the content of a scroll by its offset or the children of a node by its transform, until `popTranslation`, where a translation adds to those around it. The translation of a node holds the keyboard lift too, and the unlifted translation leaves it out.
@@ -693,6 +727,12 @@ class Context final {
     float keyboardLift = 0.0F;
     LayoutStats layoutStats;
     LayoutStats lastLayoutStats;
+    StyleStats styleStats;
+    StyleStats lastStyleStats;
+    PaintStats paintStats;
+    PaintStats lastPaintStats;
+    GuiInspector inspector;
+    GuiHandover handover;
     std::uint64_t layoutRevision = 1;
     math::Vec2 screenDensity;
     float screenPointsPerUnit = 0.0F;

@@ -527,6 +527,12 @@ void Context::beginFrame(double now, float delta) noexcept {
     keyboardLift = 0.0F;
     lastLayoutStats = layoutStats;
     layoutStats = {};
+    lastStyleStats = styleStats;
+    styleStats = {};
+    lastPaintStats = paintStats;
+    paintStats = {};
+    inspector.beginFrame();
+    handover.clear();
     messages.beginFrame();
     time = now;
     deltaSeconds = delta;

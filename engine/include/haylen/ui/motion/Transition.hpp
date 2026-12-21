@@ -109,6 +109,10 @@ template <> struct EnumNames<haylen::ui::Transition::Property> : EnumTable<hayle
     }};
 };
 
+template <> struct EnumNames<haylen::ui::Transition::Timing> : EnumTable<haylen::ui::Transition::Timing> {
+    static constexpr std::array<Entry, 2> kNames{{{"curve", Value::Curve}, {"spring", Value::Spring}}};
+};
+
 template <> struct EnumNames<haylen::ui::Transition::Category> : EnumTable<haylen::ui::Transition::Category> {
     static constexpr std::array<Entry, 2> kNames{{{"decorative", Value::Decorative}, {"essential", Value::Essential}}};
 };

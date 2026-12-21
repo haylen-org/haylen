@@ -361,6 +361,8 @@ class Collection : public Component {
     void arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context& context) override;
+    void saveKeptState(NodeStateStore::State& state) const override;
+    void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
     friend class Context;
@@ -415,6 +417,8 @@ class Collection : public Component {
     [[nodiscard]] core::Json writeTypeDefinitions(std::string_view name) const;
     void readSelected(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeSelected(std::string_view name) const;
+    [[nodiscard]] std::vector<std::string> getSelectedIds() const;
+    void restoreKeptPlace();
 
     [[nodiscard]] bool isVertical() const noexcept {
         return axis == Axis::Vertical;
@@ -540,6 +544,7 @@ class Collection : public Component {
     int poolSize = 8;
     Selection selection = Selection::None;
     std::optional<std::vector<std::string>> requestedSelection;
+    std::optional<NodeStateStore::State::Place> keptPlace;
     bool selectionFollowsFocus = false;
     ScrollAlign focusAlign = ScrollAlign::Nearest;
     bool rememberFocus = false;

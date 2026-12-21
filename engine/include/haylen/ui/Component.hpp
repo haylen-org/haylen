@@ -67,6 +67,7 @@ namespace haylen::ui {
 class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
+class GuiInspector;
 class InputContext;
 class LayoutContext;
 class MotionSet;
@@ -700,6 +701,7 @@ class Component {
     friend class Collection;
     friend class ComponentRegistry;
     friend class Gui;
+    friend class GuiInspector;
     friend class MotionSet;
     template <typename Kind> friend class KindBuilder;
 

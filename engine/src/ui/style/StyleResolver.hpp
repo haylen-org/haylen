@@ -14,6 +14,7 @@
 #include "haylen/ui/style/PartStyle.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
+#include "haylen/ui/style/StyleLayer.hpp"
 
 namespace haylen::ui {
 
@@ -27,23 +28,28 @@ class StyleResolver final {
 
         // Calls the visitor with each layer in the order they apply.
         template <typename Visitor> void visit(Visitor&& visitor) const {
-            visitor(defaults);
+            visitNamed([&](const ComponentStyle& style, StyleLayer, std::string_view) { visitor(style); });
+        }
+
+        // Calls the visitor with each layer in the order they apply, what layer it is and its name, the variant or the class, which is empty for the others.
+        template <typename Visitor> void visitNamed(Visitor&& visitor) const {
+            visitor(defaults, StyleLayer::Kind, std::string_view());
             if (const ComponentStyle* style = theme.findComponentStyle(kind, {})) {
-                visitor(*style);
+                visitor(*style, StyleLayer::Theme, std::string_view());
             }
 
             if (const ComponentStyle* style = variant.empty() ? nullptr : theme.findComponentStyle(kind, variant)) {
-                visitor(*style);
+                visitor(*style, StyleLayer::Variant, variant);
             }
 
             for (const std::string& name : classes) {
                 if (const ComponentStyle* style = theme.findClass(name)) {
-                    visitor(*style);
+                    visitor(*style, StyleLayer::Class, std::string_view(name));
                 }
             }
 
             if (node != nullptr) {
-                visitor(*node);
+                visitor(*node, StyleLayer::Node, std::string_view());
             }
         }
 

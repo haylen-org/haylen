@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <limits>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::ui {
@@ -86,3 +88,11 @@ class Constraints final {
 };
 
 } // namespace haylen::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::ui::Constraints::Mode> : EnumTable<haylen::ui::Constraints::Mode> {
+    static constexpr std::array<Entry, 3> kNames{{{"exactly", Value::Exactly}, {"atMost", Value::AtMost}, {"unbounded", Value::Unbounded}}};
+};
+
+} // namespace haylen::core
