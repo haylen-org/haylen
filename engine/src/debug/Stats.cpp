@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "haylen/assets/Manager.hpp"
+#include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -16,7 +17,6 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/net/NetPlugin.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Context.hpp"
 
@@ -58,7 +58,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     eventLoop = {.budget = std::chrono::duration<double, std::milli>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds};
     rendering = lastFrame;
     engine.getGraphics().readPools(pools);
-    engine.getService<haylen::plugins::AudioPlugin>().getMixer().readBusStats(buses);
+    engine.getService<haylen::audio::AudioPlugin>().getMixer().readBusStats(buses);
     ObjectCounter::readAll(objects);
 
     memory.lua = engine.getService<DebugPlugin>().getScriptMemory();
@@ -83,7 +83,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.scenes = engine.getService<core::SceneManager>().size();
     counts.tweens = engine.getService<core::TweenManager>().size();
     counts.timers = engine.getService<core::TimerScheduler>().size();
-    counts.voices = engine.getService<haylen::plugins::AudioPlugin>().getMixer().getVoiceCount();
+    counts.voices = engine.getService<haylen::audio::AudioPlugin>().getMixer().getVoiceCount();
     counts.assetsCached = engine.getAssets().getCachedCount();
     counts.assetsPending = engine.getAssets().getPendingCount();
     counts.sockets = engine.getService<net::NetPlugin>().getOpenSocketCount();

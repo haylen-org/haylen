@@ -5,13 +5,13 @@
 #include "content/ContentPlugin.hpp"
 #include "content/HttpTransportPlugin.hpp"
 #include "conversation/ConversationPlugin.hpp"
+#include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
 #include "haylen/plugins/GltfPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
@@ -53,7 +53,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<TextPlugin>());
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<Particles2DPlugin>());
-    set.addBuiltIn(std::make_unique<AudioPlugin>(host.getAudioSetup()));
+    set.addBuiltIn(std::make_unique<audio::AudioPlugin>(host.getAudioSetup()));
     set.addBuiltIn(std::make_unique<VideoPlugin>());
     set.addBuiltIn(std::make_unique<TiledPlugin>());
     set.addBuiltIn(std::make_unique<Nodes2DPlugin>());

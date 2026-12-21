@@ -7,11 +7,11 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Converter.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
 
 namespace haylen::lua {
 
@@ -37,7 +37,7 @@ template <> struct Converter<haylen::audio::Mixer::BusId> {
 
   private:
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L) {
-        return Runtime::getEngine(L).getService<haylen::plugins::AudioPlugin>().getMixer();
+        return Runtime::getEngine(L).getService<haylen::audio::AudioPlugin>().getMixer();
     }
 };
 

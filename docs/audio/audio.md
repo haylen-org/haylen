@@ -771,7 +771,7 @@ The rest of the game completes the picture:
 
 C++ code reaches the same audio through these classes:
 
-- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio plugin owns and `engine.getService<haylen::plugins::AudioPlugin>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
+- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio plugin owns and `engine.getService<haylen::audio::AudioPlugin>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb` and `audio::Limiter`, made with `std::make_shared` and their settings structures.
 - The class `audio::Session` is the audio session of `haylen.json`.
@@ -787,11 +787,11 @@ The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixe
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Spatialization.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
+#include "haylen/audio/AudioPlugin.hpp"
 
 void muffleMusic(haylen::core::Engine& engine) {
     auto muffle = std::make_shared<haylen::audio::Filter>(haylen::audio::Filter::Kind::Lowpass, haylen::audio::Filter::Settings{.cutoff = 600.0F});
-    haylen::audio::Mixer& mixer = engine.getService<haylen::plugins::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::AudioPlugin>().getMixer();
     mixer.addBusEffect(haylen::audio::Mixer::kMusic, muffle);
     const haylen::audio::Mixer::BusId footsteps = mixer.createBus("footsteps", haylen::audio::Mixer::kSfx);
     mixer.setBusVolume(footsteps, 0.5F);
@@ -808,11 +808,11 @@ A plugin that streams the sound of the app opens a tap when it starts and reads 
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Tap.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
+#include "haylen/audio/AudioPlugin.hpp"
 
 // Opens a tap that holds half a second of the mix, which the thread of the encoder reads.
 std::shared_ptr<haylen::audio::Tap> openStreamTap(haylen::core::Engine& engine) {
-    haylen::audio::Mixer& mixer = engine.getService<haylen::plugins::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = engine.getService<haylen::audio::AudioPlugin>().getMixer();
     return mixer.tapMaster(mixer.getSampleRate() / 2);
 }
 

@@ -10,6 +10,7 @@
 #include <stdexcept>
 
 #include "core/FloatBufferBinding.hpp"
+#include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FloatBuffer.hpp"
@@ -19,7 +20,6 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
-#include "haylen/plugins/AudioPlugin.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::audio {
@@ -58,7 +58,7 @@ int TapBinding::tapMaster(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    haylen::audio::Mixer& mixer = lua::Runtime::getEngine(L).getService<haylen::plugins::AudioPlugin>().getMixer();
+    haylen::audio::Mixer& mixer = lua::Runtime::getEngine(L).getService<haylen::audio::AudioPlugin>().getMixer();
     const auto frames = static_cast<std::size_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getSampleRate())));
     std::shared_ptr<haylen::audio::Tap> tap = mixer.tapMaster(frames);
     if (owner != 0) {

@@ -437,6 +437,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp
   src/assets/Manager.cpp
+  src/audio/AudioPlugin.cpp
   src/audio/BufferSource.cpp
   src/audio/Decoders.cpp
   src/audio/Delay.cpp
@@ -838,7 +839,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/WindowPlacement.cpp
   src/plugins/Animation2DPlugin.cpp
   src/plugins/Animation3DPlugin.cpp
-  src/plugins/AudioPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
