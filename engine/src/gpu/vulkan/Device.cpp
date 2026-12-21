@@ -2614,31 +2614,15 @@ void* Device::getRenderDocDevice() const noexcept {
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-    if (!renderDoc) {
-        return {.tool = CaptureTool::None, .missing = std::string(renderdoc::Capturer::kMissing)};
-    }
-
-    return {.tool = CaptureTool::RenderDoc, .missing = {}};
+    return capture.getSupport();
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
-    rules.requireNoPass();
-    if (!renderDoc) {
-        throw std::logic_error(std::string(renderdoc::Capturer::kMissing));
-    }
-
-    rules.beginCapture();
-    try {
-        renderDoc->begin(getRenderDocDevice(), path);
-    } catch (...) {
-        rules.endCapture();
-        throw;
-    }
+    capture.begin(rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    rules.endCapture();
-    return renderDoc->end(getRenderDocDevice());
+    return capture.end(rules);
 }
 
 } // namespace haylen::gpu::vulkan

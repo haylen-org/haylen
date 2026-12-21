@@ -5,21 +5,25 @@
 #include <memory>
 #include <string_view>
 
+#include "gpu/FrameCapture.hpp"
+
 namespace haylen::gpu::renderdoc {
 
 // Captures the frames of the Vulkan, Direct3D and OpenGL devices through the in-application API of RenderDoc, which writes `.rdc` files, when the library of RenderDoc is in the process, as when RenderDoc launched the app. The engine never loads the library itself, since RenderDoc hooks the graphics API before the device exists.
-class Capturer final {
+class Capturer final : public FrameCapture::Tool {
   public:
     static constexpr std::string_view kMissing = "RenderDoc is not loaded into the app. Launch the app from RenderDoc, through its \"Launch Application\" panel or \"renderdoccmd capture\", which loads it before the graphics API starts, and capture again.";
 
-    // The API of the RenderDoc library that the process holds, or null when it holds none.
-    [[nodiscard]] static std::unique_ptr<Capturer> find();
+    // The API of the RenderDoc library that the process holds, which captures the device, such as the `ID3D11Device` of Direct3D 11 or the dispatch table of a `VkInstance`, or every device for null, or null when the process holds no library.
+    [[nodiscard]] static std::unique_ptr<Capturer> find(void* device);
 
-    // Starts capturing the device, such as the `ID3D11Device` of Direct3D 11 or the dispatch table of a `VkInstance`, or every device for null, into a file that starts with the path. Throws `std::logic_error` while a capture records, and `std::runtime_error` when RenderDoc does not start.
-    void begin(void* device, const std::filesystem::path& path);
+    [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
+        return Device::CaptureTool::RenderDoc;
+    }
 
-    // Ends the capture of the device and returns the path of the file that RenderDoc wrote. Throws `std::logic_error` when no capture records, and `std::runtime_error` when RenderDoc wrote no file.
-    [[nodiscard]] std::filesystem::path end(void* device);
+    // RenderDoc writes a file whose name starts with the path.
+    void start(const std::filesystem::path& path) override;
+    [[nodiscard]] std::filesystem::path finish() override;
 
   private:
     // The functions of version 1.1.2 of the API, in the order RenderDoc lays them out, with the ones the engine never calls as plain pointers.
@@ -50,14 +54,14 @@ class Capturer final {
 
     static constexpr int kVersion = 10102;
 
-    explicit Capturer(const Functions& api) noexcept : functions(api) {}
+    Capturer(const Functions& api, void* captured) noexcept : functions(api), device(captured) {}
 
     // Returns the address of `RENDERDOC_GetAPI` in the library of RenderDoc that the process holds, or null.
     [[nodiscard]] static void* findEntryPoint();
 
     const Functions& functions;
+    void* device;
     std::uint32_t capturesBefore = 0;
-    bool capturing = false;
 };
 
 } // namespace haylen::gpu::renderdoc

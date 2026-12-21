@@ -3,8 +3,6 @@
 #include <format>
 #include <stdexcept>
 
-#include "haylen/gpu/ContractError.hpp"
-
 namespace haylen::gpu::d3d12 {
 
 std::unique_ptr<Capturer> Capturer::find() {
@@ -22,11 +20,7 @@ std::unique_ptr<Capturer> Capturer::find() {
     return std::unique_ptr<Capturer>(new Capturer(beginFunction, endFunction));
 }
 
-void Capturer::begin(const std::filesystem::path& path) {
-    if (capturing) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+void Capturer::start(const std::filesystem::path& path) {
     document = path;
     document += ".wpix";
     fileName = document.wstring();
@@ -35,16 +29,9 @@ void Capturer::begin(const std::filesystem::path& path) {
     if (FAILED(result)) {
         throw std::runtime_error(std::format("PIX did not start the capture, with the error 0x{:08X}.", static_cast<std::uint32_t>(result)));
     }
-
-    capturing = true;
 }
 
-std::filesystem::path Capturer::end() {
-    if (!capturing) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
-    capturing = false;
+std::filesystem::path Capturer::finish() {
     const HRESULT result = endCapture();
     if (FAILED(result)) {
         throw std::runtime_error(std::format("PIX failed to write the capture, with the error 0x{:08X}.", static_cast<std::uint32_t>(result)));

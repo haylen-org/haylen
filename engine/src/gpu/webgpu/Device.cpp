@@ -1595,16 +1595,15 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-    return {.tool = CaptureTool::None, .missing = std::string(kMissingCaptureTool)};
+    return capture.getSupport();
 }
 
-void Device::beginCapture(const std::filesystem::path&) {
-    rules.requireNoPass();
-    throw std::logic_error(std::string(kMissingCaptureTool));
+void Device::beginCapture(const std::filesystem::path& path) {
+    capture.begin(rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    throw ContractError(ContractError::Rule::Capture);
+    return capture.end(rules);
 }
 
 } // namespace haylen::gpu::webgpu

@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -31,6 +32,7 @@
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/RetireQueue.hpp"
 #include "gpu/SamplerRules.hpp"
+#include "gpu/metal/Capturer.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
 #include "gpu/metal/LibraryCache.hpp"
@@ -45,8 +47,6 @@ namespace haylen::gpu::metal {
 
 // The Metal objects of the device and the state of the frame and the pass that record.
 struct Device::Native {
-    static constexpr std::string_view kMissingCaptureTool = "Metal writes GPU traces only for an app that starts with the environment variable \"MTL_CAPTURE_ENABLED\" set to 1 or the key \"MetalCaptureEnabled\" set to true in its \"Info.plist\". The Debug runs of \"haylen app run\" start the app with the variable, so run the app with it, or set one of them.";
-
     // Uniform blocks take the buffer indices from 0 of each stage and storage buffers the ones after the blocks of their stage, so vertex buffers take the ones after the most of both.
     static constexpr NSUInteger kFirstVertexBuffer = kMaxBlocks + kMaxStorageBuffers;
 
@@ -245,11 +245,10 @@ struct Device::Native {
     NSUInteger indexOffset = 0;
     std::vector<std::uint32_t> debugGroups;
 
-    // The file of the capture that records, which Metal writes once it stops.
-    std::optional<std::filesystem::path> capturePath;
+    FrameCapture capture;
 };
 
-Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight) {
+Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, swapchainSamples, hasTileMemory(metal)), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing) {
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -1899,48 +1898,15 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-    if (![[MTLCaptureManager sharedCaptureManager] supportsDestination:MTLCaptureDestinationGPUTraceDocument]) {
-        return {.tool = CaptureTool::None, .missing = std::string(Native::kMissingCaptureTool)};
-    }
-
-    return {.tool = CaptureTool::MetalFrameCapture, .missing = {}};
+    return native->capture.getSupport();
 }
 
-// The capture covers every command queue of the device, and its document must not exist yet.
 void Device::beginCapture(const std::filesystem::path& path) {
-    MTLCaptureManager* manager = [MTLCaptureManager sharedCaptureManager];
-    if (![manager supportsDestination:MTLCaptureDestinationGPUTraceDocument]) {
-        throw std::logic_error(std::string(Native::kMissingCaptureTool));
-    }
-
-    native->rules.beginCapture();
-
-    std::filesystem::path document = path;
-    document += ".gputrace";
-    MTLCaptureDescriptor* descriptor = [MTLCaptureDescriptor new];
-    descriptor.captureObject = native->device;
-    descriptor.destination = MTLCaptureDestinationGPUTraceDocument;
-    descriptor.outputURL = [NSURL fileURLWithPath:Native::toText(document.string())];
-    NSError* error = nil;
-    if (![manager startCaptureWithDescriptor:descriptor error:&error]) {
-        native->rules.endCapture();
-        throw std::runtime_error(std::format("Metal did not start the capture: {}", error == nil ? "it gave no reason." : error.localizedDescription.UTF8String));
-    }
-
-    native->capturePath = std::move(document);
+    native->capture.begin(native->rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    native->rules.endCapture();
-
-    [[MTLCaptureManager sharedCaptureManager] stopCapture];
-    std::filesystem::path document = *std::exchange(native->capturePath, std::nullopt);
-    std::error_code error;
-    if (!std::filesystem::exists(document, error)) {
-        throw std::runtime_error(std::format("Metal wrote no GPU trace at \"{}\".", document.string()));
-    }
-
-    return document;
+    return native->capture.end(native->rules);
 }
 
 } // namespace haylen::gpu::metal

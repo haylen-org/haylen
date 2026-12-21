@@ -19,6 +19,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -296,8 +297,8 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
     Microsoft::WRL::ComPtr<ID3D11Device5> device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext4> context;
-    // The in-application API of RenderDoc when RenderDoc launched the app, which captures its frames.
-    std::unique_ptr<renderdoc::Capturer> renderDoc = renderdoc::Capturer::find();
+    // The captures of RenderDoc when RenderDoc launched the app, which names the device by its `ID3D11Device` once it exists.
+    FrameCapture capture{nullptr, renderdoc::Capturer::kMissing};
     Microsoft::WRL::ComPtr<ID3DUserDefinedAnnotation> annotation;
     Microsoft::WRL::ComPtr<ID3D11InfoQueue> infoQueue;
     std::unique_ptr<direct3d::DebugMessages> messages;

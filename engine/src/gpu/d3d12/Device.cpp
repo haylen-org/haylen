@@ -70,6 +70,7 @@ void Device::enableDebugLayers(bool validation) {
 
 Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation) : factory(std::move(dxgiFactory)), adapter(std::move(card)), dred(validation) {
     createDevice(validation);
+    captureFrames();
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 12");
     compiler = std::make_unique<direct3d::ShaderCompiler>(validation);
@@ -2016,45 +2017,26 @@ void Device::releaseChainViews(const SurfaceChain& chain) {
     depthViews->free(chain.depthView);
 }
 
-gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-    if (pix) {
-        return {.tool = CaptureTool::Pix, .missing = {}};
+// PIX captures the frames when it launched the app, and RenderDoc otherwise, which names the device by its `ID3D12Device`.
+void Device::captureFrames() {
+    std::unique_ptr<FrameCapture::Tool> tool = Capturer::find();
+    if (!tool) {
+        tool = renderdoc::Capturer::find(device.Get());
     }
 
-    if (renderDoc) {
-        return {.tool = CaptureTool::RenderDoc, .missing = {}};
-    }
-
-    return {.tool = CaptureTool::None, .missing = std::string(kMissingCaptureTool)};
+    capture = FrameCapture(std::move(tool), kMissingCaptureTool);
 }
 
-// A capture that its tool fails to begin leaves the rules without a capture, so the app may capture again.
-void Device::beginCapture(const std::filesystem::path& path) {
-    rules.requireNoPass();
-    if (!pix && !renderDoc) {
-        throw std::logic_error(std::string(kMissingCaptureTool));
-    }
+gpu::Device::CaptureSupport Device::getCaptureSupport() const {
+    return capture.getSupport();
+}
 
-    rules.beginCapture();
-    try {
-        if (pix) {
-            pix->begin(path);
-        } else {
-            renderDoc->begin(device.Get(), path);
-        }
-    } catch (...) {
-        rules.endCapture();
-        throw;
-    }
+void Device::beginCapture(const std::filesystem::path& path) {
+    capture.begin(rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    rules.endCapture();
-    if (pix) {
-        return pix->end();
-    }
-
-    return renderDoc->end(device.Get());
+    return capture.end(rules);
 }
 
 } // namespace haylen::gpu::d3d12

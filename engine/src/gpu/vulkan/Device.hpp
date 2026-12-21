@@ -18,6 +18,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -417,8 +418,8 @@ class Device final : public gpu::Device {
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
 
     std::unique_ptr<Instance> instance;
-    // The in-application API of RenderDoc when RenderDoc launched the app, which captures its frames.
-    std::unique_ptr<renderdoc::Capturer> renderDoc = renderdoc::Capturer::find();
+    // The captures of RenderDoc when RenderDoc launched the app.
+    FrameCapture capture{renderdoc::Capturer::find(getRenderDocDevice()), renderdoc::Capturer::kMissing};
 
     // The swapchains of the surfaces at their numbers, the window at 0, with an empty place for a surface that went away.
     std::vector<std::unique_ptr<SurfaceChain>> chains;

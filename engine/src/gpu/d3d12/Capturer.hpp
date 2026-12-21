@@ -8,19 +8,23 @@
 #include <memory>
 #include <string>
 
+#include "gpu/FrameCapture.hpp"
+
 namespace haylen::gpu::d3d12 {
 
 // Captures the frames of the Direct3D 12 device through the programmatic capture of PIX, which writes `.wpix` files, when the GPU capturer of PIX is in the process, as when PIX launched the app for a GPU capture. The engine never loads the capturer itself, since it hooks Direct3D before the device exists.
-class Capturer final {
+class Capturer final : public FrameCapture::Tool {
   public:
     // The capturer that the process holds, or null when it holds none.
     [[nodiscard]] static std::unique_ptr<Capturer> find();
 
-    // Starts capturing into the file of the path with the extension `.wpix`. Throws `std::logic_error` while a capture records, and `std::runtime_error` when PIX does not start.
-    void begin(const std::filesystem::path& path);
+    [[nodiscard]] Device::CaptureTool getKind() const noexcept override {
+        return Device::CaptureTool::Pix;
+    }
 
-    // Ends the capture and returns the path of its file. Throws `std::logic_error` when no capture records, and `std::runtime_error` when PIX fails to end it.
-    [[nodiscard]] std::filesystem::path end();
+    // PIX writes the file of the path with the extension `.wpix`.
+    void start(const std::filesystem::path& path) override;
+    [[nodiscard]] std::filesystem::path finish() override;
 
   private:
     // The parameters of a capture take the name of its file first, within the room of the largest kind of capture that PIX describes the same way.
@@ -38,7 +42,6 @@ class Capturer final {
     EndCapture endCapture;
     std::filesystem::path document;
     std::wstring fileName;
-    bool capturing = false;
 };
 
 } // namespace haylen::gpu::d3d12

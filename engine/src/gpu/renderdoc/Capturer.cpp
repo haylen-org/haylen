@@ -9,8 +9,6 @@
 #include <dlfcn.h>
 #endif
 
-#include "haylen/gpu/ContractError.hpp"
-
 namespace haylen::gpu::renderdoc {
 
 // RenderDoc names its library `renderdoc.dll` on Windows, `librenderdoc.so` on Linux and `libVkLayer_GLES_RenderDoc.so` on Android, where it is the layer it injects into the app.
@@ -34,7 +32,7 @@ void* Capturer::findEntryPoint() {
 #endif
 }
 
-std::unique_ptr<Capturer> Capturer::find() {
+std::unique_ptr<Capturer> Capturer::find(void* device) {
     void* entry = findEntryPoint();
     if (entry == nullptr) {
         return nullptr;
@@ -46,14 +44,10 @@ std::unique_ptr<Capturer> Capturer::find() {
         return nullptr;
     }
 
-    return std::unique_ptr<Capturer>(new Capturer(*static_cast<const Functions*>(functions)));
+    return std::unique_ptr<Capturer>(new Capturer(*static_cast<const Functions*>(functions), device));
 }
 
-void Capturer::begin(void* device, const std::filesystem::path& path) {
-    if (capturing) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
+void Capturer::start(const std::filesystem::path& path) {
     const std::u8string text = path.u8string();
     functions.setCaptureFilePathTemplate(reinterpret_cast<const char*>(text.c_str()));
     capturesBefore = functions.getNumCaptures();
@@ -62,17 +56,9 @@ void Capturer::begin(void* device, const std::filesystem::path& path) {
     if (functions.isFrameCapturing() == 0) {
         throw std::runtime_error("RenderDoc did not start the capture, since it captures no device of the app.");
     }
-
-    capturing = true;
 }
 
-std::filesystem::path Capturer::end(void* device) {
-    if (!capturing) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
-    capturing = false;
-
+std::filesystem::path Capturer::finish() {
     if (functions.endFrameCapture(device, nullptr) == 0) {
         throw std::runtime_error("RenderDoc failed to write the capture.");
     }

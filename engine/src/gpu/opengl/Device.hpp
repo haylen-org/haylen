@@ -14,6 +14,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -314,9 +315,11 @@ class Device final : public gpu::Device {
     bool presentedSinceWait = false;
     FrameRules rules;
     PassState pass;
-#if !defined(__EMSCRIPTEN__)
-    // The in-application API of RenderDoc when RenderDoc launched the app, which captures its frames.
-    std::unique_ptr<renderdoc::Capturer> renderDoc = renderdoc::Capturer::find();
+#if defined(__EMSCRIPTEN__)
+    FrameCapture capture{nullptr, kMissingWebCaptureTool};
+#else
+    // The captures of RenderDoc when RenderDoc launched the app, which names an OpenGL device by its context, so a capture covers every context of the app.
+    FrameCapture capture{renderdoc::Capturer::find(nullptr), renderdoc::Capturer::kMissing};
 #endif
     PipelineRecord* applied = nullptr;
     int indexOffset = 0;

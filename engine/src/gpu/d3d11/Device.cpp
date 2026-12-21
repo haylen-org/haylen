@@ -49,6 +49,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& target
 
 Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, const std::optional<Surface>& target, bool validation) : factory(std::move(dxgiFactory)), adapter(std::move(card)) {
     createDevice(validation);
+    capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 11");
     compiler = std::make_unique<direct3d::ShaderCompiler>(validation);
@@ -1636,26 +1637,15 @@ void Device::removeSurface(int number) {
 }
 
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-    if (!renderDoc) {
-        return {.tool = CaptureTool::None, .missing = std::string(renderdoc::Capturer::kMissing)};
-    }
-
-    return {.tool = CaptureTool::RenderDoc, .missing = {}};
+    return capture.getSupport();
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
-    rules.requireNoPass();
-    if (!renderDoc) {
-        throw std::logic_error(std::string(renderdoc::Capturer::kMissing));
-    }
-
-    rules.beginCapture();
-    renderDoc->begin(device.Get(), path);
+    capture.begin(rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    rules.endCapture();
-    return renderDoc->end(device.Get());
+    return capture.end(rules);
 }
 
 } // namespace haylen::gpu::d3d11

@@ -1884,46 +1884,16 @@ void Device::presentDrawable(int number, GlContext& drawable, ScaledDrawable* sc
     drawable.swapBuffers();
 }
 
-// RenderDoc names an OpenGL device by its context, which the platform made, so a capture covers every context of the app.
 gpu::Device::CaptureSupport Device::getCaptureSupport() const {
-#if defined(__EMSCRIPTEN__)
-    return {.tool = CaptureTool::None, .missing = std::string(kMissingWebCaptureTool)};
-#else
-    if (!renderDoc) {
-        return {.tool = CaptureTool::None, .missing = std::string(renderdoc::Capturer::kMissing)};
-    }
-
-    return {.tool = CaptureTool::RenderDoc, .missing = {}};
-#endif
+    return capture.getSupport();
 }
 
 void Device::beginCapture(const std::filesystem::path& path) {
-    rules.requireNoPass();
-#if defined(__EMSCRIPTEN__)
-    static_cast<void>(path);
-    throw std::logic_error(std::string(kMissingWebCaptureTool));
-#else
-    if (!renderDoc) {
-        throw std::logic_error(std::string(renderdoc::Capturer::kMissing));
-    }
-
-    rules.beginCapture();
-    try {
-        renderDoc->begin(nullptr, path);
-    } catch (...) {
-        rules.endCapture();
-        throw;
-    }
-#endif
+    capture.begin(rules, path);
 }
 
 std::filesystem::path Device::endCapture() {
-    rules.endCapture();
-#if defined(__EMSCRIPTEN__)
-    throw std::logic_error(std::string(kMissingWebCaptureTool));
-#else
-    return renderDoc->end(nullptr);
-#endif
+    return capture.end(rules);
 }
 
 } // namespace haylen::gpu::opengl

@@ -453,7 +453,7 @@ For profiling, `getGpuFrameSeconds()` returns the time the GPU took for the last
 
 ## Frame captures
 
-A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::Device::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself.
+A frame capture records every command of the device during some frames into a file that the debugger of a capture tool opens, which replays each pass and draw with its pipeline, bindings, buffers and images. Each device names its tool with `getCaptureSupport()`, which returns `{tool, missing}`: the `gpu::Device::CaptureTool` it captures with, named by its `core::EnumNames` specialization, or `None` with the sentence that says what is missing and how to get it. A capture tool hooks the graphics API before the device exists, so a device finds its tool when it starts and never loads one itself. Every device answers its capture calls through one `gpu::FrameCapture` of `engine/src/gpu/FrameCapture.hpp`, which holds the `FrameCapture::Tool` that the device found, or the sentence of what is missing, and keeps the order of the captures in the rules of the device.
 
 | Device | Capture tool | What the app needs |
 | --- | --- | --- |

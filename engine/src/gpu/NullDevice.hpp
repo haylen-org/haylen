@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "gpu/BufferRules.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -88,7 +89,7 @@ class NullDevice final : public Device {
     static constexpr std::string_view kMissingCaptureTool = "The headless platform draws nothing, so no capture tool records its frames. Capture on a platform whose graphics API has one, such as Metal on macOS or Vulkan and Direct3D under RenderDoc.";
 
     // A device that runs a shader language asks every program for code in it, which tests use to see what a package lacks, the capabilities say what the engine may use, and the API is the one it reports, such as the API of a port that runs the engine on it before its own device draws. A device with a capture tool records when captures begin and end, and returns the path a capture would have with the extension `.capture`, without writing it.
-    explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool capture = CaptureTool::None) noexcept : language(runs), api(reported), features(capabilities), captureTool(capture) {}
+    explicit NullDevice(Language runs = Language::None, const Capabilities& capabilities = getDefaultCapabilities(), Api reported = Api::None, CaptureTool tool = CaptureTool::None);
 
     // The capabilities of a device that renders every format with up to 8 samples, blends into all but the 32-bit floats, resolves multisampled render targets, reads the samples of multisampled color images and has storage and indirect buffers, but blends every color of a pipeline alike, as OpenGL ES does.
     [[nodiscard]] static Capabilities getDefaultCapabilities() noexcept;
@@ -291,6 +292,26 @@ class NullDevice final : public Device {
     }
 
   private:
+    // The capture tool that a test names, which counts the frames between a start and a finish and returns the path with the extension `.capture` without writing it.
+    class Recorder final : public FrameCapture::Tool {
+      public:
+        Recorder(CaptureTool reported, const std::uint64_t& committed, std::vector<std::uint64_t>& recorded) noexcept : kind(reported), frame(committed), captured(recorded) {}
+
+        [[nodiscard]] CaptureTool getKind() const noexcept override {
+            return kind;
+        }
+
+        void start(const std::filesystem::path& path) override;
+        [[nodiscard]] std::filesystem::path finish() override;
+
+      private:
+        CaptureTool kind;
+        const std::uint64_t& frame;
+        std::vector<std::uint64_t>& captured;
+        std::filesystem::path document;
+        std::uint64_t firstFrame = 0;
+    };
+
     // A part of a stream buffer that the frame of the stamp wrote.
     struct WrittenRange {
         std::size_t offset = 0;
@@ -371,11 +392,9 @@ class NullDevice final : public Device {
     std::size_t spare = 0;
     int trims = 0;
 
-    // The capture tool the device reports, the path of the capture that records and the frame it began at.
-    CaptureTool captureTool = CaptureTool::None;
-    std::optional<std::filesystem::path> capturePath;
-    std::uint64_t captureFrame = 0;
+    // The frames of each capture, and the captures of the tool that a test names.
     std::vector<std::uint64_t> capturedFrames;
+    FrameCapture capture;
 
     // The surface the swapchain passes draw into, which a headless window has from the start, and the surfaces beyond it by their numbers.
     bool surfaceAttached = true;

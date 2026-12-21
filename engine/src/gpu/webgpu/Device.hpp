@@ -19,6 +19,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
@@ -330,8 +331,9 @@ class Device final : public gpu::Device {
     RetireQueue<Retired> retired;
     std::vector<std::byte> padded;
 
-    // The order of the calls of the frame, and the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty.
+    // The order of the calls of the frame, the captures that a page never takes, and the encoder of the pass that records, which a swapchain pass of a frame without a canvas to draw into leaves empty.
     FrameRules rules;
+    FrameCapture capture{nullptr, kMissingCaptureTool};
     WGPUCommandEncoder encoder = nullptr;
     WGPURenderPassEncoder pass = nullptr;
     int passWidth = 0;

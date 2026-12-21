@@ -19,6 +19,7 @@
 
 #include "gpu/BufferRules.hpp"
 #include "gpu/Devices.hpp"
+#include "gpu/FrameCapture.hpp"
 #include "gpu/FrameRules.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageRules.hpp"
@@ -327,15 +328,15 @@ class Device final : public gpu::Device {
     void beginMarker(std::string_view name);
     void endMarker();
     void drainMessages();
+    void captureFrames();
     static D3D12_RESOURCE_BARRIER makeTransition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after, UINT subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES) noexcept;
     static void setName(ID3D12Object& object, std::string_view label);
 
     Microsoft::WRL::ComPtr<IDXGIFactory6> factory;
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
     Microsoft::WRL::ComPtr<ID3D12Device> device;
-    // The capturers of PIX and RenderDoc when either one launched the app, which capture its frames, PIX first.
-    std::unique_ptr<Capturer> pix = Capturer::find();
-    std::unique_ptr<renderdoc::Capturer> renderDoc = renderdoc::Capturer::find();
+    // The captures of PIX or RenderDoc when either one launched the app, which the device takes once it exists.
+    FrameCapture capture{nullptr, kMissingCaptureTool};
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
     Microsoft::WRL::ComPtr<ID3D12Fence> idleFence;

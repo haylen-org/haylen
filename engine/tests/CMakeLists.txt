@@ -203,6 +203,7 @@ set(HAYLEN_TEST_SOURCES
   debug/TypeInspectorTests.cpp
   gpu/DevicesTests.cpp
   gpu/FrameArenaTests.cpp
+  gpu/FrameCaptureTests.cpp
   gpu/direct3d/CompileQueueTests.cpp
   gpu/direct3d/WindowSamplesTests.cpp
   gpu/GpuPreferenceTests.cpp

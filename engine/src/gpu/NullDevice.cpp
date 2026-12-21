@@ -14,6 +14,8 @@
 
 namespace haylen::gpu {
 
+NullDevice::NullDevice(Language runs, const Capabilities& capabilities, Api reported, CaptureTool tool) : language(runs), api(reported), features(capabilities), capture(tool == CaptureTool::None ? nullptr : std::make_unique<Recorder>(tool, frame, capturedFrames), kMissingCaptureTool) {}
+
 MappedReadback::Staging::Status NullDevice::Staging::map(MappedReadback::Mapping& mapping) {
     if (!std::exchange(started, true)) {
         return Status::Copying;
@@ -660,11 +662,7 @@ std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::siz
 }
 
 Device::CaptureSupport NullDevice::getCaptureSupport() const {
-    if (captureTool == CaptureTool::None) {
-        return {.tool = CaptureTool::None, .missing = std::string(kMissingCaptureTool)};
-    }
-
-    return {.tool = captureTool, .missing = {}};
+    return capture.getSupport();
 }
 
 void NullDevice::trim() {
@@ -674,23 +672,22 @@ void NullDevice::trim() {
 }
 
 void NullDevice::beginCapture(const std::filesystem::path& path) {
-    rules.requireNoPass();
-
-    if (captureTool == CaptureTool::None) {
-        throw ContractError(ContractError::Rule::Capture);
-    }
-
-    rules.beginCapture();
-    capturePath = path;
-    captureFrame = frame;
+    capture.begin(rules, path);
 }
 
 std::filesystem::path NullDevice::endCapture() {
-    rules.endCapture();
-    capturedFrames.push_back(frame - captureFrame);
-    std::filesystem::path written = *std::exchange(capturePath, std::nullopt);
-    written += ".capture";
-    return written;
+    return capture.end(rules);
+}
+
+void NullDevice::Recorder::start(const std::filesystem::path& path) {
+    document = path;
+    document += ".capture";
+    firstFrame = frame;
+}
+
+std::filesystem::path NullDevice::Recorder::finish() {
+    captured.push_back(frame - firstFrame);
+    return document;
 }
 
 } // namespace haylen::gpu
