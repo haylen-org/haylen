@@ -850,7 +850,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/SceneTypesService.cpp
   src/plugins/ScenesPlugin.cpp
   src/plugins/ScenesService.cpp
-  src/plugins/StoragePlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
   src/plugins/TimersPlugin.cpp
@@ -866,6 +865,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/ResumeState.cpp
   src/storage/SaveSlots.cpp
   src/storage/SettingsStore.cpp
+  src/storage/StoragePlugin.cpp
   src/storage/StoredJson.cpp
   src/storage/UserStorage.cpp
   src/text/BidiParagraph.cpp

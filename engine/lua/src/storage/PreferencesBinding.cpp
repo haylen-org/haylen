@@ -9,12 +9,12 @@
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 
 namespace haylen::lua::storage {
 
-haylen::plugins::StoragePlugin& PreferencesBinding::getPlugin(lua_State* L) {
-    return lua::Runtime::getEngine(L).getService<haylen::plugins::StoragePlugin>();
+haylen::storage::StoragePlugin& PreferencesBinding::getPlugin(lua_State* L) {
+    return lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>();
 }
 
 // Reads a preference with `get(key[, default])`.
@@ -65,13 +65,13 @@ int PreferencesBinding::values(lua_State* L) {
 }
 
 int PreferencesBinding::capture(lua_State* L) {
-    haylen::plugins::StoragePlugin& plugin = getPlugin(L);
+    haylen::storage::StoragePlugin& plugin = getPlugin(L);
     plugin.getSettings().capture(plugin.getPreferences());
     return 0;
 }
 
 int PreferencesBinding::apply(lua_State* L) {
-    haylen::plugins::StoragePlugin& plugin = getPlugin(L);
+    haylen::storage::StoragePlugin& plugin = getPlugin(L);
     plugin.getSettings().apply(plugin.getPreferences());
     return 0;
 }

@@ -21,7 +21,7 @@
 #include "haylen/storage/SettingsStore.hpp"
 #include "haylen/storage/UserStorage.hpp"
 
-namespace haylen::plugins {
+namespace haylen::storage {
 
 // Owns the save slots, the preferences, the settings that the subsystems keep in them and the resume state of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The resume state of the run before loads when the engine starts, the current one is written when the app goes to the background, after those listeners, and removed when the app comes back or stops. These writes run on the I/O pool with the other operations of the user storage, under a hold of `haylen.platform.BackgroundHolds` where the platform suspends apps in the background, and the stop of the plugin waits for them, since the user storage ends with the engine.
 class StoragePlugin final : public core::Plugin {
@@ -32,15 +32,15 @@ class StoragePlugin final : public core::Plugin {
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
 
-    [[nodiscard]] storage::SaveSlots& getSaveSlots();
-    [[nodiscard]] storage::Preferences& getPreferences();
-    [[nodiscard]] storage::SettingsStore& getSettings() noexcept {
+    [[nodiscard]] SaveSlots& getSaveSlots();
+    [[nodiscard]] Preferences& getPreferences();
+    [[nodiscard]] SettingsStore& getSettings() noexcept {
         return settings;
     }
-    [[nodiscard]] storage::ResumeState& getResumeState();
+    [[nodiscard]] ResumeState& getResumeState();
 
     // The state of the navigation that a router keeps, which reaches user storage when the app goes to the background or restarts and leaves it when the app comes back or stops normally.
-    [[nodiscard]] storage::ResumeState& getNavigationState();
+    [[nodiscard]] ResumeState& getNavigationState();
 
   private:
     // The writes that the app queued when it went to the background or stopped, under a hold of the time in the background. The hold ends once the writes finished, or when the system ends that time first, which logs the writes that had not finished.
@@ -72,7 +72,7 @@ class StoragePlugin final : public core::Plugin {
     static constexpr std::string_view kNavigationState = "the state of the navigation";
 
     // Logs a write of the lifecycle that failed, where the app goes on as it would without the write.
-    [[nodiscard]] static storage::UserStorage::Done<std::monostate> reporting(std::string_view name);
+    [[nodiscard]] static UserStorage::Done<std::monostate> reporting(std::string_view name);
 
     // Queues the write of the changed preferences and the write or the removal of each resume state under a hold, and returns them.
     [[nodiscard]] std::shared_ptr<AwayWrites> writeAway(core::Engine& engine, bool keepResume, bool keepNavigation);
@@ -81,7 +81,7 @@ class StoragePlugin final : public core::Plugin {
     void keepAway(core::Engine& engine);
     void comeBack();
 
-    storage::SettingsStore settings;
+    SettingsStore settings;
     HaylenObject holdsObject{};
     HaylenObject lifetimesObject{};
 
@@ -92,10 +92,10 @@ class StoragePlugin final : public core::Plugin {
     // Whether the storage of the app takes files, which the storage of a screen that belongs to no app and of a page that another tab holds refuse, so the plugin neither loads nor saves.
     bool available = false;
     bool away = false;
-    std::unique_ptr<storage::SaveSlots> saveSlots;
-    std::unique_ptr<storage::Preferences> preferences;
-    std::unique_ptr<storage::ResumeState> resumeState;
-    std::unique_ptr<storage::ResumeState> navigationState;
+    std::unique_ptr<SaveSlots> saveSlots;
+    std::unique_ptr<Preferences> preferences;
+    std::unique_ptr<ResumeState> resumeState;
+    std::unique_ptr<ResumeState> navigationState;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::storage

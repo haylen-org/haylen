@@ -2,7 +2,7 @@
 
 struct lua_State;
 
-namespace haylen::plugins {
+namespace haylen::storage {
 class StoragePlugin;
 }
 
@@ -14,7 +14,7 @@ class PreferencesBinding final {
     static void install(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::plugins::StoragePlugin& getPlugin(lua_State* L);
+    [[nodiscard]] static haylen::storage::StoragePlugin& getPlugin(lua_State* L);
 
     static int get(lua_State* L);
     static int set(lua_State* L);

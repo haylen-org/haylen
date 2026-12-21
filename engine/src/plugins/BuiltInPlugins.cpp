@@ -20,10 +20,10 @@
 #include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
 #include "haylen/plugins/PlatformPlugin.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "platform/Host.hpp"
 #include "plugins/AudioPlugin.hpp"
 #include "plugins/ContentPlugin.hpp"
@@ -62,7 +62,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
-    set.addBuiltIn(std::make_unique<StoragePlugin>());
+    set.addBuiltIn(std::make_unique<storage::StoragePlugin>());
     set.addBuiltIn(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
     set.addBuiltIn(std::make_unique<Physics2DPlugin>());

@@ -10,8 +10,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/plugins/StoragePlugin.hpp"
 #include "haylen/storage/ResumeState.hpp"
+#include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationStack.hpp"
@@ -673,7 +673,7 @@ bool Router::isShowing() const noexcept {
 }
 
 void Router::persist() const {
-    engine.getService<plugins::StoragePlugin>().getNavigationState().set(save());
+    engine.getService<storage::StoragePlugin>().getNavigationState().set(save());
 }
 
 void Router::close() {
