@@ -194,9 +194,7 @@ io::OverlayPackage& Player::getOverlay() {
 
 void Player::stop() {
     Player& runtime = getCurrent();
-    App stopped{.package = std::make_shared<io::MemoryPackage>("stopped"), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
-    stopped.plugins.emplace(core::Engine::createPlugins(*runtime.host, *stopped.application));
-    runtime.replace(std::move(stopped));
+    runtime.replace(runtime.makeStopped(std::make_shared<io::MemoryPackage>("stopped")));
 }
 
 // Debug builds turn on the validation of the graphics API.
@@ -381,7 +379,13 @@ Player& Player::getCurrent() noexcept {
 Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& open) {
     App app;
     try {
-        app.package = withOverlay(open());
+        std::shared_ptr<io::Package> source = withOverlay(open());
+        if (source->list("").empty()) {
+            core::Log::info("The package \"{}\" holds no files, so no app plays until it gets some.", source->getName());
+            return makeStopped(std::move(source));
+        }
+
+        app.package = std::move(source);
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(*host, *app.application, enginePlugins, Process::getCurrent().getAppPlugins()));
@@ -398,6 +402,13 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
     }
 
     return app;
+}
+
+// A package without files has nothing to play, such as the empty package of a page of the web editor before its first project, so the player shows the empty screen of a stopped app, which runs with the plugins of the engine alone.
+Player::App Player::makeStopped(std::shared_ptr<io::Package> source) {
+    App stopped{.package = std::move(source), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
+    stopped.plugins.emplace(core::Engine::createPlugins(*host, *stopped.application));
+    return stopped;
 }
 
 // The app that shows a failure to load runs with the plugins of the engine alone.

@@ -43,6 +43,9 @@ class WebServices final {
     [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
 
   private:
+    // The folder of the file system of the module that holds the package of a release or of the web app of a CMake project.
+    static constexpr std::string_view kBundleFolder = "/app";
+
     static void provide(RuntimePlugin& runtime, port::Provision window);
     static void launchPlatform();
     static void endProcess();

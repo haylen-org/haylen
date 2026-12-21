@@ -6,10 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -220,13 +222,18 @@ std::vector<std::string> WebServices::getNativePlugins() {
     return ids.get<std::vector<std::string>>();
 }
 
-// A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them.
+// A page holds the manifests and the app domain of its release, and the shards of its content stay next to the page, where downloads read them, while the web app of a CMake project preloads its package there. A page with neither, such as a page of the web editor before its first project, plays the empty package of the editor, which shows no app until the editor runs one.
 std::shared_ptr<io::Package> WebServices::openBundledPackage() {
     char* address = haylen_js_release_address();
     std::string remote(address);
     std::free(address);
+    std::error_code error;
+    if (remote.empty() && !std::filesystem::exists(std::filesystem::path(kBundleFolder), error)) {
+        return WebPage::createEditorPackage();
+    }
+
     // clang-format off
-    return content::BundledPackage::open(io::Package::openDirectory("/app"), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<WebStoreFiles>(); }, std::move(remote));
+    return content::BundledPackage::open(io::Package::openDirectory(std::filesystem::path(kBundleFolder)), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<WebStoreFiles>(); }, std::move(remote));
     // clang-format on
 }
 

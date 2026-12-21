@@ -471,6 +471,10 @@ int WebPage::edit(const char* operations, const std::uint32_t* buffers, int coun
 }
 
 // The project of an editor comes from the page and its storage namespace, which names a project whose `haylen.json` names no identifier, so the identifier and the database of its user data belong to the same project.
+std::shared_ptr<io::Package> WebPage::createEditorPackage() {
+    return std::make_shared<io::MemoryPackage>("editor", std::map<std::string, std::vector<std::uint8_t>>{}, editorLocation());
+}
+
 std::string WebPage::editorLocation() {
     char* location = haylen_js_editor_location();
     std::string text(location);
@@ -484,7 +488,7 @@ int WebPage::clearFiles() {
     return answer([] {
         requireEditable();
         touched.clear();
-        Player::stage(std::make_shared<io::OverlayPackage>(std::make_shared<io::MemoryPackage>("editor", std::map<std::string, std::vector<std::uint8_t>>{}, editorLocation())));
+        Player::stage(std::make_shared<io::OverlayPackage>(createEditorPackage()));
         return ++revision;
     });
     // clang-format on
