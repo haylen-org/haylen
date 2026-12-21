@@ -28,6 +28,9 @@ class BridgeBinding final {
   public:
     static void install(lua_State* L);
 
+    // Calls a method of the plugin of a native view with the parameters and options at the given stack indexes, which the call joins the number of the view to as `view`, and pushes the promise of its result.
+    static void pushViewCall(lua_State* L, const std::string& method, std::uint64_t view, int payloadIndex, int optionsIndex);
+
   private:
     static constexpr std::array<std::string_view, 3> kCallOptions{"owner", "cancel", "timeout"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
@@ -47,6 +50,7 @@ class BridgeBinding final {
 
     // Calls the method with the payload and options at the given stack indexes and pushes the promise of its result.
     static void pushMethodCall(lua_State* L, const std::string& method, int payloadIndex, int optionsIndex);
+    static void pushPayloadCall(lua_State* L, const std::string& method, const haylen::platform::Bridge::Payload& payload, int optionsIndex);
 
     // Rejects the promise with the failure of a call: a table with the message in `error`, the `code` and the `data` that native code sent. A cancelled call never stops the app.
     static void reject(haylen::core::Engine& engine, const lua::Promise& promise, const haylen::platform::Bridge::Error& error);

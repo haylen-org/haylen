@@ -2,6 +2,8 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -13,6 +15,8 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/native/NativeView.hpp"
+#include "platform/BridgeBinding.hpp"
 
 namespace haylen::lua::ui {
 
@@ -21,7 +25,7 @@ void NodeBinding::push(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui
 }
 
 void NodeBinding::install(lua_State* L) {
-    lua::ClassBuilder<Node>(L).property("kind", &lua::Binding::native<&kind>).property("id", &lua::Binding::native<&id>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
+    lua::ClassBuilder<Node>(L).property("kind", &lua::Binding::native<&kind>).property("id", &lua::Binding::native<&id>).function("callAsync", &lua::Binding::native<&callAsync>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
 }
 
 haylen::ui::Component& NodeBinding::checkComponent(lua_State* L) {
@@ -73,6 +77,24 @@ int NodeBinding::kind(lua_State* L) {
 
 int NodeBinding::id(lua_State* L) {
     lua::Stack::push(L, checkComponent(L).getId());
+    return 1;
+}
+
+// Calls a method of the plugin of a native view with `node:callAsync(method, params, {owner, cancel, timeout})`, which names the view in `view`, and returns the promise of its result.
+int NodeBinding::callAsync(lua_State* L) {
+    const haylen::ui::Component& component = checkComponent(L);
+    const auto* native = dynamic_cast<const haylen::ui::NativeView*>(&component);
+    if (native == nullptr) {
+        throw std::invalid_argument("A \"" + std::string(component.getKind()) + "\" node calls no view. Only a \"nativeView\" node has \"callAsync\".");
+    }
+
+    const std::optional<std::uint64_t> view = native->getViewId();
+    if (!view) {
+        throw std::invalid_argument("The \"nativeView\" node shows no view, since the platform has none or the view failed. Listen to its \"failed\" event.");
+    }
+
+    const std::string method = native->getPlugin() + "." + lua::Stack::read<std::string>(L, 2);
+    lua::platform::BridgeBinding::pushViewCall(L, method, *view, 3, 4);
     return 1;
 }
 

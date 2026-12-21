@@ -65,6 +65,10 @@ bool DisplayList::isInsideClip(const Entry& entry, math::Vec2 point) const noexc
     return entry.clip == kNone || clips[static_cast<std::size_t>(entry.clip)].rect.contains(point);
 }
 
+math::Rect2D DisplayList::getShownRect(const Entry& entry) const noexcept {
+    return entry.clip == kNone ? entry.rect : clips[static_cast<std::size_t>(entry.clip)].rect.intersection(entry.rect);
+}
+
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
 std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const noexcept {
     for (std::size_t index = entries.size(); index > 0; --index) {

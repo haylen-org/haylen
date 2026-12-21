@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 72 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 73 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -1462,6 +1462,49 @@ local ui = require('haylen.ui')
 ui.mount(ui.row{
     ui.avatar{name = 'Ana Souza'},
     ui.avatar{image = 'ui/players/bia.png', size = 96},
+})
+```
+
+### Native views
+
+A native view shows a view of a plugin, such as a map or a web page, inside a GUI. The platform places the view where its node lies and moves it with the node in every frame, as the [native views guide](../ui/native-views.md) explains.
+
+#### ui.nativeView(properties)
+
+The node takes one child, its placeholder, which shows until the view is ready, where the view failed and on a platform that shows no native views.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `plugin` | string | none | The id of the plugin that brings the view. |
+| `view` | string | none | The name of the view among the views of the plugin. |
+| `params` | table | `{}` | The parameters of the view, which reach the plugin as JSON as they change. |
+| `mode` | `'layered'`, `'texture'` or `'stream'` | `'layered'` | How the platform shows the view among the content of the GUI. |
+| `interaction` | `'cooperative'`, `'nativeFirst'` or `'none'` | `'cooperative'` | Who takes the pointer over the view: the view with the drags that scroll the GUI left to the GUI, the view alone, or the GUI under it. |
+| `exclusive` | boolean | `false` | Keeps every pointer over the view for the view, even where content of the GUI draws over it. |
+| `fit` | `'fixed'` or `'content'` | `'fixed'` | Where the size of the node comes from: its own sizes, or the size that the content of the view prefers. |
+| `focusable` | boolean | `false` | Lets the view take the focus of the keyboard with its node. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `ready` | none | The view shows its content. |
+| `failed` | `message` | The view failed or the platform shows no native views, with the sentence that says why. |
+| `nativeEvent` | `kind`, `data` | The plugin sent an event of the view, with its kind and its JSON as text. |
+
+The method [`node:callAsync`](#nodecallasyncmethod-params-options) of the handle of the node calls the plugin of the view.
+
+```lua
+local ui = require('haylen.ui')
+local json = require('json')
+
+local page = ui.mount(ui.column{
+    ui.nativeView{id = 'map', plugin = 'maps', view = 'map', params = {zoom = 12}, width = 360, height = 320,
+        onNativeEvent = function(event)
+            if event.kind == 'moved' then
+                print(json.decode(event.data).latitude)
+            end
+        end,
+        ui.label{text = 'Loading the map'},
+    },
 })
 ```
 
@@ -4159,7 +4202,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 72 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 73 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')
@@ -6113,6 +6156,15 @@ local form = ui.mount(ui.column{ui.slider{id = 'volume', min = 0, max = 10, valu
 local volume = form:node('volume')
 volume.max = 5
 print(volume.value, volume.enabled)
+```
+
+### node:callAsync(method, params, options)
+
+Calls the method of the plugin of the view of a `nativeView` node through the bridge, as `<plugin>.<method>`, with the parameters of the table and the number of the view in `view`, and returns the promise of the answer of the plugin. The options are `owner`, `cancel` and `timeout`, as for `bridge.callAsync`. A node of another kind raises `A "<kind>" node calls no view. Only a "nativeView" node has "callAsync".`, a node that shows no view raises `The "nativeView" node shows no view, since the platform has none or the view failed. Listen to its "failed" event.`, and parameters that hold `view` raise `The parameters of a call of a native view hold no "view", since the call names the view itself.`.
+
+```lua
+local map = page:node('map')
+local answer = map:callAsync('setZoom', {zoom = 14}):await()
 ```
 
 ## UiTransform

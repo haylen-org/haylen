@@ -1,0 +1,101 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/ui/native/NativeView.hpp"
+
+namespace haylen::ui {
+
+// The view of the platform behind a `nativeView` node, which lives as long as the node that shows it, or the node that takes its place when its GUI builds it again, and lets the platform go when it ends. What the platform reports waits here until the node draws, on the frame thread.
+class PlatformView final {
+  public:
+    using Request = NativeView::Request;
+
+    // A report of the view that its node hands its listeners.
+    struct Notice {
+        platform::NativeViewsClient::EventKind kind = platform::NativeViewsClient::EventKind::Ready;
+        std::string name;
+        std::string data;
+    };
+
+    // Asks the platform for the view, which throws the failure of the service, such as a mode that the platform does not show.
+    [[nodiscard]] static std::shared_ptr<PlatformView> create(const platform::NativeViewsClient& views, std::uint64_t id, Request request, std::string_view params);
+
+    PlatformView(std::uint64_t number, Request asked) noexcept : id(number), request(std::move(asked)) {}
+    ~PlatformView();
+
+    PlatformView(const PlatformView&) = delete;
+    PlatformView& operator=(const PlatformView&) = delete;
+
+    // Places the view for the frame that the engine draws now, and hides it once while its node does not draw. A view that failed takes no frame.
+    void update(const platform::NativeViewClient::Frame& frame);
+    void hide();
+
+    void setParams(std::string_view params) const noexcept {
+        client.setParams(params);
+    }
+    void focus() const noexcept {
+        client.focus();
+    }
+
+    [[nodiscard]] std::uint64_t getId() const noexcept {
+        return id;
+    }
+    [[nodiscard]] const Request& getRequest() const noexcept {
+        return request;
+    }
+    [[nodiscard]] bool isReady() const noexcept {
+        return ready;
+    }
+    [[nodiscard]] bool isShown() const noexcept {
+        return shown;
+    }
+    [[nodiscard]] bool hasFailed() const noexcept {
+        return failed;
+    }
+
+    // The size that the content of the view prefers, in framebuffer pixels, once the view measured it.
+    [[nodiscard]] const std::optional<math::Vec2>& getPreferredSize() const noexcept {
+        return preferredSize;
+    }
+
+    // Whether the preferred size changed since the node last asked, which lays the node out again.
+    [[nodiscard]] bool takeSizeChange() noexcept {
+        return std::exchange(sizeChanged, false);
+    }
+
+    // Hands the visitor the reports that arrived since the last call, in the order they arrived, in storage that the next call reuses.
+    template <typename Visitor> void readNotices(Visitor&& visitor) {
+        reading.clear();
+        std::swap(reading, notices);
+        for (const Notice& notice : reading) {
+            visitor(notice);
+        }
+    }
+
+  private:
+    void send(const platform::NativeViewClient::Frame& frame);
+    void apply(const platform::NativeViewsClient::Event& event);
+
+    std::uint64_t id;
+    Request request;
+    platform::NativeViewClient client;
+    std::vector<Notice> notices;
+    std::vector<Notice> reading;
+    std::optional<math::Vec2> preferredSize;
+    bool ready = false;
+    bool failed = false;
+    bool sizeChanged = false;
+    bool shown = false;
+};
+
+} // namespace haylen::ui

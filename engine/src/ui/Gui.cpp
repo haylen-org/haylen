@@ -18,6 +18,7 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "ui/motion/MotionSet.hpp"
+#include "ui/native/NativeViewCompositor.hpp"
 
 namespace haylen::ui {
 
@@ -48,6 +49,9 @@ class Gui::RecordingScope final {
         list.begin();
         context.setDisplayList(&list);
         context.setNodeTable(&table);
+        if (NativeViewCompositor* views = context.getNativeViews()) {
+            views->noteList(list, &table);
+        }
     }
 
     ~RecordingScope() {

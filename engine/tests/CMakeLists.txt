@@ -472,6 +472,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GestureArenaTests.cpp
   ui/GridLayoutTests.cpp
   ui/MountLinkTests.cpp
+  ui/NativeViewTests.cpp
   ui/NavigationResumeTests.cpp
   ui/NodeKeyTests.cpp
   ui/NodeStateTests.cpp
@@ -542,6 +543,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/MemoryMatchmaker.cpp
   support/MeshChecks3D.cpp
   support/ReadRecordingPackage.cpp
+  support/RecordingNativeViews.cpp
   support/ShaderPackages.cpp
   support/PhysicsQuery3DInputs.cpp
   support/PhysicsShapeInputs.cpp

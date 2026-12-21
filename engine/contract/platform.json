@@ -246,6 +246,22 @@
     {
       "name": "NativeView",
       "documentation": "One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.",
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "Where a view lies in one frame, in framebuffer pixels of the window.",
+          "fields": [
+            {"name": "rect", "type": "rect", "documentation": "The rectangle of the node before its transform."},
+            {"name": "linear", "type": "vec4", "documentation": "The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one."},
+            {"name": "translation", "type": "vec2", "documentation": "The translation of the transform of the node."},
+            {"name": "clip", "type": "rect", "documentation": "The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set."},
+            {"name": "clipRadius", "type": "f32", "documentation": "The radius of the corners of the clip."},
+            {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
+            {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "update",
@@ -253,7 +269,7 @@
           "thread": "frame",
           "errors": ["unsupported"],
           "parameters": [
-            {"name": "frame", "type": "struct<NativeViews.Frame>", "documentation": "Where the view lies."}
+            {"name": "frame", "type": "struct<Frame>", "documentation": "Where the view lies."}
           ]
         },
         {
@@ -882,20 +898,6 @@
             {"name": "mode", "type": "enum<Mode>", "documentation": "How the platform shows the view."},
             {"name": "interaction", "type": "enum<Interaction>", "documentation": "Who takes the pointer over the view."},
             {"name": "focusable", "type": "bool", "documentation": "Whether the view takes the focus of the keyboard."}
-          ]
-        },
-        {
-          "name": "Frame",
-          "documentation": "Where a view lies in one frame, in framebuffer pixels of the window.",
-          "fields": [
-            {"name": "rect", "type": "rect", "documentation": "The rectangle of the node before its transform."},
-            {"name": "linear", "type": "vec4", "documentation": "The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one."},
-            {"name": "translation", "type": "vec2", "documentation": "The translation of the transform of the node."},
-            {"name": "clip", "type": "rect", "documentation": "The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set."},
-            {"name": "clipRadius", "type": "f32", "documentation": "The radius of the corners of the clip."},
-            {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
-            {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
-            {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
           ]
         },
         {

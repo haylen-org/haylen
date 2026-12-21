@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d9047096a5d5d28381018f2535f705be735dd22a9890e0dd2cf477c032cf7360`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fe91335337d6d29d16f6adfdce9621de8ccd12d573e1a65f3a31fef6394b4be0`.
 #pragma once
 
 #include <cstdint>
@@ -11,7 +11,6 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
-#include "haylen/platform/NativeViewsClient.hpp"
 
 namespace haylen::platform {
 
@@ -37,7 +36,7 @@ class NativeViewProvider {
         return {};
     }
 
-    virtual void update(const NativeViewsClient::Frame& frame) = 0;
+    virtual void update(const NativeViewClient::Frame& frame) = 0;
     virtual void setParams(std::string_view params) noexcept = 0;
     virtual void focus() noexcept = 0;
     virtual void release() noexcept = 0;
@@ -46,11 +45,11 @@ class NativeViewProvider {
     NativeViewProvider() = default;
 
   private:
-    static HaylenResult updateEntry(void* self, const HaylenPlatformNativeViewsFrame* frame, HaylenError* error) noexcept {
+    static HaylenResult updateEntry(void* self, const HaylenPlatformNativeViewFrame* frame, HaylenError* error) noexcept {
         // clang-format off
-        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_NATIVE_VIEWS_FRAME_TYPE, "haylen.platform.NativeViews.Frame"}}}, [&] {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewClient::kName, "update", {{frame == nullptr ? nullptr : &frame->header, HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE, "haylen.platform.NativeView.Frame"}}}, [&] {
             core::ContractChain::requireKnown(frame->header.next, static_cast<NativeViewProvider*>(self)->getKnownChains(), NativeViewClient::kName, "update");
-            static_cast<NativeViewProvider*>(self)->update(NativeViewsClient::Frame::fromC(*frame));
+            static_cast<NativeViewProvider*>(self)->update(NativeViewClient::Frame::fromC(*frame));
         });
         // clang-format on
     }

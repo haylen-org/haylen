@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fb99e288a04980c83c8f006269e7f8606b7c673376a177a4e5df40c2544db33b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2eda2829e36e1e933b57998c9ccf1bfd1e43239bfe9ad9c9a09a2c412de5e00f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -86,6 +86,23 @@ enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANN
 
 // Where the bytes travel.
 enum HaylenPlatformWebTransportConnectionStream { HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_ORDERED = 0, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_UNORDERED = 1, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_DATAGRAMS = 2 };
+
+// Where a view lies in one frame, in framebuffer pixels of the window.
+typedef struct HaylenPlatformNativeViewFrame {
+    HaylenStruct header;
+    HaylenRect rect;
+    HaylenVec4 linear;
+    HaylenVec2 translation;
+    HaylenRect clip;
+    float clipRadius;
+    float opacity;
+    bool visible;
+    const HaylenRect* touchRegions;
+    size_t touchRegionsCount;
+} HaylenPlatformNativeViewFrame;
+
+// The id of the type of `HaylenPlatformNativeViewFrame`, the hash of `haylen.platform.NativeView.Frame`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE = 0x62869DF28F68EE7CULL;
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -285,23 +302,6 @@ typedef struct HaylenPlatformNativeViewsOptions {
 
 // The id of the type of `HaylenPlatformNativeViewsOptions`, the hash of `haylen.platform.NativeViews.Options`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE = 0x836BBCDA324E7894ULL;
-
-// Where a view lies in one frame, in framebuffer pixels of the window.
-typedef struct HaylenPlatformNativeViewsFrame {
-    HaylenStruct header;
-    HaylenRect rect;
-    HaylenVec4 linear;
-    HaylenVec2 translation;
-    HaylenRect clip;
-    float clipRadius;
-    float opacity;
-    bool visible;
-    const HaylenRect* touchRegions;
-    size_t touchRegionsCount;
-} HaylenPlatformNativeViewsFrame;
-
-// The id of the type of `HaylenPlatformNativeViewsFrame`, the hash of `haylen.platform.NativeViews.Frame`.
-static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEWS_FRAME_TYPE = 0x62E779215872E18BULL;
 
 // What a view tells the engine, with what it carries.
 typedef struct HaylenPlatformNativeViewsEvent {
@@ -996,7 +996,7 @@ typedef struct HaylenPlatformWebTransportConnectionTable {
 // One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.
 typedef struct HaylenPlatformNativeViewTable {
     // Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it.
-    HaylenResult (*update)(void* self, const HaylenPlatformNativeViewsFrame* frame, HaylenError* error);
+    HaylenResult (*update)(void* self, const HaylenPlatformNativeViewFrame* frame, HaylenError* error);
     // Hands the view the parameters that its node holds now.
     void (*setParams)(void* self, HaylenString params);
     // Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node.

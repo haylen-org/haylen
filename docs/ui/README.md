@@ -6,6 +6,7 @@ The UI draws the interface players see and the tools developers use, in design u
 
 | Name | Description | Link |
 | --- | --- | --- |
+| Native views | How a GUI shows a view of a plugin, such as a map or a web page, with the `nativeView` node: its placeholder, how the view follows the node in every frame, the parts of the view that the GUI keeps for the pointer, how long a view lives and what each platform provides. | [`native-views.md`](native-views.md) |
 | Navigation | How an app moves between its screens: a frame whose bars stay, stacks that push and pop screens in its middle, tabs that keep their stacks, a list and its detail that collapse into one stack on a phone, presentations that open a new flow, the system back and deep links. | [`navigation.md`](navigation.md) |
 | Pointer and gestures | How a GUI decides which node a mouse, a finger or a pen reaches: the display list of every GUI, hit tests, nodes that let the pointer through, the gesture arena where taps, long presses, drags, claims and scrolls compete for a pointer, and hovering pointers. | [`pointer.md`](pointer.md) |
 | Styles | How a node gets its look: the parts of each kind, the layers of the theme, its variants, its classes and the own style of the node, the blocks of states and conditions, text values that pass to the nodes inside and what a change of a style costs. | [`styles.md`](styles.md) |
@@ -18,4 +19,4 @@ The UI draws the interface players see and the tools developers use, in design u
 
 | Name | Description | Link |
 | --- | --- | --- |
-| `haylen.ui` | The 72 component kinds of retained GUIs with their properties and events, layout and anchors, glass surfaces, themes and styles, focus and navigation, accessibility, long collections, screens with their stacks, tabs, splits, presentations, messages and routes, and the types `Gui`, `UiCollection`, `UiCell`, `UiTransform`, `NavigationStack`, `NavigationTabs`, `NavigationSplit`, `Presentation`, `Message` and `Router`. | [`lua-api/ui.md`](../lua-api/ui.md) |
+| `haylen.ui` | The 73 component kinds of retained GUIs with their properties and events, layout and anchors, glass surfaces, themes and styles, focus and navigation, accessibility, long collections, screens with their stacks, tabs, splits, presentations, messages and routes, and the types `Gui`, `UiCollection`, `UiCell`, `UiTransform`, `NavigationStack`, `NavigationTabs`, `NavigationSplit`, `Presentation`, `Message` and `Router`. | [`lua-api/ui.md`](../lua-api/ui.md) |

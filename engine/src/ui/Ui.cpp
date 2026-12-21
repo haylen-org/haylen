@@ -68,6 +68,7 @@
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/editing/TextSession.hpp"
 #include "ui/layers/DebugLayer.hpp"
+#include "ui/native/NativeViewCompositor.hpp"
 
 namespace haylen::ui {
 
@@ -88,7 +89,7 @@ ui::ComponentRegistry& Ui::getComponents() const {
     return *components;
 }
 
-void Ui::start(core::Engine& engine, core::Lifetime value) {
+void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViewsClient nativeViewsClient) {
     pluginLifetime = std::move(value);
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
@@ -150,6 +151,8 @@ void Ui::start(core::Engine& engine, core::Lifetime value) {
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
+    nativeViews = std::make_unique<ui::NativeViewCompositor>(nativeViewsClient, engine.getDevelopmentSession() != nullptr);
+    context->setNativeViews(nativeViews.get());
 
     for (const auto& [name, theme] : themes) {
         sounds->load(theme);
@@ -453,6 +456,14 @@ void Ui::publishAccessibility(core::Engine& engine) {
     engine.getAccessibility().publish(tree.getElements(), tree.getFocused());
 }
 
+// The current view ends the frame of the UI, so every GUI drew and the views lie in framebuffer pixels, where the platform places them.
+void Ui::publishNativeViews(core::Engine& engine) {
+    const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
+    const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
+    const math::Vec2 unit = viewport.toFramebuffer(backend->toDesign({1.0F, 1.0F}));
+    nativeViews->publish({.origin = origin, .scale = unit - origin});
+}
+
 math::Rect2D Ui::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {
     const math::Vec2 min = viewport.toFramebuffer(backend->toDesign(rect.getMin()));
     const math::Vec2 max = viewport.toFramebuffer(backend->toDesign(rect.getMax()));
@@ -535,6 +546,7 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
     if (!drawBegun) {
         drawBegun = true;
         drawing.noticeSafeArea(engine.getService<graphics::Viewport>());
+        nativeViews->beginFrame();
         host->beginDraw();
     }
 
@@ -548,6 +560,7 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
 void Ui::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     host->drawCurrent(engine, view, safeAreaVisible);
     currentDrawn = true;
+    publishNativeViews(engine);
 
     ui::Backend& drawing = getBackend();
     engine.getService<input::AppTextField>().setTakenOver(drawing.getTextSession().isActive());

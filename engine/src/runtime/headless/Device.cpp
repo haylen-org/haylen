@@ -54,6 +54,10 @@ void Device::provide(RuntimePlugin& runtime) {
         runtime.provide({.service = AudioOutputClient::kName, .object = audioOutput.getObject(), .provider = nullptr});
     }
 
+    if (nativeViews.isPresent()) {
+        runtime.provide({.service = NativeViewsClient::kName, .object = nativeViews.getObject(), .provider = nullptr});
+    }
+
     // clang-format off
     runtime.setPhases({.launch = [this] { Process::getCurrent().setWindow(this); }, .end = [] { Process::getCurrent().setWindow(nullptr); }});
     // clang-format on

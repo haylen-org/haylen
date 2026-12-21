@@ -1,9 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bab149eeea50ddcb918ab1f8be81752f1d5324fd1c34ba2a74ed16a7e49917e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `518d57e24e690de2e9d2bc96aee05aa236460a78e511d7fa2456c89c1f7a9654`.
 #pragma once
 
 #include <array>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <string_view>
 
@@ -13,9 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/math/Vec4.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 
 namespace haylen::platform {
@@ -80,48 +77,6 @@ class NativeViewsClient final {
             result.mode = static_cast<NativeViewsClient::Mode>(value.mode);
             result.interaction = static_cast<NativeViewsClient::Interaction>(value.interaction);
             result.focusable = value.focusable;
-            result.next = value.header.next;
-            return result;
-        }
-    };
-
-    // Where a view lies in one frame, in framebuffer pixels of the window.
-    struct Frame {
-        math::Rect2D rect{};
-        math::Vec4 linear{};
-        math::Vec2 translation{};
-        math::Rect2D clip{};
-        float clipRadius{};
-        float opacity{};
-        bool visible{};
-        std::span<const HaylenRect> touchRegions{};
-        const HaylenStruct* next = nullptr;
-
-        [[nodiscard]] static HaylenPlatformNativeViewsFrame toC(const Frame& value) noexcept {
-            HaylenPlatformNativeViewsFrame result{};
-            result.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_FRAME_TYPE;
-            result.header.next = value.next;
-            result.rect = core::ContractValues::toC(value.rect);
-            result.linear = core::ContractValues::toC(value.linear);
-            result.translation = core::ContractValues::toC(value.translation);
-            result.clip = core::ContractValues::toC(value.clip);
-            result.clipRadius = value.clipRadius;
-            result.opacity = value.opacity;
-            result.visible = value.visible;
-            result.touchRegions = value.touchRegions.data();
-            result.touchRegionsCount = value.touchRegions.size();
-            return result;
-        }
-        [[nodiscard]] static Frame fromC(const HaylenPlatformNativeViewsFrame& value) noexcept {
-            Frame result;
-            result.rect = core::ContractValues::fromC(value.rect);
-            result.linear = core::ContractValues::fromC(value.linear);
-            result.translation = core::ContractValues::fromC(value.translation);
-            result.clip = core::ContractValues::fromC(value.clip);
-            result.clipRadius = value.clipRadius;
-            result.opacity = value.opacity;
-            result.visible = value.visible;
-            result.touchRegions = value.touchRegionsCount == 0 ? std::span<const HaylenRect>() : std::span<const HaylenRect>(value.touchRegions, value.touchRegionsCount);
             result.next = value.header.next;
             return result;
         }

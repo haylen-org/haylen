@@ -18,6 +18,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "haylen/platform/NativeViewsProvider.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "runtime/Process.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -45,6 +46,9 @@ class EngineFixture {
         // Whether the debugger may halt the frames, which a fixture turns off to play the way a web page does.
         bool haltable = true;
         platform::AudioOutputClient audioOutput{};
+
+        // The native views of the platform, which the fixture keeps while its process lives, and which a fixture without them leaves out, as a platform without native views does.
+        std::shared_ptr<platform::NativeViewsProvider> nativeViews{};
         std::function<std::unique_ptr<gpu::Device>()> gpuDevice{};
 
         // Plays the apps on a platform without native parts of plugins.
@@ -118,6 +122,7 @@ class EngineFixture {
     void waitUntilTheGpuTakesAFrame();
 
     TemporaryDirectory directory;
+    std::shared_ptr<platform::NativeViewsProvider> nativeViews;
     TestDevice headlessDevice;
     std::shared_ptr<io::MemoryPackage> memoryPackage;
     std::unique_ptr<core::Application> firstApplication;

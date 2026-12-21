@@ -1,0 +1,102 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/ui/Context.hpp"
+#include "ui/native/PlatformView.hpp"
+
+namespace haylen::ui {
+
+class Component;
+class DisplayList;
+class NodeTable;
+
+// Places the native views of the GUIs once every GUI drew a frame: the frame of each view in framebuffer pixels with its transform, clip, opacity and visibility, and the parts of it that the content of the GUIs drawn after it covers, where the pointer reaches the GUI. A view marked `exclusive` keeps every pointer, and in development the log names the node that would cover it. Everything it keeps from frame to frame lives in storage that the next frame reuses, so a frame that places what the frame before placed allocates nothing.
+class NativeViewCompositor final {
+  public:
+    // Where a point of the UI lands in framebuffer pixels of the window: the place of the point zero and the pixels of one unit along each axis.
+    struct Mapping {
+        math::Vec2 origin{};
+        math::Vec2 scale{1.0F, 1.0F};
+    };
+
+    // Where a node drew its view in the frame: the rectangle of the node before its transform, the transforms around it, the clip of its pane in the units of the node and the entry of the node in the display list that it drew into.
+    struct Placement {
+        math::Rect2D bounds;
+        Context::Reshape reshape;
+        std::optional<math::Rect2D> clip;
+        std::size_t entry = 0;
+        bool exclusive = false;
+    };
+
+    NativeViewCompositor(platform::NativeViewsClient service, bool development) noexcept : views(service), logsCovers(development) {}
+
+    // Whether the platform shows native views, which a node without them answers with its placeholder.
+    [[nodiscard]] bool isPresent() const noexcept {
+        return views.isPresent();
+    }
+
+    // Asks the platform for a view with the next number of the UI, which throws the failure of the platform.
+    [[nodiscard]] std::shared_ptr<PlatformView> create(PlatformView::Request request, std::string_view params);
+
+    // Starts the frame, which forgets the lists and the views of the last one.
+    void beginFrame() noexcept;
+
+    // A GUI starts drawing into its display list, whose nodes lie over the views of the GUIs that drew before it.
+    void noteList(const DisplayList& list, const NodeTable* table);
+
+    // A node drew its view into the display list of the GUI that draws it.
+    void place(const std::shared_ptr<PlatformView>& view, const Component& node, const DisplayList& list, const Placement& placement);
+
+    // Sends every view placed in the frame where it lies, once every GUI drew.
+    void publish(const Mapping& value);
+
+    // A length in framebuffer pixels in units of the UI, by the mapping of the last frame.
+    [[nodiscard]] math::Vec2 toUnits(math::Vec2 pixels) const noexcept;
+
+  private:
+    struct Noted {
+        const DisplayList* list = nullptr;
+        const NodeTable* table = nullptr;
+    };
+
+    struct Placed {
+        std::weak_ptr<PlatformView> view;
+        const Component* node = nullptr;
+        Placement placement;
+        std::size_t list = 0;
+    };
+
+    [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) const noexcept;
+    [[nodiscard]] platform::NativeViewClient::Frame makeFrame(const Placement& placement) const;
+
+    // Gathers the parts of the view that the nodes drawn after it cover, from the entry of the view on, into the touch regions of the frame.
+    void collectCovers(const Placed& entry);
+    void addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
+    [[nodiscard]] static bool isInside(const DisplayList& list, std::size_t entry, std::size_t outer) noexcept;
+    void logCover(const Placed& entry, const Noted& noted, std::size_t index);
+
+    // Names a node in a sentence of the log by its id, or by its kind for a node without one.
+    [[nodiscard]] static std::string describe(const Component* node);
+
+    platform::NativeViewsClient views;
+    bool logsCovers;
+    std::uint64_t nextId = 1;
+    Mapping mapping;
+    std::vector<Noted> lists;
+    std::vector<Placed> placed;
+    std::vector<HaylenRect> touchRegions;
+    std::vector<std::uint64_t> loggedCovers;
+};
+
+} // namespace haylen::ui

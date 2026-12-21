@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 92 of the contract.
+The engine follows version 93 of the contract.
 
 ## The context content
 
@@ -1600,10 +1600,25 @@ An interface. One view of `haylen.platform.NativeViews`, which the engine drives
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `update(frame: struct<NativeViews.Frame>)` | Nothing | `frame` | `unsupported` | Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it. |
+| `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported` | Places the view for the frame that the engine draws now, so the view moves with the content of the GUI around it. |
 | `setParams(params: string)` | Nothing | `frame` | None | Hands the view the parameters that its node holds now. |
 | `focus()` | Nothing | `frame` | None | Gives the view the focus of the keyboard, such as when the focus of the GUI moves onto its node. |
 | `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
+
+#### The struct `NativeView.Frame` of platform
+
+Where a view lies in one frame, in framebuffer pixels of the window.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rect` | `rect` | The rectangle of the node before its transform. |
+| `linear` | `vec4` | The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one. |
+| `translation` | `vec2` | The translation of the transform of the node. |
+| `clip` | `rect` | The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set. |
+| `clipRadius` | `f32` | The radius of the corners of the clip. |
+| `opacity` | `f32` | The opacity of the view from 0 to 1. |
+| `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
+| `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -2022,21 +2037,6 @@ What a node asks the platform to show.
 | `mode` | `enum<Mode>` | How the platform shows the view. |
 | `interaction` | `enum<Interaction>` | Who takes the pointer over the view. |
 | `focusable` | `bool` | Whether the view takes the focus of the keyboard. |
-
-#### The struct `NativeViews.Frame` of platform
-
-Where a view lies in one frame, in framebuffer pixels of the window.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `rect` | `rect` | The rectangle of the node before its transform. |
-| `linear` | `vec4` | The linear part of the transform of the node about the origin of the window, by columns, which is the identity for a node without one. |
-| `translation` | `vec2` | The translation of the transform of the node. |
-| `clip` | `rect` | The part of the window that the view shows, after its transform, which the scroll areas and clips around the node set. |
-| `clipRadius` | `f32` | The radius of the corners of the clip. |
-| `opacity` | `f32` | The opacity of the view from 0 to 1. |
-| `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
-| `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
 
 #### The struct `NativeViews.Event` of platform
 

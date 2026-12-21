@@ -1,0 +1,194 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Ui.hpp"
+#include "haylen/ui/native/NativeView.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/RecordingNativeViews.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class NativeViewTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    static constexpr const char* kMap = R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})";
+
+    NativeViewTest() : NativeViewTest(std::make_shared<test::RecordingNativeViews>()) {}
+
+    [[nodiscard]] test::RecordingNativeViews& getViews() const noexcept {
+        return *views;
+    }
+
+    // Where a rectangle of the UI lands in framebuffer pixels of the window, where the platform places the views.
+    [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) {
+        const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
+        const Backend& backend = getUi().getBackend();
+        return math::Rect2D::fromMinMax(viewport.toFramebuffer(backend.toDesign(rect.getMin())), viewport.toFramebuffer(backend.toDesign(rect.getMax())));
+    }
+
+    [[nodiscard]] static std::optional<std::uint64_t> getViewId(const Gui& gui, std::string_view id) {
+        return dynamic_cast<const NativeView&>(getComponent(gui, id)).getViewId();
+    }
+
+  private:
+    explicit NativeViewTest(std::shared_ptr<test::RecordingNativeViews> made) : test::UiFixture(makeEngine(made)), views(std::move(made)) {
+        views->addView("map");
+    }
+
+    [[nodiscard]] static std::unique_ptr<test::EngineFixture> makeEngine(const std::shared_ptr<test::RecordingNativeViews>& made) {
+        test::EngineFixture::Options options;
+        options.nativeViews = made;
+        return std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, std::move(options));
+    }
+
+    std::shared_ptr<test::RecordingNativeViews> views;
+};
+
+TEST_F(NativeViewTest, PlacesTheViewWhereItsNodeLiesInEveryFrame) {
+    auto gui = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    EXPECT_EQ(getViewId(*gui, "map"), view.getId());
+    EXPECT_EQ(findLastEvent("ready").id, "map");
+
+    const platform::NativeViewClient::Frame& frame = view.getFrame();
+    EXPECT_TRUE(frame.visible);
+    EXPECT_EQ(frame.rect, toPixels(getBounds(*gui, "map")));
+    EXPECT_EQ(frame.linear, math::Vec4(1.0F, 0.0F, 0.0F, 1.0F));
+    EXPECT_FLOAT_EQ(frame.opacity, 1.0F);
+    EXPECT_TRUE(frame.touchRegions.empty());
+
+    const std::size_t placed = view.getFrameCount();
+    frames(3);
+    EXPECT_EQ(view.getFrameCount(), placed + 3);
+}
+
+TEST(NativeViewPlaceholderTest, ShowsThePlaceholderWhereThePlatformHasNoViews) {
+    test::UiFixture fixture;
+    auto gui = fixture.mount(R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.findLastEvent("failed").value.at("message"), std::string(platform::NativeViewsClient::kAbsent));
+    EXPECT_EQ(test::UiFixture::findDrawnText(fixture.getUi(), "Loading").content, "Loading");
+    EXPECT_FALSE(dynamic_cast<const NativeView&>(test::UiFixture::getComponent(*gui, "map")).getViewId().has_value());
+}
+
+TEST_F(NativeViewTest, ShowsThePlaceholderOfAViewThatFailsAndAsksAgainForAnotherView) {
+    auto gui = mount(R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "street", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
+    frames(2);
+    EXPECT_EQ(findLastEvent("failed").value.at("message"), "The plugin added no view of this name.");
+    EXPECT_EQ(findDrawnText(getUi(), "Loading").content, "Loading");
+    EXPECT_TRUE(getViews().getLast().isReleased());
+    EXPECT_EQ(getViews().getViews().size(), 1U);
+
+    frames(3);
+    EXPECT_EQ(getViews().getViews().size(), 1U);
+
+    gui->set("map", {{"view", "map"}, {"params", {{"zoom", 12}}}});
+    frames(2);
+    ASSERT_EQ(getViews().getViews().size(), 2U);
+    EXPECT_FALSE(getViews().getLast().isReleased());
+    EXPECT_EQ(core::Json::parse(getViews().getLast().getParams()), core::Json({{"zoom", 12}}));
+
+    gui->set("map", {{"params", {{"zoom", 14}}}});
+    frames();
+    EXPECT_EQ(core::Json::parse(getViews().getLast().getParams()), core::Json({{"zoom", 14}}));
+    EXPECT_EQ(getViews().getViews().size(), 2U);
+}
+
+TEST_F(NativeViewTest, LeavesThePartsThatContentCoversToTheGuiUnlessTheViewIsExclusive) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 300, "height": 200, "children": [
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 300, "height": 200},
+        {"kind": "button", "id": "menu", "text": "Menu", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 100, "height": 40, "zIndex": 1}
+    ]}]})");
+    // clang-format on
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+    ASSERT_EQ(view.getTouchRegions().size(), 1U);
+    const math::Rect2D covered = toPixels(getBounds(*gui, "menu").intersection(getBounds(*gui, "map")));
+    const HaylenRect& region = view.getTouchRegions().front();
+    EXPECT_EQ(math::Rect2D(region.x, region.y, region.width, region.height), covered);
+
+    gui->set("map", {{"exclusive", true}});
+    frames(2);
+    EXPECT_TRUE(view.getTouchRegions().empty());
+}
+
+TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {
+    auto gui = mount(std::string(R"({"kind": "column", "id": "page", "children": [)") + kMap + "]}");
+    frames(2);
+    const test::RecordingNativeViews::View& view = getViews().getLast();
+
+    gui->replaceChildren("page", core::Json::array({core::Json::parse(kMap)}));
+    frames(2);
+    EXPECT_EQ(getViews().getViews().size(), 1U);
+    EXPECT_FALSE(view.isReleased());
+    EXPECT_EQ(getViewId(*gui, "map"), view.getId());
+
+    gui->set("map", {{"visible", false}});
+    frames(2);
+    EXPECT_FALSE(view.getFrame().visible);
+
+    gui->set("map", {{"visible", true}});
+    frames(2);
+    EXPECT_TRUE(view.getFrame().visible);
+
+    getUi().unmount(*gui);
+    frames();
+    EXPECT_TRUE(view.isReleased());
+}
+
+TEST_F(NativeViewTest, FitsTheSizeThatTheContentOfTheViewPrefers) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "fit": "content"}]})");
+    frames(2);
+    const math::Vec2 pixelsPerUnit = toPixels({0.0F, 0.0F, 1.0F, 1.0F}).getSize();
+    getViews().getLast().report({.kind = platform::NativeViewsClient::EventKind::PreferredSize, .size = {300.0F * pixelsPerUnit.x, 120.0F * pixelsPerUnit.y}});
+    frames(3);
+    const math::Vec2 size = getBounds(*gui, "map").getSize();
+    EXPECT_NEAR(size.x, 300.0F, 0.01F);
+    EXPECT_NEAR(size.y, 120.0F, 0.01F);
+}
+
+TEST_F(NativeViewTest, ScrollsAListOfViewsWithoutAllocating) {
+    // The engine allocates a little every frame on its own, so the frames of a list of views must allocate exactly what the frames of a list of labels allocate.
+    // clang-format off
+    const auto measure = [this](const std::string& item) {
+        std::string items;
+        for (int index = 0; index < 12; ++index) {
+            items += (index == 0 ? "" : ",") + item;
+        }
+
+        auto gui = mount(R"({"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "gap": 0, "children": [)" + items + "]}]}");
+        frames(10);
+        const test::AllocationTracker tracker;
+        for (int frame = 0; frame < 30; ++frame) {
+            wheel({200.0F, 150.0F}, frame < 15 ? -1.0F : 1.0F);
+        }
+
+        const std::size_t total = tracker.getTotal();
+        getUi().unmount(*gui);
+        frames();
+        return total;
+    };
+    // clang-format on
+    const std::size_t labels = measure(R"({"kind": "label", "text": "Row", "height": 80})");
+    EXPECT_EQ(measure(R"({"kind": "nativeView", "plugin": "maps", "view": "map", "height": 80})"), labels);
+}
+
+} // namespace haylen::ui

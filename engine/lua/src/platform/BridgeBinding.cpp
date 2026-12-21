@@ -78,8 +78,25 @@ void BridgeBinding::pushCall(lua_State* L, int optionsIndex, const std::function
 }
 
 void BridgeBinding::pushMethodCall(lua_State* L, const std::string& method, int payloadIndex, int optionsIndex) {
+    pushPayloadCall(L, method, readPayload(L, payloadIndex), optionsIndex);
+}
+
+void BridgeBinding::pushViewCall(lua_State* L, const std::string& method, std::uint64_t view, int payloadIndex, int optionsIndex) {
+    haylen::platform::Bridge::Payload payload = readPayload(L, payloadIndex);
+    if (!payload.json.is_object()) {
+        throw std::invalid_argument("The parameters of a call of a native view are a table, such as {zoom = 12}.");
+    }
+
+    if (payload.json.contains("view")) {
+        throw std::invalid_argument("The parameters of a call of a native view hold no \"view\", since the call names the view itself.");
+    }
+
+    payload.json["view"] = view;
+    pushPayloadCall(L, method, payload, optionsIndex);
+}
+
+void BridgeBinding::pushPayloadCall(lua_State* L, const std::string& method, const haylen::platform::Bridge::Payload& payload, int optionsIndex) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    const haylen::platform::Bridge::Payload payload = readPayload(L, payloadIndex);
     std::optional<std::chrono::steady_clock::duration> timeout;
     if (!lua_isnoneornil(L, optionsIndex)) {
         luaL_checktype(L, optionsIndex, LUA_TTABLE);

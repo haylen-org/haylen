@@ -73,6 +73,7 @@ class ComponentRegistry;
 class DisplayList;
 class DragSession;
 class FocusNavigator;
+class NativeViewCompositor;
 class NodeTable;
 
 // Everything a component reads while it measures and draws, so no component reaches a global or another component.
@@ -503,6 +504,14 @@ class Context final {
         return nodeTable;
     }
 
+    // The compositor that places the native views of the GUIs on the window, null where the UI shows none.
+    void setNativeViews(NativeViewCompositor* value) noexcept {
+        nativeViews = value;
+    }
+    [[nodiscard]] NativeViewCompositor* getNativeViews() const noexcept {
+        return nativeViews;
+    }
+
     // The pane that what draws now shows in, the pane of a GUI or a pane of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top.
     [[nodiscard]] std::optional<Panes::Id> getPointerPane() const noexcept;
 
@@ -712,6 +721,7 @@ class Context final {
     EventQueue* events = nullptr;
     DisplayList* displayList = nullptr;
     NodeTable* nodeTable = nullptr;
+    NativeViewCompositor* nativeViews = nullptr;
     int ignoringPointer = 0;
     Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;

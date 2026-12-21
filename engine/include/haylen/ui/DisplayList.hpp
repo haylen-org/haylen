@@ -68,6 +68,9 @@ class DisplayList final {
     // Whether a point in UI units lies inside the clips of an entry.
     [[nodiscard]] bool isInsideClip(const Entry& entry, math::Vec2 point) const noexcept;
 
+    // The part of the rectangle of an entry that its clips show, in UI units.
+    [[nodiscard]] math::Rect2D getShownRect(const Entry& entry) const noexcept;
+
     [[nodiscard]] std::span<const Entry> getEntries() const noexcept {
         return entries;
     }

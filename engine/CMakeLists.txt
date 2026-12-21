@@ -1162,6 +1162,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp
   src/ui/MountLink.cpp
+  src/ui/native/NativeView.cpp
+  src/ui/native/NativeViewCompositor.cpp
+  src/ui/native/PlatformView.cpp
   src/ui/Navigation.cpp
   src/ui/NavigationInput.cpp
   src/ui/NavigationLink.cpp

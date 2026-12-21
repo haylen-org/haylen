@@ -1,0 +1,97 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
+#include "haylen/platform/NativeViewProvider.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/platform/NativeViewsProvider.hpp"
+
+namespace haylen::test {
+
+// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters and whether it was focused and released, in storage that the next frame reuses.
+class RecordingNativeViews final : public platform::NativeViewsProvider {
+  public:
+    // One view that the engine made, which stays for the test to read after the engine released it.
+    class View final : public platform::NativeViewProvider {
+      public:
+        View(platform::NativeViewsClient::Options asked, core::ContractCallback events);
+
+        void update(const platform::NativeViewClient::Frame& frame) override;
+        void setParams(std::string_view value) noexcept override;
+        void focus() noexcept override;
+        void release() noexcept override;
+
+        // Reports what the platform would, such as the size that the content prefers or an event of the plugin.
+        void report(const platform::NativeViewsClient::Event& event);
+
+        [[nodiscard]] std::uint64_t getId() const noexcept {
+            return id;
+        }
+        [[nodiscard]] const std::string& getView() const noexcept {
+            return view;
+        }
+        [[nodiscard]] platform::NativeViewsClient::Mode getMode() const noexcept {
+            return mode;
+        }
+        [[nodiscard]] const std::string& getParams() const noexcept {
+            return params;
+        }
+        [[nodiscard]] const platform::NativeViewClient::Frame& getFrame() const noexcept {
+            return frame;
+        }
+        [[nodiscard]] const std::vector<HaylenRect>& getTouchRegions() const noexcept {
+            return touchRegions;
+        }
+        [[nodiscard]] std::size_t getFrameCount() const noexcept {
+            return frames;
+        }
+        [[nodiscard]] int getFocusCount() const noexcept {
+            return focuses;
+        }
+        [[nodiscard]] bool isReleased() const noexcept {
+            return released;
+        }
+
+      private:
+        std::uint64_t id;
+        std::string view;
+        platform::NativeViewsClient::Mode mode;
+        std::string params;
+        core::ContractCallback callback;
+        platform::NativeViewClient::Frame frame;
+        std::vector<HaylenRect> touchRegions;
+        std::size_t frames = 0;
+        int focuses = 0;
+        bool released = false;
+    };
+
+    // Lets views of the name be made.
+    void addView(std::string name) {
+        names.push_back(std::move(name));
+    }
+
+    [[nodiscard]] platform::NativeViewClient create(HaylenCallback events, const platform::NativeViewsClient::Options& options) override;
+
+    // The views in the order the engine made them, released ones included.
+    [[nodiscard]] const std::vector<std::unique_ptr<View>>& getViews() const noexcept {
+        return views;
+    }
+
+    // The view that the engine made last, which throws when it made none, so a test never reads a view that is missing.
+    [[nodiscard]] View& getLast() const;
+
+  private:
+    std::vector<std::string> names;
+    std::vector<std::unique_ptr<View>> views;
+};
+
+} // namespace haylen::test

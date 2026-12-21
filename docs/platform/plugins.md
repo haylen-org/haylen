@@ -1752,6 +1752,17 @@ void MyPluginPlugin::echo(std::uint64_t call, const nlohmann::json& params) cons
 
 The plugin object lives as long as the process, since the engine may call its handlers until the process ends.
 
+## Native views
+
+A plugin brings views of the system, such as a map or a web page, that a GUI shows inside its layout with a `nativeView` node, as the [native views guide](../ui/native-views.md) explains. The node names the plugin and the view, and the platform makes the view through the service `haylen.platform.NativeViews`. The calls of the app reach the native part of the plugin as the bridge methods `<id>.<method>` with the number of the view in `view`, so one handler serves every view of the plugin.
+
+```lua
+local ui = require('haylen.ui')
+
+local page = ui.mount(ui.nativeView{id = 'map', plugin = 'maps', view = 'map', width = 360, height = 320, ui.label{text = 'Loading'}})
+page:node('map'):callAsync('setZoom', {zoom = 14})
+```
+
 ## Engine parts
 
 A plugin may also bring a plugin of the engine, a plugin of the [plugin contract](../core/plugins.md) with its entry `haylen_plugin_<id>` of C linkage, which adds or replaces services, hooks stages of the frame and registers types like any plugin of the engine. It is the [`engine` part](../reference/plugin-json.md#parts) of its `plugin.json`, `{"cmake": "engine", "entry": "haylen_plugin_<id>"}`, a CMake project in the folder `engine/` of the plugin. Every engine of the app adds it after the built-ins, so the `engine` section of `haylen.json` removes it or chooses its services like any plugin. Every app links it in statically through the `core::AppPlugins` that the `HaylenAppPlugins.cpp` of its generated project defines, and the desktop player and `haylen-headless` load it as a shared library from the list that `--plugins` names, which [`haylen app run`](../reference/commands.md#app-run) writes, as [the plugins of the app](../core/plugins.md#plugins-of-the-app) describe. The entry carries `HAYLEN_PLUGIN_EXPORT` of the contract, so the shared library exports it whichever symbols its build hides.

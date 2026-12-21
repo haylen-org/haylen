@@ -2,6 +2,7 @@
 
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/native/NativeView.hpp"
 #include "ui/components/buttons/Button.hpp"
 #include "ui/components/buttons/Chip.hpp"
 #include "ui/components/buttons/ImageButton.hpp"
@@ -128,6 +129,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<CircularProgress>("circularProgress");
     registry.add<Icon>("icon");
     registry.add<Image>("image");
+    registry.add<NativeView>("nativeView");
     registry.add<Avatar>("avatar");
     registry.add<List>("list");
     registry.add<Tree>("tree");

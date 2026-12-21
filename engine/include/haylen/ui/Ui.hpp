@@ -18,6 +18,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/text/Direction.hpp"
@@ -59,6 +60,7 @@ class GuiHost;
 class GuiLayer;
 class ImageLibrary;
 class MessageView;
+class NativeViewCompositor;
 class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
@@ -92,8 +94,8 @@ class Ui final {
 
     static constexpr std::string_view kService = "haylen.ui.Ui";
 
-    // Starts the UI in an engine with the lifetime of the plugin that runs it, which owns what the UI registers, and stops it.
-    void start(core::Engine& engine, core::Lifetime lifetime);
+    // Starts the UI in an engine with the lifetime of the plugin that runs it, which owns what the UI registers, and the native views of the platform, which an absent client leaves to the placeholders of the nodes, and stops it.
+    void start(core::Engine& engine, core::Lifetime lifetime, platform::NativeViewsClient nativeViewsClient);
     void stop(core::Engine& engine);
 
     // Keeps an input of the player for the input router, which the UI hears in the order of the plugins, before the scenes.
@@ -318,6 +320,7 @@ class Ui final {
     // Performs an action that a screen reader asked of an element of the last frame, and hands the elements of this frame to the platform.
     void perform(const platform::Accessibility::Request& request);
     void publishAccessibility(core::Engine& engine);
+    void publishNativeViews(core::Engine& engine);
     [[nodiscard]] math::Rect2D toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const;
     void deliverEvents();
 
@@ -364,6 +367,7 @@ class Ui final {
     // The backend of the layer of the GUIs, while the plugin runs.
     std::unique_ptr<ui::Backend> backend;
     std::unique_ptr<ui::Context> context;
+    std::unique_ptr<ui::NativeViewCompositor> nativeViews;
     std::map<std::string, ui::Theme, std::less<>> themes;
     std::string themeName = "dark";
     ui::Theme shownTheme = ui::Theme::dark();

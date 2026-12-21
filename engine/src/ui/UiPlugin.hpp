@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "haylen/assets/Manager.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -17,7 +18,7 @@
 
 namespace haylen::ui {
 
-// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers, the accessibility providers and the fields they draw themselves through `haylen.ui.Guis`, `haylen.ui.Themes`, `haylen.ui.Navigation`, `haylen.ui.ComponentKinds`, `haylen.ui.Layers`, `haylen.ui.AccessibilityProviders` and `haylen.ui.TextInputSessions`.
+// The built-in plugin `haylen.ui`, which owns the UI of an engine and runs it in the stages of the frame. C++ reaches the UI as the source-only service `ui::Ui`, and plugins of every language reach the GUIs, the themes, the navigation, the kinds of nodes, the layers, the accessibility providers and the fields they draw themselves through `haylen.ui.Guis`, `haylen.ui.Themes`, `haylen.ui.Navigation`, `haylen.ui.ComponentKinds`, `haylen.ui.Layers`, `haylen.ui.AccessibilityProviders` and `haylen.ui.TextInputSessions`. The `nativeView` nodes show their views through `haylen.platform.NativeViews` where the platform provides it.
 class UiPlugin final : public core::Plugin {
   public:
     void define(core::PluginDefinition& definition) override;
@@ -40,6 +41,7 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] static std::vector<assets::Manager::Dependency> findThemeFiles(const core::Json& document, const assets::Manager::Request& request);
 
     Ui ui;
+    HaylenObject nativeViewsObject{};
     GuisService guisService{ui};
     ThemesService themesService{ui};
     NavigationService navigationService{ui};

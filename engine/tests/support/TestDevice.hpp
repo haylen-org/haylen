@@ -32,6 +32,11 @@ class TestDevice final : public platform::headless::Device {
         audioOutput = value;
     }
 
+    // Provides the native views of a test, before the process starts, which the `nativeView` nodes of the GUIs show their views through.
+    void setNativeViews(platform::NativeViewsClient value) noexcept {
+        nativeViews = value;
+    }
+
     // Runs the process without native parts of plugins, as a platform without them does, before the process starts.
     void removeNativeParts() noexcept {
         nativeParts = false;

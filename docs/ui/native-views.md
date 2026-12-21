@@ -1,0 +1,100 @@
+# 🗺️ Native views
+
+This guide explains how a GUI shows a view of a plugin, such as a map or a web page, inside its layout: the `nativeView` node, the placeholder, how the view follows its node, which parts of the view the GUI keeps for the pointer, how long a view lives and what a platform provides.
+
+## The node
+
+A native view is a view that the system draws, not the engine. A map of the system, a web page or the preview of a camera are native views. The `nativeView` node gives such a view a place in a GUI. The node names the plugin that brings the view in `plugin` and the view among the views of that plugin in `view`. The platform makes the view and places it where the node lies.
+
+```lua
+local ui = require('haylen.ui')
+local json = require('json')
+
+local page = ui.mount(ui.column{
+    gap = 12,
+    ui.label{text = 'Pick a place'},
+    ui.nativeView{id = 'map', plugin = 'maps', view = 'map', params = {latitude = -23.55, longitude = -46.63, zoom = 12}, width = 360, height = 320,
+        onReady = function() print('The map shows.') end,
+        onFailed = function(event) print(event.message) end,
+        onNativeEvent = function(event)
+            if event.kind == 'moved' then
+                print(json.decode(event.data).zoom)
+            end
+        end,
+        ui.label{text = 'Loading the map'},
+    },
+})
+```
+
+The node lays out like any other node, with its width, its height, its margin and the layout of its parent. With `fit = 'content'`, the node takes the size that the content of the view prefers once the view measured it, and the size of its placeholder until then.
+
+## The placeholder
+
+The one child of the node is its placeholder. It shows while the view is not ready, where the view failed and on a platform that shows no native views. The node reports `failed` with the sentence that says why, such as a plugin that added no view of that name. A failed view stays failed until the properties of the node name another view, so the app never piles up attempts.
+
+## Parameters and calls
+
+The table `params` reaches the view as JSON when the view starts and again every time the app changes it. The method `node:callAsync(method, params, options)` of the handle of the node calls a method of the plugin through the bridge. The call is `<plugin>.<method>`, and the bridge adds the number of the view in `view`, so the native part of the plugin knows which view the call is for.
+
+```lua
+local map = page:node('map')
+page:set('map', {params = {latitude = -22.90, longitude = -43.17, zoom = 14}})
+local answer = map:callAsync('showRoute', {to = 'Airport'}):await()
+print(answer.minutes)
+```
+
+The view reports events of its own, which reach the node as `nativeEvent` with the `kind` that the plugin gives the event and its JSON in `data`.
+
+## How the view follows its node
+
+The view lies in the window, under the content of the GUI that draws after its node. Once every GUI drew a frame, the engine sends each view where it lies in that frame, in framebuffer pixels of the window:
+
+- The rectangle of the node before its transform.
+- The transform of the node, as a scale and a translation about the origin of the window.
+- The clip of the areas that scroll and clip around the node.
+- The opacity of the node.
+- Whether the view shows. A view hides when its node scrolls out of its clip, when its opacity reaches zero and when its node or its GUI stops drawing.
+
+So the view moves with the scroll, the layout and the transitions of its GUI in the same frame.
+
+## The pointer over a view
+
+The property `interaction` says who takes the pointer over the view:
+
+| Value | Who takes the pointer |
+| --- | --- |
+| `cooperative` | The view takes taps and clicks, and a drag that scrolls an area of the GUI around it goes to the GUI. This is the default. |
+| `nativeFirst` | The view takes every pointer that lands on it. |
+| `none` | The view takes no pointer, so the GUI under it does. |
+
+Content of the GUI that draws after the node and takes the pointer, such as a menu or a button over a map, covers a part of the view. The engine sends those parts with every frame as the touch regions of the view, and the platform hands a pointer that lands there to the GUI. A view with `exclusive = true` keeps every pointer, so nothing covers it. In development, the log names the first node that draws over an exclusive view, since that node takes no pointer there.
+
+## How long a view lives
+
+A view lives as long as its node. A node that its GUI builds again in the same place, with the same id or the same kind and place, keeps the view of the node it replaces, so a GUI that builds a part of its tree again never makes its views again. The view ends when its node leaves the GUI, when its GUI unmounts, when the owner of the GUI ends and when the properties of the node name another view.
+
+## Modes
+
+The property `mode` says how the platform shows the view:
+
+| Mode | What the platform does |
+| --- | --- |
+| `layered` | The view lies in the window between the content under it and the content over it. |
+| `texture` | The platform renders the view into a texture that the GUI draws like an image. |
+| `stream` | The plugin pushes the frames of the view into a video stream that the GUI draws. |
+
+A platform that cannot show a view in its mode fails it with the reason, and the node shows its placeholder.
+
+## What a platform provides
+
+The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, and every frame reaches the view through `update`, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
+
+| Platform | Native views |
+| --- | --- |
+| macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS | Not provided yet, so every node shows its placeholder. |
+| Android | Not provided yet, so every node shows its placeholder. |
+| Web | Not provided yet, so every node shows its placeholder. |
+| Windows and Linux | Not provided yet, so every node shows its placeholder. |
+| Headless | Not provided. The tests of the engine provide views that record their frames. |
+
+The reference of the node lives in [`lua-api/ui.md`](../lua-api/ui.md#native-views).
