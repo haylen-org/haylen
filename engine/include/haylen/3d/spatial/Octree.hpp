@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <unordered_map>
@@ -17,7 +18,7 @@
 
 namespace haylen::spatial3d {
 
-// Stores boxes in a loose octree over a fixed box, splitting a node into eight when it holds too many entries and merging nodes again when they empty. Each node reaches past its own cell by `looseness` times half the size of the cell on every side, so an entry goes down to the deepest node whose reach holds it whole, chosen by the octant of its center, and entries outside the box stay at the root. It suits entries of varied sizes spread over a known region, such as the objects of a level. Queries follow the rules of `HashGrid`.
+// Stores boxes in a loose octree over a fixed box, splitting a node into eight when it holds too many entries and merging nodes again when they empty. Each node reaches past its own cell by `looseness` times half the size of the cell on every side, so an entry goes down to the deepest node whose reach holds it whole, chosen by the octant of its center, and entries outside the box stay at the root. Every node keeps the bounds of its entries next to their ids and the box of everything that it and the nodes below it hold, which shrinks as entries leave and move, so queries test that box instead of the reach and skip the children that hold nothing near them without a lookup of any entry. It suits entries of varied sizes spread over a known region, such as the objects of a level. Queries follow the rules of `HashGrid`.
 class Octree final {
   public:
     static constexpr int kMaxDepth = 16;
@@ -61,18 +62,29 @@ class Octree final {
     void nearest(math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const;
 
   private:
+    // An entry of a node, whose bounds the queries read where they walk.
+    struct Item {
+        math::Box3D bounds;
+        std::uint64_t id = 0;
+    };
+
+    // The box that holds nothing, which every box merged into it replaces.
+    static constexpr math::Box3D kNothing{.min = {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()}, .max = {-std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()}};
+
     struct Node {
         math::Box3D cell;
         math::Box3D reach;
+        math::Box3D content = kNothing;
         std::int32_t parent = -1;
         std::int32_t firstChild = -1;
         int depth = 0;
-        std::vector<std::uint64_t> ids{};
+        std::vector<Item> items{};
     };
 
+    // Where an entry lies: its node and its place among the items of the node.
     struct Entry {
-        math::Box3D bounds;
         std::int32_t node = 0;
+        std::size_t slot = 0;
     };
 
     static constexpr std::int32_t kChildren = 8;
@@ -91,15 +103,27 @@ class Octree final {
     void insert(std::uint64_t id, const math::Box3D& bounds);
     void split(std::int32_t node);
 
+    // Adds an item to a node and points its entry at it.
+    void place(std::int32_t node, const Item& item);
+
+    // Takes the item at a place of a node out, moving the last item of the node into its place.
+    void takeOut(std::int32_t node, std::size_t slot);
+
+    // Returns the box of the items of a node and of the contents of its children.
+    [[nodiscard]] math::Box3D measure(std::int32_t node) const noexcept;
+
+    // Measures the content of a node again, and of its ancestors while their contents change.
+    void refit(std::int32_t node);
+
     // Folds the children of a node back into it, and then its ancestors, while their subtrees hold few enough entries.
     void collapse(std::int32_t node);
     [[nodiscard]] std::size_t countBelow(std::int32_t node) const noexcept;
-    void gather(std::int32_t node, std::vector<std::uint64_t>& ids) const;
+    void gather(std::int32_t node, std::vector<Item>& items) const;
 
     // Frees the blocks of children below a node, which becomes a leaf.
     void release(std::int32_t node);
 
-    // Visits the nodes whose reach `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
+    // Visits the nodes whose content `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
     template <typename Reaches, typename Accepts> void collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const;
     void collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) const;
     void collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const;

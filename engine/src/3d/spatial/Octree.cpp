@@ -47,12 +47,54 @@ void Octree::insert(std::uint64_t id, const math::Box3D& bounds) {
         node = child;
     }
 
-    Node& target = at(node);
-    target.ids.push_back(id);
-    entries.insert_or_assign(id, Entry{.bounds = bounds, .node = node});
+    place(node, {.bounds = bounds, .id = id});
+    refit(node);
 
-    if (target.firstChild < 0 && target.ids.size() > settings.maxEntries && target.depth < settings.maxDepth) {
+    const Node& target = at(node);
+    if (target.firstChild < 0 && target.items.size() > settings.maxEntries && target.depth < settings.maxDepth) {
         split(node);
+    }
+}
+
+void Octree::place(std::int32_t node, const Item& item) {
+    std::vector<Item>& items = at(node).items;
+    entries.insert_or_assign(item.id, Entry{.node = node, .slot = items.size()});
+    items.push_back(item);
+}
+
+void Octree::takeOut(std::int32_t node, std::size_t slot) {
+    std::vector<Item>& items = at(node).items;
+    if (slot + 1 < items.size()) {
+        items[slot] = items.back();
+        entries.at(items[slot].id).slot = slot;
+    }
+
+    items.pop_back();
+}
+
+math::Box3D Octree::measure(std::int32_t node) const noexcept {
+    const Node& current = at(node);
+    math::Box3D box = kNothing;
+    for (const Item& item : current.items) {
+        box = box.merged(item.bounds);
+    }
+
+    for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren; ++child) {
+        box = box.merged(at(child).content);
+    }
+
+    return box;
+}
+
+// A content that keeps its box leaves the boxes of the ancestors as they are.
+void Octree::refit(std::int32_t node) {
+    for (std::int32_t current = node; current >= 0; current = at(current).parent) {
+        const math::Box3D box = measure(current);
+        if (box == at(current).content) {
+            return;
+        }
+
+        at(current).content = box;
     }
 }
 
@@ -78,29 +120,27 @@ void Octree::split(std::int32_t node) {
         child.parent = node;
         child.firstChild = -1;
         child.depth = depth;
-        child.ids.clear();
+        child.items.clear();
     }
 
     at(node).firstChild = first;
 
-    // Entries whose octant holds them whole move down into it, and the others stay.
-    std::vector<std::uint64_t>& ids = at(node).ids;
-    for (std::size_t index = 0; index < ids.size();) {
-        Entry& entry = entries.at(ids[index]);
-        const std::int32_t child = childFor(node, entry.bounds);
+    // Entries whose octant holds them whole move down into it, and the others stay, so the content of the node keeps its box.
+    for (std::size_t slot = 0; slot < at(node).items.size();) {
+        const Item item = at(node).items[slot];
+        const std::int32_t child = childFor(node, item.bounds);
         if (child < 0) {
-            ++index;
+            ++slot;
             continue;
         }
 
-        at(child).ids.push_back(ids[index]);
-        entry.node = child;
-        ids[index] = ids.back();
-        ids.pop_back();
+        takeOut(node, slot);
+        place(child, item);
     }
 
     for (std::int32_t child = first; child < first + kChildren; ++child) {
-        if (at(child).ids.size() > settings.maxEntries && depth < settings.maxDepth) {
+        at(child).content = measure(child);
+        if (at(child).items.size() > settings.maxEntries && depth < settings.maxDepth) {
             split(child);
         }
     }
@@ -108,7 +148,7 @@ void Octree::split(std::int32_t node) {
 
 std::size_t Octree::countBelow(std::int32_t node) const noexcept {
     const Node& current = at(node);
-    std::size_t count = current.ids.size();
+    std::size_t count = current.items.size();
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren && count <= settings.maxEntries; ++child) {
         count += countBelow(child);
     }
@@ -116,16 +156,16 @@ std::size_t Octree::countBelow(std::int32_t node) const noexcept {
     return count;
 }
 
-void Octree::gather(std::int32_t node, std::vector<std::uint64_t>& ids) const {
+void Octree::gather(std::int32_t node, std::vector<Item>& items) const {
     const Node& current = at(node);
     if (current.firstChild < 0) {
         return;
     }
 
     for (std::int32_t child = current.firstChild; child < current.firstChild + kChildren; ++child) {
-        const std::vector<std::uint64_t>& below = at(child).ids;
-        ids.insert(ids.end(), below.begin(), below.end());
-        gather(child, ids);
+        const std::vector<Item>& below = at(child).items;
+        items.insert(items.end(), below.begin(), below.end());
+        gather(child, items);
     }
 }
 
@@ -137,7 +177,8 @@ void Octree::release(std::int32_t node) {
 
     for (std::int32_t child = first; child < first + kChildren; ++child) {
         release(child);
-        at(child).ids.clear();
+        at(child).items.clear();
+        at(child).content = kNothing;
     }
 
     freeBlocks.push_back(first);
@@ -154,17 +195,13 @@ void Octree::collapse(std::int32_t node) {
             return;
         }
 
-        // The whole subtree folds into this node, and its blocks of children become free again.
-        std::vector<std::uint64_t> moved;
+        // The whole subtree folds into this node, whose content keeps its box, and its blocks of children become free again.
+        std::vector<Item> moved;
         gather(current, moved);
         release(current);
-
-        for (const std::uint64_t id : moved) {
-            entries.at(id).node = current;
+        for (const Item& item : moved) {
+            place(current, item);
         }
-
-        std::vector<std::uint64_t>& ids = at(current).ids;
-        ids.insert(ids.end(), moved.begin(), moved.end());
     }
 }
 
@@ -173,10 +210,11 @@ void Octree::set(std::uint64_t id, const math::Box3D& bounds) {
     const auto existing = entries.find(id);
     if (existing != entries.end()) {
         // An entry stays in its node while the reach of that node still holds it whole and no child takes it.
-        Entry& entry = existing->second;
+        const Entry entry = existing->second;
         const bool fits = entry.node == 0 || at(entry.node).reach.contains(bounds);
         if (fits && childFor(entry.node, bounds) < 0) {
-            entry.bounds = bounds;
+            at(entry.node).items[entry.slot].bounds = bounds;
+            refit(entry.node);
             return;
         }
 
@@ -204,17 +242,17 @@ bool Octree::remove(std::uint64_t id) {
     }
 
     const std::int32_t node = entry->second.node;
-    std::vector<std::uint64_t>& ids = at(node).ids;
-    *std::ranges::find(ids, id) = ids.back();
-    ids.pop_back();
-    entries.erase(entry);
+    takeOut(node, entry->second.slot);
+    entries.erase(id);
+    refit(node);
     collapse(at(node).firstChild >= 0 ? node : at(node).parent);
     return true;
 }
 
 void Octree::clear() {
     nodes.resize(1);
-    nodes.front().ids.clear();
+    nodes.front().items.clear();
+    nodes.front().content = kNothing;
     nodes.front().firstChild = -1;
     freeBlocks.clear();
     entries.clear();
@@ -230,20 +268,21 @@ std::optional<math::Box3D> Octree::getBounds(std::uint64_t id) const {
         return std::nullopt;
     }
 
-    return entry->second.bounds;
+    return at(entry->second.node).items[entry->second.slot].bounds;
 }
 
-// The root also holds the entries outside the region, so only the children are skipped by their reach.
+// A child that holds nothing has an empty content, which no query reaches.
 template <typename Reaches, typename Accepts> void Octree::collect(std::int32_t node, const Reaches& reaches, const Accepts& accepts, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
-    for (const std::uint64_t id : current.ids) {
-        if (accepts(entries.at(id).bounds)) {
-            ids.push_back(id);
+    for (const Item& item : current.items) {
+        if (accepts(item.bounds)) {
+            ids.push_back(item.id);
         }
     }
 
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren; ++child) {
-        if (reaches(at(child).reach)) {
+        const math::Box3D& content = at(child).content;
+        if (!content.isEmpty() && reaches(content)) {
             collect(child, reaches, accepts, ids);
         }
     }
@@ -272,23 +311,31 @@ void Octree::queryPoint(math::Vec3 point, std::vector<std::uint64_t>& ids) const
 
 void Octree::collectAll(std::int32_t node, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
-    ids.insert(ids.end(), current.ids.begin(), current.ids.end());
+    for (const Item& item : current.items) {
+        ids.push_back(item.id);
+    }
+
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren; ++child) {
         collectAll(child, ids);
     }
 }
 
-// A child whose reach lies wholly inside the frustum holds only entries inside it, so they join without a test.
+// A child whose content lies wholly inside the frustum holds only entries inside it, so they join without a test.
 void Octree::collectVisible(std::int32_t node, const math::Frustum3D& frustum, std::vector<std::uint64_t>& ids) const {
     const Node& current = at(node);
-    for (const std::uint64_t id : current.ids) {
-        if (frustum.classify(entries.at(id).bounds) != math::Frustum3D::Containment::Outside) {
-            ids.push_back(id);
+    for (const Item& item : current.items) {
+        if (frustum.classify(item.bounds) != math::Frustum3D::Containment::Outside) {
+            ids.push_back(item.id);
         }
     }
 
     for (std::int32_t child = current.firstChild; current.firstChild >= 0 && child < current.firstChild + kChildren; ++child) {
-        const math::Frustum3D::Containment containment = frustum.classify(at(child).reach);
+        const math::Box3D& content = at(child).content;
+        if (content.isEmpty()) {
+            continue;
+        }
+
+        const math::Frustum3D::Containment containment = frustum.classify(content);
         if (containment == math::Frustum3D::Containment::Inside) {
             collectAll(child, ids);
         } else if (containment == math::Frustum3D::Containment::Intersecting) {
@@ -305,19 +352,24 @@ void Octree::queryFrustum(const math::Frustum3D& frustum, std::vector<std::uint6
 
 void Octree::collectCrossed(std::int32_t node, const math::Ray3D& ray, std::size_t limit, std::vector<RayHit>& hits) const {
     const Node& current = at(node);
-    for (const std::uint64_t id : current.ids) {
-        EntryBounds::addHit(hits, id, ray, entries.at(id).bounds);
+    for (const Item& item : current.items) {
+        EntryBounds::addHit(hits, item.id, ray, item.bounds);
     }
 
     if (current.firstChild < 0) {
         return;
     }
 
-    // The children go in the order the ray enters their reach, so a hit in a near child often settles the far ones.
+    // The children go in the order the ray enters their content, so a hit in a near child often settles the far ones.
     std::array<std::pair<float, std::int32_t>, kChildren> children{};
     std::size_t crossed = 0;
     for (std::int32_t child = current.firstChild; child < current.firstChild + kChildren; ++child) {
-        if (const std::optional<float> entry = EntryBounds::enter(ray, at(child).reach)) {
+        const math::Box3D& content = at(child).content;
+        if (content.isEmpty()) {
+            continue;
+        }
+
+        if (const std::optional<float> entry = EntryBounds::enter(ray, content)) {
             children[crossed++] = {*entry, child};
         }
     }
@@ -338,10 +390,10 @@ void Octree::raycast(const math::Ray3D& ray, std::size_t limit, std::vector<RayH
 
 void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t count, float maxDistance, std::vector<Neighbor>& neighbors) const {
     const Node& current = at(node);
-    for (const std::uint64_t id : current.ids) {
-        const float distance = std::sqrt(EntryBounds::distanceSquared(entries.at(id).bounds, point));
+    for (const Item& item : current.items) {
+        const float distance = std::sqrt(EntryBounds::distanceSquared(item.bounds, point));
         if (distance <= maxDistance) {
-            EntryBounds::keepNearest(neighbors, {.id = id, .distance = distance}, count);
+            EntryBounds::keepNearest(neighbors, {.id = item.id, .distance = distance}, count);
         }
     }
 
@@ -351,19 +403,22 @@ void Octree::collectNearest(std::int32_t node, math::Vec3 point, std::size_t cou
 
     // Closer children go first, so the farther ones are more often skipped.
     std::array<std::pair<float, std::int32_t>, kChildren> children{};
-    for (std::int32_t octant = 0; octant < kChildren; ++octant) {
-        const std::int32_t child = current.firstChild + octant;
-        children[static_cast<std::size_t>(octant)] = {std::sqrt(EntryBounds::distanceSquared(at(child).reach, point)), child};
+    std::size_t held = 0;
+    for (std::int32_t child = current.firstChild; child < current.firstChild + kChildren; ++child) {
+        const math::Box3D& content = at(child).content;
+        if (!content.isEmpty()) {
+            children[held++] = {std::sqrt(EntryBounds::distanceSquared(content, point)), child};
+        }
     }
 
-    std::ranges::sort(children);
-
-    for (const auto& [distance, child] : children) {
-        if (EntryBounds::isBeyond(neighbors, count, distance, maxDistance)) {
+    const auto end = children.begin() + static_cast<std::ptrdiff_t>(held);
+    std::sort(children.begin(), end);
+    for (auto next = children.begin(); next != end; ++next) {
+        if (EntryBounds::isBeyond(neighbors, count, next->first, maxDistance)) {
             return;
         }
 
-        collectNearest(child, point, count, maxDistance, neighbors);
+        collectNearest(next->second, point, count, maxDistance, neighbors);
     }
 }
 
