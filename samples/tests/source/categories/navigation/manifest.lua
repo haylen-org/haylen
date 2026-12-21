@@ -4,7 +4,7 @@ return {
     title = 'Navigation and senses',
     description = 'Agents that fly and swim through the open space of a world, and guards that see and hear what physics lets them.',
     tests = {
-        {code = 'NAV-001', dimension = '3d', title = 'Flying and swimming', description = 'A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, in 3D.', module = 'flight', world = true},
+        {code = 'NAV-001', dimension = '3d', title = 'Flying and swimming', description = 'A bird and a fish find their way through a navigation volume, the bird over a ridge and under a floating rock, the fish only through the water, in 3D.', module = 'flight'},
         {code = 'NAV-002', dimension = '2d', title = 'Sight and hearing', description = 'Guards that see the thief in their cones past the walls, hear the noise of a run, search where they lost it and forget it in time.', module = 'senses'},
         {code = 'NAV-003', dimension = '3d', title = 'Navigation mesh and paths', description = 'A yard of walls, a pillar and a ramp up to a platform baked into a navigation mesh for the radius of an agent and a partition that the person picks, with the path between a start and a goal that snap to the mesh, in 3D.', module = 'mesh-paths'},
         {code = 'NAV-004', dimension = '3d', title = 'Queries on the mesh', description = 'A walker that the person steers slides along the walls of a courtyard, a guard whose ray along the ground stops at the wall that hides the walker, the nearest wall of the walker and random points scattered around a spot or over the whole mesh, in 3D.', module = 'mesh-queries'},
