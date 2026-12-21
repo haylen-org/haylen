@@ -127,7 +127,7 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_THROW(getUi().setTheme("marble"), std::invalid_argument);
     EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/wood.json", "marble"), std::invalid_argument);
 
-    getEngine().getService<localization::LocalizationPlugin>().loadFolder(getEngine().getPackage(), "i18n");
+    getEngine().getService<localization::LocalizationPlugin>().loadFolder("i18n");
     EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = {{"n", 2}}}), "Play 2");
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 

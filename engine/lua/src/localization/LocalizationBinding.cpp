@@ -3,15 +3,14 @@
 #include <lua.hpp>
 
 #include <cstdint>
-#include <exception>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include "haylen/content/ContentManager.hpp"
-#include "haylen/content/Error.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/DateFormat.hpp"
@@ -39,41 +38,28 @@ int LocalizationBinding::add(lua_State* L) {
     return 0;
 }
 
-// A synchronous load never waits for a download, so a file that is not on the device yet fails before any file of the folder is added.
 int LocalizationBinding::loadFolder(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
     const auto folder = lua::Stack::read<std::string_view>(L, 1);
-    for (const std::string& file : haylen::localization::LocalizationPlugin::getLanguageFiles(owner.getPackage(), folder)) {
-        if (!owner.getContent().isLocal(file)) {
-            throw std::runtime_error("The localization file \"" + file + "\" is not on the device yet, since it downloads when the app asks for it. Load its folder with \"localization.loadFolderAsync\", which brings it first.");
-        }
-    }
-
-    lua::Stack::push(L, owner.getService<haylen::localization::LocalizationPlugin>().loadFolder(owner.getPackage(), folder));
+    lua::Stack::push(L, owner.getService<haylen::localization::LocalizationPlugin>().loadFolder(folder));
     return 1;
 }
 
-// The files of the folder come down and their languages load whatever happens to the call, so a call that the owner or the cancellation gave up only leaves its promise rejected.
+// The languages of the folder load whatever happens to the call, so a call that the owner or the cancellation gave up only leaves its promise rejected.
 int LocalizationBinding::loadFolderAsync(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
-    std::string folder = lua::Stack::read<std::string>(L, 1);
+    const auto folder = lua::Stack::read<std::string_view>(L, 1);
     lua::Promise::checkOptions(L, 2);
 
-    const std::vector<std::string> files = haylen::localization::LocalizationPlugin::getLanguageFiles(owner.getPackage(), folder);
     const lua::Promise promise(owner);
     // clang-format off
-    owner.getContent().acquire(files, {}, [&owner, promise, folder = std::move(folder)](std::optional<haylen::content::Error> failure) {
-        if (failure) {
-            promise.reject(failure->what());
+    owner.getService<haylen::localization::LocalizationPlugin>().loadFolderAsync(folder, [promise](std::vector<std::string> languages, const haylen::assets::LoadError* error) {
+        if (error) {
+            promise.reject(error->what());
             return;
         }
 
-        try {
-            const std::vector<std::string> languages = owner.getService<haylen::localization::LocalizationPlugin>().loadFolder(owner.getPackage(), folder);
-            promise.resolve(haylen::core::Json(languages));
-        } catch (const std::exception& error) {
-            promise.reject(error.what());
-        }
+        promise.resolve(haylen::core::Json(std::move(languages)));
     });
     // clang-format on
     promise.tie(L, 2, "localization.loadFolderAsync");
