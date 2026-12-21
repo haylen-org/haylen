@@ -2,10 +2,8 @@
 
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <thread>
-#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -14,7 +12,7 @@
 
 namespace haylen::platform {
 
-// A C function pointer that native code may call from any thread and that runs a function of the app on the frame thread through the receiver of its link. It copies the arguments, so the Lua function may run after native code returned. The process keeps it until release, because native code may still call it after the app stopped, when the call does nothing.
+// A C function pointer that native code may call from any thread and that runs a function of the app on the frame thread through the receiver of its link. It copies the arguments, so the Lua function may run after native code returned. The native API of the process keeps it until `NativeApi::releaseCallback`, because native code may still call it after the app stopped, when the call does nothing.
 class NativeCallback final {
   public:
     enum class Thread : std::uint8_t {
@@ -49,9 +47,6 @@ class NativeCallback final {
     // Throws `std::runtime_error` where the platform has no native code, such as the browser.
     [[nodiscard]] static std::shared_ptr<NativeCallback> create(NativeSignature signature, Thread thread, Link link);
 
-    // Lets the process forget a callback, which is destroyed with its last reference. Native code must not call it afterwards.
-    static void release(const std::shared_ptr<NativeCallback>& callback);
-
     NativeCallback(const NativeCallback&) = delete;
     NativeCallback& operator=(const NativeCallback&) = delete;
     ~NativeCallback();
@@ -76,9 +71,6 @@ class NativeCallback final {
     // Copies the arguments, or describes why they cannot be read.
     [[nodiscard]] std::vector<Value> read(void** arguments, std::string& failure) const;
     void deliver(std::vector<Value> values, std::string failure) const;
-
-    static std::mutex& retainedMutex;
-    static std::unordered_map<const NativeCallback*, std::shared_ptr<NativeCallback>>& retained;
 
     NativeSignature signature;
     Thread thread = Thread::Any;

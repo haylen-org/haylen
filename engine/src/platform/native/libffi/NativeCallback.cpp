@@ -48,10 +48,7 @@ struct NativeCallback::Closure {
 };
 
 std::shared_ptr<NativeCallback> NativeCallback::create(NativeSignature signature, Thread thread, Link link) {
-    std::shared_ptr<NativeCallback> callback(new NativeCallback(std::move(signature), thread, std::move(link)));
-    const std::scoped_lock lock(retainedMutex);
-    retained.emplace(callback.get(), callback);
-    return callback;
+    return std::shared_ptr<NativeCallback>(new NativeCallback(std::move(signature), thread, std::move(link)));
 }
 
 NativeCallback::NativeCallback(NativeSignature value, Thread mode, Link target) : signature(std::move(value)), thread(mode), link(std::move(target)), closure(std::make_unique<Closure>()) {

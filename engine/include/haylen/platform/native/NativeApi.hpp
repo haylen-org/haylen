@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -14,10 +15,11 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/native/HaylenNative.h"
+#include "haylen/platform/native/NativeCallback.hpp"
 
 namespace haylen::platform {
 
-// The `HaylenNativeApi` that native libraries receive, and the handlers, screens, plugins, error handlers and covers they add with it. They belong to the process, like the libraries, so the process keeps the one instance and its handlers answer every app the process runs. Every method is thread-safe.
+// The `HaylenNativeApi` that native libraries receive, the handlers, screens, plugins, error handlers and covers they add with it, and the callbacks of the app that they may call. They belong to the process, like the libraries, so the process keeps the one instance and its handlers answer every app the process runs. Every method is thread-safe.
 class NativeApi final {
   public:
     // Keeps the table of entries that the libraries receive, whose functions reach this instance through the process.
@@ -71,6 +73,10 @@ class NativeApi final {
     void setWindow(const HaylenNativeWindow& value);
     [[nodiscard]] std::optional<HaylenNativeWindow> findWindow();
 
+    // Keeps a callback that native code may call until `releaseCallback`, even after the app that made it stopped, when its calls do nothing. Native code must not call a released callback, which ends with its last reference.
+    void retainCallback(std::shared_ptr<NativeCallback> callback);
+    void releaseCallback(const NativeCallback& callback);
+
   private:
     struct Handler {
         HaylenNativeHandler handler = nullptr;
@@ -105,6 +111,7 @@ class NativeApi final {
     std::vector<ErrorHandler> errorHandlers;
     std::optional<HaylenNativeWindow> window;
     int covers = 0;
+    std::unordered_map<const NativeCallback*, std::shared_ptr<NativeCallback>> callbacks;
 };
 
 } // namespace haylen::platform

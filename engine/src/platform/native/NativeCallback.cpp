@@ -7,14 +7,6 @@
 
 namespace haylen::platform {
 
-std::mutex& NativeCallback::retainedMutex = *new std::mutex();
-std::unordered_map<const NativeCallback*, std::shared_ptr<NativeCallback>>& NativeCallback::retained = *new std::unordered_map<const NativeCallback*, std::shared_ptr<NativeCallback>>();
-
-void NativeCallback::release(const std::shared_ptr<NativeCallback>& callback) {
-    const std::scoped_lock lock(retainedMutex);
-    retained.erase(callback.get());
-}
-
 void NativeCallback::invoke(void* data, void** arguments) {
     const auto& callback = *static_cast<const NativeCallback*>(data);
     std::string failure;

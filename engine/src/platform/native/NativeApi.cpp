@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <span>
+#include <utility>
 
 #include "haylen/core/Log.hpp"
 
@@ -204,6 +205,17 @@ void NativeApi::uncover() {
     }
 
     core::Log::error("A native library uncovered the app without covering it first.");
+}
+
+void NativeApi::retainCallback(std::shared_ptr<NativeCallback> callback) {
+    const NativeCallback* key = callback.get();
+    const std::scoped_lock lock(mutex);
+    callbacks.insert_or_assign(key, std::move(callback));
+}
+
+void NativeApi::releaseCallback(const NativeCallback& callback) {
+    const std::scoped_lock lock(mutex);
+    callbacks.erase(&callback);
 }
 
 } // namespace haylen::platform
