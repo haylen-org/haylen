@@ -512,7 +512,7 @@ class PhysicsBenchmark final {
             renderer.beginWorld(camera);
             const auto start = std::chrono::steady_clock::now();
             graphics2d::DebugDraw2D drawing(renderer, {});
-            world.debugDraw(drawing);
+            world.debugDraw(drawing.getClient());
             total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
             engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
             gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());

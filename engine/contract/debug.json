@@ -1,0 +1,191 @@
+{
+  "context": "debug",
+  "documentation": "The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.",
+  "luaModules": ["haylen.debug"],
+  "enums": [
+    {
+      "name": "DrawingDestination",
+      "documentation": "The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.",
+      "values": [
+        {"name": "world", "documentation": "A canvas or a view of a world, in the coordinates of the world."},
+        {"name": "screen", "documentation": "The screen, in design units."},
+        {"name": "target", "documentation": "A render target, in its pixels."}
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "DebugDraw",
+      "documentation": "Where a debug drawing draws, which knows no dimension: the canvas or view that is open, in its own coordinates, where a renderer of 2D reads `x` and `y` and a renderer of 3D reads every axis. Each renderer implements it for what it draws into, and the drawings hand it to every drawer of a drawing that is on.",
+      "functions": [
+        {
+          "name": "getDestination",
+          "documentation": "Returns the kind of the canvas or view that the drawing draws into.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<DrawingDestination>", "documentation": "The kind of the destination."}
+        },
+        {
+          "name": "getUnitSize",
+          "documentation": "Returns the length in the coordinates of the destination of one unit of what shows it, a design unit of the screen or a pixel of a target, so lines keep their thickness at any zoom.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The length of one unit."}
+        },
+        {
+          "name": "drawLine",
+          "documentation": "Draws a line.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "from", "type": "vec3", "documentation": "Where the line starts."},
+            {"name": "to", "type": "vec3", "documentation": "Where the line ends."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the line in the coordinates of the destination."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "drawPolyline",
+          "documentation": "Draws the lines between the points in order.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "points", "type": "list<vec3>", "documentation": "The points."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of the destination."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "drawOutline",
+          "documentation": "Draws the lines between the points in order and back to the first, such as the outline of a shape.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "points", "type": "list<vec3>", "documentation": "The corners of the outline."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the lines in the coordinates of the destination."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "drawCircle",
+          "documentation": "Draws a filled circle.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "center", "type": "vec3", "documentation": "The center of the circle."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the circle."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "drawRing",
+          "documentation": "Draws the outline of a circle.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "center", "type": "vec3", "documentation": "The center of the ring."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the ring."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "drawArc",
+          "documentation": "Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "center", "type": "vec3", "documentation": "The center of the ring."},
+            {"name": "radius", "type": "f32", "documentation": "The radius of the ring."},
+            {"name": "thickness", "type": "f32", "documentation": "The thickness of the ring."},
+            {"name": "startAngle", "type": "f32", "documentation": "The angle where the arc starts, in radians."},
+            {"name": "endAngle", "type": "f32", "documentation": "The angle where the arc ends, in radians."},
+            {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drawer",
+      "documentation": "A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on.",
+      "functions": [
+        {
+          "name": "draw",
+          "documentation": "Draws into the debug drawing of the canvas or view that is about to close.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "target", "type": "object<DebugDraw>", "documentation": "Where the drawing draws, valid during the call."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Drawings",
+      "kind": "registry",
+      "documentation": "The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a drawer to a drawing by name, which several drawers may share, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the drawing, such as `physics2d`."},
+            {"name": "drawer", "type": "object<Drawer>", "documentation": "The drawer."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the drawer, or 0 for a drawer that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Drawer>", "documentation": "The handle of the drawer, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a drawer.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "drawer", "type": "handle<Drawer>", "documentation": "The handle of the drawer."}
+          ]
+        },
+        {
+          "name": "enable",
+          "documentation": "Turns a drawing on by its name.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the drawing."}
+          ]
+        },
+        {
+          "name": "disable",
+          "documentation": "Turns a drawing off by its name.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the drawing."}
+          ]
+        },
+        {
+          "name": "isEnabled",
+          "documentation": "Returns whether a drawing is on.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the drawing."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the drawing draws."}
+        },
+        {
+          "name": "toggle",
+          "documentation": "Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ]
+}

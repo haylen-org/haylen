@@ -14,7 +14,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::debug {
-class DebugDraw;
+class DebugDrawClient;
 }
 
 namespace haylen::spatial2d {
@@ -76,7 +76,7 @@ class OverlapWorld final {
     }
 
     // Outlines every placed box with the color of its kind, inside its rectangle with lines two world units thick.
-    void debugDraw(debug::DebugDraw& target) const;
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
   private:
     static constexpr std::size_t kMaxKinds = 256;
@@ -96,7 +96,7 @@ class OverlapWorld final {
     };
 
     [[nodiscard]] static std::uint64_t pairKey(std::uint32_t source, std::uint32_t target) noexcept;
-    static void drawOutline(debug::DebugDraw& target, const math::Rect& rect, math::Color color);
+    static void drawOutline(const debug::DebugDrawClient& target, const math::Rect& rect, math::Color color);
     [[nodiscard]] Entity& find(std::uint32_t entity);
     [[nodiscard]] math::Rect placeBox(const Entity& entity, const math::Rect& rect) const noexcept;
     [[nodiscard]] bool overlaps(const math::Rect& first, const math::Rect& second) const noexcept;

@@ -19,7 +19,7 @@ void RayDebugDraw::add(std::uint64_t frameIndex, math::Vec2 from, math::Vec2 to,
     rays.push_back({.from = from, .to = to, .hit = hit});
 }
 
-void RayDebugDraw::drawRay(debug::DebugDraw& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit) {
+void RayDebugDraw::drawRay(const debug::DebugDrawClient& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit) {
     if (!hit) {
         target.drawLine(toPoint(from), toPoint(to), kLineWidth, kMissColor);
         return;
@@ -33,7 +33,7 @@ void RayDebugDraw::drawRay(debug::DebugDraw& target, math::Vec2 from, math::Vec2
     }
 }
 
-void RayDebugDraw::draw(debug::DebugDraw& target) {
+void RayDebugDraw::draw(const debug::DebugDrawClient& target) {
     for (const Ray& ray : rays) {
         drawRay(target, ray.from, ray.to, ray.hit);
     }

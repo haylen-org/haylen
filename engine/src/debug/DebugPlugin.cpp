@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "debug/DrawingsService.hpp"
 #include "debug/InspectorWindow.hpp"
 #include "debug/OverlayWindow.hpp"
 #include "debug/SelectionOverlay.hpp"
@@ -42,6 +43,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.debug");
     definition.setName("Debug");
     definition.provide(*this);
+    definition.provide(DrawingsClient::kName, drawingsService->getObject());
     definition.require(platform::CrashReportsClient::kName, crashReportsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&DebugPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&DebugPlugin::beginFrame>(core::Stages::kPreUpdate);
@@ -50,7 +52,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession) : session(developmentSession), drawingsService(std::make_unique<DrawingsService>(*this)), inspectorWindow(std::make_unique<debug::InspectorWindow>()), overlayWindow(std::make_unique<debug::OverlayWindow>()), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -60,6 +62,7 @@ void DebugPlugin::start(core::Engine& engine) {
     types.add<ObjectCreated>();
     types.add<ObjectDestroyed>();
     owner = &engine;
+    drawingsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console;
     addBuiltInCommands(engine);
 
@@ -201,7 +204,7 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
     snapshot.assign(drawers.begin(), drawers.end());
     for (const std::shared_ptr<DrawerEntry>& entry : snapshot) {
         if (entry->isConnected() && !entry->blocked && drawings.contains(entry->name)) {
-            entry->drawer(target);
+            entry->drawer(target.getClient());
         }
     }
 

@@ -4,7 +4,8 @@
 
 #include <vector>
 
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -13,7 +14,7 @@ namespace haylen::physics2d {
 // Draws the shapes, joints and contacts of a Box2D world into a debug drawing, in world units, with lines of the same width on the screen at any zoom.
 class DebugDraw final {
   public:
-    DebugDraw(debug::DebugDraw& destination, float pixelsPerMeter) noexcept : target(destination), scale(pixelsPerMeter) {}
+    DebugDraw(debug::DebugDrawClient destination, float pixelsPerMeter) noexcept : target(destination), scale(pixelsPerMeter) {}
 
     void draw(b2WorldId world);
 
@@ -32,12 +33,12 @@ class DebugDraw final {
     static void drawLine(b2Vec2 first, b2Vec2 second, b2HexColor color, void* context);
     static void drawPoint(b2Vec2 point, float size, b2HexColor color, void* context);
 
-    debug::DebugDraw& target;
+    debug::DebugDrawClient target;
     float scale;
     float lineWidth = kLineWidth;
 
     // The corners of the last outline, which the next one reuses.
-    std::vector<math::Vec3> points;
+    std::vector<HaylenVec3> points;
 };
 
 } // namespace haylen::physics2d

@@ -198,6 +198,7 @@ set(HAYLEN_TEST_SOURCES
   core/WindowShapeTests.cpp
   debug/ConsoleTests.cpp
   debug/CountersTests.cpp
+  debug/DebugServicesTests.cpp
   debug/ProfilerTests.cpp
   debug/TraceRecorderTests.cpp
   debug/TypeInspectorTests.cpp

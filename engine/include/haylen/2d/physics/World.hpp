@@ -27,7 +27,7 @@ class JobSystem;
 }
 
 namespace haylen::debug {
-class DebugDraw;
+class DebugDrawClient;
 }
 
 namespace haylen::physics2d {
@@ -207,7 +207,7 @@ class World final {
     [[nodiscard]] std::uint64_t computeStateHash(std::span<const Body> bodies) const;
 
     // Draws shape outlines, joints and contacts into a debug drawing, such as the open canvas of the 2D renderer, which helps while tuning collisions.
-    void debugDraw(debug::DebugDraw& target) const;
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
     [[nodiscard]] float getPixelsPerMeter() const noexcept {
         return pixelsPerMeter;

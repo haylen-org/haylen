@@ -589,6 +589,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/Counters.cpp
   src/debug/DebugPlugin.cpp
   src/debug/DebugWindow.cpp
+  src/debug/DrawingsService.cpp
   src/debug/Inspector.cpp
   src/debug/InspectorWindow.cpp
   src/debug/Monitor.cpp

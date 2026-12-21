@@ -32,7 +32,7 @@
 #include "haylen/debug/Breadcrumb.hpp"
 #include "haylen/debug/Console.hpp"
 #include "haylen/debug/Counters.hpp"
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
@@ -52,6 +52,7 @@ class DevelopmentSession;
 
 namespace haylen::debug {
 
+class DrawingsService;
 class InspectorWindow;
 class OverlayWindow;
 class SelectionOverlay;
@@ -101,7 +102,7 @@ class DebugPlugin final : public core::Plugin {
     static constexpr std::array<const char*, 2> kToolWindows{"Statistics", "Inspector"};
 
     // Draws a drawing into the debug drawing of the open canvas or view, which tells where it draws.
-    using Drawer = std::function<void(debug::DebugDraw& target)>;
+    using Drawer = std::function<void(const debug::DebugDrawClient& target)>;
 
     // A development run, which has the development session of the process, turns the console on whatever `haylen.json` says, offers the command `lua` and reports its GPU captures to the development server.
     explicit DebugPlugin(platform::DevelopmentSession* developmentSession);
@@ -352,6 +353,7 @@ class DebugPlugin final : public core::Plugin {
     debug::StatsDisplay::Mode statsMode = debug::StatsDisplay::Mode::Off;
     debug::StatsDisplay statsDisplay;
     debug::Console console;
+    std::unique_ptr<DrawingsService> drawingsService;
     std::unique_ptr<debug::InspectorWindow> inspectorWindow;
     std::unique_ptr<debug::OverlayWindow> overlayWindow;
     std::unique_ptr<debug::SelectionOverlay> selectionOverlay;

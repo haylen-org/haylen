@@ -204,8 +204,8 @@ TEST_F(RaycasterTest, DrawsRaysHitsAndNormalsForDebugging) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
-        rays.draw(drawing);
-        RayDebugDraw::drawRay(drawing, {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
+        rays.draw(drawing.getClient());
+        RayDebugDraw::drawRay(drawing.getClient(), {0.0F, 20.0F}, {100.0F, 20.0F}, mark);
     }));
     // clang-format on
 

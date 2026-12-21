@@ -1,14 +1,13 @@
 #include "haylen/plugins/Physics2DPlugin.hpp"
 
 #include <memory>
-#include <string>
+#include <utility>
 
 #include "haylen/2d/physics/World.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
-#include "haylen/debug/DebugDraw.hpp"
-#include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 
 namespace haylen::plugins {
 
@@ -16,15 +15,22 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
     definition.setName("2D physics");
     definition.provide(*this);
+    definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
 
-void Physics2DPlugin::start(core::Engine& engine) {
-    drawer = engine.getService<debug::DebugPlugin>().addDrawer(std::string(kDrawing), [this](debug::DebugDraw& target) { draw(target); });
+void Physics2DPlugin::start(core::Engine&) {
+    drawings = debug::DrawingsClient(drawingsObject);
+    if (drawings.isPresent()) {
+        drawer = drawings.add(kDrawing, getClient(), 0);
+    }
 }
 
 void Physics2DPlugin::stop(core::Engine&) {
-    drawer.disconnect();
+    if (drawer != 0) {
+        drawings.remove(std::exchange(drawer, 0));
+    }
+
     worlds.clear();
 }
 
@@ -72,8 +78,8 @@ bool Physics2DPlugin::isMoving() const {
     return false;
 }
 
-void Physics2DPlugin::draw(debug::DebugDraw& target) {
-    if (target.getDestination() == debug::DebugDraw::Destination::Screen) {
+void Physics2DPlugin::draw(debug::DebugDrawClient target) {
+    if (target.getDestination() == debug::DrawingDestination::Screen) {
         return;
     }
 

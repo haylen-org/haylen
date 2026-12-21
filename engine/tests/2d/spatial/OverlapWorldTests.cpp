@@ -7,7 +7,11 @@
 #include <vector>
 
 #include "haylen/2d/spatial/OverlapWorld.hpp"
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/debug/DebugDrawProvider.hpp"
+#include "haylen/debug/DrawingDestination.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -20,28 +24,30 @@ class OverlapWorldTest : public ::testing::Test {
     static constexpr OverlapWorld::Box kHit{.rect = {12.0F, -62.0F, 34.0F, 14.0F}, .kind = 1, .layers = 0, .mask = 1};
 
     // Keeps the lines and the closed outlines that a debug drawing receives.
-    class Recording final : public debug::DebugDraw {
+    class Recording final : public debug::DebugDrawProvider {
       public:
         std::vector<std::vector<math::Vec3>> outlines;
         std::vector<float> lineWidths;
 
-        [[nodiscard]] Destination getDestination() const override {
-            return Destination::World;
+        [[nodiscard]] debug::DrawingDestination getDestination() noexcept override {
+            return debug::DrawingDestination::World;
         }
-        [[nodiscard]] float getUnitSize() const override {
+        [[nodiscard]] float getUnitSize() noexcept override {
             return 1.0F;
         }
-        void drawLine(math::Vec3, math::Vec3, float thickness, math::Color) override {
+        void drawLine(math::Vec3, math::Vec3, float thickness, math::Color) noexcept override {
             lineWidths.push_back(thickness);
         }
-        void drawPolyline(std::span<const math::Vec3> points, bool closed, float, math::Color) override {
-            if (closed) {
-                outlines.emplace_back(points.begin(), points.end());
+        void drawPolyline(std::span<const HaylenVec3>, float, math::Color) noexcept override {}
+        void drawOutline(std::span<const HaylenVec3> points, float, math::Color) noexcept override {
+            std::vector<math::Vec3>& outline = outlines.emplace_back();
+            for (const HaylenVec3& point : points) {
+                outline.push_back(core::ContractValues::fromC(point));
             }
         }
-        void drawCircle(math::Vec3, float, math::Color) override {}
-        void drawRing(math::Vec3, float, float, math::Color) override {}
-        void drawArc(math::Vec3, float, float, float, float, math::Color) override {}
+        void drawCircle(math::Vec3, float, math::Color) noexcept override {}
+        void drawRing(math::Vec3, float, float, math::Color) noexcept override {}
+        void drawArc(math::Vec3, float, float, float, float, math::Color) noexcept override {}
     };
 
     [[nodiscard]] static std::vector<OverlapWorld::Contact> contactsOf(const OverlapWorld& world) {
@@ -84,7 +90,7 @@ TEST_F(OverlapWorldTest, OutlinesThePlacedBoxesInsideTheirRectangles) {
     static_cast<void>(world.add());
 
     Recording recording;
-    world.debugDraw(recording);
+    world.debugDraw(recording.getClient());
     ASSERT_EQ(recording.outlines.size(), 2U);
     EXPECT_EQ(recording.outlines[0].front(), (math::Vec3{83.0F, -77.0F, 0.0F}));
     EXPECT_EQ(recording.outlines[0][2], (math::Vec3{117.0F, -1.0F, 0.0F}));

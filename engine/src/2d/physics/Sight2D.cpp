@@ -118,7 +118,7 @@ void Sight2D::setOccluders(std::uint64_t value) {
     options.occluders = value;
 }
 
-void Sight2D::debugDraw(debug::DebugDraw& target) const {
+void Sight2D::debugDraw(const debug::DebugDrawClient& target) const {
     if (!options.body.isValid()) {
         throw std::logic_error("The body of the 2D sight was destroyed.");
     }

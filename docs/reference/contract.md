@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 61 of the contract.
+The engine follows version 62 of the contract.
 
 ## The context core
 
@@ -513,6 +513,58 @@ How a listener hears the reports.
 | Field | Type | Description |
 | --- | --- | --- |
 | `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the process. |
+
+## The context debug
+
+The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.debug`.
+
+#### The enum `DrawingDestination` of debug
+
+The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.
+
+| Value | Description |
+| --- | --- |
+| `world` | A canvas or a view of a world, in the coordinates of the world. |
+| `screen` | The screen, in design units. |
+| `target` | A render target, in its pixels. |
+
+### `haylen.debug.DebugDraw`
+
+An interface. Where a debug drawing draws, which knows no dimension: the canvas or view that is open, in its own coordinates, where a renderer of 2D reads `x` and `y` and a renderer of 3D reads every axis. Each renderer implements it for what it draws into, and the drawings hand it to every drawer of a drawing that is on. The C++ layer calls it through `debug::DebugDrawClient` and implements it through `debug::DebugDrawProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDestination()` | `enum<DrawingDestination>` | `frame` | None | Returns the kind of the canvas or view that the drawing draws into. |
+| `getUnitSize()` | `f32` | `frame` | None | Returns the length in the coordinates of the destination of one unit of what shows it, a design unit of the screen or a pixel of a target, so lines keep their thickness at any zoom. |
+| `drawLine(from: vec3, to: vec3, thickness: f32, color: color)` | Nothing | `frame` | None | Draws a line. |
+| `drawPolyline(points: list<vec3>, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the lines between the points in order. |
+| `drawOutline(points: list<vec3>, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the lines between the points in order and back to the first, such as the outline of a shape. |
+| `drawCircle(center: vec3, radius: f32, color: color)` | Nothing | `frame` | None | Draws a filled circle. |
+| `drawRing(center: vec3, radius: f32, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the outline of a circle. |
+| `drawArc(center: vec3, radius: f32, thickness: f32, startAngle: f32, endAngle: f32, color: color)` | Nothing | `frame` | None | Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws. |
+
+### `haylen.debug.Drawer`
+
+An interface. A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on. The C++ layer calls it through `debug::DrawerClient` and implements it through `debug::DrawerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Draws into the debug drawing of the canvas or view that is about to close. |
+
+### `haylen.debug.Drawings`
+
+A registry service. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it. The C++ layer calls it through `debug::DrawingsClient` and implements it through `debug::DrawingsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, drawer: object<Drawer>, owner: owner)` | `handle<Drawer>` | `frame` | `invalid`, `stale` | Adds a drawer to a drawing by name, which several drawers may share, under an owner whose end removes it. |
+| `remove(drawer: handle<Drawer>)` | Nothing | `frame` | `stale` | Removes a drawer. |
+| `enable(name: string)` | Nothing | `frame` | None | Turns a drawing on by its name. |
+| `disable(name: string)` | Nothing | `frame` | None | Turns a drawing off by its name. |
+| `isEnabled(name: string)` | `bool` | `frame` | None | Returns whether a drawing is on. |
+| `toggle()` | Nothing | `frame` | None | Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does. |
 
 ## The context input
 

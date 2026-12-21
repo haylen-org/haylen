@@ -369,7 +369,7 @@ int WorldRaycastBinding::debugDrawRays(lua_State* L) {
     haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 2));
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
-        lua::Userdata::check<haylen::physics2d::RayDebugDraw>(L, -1).draw(drawing);
+        lua::Userdata::check<haylen::physics2d::RayDebugDraw>(L, -1).draw(drawing.getClient());
     }
 
     return 0;
@@ -468,7 +468,7 @@ int WorldRaycastBinding::drawRay(lua_State* L) {
     }
 
     haylen::graphics2d::DebugDraw2D drawing(lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), lua::TypeConverter2D::readDrawOrder(L, 6));
-    haylen::physics2d::RayDebugDraw::drawRay(drawing, from, to, hit);
+    haylen::physics2d::RayDebugDraw::drawRay(drawing.getClient(), from, to, hit);
     return 0;
 }
 

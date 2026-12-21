@@ -962,7 +962,7 @@ std::uint64_t World::computeStateHash(std::span<const Body> bodies) const {
     return hash;
 }
 
-void World::debugDraw(debug::DebugDraw& target) const {
+void World::debugDraw(const debug::DebugDrawClient& target) const {
     DebugDraw(target, pixelsPerMeter).draw(b2LoadWorldId(getHandle()));
 }
 

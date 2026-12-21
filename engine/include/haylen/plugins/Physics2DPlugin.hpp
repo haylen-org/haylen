@@ -4,13 +4,13 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-
-namespace haylen::debug {
-class DebugDraw;
-}
+#include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/debug/DrawerProvider.hpp"
+#include "haylen/debug/DrawingsClient.hpp"
 
 namespace haylen::physics2d {
 class World;
@@ -18,8 +18,8 @@ class World;
 
 namespace haylen::plugins {
 
-// Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing.
-class Physics2DPlugin final : public core::Plugin {
+// Keeps the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
 
@@ -59,10 +59,12 @@ class Physics2DPlugin final : public core::Plugin {
     [[nodiscard]] bool isMoving() const;
 
     // Worlds draw in world and render target canvases, whose units are the units of the worlds.
-    void draw(debug::DebugDraw& target);
+    void draw(debug::DebugDrawClient target) override;
 
     std::vector<std::shared_ptr<TrackedWorld>> worlds;
-    core::Connection drawer;
+    HaylenObject drawingsObject{};
+    debug::DrawingsClient drawings;
+    HaylenHandle drawer = 0;
 };
 
 } // namespace haylen::plugins

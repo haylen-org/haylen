@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -27,10 +27,10 @@ class RayDebugDraw final {
     }
 
     // Draws the collected rays and clears them.
-    void draw(debug::DebugDraw& target);
+    void draw(const debug::DebugDrawClient& target);
 
     // Draws one ray with its optional hit right away.
-    static void drawRay(debug::DebugDraw& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit);
+    static void drawRay(const debug::DebugDrawClient& target, math::Vec2 from, math::Vec2 to, const std::optional<Hit>& hit);
 
   private:
     struct Ray {

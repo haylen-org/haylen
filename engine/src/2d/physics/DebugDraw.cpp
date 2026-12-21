@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "haylen/core/ContractValues.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
@@ -35,10 +36,10 @@ math::Vec3 DebugDraw::toPixels(b2Vec2 value) const noexcept {
 void DebugDraw::drawOutline(b2Transform transform, const b2Vec2* vertices, int count, b2HexColor color) {
     points.clear();
     for (int index = 0; index < count; ++index) {
-        points.push_back(toPixels(b2TransformPoint(transform, vertices[index])));
+        points.push_back(core::ContractValues::toC(toPixels(b2TransformPoint(transform, vertices[index]))));
     }
 
-    target.drawPolyline(points, true, lineWidth, toColor(color));
+    target.drawOutline(points, lineWidth, toColor(color));
 }
 
 void DebugDraw::drawPolygon(b2Transform transform, const b2Vec2* vertices, int count, b2HexColor color, void* context) {

@@ -8,7 +8,8 @@
 #include <string>
 #include <utility>
 
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -229,7 +230,7 @@ void OverlapWorld::collect(std::vector<Contact>& contacts) const {
 }
 
 // The outline lies inside the rectangle, and a box too thin to hold two lines fills as one line along its middle.
-void OverlapWorld::drawOutline(debug::DebugDraw& target, const math::Rect& rect, math::Color color) {
+void OverlapWorld::drawOutline(const debug::DebugDrawClient& target, const math::Rect& rect, math::Color color) {
     const math::Vec2 center = rect.getCenter();
     if (kDebugThickness * 2.0F >= std::min(rect.width, rect.height)) {
         const bool wide = rect.width >= rect.height;
@@ -240,11 +241,15 @@ void OverlapWorld::drawOutline(debug::DebugDraw& target, const math::Rect& rect,
     }
 
     const float inset = kDebugThickness * 0.5F;
-    const std::array<math::Vec3, 4> corners{math::Vec3{rect.getLeft() + inset, rect.getTop() + inset, 0.0F}, math::Vec3{rect.getRight() - inset, rect.getTop() + inset, 0.0F}, math::Vec3{rect.getRight() - inset, rect.getBottom() - inset, 0.0F}, math::Vec3{rect.getLeft() + inset, rect.getBottom() - inset, 0.0F}};
-    target.drawPolyline(corners, true, kDebugThickness, color);
+    const float left = rect.getLeft() + inset;
+    const float top = rect.getTop() + inset;
+    const float right = rect.getRight() - inset;
+    const float bottom = rect.getBottom() - inset;
+    const std::array<HaylenVec3, 4> corners{HaylenVec3{left, top, 0.0F}, HaylenVec3{right, top, 0.0F}, HaylenVec3{right, bottom, 0.0F}, HaylenVec3{left, bottom, 0.0F}};
+    target.drawOutline(corners, kDebugThickness, color);
 }
 
-void OverlapWorld::debugDraw(debug::DebugDraw& target) const {
+void OverlapWorld::debugDraw(const debug::DebugDrawClient& target) const {
     for (const std::uint32_t id : order) {
         const Entity& entity = entities[id - 1];
         if (entity.set == 0) {

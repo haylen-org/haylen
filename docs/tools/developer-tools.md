@@ -143,6 +143,45 @@ scene.push(Level)
 
 F4, or `p` in the terminal, turns every drawing on or off together, and the console command `draw` with a name switches one of them, such as `draw paths`. The statistics window also has a box for each drawing.
 
+A plugin of any language adds its drawers through the service `haylen.debug.Drawings` of the plugin contract, which the [contract reference](../reference/contract.md#haylendebugdrawings) lists. Its drawer receives a `haylen.debug.DebugDraw`, the debug drawing of the canvas or view that is about to close, which knows no dimension and draws lines, polylines, outlines, circles, rings and arcs in the coordinates of its destination. Each renderer implements it for what it draws into, such as `graphics2d::DebugDraw2D` for the canvases of 2D, so a renderer of a plugin shows the drawings of every other plugin. In C++ a plugin implements `debug::DrawerProvider` and requires the service, as the plugin `haylen.physics2d` does for its worlds.
+
+```cpp
+class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("paths");
+        definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
+    }
+
+    void start(core::Engine&) override {
+        drawings = debug::DrawingsClient(drawingsObject);
+        if (drawings.isPresent()) {
+            drawer = drawings.add("paths", getClient(), 0);
+        }
+    }
+
+    void stop(core::Engine&) override {
+        if (drawer != 0) {
+            drawings.remove(std::exchange(drawer, 0));
+        }
+    }
+
+  private:
+    void draw(debug::DebugDrawClient target) override {
+        if (target.getDestination() != debug::DrawingDestination::World) {
+            return;
+        }
+
+        const float width = 2.0F * target.getUnitSize();
+        target.drawLine({100.0F, 100.0F, 0.0F}, {260.0F, 140.0F, 0.0F}, width, math::Color::fromHex(0xFF40C0FFU));
+    }
+
+    HaylenObject drawingsObject{};
+    debug::DrawingsClient drawings;
+    HaylenHandle drawer = 0;
+};
+```
+
 ## The inspector
 
 The inspector is a window that lists the values of the running app as a tree and lets you change them while it runs. Its roots are the scenes of the stack, the autoloads, the global table, the values that the app hands it with [`debug.watch`](../lua-api/debug.md#debugwatchname-value) and what the pick on the screen selected. An object of the engine, such as a sprite or a camera, lists its properties. A number, a boolean or a string edits in place, and the edit goes through the same setter as Lua, so a value that the setter refuses is refused with its message.

@@ -9,7 +9,7 @@
 
 #include "haylen/2d/physics/Body.hpp"
 #include "haylen/ai/Perception.hpp"
-#include "haylen/debug/DebugDraw.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -69,7 +69,7 @@ class Sight2D final {
     void setOccluders(std::uint64_t value);
 
     // Draws into a debug drawing the cone as the eye stands now, its two edges and the arc of its range, and a line from the eye to each body in view, with lines that keep the same width on the screen at any zoom, such as to tune the sight. Throws `std::logic_error` once the body of the sight is gone.
-    void debugDraw(debug::DebugDraw& target) const;
+    void debugDraw(const debug::DebugDrawClient& target) const;
 
   private:
     friend class Senses2D;
