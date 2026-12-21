@@ -19,11 +19,13 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
 }
 
-Animation3DPlugin::Animation3DPlugin() : animator(std::make_shared<animation3d::AnimatorComponent3D>()), boneAttachment(std::make_shared<animation3d::BoneAttachmentComponent3D>(animator)) {}
+Animation3DPlugin::Animation3DPlugin() = default;
 
 Animation3DPlugin::~Animation3DPlugin() = default;
 
 void Animation3DPlugin::start(core::Engine& engine) {
+    animator = std::make_shared<animation3d::AnimatorComponent3D>(engine.getTypes());
+    boneAttachment = std::make_shared<animation3d::BoneAttachmentComponent3D>(engine.getTypes(), animator);
     nodes::ComponentTypes& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
     types.add(animator);
     types.add(boneAttachment);

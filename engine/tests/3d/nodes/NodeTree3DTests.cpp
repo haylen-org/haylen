@@ -330,7 +330,7 @@ TEST_F(NodeTree3DTest, TellsTheListenersOfANodeUntilTheirOwnerGoes) {
     for (const nodes::NodeEvent event : {nodes::NodeEvent::ParentChanged, nodes::NodeEvent::ChildAdded, nodes::NodeEvent::ChildRemoved, nodes::NodeEvent::EnabledChanged, nodes::NodeEvent::Destroyed}) {
         for (const Node3D& node : {root, other, child, off, leaf}) {
             // clang-format off
-            (void)node.on(event, [&heard, event, name = node.getName()](const Node3D& subject) {
+            (void)node.on(event, [&heard, event, name = node.getName()](const nodes::Node& subject) {
                 heard.push_back(name + " " + std::string(core::EnumNames<nodes::NodeEvent>::name(event)) + " " + subject.getName());
             }, {.owner = owner.getLifetime()});
             // clang-format on
@@ -392,7 +392,7 @@ TEST_F(NodeTree3DTest, ClonesASubtreeWithItsStateEvenIntoItself) {
     Node3D wing = ship.add({.name = "wing", .position = {2.0F, 0.0F, 0.0F}, .visible = false, .inheritance = {.scale = false}});
 
     std::vector<std::pair<std::string, std::string>> copies;
-    tree->cloned.connect([&copies](const Node3D& source, const Node3D& copy) { copies.emplace_back(source.getPath(), copy.getPath()); });
+    tree->cloned.connect([&copies](const nodes::Node& source, const nodes::Node& copy) { copies.emplace_back(source.getPath(), copy.getPath()); });
 
     const Node3D copy = ship.clone();
     EXPECT_EQ(tree->getRoots().size(), 2U);

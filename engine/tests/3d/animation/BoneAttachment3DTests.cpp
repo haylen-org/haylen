@@ -89,7 +89,7 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
     const Character character = addCharacter(*tree);
     nodes::Component attachment = character.sword.findComponent(plugin().getBoneAttachmentType());
-    attachment.set("bone", "Tail");
+    attachment.set("bone", core::Variant::fromString("Tail"));
     nodes3d::Node3D sword = character.sword;
     sword.setPosition({0.0F, 7.0F, 0.0F});
     app.frames(10, 1.0 / 60.0);
@@ -100,14 +100,14 @@ TEST_F(BoneAttachment3DTest, StaysWhereItIsWithoutTheBone) {
     (void)loose.addComponent(plugin().getBoneAttachmentType(), {{"bone", "Hand"}});
     app.frames(1, 1.0 / 60.0);
     expectNear(loose.getPosition(), {1.0F, 2.0F, 3.0F});
-    attachment.set("bone", "Hand");
+    attachment.set("bone", core::Variant::fromString("Hand"));
     app.frames(1, 1.0 / 60.0);
     EXPECT_NEAR(sword.getWorldPosition().y, 0.5F, 1e-3F);
 
     EXPECT_EQ(attachment.save(), (core::Json{{"bone", "Hand"}, {"offsetPosition", {0.0F, 0.5F, 0.0F}}, {"offsetRotation", {0.0F, 0.0F, 0.0F, 1.0F}}}));
-    EXPECT_THROW(attachment.set("offsetPosition", {1.0F, 2.0F}), std::invalid_argument);
-    EXPECT_THROW(attachment.set("offsetRotation", {0.0F, 0.0F, 0.0F, 0.0F}), std::invalid_argument);
-    EXPECT_THROW(attachment.set("length", 2.0F), std::invalid_argument);
+    EXPECT_THROW(attachment.set("offsetPosition", core::Variant::fromVec2({1.0F, 2.0F})), std::invalid_argument);
+    EXPECT_THROW(attachment.set("offsetRotation", core::Variant::fromQuat({.x = 0.0F, .y = 0.0F, .z = 0.0F, .w = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(attachment.set("length", core::Variant::fromNumber(2.0)), std::invalid_argument);
 }
 
 // A clone of an animated character shares its skeleton and clips, poses its own copy of the pose from the time of the original, and its attachments follow the bones of the clone.

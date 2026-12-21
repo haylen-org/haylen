@@ -4,9 +4,10 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/Node.hpp"
 
 namespace haylen::nodes {
 
@@ -14,18 +15,21 @@ namespace haylen::nodes {
 class Component final {
   public:
     Component() = default;
-    Component(nodes3d::Node3D owner, std::shared_ptr<const ComponentType> kind) noexcept : node(std::move(owner)), type(std::move(kind)) {}
+    Component(Node owner, std::shared_ptr<const ComponentType> kind) noexcept : node(std::move(owner)), type(std::move(kind)) {}
 
     [[nodiscard]] bool isValid() const noexcept;
-    [[nodiscard]] const nodes3d::Node3D& getNode() const noexcept {
+    [[nodiscard]] const Node& getNode() const noexcept {
         return node;
     }
     [[nodiscard]] const std::shared_ptr<const ComponentType>& getType() const noexcept {
         return type;
     }
 
-    [[nodiscard]] core::Json get(std::string_view property) const;
-    void set(std::string_view property, const core::Json& value);
+    // Reads and writes a property of the values of the component, which its type describes.
+    [[nodiscard]] core::Variant get(std::string_view property) const;
+    void set(std::string_view property, const core::Variant& value);
+
+    // Returns the options of the component, the values of its properties marked `serialize`.
     [[nodiscard]] core::Json save() const;
     void remove();
 
@@ -34,7 +38,7 @@ class Component final {
     }
 
   private:
-    nodes3d::Node3D node;
+    Node node;
     std::shared_ptr<const ComponentType> type;
 };
 

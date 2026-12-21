@@ -51,6 +51,15 @@ class Nodes3DBinding final {
     static constexpr std::array<std::string_view, 1> kCloneFields{"parent"};
     static constexpr std::array<std::string_view, 1> kParentFields{"keepWorld"};
 
+    // The members that `Node3D` takes from `nodes::Node`, named through `Node3D`, so the class builder checks the userdata of a 3D node.
+    static constexpr auto kGetName = static_cast<const std::string& (haylen::nodes3d::Node3D::*)() const>(&haylen::nodes3d::Node3D::getName);
+    static constexpr auto kSetName = static_cast<void (haylen::nodes3d::Node3D::*)(std::string)>(&haylen::nodes3d::Node3D::setName);
+    static constexpr auto kGetTags = static_cast<std::vector<std::string> (haylen::nodes3d::Node3D::*)() const>(&haylen::nodes3d::Node3D::getTags);
+    static constexpr auto kAddTag = static_cast<void (haylen::nodes3d::Node3D::*)(std::string_view)>(&haylen::nodes3d::Node3D::addTag);
+    static constexpr auto kRemoveTag = static_cast<void (haylen::nodes3d::Node3D::*)(std::string_view)>(&haylen::nodes3d::Node3D::removeTag);
+    static constexpr auto kHasTag = static_cast<bool (haylen::nodes3d::Node3D::*)(std::string_view) const>(&haylen::nodes3d::Node3D::hasTag);
+    static constexpr auto kIsWorldEnabled = static_cast<bool (haylen::nodes3d::Node3D::*)() const>(&haylen::nodes3d::Node3D::isWorldEnabled);
+
     // The trees of the state by their address, held weakly, so a node that C++ hands out finds the userdata of its tree.
     static constexpr const char* kTrees = "haylen.nodeTrees3D";
 
@@ -94,9 +103,7 @@ class Nodes3DBinding final {
     [[nodiscard]] static std::shared_ptr<const haylen::nodes::ComponentType> checkType(lua_State* L, int index);
 
     // Converts between Lua values and the JSON of a property of a component, where a `Vec3` is the list of its three numbers and a `Quat` the list of its four.
-    [[nodiscard]] static haylen::core::Json readValue(lua_State* L, int index, const haylen::nodes::ComponentType::Property* property);
-    [[nodiscard]] static bool isNumbers(const haylen::core::Json& value, std::size_t count);
-    static void pushValue(lua_State* L, const haylen::core::Json& value, const haylen::nodes::ComponentType::Property* property);
+    [[nodiscard]] static const haylen::core::TypeDescriptor::Property& checkProperty(lua_State* L, const haylen::nodes::ComponentType& type, std::string_view name);
     [[nodiscard]] static haylen::core::Json readOptions(lua_State* L, int index, const haylen::nodes::ComponentType& type);
     static void pushComponent(lua_State* L, const haylen::nodes::Component& component);
 

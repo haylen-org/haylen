@@ -12,7 +12,8 @@
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
@@ -23,43 +24,49 @@ namespace haylen::animation3d {
 // The `boneAttachment` component type of 3D nodes. In the late phase, after the animators moved their poses, each attachment places its node where a bone of the pose of the nearest animator above it stands, moved and turned by its offset in the space of the bone, so a sword follows a hand or a hat follows a head.
 class BoneAttachmentComponent3D final : public nodes::ComponentType {
   public:
+    // One attachment, which is the values of its component: the bone it follows by name and its offset in the space of the bone, with the bone it found in the last skeleton it followed, and whether it already told that it finds no bone.
+    struct Attachment {
+        std::string bone{};
+        math::Vec3 offsetPosition{};
+        math::Quat offsetRotation{};
+        std::shared_ptr<const Skeleton3D> skeleton{};
+        std::optional<std::size_t> index{};
+        bool warned = false;
+
+        static void describe(core::TypeBuilder<Attachment>& type);
+    };
+
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(std::shared_ptr<const AnimatorComponent3D> animatorType, nodes3d::NodeTree3D& owner) noexcept;
+        Pool(const BoneAttachmentComponent3D& attachmentType, nodes::NodeTree& owner) noexcept;
 
-        void add(const nodes3d::Node3D& node, const core::Json& options) override;
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return attachments.size();
+        }
+        void add(const nodes::Node& node) override;
         void remove(std::size_t index) override;
-        [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override;
-        void set(std::size_t index, std::string_view property, const core::Json& value) override;
-        [[nodiscard]] core::Json save(std::size_t index) const override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &attachments[index];
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &attachments[index];
+        }
+
+        // Checks the offset, keeps the rotation normalized and looks for the bone again. Throws `std::invalid_argument` for an offset that is not finite and a rotation without a length.
+        void apply(std::size_t index) override;
         void run(Phase phase, const Batch& batch) override;
 
       private:
-        // One attachment: the bone it follows by name and its offset, with the bone it found in the last skeleton it followed, and whether it already told that it finds no bone.
-        struct Attachment {
-            std::string bone{};
-            math::Vec3 offsetPosition{};
-            math::Quat offsetRotation{};
-            std::shared_ptr<const Skeleton3D> skeleton{};
-            std::optional<std::size_t> index{};
-            bool warned = false;
-        };
-
-        static void write(Attachment& attachment, std::string_view property, const core::Json& value);
-        [[nodiscard]] static core::Json read(const Attachment& attachment, std::string_view property);
-        [[nodiscard]] static math::Vec3 readVector(const core::Json& value);
-        [[nodiscard]] static math::Quat readRotation(const core::Json& value);
-        [[nodiscard]] static std::string unknown(std::string_view property);
-
         // Places the node at its bone, or tells once that no animator above it holds the bone and leaves the node where it is.
         void follow(Attachment& attachment, nodes3d::Node3D node);
 
         std::shared_ptr<const AnimatorComponent3D> animators;
-        nodes3d::NodeTree3D& tree;
+        nodes::NodeTree& tree;
         std::vector<Attachment> attachments;
     };
 
-    explicit BoneAttachmentComponent3D(std::shared_ptr<const AnimatorComponent3D> animatorType);
+    // Registers the values of an attachment in the types of the engine.
+    BoneAttachmentComponent3D(core::TypeRegistry& types, std::shared_ptr<const AnimatorComponent3D> animatorType);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "boneAttachment";
@@ -67,15 +74,15 @@ class BoneAttachmentComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;
     }
-    [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-        return properties;
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
     }
-    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
-    std::array<Property, 3> properties;
     std::shared_ptr<const AnimatorComponent3D> animators;
 };
 

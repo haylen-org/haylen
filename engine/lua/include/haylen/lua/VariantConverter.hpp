@@ -21,6 +21,9 @@ class VariantConverter final {
     // Reads the Lua value at the index as a value for a property of the kind: nil, a boolean, a number, a string, which names the value of an enum or the color of a color property, the userdata of a vector, rotation or color, or a table for a list or a map. Raises a Lua error for a value of another type.
     [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index, haylen::core::Variant::Kind kind);
 
+    // Reads the Lua value at the index as a value of the property, as the reader by kind does, with each item of a list read by the kind of the items of the property, so a list of vectors takes tables of their numbers as `Stack::read` does. A list property reads a value that is no table by its own type, which the owner of the property refuses with its own sentence.
+    [[nodiscard]] static haylen::core::Variant readProperty(lua_State* L, int index, const haylen::core::TypeDescriptor::Property& property);
+
     // Reads any Lua value that a value holds, by its own type: nil, which a missing argument reads as, a boolean, an integer, a number, a string, the userdata of a vector, rotation or color, and a table, which is a list when its keys are 1 to its length and a map when every key is a string. Raises a Lua error for any other value, such as a function, a table that mixes both kinds of keys or a table nested deeper than `kMaxDepth`, which a table that holds itself reaches.
     [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index);
 

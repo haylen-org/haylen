@@ -28,7 +28,7 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
     }
 
     const AnimatorComponent3D::Target target = AnimatorComponent3D::find(component);
-    if (AnimatorComponent3D::Pool::findClip(target.animator, clip->getName())) {
+    if (target.animator.findClip(clip->getName())) {
         throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds a clip named \"" + clip->getName() + "\" already.");
     }
 
@@ -36,11 +36,11 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
     const std::string name = clip->getName();
     target.animator.clips.push_back(std::move(clip));
     if (named && !target.animator.player) {
-        target.pool.start(target.animator);
+        target.animator.start();
     }
     for (AnimatorComponent3D::Layer& layer : target.animator.layers) {
         if (!layer.player && layer.settings.clip == name) {
-            target.pool.startLayer(target.animator, layer);
+            target.animator.startLayer(layer);
         }
     }
 }
@@ -54,11 +54,11 @@ void Animator3D::removeClip(std::string_view name) {
 
     target.animator.clips.erase(found);
     if (target.animator.player && target.animator.player->getClip().getName() == name) {
-        target.pool.start(target.animator);
+        target.animator.start();
     }
     for (AnimatorComponent3D::Layer& layer : target.animator.layers) {
         if (layer.player && layer.player->getClip().getName() == name) {
-            target.pool.startLayer(target.animator, layer);
+            target.animator.startLayer(layer);
         }
     }
 }
@@ -72,8 +72,12 @@ const std::string& Animator3D::getClip() const {
 }
 
 void Animator3D::setClip(std::string_view name) {
-    const AnimatorComponent3D::Target target = AnimatorComponent3D::find(component);
-    target.pool.setClip(target.animator, name);
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    if (!name.empty() && !animator.findClip(name)) {
+        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + std::string(name) + "\". Add the clip to the animator first.");
+    }
+
+    animator.setClip(std::string(name));
 }
 
 bool Animator3D::isPlaying() const {
@@ -86,36 +90,35 @@ std::shared_ptr<const Clip3D> Animator3D::getPlayingClip() const {
 }
 
 float Animator3D::getTime() const {
-    return component.get("time").get<float>();
+    return AnimatorComponent3D::find(component).animator.getTime();
 }
 
 void Animator3D::setTime(float value) {
-    AnimatorComponent3D::Pool::setTime(AnimatorComponent3D::find(component).animator, value);
+    AnimatorComponent3D::find(component).animator.setTime(value);
 }
 
 float Animator3D::getSpeed() const {
-    return component.get("speed").get<float>();
+    return AnimatorComponent3D::find(component).animator.getSpeed();
 }
 
 void Animator3D::setSpeed(float value) {
-    AnimatorComponent3D::Pool::setSpeed(AnimatorComponent3D::find(component).animator, value);
+    AnimatorComponent3D::find(component).animator.setSpeed(value);
 }
 
 bool Animator3D::isPaused() const {
-    return component.get("paused").get<bool>();
+    return AnimatorComponent3D::find(component).animator.isPaused();
 }
 
 void Animator3D::setPaused(bool value) {
-    AnimatorComponent3D::Pool::setPaused(AnimatorComponent3D::find(component).animator, value);
+    AnimatorComponent3D::find(component).animator.setPaused(value);
 }
 
 ClipPlayer3D::Loop Animator3D::getLoop() const {
-    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    return animator.player ? animator.player->getLoop() : animator.options.loop;
+    return AnimatorComponent3D::find(component).animator.getLoop();
 }
 
 void Animator3D::setLoop(ClipPlayer3D::Loop value) {
-    AnimatorComponent3D::Pool::setLoop(AnimatorComponent3D::find(component).animator, value);
+    AnimatorComponent3D::find(component).animator.setLoop(value);
 }
 
 bool Animator3D::isFinished() const {
@@ -133,7 +136,7 @@ const std::shared_ptr<const Skeleton3D>& Animator3D::getSkeleton() const {
 }
 
 void Animator3D::setSkeleton(std::shared_ptr<const Skeleton3D> value) {
-    AnimatorComponent3D::Pool::setSkeleton(AnimatorComponent3D::find(component).animator, std::move(value));
+    AnimatorComponent3D::find(component).animator.setSkeleton(std::move(value));
 }
 
 const Pose3D* Animator3D::getPose() const {
@@ -143,7 +146,7 @@ const Pose3D* Animator3D::getPose() const {
 
 void Animator3D::addLayer(std::string_view name, const Layer& layer) {
     const AnimatorComponent3D::Target target = AnimatorComponent3D::find(component);
-    target.pool.addLayer(target.animator, name, layer);
+    target.animator.addLayer(name, layer);
 }
 
 void Animator3D::removeLayer(std::string_view name) {
@@ -161,12 +164,12 @@ std::vector<std::string> Animator3D::getLayers() const {
 
 float Animator3D::getLayerWeight(std::string_view name) const {
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    return AnimatorComponent3D::Pool::getLayer(animator, name).settings.weight;
+    return animator.getLayer(name).settings.weight;
 }
 
 void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
-    AnimatorComponent3D::Layer& layer = AnimatorComponent3D::Pool::getLayer(animator, name);
+    AnimatorComponent3D::Layer& layer = animator.getLayer(name);
     if (!(weight >= 0.0F && weight <= 1.0F)) {
         throw std::invalid_argument(std::format("The weight of the layer \"{}\" must be from 0 to 1, while it was given {}.", name, weight));
     }

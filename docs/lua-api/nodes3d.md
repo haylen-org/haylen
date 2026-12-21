@@ -369,7 +369,7 @@ A `Component3D` is a handle to the component of one type that a node holds, whic
 
 ### nodes3d.componentTypes()
 
-Returns a list of the registered [component types](#component3d), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind` (`'boolean'`, `'number'`, `'integer'`, `'string'`, `'vec3'`, `'quat'` or `'json'`), the `default` and the `description` of each property.
+Returns a list of the registered [component types](#component3d), each a table with `name`, `phases`, a list of `'fixedUpdate'`, `'update'` and `'lateUpdate'`, and `properties`, a list of tables with the `name`, the `kind`, the `unit` and `saved` of each property. The `kind` is the kind of its value in the type registry, such as `'bool'`, `'integer'`, `'number'`, `'string'`, `'vec2'`, `'vec3'`, `'quat'` or `'list'`, the `unit` is the unit of a number, such as `'meters'`, or an empty string, and `saved` is `true` for a property that the options of `node:addComponent` take and `node:saveComponents` writes.
 
 ```lua
 local nodes3d = require('haylen.nodes3d')

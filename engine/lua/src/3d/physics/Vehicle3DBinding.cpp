@@ -10,6 +10,7 @@
 #include "3d/nodes/Nodes3DBinding.hpp"
 #include "3d/physics/Physics3DBinding.hpp"
 #include "3d/physics/VehicleParts3DBinding.hpp"
+#include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
@@ -48,9 +49,9 @@ void Vehicle3DBinding::addFunctions(lua_State* L) {
 
 // Attaches a tree to a world with `attachTree(tree, world)`, and keeps the world object for the vehicles of the tree.
 int Vehicle3DBinding::attachTree(lua_State* L) {
-    haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
+    const std::shared_ptr<haylen::nodes3d::NodeTree3D>& tree = lua::Userdata::checkShared<haylen::nodes3d::NodeTree3D>(L, 1);
     const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().attachTree(tree.shared_from_this(), world);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().attachTree(tree, world);
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     lua_pushvalue(L, 2);
     lua_rawsetp(L, -2, world.get());
@@ -76,7 +77,7 @@ Vehicle3D& Vehicle3DBinding::check(lua_State* L) {
 }
 
 void Vehicle3DBinding::pushWorld(lua_State* L, const Vehicle3D& vehicle) {
-    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(vehicle.getComponent().getNode().getTree());
+    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(haylen::nodes3d::Node3D::from(vehicle.getComponent().getNode()).getTree());
     lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
     lua_rawgetp(L, -1, world.get());
     lua_remove(L, -2);

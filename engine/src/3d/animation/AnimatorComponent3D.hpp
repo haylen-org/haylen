@@ -18,8 +18,9 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
@@ -57,31 +58,6 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Part part = Part::Position;
     };
 
-    // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, the player of its clip and the tracks of the bones of its mask.
-    struct Layer {
-        std::string name{};
-        Animator3D::Layer settings{};
-        float target = 0.0F;
-        float rate = 0.0F;
-        std::unique_ptr<ClipPlayer3D> player{};
-        std::vector<BoneTrack> boneTracks{};
-    };
-
-    // One animator: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, and the tracks bound to bones and to nodes of its subtree.
-    struct Animator {
-        nodes3d::Node3D node{};
-        std::vector<std::shared_ptr<const Clip3D>> clips{};
-        std::string clip{};
-        ClipPlayer3D::Options options{};
-        std::unique_ptr<ClipPlayer3D> player{};
-        std::shared_ptr<const Skeleton3D> skeleton{};
-        std::optional<Pose3D> pose{};
-        std::vector<BoneTrack> boneTracks{};
-        std::vector<NodeTrack> nodeTracks{};
-        std::vector<Layer> layers{};
-        std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
-    };
-
     // An event that an update passed, or the end of a clip that plays once when `event` is null, waiting for the listeners.
     struct Pending {
         std::shared_ptr<Listeners> listeners{};
@@ -95,20 +71,113 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::vector<Pending> delivering;
     };
 
+    // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, the player of its clip and the tracks of the bones of its mask.
+    struct Layer {
+        std::string name{};
+        Animator3D::Layer settings{};
+        float target = 0.0F;
+        float rate = 0.0F;
+        std::unique_ptr<ClipPlayer3D> player{};
+        std::vector<BoneTrack> boneTracks{};
+    };
+
+    // One animator, which is the values of its component: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, and the tracks bound to bones and to nodes of its subtree.
+    struct Animator {
+        nodes3d::Node3D node{};
+        std::shared_ptr<Queue> queue{};
+        std::vector<std::shared_ptr<const Clip3D>> clips{};
+        std::string clip{};
+        ClipPlayer3D::Options options{};
+        std::unique_ptr<ClipPlayer3D> player{};
+        std::shared_ptr<const Skeleton3D> skeleton{};
+        std::optional<Pose3D> pose{};
+        std::vector<BoneTrack> boneTracks{};
+        std::vector<NodeTrack> nodeTracks{};
+        std::vector<Layer> layers{};
+        std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
+
+        static void describe(core::TypeBuilder<Animator>& type);
+
+        // The name of the clip that plays, which plays from its start once the animator holds a clip of that name, or stops the animator while it holds none.
+        [[nodiscard]] const std::string& getClip() const noexcept {
+            return clip;
+        }
+        void setClip(std::string value);
+
+        // How the playing clip plays, or how the next clip starts while none plays, with the errors of `ClipPlayer3D`.
+        [[nodiscard]] float getTime() const noexcept;
+        void setTime(float value);
+        [[nodiscard]] float getSpeed() const noexcept;
+        void setSpeed(float value);
+        [[nodiscard]] ClipPlayer3D::Loop getLoop() const noexcept;
+        void setLoop(ClipPlayer3D::Loop value) noexcept;
+        [[nodiscard]] bool isPaused() const noexcept;
+        void setPaused(bool value) noexcept;
+
+        // The clip of the name among the clips of the animator, or null.
+        [[nodiscard]] std::shared_ptr<const Clip3D> findClip(std::string_view name) const noexcept;
+
+        // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one.
+        void start();
+
+        // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
+        void setSkeleton(std::shared_ptr<const Skeleton3D> value);
+
+        // Binds the tracks of the playing clip to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
+        void bind();
+
+        // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
+        void addLayer(std::string_view name, const Animator3D::Layer& settings);
+
+        // Starts the clip that the layer names when the animator holds it, binds the tracks of the bones of its mask and connects its events, or stops the layer without that clip.
+        void startLayer(Layer& layer);
+
+        // The layer of the name, or null.
+        [[nodiscard]] Layer* findLayer(std::string_view name) noexcept;
+
+        // The layer of the name. Throws `std::invalid_argument` for a name of no layer.
+        [[nodiscard]] Layer& getLayer(std::string_view name);
+
+        // Whether the time of the animator stands still, for its clip and the clips of its layers.
+        [[nodiscard]] bool isHeld() const noexcept;
+
+        // Moves the clips of the layers and their fades by the time.
+        void advanceLayers(float deltaSeconds);
+
+        // Writes the values of the playing clip and of the layers into the pose, and those of the playing clip into the nodes of the tracks.
+        void writeBones();
+        void writeNodes() const;
+
+        // Throws for a bone of the mask of a layer that the skeleton lacks.
+        void checkMask(const Skeleton3D* checked, std::string_view layer, const Animator3D::Layer& settings) const;
+        void connect(ClipPlayer3D& played) const;
+        void bindLayer(Layer& layer) const;
+        void writeLayers();
+
+        [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
+        [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
+    };
+
     class Pool final : public nodes::ComponentPool {
       public:
-        explicit Pool(std::shared_ptr<Queue> events) noexcept : queue(std::move(events)) {}
+        Pool(const AnimatorComponent3D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)) {}
         ~Pool() override;
 
         Pool(const Pool&) = delete;
         Pool& operator=(const Pool&) = delete;
 
-        void add(const nodes3d::Node3D& node, const core::Json& options) override;
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return animators.size();
+        }
+        void add(const nodes::Node& node) override;
         void remove(std::size_t index) override;
-        [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override;
-        void set(std::size_t index, std::string_view property, const core::Json& value) override;
-        [[nodiscard]] core::Json save(std::size_t index) const override;
-        void copy(std::size_t index, const nodes3d::Node3D& node) override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return animators[index].get();
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return animators[index].get();
+        }
+        void copy(std::size_t index, const nodes::Node& node) override;
         void run(Phase phase, const Batch& batch) override;
 
         // Whether an animator whose node is on plays a clip that moves: not paused, not at the end of a clip that plays once, and at a speed.
@@ -118,54 +187,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
             return *animators[index];
         }
 
-        // The clip of the name among the clips of the animator, or null.
-        [[nodiscard]] static std::shared_ptr<const Clip3D> findClip(const Animator& animator, std::string_view name) noexcept;
-
-        // Starts the clip that the animator names when it holds a clip of that name, binds its tracks and connects its events, or stops playing without one.
-        void start(Animator& animator);
-
-        // Plays the clip of the name from its start, or stops for an empty name. Throws `std::invalid_argument` for a name that no clip of the animator has.
-        void setClip(Animator& animator, std::string_view name);
-
-        // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
-        static void setSkeleton(Animator& animator, std::shared_ptr<const Skeleton3D> skeleton);
-
-        // Change the playing clip, or what the next clip starts with while none plays, with the errors of `ClipPlayer3D`.
-        static void setTime(Animator& animator, float value);
-        static void setSpeed(Animator& animator, float value);
-        static void setLoop(Animator& animator, ClipPlayer3D::Loop value) noexcept;
-        static void setPaused(Animator& animator, bool value) noexcept;
-
-        // Binds the tracks of the playing clip to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
-        static void bind(Animator& animator);
-
-        // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
-        void addLayer(Animator& animator, std::string_view name, const Animator3D::Layer& settings);
-
-        // Starts the clip that the layer names when the animator holds it, binds the tracks of the bones of its mask and connects its events, or stops the layer without that clip.
-        void startLayer(Animator& animator, Layer& layer);
-
-        // The layer of the name, or null.
-        [[nodiscard]] static Layer* findLayer(Animator& animator, std::string_view name) noexcept;
-
-        // The layer of the name. Throws `std::invalid_argument` for a name of no layer.
-        [[nodiscard]] static Layer& getLayer(Animator& animator, std::string_view name);
-
       private:
-        [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
-        static void connect(Queue& events, const Animator& animator, ClipPlayer3D& player);
-        static void bindLayer(const Animator& animator, Layer& layer);
-        static void checkMask(const Skeleton3D* skeleton, const Animator& animator, std::string_view layer, const Animator3D::Layer& settings);
-        [[nodiscard]] static bool isHeld(const Animator& animator) noexcept;
-        static void advanceLayers(Animator& animator, float deltaSeconds);
-        static void writeLayers(Animator& animator);
-        [[nodiscard]] static core::Json read(const Animator& animator, std::string_view property);
-        static void write(Animator& animator, std::string_view property, const core::Json& value);
-        [[nodiscard]] static std::string unknown(std::string_view property);
-        static void writeBones(Animator& animator);
-        static void writeNodes(const Animator& animator);
-        [[nodiscard]] static nodes3d::Node3D findNode(const nodes3d::Node3D& root, std::string_view name);
-
         std::shared_ptr<Queue> queue;
         std::vector<std::unique_ptr<Animator>> animators;
     };
@@ -176,7 +198,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         Animator& animator;
     };
 
-    AnimatorComponent3D();
+    // Registers the values of an animator in the types of the engine.
+    explicit AnimatorComponent3D(core::TypeRegistry& types);
 
     // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static Target find(const nodes::Component& component);
@@ -187,18 +210,18 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;
     }
-    [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-        return properties;
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
     }
-    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
 
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::Update};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
-    std::array<Property, 5> properties;
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();
 };
 

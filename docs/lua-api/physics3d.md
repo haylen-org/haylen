@@ -1311,7 +1311,7 @@ The properties of the `vehicle` component, which `node:addComponent('vehicle', o
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
 | `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
 
-A value of another kind raises a sentence that names the property and what it takes, such as `The vehicle property "drive" takes one of "wheels" or "tracks".`, and another key raises `A vehicle has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
+A value of another kind raises a sentence that names the property and what it takes, such as `The property "drive" of the "vehicle" component takes the name of one of its values.`, and another key raises `The "vehicle" component has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
 
 ### The vehicleWheel component
 
@@ -1324,11 +1324,12 @@ The properties of the `vehicleWheel` component of a child of a vehicle node. The
 | `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The stiffness of the spring in hertz and its damping ratio. |
 | `maxSteerAngle` | number | `0` | How far the wheel steers in radians, `0` for a wheel that does not steer. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The torque of the brake and of the hand brake in newton meters. |
-| `longitudinalFriction`, `lateralFriction` | list or number | `nil` | The friction along and across the wheel: for a tire a curve of `{slip, friction}` points, over the slip ratio along the wheel and the slip angle in radians across it, as the wheels of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions) take, and for a wheel of a track one number, as the wheels of [`world:addTrackedVehicle`](#worldaddtrackedvehicleoptions) take. Without it the wheel grips as a road tire or a track. |
+| `longitudinalFriction`, `lateralFriction` | list | a road tire | The friction of a tire along and across the wheel, each a curve of `{slip, friction}` points, over the slip ratio along the wheel and the slip angle in radians across it, as the wheels of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions) take. A point is a `Vec2` or a table of its two numbers, and `component:get` returns a list of `Vec2` values. |
+| `trackLongitudinalFriction`, `trackLateralFriction` | number | `4`, `2` | The friction of a wheel of a track along and across it, as the wheels of [`world:addTrackedVehicle`](#worldaddtrackedvehicleoptions) take. |
 | `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
 | `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
 
-Another key raises `A vehicle wheel has no property "<key>".`, and a friction that is neither a list nor a number raises `The vehicle wheel property "lateralFriction" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.`. A tire whose friction is a number, or a wheel of a track whose friction is a list, does not build, with `The "lateralFriction" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.` or `The "lateralFriction" of a wheel of a track is one number.` as the reason.
+Another key raises `The "vehicleWheel" component has no property "<key>".`, a value of another kind raises a sentence that names the property and what it takes, such as `The property "lateralFriction" of the "vehicleWheel" component takes an array.`, and a number that is not finite raises a sentence such as `The property "radius" of the "vehicleWheel" component takes a finite number.`.
 
 ### Vehicle3D properties
 

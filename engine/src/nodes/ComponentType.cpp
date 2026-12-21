@@ -9,10 +9,9 @@ bool ComponentType::runsIn(Phase phase) const noexcept {
     return std::ranges::find(phases, phase) != phases.end();
 }
 
-const ComponentType::Property* ComponentType::findProperty(std::string_view name) const noexcept {
-    const std::span<const Property> properties = getProperties();
-    const auto found = std::ranges::find(properties, name, &Property::name);
-    return found == properties.end() ? nullptr : &*found;
+bool ComponentType::supports(Dimension dimension) const noexcept {
+    const std::span<const Dimension> dimensions = getDimensions();
+    return std::ranges::find(dimensions, dimension) != dimensions.end();
 }
 
 } // namespace haylen::nodes

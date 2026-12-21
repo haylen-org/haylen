@@ -6,66 +6,53 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/Json.hpp"
-
-namespace haylen::nodes3d {
-class NodeTree3D;
-}
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/nodes/Dimension.hpp"
 
 namespace haylen::nodes {
 
 class ComponentPool;
+class NodeTree;
 
-// A kind of component that the nodes of 3D trees hold, such as a body or an agent. A type describes its properties for inspectors and for saving, names the phases of the frame it runs in, and makes for every tree the pool that keeps the components of that tree in arrays, so one call runs every component of the type in a phase. Built-in types and the types of plugins register alike, in the registry of `Nodes3DPlugin`.
+// A kind of component that nodes hold, such as a sprite, a body or an agent. A type names the dimensions whose nodes take it and the phases of the frame it runs in, describes the values of one component through the type registry, and makes for every tree the pool that keeps the components of that tree in arrays, so one call runs every component of the type in a phase. Built-in types and the types of plugins register alike, in the `ComponentTypes` of the nodes plugin.
 class ComponentType {
   public:
-    // The phases of the frame that the 3D nodes plugin runs: with the fixed steps, before the scenes update and after them.
+    // The phases of the frame that the nodes plugin runs: with the fixed steps, before the scenes update and after them.
     enum class Phase : std::uint8_t {
         FixedUpdate,
         Update,
         LateUpdate,
     };
 
-    // The kind of value of a property, as it reaches JSON and Lua.
-    enum class Kind : std::uint8_t {
-        Boolean,
-        Number,
-        Integer,
-        String,
-        Vec3,
-        Quat,
-        Json,
-    };
-
-    struct Property {
-        std::string name{};
-        Kind kind = Kind::Number;
-        core::Json defaultValue{};
-        std::string description{};
-    };
-
-    ComponentType() = default;
+    // Takes the type of the values of one component in the type registry of the engine, which outlives the component type.
+    explicit ComponentType(const core::TypeDescriptor& valueType) noexcept : values(valueType) {}
     virtual ~ComponentType() = default;
 
     ComponentType(const ComponentType&) = delete;
     ComponentType& operator=(const ComponentType&) = delete;
 
+    // The name that apps find the type by, with the dimension of a type of one dimension, such as `sprite2d`.
     [[nodiscard]] virtual std::string_view getName() const noexcept = 0;
+    [[nodiscard]] virtual std::span<const Dimension> getDimensions() const noexcept = 0;
     [[nodiscard]] virtual std::span<const Phase> getPhases() const noexcept = 0;
-    [[nodiscard]] virtual std::span<const Property> getProperties() const noexcept = 0;
+
+    // The type of the values of one component in the type registry. Its properties marked `serialize` are the options of a component, which saving writes, and every property is what `Component::get` and `Component::set` read and write.
+    [[nodiscard]] const core::TypeDescriptor& getValues() const noexcept {
+        return values;
+    }
 
     // Makes the pool that keeps the components of this type in the tree, which lives as long as the tree.
-    [[nodiscard]] virtual std::unique_ptr<ComponentPool> createPool(nodes3d::NodeTree3D& tree) const = 0;
+    [[nodiscard]] virtual std::unique_ptr<ComponentPool> createPool(NodeTree& tree) const = 0;
 
     [[nodiscard]] bool runsIn(Phase phase) const noexcept;
+    [[nodiscard]] bool supports(Dimension dimension) const noexcept;
 
-    // Returns the property with the name, or null.
-    [[nodiscard]] const Property* findProperty(std::string_view name) const noexcept;
+  private:
+    const core::TypeDescriptor& values;
 };
 
 } // namespace haylen::nodes
@@ -74,10 +61,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::nodes::ComponentType::Phase> : EnumTable<haylen::nodes::ComponentType::Phase> {
     static constexpr std::array<Entry, 3> kNames{{{"fixedUpdate", Value::FixedUpdate}, {"update", Value::Update}, {"lateUpdate", Value::LateUpdate}}};
-};
-
-template <> struct EnumNames<haylen::nodes::ComponentType::Kind> : EnumTable<haylen::nodes::ComponentType::Kind> {
-    static constexpr std::array<Entry, 7> kNames{{{"boolean", Value::Boolean}, {"number", Value::Number}, {"integer", Value::Integer}, {"string", Value::String}, {"vec3", Value::Vec3}, {"quat", Value::Quat}, {"json", Value::Json}}};
 };
 
 } // namespace haylen::core

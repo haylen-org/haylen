@@ -1,18 +1,20 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
@@ -28,7 +30,7 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
         Right,
     };
 
-    // A wheel as its properties set it, with the meanings of `WheeledVehicle3D::Wheel` and `TrackedVehicle3D::Wheel`: whether the engine drives it and which track it runs in. Its frictions are the curves of a tire, the numbers of a wheel of a track, or null for the friction of a road tire or of a track, which the vehicle reads as it builds.
+    // A wheel, which is the values of its component, with the meanings of `WheeledVehicle3D::Wheel` and `TrackedVehicle3D::Wheel`: whether the engine drives it and which track it runs in. The friction curves serve a tire and the friction numbers a wheel of a track, so each kind reads its own.
     struct Wheel {
         float radius = 0.3F;
         float width = 0.1F;
@@ -39,29 +41,36 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
         float maxSteerAngle = 0.0F;
         float maxBrakeTorque = 1500.0F;
         float maxHandBrakeTorque = 4000.0F;
-        core::Json longitudinalFriction{};
-        core::Json lateralFriction{};
+        std::vector<math::Vec2> longitudinalFriction = WheeledVehicle3D::Wheel{}.longitudinalFriction;
+        std::vector<math::Vec2> lateralFriction = WheeledVehicle3D::Wheel{}.lateralFriction;
+        float trackLongitudinalFriction = TrackedVehicle3D::Wheel{}.longitudinalFriction;
+        float trackLateralFriction = TrackedVehicle3D::Wheel{}.lateralFriction;
         bool driven = false;
         Track track = Track::None;
+
+        static void describe(core::TypeBuilder<Wheel>& type);
 
         friend bool operator==(const Wheel&, const Wheel&) = default;
     };
 
-    // The properties of a wheel that are numbers, by their names.
-    static constexpr std::array<std::pair<std::string_view, float Wheel::*>, 9> kNumbers{{{"radius", &Wheel::radius}, {"width", &Wheel::width}, {"suspensionMinLength", &Wheel::suspensionMinLength}, {"suspensionMaxLength", &Wheel::suspensionMaxLength}, {"suspensionFrequency", &Wheel::suspensionFrequency}, {"suspensionDamping", &Wheel::suspensionDamping}, {"maxSteerAngle", &Wheel::maxSteerAngle}, {"maxBrakeTorque", &Wheel::maxBrakeTorque}, {"maxHandBrakeTorque", &Wheel::maxHandBrakeTorque}}};
-
-    // The properties of a wheel that hold its friction, by their names.
-    static constexpr std::array<std::pair<std::string_view, core::Json Wheel::*>, 2> kFrictions{{{"longitudinalFriction", &Wheel::longitudinalFriction}, {"lateralFriction", &Wheel::lateralFriction}}};
-
     class Pool final : public nodes::ComponentPool {
       public:
-        explicit Pool(std::shared_ptr<std::uint64_t> changes) noexcept : revision(std::move(changes)) {}
+        Pool(const VehicleWheelComponent3D& wheelType, std::shared_ptr<std::uint64_t> changes) noexcept : ComponentPool(wheelType), revision(std::move(changes)) {}
 
-        void add(const nodes3d::Node3D& node, const core::Json& options) override;
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return wheels.size();
+        }
+        void add(const nodes::Node& node) override;
         void remove(std::size_t index) override;
-        [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override;
-        void set(std::size_t index, std::string_view property, const core::Json& value) override;
-        [[nodiscard]] core::Json save(std::size_t index) const override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &wheels[index];
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &wheels[index];
+        }
+
+        // Checks the numbers of the wheel and tells the vehicles to gather their wheels again. Throws `std::invalid_argument` for a number that is not finite and a friction curve whose points are not finite.
+        void apply(std::size_t index) override;
         void run(Phase phase, const Batch& batch) override;
 
         [[nodiscard]] const Wheel& at(std::size_t index) const noexcept {
@@ -69,14 +78,12 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
         }
 
       private:
-        static void write(Wheel& wheel, std::string_view property, const core::Json& value);
-        [[nodiscard]] static core::Json read(const Wheel& wheel, std::string_view property);
-
         std::shared_ptr<std::uint64_t> revision;
         std::vector<Wheel> wheels;
     };
 
-    VehicleWheelComponent3D();
+    // Registers the values of a wheel in the types of the engine.
+    explicit VehicleWheelComponent3D(core::TypeRegistry& types);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "vehicleWheel";
@@ -84,10 +91,10 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return {};
     }
-    [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-        return properties;
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
     }
-    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
     // A count that grows whenever a wheel of any tree joins, leaves or changes, so a vehicle knows to gather its wheels again.
     [[nodiscard]] std::uint64_t getRevision() const noexcept {
@@ -95,7 +102,8 @@ class VehicleWheelComponent3D final : public nodes::ComponentType {
     }
 
   private:
-    std::array<Property, 13> properties;
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
+
     std::shared_ptr<std::uint64_t> revision = std::make_shared<std::uint64_t>(0);
 };
 

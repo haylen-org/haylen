@@ -1,0 +1,262 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/Signal.hpp"
+#include "haylen/nodes/ComponentStore.hpp"
+#include "haylen/nodes/Dimension.hpp"
+#include "haylen/nodes/Node.hpp"
+#include "haylen/nodes/NodeEvent.hpp"
+
+namespace haylen::nodes {
+
+// A retained tree of nodes with what every dimension shares: the hierarchy, names and paths, tags, data, whether each node is on, the events of nodes, clones and the components of the nodes. Nodes live in contiguous arrays and keep their places in the order of a walk from the roots. `nodes2d::NodeTree2D` and `nodes3d::NodeTree3D` derive from it and keep the transforms of their dimension in arrays of their own, by the same places. A tree lives in a shared pointer, which its node handles watch.
+class NodeTree : public std::enable_shared_from_this<NodeTree> {
+  public:
+    static constexpr std::size_t kMaxNodes = std::size_t{1} << 24U;
+
+    virtual ~NodeTree() = default;
+
+    NodeTree(const NodeTree&) = delete;
+    NodeTree& operator=(const NodeTree&) = delete;
+
+    [[nodiscard]] virtual Dimension getDimension() const noexcept = 0;
+
+    // Copies a node of this tree and its descendants under the parent, or at the root with an invalid parent, after the children the parent has: their names, local state, tags, data and components, not their listeners. The copy is made from the subtree as it was, so a parent inside the subtree works. The tree emits `cloned` for every node it copied, parents first.
+    Node clone(const Node& source, const Node& parent);
+
+    // Finds a node by a path of names from the roots separated by slashes, such as `tank/turret`, or returns an invalid node.
+    [[nodiscard]] Node find(std::string_view path) const;
+    [[nodiscard]] std::vector<Node> getRoots() const;
+
+    // Returns every node with the tag, in no particular order.
+    [[nodiscard]] std::vector<Node> findTagged(std::string_view tag) const;
+
+    // Finds a node by the key of its handle, or returns an invalid node once that node is gone.
+    [[nodiscard]] Node findByKey(std::uint64_t key) const;
+    [[nodiscard]] std::size_t size() const noexcept {
+        return count;
+    }
+
+    // Destroys every node.
+    void clear();
+
+    // The components of the nodes of the tree.
+    [[nodiscard]] ComponentStore& getComponents() noexcept {
+        return components;
+    }
+    [[nodiscard]] const ComponentStore& getComponents() const noexcept {
+        return components;
+    }
+
+    // How the components of the tree run while the game is paused, as `Inherit` resolves to `Pausable`.
+    [[nodiscard]] core::ProcessMode getProcessMode() const noexcept {
+        return processMode;
+    }
+    void setProcessMode(core::ProcessMode value) noexcept {
+        processMode = value;
+    }
+
+    // Calls the slot on every event of the kind for the node, until the connection ends or the node goes.
+    core::Connection on(const Node& node, NodeEvent event, core::Signal<const Node&>::Slot slot, core::Signal<const Node&>::Options options = {});
+
+    // Emits every node right before it goes, descendants before their parents, before the listeners of the node hear it.
+    core::Signal<const Node&> destroyed;
+
+    // Emits every node that moved under another parent, after the move.
+    core::Signal<const Node&> parentChanged;
+
+    // Emits every node that turned on or off in the hierarchy.
+    core::Signal<const Node&> enabledChanged;
+
+    // Emits every node that a clone copied with its copy, parents before their children, once the whole copy is in the tree, so what keeps state for nodes copies its own.
+    core::Signal<const Node&, const Node&> cloned;
+
+  protected:
+    friend class ComponentStore;
+    friend class Node;
+
+    static constexpr std::int32_t kNone = -1;
+
+    // The parts of the properties of a new node that every dimension has.
+    struct CommonProperties {
+        const std::string& name;
+        bool enabled = true;
+        std::span<const std::string> tags{};
+        const core::Json& data;
+    };
+
+    NodeTree() = default;
+
+    // A node takes the slot at the index, whose state of the dimension starts from its defaults, growing the arrays of the dimension to hold it.
+    virtual void resetSlot(std::uint32_t index) = 0;
+
+    // Gives the copy the local state of the dimension of the source.
+    virtual void copySlot(std::uint32_t source, std::uint32_t copy) = 0;
+
+    // Moves the node under the parent through `relink`, keeping its place in the world when `keepWorld` asks for it, or throws before it moves anything when the parent cannot hold that place.
+    virtual void moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) = 0;
+
+    // Tells the dimension that the local state of the node changed, so its subtree computes its world state again.
+    virtual void markChanged(std::uint32_t index) = 0;
+
+    // Adds a node under the parent, or at the root for `kNone`, after the children the parent has, and returns its index, whose state of the dimension the caller then sets. Throws `std::length_error` past `kMaxNodes` nodes.
+    std::uint32_t insert(std::int32_t parent, const CommonProperties& properties);
+
+    // Moves the node out of its parent and under the new parent, after its children.
+    void relink(std::uint32_t index, std::int32_t parent);
+
+    // Tells the listeners of the parent that a child joined.
+    void announceChild(const Node& parent, const Node& child);
+
+    // Returns the index of a live node of this tree, and throws for a destroyed one.
+    [[nodiscard]] std::uint32_t check(const Node& node) const;
+    [[nodiscard]] Node handle(std::int32_t index) const;
+    [[nodiscard]] bool holds(std::size_t slot, std::uint32_t generation) const noexcept;
+    [[nodiscard]] bool isAlive(std::uint32_t index) const noexcept {
+        return links[index].alive;
+    }
+    [[nodiscard]] bool isEnabledAt(std::int32_t index) const noexcept;
+    [[nodiscard]] std::uint32_t getGeneration(std::uint32_t index) const noexcept {
+        return links[index].generation;
+    }
+
+    // Walks the roots and their descendants into the order once the hierarchy changed.
+    void updateOrder();
+
+    // The parent of every slot, `kNone` at the roots, and whether each node is on itself, read by the updates of the dimensions.
+    std::vector<std::int32_t> parents;
+    std::vector<std::uint8_t> enabled;
+
+    // The slots in the order of a walk from the roots, the end of the subtree that starts at each place of the order, and the place of each slot.
+    std::vector<std::uint32_t> order;
+    std::vector<std::uint32_t> subtreeEnds;
+    std::vector<std::uint32_t> places;
+
+    // The hierarchy changed since the order was walked.
+    bool orderChanged = false;
+
+  private:
+    // The links of a node among its siblings and children, its generation and whether a node holds the slot.
+    struct Link {
+        std::int32_t firstChild = kNone;
+        std::int32_t lastChild = kNone;
+        std::int32_t next = kNone;
+        std::int32_t previous = kNone;
+        std::uint32_t generation = 1;
+        bool alive = false;
+    };
+
+    // The state of a node that no update reads.
+    struct Detail {
+        std::string name{};
+        core::Json data{};
+
+        // The tags of the node, each with the place of the node among the members of the tag.
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> tags{};
+    };
+
+    static constexpr std::size_t kEvents = 5;
+
+    // A node that a clone copies, with the place of the copy of its parent among the copies, or none for the root of the copy.
+    struct Copy {
+        std::uint32_t source = 0;
+        std::int32_t parent = kNone;
+    };
+
+    // The listeners of one node, one signal for each event, which an emit holds while it runs, so a listener may destroy the node.
+    struct Watchers {
+        std::array<core::Signal<const Node&>, kEvents> signals;
+    };
+
+    // The nodes on their way out, each with the generation it had and whether its listeners heard of it, deepest last.
+    struct Releasing {
+        std::int32_t index = 0;
+        std::uint32_t generation = 0;
+        bool announced = false;
+    };
+
+    // Drops the entries a walk pushed when it ends, even when a listener throws, so a walk that a listener starts inside another one works above its entries.
+    template <typename T> class StackScope final {
+      public:
+        StackScope(std::vector<T>& stack, std::size_t size) noexcept : entries(stack), base(size) {}
+        ~StackScope() {
+            entries.resize(base);
+        }
+
+        StackScope(const StackScope&) = delete;
+        StackScope& operator=(const StackScope&) = delete;
+
+      private:
+        std::vector<T>& entries;
+        std::size_t base;
+    };
+
+    // Hashes tags as views, so a lookup never builds a string.
+    struct NameHash {
+        using is_transparent = void;
+
+        [[nodiscard]] std::size_t operator()(std::string_view name) const noexcept {
+            return std::hash<std::string_view>{}(name);
+        }
+    };
+
+    [[nodiscard]] std::int32_t allocate();
+    void link(std::int32_t index, std::int32_t parent);
+    void unlink(std::int32_t index) noexcept;
+    void release(std::int32_t index);
+    void announce(std::int32_t index, std::uint32_t generation);
+    void recycle(std::int32_t index);
+    void setParent(std::uint32_t index, std::int32_t parent, bool keepWorld);
+    void setEnabled(std::uint32_t index, bool value);
+    void addTag(std::uint32_t index, std::string_view tag);
+    void removeTag(std::uint32_t index, std::string_view tag);
+    void removeTagId(std::uint32_t index, std::uint32_t id) noexcept;
+    void dropTags(std::uint32_t index) noexcept;
+    [[nodiscard]] bool hasTag(std::uint32_t index, std::string_view tag) const;
+    [[nodiscard]] std::vector<std::string> getTags(std::uint32_t index) const;
+    [[nodiscard]] std::int32_t findChild(std::int32_t parent, std::string_view name) const;
+    [[nodiscard]] std::int32_t findPath(std::int32_t from, std::string_view path) const;
+
+    // Calls the listeners of the node with the key for the event with the subject, and keeps them alive while they run. The key names the node as it was before a listener could change the tree, so a node that went and a slot that a new node took hear nothing.
+    void notify(std::uint64_t key, NodeEvent event, const Node& subject);
+
+    // Tells the nodes of the subtree that the hierarchy turned on or off whose state that changed, which are the nodes that are on themselves under nodes that are.
+    void announceEnabled(std::uint32_t index);
+
+    std::vector<Link> links;
+    std::vector<Detail> details;
+    std::vector<std::int32_t> freeSlots;
+    std::vector<std::int32_t> walk;
+    std::unordered_map<std::uint64_t, std::shared_ptr<Watchers>> watchers;
+
+    // The tags by name, the name of each tag and the slots of the nodes of each tag.
+    std::unordered_map<std::string, std::uint32_t, NameHash, std::equal_to<>> tagIds;
+    std::vector<std::string> tagNames;
+    std::vector<std::vector<std::uint32_t>> tagMembers;
+
+    std::vector<Releasing> releasing;
+    std::vector<Node> announcing;
+    std::int32_t firstRoot = kNone;
+    std::int32_t lastRoot = kNone;
+    std::size_t count = 0;
+    core::ProcessMode processMode = core::ProcessMode::Inherit;
+
+    // Last, so the components go first when the tree goes.
+    ComponentStore components{*this};
+};
+
+} // namespace haylen::nodes

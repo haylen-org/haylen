@@ -20,7 +20,8 @@
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/FrameClock.hpp"
-#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -55,11 +56,10 @@ class VehicleComponent3D final : public nodes::ComponentType {
         float steeringSpeed = 1.5F;
         float maxPitchRollAngle = math::Math::kPi;
 
+        static void describe(core::TypeBuilder<Settings>& type);
+
         friend bool operator==(const Settings&, const Settings&) = default;
     };
-
-    // The properties of a vehicle that are numbers, by their names.
-    static constexpr std::array<std::pair<std::string_view, float Settings::*>, 5> kNumbers{{{"mass", &Settings::mass}, {"maxTorque", &Settings::maxTorque}, {"antiRollStiffness", &Settings::antiRollStiffness}, {"steeringSpeed", &Settings::steeringSpeed}, {"maxPitchRollAngle", &Settings::maxPitchRollAngle}}};
 
     // Wheels whose places along the chassis lie this close, in meters, share an axle.
     static constexpr float kAxleTolerance = 0.01F;
@@ -73,10 +73,11 @@ class VehicleComponent3D final : public nodes::ComponentType {
         std::vector<nodes3d::Node3D> models{};
     };
 
-    // One vehicle: its node, its settings and the input of its driver, the world it built in with what it built, and the counts that tell it to gather its wheels again.
+    // One vehicle: its node, its settings, which are the values of its component, with the settings it last took, the input of its driver, the world it built in with what it built, and the counts that tell it to gather its wheels again.
     struct Vehicle {
         nodes3d::Node3D node{};
         Settings settings{};
+        Settings applied{};
         Vehicle3D::Input input{};
         std::shared_ptr<World> world{};
         std::unique_ptr<WheeledVehicle3D> wheeled{};
@@ -89,16 +90,25 @@ class VehicleComponent3D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const VehicleComponent3D& type, nodes3d::NodeTree3D& owner) noexcept;
+        Pool(const VehicleComponent3D& vehicleType, nodes3d::NodeTree3D& owner) noexcept;
         ~Pool() override;
         Pool(const Pool&) = delete;
         Pool& operator=(const Pool&) = delete;
 
-        void add(const nodes3d::Node3D& node, const core::Json& options) override;
+        [[nodiscard]] std::size_t size() const noexcept override {
+            return vehicles.size();
+        }
+        void add(const nodes::Node& node) override;
         void remove(std::size_t index) override;
-        [[nodiscard]] core::Json get(std::size_t index, std::string_view property) const override;
-        void set(std::size_t index, std::string_view property, const core::Json& value) override;
-        [[nodiscard]] core::Json save(std::size_t index) const override;
+        [[nodiscard]] void* getValues(std::size_t index) noexcept override {
+            return &vehicles[index]->settings;
+        }
+        [[nodiscard]] const void* getValues(std::size_t index) const noexcept override {
+            return &vehicles[index]->settings;
+        }
+
+        // Checks the numbers of the settings, and builds the vehicle again in its next run when they changed. Throws `std::invalid_argument` for a number that is not finite.
+        void apply(std::size_t index) override;
         void run(Phase phase, const Batch& batch) override;
 
         [[nodiscard]] Vehicle& at(std::size_t index) noexcept {
@@ -106,11 +116,9 @@ class VehicleComponent3D final : public nodes::ComponentType {
         }
 
         // Hands the input to the vehicle that the component built, with the errors of its input.
-        static void apply(Vehicle& vehicle);
+        static void applyInput(Vehicle& vehicle);
 
       private:
-        static void write(Settings& settings, std::string_view property, const core::Json& value);
-        [[nodiscard]] static core::Json read(const Settings& settings, std::string_view property);
         static void release(Vehicle& vehicle) noexcept;
 
         // Gathers the wheels of the vehicle when a wheel or the children of its node changed, and marks it changed when they differ from those it built.
@@ -119,9 +127,6 @@ class VehicleComponent3D final : public nodes::ComponentType {
         void build(Vehicle& vehicle, const std::shared_ptr<World>& world) const;
         [[nodiscard]] WheeledVehicle3D::Options wheeledOptions(const Vehicle& vehicle, const World& world) const;
         [[nodiscard]] TrackedVehicle3D::Options trackedOptions(const Vehicle& vehicle, const World& world) const;
-        // Reads the friction of a wheel from its property: a curve of {slip, friction} points for a tire, one number for a wheel of a track, and null keeps the friction it has.
-        static void readTireFriction(std::string_view property, const core::Json& value, std::vector<math::Vec2>& target);
-        static void readTrackFriction(std::string_view property, const core::Json& value, float& target);
         // Places the node of the vehicle where its chassis is, blended between the last two steps in a world that interpolates, and the models of its wheels where the wheels ride.
         void place(Vehicle& vehicle) const;
 
@@ -138,7 +143,8 @@ class VehicleComponent3D final : public nodes::ComponentType {
         Vehicle& vehicle;
     };
 
-    VehicleComponent3D(std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleWheelComponent3D> wheels);
+    // Registers the values of a vehicle in the types of the engine.
+    VehicleComponent3D(core::TypeRegistry& types, std::shared_ptr<const TreeWorlds3D> attachments, std::shared_ptr<const VehicleWheelComponent3D> wheels);
 
     // Finds the vehicle of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static Target find(const nodes::Component& component);
@@ -154,15 +160,15 @@ class VehicleComponent3D final : public nodes::ComponentType {
     [[nodiscard]] std::span<const Phase> getPhases() const noexcept override {
         return kPhases;
     }
-    [[nodiscard]] std::span<const Property> getProperties() const noexcept override {
-        return properties;
+    [[nodiscard]] std::span<const nodes::Dimension> getDimensions() const noexcept override {
+        return kDimensions;
     }
-    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes3d::NodeTree3D& tree) const override;
+    [[nodiscard]] std::unique_ptr<nodes::ComponentPool> createPool(nodes::NodeTree& tree) const override;
 
   private:
     static constexpr std::array<Phase, 1> kPhases{Phase::LateUpdate};
+    static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
-    std::array<Property, 10> properties;
     std::shared_ptr<const TreeWorlds3D> worlds;
     std::shared_ptr<const VehicleWheelComponent3D> wheelType;
     const core::FrameClock* clock = nullptr;

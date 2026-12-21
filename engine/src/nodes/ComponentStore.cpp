@@ -5,14 +5,19 @@
 #include <string>
 #include <utility>
 
-#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/nodes/NodeTree.hpp"
+#include "haylen/nodes/PropertyJson.hpp"
 
 namespace haylen::nodes {
 
-void ComponentStore::add(const nodes3d::Node3D& node, const std::shared_ptr<const ComponentType>& type, const core::Json& options) {
+void ComponentStore::add(const Node& node, const std::shared_ptr<const ComponentType>& type, const core::Json& options) {
     (void)tree.check(node);
     if (!type) {
         throw std::invalid_argument("A component needs a type.");
+    }
+
+    if (!type->supports(tree.getDimension())) {
+        throw std::invalid_argument("The \"" + std::string(type->getName()) + "\" component does not go on " + std::to_string(static_cast<int>(tree.getDimension())) + "D nodes.");
     }
 
     Pool* pool = findPool(*type);
@@ -21,48 +26,54 @@ void ComponentStore::add(const nodes3d::Node3D& node, const std::shared_ptr<cons
         pool = &pools.back();
     }
 
-    if (pool->places.contains(node.getKey())) {
+    if (indexOf(*pool, node) != kAbsent) {
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds a \"" + std::string(type->getName()) + "\" component already.");
     }
 
-    pool->components->add(node, options);
+    // The component takes its options before the store tracks it, so options that fail leave the pool as it was.
+    pool->components->add(node);
+    const std::size_t index = pool->components->size() - 1;
+    try {
+        writeOptions(*pool, index, options);
+        pool->components->apply(index);
+    } catch (...) {
+        pool->components->remove(index);
+        throw;
+    }
+
     track(*pool, node);
 }
 
-void ComponentStore::remove(const nodes3d::Node3D& node, const ComponentType& type) {
+void ComponentStore::remove(const Node& node, const ComponentType& type) {
     (void)tree.check(node);
     Pool* pool = findPool(type);
     if (pool == nullptr) {
         return;
     }
 
-    if (const auto found = pool->places.find(node.getKey()); found != pool->places.end()) {
-        removeAt(*pool, found->second);
+    const std::uint32_t index = indexOf(*pool, node);
+    if (index != kAbsent) {
+        removeAt(*pool, index);
     }
 }
 
-bool ComponentStore::has(const nodes3d::Node3D& node, const ComponentType& type) const {
+bool ComponentStore::has(const Node& node, const ComponentType& type) const {
     (void)tree.check(node);
     const Pool* pool = findPool(type);
-    return pool != nullptr && pool->places.contains(node.getKey());
+    return pool != nullptr && indexOf(*pool, node) != kAbsent;
 }
 
-ComponentStore::Place ComponentStore::locate(const nodes3d::Node3D& node, const ComponentType& type) {
-    Pool* pool = findPool(type);
-    if (pool == nullptr) {
-        (void)tree.check(node);
-        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
-    }
-
-    const std::size_t index = place(*pool, node);
-    return {.pool = *pool->components, .index = index};
+ComponentStore::Place ComponentStore::locate(const Node& node, const ComponentType& type) {
+    const Pool& pool = requirePool(node, type);
+    const std::size_t index = place(pool, node);
+    return {.pool = *pool.components, .index = index};
 }
 
-std::vector<std::shared_ptr<const ComponentType>> ComponentStore::getTypes(const nodes3d::Node3D& node) const {
+std::vector<std::shared_ptr<const ComponentType>> ComponentStore::getTypes(const Node& node) const {
     (void)tree.check(node);
     std::vector<std::shared_ptr<const ComponentType>> types;
     for (const Pool& pool : pools) {
-        if (pool.places.contains(node.getKey())) {
+        if (indexOf(pool, node) != kAbsent) {
             types.push_back(pool.type);
         }
     }
@@ -70,49 +81,72 @@ std::vector<std::shared_ptr<const ComponentType>> ComponentStore::getTypes(const
     return types;
 }
 
-core::Json ComponentStore::get(const nodes3d::Node3D& node, const ComponentType& type, std::string_view property) const {
-    const Pool* pool = findPool(type);
-    if (pool == nullptr) {
-        (void)tree.check(node);
-        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
+core::Variant ComponentStore::get(const Node& node, const ComponentType& type, std::string_view property) const {
+    const Pool& pool = requirePool(node, type);
+    const std::size_t index = place(pool, node);
+    const core::TypeDescriptor& values = type.getValues();
+    const core::TypeDescriptor::Property* found = values.findProperty(property);
+    if (found == nullptr) {
+        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\".");
     }
 
-    return pool->components->get(place(*pool, node), property);
+    return values.read(pool.components->getValues(index), *found);
 }
 
-void ComponentStore::set(const nodes3d::Node3D& node, const ComponentType& type, std::string_view property, const core::Json& value) {
-    Pool* pool = findPool(type);
-    if (pool == nullptr) {
-        (void)tree.check(node);
-        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
+// A value that the component cannot take with the rest of its values goes back to the value it had, so a refused write changes nothing.
+void ComponentStore::set(const Node& node, const ComponentType& type, std::string_view property, const core::Variant& value) {
+    const Pool& pool = requirePool(node, type);
+    const std::size_t index = place(pool, node);
+    const core::TypeDescriptor& values = type.getValues();
+    const core::TypeDescriptor::Property* found = values.findProperty(property);
+    if (found == nullptr) {
+        throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no property \"" + std::string(property) + "\".");
     }
 
-    pool->components->set(place(*pool, node), property, value);
+    // The value passes the checks of the options of the component, so every way in refuses a value with the same sentence, such as the name of a value that an enum lacks.
+    const core::Variant accepted = PropertyJson::read(type.getName(), *found, PropertyJson::write(*found, value));
+
+    void* object = pool.components->getValues(index);
+    const core::Variant previous = values.read(object, *found);
+    values.write(object, *found, accepted);
+    try {
+        pool.components->apply(index);
+    } catch (...) {
+        values.write(object, *found, previous);
+        pool.components->apply(index);
+        throw;
+    }
 }
 
-core::Json ComponentStore::save(const nodes3d::Node3D& node) const {
+core::Json ComponentStore::save(const Node& node) const {
     (void)tree.check(node);
     core::Json saved = core::Json::object();
     for (const Pool& pool : pools) {
-        if (const auto found = pool.places.find(node.getKey()); found != pool.places.end()) {
-            saved[std::string(pool.type->getName())] = pool.components->save(found->second);
+        if (indexOf(pool, node) != kAbsent) {
+            saved[std::string(pool.type->getName())] = save(node, *pool.type);
         }
     }
 
     return saved;
 }
 
-core::Json ComponentStore::save(const nodes3d::Node3D& node, const ComponentType& type) const {
-    const Pool* pool = findPool(type);
-    if (pool == nullptr) {
-        (void)tree.check(node);
-        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
+core::Json ComponentStore::save(const Node& node, const ComponentType& type) const {
+    const Pool& pool = requirePool(node, type);
+    const void* object = pool.components->getValues(place(pool, node));
+    const core::TypeDescriptor& values = type.getValues();
+    core::Json saved = core::Json::object();
+    for (const core::TypeDescriptor* owner = &values; owner != nullptr; owner = owner->getBase()) {
+        for (const core::TypeDescriptor::Property& property : owner->getProperties()) {
+            if (property.getFlags().serialize) {
+                saved[property.getName()] = PropertyJson::write(property, values.read(object, property));
+            }
+        }
     }
 
-    return pool->components->save(place(*pool, node));
+    return saved;
 }
 
-void ComponentStore::load(const nodes3d::Node3D& node, const core::Json& components, const ComponentTypes& registry) {
+void ComponentStore::load(const Node& node, const core::Json& components, const ComponentTypes& registry) {
     (void)tree.check(node);
     if (!components.is_object()) {
         throw std::invalid_argument("The components of a node are an object of the options of each component by the name of its type.");
@@ -122,7 +156,7 @@ void ComponentStore::load(const nodes3d::Node3D& node, const core::Json& compone
     for (const auto& [name, options] : components.items()) {
         std::shared_ptr<const ComponentType> type = registry.find(name);
         if (!type) {
-            throw std::invalid_argument("No component type is named \"" + name + "\". Register it in the component types of the 3D nodes plugin.");
+            throw std::invalid_argument("No component type is named \"" + name + "\". Register it in the component types of the nodes plugin.");
         }
 
         types.push_back(std::move(type));
@@ -159,6 +193,10 @@ std::size_t ComponentStore::size() const noexcept {
     return count;
 }
 
+void ComponentStore::clear() noexcept {
+    pools.clear();
+}
+
 ComponentStore::Pool* ComponentStore::findPool(const ComponentType& type) noexcept {
     for (Pool& pool : pools) {
         if (pool.type.get() == &type) {
@@ -179,18 +217,38 @@ const ComponentStore::Pool* ComponentStore::findPool(const ComponentType& type) 
     return nullptr;
 }
 
-std::size_t ComponentStore::place(const Pool& pool, const nodes3d::Node3D& node) const {
+std::uint32_t ComponentStore::indexOf(const Pool& pool, const Node& node) noexcept {
+    const std::uint32_t slot = node.getIndex();
+    return slot < pool.indices.size() ? pool.indices[slot] : kAbsent;
+}
+
+std::size_t ComponentStore::place(const Pool& pool, const Node& node) const {
     (void)tree.check(node);
-    const auto found = pool.places.find(node.getKey());
-    if (found == pool.places.end()) {
+    const std::uint32_t index = indexOf(pool, node);
+    if (index == kAbsent) {
         throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(pool.type->getName()) + "\" component.");
     }
 
-    return found->second;
+    return index;
 }
 
-void ComponentStore::track(Pool& pool, const nodes3d::Node3D& node) {
-    pool.places.emplace(node.getKey(), pool.nodes.size());
+const ComponentStore::Pool& ComponentStore::requirePool(const Node& node, const ComponentType& type) const {
+    const Pool* pool = findPool(type);
+    if (pool == nullptr) {
+        (void)tree.check(node);
+        throw std::invalid_argument("The node \"" + node.getPath() + "\" holds no \"" + std::string(type.getName()) + "\" component.");
+    }
+
+    return *pool;
+}
+
+void ComponentStore::track(Pool& pool, const Node& node) {
+    const std::uint32_t slot = node.getIndex();
+    if (slot >= pool.indices.size()) {
+        pool.indices.resize(slot + 1, kAbsent);
+    }
+
+    pool.indices[slot] = static_cast<std::uint32_t>(pool.nodes.size());
     pool.nodes.push_back(node);
     pool.active.push_back(node.isWorldEnabled() ? 1 : 0);
 }
@@ -199,40 +257,61 @@ void ComponentStore::track(Pool& pool, const nodes3d::Node3D& node) {
 void ComponentStore::removeAt(Pool& pool, std::size_t index) {
     const std::size_t last = pool.nodes.size() - 1;
     pool.components->remove(index);
-    pool.places.erase(pool.nodes[index].getKey());
+    pool.indices[pool.nodes[index].getIndex()] = kAbsent;
     if (index != last) {
         pool.nodes[index] = pool.nodes[last];
         pool.active[index] = pool.active[last];
-        pool.places[pool.nodes[index].getKey()] = index;
+        pool.indices[pool.nodes[index].getIndex()] = static_cast<std::uint32_t>(index);
     }
 
     pool.nodes.pop_back();
     pool.active.pop_back();
 }
 
-void ComponentStore::removeNode(const nodes3d::Node3D& node) {
+void ComponentStore::writeOptions(Pool& pool, std::size_t index, const core::Json& options) {
+    const ComponentType& type = *pool.type;
+    if (!options.is_object()) {
+        throw std::invalid_argument("The options of the \"" + std::string(type.getName()) + "\" component are an object of the values of its properties by their names.");
+    }
+
+    const core::TypeDescriptor& values = type.getValues();
+    void* object = pool.components->getValues(index);
+    for (const auto& [key, value] : options.items()) {
+        const core::TypeDescriptor::Property* property = values.findProperty(key);
+        if (property == nullptr || !property->getFlags().serialize) {
+            throw std::invalid_argument("The \"" + std::string(type.getName()) + "\" component has no option \"" + key + "\".");
+        }
+
+        values.write(object, *property, PropertyJson::read(type.getName(), *property, value));
+    }
+}
+
+void ComponentStore::removeNode(const Node& node) {
     for (Pool& pool : pools) {
-        if (const auto found = pool.places.find(node.getKey()); found != pool.places.end()) {
-            removeAt(pool, found->second);
+        const std::uint32_t index = indexOf(pool, node);
+        if (index != kAbsent) {
+            removeAt(pool, index);
         }
     }
 }
 
-void ComponentStore::copyNode(const nodes3d::Node3D& source, const nodes3d::Node3D& copy) {
+void ComponentStore::copyNode(const Node& source, const Node& copy) {
     const std::size_t count = pools.size();
     for (std::size_t index = 0; index < count; ++index) {
         Pool& pool = pools[index];
-        if (const auto found = pool.places.find(source.getKey()); found != pool.places.end()) {
-            pool.components->copy(found->second, copy);
+        const std::uint32_t found = indexOf(pool, source);
+        if (found != kAbsent) {
+            pool.components->copy(found, copy);
             track(pool, copy);
         }
     }
 }
 
-void ComponentStore::setActive(const nodes3d::Node3D& node, bool value) {
+void ComponentStore::setActive(const Node& node, bool value) {
     for (Pool& pool : pools) {
-        if (const auto found = pool.places.find(node.getKey()); found != pool.places.end()) {
-            pool.active[found->second] = value ? 1 : 0;
+        const std::uint32_t index = indexOf(pool, node);
+        if (index != kAbsent) {
+            pool.active[index] = value ? 1 : 0;
         }
     }
 }

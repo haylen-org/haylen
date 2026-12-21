@@ -31,7 +31,7 @@ void Vehicle3D::setInput(const Input& value) {
     }
 
     vehicle.input = value;
-    VehicleComponent3D::Pool::apply(vehicle);
+    VehicleComponent3D::Pool::applyInput(vehicle);
 }
 
 WheeledVehicle3D* Vehicle3D::getWheeled() const {

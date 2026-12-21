@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -129,6 +130,34 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
         luaL_error(L, "Expected a boolean, a number or a string, got a %s.", luaL_typename(L, index));
         return {};
     }
+}
+
+haylen::core::Variant VariantConverter::readProperty(lua_State* L, int index, const haylen::core::TypeDescriptor::Property& property) {
+    const std::optional<haylen::core::Variant::Kind> itemKind = property.getItemKind();
+    if (!itemKind.has_value()) {
+        return read(L, index, property.getKind());
+    }
+
+    const int list = lua_absindex(L, index);
+    if (!lua_istable(L, list)) {
+        return read(L, list);
+    }
+
+    if (!isSequence(L, list)) {
+        luaL_error(L, "Expected a list, a table with the keys 1 to its length.");
+    }
+
+    const auto length = static_cast<std::size_t>(lua_rawlen(L, list));
+    std::vector<haylen::core::Variant> items;
+    items.reserve(length);
+    luaL_checkstack(L, 1, "The list is too deep to read.");
+    for (std::size_t position = 1; position <= length; ++position) {
+        lua_rawgeti(L, list, static_cast<lua_Integer>(position));
+        items.push_back(read(L, -1, *itemKind));
+        lua_pop(L, 1);
+    }
+
+    return haylen::core::Variant::fromList(std::move(items));
 }
 
 haylen::core::Variant VariantConverter::read(lua_State* L, int index) {

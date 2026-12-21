@@ -749,9 +749,13 @@ set(HAYLEN_ENGINE_SOURCES
   src/net/WebSocketProtocol.cpp
   src/net/WebSocketTransport.cpp
   src/nodes/Component.cpp
+  src/nodes/ComponentPool.cpp
   src/nodes/ComponentStore.cpp
   src/nodes/ComponentType.cpp
   src/nodes/ComponentTypes.cpp
+  src/nodes/Node.cpp
+  src/nodes/NodeTree.cpp
+  src/nodes/PropertyJson.cpp
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityElements.cpp
