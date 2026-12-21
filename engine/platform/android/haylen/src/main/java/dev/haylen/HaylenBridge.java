@@ -21,14 +21,14 @@ import java.util.concurrent.Executors;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// Native side of the platform bridge on Android, which the handlers and the events of the plugins and of the app go through. Handlers run on the main thread or on the shared background thread and may reply later from any thread. A handler that throws fails its call instead of crashing the app. Parameters, results and events carry bytes as `byte[]` and `ByteBuffer` values, which cross as byte buffers instead of text.
-public final class HaylenBridge {
+// Native side of the platform bridge on Android, which the handlers and the events of the plugins go through, through the context of each plugin. Handlers run on the main thread or on the shared background thread and may reply later from any thread. A handler that throws fails its call instead of crashing the app. Parameters, results and events carry bytes as `byte[]` and `ByteBuffer` values, which cross as byte buffers instead of text.
+final class HaylenBridge {
     // Events that Java sends before the native library loads wait here, up to this many of each name, and the engine keeps those that come later while no app runs.
     private static final int KEPT_EVENTS_PER_NAME = 32;
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
 
-    // The bridge of the process, which `HaylenProcess` keeps: the handlers that the app and its plugins add before the native library loads, the calls that wait for their replies, the background thread of the handlers, the events that wait for the native library and the running activity.
+    // The bridge of the process, which `HaylenProcess` keeps: the handlers that the plugins add before the native library loads, the calls that wait for their replies, the background thread of the handlers, the events that wait for the native library and the running activity.
     static final class State {
         private final Map<String, Registration> handlers = new ConcurrentHashMap<>();
         private final Map<Long, PendingReply> pending = new ConcurrentHashMap<>();
@@ -48,24 +48,15 @@ public final class HaylenBridge {
         return HaylenProcess.get().bridge();
     }
 
-    // Answers the method with the handler on the main thread, until the connection ends or a later handler of the method replaces it.
-    public static HaylenConnection addHandler(String method, HaylenHandler handler) {
-        return addHandler(method, HaylenHandlerOptions.MAIN, handler);
-    }
-
-    public static HaylenConnection addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler) {
+    // Answers the method with the handler on the thread of the options, until the connection ends or a later handler of the method replaces it.
+    static HaylenConnection addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler) {
         Registration registration = new Registration(handler, options.threading());
         state().handlers.put(method, registration);
         return new HaylenRuntimeConnection(() -> state().handlers.remove(method, registration));
     }
 
-    // Sends an event to the app, which receives it through `haylen.platform.on`.
-    public static void emit(String event, Object payload) {
-        emit(event, payload, HaylenEmitOptions.NONE);
-    }
-
     // Sends an event to the app. A retained event that arrives while nothing listens waits for the first listener. The batched events of a name that arrive in one frame reach the app once, as one list in order, which suits sensors and progress. An event sent while no app runs, such as before the first activity loads the native library or while the app restarts, waits for the next app. A payload that is not JSON is logged and dropped.
-    public static void emit(String event, Object payload, HaylenEmitOptions options) {
+    static void emit(String event, Object payload, HaylenEmitOptions options) {
         HaylenPayload encoded;
         try {
             encoded = HaylenPayload.encode(payload);

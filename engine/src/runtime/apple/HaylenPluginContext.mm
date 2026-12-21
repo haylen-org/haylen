@@ -44,10 +44,12 @@ using haylen::platform::VideoStream;
 
 @implementation HaylenPluginContext {
     NSInteger covers;
+    std::shared_ptr<haylen::platform::apple::Bridge> bridge;
 }
 
-- (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values overlayLayer:(HaylenOverlayLayer*)layer {
+- (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values overlayLayer:(HaylenOverlayLayer*)layer bridge:(std::shared_ptr<haylen::platform::apple::Bridge>)handlers {
     self = [super init];
+    bridge = std::move(handlers);
     self.identifier = plugin;
     self.parameters = values;
     self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin layer:layer];
@@ -69,11 +71,12 @@ using haylen::platform::VideoStream;
 }
 #endif
 
-// The blocks take the names and the kept handler outside the guard, since a block made inside a lambda would keep the references of the lambda, which are gone once the method returns.
+// The blocks take the names, the kept handler and the bridge outside the guard, since a block made inside a lambda would keep the references of the lambda, which are gone once the method returns.
 - (HaylenConnection*)addHandler:(NSString*)method handler:(HaylenHandler)handler {
     NSString* name = [self qualify:method];
-    HaylenHandler kept = BoundaryGuard::run(__func__, nil, [&] { return haylen::platform::apple::Bridge::setHandler(name, handler); });
-    return [[HaylenConnection alloc] initWithAction:^{ haylen::platform::apple::Bridge::removeHandler(name, kept); }];
+    const std::shared_ptr<haylen::platform::apple::Bridge> handlers = bridge;
+    HaylenHandler kept = BoundaryGuard::run(__func__, nil, [&] { return handlers->addHandler(name, handler); });
+    return [[HaylenConnection alloc] initWithAction:^{ handlers->removeHandler(name, kept); }];
 }
 
 - (HaylenConnection*)addScreen:(NSString*)name opener:(HaylenScreenOpener)opener {

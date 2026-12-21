@@ -59,7 +59,7 @@ class ScriptScopeTest:
     def test_the_page_side_writes_the_api_of_the_page_in_one_place(self):
         text = ScriptScope.stripped(ScriptScopeTest.PAGE.read_text(encoding="utf-8"))
         written = sorted(set(re.findall(r"\bhaylen\.(\w+) =[^=]", text)))
-        assert written == ["createPluginContext", "editor", "emit", "nativePlugins", "openLink", "register", "unregister"]
+        assert written == ["createPluginContext", "editor", "nativePlugins", "openLink"]
         assert ScriptScopeTest.WRITES_PAGE_OBJECT.findall(text) == []
 
     def test_the_scan_finds_what_the_rules_forbid(self):

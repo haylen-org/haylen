@@ -154,8 +154,8 @@ class SourceScopeTest:
             'the types Player, Track instead of "Player" alone',
             'an extension of "Track"',
         ]
-        assert SourceScope.swift_problems("extension HaylenBridge {\n    func emit() {}\n}\n", "HaylenBridge+Async.swift") == []
-        assert SourceScope.swift_problems("struct Failure: Error {}\nextension HaylenBridge {}\n", "HaylenBridge+Async.swift") == ["the types Failure in a file of extensions"]
+        assert SourceScope.swift_problems("extension HaylenScreen {\n    func emit() {}\n}\n", "HaylenScreen+Async.swift") == []
+        assert SourceScope.swift_problems("struct Failure: Error {}\nextension HaylenScreen {}\n", "HaylenScreen+Async.swift") == ["the types Failure in a file of extensions"]
 
     def test_the_kotlin_and_java_readers_find_what_the_rules_forbid(self):
         kotlin = """

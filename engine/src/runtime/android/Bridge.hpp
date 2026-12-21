@@ -12,7 +12,7 @@
 
 namespace haylen::platform::android {
 
-// The platform bridge of Android, `dev.haylen.HaylenBridge`, which hands the calls of the app to the handlers that the app and its plugins registered in Java and hears their answers and events through the bridge relay. Java keeps the handlers and the events that come before the native library loads, since an app registers its handlers when its process starts.
+// The platform bridge of Android, `dev.haylen.HaylenBridge`, which hands the calls of the app to the handlers that the plugins added in Java and hears their answers and events through the bridge relay. Java keeps the handlers and the events that come before the native library loads, since the plugins add their handlers when the process starts.
 class Bridge final {
   public:
     explicit Bridge(std::shared_ptr<Jni> value);

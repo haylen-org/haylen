@@ -1678,7 +1678,6 @@ elseif(APPLE)
     src/runtime/apple/HaylenAudioStream.mm
     src/platform/apple/HaylenAudioStreamOptions.mm
     src/runtime/apple/HaylenBackgroundTask.mm
-    src/platform/apple/HaylenBridge.mm
     src/runtime/apple/HaylenConnection.mm
     src/runtime/apple/HaylenDisplay.mm
     src/runtime/apple/HaylenDisplaySceneDelegate.mm

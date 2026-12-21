@@ -36,9 +36,8 @@ class VocabularyTest:
     ANDROID_RUNTIME = "engine/platform/android/haylen/src/main/java/dev/haylen"
     ANDROID_RUNTIME_FILES = ("HaylenRuntime*.java", "HaylenPlugins.java", "HaylenPluginProvider.java")
     ANDROID_COROUTINES = "engine/platform/android/haylen-coroutines/src/main/kotlin/dev/haylen/plugin/HaylenCoroutines.kt"
-    # The headers of the Apple face, besides the registry of the handlers of an app, which the local plugin of the app replaces.
+    # The headers of the Apple face.
     APPLE_FACE = "engine/include/haylen/platform/apple"
-    APPLE_OUTSIDE = frozenset({"HaylenBridge.h"})
     # The names that a system gives the methods of its delegates, which a face repeats as the system spells them.
     SYSTEM_NAMES = frozenset({"didRegisterForRemoteNotificationsWithDeviceToken", "didFailToRegisterForRemoteNotificationsWithError"})
     # The initializers of Objective-C and Swift, which those languages name `init`, as they name every object they make.
@@ -53,7 +52,7 @@ class VocabularyTest:
     def files() -> list[Path]:
         boundary = Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h"
         generated = ContractGenerator.repository(Repository.ROOT, "clang-format").generated_files() + ContractGenerator.tests(Repository.ROOT, "clang-format").generated_files()
-        apple = [path for path in sorted((Repository.ROOT / VocabularyTest.APPLE_FACE).glob("*.h")) if path.name not in VocabularyTest.APPLE_OUTSIDE]
+        apple = sorted((Repository.ROOT / VocabularyTest.APPLE_FACE).glob("*.h"))
         android = sorted((Repository.ROOT / VocabularyTest.ANDROID_FACE).glob("*.java"))
         runtime = Repository.ROOT / VocabularyTest.ANDROID_RUNTIME
         implementations = sorted(path for pattern in VocabularyTest.ANDROID_RUNTIME_FILES for path in runtime.glob(pattern))

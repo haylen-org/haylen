@@ -1,11 +1,13 @@
 #pragma once
 
 #import "haylen/platform/apple/HaylenPlugin.h"
+#import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenOverlayLayer.h"
 #import "runtime/apple/Notifications.hpp"
 
 #include <TargetConditionals.h>
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,6 +25,9 @@ class Plugins final {
     using Answer = void (^)(NSUInteger answer);
     using Ask = void (^)(id<HaylenPlugin> plugin, Answer answer);
     using Done = void (^)(NSUInteger answers);
+
+    // The contexts of the plugins add their handlers to the bridge of the process.
+    explicit Plugins(std::shared_ptr<Bridge> value);
 
     // Creates the class of every plugin that `haylen-plugins.json` lists with a class, with the parameters of the plugin, and starts it with its context, while a class that the app lacks is logged with what the project lacks. The scenes that the list gives the plugins join the scenes that UIKit connects.
     void load();
@@ -60,6 +65,7 @@ class Plugins final {
   private:
     void stop();
 
+    std::shared_ptr<Bridge> bridge;
     NSMutableArray<id<HaylenPlugin>>* plugins = [NSMutableArray array];
     NSMutableArray<HaylenPluginContext*>* contexts = [NSMutableArray array];
     HaylenOverlayLayer* overlay = [[HaylenOverlayLayer alloc] initWithFrame:CGRectZero];

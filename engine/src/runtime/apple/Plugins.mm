@@ -1,7 +1,9 @@
 #import "runtime/apple/Plugins.hpp"
 
 #include <exception>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Log.hpp"
@@ -12,6 +14,8 @@
 #import "runtime/apple/PluginList.hpp"
 
 namespace haylen::platform::apple {
+
+Plugins::Plugins(std::shared_ptr<Bridge> value) : bridge(std::move(value)) {}
 
 void Plugins::load() {
     std::vector<PluginList::Plugin> listedPlugins;
@@ -43,7 +47,7 @@ void Plugins::load() {
         }
 
         id<HaylenPlugin> plugin = [[type alloc] init];
-        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:Bridge::fromJson(listed.parameters.dump()) overlayLayer:overlay];
+        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:Bridge::fromJson(listed.parameters.dump()) overlayLayer:overlay bridge:bridge];
         [plugins addObject:plugin];
         [contexts addObject:context];
         [plugin startWithContext:context];

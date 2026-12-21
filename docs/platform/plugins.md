@@ -1101,7 +1101,7 @@ The plugin asks the system for its permission through the API of each platform b
 
 ## The Apple part
 
-The Apple part of a plugin is Swift or Objective-C in the folder or file that `sources` of the `apple` part names. It compiles into the app for the Apple platforms of the part, next to the files of the app. The bridging header `HaylenBridging.h` of the generated project imports `haylen/platform/apple/HaylenBridge.h` and `haylen/platform/apple/HaylenPlugin.h`. So Swift sources reach the whole plugin API without imports of their own. Objective-C sources import `HaylenPlugin.h`.
+The Apple part of a plugin is Swift or Objective-C in the folder or file that `sources` of the `apple` part names. It compiles into the app for the Apple platforms of the part, next to the files of the app. The bridging header `HaylenBridging.h` of the generated project imports `haylen/platform/apple/HaylenPlugin.h`, which imports every header of the plugin API. So Swift sources reach the whole plugin API without imports of their own. Objective-C sources import `HaylenPlugin.h`.
 
 ### The Apple plugin class
 
@@ -1386,7 +1386,7 @@ A URL scheme of `CFBundleURLTypes` opens the app. Its plugins receive the link i
 
 ### Swift helpers
 
-The folder `engine/platform/apple/swift/` adds Swift helpers on top of the Objective-C API, with `HaylenFailure.swift` and one file for each class that it extends, such as `HaylenBridge+Async.swift`. The Apple SDK carries the folder, and the Apple backend writes it into the generated project of every app, Lua or C++, whose app target compiles it with the bridging header `HaylenBridging.h` of the project.
+The folder `engine/platform/apple/swift/` adds Swift helpers on top of the Objective-C API, with `HaylenFailure.swift`, `HaylenJson.swift` with the conversions of `Codable` values that the other helpers share, and one file `Type+Subject.swift` for each class that it extends, such as `HaylenPluginContext+Async.swift`. The Apple SDK carries the folder, and the Apple backend writes it into the generated project of every app, Lua or C++, whose app target compiles it with the bridging header `HaylenBridging.h` of the project.
 
 | Helper | Meaning |
 | --- | --- |
@@ -1549,7 +1549,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `application()` | The `Application` of the app. |
 | `activity()` | The running activity of the app as an `AppCompatActivity`, and so a `FragmentActivity` and a `ComponentActivity`, which SDKs take as it is, or `null` while there is none, as in `start`. |
 | `parameters()` | The parameters of the plugin in `haylen.json`, over the `default` of every parameter of `plugin.json`, as a `JSONObject`. These are the same values as `handle.parameters` in Lua. |
-| `addHandler(method, handler)`, `addHandler(method, options, handler)` | Answer `<id>.<method>` like `HaylenBridge.addHandler` in the [platform bridge guide](platform-bridge.md#android), and return a `HaylenConnection` whose `disconnect()` removes the handler. The handler runs on the main thread or, with `HaylenHandlerOptions.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
+| `addHandler(method, handler)`, `addHandler(method, options, handler)` | Answer `<id>.<method>` with a `HaylenHandler`, which replies once through its `HaylenReply`, as the [platform bridge guide](platform-bridge.md#android) describes, and return a `HaylenConnection` whose `disconnect()` removes the handler, which a later handler of the method replaces too. The handler runs on the main thread or, with `HaylenHandlerOptions.BACKGROUND`, on the shared background thread that [threads](#threads) describes. |
 | `addScreen(name, contract, input, output)`, `addScreen(name, opener)` | Open the screen `<id>.<name>` through an Activity Result contract or an opener, as [Android screens](#android-screens) describes, and return a `HaylenConnection` whose `disconnect()` removes the screen. |
 | `restoredScreen()` | The `HaylenScreen` of the plugin that showed when the process ended, which the plugin ends once its answer arrives, or `null`. |
 | `openVideoStream(name, options)`, `openAudioStream(name, options)` | Open the video or audio [stream](#streams) of a name with a `HaylenVideoStream.Options` or a `HaylenAudioStream.Options`, or return the one that is open. They throw an `IllegalArgumentException` for arguments that the stream cannot take. |
@@ -1709,7 +1709,7 @@ The web module of a plugin exports the class of the plugin with `export default 
 | --- | --- |
 | `context.id` | The id of the plugin. |
 | `context.parameters` | The parameter values of `haylen.json`, with the defaults of `plugin.json` applied. |
-| `context.addHandler(method, handler)` | Answers `<id>.<method>`, like `Module.haylen.register` in the [platform bridge guide](platform-bridge.md#web), and returns a connection whose `disconnect()` removes the handler. |
+| `context.addHandler(method, handler)` | Answers `<id>.<method>` with `handler(params, call)`, which returns the result or a promise of it, as the [platform bridge guide](platform-bridge.md#web) describes, and returns a connection whose `disconnect()` removes the handler, which a later handler of the method replaces too. |
 | `context.addScreen(name, open)` | Opens the screen `<id>.<name>` with `open(params, screen)`, in a popup, with a redirect or with UI of the page, as [web screens](#web-screens) describes, and returns a connection whose `disconnect()` removes the screen. |
 | `context.restoredScreen` | The screen of the plugin that a redirect left before the page loaded again, with `id`, `name`, `token`, `resolve(value)` and `reject(error)`, or `null`, as [web screens](#web-screens) describes. |
 | `context.emit(event, payload, options)` | Sends `<id>.<event>`, retained when `options.retain` is `true` and batched when `options.batched` is `true`, with `ArrayBuffer` and `Uint8Array` values as bytes. |

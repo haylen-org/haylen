@@ -215,9 +215,9 @@ class LayerIsolationTest:
             "engine/src/platform/native/web/LibraryLoader.cpp",
             "engine/src/runtime/web/AudioOutput.cpp",
             "engine/src/net/linux/Network.cpp",
-            "engine/src/platform/apple/HaylenBridge.mm",
+            "engine/src/platform/apple/HaylenPlacement.mm",
         ]
-        assert LayerIsolationTest.platform_sources(sources) == ["engine/src/runtime/web/AudioOutput.cpp", "engine/src/net/linux/Network.cpp", "engine/src/platform/apple/HaylenBridge.mm"]
+        assert LayerIsolationTest.platform_sources(sources) == ["engine/src/runtime/web/AudioOutput.cpp", "engine/src/net/linux/Network.cpp", "engine/src/platform/apple/HaylenPlacement.mm"]
 
     @staticmethod
     def reaches_the_runtime(sources: dict[str, str], roots: list[str]) -> list[str]:

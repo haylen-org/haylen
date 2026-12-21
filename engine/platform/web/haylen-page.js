@@ -258,7 +258,7 @@ class HaylenPayloads {
     }
 }
 
-// The page side of the platform bridge: the handlers of the page for the methods of the app, the calls that wait for them and the events that the page sends the app.
+// The page side of the platform bridge: the handlers that the web modules of plugins add for the methods of the app, the calls that wait for them and the events that the plugins send the app.
 class HaylenBridge {
     // The events of each name that wait for the first app, the newest of them, so a plugin that goes on sending while no app starts never fills the memory.
     static kKeptEventsPerName = 32;
@@ -280,10 +280,6 @@ class HaylenBridge {
                 this.handlers.delete(method);
             }
         });
-    }
-
-    removeHandler(method) {
-        this.handlers.delete(method);
     }
 
     sendEvent(event, json, buffers, flags) {
@@ -5756,11 +5752,6 @@ class HaylenPage {
 
     // The API of the runtime that the page and the web modules of plugins use.
     installApi(haylen) {
-        haylen.register = (method, handler) => {
-            this.bridge.addHandler(method, handler);
-        };
-        haylen.unregister = (method) => this.bridge.removeHandler(method);
-        haylen.emit = (event, payload, options) => this.bridge.emit(event, payload, options);
         haylen.openLink = (url) => this.bridge.openLink(url);
         haylen.createPluginContext = (id, parameters, userActivation) => this.plugins.createContext(id, parameters, userActivation);
         haylen.nativePlugins = () => this.plugins.ids();

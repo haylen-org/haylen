@@ -2,6 +2,7 @@
 
 #import "VarnDataView.h"
 
+#include <memory>
 #include <utility>
 
 #include "haylen/core/JsonBytes.hpp"
@@ -13,22 +14,13 @@
 
 namespace haylen::platform::apple {
 
-NSMutableDictionary<NSString*, HaylenHandler>* const Bridge::handlers = [NSMutableDictionary dictionary];
-NSMutableDictionary<NSNumber*, id>* const Bridge::calls = [NSMutableDictionary dictionary];
-
-HaylenHandler Bridge::setHandler(NSString* method, HaylenHandler handler) {
+HaylenHandler Bridge::addHandler(NSString* method, HaylenHandler handler) {
     HaylenHandler kept = [handler copy];
     @synchronized(handlers) {
         handlers[method] = kept;
     }
 
     return kept;
-}
-
-void Bridge::removeHandler(NSString* method) {
-    @synchronized(handlers) {
-        [handlers removeObjectForKey:method];
-    }
 }
 
 void Bridge::removeHandler(NSString* method, HaylenHandler handler) {
@@ -39,14 +31,8 @@ void Bridge::removeHandler(NSString* method, HaylenHandler handler) {
     }
 }
 
-void Bridge::clearHandlers() {
-    @synchronized(handlers) {
-        [handlers removeAllObjects];
-    }
-}
-
-// The call is pending from here on, so a cancel that arrives before the handler runs keeps it from running, and the cancel block the handler returns is kept only while the call still waits.
-void Bridge::dispatch(std::uint64_t call, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers) {
+// The call is pending from here on, so a cancel that arrives before the handler runs keeps it from running, and the cancel block the handler returns is kept only while the call still waits. The blocks keep the bridge, since a handler may answer after the process let it go.
+void Bridge::dispatch(std::uint64_t call, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView>) {
     NSString* name = Strings::toNSString(method);
     NSNumber* key = @(call);
     HaylenHandler handler = nil;
@@ -64,21 +50,22 @@ void Bridge::dispatch(std::uint64_t call, std::string_view method, std::string_v
 
     id parsed = decode(paramsJson, buffers);
     id params = parsed != nil ? parsed : @{};
+    const std::shared_ptr<Bridge> bridge = shared_from_this();
     dispatch_async(dispatch_get_main_queue(), ^{
-      @synchronized(handlers) {
-          if (calls[key] == nil) {
+      @synchronized(bridge->handlers) {
+          if (bridge->calls[key] == nil) {
               return;
           }
       }
 
-      HaylenCancel cancel = handler(params, ^(BOOL ok, id _Nullable result) { BoundaryGuard::run("the reply of a native handler", [&] { answer(call, name, ok, result); }); });
+      HaylenCancel cancel = handler(params, ^(BOOL ok, id _Nullable result) { BoundaryGuard::run("the reply of a native handler", [&] { bridge->answer(call, name, ok, result); }); });
       if (cancel == nil) {
           return;
       }
 
-      @synchronized(handlers) {
-          if (calls[key] != nil) {
-              calls[key] = [cancel copy];
+      @synchronized(bridge->handlers) {
+          if (bridge->calls[key] != nil) {
+              bridge->calls[key] = [cancel copy];
           }
       }
     });

@@ -1,6 +1,6 @@
 # 🌉 Platform bridge
 
-This guide explains the platform bridge, the road between a Lua app and native code. It is for developers who write native code for an app or a plugin. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C or C++ in the engine parts of plugins, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how each platform registers its handlers. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
+This guide explains the platform bridge, the road between a Lua app and native code. Native code reaches the bridge through [plugins](plugins.md), and the native code of an app is a plugin too, the local plugin `app` in `plugins/app/` that `haylen app new` creates. So this guide is for developers who write the native parts of plugins. That code is Java or Kotlin on Android, Objective-C or Swift on Apple platforms, and JavaScript on the web. It is C or C++ in the engine parts of plugins, and C++ in apps that compile the engine. It shows how a call travels, how events, bytes, timeouts and cancellation work, and how the plugins of each platform add their handlers. The [`haylen.bridge` reference](../lua-api/bridge.md) lists the Lua functions, and the [native code guide](native.md) compares the bridge with native libraries and C++ plugins.
 
 ## What the bridge carries
 
@@ -11,7 +11,7 @@ The bridge carries two things:
 
 Parameters, results and events carry byte buffers next to their JSON, such as images and audio, which never turn into text, and data views, memory that the app and native code share without a copy. Every result and every event reaches the app on the frame thread, at the start of a frame. Plugins also open screens through the bridge: native UI that covers the app until it ends with one result.
 
-The bridge covers what the engine does not wrap, such as sign-in, purchases, sharing, opening links, vibrating or system settings. The engine wraps some services itself, and they never go through the bridge: what the device is and the clipboard in [`haylen.system`](../lua-api/system.md). On the web, the page writes the clipboard only over https or from localhost and right after a key, a mouse press or a finger that lifts, so a copy runs from the release of a tap, as the [clipboard reference](../lua-api/system.md#systemwriteclipboardasynctext-options) explains. The bridge has no methods of its own, so every method name and event name is a contract between an app and its native code.
+The bridge covers what the engine does not wrap, such as sign-in, purchases, sharing, opening links, vibrating or system settings. The engine wraps some services itself, and they never go through the bridge: what the device is and the clipboard in [`haylen.system`](../lua-api/system.md). On the web, the page writes the clipboard only over https or from localhost and right after a key, a mouse press or a finger that lifts, so a copy runs from the release of a tap, as the [clipboard reference](../lua-api/system.md#systemwriteclipboardasynctext-options) explains. The bridge has no methods of its own, so every method name and event name is a contract between an app and the native parts of its plugins.
 
 ```lua
 local async = require('async')
@@ -42,7 +42,7 @@ Every step carries the JSON text of the payload together with its byte buffers, 
 1. The function `bridge.callAsync(method, payload, options)` reaches `platform::Bridge::call` in `engine/src/platform/Bridge.cpp`. The bridge gives the call a numeric id and keeps its callback. With a timeout it also keeps the deadline.
 2. A handler registered inside the engine answers first. That is a C++ handler of `Bridge::registerHandler`, which runs during the call itself.
 3. Otherwise the bridge serializes the parameters and hands `(id, method, paramsJson, buffers, views)` to the dispatcher of the engine. A handler that the engine part of a plugin added to the registry `haylen.platform.BridgeHandlers` of the [plugin contract](../reference/contract.md) answers next.
-4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: `HaylenBridge` on Android and Apple platforms and `Module.haylen` on the web. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
+4. Otherwise the engine hands the call to the service `haylen.platform.NativeCalls` of the [plugin contract](../reference/contract.md), which the platform provides where it runs native parts of plugins: the bridge of the engine library on Android, `apple::Bridge` on Apple platforms and the page side of the runtime on the web. Each one hands the call to the handler that a plugin added through its context. Windows and Linux provide none, so the call fails there, as [desktop](#desktop) explains.
 5. Native code answers once, from any thread. The answer goes through `resolve` of the `platform::BridgeRelay` that the native replies of the process keep, in `engine/src/platform/BridgeRelay.cpp`, to the bridge of the running engine, which the platform plugin attaches when the app starts. Native parts of any language, such as those of a port, answer through the service `haylen.platform.NativeReplies`, which reaches the same relay. The bridge parses the answer and queues it.
 6. At the start of every frame, `Engine::frame` calls `Bridge::pump`. The pump runs the queued callbacks, the events and the work that native callbacks posted, on the frame thread. Then it polls the event loop of Varn, before the fixed update and the update.
 
@@ -108,10 +108,10 @@ Every way to send an event takes both flags:
 | --- | --- | --- |
 | C++ | The `retain` field of `Bridge::EmitOptions` for `Bridge::emit` and `emit` of `BridgeRelay`. | The `batched` field of `Bridge::EmitOptions`. |
 | An engine part, C | `retain` of the event of `emit` of `haylen.platform.NativeReplies`, with `keep` for an event that waits for the next app while no app runs. | `batched` of the same event. |
-| Android | `HaylenEmitOptions.RETAIN` in the options of `HaylenBridge.emit(event, payload, options)` and of `emit(event, payload, options)` of a plugin context. | `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)` for both, in the same options. |
-| Apple, Objective-C | `+emit:payload:retain:` of `HaylenBridge`, and `HaylenEmitOptionRetain` in the options of `emit:payload:options:` of a plugin context. | `+emit:payload:retain:batched:` of `HaylenBridge`, and `HaylenEmitOptionBatched` in the options of a plugin context. |
-| Apple, Swift | `try HaylenBridge.emit(event, payload, retain: true)`, and `try context.emit(event, payload, options: .retain)`. | The argument `batched: true` of `HaylenBridge.emit`, and `options: .batched` of a plugin context. |
-| Web | `Module.haylen.emit(event, payload, {retain: true})`, and `context.emit` of a plugin module. | `{batched: true}` in the same options. |
+| Android | `HaylenEmitOptions.RETAIN` in the options of `emit(event, payload, options)` of a plugin context. | `HaylenEmitOptions.BATCHED`, or `new HaylenEmitOptions(retain, batched)` for both, in the same options. |
+| Apple, Objective-C | `HaylenEmitOptionRetain` in the options of `emit:payload:options:` of a plugin context. | `HaylenEmitOptionBatched` in the same options. |
+| Apple, Swift | `options: .retain` of `emit(_:payload:options:)` of a plugin context, or of the helper `try context.emit(event, payload, options: .retain)`. | `options: .batched`, or `[.retain, .batched]` for both. |
+| Web | `{retain: true}` in the options of `context.emit(event, payload, options)` of a plugin module. | `{batched: true}` in the same options. |
 
 ## Byte buffers
 
@@ -128,7 +128,7 @@ Every entry point is safe from any thread, and each copies the bytes once, into 
 | Objective-C and Swift | An `NSData` value, `Data` in Swift, in the parameters. | `NSData` and `Data` values anywhere in the value of a reply and of `emit`. |
 | JavaScript | A `Uint8Array` value in the parameters. | `ArrayBuffer`, `Uint8Array` and every other `ArrayBuffer` view anywhere in the value of a handler and of `emit`. They are copied into wasm memory. |
 
-JSON that refers to a buffer it lacks fails a call with the code `invalidBytes` and a message such as `The JSON refers to byte buffer 2, but only 1 came with it.`. The same JSON drops an event with an error in the log, and it makes `Bridge::call` and `Bridge::send` throw `std::invalid_argument`. A failure carries JSON alone, so the buffers of a failure are dropped. The Swift helpers for `Codable` values carry JSON alone too, so a Swift handler that takes or returns bytes uses `registerHandler` with dictionaries. Bytes never turn into text there. A `Codable` result that holds `Data` fails its encoding, so the call fails with the code `exception`. Bytes or data views in the parameters of a `Codable` handler fail the call with the code `invalidParams`.
+JSON that refers to a buffer it lacks fails a call with the code `invalidBytes` and a message such as `The JSON refers to byte buffer 2, but only 1 came with it.`. The same JSON drops an event with an error in the log, and it makes `Bridge::call` and `Bridge::send` throw `std::invalid_argument`. A failure carries JSON alone, so the buffers of a failure are dropped. The Swift helpers for `Codable` values carry JSON alone too, so a Swift handler that takes or returns bytes uses `addHandler(_:handler:)` of the context with a reply and dictionaries. Bytes never turn into text there. A `Codable` result that holds `Data` fails its encoding, so the call fails with the code `exception`. Bytes or data views in the parameters of a `Codable` handler fail the call with the code `invalidParams`.
 
 ```lua
 local async = require('async')
@@ -202,7 +202,7 @@ A view crosses with each call or event, so the app decides when it wants data an
 A call with a `timeout` fails with the code `timeout` at the first pump after its deadline. The end of the owner of a call or its [cancellation](../lua-api/haylen.md#cancellation) fails a pending call with the code `cancelled` at the next pump. In both cases the bridge tells the native side that the app gave the call up, through `Bridge::Canceller`:
 
 - A handler of an engine part hears it through the `cancel` of its `BridgeHandler`.
-- A platform handler hears it through the `cancel` of `haylen.platform.NativeCalls`. It reaches `HaylenBridge.cancel` on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
+- A platform handler hears it through the `cancel` of `haylen.platform.NativeCalls`. It reaches the `onCancel` listeners of the reply on Android, the cancel block of a cancellable handler on Apple platforms and the `AbortSignal` of the handler on the web.
 - Windows and Linux fail the calls that reach them during the call itself, so no call of theirs is ever pending.
 
 An answer that comes after a call timed out or was cancelled is dropped, like a second answer to the same call. A call without a timeout waits for its answer as long as the app runs, so every handler answers exactly once. When the app stops or restarts, the bridge tells the native side of every call that is still pending that it was given up, the way a cancellation does. So native work, such as a watch that streams events, stops with the app that started it.
@@ -233,13 +233,13 @@ The engine covers the app before the platform shows the screen, and keeps it cov
 
 ## Android
 
-The Android library module `engine/platform/android/haylen` holds `dev.haylen.HaylenActivity`, the GameActivity that runs the app, and `dev.haylen.HaylenBridge`, the registry of handlers. The types that a handler speaks live in the package `dev.haylen.plugin` of the library `haylen-plugin-api`, which the `haylen` library brings as an API.
+The Android library module `engine/platform/android/haylen` holds `dev.haylen.HaylenActivity`, the GameActivity that runs the app, and `dev.haylen.HaylenBridge`, the bridge of the process. That class is internal to the engine library, so a plugin reaches the bridge only through its context, the `HaylenPluginContext` that its `start(context)` receives. The types that a handler speaks live in the package `dev.haylen.plugin` of the library `haylen-plugin-api`, which the `haylen` library brings as an API.
 
 | Member | Meaning |
 | --- | --- |
-| `HaylenBridge.addHandler(String method, HaylenHandler handler)` | Adds or replaces the handler of a method, which runs on the main thread, and returns a `HaylenConnection` whose `disconnect()` removes it. |
-| `HaylenBridge.addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler)` | The same, with the thread the handler runs on: `HaylenHandlerOptions.MAIN` or `HaylenHandlerOptions.BACKGROUND`. |
-| `HaylenBridge.emit(String event, Object payload)` | Sends an event to the app. The form with `HaylenEmitOptions` sends it [retained](#retained-events), [batched](#batched-events) or both. |
+| `HaylenPluginContext.addHandler(String method, HaylenHandler handler)` | Answers `<id>.<method>` with the handler, which runs on the main thread, and returns a `HaylenConnection` whose `disconnect()` removes it. A later handler of the same method replaces it. |
+| `HaylenPluginContext.addHandler(String method, HaylenHandlerOptions options, HaylenHandler handler)` | The same, with the thread the handler runs on: `HaylenHandlerOptions.MAIN` or `HaylenHandlerOptions.BACKGROUND`. |
+| `HaylenPluginContext.emit(String event, Object payload)` | Sends the event `<id>.<event>` to the app. The form with `HaylenEmitOptions` sends it [retained](#retained-events), [batched](#batched-events) or both. |
 | `HaylenHandler.handle(Object params, HaylenReply reply) throws Exception` | The interface of a handler, usable as a lambda. |
 | `HaylenReply.success(Object value)` | Answers the call. |
 | `HaylenReply.failure(String message)` | Fails the call with a message. |
@@ -250,39 +250,46 @@ The Android library module `engine/platform/android/haylen` holds `dev.haylen.Ha
 | `HaylenFailure(String message, String code, Object data)` | An exception that a handler throws to fail its call with a code and data. |
 | `HaylenCoroutines.addHandler(HaylenPluginContext context, String method, suspend (Any?) -> Any?)` | Adds a suspending handler of a plugin, which answers `<id>.<method>`. It comes with the `dev.haylen:haylen-coroutines` library. |
 
+The [Android context](plugins.md#the-android-context) lists every other member of the context.
+
 ### How a call runs on Android
 
-1. The engine calls the static `HaylenBridge.dispatch(long, byte[], byte[], byte[][], long[])` through JNI on the frame thread. It passes the method name and the parameters as UTF-8 bytes, the byte buffers of the parameters and the handles of their data views. Every text crosses JNI as UTF-8 bytes in both directions. The JNI string functions use a modified UTF-8 that breaks characters outside the Basic Multilingual Plane, such as emoji.
+1. The engine calls the static `HaylenBridge.dispatch(long, byte[], byte[], byte[][], long[])` of the engine library through JNI on the frame thread. It passes the method name and the parameters as UTF-8 bytes, the byte buffers of the parameters and the handles of their data views. Every text crosses JNI as UTF-8 bytes in both directions. The JNI string functions use a modified UTF-8 that breaks characters outside the Basic Multilingual Plane, such as emoji.
 2. A method without a handler fails with the code `noHandler` and `No native handler is registered for "<method>".`. Otherwise the frame thread only posts the call to the thread of the handler and goes on.
 3. The handler runs on the main thread, or on the one background thread that every handler of `HaylenHandlerOptions.BACKGROUND` shares, in the order the calls arrive. A handler runs also while no activity runs, such as for an app that a plugin holds without a window, so a main thread handler of a plugin that needs the activity reads `activity()` of its context and fails its call while it is `null`.
 4. The parameters are parsed with `org.json.JSONTokener` on the thread of the handler. So an object arrives as a `JSONObject`, every reference to a buffer becomes a `byte[]` value in its place, and every token of a data view becomes a `com.varn.VarnDataView`. Parameters that do not parse fail the call.
 5. The handler replies at once or later, from any thread. The method `success` takes `null`, strings, numbers, booleans, `JSONObject`, `JSONArray`, maps, collections and arrays, which it converts with `JSONObject.wrap`. It takes `byte[]` and `ByteBuffer` values anywhere inside, which cross JNI as buffers. A direct `ByteBuffer` crosses with its remaining bytes without a copy in Java. A value that is not JSON, such as `NaN`, fails the call. The first answer counts, and later ones are dropped.
-6. When the app cancels the call or its timeout passes, the engine calls the static `HaylenBridge.cancel(long)` through JNI. It marks the reply cancelled, drops the answer that may still come and runs the `onCancel` listeners on the main thread. A call cancelled before its handler ran never runs it.
+6. When the app cancels the call or its timeout passes, the engine calls the static `HaylenBridge.cancel(long)` of the engine library through JNI. It marks the reply cancelled, drops the answer that may still come and runs the `onCancel` listeners on the main thread. A call cancelled before its handler ran never runs it.
 
 The native side attaches each of its threads to the Java VM the first time the thread calls Java, and detaches it when the thread ends, so no call pays for an attachment. An exception that a Java method throws into any call of the engine never stays pending on the frame thread. The engine describes it to logcat, clears it and logs an error that says where logcat shows its stack. A `dispatch` that threw fails its call with the code `exception`.
 
 A handler that throws, a checked exception included, fails its call through `reply.failure(Throwable)` instead of crashing the app. So an unexpected `NullPointerException` becomes a failed call with the code `exception` and the class name in `data.type`. Errors of the virtual machine, such as `OutOfMemoryError`, still end the app.
 
-The method `HaylenBridge.emit` works from any thread at any time. It converts its payload like `success`, and it logs and drops a payload that is not JSON. While no app runs, the library keeps the events, up to 32 per name with the oldest dropped first, and hands them to the next app in order once it starts. That covers the time before the first activity loads the native library, while an app restarts and between two activities.
+The method `emit` of a plugin context works from any thread at any time. It converts its payload like `success`, and it logs and drops a payload that is not JSON. While no app runs, the library keeps the events, up to 32 per name with the oldest dropped first, and hands them to the next app in order once it starts. That covers the time before the first activity loads the native library, while an app restarts and between two activities.
 
 R8 keeps the classes that the engine reaches by name through the `consumer-rules.pro` of the module, so handlers need no rules of their own.
 
 ### Where Android handlers are added
 
-[Plugins](plugins.md#the-android-part) add their handlers through their context, which puts the id of the plugin in front of the name. The native code of an app is such a plugin, the local plugin `app` in `plugins/app/` that `haylen app new` creates, whose class `AppPlugin` in `plugins/app/android/` adds the handler of the method `app.echo` and sends the event `app.echoed` through its context. The static functions of `HaylenBridge` add a handler under its whole name:
+[Plugins](plugins.md#the-android-part) add their handlers in `start(context)` of their class, which extends `HaylenPlugin`, and the context puts the id of the plugin in front of every name. The native code of an app is such a plugin, the local plugin `app` in `plugins/app/` that `haylen app new` creates, whose class `AppPlugin` in `plugins/app/android/` adds the handler of the method `app.echo` and sends the event `app.echoed` through its context. A plugin writes its class in Kotlin or Java. This class of the plugin `store` answers `store.buy` and sends `store.purchaseUpdated` retained:
 
 ```java
-import dev.haylen.HaylenBridge;
+package com.example.store;
+
 import dev.haylen.plugin.HaylenEmitOptions;
 import dev.haylen.plugin.HaylenFailure;
+import dev.haylen.plugin.HaylenPlugin;
+import dev.haylen.plugin.HaylenPluginContext;
+import java.util.Collections;
 import org.json.JSONObject;
 
-public final class StoreHandlers {
-    private StoreHandlers() {}
+public final class StorePlugin extends HaylenPlugin {
+    private HaylenPluginContext context;
 
-    // Called from Application.onCreate, before the first activity starts.
-    public static void add() {
-        HaylenBridge.addHandler("store.buy", (params, reply) -> {
+    @Override
+    public void start(HaylenPluginContext context) {
+        this.context = context;
+        context.addHandler("buy", (params, reply) -> {
             String item = params instanceof JSONObject ? ((JSONObject) params).optString("item", "") : "";
             if (item.isEmpty()) {
                 throw new HaylenFailure("The method store.buy needs an item.", "missingItem", null);
@@ -291,8 +298,9 @@ public final class StoreHandlers {
         });
     }
 
-    public static void onDeepLink(String url) throws Exception {
-        HaylenBridge.emit("app.link", new JSONObject().put("url", url), HaylenEmitOptions.RETAIN);
+    // A purchase that finished while the app was closed arrives before the app listens, so it waits for the first listener of store.purchaseUpdated.
+    void onPurchaseFinished(String item) {
+        context.emit("purchaseUpdated", Collections.singletonMap("item", item), HaylenEmitOptions.RETAIN);
     }
 }
 ```
@@ -327,41 +335,43 @@ class ProfilePlugin : HaylenPlugin() {
 
 ## Apple platforms
 
-The file `engine/include/haylen/platform/apple/HaylenHandler.h` declares the blocks of a handler for macOS, iOS and tvOS, and `engine/include/haylen/platform/apple/HaylenBridge.h` the registry of the handlers of an app. The file `engine/src/platform/apple/HaylenBridge.mm` implements it on top of `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`.
+The file `engine/include/haylen/platform/apple/HaylenHandler.h` declares the blocks of a handler for macOS, iOS and tvOS, and `engine/include/haylen/platform/apple/HaylenPluginContext.h` the context through which the Apple part of a plugin adds its handlers and sends its events. The runtime keeps the handlers in `apple::Bridge`, the table of handlers of `engine/src/runtime/apple/Bridge.mm`. These are the blocks and the members of the context that the bridge uses, without their annotations for Swift:
 
 ```objc
 typedef void (^HaylenReply)(BOOL ok, id _Nullable result);
 typedef void (^HaylenCancel)(void);
 typedef HaylenCancel _Nullable (^HaylenHandler)(id params, HaylenReply reply);
 
-@interface HaylenBridge : NSObject
-+ (void)registerHandler:(NSString*)method handler:(HaylenHandler)handler;
-+ (void)removeHandler:(NSString*)method;
-+ (void)emit:(NSString*)event payload:(nullable id)payload;
-+ (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain;
-+ (void)emit:(NSString*)event payload:(nullable id)payload retain:(BOOL)retain batched:(BOOL)batched;
+@interface HaylenPluginContext : NSObject
+- (HaylenConnection*)addHandler:(NSString*)method handler:(HaylenHandler)handler;
+- (void)emit:(NSString*)event payload:(nullable id)payload options:(HaylenEmitOptions)options;
 @end
 ```
 
+- **Names.** The context puts the id of the plugin in front of every name. So `[context addHandler:@"show" ...]` of the plugin `ads` answers `ads.show`, and `[context emit:@"closed" payload:nil options:HaylenEmitOptionRetain]` sends `ads.closed`.
+- **Connections.** The method `addHandler:handler:` returns a `HaylenConnection` whose `disconnect` removes the handler. A later handler of the same method replaces it.
 - **Parameters.** They are parsed with `NSJSONSerialization`. So an object arrives as an `NSDictionary`, and every reference to a buffer becomes an `NSData` value in its place. Parameters that do not parse arrive as an empty dictionary.
-- **Threads.** Handlers run on the main queue and may reply later from any thread. The table of handlers exists from the first registration, so native code may register at any time, even before the app starts.
+- **Threads.** Handlers run on the main queue and may reply later from any thread. A plugin adds its handlers in `startWithContext:`, while the app launches, and the context adds more from any thread at any time.
 - **Success.** The call `reply(YES, result)` succeeds with `nil` or any value that `NSJSONSerialization` accepts, with `NSData` values anywhere inside, which cross as buffers. A value that it rejects fails the call with `The native handler for "<method>" returned a value that is not JSON.`.
 - **Failure.** The call `reply(NO, failure)` fails with a message string, or a dictionary with a `message` string and optional `code` and `data`. Anything else fails with `The native handler for "<method>" failed.`. The first answer counts, and later ones are dropped.
 - **Cancellation.** A handler returns a block, or `nil` for work that cannot stop. The block runs on the main queue when the app cancels the call or its timeout passes, and an answer after that is dropped. A call cancelled before its handler ran never runs it.
 - **No handler.** A method without a handler fails with the code `noHandler` and `No native handler is registered for "<method>".`.
-- **Events.** The method `emit:payload:` sends an event from any thread, with `NSData` values as buffers. A payload that `NSJSONSerialization` rejects is logged as an error and dropped. Events sent while no app runs, such as while the app launches, before its first frame or while it restarts, wait in the runtime, up to 32 of each name with the oldest dropped first, and reach the next app in order once it starts. So the link or the notification that opened the app is never lost.
-- **Plugins.** The context of a [plugin](plugins.md#the-apple-context) adds handlers and emits under the id of the plugin. So `[context addHandler:@"show" ...]` of the plugin `ads` answers `ads.show`, and `[context emit:@"closed" payload:nil options:HaylenEmitOptionRetain]` sends `ads.closed`.
+- **Events.** The method `emit:payload:options:` sends an event from any thread, with `NSData` values as buffers. A payload that `NSJSONSerialization` rejects is logged as an error and dropped. Events sent while no app runs, such as while the app launches, before its first frame or while it restarts, wait in the runtime, up to 32 of each name with the oldest dropped first, and reach the next app in order once it starts. So the link or the notification that opened the app is never lost.
+
+The [Apple context](plugins.md#the-apple-context) lists every other member of the context. This class of the plugin `store` answers `store.buy` and sends `store.purchaseUpdated` retained:
 
 ```objc
-#import "haylen/platform/apple/HaylenBridge.h"
+#import "haylen/platform/apple/HaylenPlugin.h"
 
-@interface StorePlugin : NSObject
+@interface StorePlugin : NSObject <HaylenPlugin>
+@property(nonatomic, nullable) HaylenPluginContext* context;
 @end
 
 @implementation StorePlugin
 
-+ (void)load {
-    [HaylenBridge registerHandler:@"store.buy" handler:^HaylenCancel(id params, HaylenReply reply) {
+- (void)startWithContext:(HaylenPluginContext*)context {
+    self.context = context;
+    [context addHandler:@"buy" handler:^HaylenCancel(id params, HaylenReply reply) {
         NSString* item = [params isKindOfClass:NSDictionary.class] ? params[@"item"] : nil;
         if (item == nil) {
             reply(NO, @{@"message" : @"The method store.buy needs an item.", @"code" : @"missingItem"});
@@ -372,22 +382,23 @@ typedef HaylenCancel _Nullable (^HaylenHandler)(id params, HaylenReply reply);
     }];
 }
 
-@end
-```
+// A purchase that finished while the app was closed arrives before the app listens, so it waits for the first listener of store.purchaseUpdated.
+- (void)purchaseFinished:(NSString*)item {
+    [self.context emit:@"purchaseUpdated" payload:@{@"item" : item} options:HaylenEmitOptionRetain];
+}
 
-```objc
-// The link that opened the app arrives before the app listens, so it waits for the first listener of app.link.
-[HaylenBridge emit:@"app.link" payload:@{@"url" : url.absoluteString} retain:YES];
+@end
 ```
 
 ### Swift
 
-Swift handlers use the helper `HaylenBridge.register` of the Swift helpers of the engine, in the form `HaylenBridge.register(method) { (params: Params) async throws -> Result in ... }`. `Params` is `Decodable`, and the helper decodes the parameters with `JSONDecoder`. `Result` is `Encodable`, and the helper encodes it with `JSONEncoder`. The handler runs on the main actor. A thrown `HaylenFailure(message, code:, data:)` fails the call with its code and data, and any other error fails it with the code `exception`. The task of the call is cancelled when the app gives the call up. The call `try HaylenBridge.emit(event, payload, retain: false)` sends an event with an `Encodable` payload. Plugin contexts have the same helpers, as the [plugin guide](plugins.md#swift-helpers) describes.
+Swift plugins use the helpers of `HaylenPluginContext+Async.swift`, which the [plugin guide](plugins.md#swift-helpers) lists. The helper `context.addHandler(method) { (params: Params) async throws -> Result in ... }` answers `<id>.<method>` with an async function. `Params` is `Decodable`, and the helper decodes the parameters with `JSONDecoder`. `Result` is `Encodable`, and the helper encodes it with `JSONEncoder`. The handler runs on the main actor. A thrown `HaylenFailure(message, code:, data:)` fails the call with its code and data, and any other error fails it with the code `exception`. The task of the call is cancelled when the app gives the call up. The call `try context.emit(event, payload, options: [])` sends `<id>.<event>` with an `Encodable` payload.
 
 ```swift
 import Foundation
 
-@objc final class ProfileHandlers: NSObject {
+@objc(ProfilePlugin)
+final class ProfilePlugin: NSObject, HaylenPlugin {
     struct Request: Decodable {
         let id: String
     }
@@ -397,8 +408,9 @@ import Foundation
         let name: String
     }
 
-    @objc static func registerHandlers() {
-        HaylenBridge.register("profile.load") { (request: Request) async throws -> Profile in
+    func start(with context: HaylenPluginContext) {
+        // Answers profile.load for the plugin profile.
+        context.addHandler("load") { (request: Request) async throws -> Profile in
             if request.id.isEmpty {
                 throw HaylenFailure("The method profile.load needs an id.", code: "missingId")
             }
@@ -413,60 +425,58 @@ The engine ships its Swift helpers as source files in the folder `swift` of the 
 
 Every target of a generated Apple project compiles its Swift in the Swift 6 language mode, which finds data races when the code compiles. The headers of the engine tell Swift where each block runs. Handlers, their cancel blocks and the handlers of screens run on the main actor. A reply, the context of a plugin and its requirements are `Sendable`, so code on any thread calls them. A closure that a framework of the system calls on a thread of its own, such as the tap of an `AVAudioEngine` input, is marked `@Sendable`, so it does not take the main actor of the code around it. Swift checks at run time that a closure of the main actor runs on the main thread, and stops the app when it does not.
 
-### Where Apple handlers register
+### Where Apple handlers are added
 
 The native code of an app is the local plugin `app` in `plugins/app/` that `haylen app new` creates, and the app target of every Apple platform compiles the Apple sources of every plugin of the app where they lie. The class `AppPlugin` of `plugins/app/apple/AppPlugin.swift` adds the handler of the method `app.echo` and sends the event `app.echoed` through the context of the plugin, as the [Apple part of plugins](plugins.md#the-apple-part) describes.
 
-C++ apps take the same plugins, so their Apple handlers register the same way, while their C++ code calls the bridge through `haylen::platform::Bridge`.
+C++ apps take the same plugins, so their Apple handlers are added the same way, while their C++ code calls the bridge through `haylen::platform::Bridge`.
 
 ## Web
 
-The page side of the bridge lives in `engine/platform/web/haylen-page.js`. Every web target links it with `--pre-js`, a page of the [Worker mode](../tools/build.md#hosting-the-runtime) loads it alone, and its class `HaylenPage` alone writes these functions into `Module.haylen`:
+The page side of the bridge lives in `engine/platform/web/haylen-page.js`. Every web target links it with `--pre-js`, and a page of the [Worker mode](../tools/build.md#hosting-the-runtime) loads it alone. The page makes one `HaylenPluginContext` for the web module of each plugin, which its `start(context)` receives, as [web modules](plugins.md#web-modules) describes. These members of the context reach the bridge:
 
-| Function | Meaning |
+| Member | Meaning |
 | --- | --- |
-| `Module.haylen.register(method, handler)` | Adds or replaces the handler of a method. |
-| `Module.haylen.unregister(method)` | Removes a handler. |
-| `Module.haylen.emit(event, payload, options)` | Sends an event to the app. The payload is converted with `JSON.stringify`, with `ArrayBuffer` and `Uint8Array` values as bytes. The option `retain` keeps the event for the first listener of its name, and `batched` sends it in the list of its frame. Events sent while no app runs, before the first app starts or while an app restarts, reach the next app once it starts, up to 32 of each name with the oldest dropped first. |
-| `Module.haylen.createPluginContext(id, parameters, userActivation)` | Makes the context that the web module of a plugin receives, with the values of its parameters and the methods that need an input of the person. Its `register` and `emit` put the id of the plugin in front of the name, as the [plugin guide](plugins.md#web-modules) describes. |
+| `context.addHandler(method, handler)` | Answers `<id>.<method>` with the handler and returns a connection whose `disconnect()` removes it. A later handler of the same method replaces it. |
+| `context.emit(event, payload, options)` | Sends the event `<id>.<event>` to the app. The payload is converted with `JSON.stringify`, with `ArrayBuffer` and `Uint8Array` values as bytes. The option `retain` keeps the event for the first listener of its name, and `batched` sends it in the list of its frame. Events sent while no app runs, before the first app starts or while an app restarts, reach the next app once it starts, up to 32 of each name with the oldest dropped first. |
 
 The runtime calls a handler after the frame that made the call. The handler receives two arguments:
 
 - The parsed parameters, where bytes of the app arrive as `Uint8Array` values.
-- A context with the `call` id and a `signal`, an `AbortSignal` that aborts when the app cancels the call or its timeout passes.
+- A context of the call with the `call` id and a `signal`, an `AbortSignal` that aborts when the app cancels the call or its timeout passes.
 
 The handler returns the result or a promise of it. `ArrayBuffer` and `Uint8Array` values in the result cross as bytes. A thrown error or a rejected promise fails the call with the message of the error and its `code` and `data` properties. An error without a text in `code` fails with the code `exception` and the `name` of the error in `data.type`. That covers a `DOMException`, such as the `NotAllowedError` of a browser API, whose `code` is a number of the DOM. The first answer counts, and an answer after a cancel is dropped. A call cancelled in the frame that made it never runs its handler. A method without a handler fails with the code `noHandler` and `No page handler is registered for "<method>".`.
 
 The web build has one thread, so handlers run on the main thread of the browser between frames. An asynchronous handler, such as one that waits for `fetch` or for a sign-in popup, never blocks the app while it waits.
 
-The function `register` exists once the runtime script has run, so a page registers its handlers in `Module.preRun`. A page script keeps its functions and its state in a class and starts it with one line, as the scripts of the engine do. Plugins add their handlers with `context.addHandler` of their web module, and the native code of an app on the web is the web module of its local plugin `app`, `plugins/app/web/app.js`, which adds the handler of `app.echo`. One such module is the sign-in of Haylen Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
+The page starts every web module before the app starts, so a plugin adds its handlers in `start(context)`. The native code of an app on the web is the web module of its local plugin `app`, `plugins/app/web/app.js`, which adds the handler of `app.echo`. One such module is the sign-in of Haylen Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
+
+This web module of the plugin `store` answers `store.buy` and sends `store.purchaseUpdated` retained:
 
 ```js
-// store-page.js
-class StorePage {
-    static start() {
-        Module.preRun = Module.preRun ?? [];
-        Module.preRun.push(() => {
-            Module.haylen.register("store.buy", (params, context) => StorePage.buy(params, context));
-            window.addEventListener("hashchange", () => Module.haylen.emit("app.link", { url: location.href }));
-        });
+// plugins/store/web/store.js
+export default class StorePlugin {
+    start(context) {
+        this.context = context;
+        context.addHandler("buy", (params, call) => this.buy(params, call));
     }
 
-    static async buy(params, context) {
+    async buy(params, call) {
         if (!params.item) {
             throw Object.assign(new Error("The method store.buy needs an item."), { code: "missingItem" });
         }
-        const response = await fetch("/api/buy", { method: "POST", body: JSON.stringify(params), signal: context.signal });
-        return await response.json();
+        const response = await fetch("/api/buy", { method: "POST", body: JSON.stringify(params), signal: call.signal });
+        const purchase = await response.json();
+        // The purchase also waits for the first listener of store.purchaseUpdated.
+        this.context.emit("purchaseUpdated", { item: params.item }, { retain: true });
+        return purchase;
     }
 }
-
-StorePage.start();
 ```
 
 ## Desktop
 
-macOS uses the Apple registry above. Windows and Linux have no registry in the language of the platform. So their services fail every call that reaches them with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [engine parts](#engine-part-handlers), which a Lua app links in without compiling the engine, or with C++ or Lua handlers.
+macOS runs the Apple parts of plugins, as above. Windows and Linux run no native part of a plugin in the language of the platform. So their services fail every call that reaches them with the code `noHandler`, at once on the frame thread, and the failure still reaches the app at the start of the next frame. Apps add methods on these platforms with the handlers of [engine parts](#engine-part-handlers), which a Lua app links in without compiling the engine, or with C++ or Lua handlers.
 
 ## Engine part handlers
 

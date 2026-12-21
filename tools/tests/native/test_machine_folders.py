@@ -170,7 +170,7 @@ class MachineFoldersTest:
         (dsym / "Relocations" / "aarch64").mkdir(parents=True)
         # The Swift module of the app keeps the path of the bridging header and its preprocessed contents, which name the headers of the engine in the derived data.
         header = (product.prepared.folders.project / "HaylenBridging.h").as_posix().encode()
-        included = (product.prepared.folders.build / "derived" / "Build" / "Products" / "Release" / "include" / "haylen" / "platform" / "apple" / "HaylenBridge.h").as_posix().encode()
+        included = (product.prepared.folders.build / "derived" / "Build" / "Products" / "Release" / "include" / "haylen" / "platform" / "apple" / "HaylenPlugin.h").as_posix().encode()
         module = b"\0" + header + b"\0\0\0" + b'# 1 "' + header + b'"\n# 1 "' + included + b'" 1\n@protocol HaylenPlugin;\n\0'
         (dsym / "DWARF" / "Sky").write_bytes(b"\0build/build/derived/Build/Products/Release/HaylenApp.swiftmodule\0" + module)
         (dsym / "Relocations" / "aarch64" / "Sky.yml").write_text(f"binary-path: '{tmp_path / 'app'}/derived/Sky.app/Sky'\n", encoding="utf-8")

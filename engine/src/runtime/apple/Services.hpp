@@ -2,13 +2,10 @@
 
 #include <TargetConditionals.h>
 
-#include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,7 +24,6 @@
 #include "platform/DeviceScreenService.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "runtime/RuntimePlugin.hpp"
-#include "varn/dataview/DataView.h"
 
 namespace haylen::platform::apple {
 
@@ -41,7 +37,6 @@ class Services final {
 
   private:
     static void launchPlatform();
-    static void endProcess();
     // The screen of the device: its safe area, and on iPhones and iPads its orientation, status bar, gestures, fold and cutouts, whose instances the runtime keeps for the view controller of the window.
     [[nodiscard]] static DeviceScreenService::Functions describeScreen(RuntimePlugin& runtime);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
@@ -63,7 +58,6 @@ class Services final {
 #if !TARGET_OS_OSX
     [[nodiscard]] static math::Rect2D getWindowFrame();
 #endif
-    static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
     // Runs the task on the main thread, the frame thread of Apple platforms, in its next turn.
     static void postToFrameThread(std::function<void()> task);
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);

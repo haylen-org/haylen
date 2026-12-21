@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <functional>
 #include <span>
 #include <string>
 #include <utility>
@@ -104,13 +106,14 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto system = std::make_shared<SystemService>(kName, &System::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&Services::getUserDataDirectory, nullptr, nullptr);
-    const auto plugins = std::make_shared<Plugins>();
+    const auto bridge = std::make_shared<Bridge>();
+    const auto plugins = std::make_shared<Plugins>(bridge);
     runtime.addCapability(plugins);
     const auto accessibility = std::make_shared<Accessibility>();
     const auto application = std::make_shared<platform::sdl::apple::Application>(accessibility, plugins);
     runtime.addCapability(application);
     runtime.addCapability(std::make_shared<sdl::Layer>(sdl::Layer{.parts = application->getRuntimeParts()}));
-    const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, &Services::dispatch, &Bridge::cancel, &Plugins::reportError);
+    const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, std::bind_front(&Bridge::dispatch, bridge), std::bind_front(&Bridge::cancel, bridge), &Plugins::reportError);
     const auto appleScreens = std::make_shared<Screens>();
     runtime.addCapability(appleScreens);
     const auto screens = std::make_shared<ScreensService>([appleScreens](const ScreenRequest& request) { appleScreens->open(request); }, [appleScreens](std::uint64_t id) { appleScreens->cancel(id); });
@@ -234,7 +237,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.addObserver(std::make_unique<AccessibilitySettings>());
     runtime.addObserver(std::make_unique<Languages>());
     runtime.addObserver(std::make_unique<Memory>());
-    runtime.setPhases({.launch = &Services::launchPlatform, .end = &Services::endProcess});
+    runtime.setPhases({.launch = &Services::launchPlatform, .end = {}});
 }
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
@@ -252,10 +255,6 @@ void Services::launchPlatform() {
 #if TARGET_OS_MACCATALYST
     CatalystWindow::observe();
 #endif
-}
-
-void Services::endProcess() {
-    Bridge::clearHandlers();
 }
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {
@@ -431,11 +430,6 @@ void Services::getCutouts(std::vector<math::Rect2D>& cutouts) {
     cutouts.push_back({x * scale, y * scale, static_cast<float>(NSWidth(covered)) * scale, static_cast<float>(NSHeight(covered)) * scale});
 }
 #endif
-
-// The parameters reach the handler with a VarnDataView of their own for every view, which the decode takes while the bridge still holds the views.
-void Services::dispatch(std::uint64_t call, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView>) {
-    Bridge::dispatch(call, method, paramsJson, buffers);
-}
 
 void Services::postToFrameThread(std::function<void()> task) {
     dispatch_async(dispatch_get_main_queue(), ^{ BoundaryGuard::run("a task that the main queue runs", [&] { task(); }); });

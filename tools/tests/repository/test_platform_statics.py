@@ -6,7 +6,7 @@ from haylen.core.repository import Repository
 
 
 class PlatformStaticsTest:
-    """Every capability of a platform is an instance that holds its state, which the runtime or the process keeps, so no source of the platform folders holds a mutable static, neither a static data member nor a static inside a function. The only ones are the root of the process, which the calls of the system without a data pointer reach the instances through, the states of the guards, which the handlers of fatal signals and realtime threads reach without a lock or the root, and the bridge handlers that the native code of an Apple app registers before `haylen_main` starts the process. A static is constant when it is `constexpr`, or `const` itself without a reference, and a constant pointer to a mutable Objective-C class, whose names hold `Mutable`, holds mutable state."""
+    """Every capability of a platform is an instance that holds its state, which the runtime or the process keeps, so no source of the platform folders holds a mutable static, neither a static data member nor a static inside a function. The only ones are the root of the process, which the calls of the system without a data pointer reach the instances through and the states of the guards, which the handlers of fatal signals and realtime threads reach without a lock or the root. A static is constant when it is `constexpr`, or `const` itself without a reference, and a constant pointer to a mutable Objective-C class, whose names hold `Mutable`, holds mutable state."""
 
     FOLDERS = (Repository.ENGINE / "src" / "platform", Repository.ENGINE / "src" / "runtime", Repository.ENGINE / "include" / "haylen" / "platform")
     SUFFIXES = frozenset({".h", ".hpp", ".c", ".cpp", ".m", ".mm"})
@@ -30,10 +30,6 @@ class PlatformStaticsTest:
             "alternateStack": "The stack of the handlers of fatal signals, which a stack overflow leaves them.",
         },
         "engine/src/runtime/windows/ExceptionHandler.hpp": {"previousFilter": "The filter of unhandled exceptions before the engine, which the filter of the engine goes on to."},
-        "engine/src/runtime/apple/Bridge.hpp": {
-            "handlers": "The bridge handlers that an app registers before `haylen_main`.",
-            "calls": "The calls of those handlers, which they answer from any thread.",
-        },
     }
     STATIC = re.compile(r"^\s*(?:inline\s+)?static\s+(?:inline\s+)?(?!constexpr\b|_assert\b)(?P<declaration>[^;{}]*?)\s*(?P<name>\w+)\s*(?:\[[^\]]*\]\s*)?(?:=[^;]*|\{[^;]*\})?;", re.MULTILINE)
     TEMPLATE = re.compile(r"<[^<>]*>")

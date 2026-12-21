@@ -165,7 +165,7 @@ class SourceScope:
 
     @staticmethod
     def file_type(path: str) -> str:
-        """The type that a file is named after, the part before the `+` of a file of extensions, such as `HaylenBridge` of `HaylenBridge+Async.swift`."""
+        """The type that a file is named after, the part before the `+` of a file of extensions, such as `HaylenScreen` of `HaylenScreen+Async.swift`."""
         return Path(path).stem.split("+")[0]
 
     @staticmethod
