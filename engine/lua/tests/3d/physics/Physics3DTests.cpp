@@ -90,6 +90,36 @@ TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return owned.gravity end) return message:match('The 3D.*')"), "The 3D physics world was destroyed.");
 }
 
+// A world tells its listeners that it ended at once when Lua destroys it, and in a later frame when its owner ends it.
+TEST(Physics3DLuaTest, TellsItsListenersThatTheWorldEnded) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        heard = {}
+        listeners = {}
+        destroyed = physics3d.newWorld()
+        destroyed:on('destroyed', function(world)
+            heard[#heard + 1] = 'destroyed:' .. tostring(world == destroyed)
+        end, {owner = listeners})
+        destroyed:destroy()
+        destroyed:destroy()
+        owner = {}
+        owned = physics3d.newWorld({owner = owner})
+        owned:on('destroyed', function(world)
+            heard[#heard + 1] = 'owned:' .. tostring(world == owned) .. ':' .. tostring(world.destroyed)
+        end, {owner = listeners})
+        owner = nil
+        collectgarbage()
+        collectgarbage()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ',')"), "destroyed:true");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ',')"), "destroyed:true,owned:true:true");
+}
+
 // The types of the 3D physics reach the tools of Lua through the type registry, by the names that Lua gives them.
 TEST(Physics3DLuaTest, DescribesItsTypesThroughTheTypeRegistry) {
     test::LuaFixture fixture;
@@ -514,7 +544,7 @@ TEST(Physics3DLuaTest, HoldsBodiesWithJointsAndReportsEachBreakOnce) {
     EXPECT_EQ(fixture.lua("hinge:setLimits(-1, 1) hinge.motor = {state = 'off'} hinge.breakTorque = 1000 return hinge.upper .. ' ' .. hinge.motor.state .. ' ' .. hinge.breakTorque"), "1.0 off 1000.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return hinge.ratio end) return message:match('Only.*')"), "Only the joints \"gear\", \"rackAndPinion\", \"pulley\" have a ratio, and this joint is \"hinge\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addJoint('hinge', door, nil, {spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('jointBroke', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"jointBroke\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\" and \"jointBreak\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('jointBroke', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"jointBroke\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\", \"jointBreak\" and \"destroyed\".");
 }
 
 TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {

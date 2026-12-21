@@ -57,7 +57,7 @@ TEST(PhysicsContact3DLuaTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWa
     EXPECT_EQ(fixture.lua("return entered .. ' ' .. left .. ' ' .. slept .. ' ' .. tostring(woke)"), "1 1 1 true");
     EXPECT_EQ(fixture.lua("ball.sleepEvents = false waking:disconnect() return tostring(ball.sleepEvents) .. ' ' .. tostring(waking.connected)"), "false false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('hit', 3) end) return message:match('function expected.*')"), "function expected, got number)");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('contact', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"contact\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\" and \"jointBreak\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:on('contact', function() end) end) return message:match('The 3D.*')"), "The 3D physics world has no event \"contact\". Its events are \"contactBegin\", \"contactPersist\", \"contactEnd\", \"hit\", \"sensorBegin\", \"sensorEnd\", \"bodyWake\", \"bodySleep\", \"jointBreak\" and \"destroyed\".");
 }
 
 } // namespace haylen::lua::physics3d

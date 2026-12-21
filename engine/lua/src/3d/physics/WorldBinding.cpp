@@ -3,9 +3,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include "3d/physics/Boat3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
@@ -32,6 +34,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -368,12 +371,86 @@ int WorldBinding::setEnhancedInternalEdgeRemoval(lua_State* L) {
 // Ends the world at once with everything it holds, before the collector frees the object.
 // The helpers end with the world, so the world lets go of their objects.
 int WorldBinding::destroy(lua_State* L) {
-    lua::Userdata::check<World>(L, 1).destroy();
+    World& world = lua::Userdata::check<World>(L, 1);
+    const bool ending = !world.isDestroyed();
+    destroying = &world;
+    world.destroy();
+    destroying = nullptr;
+
     lua_getiuservalue(L, 1, 1);
     lua_newtable(L);
     lua_setfield(L, -2, "helpers");
     lua_pop(L, 1);
+
+    if (ending) {
+        dispatchDestroyed(L, 1);
+    }
+
     return 0;
+}
+
+void WorldBinding::follow(lua_State* L, int index) {
+    const int object = lua_absindex(L, index);
+    const std::shared_ptr<World>& world = lua::Userdata::checkShared<World>(L, object);
+
+    lua_getiuservalue(L, object, 1);
+    const ScriptedWorldLink3D& link = lua::Userdata::emplace<ScriptedWorldLink3D>(L);
+    lua_setfield(L, -2, "link");
+    lua_pop(L, 1);
+
+    lua::Owners::pushWeakTable(L, kWorlds, "v");
+    lua_pushvalue(L, object);
+    lua_rawsetp(L, -2, world.get());
+    lua_pop(L, 1);
+
+    // clang-format off
+    world->addDestroyHook([lifetime = link.lifetime.getLifetime(), jobs = &lua::Runtime::getEngine(L).getJobs(), main = lua::Runtime::getMainThread(L), raw = world.get(), weak = std::weak_ptr<World>(world)] {
+        if (destroying != raw && !lifetime.isEnded()) {
+            postDestroyed(lifetime, *jobs, main, weak);
+        }
+    });
+    // clang-format on
+}
+
+void WorldBinding::postDestroyed(haylen::core::Lifetime lifetime, haylen::core::JobSystem& jobs, lua_State* main, const std::weak_ptr<World>& world) {
+    jobs.postToFrame([main, world] { announceDestroyed(main, world); }, std::move(lifetime));
+}
+
+// A world that the Lua object no longer holds has no listeners left, and the one that does finds its object in the table of the worlds of the state.
+void WorldBinding::announceDestroyed(lua_State* main, const std::weak_ptr<World>& world) {
+    const std::shared_ptr<World> held = world.lock();
+    if (!held) {
+        return;
+    }
+
+    // clang-format off
+    lua::Runtime::runReporting(main, [main, &held] {
+        lua_pushcfunction(main, &callDestroyed);
+        lua_pushlightuserdata(main, held.get());
+        lua::Runtime::protectedCall(main, 1, 0);
+    });
+    // clang-format on
+}
+
+int WorldBinding::callDestroyed(lua_State* L) {
+    const void* world = lua_touserdata(L, 1);
+    lua::Owners::pushWeakTable(L, kWorlds, "v");
+    if (lua_rawgetp(L, -1, world) == LUA_TUSERDATA) {
+        dispatchDestroyed(L, lua_gettop(L));
+    }
+
+    return 0;
+}
+
+void WorldBinding::dispatchDestroyed(lua_State* L, int worldIndex) {
+    const int object = lua_absindex(L, worldIndex);
+    lua::ObjectEvents& events = getEvents(L, object);
+    if (!events.isHeard(Event::Destroyed)) {
+        return;
+    }
+
+    lua_pushvalue(L, object);
+    events.dispatch(L, Event::Destroyed, 1);
 }
 
 int WorldBinding::isDestroyed(lua_State* L) {
@@ -459,6 +536,7 @@ int WorldBinding::getActiveBodyCount(lua_State* L) {
 
 void WorldBinding::install(lua_State* L) {
     lua::ClassBuilder<lua::ScriptedStepHooks<World::StepPhase>>(L).install();
+    lua::ClassBuilder<ScriptedWorldLink3D>(L).install();
     lua::ClassBuilder<haylen::physics3d::WorldState3D>(L).install();
     lua::ClassBuilder<World>(L).function("step", &lua::Binding::native<&step>).function("newBodyList", &lua::Binding::native<&newBodyList>).function("addStepHook", &lua::Binding::native<&addStepHook>).function("removeStepHook", &lua::Binding::native<&removeStepHook>).function("addBody", &lua::Binding::native<&addBody>).function("addJoint", &lua::Binding::native<&addJoint>).function("addRaycast", &lua::Binding::native<&Cast3DBinding::addRaycast>).function("addShapeCast", &lua::Binding::native<&Cast3DBinding::addShapeCast>).function("addForceField", &lua::Binding::native<&ForceField3DBinding::addForceField>).function("explode", &lua::Binding::native<&ForceField3DBinding::explode>).function("addGrabber", &lua::Binding::native<&Grabber3DBinding::addGrabber>).function("addFracture", &lua::Binding::native<&Fracture3DBinding::addFracture>).function("addCharacter", &lua::Binding::native<&Character3DBinding::addCharacter>).function("addRigidCharacter", &lua::Binding::native<&RigidCharacter3DBinding::addRigidCharacter>).function("addWheeledVehicle", &lua::Binding::native<&WheeledVehicle3DBinding::addWheeledVehicle>).function("addTrackedVehicle", &lua::Binding::native<&TrackedVehicle3DBinding::addTrackedVehicle>).function("addBoat", &lua::Binding::native<&Boat3DBinding::addBoat>).function("addGltf", &lua::Binding::native<&GltfPhysics3DBinding::addGltf>).function("addSoftBody", &lua::Binding::native<&SoftBody3DBinding::addSoftBody>).function("querySoftBodies", &lua::Binding::native<&SoftBody3DBinding::querySoftBodies>).function("addRagdoll", &lua::Binding::native<&Ragdoll3DBinding::addRagdoll>).function("addChain", &lua::Binding::native<&Chain3DBinding::addChain>).function("reportNoise", &lua::Binding::native<&Senses3DBinding::reportNoise>).function("on", &lua::Binding::native<&on>).function("raycast", &lua::Binding::native<&World3DQueryBinding::raycast>).function("raycastAny", &lua::Binding::native<&World3DQueryBinding::raycastAny>).function("raycastAll", &lua::Binding::native<&World3DQueryBinding::raycastAll>).function("castShape", &lua::Binding::native<&World3DQueryBinding::castShape>).function("castShapeAny", &lua::Binding::native<&World3DQueryBinding::castShapeAny>).function("castShapeAll", &lua::Binding::native<&World3DQueryBinding::castShapeAll>).function("collideShape", &lua::Binding::native<&World3DQueryBinding::collideShape>).function("overlapShape", &lua::Binding::native<&World3DQueryBinding::overlapShape>).function("queryPoint", &lua::Binding::native<&World3DQueryBinding::queryPoint>).function("querySphere", &lua::Binding::native<&World3DQueryBinding::querySphere>).function("queryBox", &lua::Binding::native<&World3DQueryBinding::queryBox>).function("raycastBatch", &lua::Binding::native<&World3DQueryBinding::raycastBatch>).function("raycastBatchAsync", &lua::Binding::native<&World3DQueryBinding::raycastBatchAsync>).function("readTransforms", &lua::Binding::native<&readTransforms>).function("writeTransforms", &lua::Binding::native<&writeTransforms>).property("interpolate", &lua::Binding::native<&isInterpolating>).property("enhancedInternalEdgeRemoval", &lua::Binding::native<&hasEnhancedInternalEdgeRemoval>, &lua::Binding::native<&setEnhancedInternalEdgeRemoval>).function("destroy", &lua::Binding::native<&destroy>).property("destroyed", &isDestroyed).function("stats", &lua::Binding::native<&stats>).function("stateHash", &lua::Binding::native<&stateHash>).function("saveState", &lua::Binding::native<&saveState>).function("restoreState", &lua::Binding::native<&restoreState>).function("savePortableState", &lua::Binding::native<&savePortableState>).function("restorePortableState", &lua::Binding::native<&restorePortableState>).property("backend", &getBackend).property("lastStep", &get<&World::getLastStep>).property("bodyCount", &getBodyCount).property("activeBodyCount", &getActiveBodyCount).property("gravity", &get<&World::getGravity>, &lua::Binding::native<&set<&World::setGravity, haylen::math::Vec3>>).property("collisionSteps", &get<&World::getCollisionSteps>, &lua::Binding::native<&set<&World::setCollisionSteps, int>>).property("velocitySteps", &get<&World::getVelocitySteps>, &lua::Binding::native<&set<&World::setVelocitySteps, int>>).property("positionSteps", &get<&World::getPositionSteps>, &lua::Binding::native<&set<&World::setPositionSteps, int>>).property("sleepEnabled", &get<&World::isSleepEnabled>, &lua::Binding::native<&set<&World::setSleepEnabled, bool>>).property("timeBeforeSleep", &get<&World::getTimeBeforeSleep>, &lua::Binding::native<&set<&World::setTimeBeforeSleep, float>>).property("sleepVelocity", &get<&World::getSleepVelocity>, &lua::Binding::native<&set<&World::setSleepVelocity, float>>).property("speculativeContactDistance", &get<&World::getSpeculativeContactDistance>, &lua::Binding::native<&set<&World::setSpeculativeContactDistance, float>>).property("penetrationSlop", &get<&World::getPenetrationSlop>, &lua::Binding::native<&set<&World::setPenetrationSlop, float>>).property("restitutionThreshold", &get<&World::getRestitutionThreshold>, &lua::Binding::native<&set<&World::setRestitutionThreshold, float>>).property("hitThreshold", &get<&World::getHitThreshold>, &lua::Binding::native<&set<&World::setHitThreshold, float>>).property("maxBodies", &getLimit<&WorldSettings::maxBodies>).property("maxBodyPairs", &getLimit<&WorldSettings::maxBodyPairs>).property("maxContactConstraints", &getLimit<&WorldSettings::maxContactConstraints>).property("threads", &getLimit<&WorldSettings::threads>).install();
 }

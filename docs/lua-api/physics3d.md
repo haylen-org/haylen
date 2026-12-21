@@ -114,12 +114,13 @@ Connects the function `listener` to an event of the world and returns its `Conne
 | `bodyWake` | `function(body)` | A body woke, as [`bodyWake`](#bodywakebody) describes. |
 | `bodySleep` | `function(body)` | A body fell asleep, as [`bodySleep`](#bodysleepbody) describes. |
 | `jointBreak` | `function(joint, info)` | A step broke a joint, as [Breaking joints](#breaking-joints) describes. |
+| `destroyed` | `function(world)` | The world ended. A call of `world:destroy` calls its listeners before it returns, and a world that its owner or C++ ends calls them in the next frame, while the object of the world lives. |
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the [default owner](events.md#owners) | The owner that ends the listener when it ends. |
 
-A name that the world lacks raises `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep" and "jointBreak".`, and an unknown option raises `Unknown option "<key>".`.
+A name that the world lacks raises `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep", "jointBreak" and "destroyed".`, and an unknown option raises `Unknown option "<key>".`.
 
 ```lua
 world:on('jointBreak', function(joint, info)

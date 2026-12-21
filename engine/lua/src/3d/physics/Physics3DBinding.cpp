@@ -84,6 +84,7 @@ int Physics3DBinding::newWorld(lua_State* L) {
 
     lua::Userdata::emplace<haylen::physics3d::World>(L, world);
     WorldBinding::resetState(L, -1);
+    WorldBinding::follow(L, -1);
     return 1;
 }
 

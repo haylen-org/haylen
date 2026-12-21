@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "3d/physics/ScriptedBody3D.hpp"
+#include "3d/physics/ScriptedWorldLink3D.hpp"
 #include "haylen/3d/physics/Backend.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
@@ -38,6 +39,11 @@ template <> struct Type<lua::physics3d::ScriptedBody3D> {
 template <> struct Type<lua::ScriptedStepHooks<haylen::physics3d::World::StepPhase>> {
     static constexpr const char* kName = "haylen.StepHooks3D";
     using Storage = lua::ScriptedStepHooks<haylen::physics3d::World::StepPhase>;
+};
+
+template <> struct Type<lua::physics3d::ScriptedWorldLink3D> {
+    static constexpr const char* kName = "haylen.WorldLink3D";
+    using Storage = lua::physics3d::ScriptedWorldLink3D;
 };
 
 template <> struct Type<const haylen::physics3d::CollisionShape3D> {

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -13,6 +14,8 @@
 #include "3d/physics/Physics3DBinding.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/lua/ObjectEvents.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -23,7 +26,7 @@ namespace haylen::lua::physics3d {
 // Installs the `PhysicsWorld3D` class of `haylen.physics3d`.
 class WorldBinding final {
   public:
-    // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.
+    // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced, and `destroyed` once the world ended.
     enum class Event : std::uint8_t {
         ContactBegin,
         ContactPersist,
@@ -34,9 +37,13 @@ class WorldBinding final {
         BodyWake,
         BodySleep,
         JointBreak,
+        Destroyed,
     };
 
     static void install(lua_State* L);
+
+    // Ties the world object at the index to its Lua state, so the listeners of `destroyed` hear the world end however it ends, such as with its owner, in the frame after it ended, and never once the object or its state is gone.
+    static void follow(lua_State* L, int index);
 
     // Gives the Lua world object at the index its state table, which keeps the data of its bodies.
     static void resetState(lua_State* L, int index);
@@ -49,6 +56,18 @@ class WorldBinding final {
     static void releaseHelper(lua_State* L, int worldIndex, int helperIndex);
 
   private:
+    // The world objects of the state by the address of their world, held weakly, so a world that ended finds the object of its listeners.
+    static constexpr const char* kWorlds = "haylen.physicsWorlds3D";
+
+    // The world that `world:destroy` ends, whose listeners that call hears itself, so their errors reach its caller.
+    inline static const haylen::physics3d::World* destroying = nullptr;
+
+    // Posts the listeners of `destroyed` of a world that ended in C++ to the next poll of the frame, once the world finished ending.
+    static void postDestroyed(haylen::core::Lifetime lifetime, haylen::core::JobSystem& jobs, lua_State* main, const std::weak_ptr<haylen::physics3d::World>& world);
+    static void announceDestroyed(lua_State* main, const std::weak_ptr<haylen::physics3d::World>& world);
+    static int callDestroyed(lua_State* L);
+    static void dispatchDestroyed(lua_State* L, int worldIndex);
+
     // A property that reads a getter of the world.
     template <auto Getter> static int get(lua_State* L) {
         lua::Stack::push(L, (check(L).*Getter)());
@@ -127,7 +146,7 @@ class WorldBinding final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::physics3d::WorldBinding::Event> : EnumTable<haylen::lua::physics3d::WorldBinding::Event> {
-    static constexpr std::array<Entry, 9> kNames{{
+    static constexpr std::array<Entry, 10> kNames{{
         {"contactBegin", Value::ContactBegin},
         {"contactPersist", Value::ContactPersist},
         {"contactEnd", Value::ContactEnd},
@@ -137,6 +156,7 @@ template <> struct EnumNames<haylen::lua::physics3d::WorldBinding::Event> : Enum
         {"bodyWake", Value::BodyWake},
         {"bodySleep", Value::BodySleep},
         {"jointBreak", Value::JointBreak},
+        {"destroyed", Value::Destroyed},
     }};
 };
 
