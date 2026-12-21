@@ -14,11 +14,11 @@ language.folder = 'localization/locale'
 function language.setup()
     local previous = {language = localization.language(), followingSystem = localization.followingSystem(), fallback = localization.fallback(), theme = ui.theme(), direction = ui.direction()}
     if not language.family then
-        local japanese = assets.font('fonts/mplus-1p-regular.ttf')
-        local arabic = assets.font('fonts/noto-sans-arabic-regular.ttf')
-        local devanagari = assets.font('fonts/noto-sans-devanagari-regular.ttf')
+        local japanese = assets.font('text/fonts/mplus-1p-regular.ttf')
+        local arabic = assets.font('text/fonts/noto-sans-arabic-regular.ttf')
+        local devanagari = assets.font('text/fonts/noto-sans-devanagari-regular.ttf')
         language.family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
-        language.codeFamily = graphics.newFontFamily({regular = assets.font('fonts/space-mono-regular.ttf'), fallbacks = {japanese, arabic, devanagari}})
+        language.codeFamily = graphics.newFontFamily({regular = assets.font('text/fonts/space-mono-regular.ttf'), fallbacks = {japanese, arabic, devanagari}})
         graphics.addFontFamily('text', language.family)
         graphics.addFontFamily('code', language.codeFamily)
     end

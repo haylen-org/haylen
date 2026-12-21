@@ -23,7 +23,7 @@ EventsTest.titleRoom = 96
 EventsTest.logSize = 24
 
 function EventsTest:frame(options)
-    self.font = assets.font('fonts/lilita-one-regular.ttf')
+    self.font = assets.font('text/fonts/lilita-one-regular.ttf')
     self.icons = assets.texture('events/icons.png', {filter = 'linear'})
     self.iconSources = {}
     for index, name in ipairs(EventsTest.iconNames) do

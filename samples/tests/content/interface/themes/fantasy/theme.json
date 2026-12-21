@@ -2,7 +2,7 @@
     "name": "fantasy",
     "imageFilter": "linear",
     "fontFiles": {
-        "lilitaOne": "fonts/lilita-one-regular.ttf"
+        "lilitaOne": "text/fonts/lilita-one-regular.ttf"
     },
     "fonts": {
         "body": {"font": "default", "size": 25},

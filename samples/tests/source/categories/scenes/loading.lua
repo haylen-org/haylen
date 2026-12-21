@@ -28,7 +28,7 @@ local LoadingView = haylen.class('LoadingView')
 
 function LoadingView:enter()
     self.shown = 0
-    self.font = assets.font('fonts/lilita-one-regular.ttf')
+    self.font = assets.font('text/fonts/lilita-one-regular.ttf')
 end
 
 function LoadingView:update(dt, progress, message)

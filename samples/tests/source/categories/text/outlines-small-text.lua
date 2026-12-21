@@ -13,7 +13,7 @@ OutlinesSmallText.sizes = {10, 14, 18, 24, 36, 56, 96}
 OutlinesSmallText.small = {9, 11, 13, 16, 20}
 OutlinesSmallText.backdrop = '#FF1A2030'
 OutlinesSmallText.code = [[
-local family = graphics.newFontFamily({regular = assets.font('fonts/fira-sans-regular.otf')})
+local family = graphics.newFontFamily({regular = assets.font('text/fonts/fira-sans-regular.otf')})
 graphics2d.drawText(family, 'WAVE Ty fall 17', x, y, {size = 36, outlineWidth = 5, outlineColor = '#FF203070'})
 graphics2d.drawText(family, 'Size 11: Wood 12, Stone 4', x, y, {size = 11, pixelSnap = true})
 local rich = graphics2d.newRichText('[outline=7 color=#FF6A1830]Rich WAVE[/outline]', {family = family, size = 48})]]

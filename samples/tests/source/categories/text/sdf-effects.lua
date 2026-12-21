@@ -11,7 +11,7 @@ local fonts = require('categories.text.fonts')
 local SdfEffects = haylen.class('SdfEffects', TextTest)
 
 SdfEffects.code = [[
-local font = assets.font('fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
+local font = assets.font('text/fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
 graphics2d.drawText(font, 'Outline', x, y, {size = 112, outlineWidth = 8, outlineColor = '#FF8A1E1E'})
 graphics2d.drawText(font, 'Shadow', x, y, {size = 112, shadowOffset = {10, 12}, shadowBlur = 8})
 local glow = graphics2d.newRichText('[glow=14 color=#FFFF8A00]Glow[/glow]', {family = family, size = 112})

@@ -66,7 +66,7 @@ function prompts.describe(binding)
 end
 
 function prompts.font()
-    prompts.labelFont = prompts.labelFont or assets.font('fonts/lilita-one-regular.ttf')
+    prompts.labelFont = prompts.labelFont or assets.font('text/fonts/lilita-one-regular.ttf')
     return prompts.labelFont
 end
 

@@ -33,7 +33,7 @@ function PhysicsTest:init(entry)
     PhysicsTest.super.init(self, entry)
     self.pointer = Pointer()
     self.timings = {}
-    self.labelFont = assets.font('fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
+    self.labelFont = assets.font('text/fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
     self.labelText = {size = 1, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 0}
     self.labelPlate = {kind = 'rectangle', radius = 0, color = PhysicsTest.plate, borderWidth = 0, borderColor = PhysicsTest.plateEdge, layer = 0}
     self.labelRect = {0, 0, 0, 0}

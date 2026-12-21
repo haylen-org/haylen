@@ -36,7 +36,7 @@ function playerData:ui()
         return
     end
     self.coin = self.coin or assets.texture('physics-2d/coin.png', {filter = 'linear'})
-    self.font = self.font or assets.font('fonts/lilita-one-regular.ttf')
+    self.font = self.font or assets.font('text/fonts/lilita-one-regular.ttf')
     local text = self.coins .. (self.coins == 1 and ' coin' or ' coins')
     local width = graphics2d.measureText(self.font, text, {size = 30})
     local right, top, height = corner[1] - 20, corner[2] + 20, 56

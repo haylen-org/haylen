@@ -139,7 +139,7 @@ function ShaderTest:drawPicture(cell, name, size, options)
 end
 
 function ShaderTest:font()
-    self.labelFont = self.labelFont or assets.font('fonts/lilita-one-regular.ttf')
+    self.labelFont = self.labelFont or assets.font('text/fonts/lilita-one-regular.ttf')
     return self.labelFont
 end
 

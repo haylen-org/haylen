@@ -59,7 +59,7 @@ end
 function LoadTime:enter()
     self.results = Results(self.entry.code)
     self.texture = assets.texture('shaders/images/planet.png', {filter = 'linear'})
-    self.font = assets.font('fonts/lilita-one-regular.ttf')
+    self.font = assets.font('text/fonts/lilita-one-regular.ttf')
     self.materials = {}
     self.started = haylen.frameIndex()
     self.loadFrames = 0

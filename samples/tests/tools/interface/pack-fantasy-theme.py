@@ -69,7 +69,7 @@ class FantasyTheme:
     DOCUMENT: ClassVar[dict[str, object]] = {
         "name": "fantasy",
         "imageFilter": "linear",
-        "fontFiles": {"lilitaOne": "fonts/lilita-one-regular.ttf"},
+        "fontFiles": {"lilitaOne": "text/fonts/lilita-one-regular.ttf"},
         "fonts": {
             "body": {"font": "lilitaOne", "size": 24},
             "caption": {"font": "lilitaOne", "size": 19},

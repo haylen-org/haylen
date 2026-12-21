@@ -11,7 +11,7 @@ local fonts = require('categories.text.fonts')
 local ColorEmoji = haylen.class('ColorEmoji', Test)
 
 ColorEmoji.code = [[
-local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
+local emoji = assets.font('text/fonts/noto-color-emoji-regular.ttf')
 graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {symbols, emoji}}))
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}, button = {font = 'chat'}}}, 'dark'))
 ui.label{text = 'Party time 🎉'}
@@ -27,10 +27,10 @@ function ColorEmoji.register()
     if ColorEmoji.registered then
         return
     end
-    local fallbacks = {fonts.load('symbols'), assets.font('fonts/noto-color-emoji-regular.ttf')}
+    local fallbacks = {fonts.load('symbols'), assets.font('text/fonts/noto-color-emoji-regular.ttf')}
     graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = fallbacks}))
     graphics.addFontFamily('chat-code', graphics.newFontFamily({regular = fonts.load('mono'), fallbacks = fallbacks}))
-    graphics.addFontFamily('layers', assets.font('fonts/bungee-color-regular.ttf'))
+    graphics.addFontFamily('layers', assets.font('text/fonts/bungee-color-regular.ttf'))
     ColorEmoji.registered = true
 end
 

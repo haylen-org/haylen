@@ -27,7 +27,7 @@ function Card:init(options)
     self.stage = options.stage
     self.transparent = self.stage ~= nil
     self.scenery = Scenery()
-    self.font = assets.font('fonts/lilita-one-regular.ttf')
+    self.font = assets.font('text/fonts/lilita-one-regular.ttf')
     self.camera = graphics2d.newCamera()
     self.camera.anchor = 'center'
     self.camera.position = {0, 0}

@@ -49,7 +49,7 @@ function Interpolation:enter()
         focus = 'scale',
     }
     haylen.setTimeScale(0.1)
-    self.codeFont = assets.font('fonts/space-mono-regular.ttf', {bakeSize = 64, spread = 16})
+    self.codeFont = assets.font('text/fonts/space-mono-regular.ttf', {bakeSize = 64, spread = 16})
     self.codeText = {size = 1, color = '#FFE8EAF2', anchor = {0.5, 0.5}, layer = 41}
     self.codePlate = {kind = 'rectangle', radius = 0, color = '#E6232938', borderWidth = 0, borderColor = '#FF15172A', layer = 40}
     self.codeRect = {0, 0, 0, 0}

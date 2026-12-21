@@ -10,7 +10,7 @@ local fonts = require('categories.text.fonts')
 local Sizes = haylen.class('Sizes', TextTest)
 
 Sizes.code = [[
-local serif = assets.font('fonts/crimson-text-regular.ttf')
+local serif = assets.font('text/fonts/crimson-text-regular.ttf')
 graphics2d.drawText(serif, 'Black sphinx', 64, y, {size = 12})
 y = y + serif:lineHeight(12) + 6
 local baseline = middle + serif:capHeight(size) / 2  -- Centers the capitals at any size.

@@ -9,7 +9,7 @@ local fonts = require('categories.text.fonts')
 local Alignment = haylen.class('Alignment', TextTest)
 
 Alignment.code = [[
-local font = assets.font('fonts/crimson-text-regular.ttf')
+local font = assets.font('text/fonts/crimson-text-regular.ttf')
 graphics2d.drawText(font, story, x, y, {size = 30, maxWidth = 400, align = 'fill'})
 graphics2d.drawText(font, 'Anchored', x, y, {size = 44, anchor = {1, 1}})
 graphics2d.drawText(font, 'Turned', x, y, {size = 44, anchor = {0.5, 0.5}, rotation = 0.3})

@@ -10,8 +10,8 @@ local fonts = require('categories.text.fonts')
 local Fallback = haylen.class('Fallback', TextTest)
 
 Fallback.code = [[
-local cjk = assets.font('fonts/mplus-1p-regular.ttf')
-local symbols = assets.font('fonts/noto-sans-symbols-2-regular.ttf')
+local cjk = assets.font('text/fonts/mplus-1p-regular.ttf')
+local symbols = assets.font('text/fonts/noto-sans-symbols-2-regular.ttf')
 local family = graphics.newFontFamily({regular = serif, fallbacks = {cjk, symbols}})
 local line = graphics2d.newRichText(japanese, {family = family, size = 34})
 local font, syntheticBold = family:resolve(star, {bold = true})]]

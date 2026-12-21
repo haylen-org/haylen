@@ -21,7 +21,7 @@ Playback.states = {loading = 'loading', ready = 'ready', playing = 'playing', pa
 
 function Playback:enter()
     self.events = {}
-    self.font = assets.font('fonts/lilita-one-regular.ttf')
+    self.font = assets.font('text/fonts/lilita-one-regular.ttf')
     self.clip = video.load('video/clip.mp4', {autoplay = true, loop = true, owner = self})
     self.clip:on('ready', function()
         self:note(string.format('Ready: %d by %d pixels, %.2f seconds.', self.clip.width, self.clip.height, self.clip.duration))
