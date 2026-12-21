@@ -597,10 +597,42 @@ void AppConfig::readAudio(const JsonReader& section, AppConfig& config) {
 }
 
 void AppConfig::readInput(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"mouseAsTouch", "touchAsMouse", "scrollSpeed"});
+    section.requireObject({"mouseAsTouch", "touchAsMouse", "scrollSpeed", "returnHold"});
     section.readInto("mouseAsTouch", config.input.mouseAsTouch);
     section.readInto("touchAsMouse", config.input.touchAsMouse);
     readPositive(section, "scrollSpeed", config.input.scrollSpeed);
+
+    if (const std::optional<JsonReader> returnHold = section.find("returnHold")) {
+        readReturnHold(*returnHold, config);
+    }
+}
+
+void AppConfig::readReturnHold(const JsonReader& section, AppConfig& config) {
+    section.requireObject({"escape", "playPause", "gamepad", "fingers", "back"});
+    readChoice(section, "escape", config.input.returnHold.escape);
+    readChoice(section, "playPause", config.input.returnHold.playPause);
+    readChoice(section, "gamepad", config.input.returnHold.gamepad);
+    readChoice(section, "fingers", config.input.returnHold.fingers);
+    readChoice(section, "back", config.input.returnHold.back);
+}
+
+void AppConfig::readChoice(const JsonReader& section, std::string_view key, std::optional<bool>& target) {
+    if (const std::optional<JsonReader> found = section.find(key)) {
+        target = found->readBool();
+    }
+}
+
+// Only the gestures that the app chose appear, since the others follow the launcher.
+Json AppConfig::getReturnHoldJson() const {
+    Json json = Json::object();
+    const std::array<std::pair<std::string_view, const std::optional<bool>*>, 5> choices{{{"escape", &input.returnHold.escape}, {"playPause", &input.returnHold.playPause}, {"gamepad", &input.returnHold.gamepad}, {"fingers", &input.returnHold.fingers}, {"back", &input.returnHold.back}}};
+    for (const auto& [key, choice] : choices) {
+        if (choice->has_value()) {
+            json[std::string(key)] = **choice;
+        }
+    }
+
+    return json;
 }
 
 void AppConfig::readUi(const JsonReader& section, AppConfig& config) {
@@ -840,7 +872,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", core::EnumNames<viewport::ScalingPolicy>::name(scaling)}}}, {"orientation", core::EnumNames<platform::Orientation>::name(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", core::EnumNames<audio::Session::Category>::name(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", core::EnumNames<audio::OutputSettings::Latency>::name(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}, {"returnHold", getReturnHoldJson()}}}, {"ui", {{"scaleMode", std::string(core::EnumNames<ui::Scaling::Mode>::name(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;

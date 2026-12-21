@@ -95,7 +95,19 @@
             "properties": {
                 "mouseAsTouch": {"type": "boolean"},
                 "touchAsMouse": {"type": "boolean"},
-                "scrollSpeed": {"type": "number", "exclusiveMinimum": 0}
+                "scrollSpeed": {"type": "number", "exclusiveMinimum": 0},
+                "returnHold": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Turns each gesture of the hold that leaves the app, when another app launches it, on or off whatever the launcher picked, such as a game whose held button fires. A gesture without a value follows the launcher.",
+                    "properties": {
+                        "escape": {"type": "boolean"},
+                        "playPause": {"type": "boolean"},
+                        "gamepad": {"type": "boolean"},
+                        "fingers": {"type": "boolean"},
+                        "back": {"type": "boolean"}
+                    }
+                }
             }
         },
         "ui": {

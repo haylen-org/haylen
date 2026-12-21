@@ -10,6 +10,7 @@ void LaunchStack::push(std::shared_ptr<io::Package> package, const core::Engine:
     launchers.push_back({.package = std::move(package), .start = std::exchange(current, {})});
     current.nativeAccess = nativeAccess;
     current.returnOverlay = request.returnOverlay;
+    current.returnHold = request.returnHold;
 }
 
 LaunchStack::Return LaunchStack::pop() {

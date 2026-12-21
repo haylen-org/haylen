@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import androidx.activity.BackEventCompat;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
@@ -89,6 +90,10 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     HaylenOutputs outputs;
     private OnBackPressedCallback backCallback;
     private final HaylenTouchpadSwipe touchpadSwipe = new HaylenTouchpadSwipe();
+    // Whether the activity runs on a TV, whose remote reports the press and the release of back.
+    private boolean television;
+    // Whether the app heard back go down and waits for its release, which reaches it as the release of escape.
+    private boolean backHeld;
     // The status bar of the meta-data of the activity.
     private int launchedStatusBar;
     // Whether the app keeps the screen on, which outlives the activity, so an activity that the system creates again keeps the screen on too.
@@ -119,7 +124,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
             reportLink(link);
         }
 
-        nativeTelevision(isTelevision(this));
+        television = isTelevision(this);
+        nativeTelevision(television);
         nativeDensity(getResources().getDisplayMetrics().density);
         nativeOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
         accessibility.register();
@@ -145,8 +151,18 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         backCallback = new OnBackPressedCallback(backCaptured) {
             @Override
+            public void handleOnBackStarted(BackEventCompat event) {
+                pressBack();
+            }
+
+            @Override
             public void handleOnBackPressed() {
                 onBack();
+            }
+
+            @Override
+            public void handleOnBackCancelled() {
+                releaseBack();
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
@@ -298,6 +314,15 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_UP && event.getKeyCode() != KeyEvent.KEYCODE_BACK && onKeyUp(event.getKeyCode(), event)) {
             return true;
+        }
+
+        // Android 12 and earlier hand back to the window as keys, whose press the back callback never hears, and a release that the system cancels reaches no back callback either.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && backCallback.isEnabled()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                pressBack();
+            } else if (event.getAction() == KeyEvent.ACTION_UP && event.isCanceled()) {
+                releaseBack();
+            }
         }
 
         return super.dispatchKeyEvent(event);
@@ -675,11 +700,35 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return edges;
     }
 
-    // Back lets the text field being edited go first, and otherwise reaches the engine as escape.
+    // Back lets the text field being edited go first, and otherwise reaches the engine as escape: on a TV from the press of its remote to the release, so a launcher or an app may hold it to leave, and elsewhere as one press once the back gesture completes.
     private void onBack() {
+        if (backHeld) {
+            releaseBack();
+            return;
+        }
+
         if (!textInput.dismiss()) {
             nativeBack();
         }
+    }
+
+    // Android 14 and later report the press of back on a TV remote as the start of the back callback, and Android 12 and earlier as a key, while Android 13 reports only its release, which reaches the app as one press.
+    private void pressBack() {
+        if (!television || textInput.isEditing()) {
+            return;
+        }
+
+        backHeld = true;
+        nativeBackKey(true);
+    }
+
+    private void releaseBack() {
+        if (!backHeld) {
+            return;
+        }
+
+        backHeld = false;
+        nativeBackKey(false);
     }
 
     // A TV runs in the television UI mode, and some TV devices tell it only through the leanback feature.
@@ -742,4 +791,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeOrientation(boolean portrait);
 
     private static native void nativeBack();
+
+    private static native void nativeBackKey(boolean down);
 }

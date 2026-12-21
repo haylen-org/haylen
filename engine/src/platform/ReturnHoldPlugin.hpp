@@ -1,15 +1,17 @@
 #pragma once
 
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
+#include "haylen/platform/ReturnHoldGestures.hpp"
 #include "platform/ReturnHold.hpp"
 
 namespace haylen::platform {
 
 class LaunchStack;
 
-// Leaves an app that another app launched once the person holds the way back of the device, as `platform::ReturnHold` describes, and shows the progress of the hold over the app. An app that nothing launched has no way back to take, so the plugin follows nothing there.
+// Leaves an app that another app launched once the person holds one of the gestures that the launcher and the launched app chose, as `platform::ReturnHold` describes, and shows the progress of the hold over the app. An app that nothing launched has no way back to take, so the plugin follows nothing there.
 class ReturnHoldPlugin final : public core::Plugin {
   public:
     // The launches tell the colors of the panel that the app that launched the one that plays named.
@@ -27,6 +29,8 @@ class ReturnHoldPlugin final : public core::Plugin {
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    [[nodiscard]] static ReturnHoldGestures chooseGestures(const ReturnHoldGestures& launcher, const core::AppConfig::Input::ReturnHold& app) noexcept;
+
     // Whether a hold lasts, whose progress shows once it lasted long enough.
     [[nodiscard]] bool isMoving() const;
 

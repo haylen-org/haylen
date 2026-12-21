@@ -99,6 +99,11 @@ final class HaylenTextInput {
         onUiThread(input -> input.editMenu.hide());
     }
 
+    // Whether a field of the app edits, which back lets go of before it reaches the app.
+    boolean isEditing() {
+        return active != null;
+    }
+
     // Lets the field being edited go, as the back button does, and returns whether a field was being edited.
     boolean dismiss() {
         return active != null && active.dismiss();

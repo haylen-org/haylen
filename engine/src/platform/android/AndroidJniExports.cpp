@@ -150,6 +150,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBack(JNIEnv*, jclass
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBack(); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeBackKey(JNIEnv*, jclass, jboolean down) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidKeys::receiveBackKey(down == JNI_TRUE); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenSystemState_nativeTheme(JNIEnv*, jclass, jboolean dark) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getSystemState().reportTheme(dark == JNI_TRUE ? haylen::platform::Theme::Dark : haylen::platform::Theme::Light); });
 }

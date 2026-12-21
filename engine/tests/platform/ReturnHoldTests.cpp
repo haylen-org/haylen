@@ -100,7 +100,7 @@ TEST_F(ReturnHoldTest, CompletesForMenuAndOptionsOfAGamepadHeldTogether) {
     EXPECT_TRUE(hold(ReturnHold::kSeconds * 0.6F));
 }
 
-// A back button alone is a button of the app, such as B or Circle that a game jumps or cancels with, so holding it never fills the hold.
+// A back button alone is a button of the app, such as B or Circle that a game jumps or cancels with, so holding it never fills the hold while the gesture `back` is off, as it is by default.
 TEST_F(ReturnHoldTest, IgnoresABackButtonHeldAlone) {
     input.updateGamepads(gamepads);
     for (const input::GamepadButton button : {input::GamepadButton::Back, input::GamepadButton::Start, input::GamepadButton::East}) {
@@ -113,6 +113,21 @@ TEST_F(ReturnHoldTest, IgnoresABackButtonHeldAlone) {
     // The back button of the platform reaches the app as escape, such as the Menu button of the Apple TV remote, which B and Circle of a gamepad press there.
     returnHold.handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true}, 1.0F);
     EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+}
+
+// A gesture that is off is plain input of the app, and the back button of a TV remote, off by default, fills the hold once it is on, while a back that reaches the app as one press never does.
+TEST_F(ReturnHoldTest, CountsOnlyTheGesturesThatAreOn) {
+    returnHold.setGestures({.escape = false, .back = true});
+    returnHold.handleEvent(key(Event::Type::KeyDown), 1.0F);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+    returnHold.handleEvent(key(Event::Type::KeyUp), 1.0F);
+
+    returnHold.handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true}, 1.0F);
+    returnHold.handleEvent({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true}, 1.0F);
+    EXPECT_FALSE(hold(ReturnHold::kSeconds * 2.0F));
+
+    returnHold.handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true}, 1.0F);
+    EXPECT_TRUE(hold(ReturnHold::kSeconds + 0.1F));
 }
 
 // The two buttons of the combination belong to one gamepad, so two players who each hold one never leave.
@@ -158,6 +173,20 @@ TEST(ReturnHoldPluginTest, LeavesOnlyALaunchedApp) {
     fixture.frames(60);
     EXPECT_FALSE(fixture.engine().isLaunched());
     EXPECT_TRUE(fixture.engine().isRunning());
+}
+
+// The launched app turns off a gesture that its input needs, such as a game whose held Escape aims, and turns on another.
+TEST(ReturnHoldPluginTest, FollowsTheGesturesOfTheLaunchedApp) {
+    test::EngineFixture fixture;
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest", "input": {"returnHold": {"escape": false, "back": true}}})"}});
+    fixture.engine().handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape});
+    fixture.frames(180);
+    EXPECT_TRUE(fixture.engine().isLaunched());
+
+    fixture.engine().handleEvent({.type = Event::Type::KeyUp, .key = input::Key::Escape});
+    fixture.engine().handleEvent({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true});
+    fixture.frames(120);
+    EXPECT_FALSE(fixture.engine().isLaunched());
 }
 
 // A launched app leaves for Menu and Options held together on a gamepad, and a back button held alone stays a button of the app.

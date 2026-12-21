@@ -17,6 +17,7 @@
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/ReturnHoldGestures.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
 #include "runtime/Owners.hpp"
@@ -104,6 +105,13 @@ TEST(CoreLuaTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     EXPECT_EQ(style.track, math::Color::fromHex(0x11131CFFU));
     EXPECT_EQ(style.progress, math::Color::fromHex(0x6A50E5FFU));
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {returnOverlay = {delay = 3}})").find("Unknown option \"delay\"."), std::string::npos);
+    fixture.runLua("require('haylen').launch('" + path + "', {returnHold = {escape = false, back = true}})");
+    ASSERT_TRUE(fixture.engine().getLaunchRequest().has_value());
+    const platform::ReturnHoldGestures& gestures = fixture.engine().getLaunchRequest()->returnHold;
+    EXPECT_FALSE(gestures.escape);
+    EXPECT_TRUE(gestures.back);
+    EXPECT_TRUE(gestures.fingers);
+    EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {returnHold = {home = true}})").find("Unknown option \"home\"."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + (guest.getPath() / "missing.zip").generic_string() + "')").find("No app package is at"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {developmentServer = 'http://192.168.0.10:8000/'})").find("The development server \"http://192.168.0.10:8000/\" is not an address that starts with \"ws://\" or \"wss://\"."), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {server = 'ws://192.168.0.10:8000/'})").find("Unknown option \"server\"."), std::string::npos);

@@ -59,7 +59,7 @@ int CoreBinding::rootQuit(lua_State* L) {
     return 0;
 }
 
-// Runs the app package at a path of the file system with `haylen.launch(path, options)` once this frame ends, named after the option `address` that it came from when its `haylen.json` names no identifier, in development when the option `developmentServer` names the server that sends its saved files, without native code when `nativeAccess` is false, and the app that launched it starts again when it quits.
+// Runs the app package at a path of the file system with `haylen.launch(path, options)` once this frame ends, named after the option `address` that it came from when its `haylen.json` names no identifier, in development when the option `developmentServer` names the server that sends its saved files, without native code when `nativeAccess` is false, with the colors of `returnOverlay` and the gestures of `returnHold` for the hold that leaves it, and the app that launched it starts again when it quits.
 int CoreBinding::rootLaunch(lua_State* L) {
     haylen::core::Engine::Launch launch{.package = lua::Stack::read<std::string_view>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
@@ -85,6 +85,18 @@ int CoreBinding::rootLaunch(lua_State* L) {
             lua::Table::readField(L, -1, "text", launch.returnOverlay.text);
             lua::Table::readField(L, -1, "track", launch.returnOverlay.track);
             lua::Table::readField(L, -1, "progress", launch.returnOverlay.progress);
+        }
+        lua_pop(L, 1);
+
+        lua_getfield(L, 2, "returnHold");
+        if (!lua_isnil(L, -1)) {
+            luaL_checktype(L, -1, LUA_TTABLE);
+            lua::Table::checkFields(L, -1, {kReturnHoldFields});
+            lua::Table::readField(L, -1, "escape", launch.returnHold.escape);
+            lua::Table::readField(L, -1, "playPause", launch.returnHold.playPause);
+            lua::Table::readField(L, -1, "gamepad", launch.returnHold.gamepad);
+            lua::Table::readField(L, -1, "fingers", launch.returnHold.fingers);
+            lua::Table::readField(L, -1, "back", launch.returnHold.back);
         }
         lua_pop(L, 1);
     }

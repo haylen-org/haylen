@@ -109,11 +109,20 @@ struct AppConfig {
         bool muteOnFocusLoss = false;
     };
 
-    // Whether the mouse acts as a finger, so an app made for touch screens runs with a mouse, and whether a finger acts as the mouse, so an app that reads the mouse runs on a touch screen. Both change at run time through `input::PointerEmulation`. The scroll speed multiplies every scroll of the wheels and the trackpads, and changes at run time through `input::Input`.
+    // Whether the mouse acts as a finger, so an app made for touch screens runs with a mouse, and whether a finger acts as the mouse, so an app that reads the mouse runs on a touch screen. Both change at run time through `input::PointerEmulation`. The scroll speed multiplies every scroll of the wheels and the trackpads, and changes at run time through `input::Input`. The return hold turns each gesture of `platform::ReturnHoldGestures` on or off for the app when another app launches it, whatever the launcher picked, and a gesture without a value follows the launcher.
     struct Input {
+        struct ReturnHold {
+            std::optional<bool> escape;
+            std::optional<bool> playPause;
+            std::optional<bool> gamepad;
+            std::optional<bool> fingers;
+            std::optional<bool> back;
+        };
+
         bool mouseAsTouch = false;
         bool touchAsMouse = false;
         float scrollSpeed = 1.0F;
+        ReturnHold returnHold{};
     };
 
     // The debug statistics and the debug drawings the app starts with, whether counted objects publish `objectCreated` and `objectDestroyed`, whether the developer console works outside development, the safe area to simulate instead of the one of the device and whether the safe area shows over the app.
@@ -291,6 +300,9 @@ struct AppConfig {
     static void readLifecycle(const JsonReader& section, AppConfig& config);
     static void readAudio(const JsonReader& section, AppConfig& config);
     static void readInput(const JsonReader& section, AppConfig& config);
+    static void readReturnHold(const JsonReader& section, AppConfig& config);
+    static void readChoice(const JsonReader& section, std::string_view key, std::optional<bool>& target);
+    [[nodiscard]] Json getReturnHoldJson() const;
     static void readUi(const JsonReader& section, AppConfig& config);
     static void readDebug(const JsonReader& section, AppConfig& config);
     [[nodiscard]] static Content::Updates readUpdates(const JsonReader& section);

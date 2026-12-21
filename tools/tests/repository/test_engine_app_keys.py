@@ -18,6 +18,7 @@ class EngineAppKeysTest:
         "Updates": ("properties", "content", "properties", "updates", "properties"),
         "DeliveryRule": ("properties", "content", "properties", "delivery", "items", "properties"),
         "Plugin": ("$defs", "pluginEntry", "properties"),
+        "ReturnHold": ("properties", "input", "properties", "returnHold", "properties"),
     }
     KNOWN_KEYS = re.compile(r'requireKnownKeys\(\w+, \{([^}]*)\}, "((?:[^"\\]|\\.)*)"')
     WORLD_SETTINGS = Repository.ENGINE / "include" / "haylen" / "3d" / "physics" / "WorldSettings.hpp"

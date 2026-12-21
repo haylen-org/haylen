@@ -12,6 +12,7 @@ namespace haylen::platform {
 void ReturnHold::cancel() noexcept {
     escapeHeld = false;
     pauseHeld = false;
+    backHeld = false;
     fingers.clear();
 }
 
@@ -19,7 +20,9 @@ void ReturnHold::handleEvent(const Event& event, float pointScale) {
     switch (event.type) {
     case Event::Type::KeyDown:
     case Event::Type::KeyUp:
-        if (event.key == input::Key::Escape && !event.fromBackButton) {
+        if (event.key == input::Key::Escape && event.fromBackButton) {
+            backHeld = event.type == Event::Type::KeyDown;
+        } else if (event.key == input::Key::Escape) {
             escapeHeld = event.type == Event::Type::KeyDown;
         } else if (event.key == input::Key::Pause) {
             pauseHeld = event.type == Event::Type::KeyDown;
@@ -87,9 +90,14 @@ bool ReturnHold::isCombinationHeld(const input::GamepadState& gamepad) noexcept 
 }
 
 bool ReturnHold::isHolding(const input::Input& input) const noexcept {
-    const bool fingersHeld = static_cast<int>(fingers.size()) == kFingers && std::ranges::all_of(fingers, &Finger::still);
-    if (escapeHeld || pauseHeld || fingersHeld) {
+    const bool keyHeld = (gestures.escape && escapeHeld) || (gestures.playPause && pauseHeld) || (gestures.back && backHeld);
+    const bool fingersHeld = gestures.fingers && static_cast<int>(fingers.size()) == kFingers && std::ranges::all_of(fingers, &Finger::still);
+    if (keyHeld || fingersHeld) {
         return true;
+    }
+
+    if (!gestures.gamepad) {
+        return false;
     }
 
     for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {

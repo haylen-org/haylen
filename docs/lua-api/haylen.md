@@ -628,18 +628,25 @@ haylen.quit({status = broken == 0 and 0 or 1})
 
 Runs another app package in place of this app, once the current frame ends. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. The launched app starts with a new engine and a new Lua state. Use it for an app that opens other apps, such as one that downloads a package and plays it.
 
-When the launched app quits, this app starts again from its own package. The launched app quits through [`haylen.quit`](#haylenquitoptions), the Close button of its error screen, or a hold that the launched app cannot take, which works on every device:
+When the launched app quits, this app starts again from its own package. The launched app quits through [`haylen.quit`](#haylenquitoptions), the Close button of its error screen, the Home of the system, or the return hold: a gesture held for 1.5 seconds. Each gesture is an option, which the launcher picks with `returnHold` and the launched app turns on or off with [`input.returnHold`](../reference/haylen-json.md#input-and-ui) of its `haylen.json`, such as a game whose held Escape aims:
 
-| Device | Hold for 1.5 seconds |
-| --- | --- |
-| Keyboard, on desktops, the web, Mac Catalyst and tablets with a keyboard | `Escape` |
-| Apple TV and Android TV remotes | Play and pause, since the Apple TV takes a hold of its Menu button to the Home screen of the system |
-| Gamepad, on every platform | Menu and Options together, the buttons that are also called Start and Select, such as Menu and View of an Xbox controller or Options and Create of a PlayStation controller |
-| Touch screen | Three fingers that stay still |
+| Gesture | Key | Default | Hold for 1.5 seconds |
+| --- | --- | --- | --- |
+| Keyboard, on desktops, the web, Mac Catalyst and tablets with a keyboard | `escape` | on | `Escape` |
+| Apple TV and Android TV remotes | `playPause` | on | Play and pause, since the Apple TV takes a hold of its Menu button to the Home screen of the system |
+| Gamepad, on every platform | `gamepad` | on | Menu and Options together, the buttons that are also called Start and Select, such as Menu and View of an Xbox controller or Options and Create of a PlayStation controller |
+| Touch screen | `fingers` | on | Three fingers that stay still |
+| TV remote without play and pause, such as many Android TV remotes | `back` | off | Back |
 
-A back button alone never fills the bar: the back button of Android, the Menu button of the Apple TV remote, and the B, Circle and View buttons of a gamepad, which games use as buttons of their own. They reach the launched app as always, and no single press ends it: the launched app hears the back button of the platform as the `escape` key, also at its root, and B and Circle of a gamepad as the east button. Some Android TV remotes have no play and pause button. There, a launched app leaves through the hold of a gamepad or a keyboard, or through `haylen.quit`.
+The gesture `back` is off by default, since apps take back as a button of their own. Turn it on for a launcher that runs on Android TV, whose remotes often have no play and pause. It counts a back button whose press and release the platform reports: the remote of Android TV from Android 14 on and up to Android 12, while Android 13 reports only the release of back, which reaches the app as one press, and the Menu button of the Apple TV remote, whose hold leaves to the Home screen of the system first. The back button of a phone and the B, Circle and View buttons of a gamepad reach the launched app as always, and no single press ends it: the launched app hears the back button of the platform as the `escape` key, also at its root, and B and Circle of a gamepad as the east button.
 
 Apple Vision Pro has the holds of a keyboard and a gamepad, since a pinch there acts as one finger. On the Apple TV, the Escape key of a keyboard is the Menu button of the remote, so a keyboard there leaves through play and pause or a gamepad. The launched app hears the keys, buttons and fingers of the hold as always, so a short press does what the app does with it. A panel at the top of the screen fills its bar while the hold lasts. The release that ends the hold never reaches the app that starts again, and the buttons of a gamepad that are still down when it starts reach it only once they are pressed again. A launched app can launch another app in turn.
+
+```lua
+local haylen = require('haylen')
+
+haylen.launch(path, {returnHold = {back = true}})
+```
 
 The links that open the process, such as those of a URL scheme that the plugins of this app declare, belong to this app, since the system knows only its schemes. A link that arrives while a launched app plays ends that app, and every app it launched, and this app hears the link as [`linkOpened`](events.md#app-and-plugins) once it starts again. So an app that opens other apps from links, such as from a QR code that the camera of the system reads, takes the next link while it plays one.
 
@@ -650,6 +657,7 @@ The table `options` is optional.
 | `address` | string | none | The address that the package came from, such as `https://example.com/apps/demo.zip`, which names a launched app whose `haylen.json` names no identifier, as the [distribution guide](../tools/distribution.md#identifier) describes. So two packages that a launcher downloads to one file never share an identifier or their storage. Without it, the resolved path of the package names such an app. |
 | `developmentServer` | string | none | The `ws://` or `wss://` address of a development server, with its token, which plays the launched app in development. The server sends the files saved on the machine of the developer, which [hot reload](../core/lua.md#hot-reload) applies in place, and the keys of the run restart the app and reach its developer console. An app without it plays as it is. |
 | `returnOverlay` | table | engine palette | Colors of the panel the engine draws while the player holds the return gesture. Optional fields `panel`, `border`, `text`, `track` and `progress` each take a color. |
+| `returnHold` | table | the defaults above | The gestures of the return hold. Optional fields `escape`, `playPause`, `gamepad`, `fingers` and `back` each take a boolean, and the launched app decides each gesture that its `input.returnHold` names. |
 | `nativeAccess` | boolean | `true` | Whether the launched app reaches native code. With `false` the launched app has no `ffi`, `process` or [`haylen.native`](native.md) module, as a global or through `require`, and no `io.popen` or `os.execute`, so it reaches the system only through the modules of the engine and the plugins of this app. Use it for apps that come from addresses that people give. |
 
 An app launched without native access passes that limit on: every app it launches has no native access either, whatever its options say. Requiring one of those modules there raises `The app that launched this app gave it no native access, so the module "ffi" is not available.`, with the name of the module. The app that launched it keeps its own native access for its return.

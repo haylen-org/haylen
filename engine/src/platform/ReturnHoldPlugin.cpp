@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
@@ -28,6 +29,8 @@ void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
 }
 
 void ReturnHoldPlugin::start(core::Engine& engine) {
+    hold.setGestures(chooseGestures(launches.getReturnHold(), engine.getConfig().input.returnHold));
+
     core::EventBus& events = engine.getEvents();
     listeners.add(events.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { hold.cancel(); }));
     listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { hold.cancel(); }));
@@ -39,6 +42,17 @@ void ReturnHoldPlugin::start(core::Engine& engine) {
         }
     }, getLifetime()));
     // clang-format on
+}
+
+// The launched app decides each gesture that its `haylen.json` names, since its input may need it, and the launcher decides the others.
+ReturnHoldGestures ReturnHoldPlugin::chooseGestures(const ReturnHoldGestures& launcher, const core::AppConfig::Input::ReturnHold& app) noexcept {
+    return {
+        .escape = app.escape.value_or(launcher.escape),
+        .playPause = app.playPause.value_or(launcher.playPause),
+        .gamepad = app.gamepad.value_or(launcher.gamepad),
+        .fingers = app.fingers.value_or(launcher.fingers),
+        .back = app.back.value_or(launcher.back),
+    };
 }
 
 void ReturnHoldPlugin::stop(core::Engine&) {

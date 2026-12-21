@@ -29,6 +29,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/ReturnHoldGestures.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 
 namespace haylen::platform {
@@ -550,13 +551,14 @@ class Engine final {
     [[nodiscard]] bool isRestartRequested() const noexcept;
 
     // The app that `requestLaunch` runs: the package at a path, a folder or a zip file, the address of the development server that plays it in development with hot reload, or an empty text for an app that plays as it is, and whether it reaches native code. Without native access the app and every app it launches in turn have no `ffi`, `process` or `haylen.native` module and no `io.popen` or `os.execute`, so it reaches the system only through the engine and the plugins of the process.
-    // The package to run, the address it came from, which names an app whose `haylen.json` names no identifier, such as the address that a launcher downloaded it from, the development server that sends its saved files and whether it reaches native code.
+    // The package to run, the address it came from, which names an app whose `haylen.json` names no identifier, such as the address that a launcher downloaded it from, the development server that sends its saved files, whether it reaches native code, and the colors and the gestures of the hold that leaves it, `platform::ReturnHoldGestures`.
     struct Launch {
         std::filesystem::path package;
         std::optional<std::string> address{};
         std::string developmentServer{};
         bool nativeAccess = true;
         platform::ReturnOverlayStyle returnOverlay{};
+        platform::ReturnHoldGestures returnHold{};
     };
 
     // Asks the runtime to run an app in place of this app once this frame ends, and to start this app again when that app quits. Throws `std::invalid_argument` when nothing is at the path, the address holds no "://" or the development server is not a "ws://" or "wss://" address.
