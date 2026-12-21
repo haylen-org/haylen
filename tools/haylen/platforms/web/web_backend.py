@@ -15,6 +15,8 @@ from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuild_request import PrebuildRequest
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -29,6 +31,7 @@ from haylen.platforms.web.web_app_check import WebAppCheck
 from haylen.platforms.web.web_contributions import WebContributions
 from haylen.platforms.web.web_launcher import WebLauncher
 from haylen.platforms.web.web_platform import WebPlatform
+from haylen.platforms.web.web_prebuild import WebPrebuild
 from haylen.platforms.web.web_project import WebProject
 from haylen.platforms.web.web_runtime import WebRuntime
 from haylen.platforms.web.web_site import WebSite
@@ -54,7 +57,7 @@ class WebBackend(PlatformBackend):
             release_profile=WebPlatform.RELEASE_PROFILE,
             description="A site that runs the app in a browser through WebGPU or WebGL2.",
         )
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.CHECK})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.CHECK})
         return PlatformDescription(
             name=WebBackend.NAME,
             contract=Contract.BACKEND,
@@ -119,6 +122,9 @@ class WebBackend(PlatformBackend):
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return WebVerifier(self.context).verify(product)
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        return WebPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         WebLauncher(self.context).run(product, launch)

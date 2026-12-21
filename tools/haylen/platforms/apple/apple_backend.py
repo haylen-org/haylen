@@ -15,6 +15,8 @@ from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuild_request import PrebuildRequest
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -32,6 +34,7 @@ from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_launcher import AppleLauncher
 from haylen.platforms.apple.apple_platform import ApplePlatform
+from haylen.platforms.apple.apple_prebuild import ApplePrebuild
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.apple_verifier import AppleVerifier
@@ -52,7 +55,7 @@ class AppleBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         host = Host.architecture()
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES, Operation.TEST, Operation.CHECK})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.DEVICES, Operation.TEST, Operation.CHECK})
         targets = tuple(target.describe(host) for target in ApplePlatform.ALL)
         return PlatformDescription(
             name=AppleBackend.NAME,
@@ -140,6 +143,9 @@ class AppleBackend(PlatformBackend):
 
     def devices(self) -> tuple[Device, ...]:
         return AppleDevices(self.context).all()
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        return ApplePrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.prepared.product.target_name))

@@ -865,7 +865,7 @@ The engine part of a plugin is a plugin of the [plugin contract](../core/plugins
 
 ### Prebuilt engine parts
 
-A plugin that ships without its source names the folder of its prebuilt binaries in `prebuilt` instead of `cmake`. The command `haylen plugin package` writes that folder with `haylen-engine-part.json`, which records the version of the plugin contract that built the binaries, the id, version and entry of the plugin and one slice for each target, kind and set of architectures, with the SHA-256 of every file.
+A plugin that ships without its source names the folder of its prebuilt binaries in `prebuilt` instead of `cmake`. The command [`haylen plugin package`](../reference/commands.md#plugin-package) writes that folder with `haylen-engine-part.json`, which records the version of the plugin contract that built the binaries, the id, version and entry of the plugin and one slice for each target, kind and set of architectures, with the SHA-256 of every file.
 
 ```json
 "parts": {
@@ -882,6 +882,15 @@ The preparation reads the slices of the target of every architecture and stops w
 | Apple platforms | Static | The app links the static library of the slice of its target, which holds every architecture of the slice. |
 | Android, the web and Linux | Static | The CMake project of the app imports the static library of each architecture as the target `haylen-plugin-<id>`, which Android picks by `ANDROID_ABI`. |
 | Windows | Shared | The app links the import library of the DLL, and the DLL lies beside the executable with the native libraries. |
+
+Every binary joins an app whose other libraries the plugin never sees, so the command builds each one in a form that keeps its symbols to itself and checks it before it writes it. It refuses a static library that holds LLVM bitcode, which only the compiler that wrote it links, so an engine part builds without link-time optimization. It refuses a binary that needs a C++ name of the engine or of Varn, which changes with every build of the engine, or a function of the Lua C API, since a prebuilt part reaches the engine and Lua only through the plugin contract.
+
+| Target | Binary that the command builds |
+| --- | --- |
+| Apple platforms | `ld -r` joins the objects of each architecture into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
+| Android and Linux | `ld.lld -r` of the toolchain joins the objects into one, and `llvm-objcopy` makes every symbol but the entry local. |
+| The web | A static library whose global symbols besides the entry all lie in the C++ namespace of the plugin, its id without dashes, such as `camerascanner`, since no tool makes a symbol of a WebAssembly object local. |
+| Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. |
 
 ## Engine SDKs of each platform
 

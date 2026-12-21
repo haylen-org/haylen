@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.host import Host
 from haylen.model.tool_status import ToolStatus
 from haylen.toolchains.android_sdk import AndroidSdk
 
@@ -35,6 +36,14 @@ class AndroidNdk:
             "-DANDROID_STL=c++_static",
             "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
         ]
+
+    def tool(self, name: str) -> Path:
+        """A tool of the LLVM toolchain of the NDK for this machine, such as `ld.lld` or `llvm-objcopy`."""
+        for host in sorted((self.folder / "toolchains" / "llvm" / "prebuilt").glob("*")):
+            candidate = host / "bin" / Host.executable(name)
+            if candidate.is_file():
+                return candidate
+        raise MissingToolchainError(f'The Android NDK {AndroidNdk.VERSION} in `{self.folder}` lacks "{name}". Install it again with "sdkmanager \'ndk;{AndroidNdk.VERSION}\'".')
 
     def status(self) -> ToolStatus:
         sdk = self.sdk.find()

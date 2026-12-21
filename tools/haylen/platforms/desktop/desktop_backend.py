@@ -21,7 +21,9 @@ from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuild_request import PrebuildRequest
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -40,6 +42,7 @@ from haylen.platforms.desktop.desktop_contributions import DesktopContributions
 from haylen.platforms.desktop.desktop_installer import DesktopInstaller
 from haylen.platforms.desktop.desktop_launcher import DesktopLauncher
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
+from haylen.platforms.desktop.desktop_prebuild import DesktopPrebuild
 from haylen.platforms.desktop.desktop_project import DesktopProject
 from haylen.platforms.desktop.desktop_steam import DesktopSteam
 from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
@@ -72,7 +75,7 @@ class DesktopBackend(PlatformBackend):
                 description=f"A {system.name.capitalize()} app built with CMake against the desktop SDK, with its installer.",
             )
             targets.append(target)
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.PACKAGE, Operation.TEST})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.PACKAGE, Operation.TEST})
         return PlatformDescription(
             name=DesktopBackend.NAME,
             contract=Contract.BACKEND,
@@ -171,6 +174,9 @@ class DesktopBackend(PlatformBackend):
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return DesktopVerifier(self.context).verify(product)
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        return DesktopPrebuild(self.context).build(request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         """Registers the links of the URL schemes of the app for the installed app and runs it, in development with the Debug configuration."""

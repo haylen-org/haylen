@@ -23,6 +23,15 @@ class PrefixMaps:
                 mapped[path.as_posix().rstrip("/")] = name
         return PrefixMaps(tuple(sorted(mapped.items(), key=lambda item: len(item[0]))))
 
+    @staticmethod
+    def of_plugin(sdk: Path, plugin: Path, identifier: str, build: Path) -> PrefixMaps:
+        """The maps of the compiles of the engine part of a plugin that `haylen plugin package` builds: the SDK as `sdk/`, the work folder as `build/` and the plugin as `plugins/<id>/`."""
+        mapped: dict[str, str] = {}
+        for folder, name in ((sdk, "sdk"), (build, "build"), (plugin, f"plugins/{identifier}")):
+            for path in (folder, folder.resolve()):
+                mapped[path.as_posix().rstrip("/")] = name
+        return PrefixMaps(tuple(sorted(mapped.items(), key=lambda item: len(item[0]))))
+
     def clang(self, compile_folder: Path) -> list[str]:
         """The options of Clang, whose last map that matches a path wins and which maps whole file names, so each folder maps with its separator. The folder of the compiles maps as written and as resolved, since the tool that runs Clang may name it either way."""
         maps = [f"-ffile-prefix-map={folder}/={name}/" for folder, name in self.folders]

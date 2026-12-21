@@ -1708,6 +1708,14 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* ke
 }
 ```
 
+### Prebuilt engine parts
+
+A closed plugin ships its engine part as binaries instead of its source. The command [`haylen plugin package`](../reference/commands.md#plugin-package) builds the part for each target with the SDK of the engine, checks that every binary keeps its symbols to itself and writes a copy of the plugin whose engine part names the binaries with `prebuilt`. Apps take that copy like any plugin. The binaries run only on the version of the plugin contract that built them, so each release of the engine needs binaries packaged with its SDK, as [prebuilt engine parts](../tools/distribution.md#prebuilt-engine-parts) describes.
+
+```sh
+haylen plugin package plugins/effects --target ios --target android --target web --output ../effects-release
+```
+
 ## Publish a plugin
 
 A plugin lives in a git repository, so many apps share it. The repository holds the plugin at its root, or several plugins with one folder each, as the plugins of system capabilities and third-party SDKs of [haylen-org](https://github.com/haylen-org) do, never in the engine repository.

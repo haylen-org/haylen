@@ -7,7 +7,7 @@ This page is the reference of the command `haylen`: every command with its argum
 ```text
 haylen doctor [--target]
 haylen devices
-haylen plugin add|update|remove|list|new
+haylen plugin add|update|remove|list|new|package
 haylen project inspect
 haylen sdk build|join|list
 haylen app new|prepare|build|verify|run|test|check|package|sign|zip|shaders|serve|capture
@@ -313,6 +313,16 @@ haylen plugin new <folder> [--id <id>]
 Creates a plugin from `templates/plugin` in a folder that does not exist or is empty, with its id in dash-case, the folder name unless `--id` names another. Its native part on every platform answers its method and sends its event from the first build.
 
 Result: `id` and `folder`.
+
+### plugin package
+
+```sh
+haylen plugin package <plugin> --target <name> [--target <name> ...] [--architecture <name> ...] --output <folder>
+```
+
+Writes into `--output`, a folder outside the plugin, a copy of a plugin whose engine part ships as prebuilt binaries instead of its source, so a closed plugin reaches apps without its code. The copy holds every file of the plugin but the folder of the CMake project of its engine part, whose place the binaries take with `haylen-engine-part.json`, and a `plugin.json` whose engine part names them with `prebuilt`. The backend of each `--target` builds the binaries with the SDK of the current engine sources in its Release configuration, which the command builds first where no installed SDK holds it, for each `--architecture`, or for the default architectures of the target without one. Each binary is checked before it is written, and a later run for other targets into the same folder adds their binaries to the ones of the same plugin version and contract version. The [distribution guide](../tools/distribution.md#prebuilt-engine-parts) describes the binaries of each target and the rules they keep.
+
+Result: `id`, `folder`, `contract`, the version of the plugin contract that the binaries run on, and `slices`, the binaries as `haylen-engine-part.json` lists them.
 
 ### project inspect
 

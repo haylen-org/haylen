@@ -10,6 +10,8 @@ from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
+from haylen.model.prebuild_request import PrebuildRequest
+from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
@@ -21,7 +23,7 @@ from haylen.model.verification_report import VerificationReport
 
 
 class PlatformBackend(ABC):
-    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the operations, lists devices, runs, packages, signs and tests apps and checks how they start. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
+    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the operations, lists devices, runs, packages, signs and tests apps, checks how they start and builds the prebuilt engine parts of plugins. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -49,6 +51,10 @@ class PlatformBackend(ABC):
     @abstractmethod
     def verify(self, product: BuildProduct) -> VerificationReport:
         """Examines a built product for what only this platform knows, such as its architectures, metadata, bundles and modules."""
+
+    def prebuild(self, request: PrebuildRequest) -> tuple[PrebuiltLibrary, ...]:
+        """Builds the engine part of a plugin for a target into the binaries that its apps link and its players load, each one checked by the rules of `EnginePartSymbols`, for `haylen plugin package`."""
+        raise MissingOperationError(f'The backend "{self.describe().name}" builds no prebuilt engine parts.')
 
     def devices(self) -> tuple[Device, ...]:
         raise MissingOperationError(f'The backend "{self.describe().name}" lists no devices.')

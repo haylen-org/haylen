@@ -13,4 +13,5 @@ class Operation(StrEnum):
     SIGN = "sign"
     TEST = "test"
     CHECK = "check"
+    PREBUILD = "prebuild"
     JOIN = "join"

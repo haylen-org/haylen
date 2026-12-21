@@ -22,6 +22,11 @@ class Emscripten:
         return Emscripten.ROOT / "upstream" / "emscripten" / ("emcmake.bat" if Host.system() == "windows" else "emcmake")
 
     @staticmethod
+    def tool(name: str) -> Path:
+        """A tool of the LLVM of the SDK, such as `llvm-nm`."""
+        return Emscripten.ROOT / "upstream" / "bin" / Host.executable(name)
+
+    @staticmethod
     def installed_version() -> str | None:
         version = Emscripten.ROOT / "upstream" / "emscripten" / "emscripten-version.txt"
         if not Emscripten.emcmake().is_file() or not version.is_file():

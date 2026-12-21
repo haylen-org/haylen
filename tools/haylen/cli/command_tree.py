@@ -39,6 +39,7 @@ from haylen.cli.commands.engine_tools import EngineToolsCommand
 from haylen.cli.commands.plugin_add import PluginAddCommand
 from haylen.cli.commands.plugin_list import PluginListCommand
 from haylen.cli.commands.plugin_new import PluginNewCommand
+from haylen.cli.commands.plugin_package import PluginPackageCommand
 from haylen.cli.commands.plugin_remove import PluginRemoveCommand
 from haylen.cli.commands.plugin_update import PluginUpdateCommand
 from haylen.cli.commands.project_inspect import ProjectInspectCommand
@@ -71,6 +72,7 @@ class CommandTree:
         PluginRemoveCommand,
         PluginListCommand,
         PluginNewCommand,
+        PluginPackageCommand,
         ProjectInspectCommand,
         SdkBuildCommand,
         SdkJoinCommand,
