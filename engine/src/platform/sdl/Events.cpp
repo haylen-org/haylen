@@ -1,11 +1,13 @@
 #include "platform/sdl/Events.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 
+#include "haylen/math/Math.hpp"
 #include "platform/sdl/Keys.hpp"
 
 namespace haylen::platform::sdl {
@@ -37,6 +39,16 @@ void Events::translate(const SDL_Event& source, const Context& context, std::vec
     case SDL_EVENT_FINGER_CANCELED:
         if (!kRemote) {
             appendTouch(source.tfinger, context, events);
+        }
+
+        return;
+    case SDL_EVENT_PEN_PROXIMITY_IN:
+    case SDL_EVENT_PEN_PROXIMITY_OUT:
+    case SDL_EVENT_PEN_DOWN:
+    case SDL_EVENT_PEN_MOTION:
+    case SDL_EVENT_PEN_AXIS:
+        if (const std::optional<platform::Event> pen = translatePen(source, context)) {
+            events.push_back(*pen);
         }
 
         return;
@@ -114,6 +126,19 @@ SDL_WindowID Events::getWindowId(const SDL_Event& source) noexcept {
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:
         return source.tfinger.windowID;
+    case SDL_EVENT_PEN_PROXIMITY_IN:
+    case SDL_EVENT_PEN_PROXIMITY_OUT:
+        return source.pproximity.windowID;
+    case SDL_EVENT_PEN_DOWN:
+    case SDL_EVENT_PEN_UP:
+        return source.ptouch.windowID;
+    case SDL_EVENT_PEN_MOTION:
+        return source.pmotion.windowID;
+    case SDL_EVENT_PEN_BUTTON_DOWN:
+    case SDL_EVENT_PEN_BUTTON_UP:
+        return source.pbutton.windowID;
+    case SDL_EVENT_PEN_AXIS:
+        return source.paxis.windowID;
     default:
         return 0;
     }
@@ -243,6 +268,62 @@ std::optional<platform::Event> Events::translateApp(const SDL_Event& source) noe
     return platform::Event{.type = type};
 }
 
+// A pen that comes near the screen enters, moves the pointer while it hovers and leaves, with what it reported in the axes that SDL sends before each change. The touch of a pen reaches the app through the finger that SDL reports for it.
+std::optional<platform::Event> Events::translatePen(const SDL_Event& source, const Context& context) {
+    switch (source.type) {
+    case SDL_EVENT_PEN_AXIS:
+        readPenAxis(source.paxis);
+        return std::nullopt;
+    case SDL_EVENT_PEN_DOWN:
+        touchingPen = source.ptouch.which;
+        return std::nullopt;
+    case SDL_EVENT_PEN_PROXIMITY_IN:
+        return platform::Event{.type = platform::Event::Type::MouseEnter, .fromPen = true, .pen = findPen(source.pproximity.which)};
+    case SDL_EVENT_PEN_PROXIMITY_OUT:
+        return platform::Event{.type = platform::Event::Type::MouseLeave, .fromPen = true, .pen = findPen(source.pproximity.which)};
+    case SDL_EVENT_PEN_MOTION: {
+        if ((source.pmotion.pen_state & SDL_PEN_INPUT_DOWN) != 0U) {
+            return std::nullopt;
+        }
+
+        const math::Vec2 position{source.pmotion.x * context.density, source.pmotion.y * context.density};
+        return platform::Event{.type = platform::Event::Type::MouseMove, .modifiers = toModifiers(context.modifiers), .fromPen = true, .pen = findPen(source.pmotion.which), .position = position};
+    }
+    default:
+        return std::nullopt;
+    }
+}
+
+Pen& Events::findPen(SDL_PenID id) {
+    const auto found = std::ranges::find(pens, id, &PenReading::id);
+    if (found != pens.end()) {
+        return found->pen;
+    }
+
+    return pens.emplace_back(PenReading{.id = id}).pen;
+}
+
+// SDL reports the pressure from 0 to 1, and the tilts and the turn of the barrel in degrees.
+void Events::readPenAxis(const SDL_PenAxisEvent& source) {
+    Pen& pen = findPen(source.which);
+    switch (source.axis) {
+    case SDL_PEN_AXIS_PRESSURE:
+        pen.pressure = source.value;
+        return;
+    case SDL_PEN_AXIS_XTILT:
+        pen.tilt.x = math::Math::radians(source.value);
+        return;
+    case SDL_PEN_AXIS_YTILT:
+        pen.tilt.y = math::Math::radians(source.value);
+        return;
+    case SDL_PEN_AXIS_ROTATION:
+        pen.rotation = math::Math::radians(source.value);
+        return;
+    default:
+        return;
+    }
+}
+
 void Events::appendText(const char* text, const Context& context, std::vector<platform::Event>& events) {
     const input::KeyModifiers held = toModifiers(context.modifiers);
     std::size_t left = std::strlen(text);
@@ -265,7 +346,8 @@ void Events::appendTouch(const SDL_TouchFingerEvent& source, const Context& cont
     }
 
     const math::Vec2 position{source.x * context.framebuffer.x, source.y * context.framebuffer.y};
-    if (std::optional<platform::Event> touch = touches.change(static_cast<std::uint64_t>(source.fingerID), phase, position, toModifiers(context.modifiers))) {
+    const std::optional<Pen> pen = source.touchID == SDL_PEN_TOUCHID ? std::optional<Pen>(findPen(touchingPen)) : std::nullopt;
+    if (std::optional<platform::Event> touch = touches.change(static_cast<std::uint64_t>(source.fingerID), phase, position, toModifiers(context.modifiers), pen)) {
         events.push_back(std::move(*touch));
     }
 }

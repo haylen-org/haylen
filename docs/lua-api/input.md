@@ -2455,14 +2455,16 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'keyDown'`, `'keyUp'` | The field `key` is the key name, or `'unknown'` for a key without one. The field `repeat` is `true` for the repeats of a held key. |
 | `'character'` | The field `character` is the typed character as a UTF-8 string. |
 | `'mouseDown'`, `'mouseUp'` | The field `button` is the mouse button name, and `x` and `y` are the position of the mouse. |
-| `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `dx` and `dy` are the movement of this event, which keeps coming while the mouse is locked. |
+| `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `dx` and `dy` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, positive to the left and up. They are in points of the screen when `precise` is `true`, as a trackpad reports them, and in steps of a wheel otherwise. |
-| `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. |
+| `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. |
 | `'textCommand'` | The field `field` is the id of the text field, and `command` is the command that the person picked in the edit menu of the system: `'cut'`, `'copy'`, `'paste'` or `'selectAll'`. |
 | `'textAutofilled'` | The field `field` is the id of the text field, and `text` is the whole value that the system filled into it from what it keeps, such as a saved password. The field may not be editing. |
-| `'mouseEnter'`, `'mouseLeave'` | No other fields. |
+| `'mouseEnter'`, `'mouseLeave'` | No other fields, but the field `pen` for a pen that comes near the screen or leaves it. |
+
+The field `pen` is a table with the numbers `pressure`, `tiltX`, `tiltY` and `rotation`, which the [input guide](../input/input.md#pens) explains with what each platform reports.
 
 The name `repeat` is a word of Lua, so read it as `e['repeat']`.
 

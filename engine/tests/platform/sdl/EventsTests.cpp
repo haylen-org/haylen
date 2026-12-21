@@ -11,6 +11,7 @@
 #include <SDL3/SDL_video.h>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "platform/sdl/Events.hpp"
@@ -266,6 +267,64 @@ TEST_F(EventsTest, HandsEveryFingerWithEachChange) {
     EXPECT_EQ(cancelled[0].touches[0].id, 9U);
 
     EXPECT_TRUE(translate(makeFinger(SDL_EVENT_FINGER_MOTION, 9, 0.0F, 0.0F), context).empty());
+}
+
+// SDL sends what a pen reports before each change, a pen that touches the screen through a finger of its own touch device, and a pen that hovers as the pen alone.
+TEST_F(EventsTest, CarriesWhatAPenReportsWithItsTouchAndItsHover) {
+    const Events::Context context{.density = 2.0F, .framebuffer = {200.0F, 100.0F}};
+    SDL_Event entered = makeEvent(SDL_EVENT_PEN_PROXIMITY_IN);
+    entered.pproximity.which = 4;
+    const std::vector<platform::Event> enter = translate(entered, context);
+    ASSERT_EQ(enter.size(), 1U);
+    EXPECT_EQ(enter[0].type, platform::Event::Type::MouseEnter);
+    EXPECT_TRUE(enter[0].fromPen);
+
+    SDL_Event axis = makeEvent(SDL_EVENT_PEN_AXIS);
+    axis.paxis.which = 4;
+    axis.paxis.axis = SDL_PEN_AXIS_XTILT;
+    axis.paxis.value = 90.0F;
+    EXPECT_TRUE(translate(axis, context).empty());
+
+    SDL_Event hovered = makeEvent(SDL_EVENT_PEN_MOTION);
+    hovered.pmotion.which = 4;
+    hovered.pmotion.x = 10.0F;
+    hovered.pmotion.y = 5.0F;
+    const std::vector<platform::Event> hover = translate(hovered, context);
+    ASSERT_EQ(hover.size(), 1U);
+    EXPECT_EQ(hover[0].type, platform::Event::Type::MouseMove);
+    EXPECT_TRUE(hover[0].fromPen);
+    EXPECT_EQ(hover[0].position, math::Vec2(20.0F, 10.0F));
+    EXPECT_FLOAT_EQ(hover[0].pen.tilt.x, math::Math::kHalfPi);
+
+    SDL_Event down = makeEvent(SDL_EVENT_PEN_DOWN);
+    down.ptouch.which = 4;
+    EXPECT_TRUE(translate(down, context).empty());
+    axis.paxis.axis = SDL_PEN_AXIS_PRESSURE;
+    axis.paxis.value = 0.75F;
+    EXPECT_TRUE(translate(axis, context).empty());
+
+    SDL_Event tip = makeFinger(SDL_EVENT_FINGER_DOWN, 1, 0.5F, 0.5F);
+    tip.tfinger.touchID = SDL_PEN_TOUCHID;
+    const std::vector<platform::Event> touch = translate(tip, context);
+    ASSERT_EQ(touch.size(), 1U);
+    ASSERT_EQ(touch[0].touchCount, 1U);
+    EXPECT_TRUE(touch[0].touches[0].fromPen);
+    EXPECT_EQ(touch[0].touches[0].pen.pressure, 0.75F);
+    EXPECT_FLOAT_EQ(touch[0].touches[0].pen.tilt.x, math::Math::kHalfPi);
+
+    hovered.pmotion.pen_state = SDL_PEN_INPUT_DOWN;
+    EXPECT_TRUE(translate(hovered, context).empty()) << "A pen that touches the screen moves as its touch.";
+
+    const std::vector<platform::Event> finger = translate(makeFinger(SDL_EVENT_FINGER_DOWN, 7, 0.1F, 0.1F), context);
+    ASSERT_EQ(finger.size(), 1U);
+    EXPECT_FALSE(finger[0].touches[1].fromPen);
+
+    SDL_Event left = makeEvent(SDL_EVENT_PEN_PROXIMITY_OUT);
+    left.pproximity.which = 4;
+    const std::vector<platform::Event> leave = translate(left, context);
+    ASSERT_EQ(leave.size(), 1U);
+    EXPECT_EQ(leave[0].type, platform::Event::Type::MouseLeave);
+    EXPECT_TRUE(leave[0].fromPen);
 }
 
 TEST_F(EventsTest, ResumesOnlyAWindowThatWasMinimized) {

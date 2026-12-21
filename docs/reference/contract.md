@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 62 of the contract.
+The engine follows version 63 of the contract.
 
 ## The context core
 
@@ -1782,15 +1782,27 @@ How a native text field ended its editing.
 | `cancel` | The person cancelled the editing. |
 | `dismissed` | The keyboard closed without an action. |
 
+#### The struct `EventQueue.Pen` of platform
+
+What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pressure` | `f32` | How hard the pen presses, from 0 to 1. |
+| `tilt` | `vec2` | How far the top of the pen leans from upright toward the right and toward the bottom of the screen, in radians. |
+| `rotation` | `f32` | How far the barrel of the pen turns clockwise from its rest, in radians from -pi to pi. |
+
 #### The struct `EventQueue.TouchPoint` of platform
 
-A finger on the screen.
+A finger on the screen, or a pen that touches it.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `id` | `u64` | The id of the finger, the same while it touches. |
 | `position` | `vec2` | Where the finger is. |
 | `changed` | `bool` | Whether the event is about this finger. |
+| `fromPen` | `bool` | Whether a pen touches the screen instead of a finger. |
+| `pen` | `struct<Pen>` | What the pen reports. |
 
 #### The struct `EventQueue.Event` of platform
 
@@ -1810,6 +1822,8 @@ An event, whose fields beyond `type` carry what its type tells.
 | `character` | `u32` | The code point that a `character` event typed. |
 | `mouseButton` | `enum<MouseButton>` | The button of a mouse button event. |
 | `fromTouch` | `bool` | Whether a finger drives the mouse event. |
+| `fromPen` | `bool` | Whether a pen that hovers above the screen without touching it drives the mouse event. |
+| `pen` | `struct<Pen>` | What the pen of the mouse event reports. |
 | `position` | `vec2` | Where the pointer is. |
 | `delta` | `vec2` | How far the pointer moved. |
 | `scroll` | `vec2` | How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise. |

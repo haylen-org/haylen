@@ -50,6 +50,8 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
         .character = static_cast<char32_t>(value.character),
         .mouseButton = static_cast<input::MouseButton>(value.mouseButton),
         .fromTouch = value.fromTouch,
+        .fromPen = value.fromPen,
+        .pen = {.pressure = value.pen.pressure, .tilt = value.pen.tilt, .rotation = value.pen.rotation},
         .position = value.position,
         .delta = value.delta,
         .scroll = value.scroll,
@@ -68,7 +70,8 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
 
     for (std::size_t index = 0; index < value.touches.size(); ++index) {
         const HaylenPlatformEventQueueTouchPoint& touch = value.touches[index];
-        event.touches[index] = {.id = touch.id, .position = core::ContractValues::fromC(touch.position), .changed = touch.changed};
+        const Pen pen{.pressure = touch.pen.pressure, .tilt = core::ContractValues::fromC(touch.pen.tilt), .rotation = touch.pen.rotation};
+        event.touches[index] = {.id = touch.id, .position = core::ContractValues::fromC(touch.position), .changed = touch.changed, .fromPen = touch.fromPen, .pen = pen};
     }
 
     if (!value.key.empty()) {

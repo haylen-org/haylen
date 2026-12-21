@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `71d72d1ddc24de2233f56b307efd3e5e0e3ddda130e4543a7ab0d52dec8b22f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `00f2e9d90e5f933681fb4c34635d5bc0bb36b2acfdd248fc14fb2373e7c6af5b`.
 #pragma once
 
 #include <array>
@@ -75,11 +75,39 @@ class EventQueueClient final {
         Dismissed,
     };
 
-    // A finger on the screen.
+    // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
+    struct Pen {
+        float pressure{};
+        math::Vec2 tilt{};
+        float rotation{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformEventQueuePen toC(const Pen& value) noexcept {
+            HaylenPlatformEventQueuePen result{};
+            result.header.type = HAYLEN_PLATFORM_EVENT_QUEUE_PEN_TYPE;
+            result.header.next = value.next;
+            result.pressure = value.pressure;
+            result.tilt = core::ContractValues::toC(value.tilt);
+            result.rotation = value.rotation;
+            return result;
+        }
+        [[nodiscard]] static Pen fromC(const HaylenPlatformEventQueuePen& value) noexcept {
+            Pen result;
+            result.pressure = value.pressure;
+            result.tilt = core::ContractValues::fromC(value.tilt);
+            result.rotation = value.rotation;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A finger on the screen, or a pen that touches it.
     struct TouchPoint {
         std::uint64_t id{};
         math::Vec2 position{};
         bool changed{};
+        bool fromPen{};
+        EventQueueClient::Pen pen{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformEventQueueTouchPoint toC(const TouchPoint& value) noexcept {
@@ -89,6 +117,8 @@ class EventQueueClient final {
             result.id = value.id;
             result.position = core::ContractValues::toC(value.position);
             result.changed = value.changed;
+            result.fromPen = value.fromPen;
+            result.pen = EventQueueClient::Pen::toC(value.pen);
             return result;
         }
         [[nodiscard]] static TouchPoint fromC(const HaylenPlatformEventQueueTouchPoint& value) noexcept {
@@ -96,6 +126,8 @@ class EventQueueClient final {
             result.id = value.id;
             result.position = core::ContractValues::fromC(value.position);
             result.changed = value.changed;
+            result.fromPen = value.fromPen;
+            result.pen = EventQueueClient::Pen::fromC(value.pen);
             result.next = value.header.next;
             return result;
         }
@@ -115,6 +147,8 @@ class EventQueueClient final {
         std::uint32_t character{};
         EventQueueClient::MouseButton mouseButton{};
         bool fromTouch{};
+        bool fromPen{};
+        EventQueueClient::Pen pen{};
         math::Vec2 position{};
         math::Vec2 delta{};
         math::Vec2 scroll{};
@@ -153,6 +187,8 @@ class EventQueueClient final {
             result.character = value.character;
             result.mouseButton = static_cast<std::uint32_t>(value.mouseButton);
             result.fromTouch = value.fromTouch;
+            result.fromPen = value.fromPen;
+            result.pen = EventQueueClient::Pen::toC(value.pen);
             result.position = core::ContractValues::toC(value.position);
             result.delta = core::ContractValues::toC(value.delta);
             result.scroll = core::ContractValues::toC(value.scroll);
@@ -190,6 +226,8 @@ class EventQueueClient final {
             result.character = value.character;
             result.mouseButton = static_cast<EventQueueClient::MouseButton>(value.mouseButton);
             result.fromTouch = value.fromTouch;
+            result.fromPen = value.fromPen;
+            result.pen = EventQueueClient::Pen::fromC(value.pen);
             result.position = core::ContractValues::fromC(value.position);
             result.delta = core::ContractValues::fromC(value.delta);
             result.scroll = core::ContractValues::fromC(value.scroll);

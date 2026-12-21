@@ -8,14 +8,18 @@
 #include "haylen/input/Key.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 
 namespace haylen::platform {
 
-// The input events of GameActivity, which reach the app as engine events. Controllers and the scrolling of mice and touchpads go to their own readers, keys of hardware keyboards become key events together with the characters they type, and touches and the buttons of mice become touches in framebuffer pixels.
+// The input events of GameActivity, which reach the app as engine events. Controllers and the scrolling of mice and touchpads go to their own readers, keys of hardware keyboards become key events together with the characters they type, touches, pens and the buttons of mice become touches in framebuffer pixels, and a pen that hovers above the screen moves the pointer.
 class AndroidInputEvents final {
   public:
     // Answers on the UI thread whether the app wants a new press of a key, which it does for the keys it knows, the keys that type a character and the buttons of controllers. Every other key, such as back and the volume keys, goes on to the views and the system.
     [[nodiscard]] static bool wantsKey(const GameActivityKeyEvent& event);
+
+    // GameActivity copies the axes of pens, their pressure, tilt and orientation, only once they are enabled.
+    static void enableAxes();
 
     // Hand a key or a motion event to the app. They run on the frame thread.
     static void dispatchKey(const GameActivityKeyEvent& event);
@@ -23,6 +27,9 @@ class AndroidInputEvents final {
 
   private:
     static void dispatchTouches(const GameActivityMotionEvent& event);
+    [[nodiscard]] static bool dispatchHover(const GameActivityMotionEvent& event);
+    [[nodiscard]] static bool isPen(const GameActivityPointerAxes& pointer) noexcept;
+    [[nodiscard]] static Pen readPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static bool typesCharacter(const GameActivityKeyEvent& event) noexcept;
     [[nodiscard]] static input::Key toKey(std::int32_t code) noexcept;
     [[nodiscard]] static input::KeyModifiers toModifiers(std::int32_t metaState) noexcept;

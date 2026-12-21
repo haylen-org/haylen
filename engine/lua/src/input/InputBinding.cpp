@@ -839,6 +839,24 @@ void InputBinding::install(lua_State* L) {
     lua::Binding::preload(L, "haylen.input", &open);
 }
 
+// A pen adds the field `pen` with what it reports to the table on the top of the stack, as `{pressure, tiltX, tiltY, rotation}`.
+void InputBinding::pushPenField(lua_State* L, bool fromPen, const haylen::platform::Pen& pen) {
+    if (!fromPen) {
+        return;
+    }
+
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, pen.pressure);
+    lua_setfield(L, -2, "pressure");
+    lua::Stack::push(L, pen.tilt.x);
+    lua_setfield(L, -2, "tiltX");
+    lua::Stack::push(L, pen.tilt.y);
+    lua_setfield(L, -2, "tiltY");
+    lua::Stack::push(L, pen.rotation);
+    lua_setfield(L, -2, "rotation");
+    lua_setfield(L, -2, "pen");
+}
+
 void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event) {
     lua_createtable(L, 0, 8);
     lua::Stack::push(L, event.type);
@@ -885,8 +903,13 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         lua_setfield(L, -2, "dx");
         lua::Stack::push(L, delta.y);
         lua_setfield(L, -2, "dy");
+        pushPenField(L, event.fromPen, event.pen);
         break;
     }
+    case haylen::platform::Event::Type::MouseEnter:
+    case haylen::platform::Event::Type::MouseLeave:
+        pushPenField(L, event.fromPen, event.pen);
+        return;
     case haylen::platform::Event::Type::MouseScroll:
         lua::Stack::push(L, event.scroll.x);
         lua_setfield(L, -2, "scrollX");
@@ -912,6 +935,7 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
             lua_setfield(L, -2, "y");
             lua::Stack::push(L, point.changed);
             lua_setfield(L, -2, "changed");
+            pushPenField(L, point.fromPen, point.pen);
             lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
         }
 

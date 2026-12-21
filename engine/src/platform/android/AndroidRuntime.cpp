@@ -300,6 +300,7 @@ void AndroidRuntime::run() {
     AndroidActivity::holdSplashScreen();
     AndroidGamepads::enableAxes();
     AndroidMouseWheel::enableAxes();
+    AndroidInputEvents::enableAxes();
 
     // The audio library of the engine plays through the audio device of Android, the activity closes after a failure that no app recovers from, and the debugger may halt the frame thread, which runs apart from the UI thread of the activity.
     Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<NativeHost>(), {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true});

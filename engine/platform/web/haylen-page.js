@@ -3218,6 +3218,7 @@ class HaylenWorkerBridge {
     static kChanges = { focusGained: 0, focusLost: 1, mouseEnter: 2, mouseLeave: 3, resized: 4 };
     static kPhases = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
     static kMouseChanges = { pointerdown: 0, pointerup: 1, pointermove: 2 };
+    static kHovers = { pointerenter: 0, pointermove: 1, pointerleave: 2 };
     // The keys that reach the app, which the worker reads by their `code`. The page keeps the keys that would scroll it or move its focus from doing so while they go to the app.
     static kPageKeys = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab", "Backspace", "PageUp", "PageDown", "Home", "End"]);
     // The buttons and axes of the standard mapping of the Gamepad API, whose triggers are the buttons 6 and 7.
@@ -3369,16 +3370,24 @@ class HaylenWorkerBridge {
         this.call("haylen_worker_change", null, ["number"], [change]);
     }
 
-    // Pointers of a mouse go to the engine as the mouse, captured by the canvas while a button is down, and touches and pens as fingers, with their positions in CSS pixels of the canvas box. A press locks the pointer that the app asked to lock and the browser has not locked yet.
+    // Pointers of a mouse go to the engine as the mouse, captured by the canvas while a button is down, and touches and pens that touch as fingers, with their positions in CSS pixels of the canvas box and what a pen reports. A pen that hovers moves the pointer. A press locks the pointer that the app asked to lock and the browser has not locked yet.
     pointer(event) {
         const canvas = Module.canvas;
-        const finger = event.pointerType === "touch" || event.pointerType === "pen";
+        const pen = event.pointerType === "pen";
+        const finger = event.pointerType === "touch" || pen;
         if (event.type === "pointerdown" && this.page.pointerLock.wanted && !this.page.pointerLock.isLocked() && !finger) {
             canvas.requestPointerLock();
         }
 
+        if (pen && event.type === "pointermove" && event.buttons === 0) {
+            this.hover(event);
+            return;
+        }
+
         if (finger) {
-            this.call("haylen_worker_touch", null, ["number", "number", "number", "number", "number"], [event.pointerId, HaylenWorkerBridge.kPhases[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event)]);
+            const types = ["number", "number", "number", "number", "number", "number", "number", "number", "number", "number"];
+            const values = [event.pointerId, HaylenWorkerBridge.kPhases[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event), pen ? 1 : 0, event.pressure, event.tiltX, event.tiltY, event.twist];
+            this.call("haylen_worker_touch", null, types, values);
             return;
         }
 
@@ -3392,6 +3401,21 @@ class HaylenWorkerBridge {
 
         const values = [HaylenWorkerBridge.kMouseChanges[event.type], event.button, event.offsetX, event.offsetY, event.movementX || 0, event.movementY || 0, HaylenPageInput.readModifiers(event)];
         this.call("haylen_worker_mouse", null, ["number", "number", "number", "number", "number", "number", "number"], values);
+    }
+
+    hover(event) {
+        const values = [HaylenWorkerBridge.kHovers[event.type], event.offsetX, event.offsetY, HaylenPageInput.readModifiers(event), event.pressure, event.tiltX, event.tiltY, event.twist];
+        this.call("haylen_worker_hover", null, ["number", "number", "number", "number", "number", "number", "number", "number"], values);
+    }
+
+    // The mouse enters and leaves the canvas as the window, and a pen as the pointer it hovers with.
+    entered(event, change) {
+        if (event.pointerType === "pen") {
+            this.hover(event);
+            return;
+        }
+
+        this.changed(change);
     }
 
     resized() {
@@ -3408,8 +3432,8 @@ class HaylenWorkerBridge {
             canvas.addEventListener(type, (event) => this.pointer(event));
         }
 
-        canvas.addEventListener("pointerenter", () => this.changed(changes.mouseEnter));
-        canvas.addEventListener("pointerleave", () => this.changed(changes.mouseLeave));
+        canvas.addEventListener("pointerenter", (event) => this.entered(event, changes.mouseEnter));
+        canvas.addEventListener("pointerleave", (event) => this.entered(event, changes.mouseLeave));
         canvas.addEventListener("wheel", (event) => {
             this.call("haylen_worker_scroll", null, ["number", "number", "number", "number"], HaylenPageInput.readScroll(event));
             event.preventDefault();

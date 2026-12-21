@@ -4,7 +4,7 @@
 
 namespace haylen::platform {
 
-std::optional<Event> Touches::change(std::uint64_t id, Phase phase, math::Vec2 position, input::KeyModifiers modifiers) {
+std::optional<Event> Touches::change(std::uint64_t id, Phase phase, math::Vec2 position, input::KeyModifiers modifiers, const std::optional<Pen>& pen) {
     Finger* const end = fingers.data() + count;
     Finger* finger = std::find_if(fingers.data(), end, [id](const Finger& candidate) { return candidate.id == id; });
     if (finger == end) {
@@ -15,7 +15,7 @@ std::optional<Event> Touches::change(std::uint64_t id, Phase phase, math::Vec2 p
         ++count;
     }
 
-    *finger = {.id = id, .position = position};
+    *finger = {.id = id, .position = position, .pen = pen};
 
     Event::Type type = Event::Type::TouchMoved;
     if (phase == Phase::Began) {
@@ -28,7 +28,8 @@ std::optional<Event> Touches::change(std::uint64_t id, Phase phase, math::Vec2 p
 
     Event event{.type = type, .modifiers = modifiers, .touchCount = count};
     for (std::size_t index = 0; index < count; ++index) {
-        event.touches[index] = {.id = fingers[index].id, .position = fingers[index].position, .changed = &fingers[index] == finger};
+        const Finger& held = fingers[index];
+        event.touches[index] = {.id = held.id, .position = held.position, .changed = &held == finger, .fromPen = held.pen.has_value(), .pen = held.pen.value_or(Pen{})};
     }
 
     if (phase == Phase::Ended || phase == Phase::Cancelled) {

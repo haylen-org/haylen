@@ -364,6 +364,28 @@ TEST_F(InputLuaTest, DeliversInputToListenersInDesignCoordinates) {
     EXPECT_EQ(lua("local e = events[7] return e.x .. ',' .. e.y .. ' ' .. e.dx .. ',' .. e.dy .. ' ' .. tostring(e.button) .. ' ' .. tostring(e.modifiers.control and e.modifiers.alt)"), "60.0,80.0 6.0,-8.0 nil true");
 }
 
+// A pen that touches the screen is a touch whose point carries what the pen reports, and a pen that hovers moves the pointer with it.
+TEST_F(InputLuaTest, DeliversWhatAPenReports) {
+    lua("events = {} for _, kind in ipairs({'touchBegan', 'mouseMove', 'mouseLeave'}) do input.on(kind, function(e) events[#events + 1] = e end) end");
+    fixture.frames(1);
+
+    haylen::core::Engine& engine = fixture.engine();
+    const haylen::platform::Pen pen{.pressure = 0.5F, .tilt = {0.25F, -0.5F}, .rotation = 1.0F};
+    haylen::platform::Event stroke = makeTouchEvent(haylen::platform::Event::Type::TouchBegan, {5.0F, 5.0F});
+    stroke.touches[0].fromPen = true;
+    stroke.touches[0].pen = pen;
+    engine.handleEvent(stroke);
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseMove, .fromPen = true, .pen = pen, .position = {30.0F, 40.0F}});
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseLeave, .fromPen = true, .pen = pen});
+    engine.handleEvent(makeMouseEvent(haylen::platform::Event::Type::MouseMove, {10.0F, 10.0F}));
+    fixture.frames(1);
+
+    EXPECT_EQ(lua("local p = events[1].touches[1].pen return p.pressure .. ' ' .. p.tiltX .. ' ' .. p.tiltY .. ' ' .. p.rotation"), "0.5 0.25 -0.5 1.0");
+    EXPECT_EQ(lua("local e = events[2] return e.type .. ' ' .. e.pen.pressure .. ' ' .. e.pen.tiltX"), "mouseMove 0.5 0.25");
+    EXPECT_EQ(lua("return events[3].type .. ' ' .. events[3].pen.rotation"), "mouseLeave 1.0");
+    EXPECT_EQ(lua("return tostring(events[4].pen)"), "nil") << "The mouse and fingers carry no pen.";
+}
+
 // A scene hears the input it listens to only while it takes input, so the scene under another scene hears nothing until that one leaves, and what the leaving scene listened to ends with it.
 TEST_F(InputLuaTest, ScenesHearInputOnlyWhileTheyAreOnTop) {
     // clang-format off

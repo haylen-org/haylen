@@ -12,6 +12,7 @@
 #include "haylen/input/Touch.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/Pen.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -55,6 +56,7 @@ class InputBinding final {
     static void pushModifiers(lua_State* L, haylen::input::KeyModifiers held);
     static int pushPair(lua_State* L, haylen::math::Vec2 value);
     static void pushTouch(lua_State* L, const haylen::input::Touch& finger);
+    static void pushPenField(lua_State* L, bool fromPen, const haylen::platform::Pen& pen);
     static void pushTouches(lua_State* L, std::span<const haylen::input::Touch> fingers);
     [[nodiscard]] static haylen::math::Vec2 toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position);
     [[nodiscard]] static haylen::math::Vec2 toEventDelta(lua_State* L, const haylen::platform::Event& event);

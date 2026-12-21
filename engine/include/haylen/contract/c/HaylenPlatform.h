@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a982ac5b0f51431a997d16e2f201495988f701e52870a19b3576ec05b64cd6d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `100a66a3dd8b3ea48fae3de341e26bbc3c6f488d458f9c9862a7dfa33f563079`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -396,12 +396,25 @@ enum HaylenPlatformEventQueueMouseButton { HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUT
 // How a native text field ended its editing.
 enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3 };
 
-// A finger on the screen.
+// What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
+typedef struct HaylenPlatformEventQueuePen {
+    HaylenStruct header;
+    float pressure;
+    HaylenVec2 tilt;
+    float rotation;
+} HaylenPlatformEventQueuePen;
+
+// The id of the type of `HaylenPlatformEventQueuePen`, the hash of `haylen.platform.EventQueue.Pen`.
+static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_PEN_TYPE = 0xC7E18C36DEF4543BULL;
+
+// A finger on the screen, or a pen that touches it.
 typedef struct HaylenPlatformEventQueueTouchPoint {
     HaylenStruct header;
     uint64_t id;
     HaylenVec2 position;
     bool changed;
+    bool fromPen;
+    HaylenPlatformEventQueuePen pen;
 } HaylenPlatformEventQueueTouchPoint;
 
 // The id of the type of `HaylenPlatformEventQueueTouchPoint`, the hash of `haylen.platform.EventQueue.TouchPoint`.
@@ -422,6 +435,8 @@ typedef struct HaylenPlatformEventQueueEvent {
     uint32_t character;
     uint32_t mouseButton;
     bool fromTouch;
+    bool fromPen;
+    HaylenPlatformEventQueuePen pen;
     HaylenVec2 position;
     HaylenVec2 delta;
     HaylenVec2 scroll;
