@@ -17,7 +17,7 @@ void FrameCallbackGate::receiveCallback() noexcept {
 }
 
 bool FrameCallbackGate::tick(double now) const noexcept {
-    return !waiting || now - askedAt >= kHeldSeconds;
+    return !waiting || now - askedAt >= gpu::Surface::kHeldPresentSeconds;
 }
 
 } // namespace haylen::platform

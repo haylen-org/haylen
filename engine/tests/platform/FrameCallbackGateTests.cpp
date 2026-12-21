@@ -46,9 +46,9 @@ TEST_F(FrameCallbackGateTest, PlaysEveryFrameAtACallbackOfASlowCompositor) {
 TEST_F(FrameCallbackGateTest, PlaysFramesThatPresentNothingOnceTheCallbacksAreHeld) {
     EXPECT_TRUE(gate.takePresent(0.0));
     EXPECT_TRUE(gate.isWaiting());
-    EXPECT_FALSE(gate.tick(FrameCallbackGate::kHeldSeconds / 2.0));
+    EXPECT_FALSE(gate.tick(gpu::Surface::kHeldPresentSeconds / 2.0));
 
-    for (double now = FrameCallbackGate::kHeldSeconds; now < 10.0; now += kTick) {
+    for (double now = gpu::Surface::kHeldPresentSeconds; now < 10.0; now += kTick) {
         EXPECT_TRUE(gate.tick(now));
         EXPECT_FALSE(gate.takePresent(now));
     }
