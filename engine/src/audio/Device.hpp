@@ -45,10 +45,6 @@ class Device final {
         std::string reason;
     };
 
-    // The problem of a result of the audio library, and the sentence of a problem that the system reported.
-    [[nodiscard]] static Problem toProblem(ma_result result) noexcept;
-    [[nodiscard]] static std::string_view describe(Problem problem) noexcept;
-
     explicit Device(const Mixer::Setup& value);
     ~Device();
 
@@ -145,6 +141,8 @@ class Device final {
     static void open(Connection& target, const Mixer::Setup& setup);
     [[nodiscard]] static std::optional<Refusal> initialize(Connection& target, const Mixer::Setup& setup);
     [[nodiscard]] static Refusal refuse(ma_result result);
+    [[nodiscard]] static Problem toProblem(ma_result result) noexcept;
+    [[nodiscard]] static std::string_view describe(Problem problem) noexcept;
     static void close(Connection& target) noexcept;
 
     // Starts an opening, whose refusal the log writes when `warn` is true.

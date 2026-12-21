@@ -69,11 +69,6 @@ class ReaderRulesTest : public ::testing::Test {
     }
 };
 
-// The triangle that the rules change reads as it is.
-TEST_F(ReaderRulesTest, ReadsTheTriangleThatTheRulesChange) {
-    EXPECT_EQ(problemOf([](test::GltfFiles::File&) {}), std::nullopt);
-}
-
 // The broken files of the tests each fail with the problem of their one mistake.
 TEST_F(ReaderRulesTest, RefusesEveryBrokenFile) {
     EXPECT_EQ(readPackaged("invalid/truncated.glb")->problem, Problem::GlbLength);

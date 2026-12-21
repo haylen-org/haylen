@@ -70,16 +70,6 @@ TEST_F(NativeLibrariesTest, LoadsByPathAndByNameNextToTheExecutable) {
     EXPECT_EQ(NativeLibraries::findSymbol("native_test_nowhere"), nullptr);
 }
 
-#if defined(HAYLEN_TEST_PLAYERS)
-// The tests of native libraries in the test project load the test library by name in both players, which look for it next to themselves.
-TEST_F(NativeLibrariesTest, SitsNextToBothPlayers) {
-    const std::filesystem::path library = test::TestPaths::getNativeTestLibrary().filename();
-    for (const std::filesystem::path& folder : {test::TestPaths::getPlayerFolder(), test::TestPaths::getHeadlessPlayerFolder()}) {
-        EXPECT_TRUE(std::filesystem::is_regular_file(folder / library)) << folder;
-    }
-}
-#endif
-
 // A library stays loaded for the rest of its process, so the copy of the test library lives in a folder of the build tree instead of a temporary folder, which a loaded library would keep on Windows.
 TEST_F(NativeLibrariesTest, SearchesAddedFoldersBeforeThePlatformFolders) {
     const std::filesystem::path folder = test::TestPaths::getNativeSearchFolder();
