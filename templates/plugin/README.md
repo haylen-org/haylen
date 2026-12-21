@@ -73,9 +73,9 @@ async.spawn(function()
 end)
 ```
 
-### plugin.onEchoed(listener)
+### plugin.onEchoed(listener, options)
 
-Calls `listener({message = message})` after every echo and returns the connection of the listener, whose `disconnect()` stops it.
+Calls `listener({message = message})` after every echo and returns the connection of the listener, whose `disconnect()` stops it. The option `owner` ends the listener with its owner, such as a scene.
 
 ```lua
 local plugin = require('{{ID}}')

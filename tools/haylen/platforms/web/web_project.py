@@ -30,11 +30,10 @@ from haylen.platforms.web.web_splash import WebSplash
 
 @dataclass(frozen=True)
 class WebProject:
-    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the page scripts of the app under `scripts/`, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order with the scripts of their SDKs and the methods that need the activation of the person, the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. The head of the page carries the Content Security Policy of the site and the import map of the web modules, `headers.json` names every header of the policy for the server, `manifest.webmanifest` joins the keys of the plugins and the app with those of `haylen.json`, the service worker `haylen-service-worker.js` imports the scripts that the plugins add to it, and `.well-known/` holds the files that associate the domain with the apps of the stores. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
+    """The project of the site of an app, which the backend generates whole: the page files of the template at its root, with the files that the section `web` of `haylen.json` puts in their place, the web modules of the plugins under `plugins/<id>/` with `haylen-plugins.json`, which lists them in load order with the scripts of their SDKs and the methods that need the activation of the person, the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, the splash logo and `config.json` without the sizes of the downloads, which the build adds. The head of the page carries the Content Security Policy of the site and the import map of the web modules, `headers.json` names every header of the policy for the server, `manifest.webmanifest` joins the keys of the plugins and the app with those of `haylen.json`, the service worker `haylen-service-worker.js` imports the scripts that the plugins add to it, and `.well-known/` holds the files that associate the domain with the apps of the stores. Every build links a runtime of the app in the CMake project of `runtime/` with `haylen_add_app`, with the engine parts of the plugins and their list in `HaylenAppPlugins.cpp` and the empty list of the native libraries that it links in `HaylenAppNativeLibraries.cpp`, since a page links none. A Debug build hands the runtime the zipped package in `app.zip` and a release its protected release and its bootstrap."""
 
     TEMPLATE = Path(__file__).parent / "template"
     RUNTIME = "runtime"
-    SCRIPTS = "scripts"
     PLUGINS = "plugins"
     PLUGIN_SCRIPTS = "plugin-scripts"
     WELL_KNOWN = ".well-known"
@@ -76,9 +75,6 @@ class WebProject:
         for destination, source in Frozen.thaw(section.get("files", {})).items():
             files |= ProjectFiles.of(self.product.app.folder / source, destination)
 
-        scripts = [str(script) for script in section.get("scripts", ())]
-        for script in scripts:
-            files[f"{WebProject.SCRIPTS}/{script}"] = self.script(script)
         parts, modules = self.plugins()
         files |= modules
         loaded = self.plugin_scripts(parts, files)
@@ -87,7 +83,7 @@ class WebProject:
         import_map = WebProject.import_map(parts)
         policy = WebPolicy.of(self.product.primary.of_type(WebContributions.POLICY), loaded, () if import_map is None else (import_map,))
         self.check_isolation(policy)
-        files["index.html"] = self.page(files, scripts, policy, import_map)
+        files["index.html"] = self.page(files, policy, import_map)
         files[WebSiteFiles.HEADERS] = ((json.dumps({"headers": policy.headers()}, indent=4) + "\n").encode(), None)
         files[WebSiteFiles.MANIFEST] = ((json.dumps(self.manifest(), indent=4) + "\n").encode(), None)
         for name, content in self.well_known_files().items():
@@ -112,10 +108,10 @@ class WebProject:
         for relative, (content, mode) in sorted(files.items()):
             tree.write_bytes(relative, content, mode)
 
-    def page(self, files: dict[str, tuple[bytes, int | None]], scripts: list[str], policy: WebPolicy, import_map: str | None) -> tuple[bytes, int | None]:
-        """Writes `index.html` with the policy, the manifest and the import map in its head and the splash, the loader and the page scripts where the tooling loads them."""
+    def page(self, files: dict[str, tuple[bytes, int | None]], policy: WebPolicy, import_map: str | None) -> tuple[bytes, int | None]:
+        """Writes `index.html` with the policy, the manifest and the import map in its head and the splash and the loader where the tooling loads them."""
         index = files.get("index.html")
-        for placeholder, purpose in ((WebProject.HEAD, "the policy, the manifest and the import map"), (WebProject.PLACEHOLDER, "the loader and the page scripts")):
+        for placeholder, purpose in ((WebProject.HEAD, "the policy, the manifest and the import map"), (WebProject.PLACEHOLDER, "the splash and the loader")):
             if index is None or placeholder.encode() not in index[0]:
                 raise InvalidManifestError(
                     f'The page "index.html" of the site has no "{placeholder}", where the tooling puts {purpose}. Keep it in the page that the "files" of "platforms.web" give.',
@@ -125,7 +121,7 @@ class WebProject:
         head = [f'<meta http-equiv="Content-Security-Policy" content="{html.escape(policy.content_security_policy(meta=True))}">', f'<link rel="manifest" href="{WebSiteFiles.MANIFEST}">']
         if import_map is not None:
             head.append(f'<script type="importmap">{import_map}</script>')
-        tags = "\n    ".join(f'<script src="{source}"></script>' for source in [WebProject.SPLASH_SCRIPT, WebProject.LOADER, *(f"{WebProject.SCRIPTS}/{script}" for script in scripts)])
+        tags = "\n    ".join(f'<script src="{source}"></script>' for source in (WebProject.SPLASH_SCRIPT, WebProject.LOADER))
         page = index[0].replace(WebProject.HEAD.encode(), "\n    ".join(head).encode()).replace(WebProject.PLACEHOLDER.encode(), tags.encode())
         return page.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
 
@@ -235,13 +231,6 @@ class WebProject:
         for contribution in self.product.primary.of_type(WebContributions.WELL_KNOWN_FILE):
             found |= Frozen.thaw(contribution.fields["values"])
         return found
-
-    def script(self, script: str) -> tuple[bytes, int | None]:
-        path = self.product.app.folder / script
-        relative = PurePosixPath(script)
-        if relative.is_absolute() or ".." in relative.parts or not path.is_file():
-            raise InvalidManifestError(f'The script "{script}" of "platforms.web.scripts" in `{self.product.app.origin}` must be a file of the app folder.', origin=self.product.app.origin)
-        return path.read_bytes(), None
 
     def plugins(self) -> tuple[dict[str, dict[str, object]], dict[str, tuple[bytes, int | None]]]:
         """Returns the entry of the list of each plugin that has a web part, with its web module by its path in the site and the methods that need the activation of the person, and the files of the folder that holds each module, which go to `plugins/<id>/`."""

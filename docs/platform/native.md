@@ -16,7 +16,7 @@ FFI means foreign function interface: Lua calls C functions without glue code th
 
 ## Choosing a way
 
-- **Platform APIs** that live in Java, Kotlin, Objective-C, Swift or JavaScript, such as sign-in, purchases, sharing or permissions, go through the bridge. Their handlers are written in the language of the platform, in a [plugin](plugins.md) of the app or in the bridge handlers of the app, which the sections `platforms.apple.sources`, `platforms.android.sources` and `platforms.web.scripts` of `haylen.json` name, as the [platform bridge guide](platform-bridge.md) describes.
+- **Platform APIs** that live in Java, Kotlin, Objective-C, Swift or JavaScript, such as sign-in, purchases, sharing or permissions, go through the bridge. Their handlers are written in the language of the platform, in a [plugin](plugins.md), such as the local plugin `app` in `plugins/app/` that `haylen app new` creates for the native code of the app, as the [platform bridge guide](platform-bridge.md) describes.
 - **A library or SDK with a C API** that ships as a `.dll`, `.so`, `.dylib`, framework or static library goes through FFI. Lua calls it directly, with no glue code to compile. A call costs what a C call costs, plus the conversion of the arguments.
 - **A library with a C++ API**, one that needs many calls per frame from native code, or one whose data never needs to reach Lua, goes into a C++ plugin of a C++ app. A small library with a flat C API that FFI calls works too.
 - **Native code that works on its own threads**, answering calls or sending events from them, is the engine part of a plugin, which adds bridge handlers through the services of the plugin contract. It works the same on every platform.
@@ -364,7 +364,7 @@ Accepting a connection, sending packets and reading them after each tick follow 
 
 ## The web
 
-The browser runs no native code, so `native.available()` is `false` there, and the app reaches the page through the bridge instead. JavaScript handlers answer the same methods that native code answers elsewhere, with typed errors, cancellation through an `AbortSignal` and events. Register them with `Module.haylen.register` in a page script of the app, such as `native/web/app.js`, which `platforms.web.scripts` of `haylen.json` names, or with `context.register` of the web module of a plugin, as the [platform bridge guide](platform-bridge.md#web) shows.
+The browser runs no native code, so `native.available()` is `false` there, and the app reaches the page through the bridge instead. JavaScript handlers answer the same methods that native code answers elsewhere, with typed errors, cancellation through an `AbortSignal` and events. Register them with `context.addHandler` of the web module of a plugin, such as `plugins/app/web/app.js` of the local plugin `app`, as the [platform bridge guide](platform-bridge.md#web) shows.
 
 ```lua
 local native = require('haylen.native')

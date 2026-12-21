@@ -111,10 +111,10 @@ Everything that an app changes in a generated project is a key of the `platforms
 ```json
 {
     "platforms": {
-        "apple": {"sources": ["native/apple"], "team": "ABCDE12345", "privacy": {"NSPrivacyTracking": false}},
+        "apple": {"team": "ABCDE12345", "privacy": {"NSPrivacyTracking": false}},
         "ios": {"devices": ["iphone"], "infoPlist": {"NSCameraUsageDescription": "The camera scans the cards of the game."}, "minimumSystemVersion": "17.0"},
-        "android": {"sources": ["native/android"], "applicationClass": "com.example.mygame.App", "manifest": {"removedPermissions": ["android.permission.VIBRATE"]}},
-        "web": {"scripts": ["native/web/app.js"], "files": {"loader.css": "native/web/loader.css"}},
+        "android": {"manifest": {"removedPermissions": ["android.permission.VIBRATE"]}},
+        "web": {"files": {"loader.css": "native/web/loader.css"}},
         "windows": {"files": {"resources/app.ico": "art/app.ico"}}
     }
 }
@@ -346,10 +346,10 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 
 | File in `project/` | Contents |
 | --- | --- |
-| `project.yml` | The spec of the app target and of a target per app extension. The app target links `Haylen.xcframework` of the Apple SDK, with `HaylenLua.xcframework` for a Lua app and a C++ app whose `cpp.lua` is `true`, and the system frameworks of the engine that the SDK lists for the platform. It compiles the Apple sources of the plugins and the `sources` of the `apple` section, and for a C++ app the `cpp.sources` of `haylen.json`, which Xcode reads where they lie. It adds the frameworks, Swift packages, binary frameworks, resources, build scripts and app extensions of the plugins, and sets the deployment target to the oldest system version of the resolution. |
+| `project.yml` | The spec of the app target and of a target per app extension. The app target links `Haylen.xcframework` of the Apple SDK, with `HaylenLua.xcframework` for a Lua app and a C++ app whose `cpp.lua` is `true`, and the system frameworks of the engine that the SDK lists for the platform. It compiles the Apple sources of the plugins, and for a C++ app the `cpp.sources` of `haylen.json`, which Xcode reads where they lie. It adds the frameworks, Swift packages, binary frameworks, resources, build scripts and app extensions of the plugins, and sets the deployment target to the oldest system version of the resolution. |
 | `App.xcconfig` | The identity of the app: `HAYLEN_PRODUCT_NAME`, `HAYLEN_DISPLAY_NAME`, `HAYLEN_BUNDLE_IDENTIFIER`, `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, which every target and the values of plugins name as `$(NAME)`. |
-| `main.m` | Calls `haylen_main`, after the bridge handlers of the app and its plugins registered when their classes loaded. |
-| `HaylenBridging.h` | Makes `HaylenBridge.h` and `HaylenPlugin.h` visible to the Swift sources of the app and its plugins. The module of the target is `HaylenApp`, so Objective-C reaches Swift classes through `HaylenApp-Swift.h`. |
+| `main.m` | Calls `haylen_main` once the classes of the plugins loaded, so the bridge handlers that they register as they load are in place. |
+| `HaylenBridging.h` | Makes `HaylenBridge.h` and `HaylenPlugin.h` visible to the Swift sources of the plugins. The module of the target is `HaylenApp`, so Objective-C reaches Swift classes through `HaylenApp-Swift.h`. |
 | `Info.plist` | The `Info.plist` of the template, or of the app through `files`, joined with the keys of the engine and the `apple.infoPlist` contributions of the plugins and the app. |
 | `App.entitlements` | The `apple.entitlements` contributions of the plugins and the app, written when there are any. |
 | `PrivacyInfo.xcprivacy` | The [privacy manifest](#privacy-manifest) of the app. |
@@ -415,8 +415,6 @@ The Android backend serves the target `android`, which builds one APK for phones
 
 | Key | Value |
 | --- | --- |
-| `sources` | The Kotlin and Java folders of the app, such as `native/android`, which compile into the app module where they lie. |
-| `applicationClass` | The application class of the app, such as `com.example.game.App`, where the native bridge handlers of the app register before the first activity starts. |
 | `manifest` | The `permissions` that the manifest adds, each a name or an object with its `name` and the newest API level it applies to, `maxSdkVersion`, the `removedPermissions` that the merged manifest leaves out, the `applicationAttributes` of the `<application>` element and the `activityAttributes` of the activity by their names without the `android:` prefix, such as `{"largeHeap": "true"}` and `{"windowSoftInputMode": "adjustResize"}`, and the `features` of the device by their names, each `true` when the app requires it and `false` when it only uses it, such as `{"android.hardware.touchscreen": true}`. |
 | `targetSdkVersion` | The API level that the app targets, 37 by default, from the oldest API level of the app up to the 37 that the engine compiles against. A value outside that range stops the preparation with both values and where they come from. |
 | `minify` | Whether a release build keeps only the code and the resources that the app reaches, through R8, `true` by default. An app whose libraries break under R8 sets it to `false`. |
@@ -480,7 +478,6 @@ The resources are vector drawables of the Haylen brand. The adaptive launcher ic
 The web backend generates the project of the site into `project/` of the product:
 
 - The page files of the template, `index.html`, `loader.js` and `loader.css`, with the files of `platforms.web.files` in their place or next to them, and the splash of the engine, `haylen-splash.css` and `haylen-splash.js`, from next to the runtime. The page takes the fallback language of `localization` in `haylen.json` as its `lang`, in the form of BCP 47 such as `pt-BR`, or `en` without one, so screen readers and the translation of browsers read it right, and a page that `files` gives sets it where it writes `{{LANGUAGE}}`.
-- The page scripts of `platforms.web.scripts` under `scripts/`, which `index.html` loads after the loader where the template marks it.
 - The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order with the scripts of their SDKs, and the scripts of the plugin folders that the page and the service worker load under `plugin-scripts/<id>/`, which the release keeps as they are, so their hashes hold.
 - The policy of the site: the Content Security Policy in a `<meta>` element where the head of `index.html` holds the mark `{{HEAD}}`, next to the link of the manifest and the import map of the web modules, and `headers.json`, which names every header of the policy for the server.
 - The web app manifest `manifest.webmanifest`, with the name, the language and the splash background of `haylen.json`, a page that opens on its own as an app, and the keys of the `web.manifest` contributions and of `platforms.web.manifest`.
@@ -710,7 +707,7 @@ haylen app run ~/apps/my-game --target android --config Release
 | --- | --- |
 | Windows, Linux | Writes the release of the profile `windows` or `linux` and the bootstrap, which `haylen_add_app` compiles into the executable against the desktop SDK, with hidden symbols. Linux links it with `--gc-sections` and ships it stripped, with its symbols in a `.debug` file, and Windows keeps its PDB, both in the [symbols folder](#symbols-for-crash-reports) of the product. The project installs the release in `app/` next to the executable, and neither symbol file. |
 | Android | Writes the release of the profile `android` into `app/src/main/assets/app/` of the generated project, a flat folder that Android lists without an index and whose shards the app module keeps uncompressed in the APK, and the bootstrap into `native/`. The external native build of Gradle links the library of the app, `libhaylen-app.so`, with `haylen_add_app` for every ABI against the Android SDK with the bootstrap. The library exports only the entry points of Java and GameActivity, and Gradle strips the library that it packs, while the library as it links stays in the [symbols folder](#symbols-for-crash-reports) of the product and the bundle carries its debug information to Google Play. The manifest names it, so the activity loads it and the Lua player of the `haylen` library stays out of the APK. The release build signs with the upload key of the app, and R8 shrinks the code and the resources of the APK. |
-| Web | Places the release of the profile `web` in `app/` of the site, where the shards of the content stay and stream by range. It links the runtime of the app with Emscripten from the web SDK with the bootstrap. The site holds no `app.zip`, and `config.json` names the manifests and the shards of the app domain, which the page downloads before the app starts. The symbol map and the source map of the runtime stay in the [symbols folder](#symbols-for-crash-reports) of the product and never reach the site. Every other script of the site goes through the terser of the pinned Emscripten: the loader and the page scripts of the app keep their top-level names, and the web modules of the plugins minify as modules. |
+| Web | Places the release of the profile `web` in `app/` of the site, where the shards of the content stay and stream by range. It links the runtime of the app with Emscripten from the web SDK with the bootstrap. The site holds no `app.zip`, and `config.json` names the manifests and the shards of the app domain, which the page downloads before the app starts. The symbol map and the source map of the runtime stay in the [symbols folder](#symbols-for-crash-reports) of the product and never reach the site. Every other script of the site goes through the terser of the pinned Emscripten: the loader keeps its top-level names, and the web modules of the plugins minify as modules. |
 | macOS, Mac Catalyst, iOS, tvOS, visionOS | Writes the release of the profile `apple` into `app/` of the project, which the bundle carries as its resource `app`, and the bootstrap, which the app target compiles into the app that links `Haylen.xcframework`. The Release configuration keeps the debug information in a `.dSYM`, which the [symbols folder](#symbols-for-crash-reports) of the product holds, and strips the app as it builds, so the release that runs is the one that ships. The engine and its dependencies compile with hidden symbols on Apple platforms, so the app exports only the symbols of its own code. |
 
 The verification of a Release build fails when the app holds what a release never may, so `app run` stops before it launches and `app verify` fails in continuous integration. A release never holds:
@@ -924,25 +921,25 @@ Apps build against the engine SDK of their target, which `haylen sdk build` inst
 
 The tooling keeps two kinds of templates:
 
-- The app templates of `templates/`, which `haylen app new` copies once into a new app: `templates/common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the `.gitignore`, `.editorconfig` and `.clang-format` of an app repository, then `templates/lua` with `source/main.lua` or `templates/cpp` with `src/App.cpp`, whose files replace a common file of the same path. The application of `src/App.cpp` adds a plugin of the app, `app.uptime`, which hooks the update stage of the frame and offers the scene how long the app runs. The C++ layer also holds `haylen.fragment.json` with the keys that a C++ app adds to `haylen.json`, `kind` and `cpp`, which join the `haylen.json` of the common layer before its `platforms`. The template of plugins, `templates/plugin`, is what `haylen plugin new` copies.
+- The app templates of `templates/`, which `haylen app new` copies once into a new app: `templates/common` with `haylen.json`, the logo and the `.gitignore`, `.editorconfig` and `.clang-format` of an app repository, then `templates/lua` with `source/main.lua` or `templates/cpp` with `src/App.cpp`, whose files replace a common file of the same path. The application of `src/App.cpp` adds a plugin of the app, `app.uptime`, which hooks the update stage of the frame and offers the scene how long the app runs. The C++ layer also holds `haylen.fragment.json` with the keys that a C++ app adds to `haylen.json`, `kind` and `cpp`, which join the `haylen.json` of the common layer before its `plugins`. The template of plugins, `templates/plugin`, is what `haylen plugin new` copies, and `haylen app new` copies it too into the local plugin `app` of every new app.
 - The backend templates, which live with their backend under `tools/haylen/platforms/<backend>/template/` and are inputs of every preparation: the Info.plist files, launch screens, asset catalogs, `main.m` and bridging header of the Apple apps, the Gradle project, asset pack module and native CMake project of Android, the page files of the web, and the CMake projects with their resources of Windows and Linux. An app replaces one of their files through `files`, and never edits them.
 
-A new app holds no platform project. The command `app new` writes the name, the orientation and, when the command names them, the identifier and the category into `haylen.json`, gives the window the name as its title, puts the application class of Android in the package of the identifier, or in the package `app` without one, and, for `portrait`, turns the window and the design resolution upright. A C++ app also gets `"kind": "cpp"` and `"cpp": {"sources": ["src"]}`.
+A new app holds no platform project. The command `app new` writes the name, the orientation and, when the command names them, the identifier and the category into `haylen.json`, gives the window the name as its title, creates the local plugin `app` in `plugins/app/`, whose Kotlin package is the identifier followed by `.app`, such as `com.example.game.app`, or `app` without an identifier, and, for `portrait`, turns the window and the design resolution upright. A C++ app also gets `"kind": "cpp"` and `"cpp": {"sources": ["src"]}`.
 
-### The bridge example
+### The native code of the app
 
-Both kinds of app ship a working call of the [platform bridge](../platform/platform-bridge.md). The app calls the method `app.greet` with its kind, `Lua` or `C++`, as the name. The native code of the platform answers with a greeting that names its language. It sends the event `app.greeted` with the count of greetings so far, which the app shows next to the answer.
+The native code of an app is the local plugin `app` in `plugins/app/`, which `haylen app new` creates from the template of plugins and lists in the `plugins` section of `haylen.json` as `"app": {}`, so the native code of an app reaches every platform the way the code of every [plugin](../platform/plugins.md) does. Both kinds of app ship a working call of the [platform bridge](../platform/platform-bridge.md) through it. The app sends a message to the method `app.echo`, the native code of the platform answers with the same message, and it sends the event `app.echoed` after each answer, whose count the app shows next to the answer.
 
-| Platform | Handler | Registered by |
-| --- | --- | --- |
-| macOS, iOS, iPadOS, Mac Catalyst, tvOS, visionOS | Swift, in `native/apple/AppBridge.swift`. | `AppBridgeLoader` of `native/apple/AppBridgeLoader.m`, in `+load`, through `platforms.apple.sources`. |
-| Android | Kotlin, in `onCreate` of `App` in `native/android/App.kt`. | The application class that `platforms.android.applicationClass` names, through `platforms.android.sources`. |
-| Web | JavaScript, in `Module.preRun` of `native/web/app.js`. | The page, which loads it after the loader through `platforms.web.scripts`. |
-| Windows, Linux | No native handler in a Lua app, so the call fails with the code `noHandler` and the app shows its message. A C++ app answers in `registerDesktopHandlers` of `src/App.cpp`. | The engine handler of the C++ app. |
+| Platform | Handler |
+| --- | --- |
+| macOS, iOS, iPadOS, Mac Catalyst, tvOS, visionOS | Swift, in `plugins/app/apple/AppPlugin.swift`. |
+| Android | Kotlin, in the library module of `plugins/app/android/`. |
+| Web | JavaScript, in the web module `plugins/app/web/app.js`. |
+| Windows, Linux and the desktop player | C++, in the engine part of `plugins/app/engine/`, which the app links in and the desktop player loads as a library. |
 
-The Lua side is `Home:greet` of `source/main.lua`. It listens with `bridge.on` and calls with `bridge.callAsync` inside `haylen.spawn`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which listens with `Bridge::on` and calls with `Bridge::call`. The desktop player holds no native code of the app, so there the call fails with `noHandler` too.
+The Lua side is `Home:echo` of `source/main.lua`, which calls `echoAsync` of `require('app')` inside `haylen.spawn` and listens with `onEchoed`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which calls `app.echo` with `Bridge::call` and listens to `app.echoed` with `Bridge::on`.
 
-To replace the example with real code, rename the method and the event in the app and in each handler, change what they do and add more handlers next to them, with the APIs that the [platform bridge guide](../platform/platform-bridge.md) describes for each language. An app that needs no native code deletes the handlers, the call and the keys of `platforms` that name them.
+To replace the example with real code, change the methods and the events of the plugin in its Lua API, its `README.md` and the part of each platform, as the [plugin guide](../platform/plugins.md) describes. An app that needs no native code deletes `plugins/app/`, its entry in `plugins` and the call.
 
 ## Splash screens
 
@@ -1035,7 +1032,7 @@ An app that stops or restarts leaves the server, which says so and keeps serving
 
 The file `loader.js` runs when the page loads:
 
-1. It creates `Module` with the canvas, so the page scripts of the app can add page handlers to `Module.preRun`. The class `HaylenLoader` holds every step, and the splash is the `HaylenSplash` of the engine, which the page loads before the loader.
+1. It creates `Module` with the canvas. The class `HaylenLoader` holds every step, and the splash is the `HaylenSplash` of the engine, which the page loads before the loader.
 2. It reads `config.json`, which the web backend writes and which `index.html` preloads next to the style and the loader, together with `haylen-plugins.json` for the page side of the runtime. It holds the app name and identifier, whether `window.transparent` is set, the splash logo and backgrounds, the files of the protected release that download before the app starts, or `app.zip` in development, the WebAssembly encoding and the size of every download.
 3. It sets the title and the background of the splash, picks the light or the dark look of the splash, and downloads and decodes `splash.<ext>`, the logo of the app or the Haylen symbol, once for both the logo of the splash and the icon of the page. Only then does the content of the splash show, so its first paint already holds the logo, and only then do the runtime and the package start to download. For a transparent app the page itself has no background, so whatever holds the page, such as the page of an editor that embeds it in a frame, shows through the transparent pixels of the canvas. Only the splash keeps the splash background.
 4. It checks for WebAssembly and for WebGPU or WebGL2, and a browser with neither sees a message instead of a blank page. The runtime draws through WebGPU, or through WebGL2 where WebGPU does not start. Add `?graphicsApi=webGpu` or `?graphicsApi=webGl2` to the address to try one of them first, which the loader passes on as `Module.haylen.graphicsApi`. Add `?hosting=worker` to run the app in the [Worker mode](build.md#hosting-the-runtime), a dedicated worker that keeps the page answering whatever the scripts of the app do, which the loader passes on as `Module.haylen.hosting`. Those are the names that `graphics.apiName()` gives the two APIs. Any other name fails the app, and the page shows why.
@@ -1103,7 +1100,7 @@ For example, an app with its brand color on the bar and a larger logo gives a `l
 }
 ```
 
-A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{HEAD}}` in its head, before any script, where the tooling puts the policy, the manifest and the import map, and the mark `{{SCRIPTS}}` where the tooling loads the splash, the loader and the page scripts. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
+A deeper change, such as another layout, adds rules of its own to `loader.css` and gives its own `index.html` through `files`, which keeps the mark `{{HEAD}}` in its head, before any script, where the tooling puts the policy, the manifest and the import map, and the mark `{{SCRIPTS}}` where the tooling loads the splash and the loader. The splash needs only the ids `splash`, `splash-progress`, `splash-bar`, `splash-percent`, `splash-status` and `splash-details`, and `splash-logo` when the splash shows a logo. It removes the class `starting`, which hides the content of `#splash` until the basic files arrived, and sets the classes `light`, `failed` and `hidden` on `#splash` and `indeterminate` on `#splash-progress` while the size of a download is unknown.
 
 ### What the page takes from the browser
 

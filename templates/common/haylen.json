@@ -21,19 +21,10 @@
         "logo": "logo.png",
         "background": "#FF101418"
     },
-    "platforms": {
-        "apple": {
-            "sources": ["native/apple"]
-        },
-        "android": {
-            "sources": ["native/android"],
-            "applicationClass": "app.App"
-        },
-        "web": {
-            "scripts": ["native/web/app.js"]
-        }
-    },
     "graphics3d": {
         "features": []
+    },
+    "plugins": {
+        "app": {}
     }
 }

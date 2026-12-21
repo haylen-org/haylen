@@ -39,7 +39,6 @@ android {
         }
 {{NATIVE_ARGUMENTS}}
     }
-{{SOURCE_SETS}}
 {{NATIVE_BUILD}}
 {{ASSET_PACKS}}
 

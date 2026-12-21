@@ -29,7 +29,7 @@ Every job builds the Release configuration. So every result holds the [protected
 
 ## Before the first run
 
-- The repository holds the app in a folder, `my-game` in the workflow, with `haylen.json`, `source/`, `content/` and the native code of its bridge in `native/`, which `haylen app new` creates. The app holds no platform project, since every build generates it. The workflow checks the app out into a folder of the same name, because the name of the folder names the executable and the packages of desktop apps.
+- The repository holds the app in a folder, `my-game` in the workflow, with `haylen.json`, `source/`, `content/` and the native code of its bridge in the local plugin `app` of `plugins/app/`, which `haylen app new` creates. The app holds no platform project, since every build generates it. The workflow checks the app out into a folder of the same name, because the name of the folder names the executable and the packages of desktop apps.
 - The variable `HAYLEN_REF` names the tag or the commit of the [engine repository](https://github.com/haylen-org/haylen) that builds the app. A tag keeps every run on the same engine, and keeps the caches of the engine SDKs valid.
 - The app has its content keys, which `haylen content keys <app>` shows, and creates on the machine of the developer, as [key folders](../content/content.md#key-folders) describe. Every release of an app needs the keys of its earlier releases, so the workflow receives a copy of them.
 - The bundle identifier of `haylen.json` is registered as an App ID in the account of the Apple Developer Program, with an app record in App Store Connect for iOS, tvOS and macOS. The app exists in the Play Console.

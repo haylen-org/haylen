@@ -9,9 +9,9 @@ function plugin.echoAsync(message)
     return handle:callAsync('echo', {message = message})
 end
 
--- Calls `listener` with `{message = message}` after every echo, and returns the connection that stops it.
-function plugin.onEchoed(listener)
-    return handle:on('echoed', listener)
+-- Calls `listener` with `{message = message}` after every echo until `options.owner` ends, and returns the connection that stops it.
+function plugin.onEchoed(listener, options)
+    return handle:on('echoed', listener, options)
 end
 
 return plugin

@@ -47,12 +47,6 @@ class WebContributions:
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "scripts": {
-                "type": "array",
-                "items": {"type": "string", "minLength": 1},
-                "uniqueItems": True,
-                "description": "The page scripts of the app, files of the app folder that load after the loader.",
-            },
             "policy": {**POLICY_VALUES, "description": "The sources, features and isolation that the app adds to the policy of its site."},
             "manifest": {"type": "object", "description": "Keys of the web app manifest of the site, such as icons, which win over the ones of the backend."},
         },
@@ -144,6 +138,6 @@ class WebContributions:
             platforms=WebContributions.PLATFORMS,
             schema=MappingProxyType(WebContributions.SECTION),
             contribution_keys=MappingProxyType({"policy": WebContributions.POLICY, "manifest": WebContributions.MANIFEST}),
-            description="The page scripts, the policy, the web app manifest and the files of the site of the app.",
+            description="The policy, the web app manifest and the files of the site of the app.",
         )
         return MappingProxyType({WebPlatform.PLATFORM: section})

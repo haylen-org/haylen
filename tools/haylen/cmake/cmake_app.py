@@ -95,7 +95,8 @@ class CMakeApp:
         if objective:
             names = ", ".join(f"`{Repository.shown(file)}`" for file in objective)
             raise InvalidManifestError(
-                f'The "cpp" section of `{app.origin}` names the Objective-C files {names}, which compile only on Apple platforms. Name them in "platforms.apple.sources".', origin=app.origin
+                f'The "cpp" section of `{app.origin}` names the Objective-C files {names}, which compile only on Apple platforms. Move them into the Apple part of a plugin of the app, such as `plugins/app/apple/`.',
+                origin=app.origin,
             )
         sources = " ".join(CMakeApp.text(file.as_posix()) for file in files)
         lua = " WITH_LUA" if cpp.lua else ""

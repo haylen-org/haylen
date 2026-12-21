@@ -288,11 +288,10 @@ class CommandsTest:
         assert (notes["category"], notes["identifier"], puzzle["category"], puzzle["identifier"]) == (None, None, "game", "com.example.puzzle")
         plain = json.loads((tmp_path / "notes" / "haylen.json").read_text(encoding="utf-8"))
         assert "category" not in plain and "identifier" not in plain
-        assert plain["platforms"]["android"]["applicationClass"] == "app.App"
-        assert (tmp_path / "notes" / "native" / "android" / "App.kt").read_text(encoding="utf-8").startswith("package app\n")
+        assert json.loads((tmp_path / "notes" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "app.AppPlugin"
         named = json.loads((tmp_path / "puzzle" / "haylen.json").read_text(encoding="utf-8"))
         assert list(named)[:6] == ["name", "identifier", "version", "build", "category", "description"]
-        assert named["platforms"]["android"]["applicationClass"] == "com.example.puzzle.App"
+        assert json.loads((tmp_path / "puzzle" / "plugins" / "app" / "plugin.json").read_text(encoding="utf-8"))["parts"]["android"]["class"] == "com.example.puzzle.app.AppPlugin"
 
     def test_content_publishes_to_the_channel_that_the_engine_follows_by_default(self):
         parser, _ = Application.parser()

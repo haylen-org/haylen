@@ -186,13 +186,6 @@ class AppleProjectTest:
         with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.buildSettings.SWIFT_ENABLE_EXPLICIT_MODULES" is "YES", while the Release configuration')):
             apple.prepare(app)
 
-    def test_the_sources_of_the_app_compile_into_the_app_target(self, apple):
-        app = apple.app({"platforms": {"apple": {"sources": ["native/apple"], "buildSettings": {"SWIFT_VERSION": "5.0"}}}})
-        (app / "native" / "apple").mkdir(parents=True)
-        target = AppleFixture.spec(apple.prepare(app))["targets"]["App"]
-        assert {"path": str(app / "native" / "apple"), "group": "App", "type": "syncedFolder"} in target["sources"]
-        assert target["settings"]["base"]["SWIFT_VERSION"] == "5.0"
-
     def test_a_build_setting_that_contradicts_its_owner_stops_with_both_owners(self, apple):
         settings = {"SWIFT_VERSION": "5.0", "ARCHS": "x86_64", "IPHONEOS_DEPLOYMENT_TARGET": "12.0", "PRODUCT_BUNDLE_IDENTIFIER": "com.other", "STRIP_STYLE": "debugging"}
         # The devices of iOS build arm64 alone, so the architectures of the target never follow the machine that runs the test.

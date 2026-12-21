@@ -1,6 +1,6 @@
--- The starter app of Haylen: a logo, a title, a button that counts the presses and the answer of the native code of the platform.
+-- The starter app of Haylen: a logo, a title, a button that counts the presses and the answer of the plugin `app` of `plugins/app`, the native code of the app.
+local app = require('app')
 local haylen = require('haylen')
-local bridge = require('haylen.bridge')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
@@ -8,7 +8,7 @@ local Home = {}
 Home.__index = Home
 
 function Home.new()
-    return setmetatable({presses = 0, greetings = 0, answer = 'Asking the native code of the platform.'}, Home)
+    return setmetatable({presses = 0, echoes = 0, answer = 'Asking the native code of the platform.'}, Home)
 end
 
 function Home:enter()
@@ -27,7 +27,7 @@ function Home:enter()
 
     -- Gamepads and TV remotes move the focus, so the button starts with it.
     self.gui:command('press', 'focus')
-    self:greet()
+    self:echo()
 end
 
 function Home:press()
@@ -36,23 +36,23 @@ function Home:press()
     self.gui:set('presses', {text = text})
 end
 
--- Calls `app.greet` through the bridge, which the native code of the platform projects answers: `AppBridge.swift` on Apple platforms, `App.kt` on Android and `app.js` on the web. After each answer the native code sends `app.greeted` with the count of greetings.
-function Home:greet()
-    bridge.on('app.greeted', function(event)
-        self.greetings = event.count
-        self:showGreeting()
+-- Calls `app.echo` of the plugin `app`, which the native code of the platform answers with the same message: Swift in `plugins/app/apple/` on Apple platforms, Kotlin in `plugins/app/android/` on Android, JavaScript in `plugins/app/web/` on the web and the engine part in `plugins/app/engine/` on Windows and Linux. After each answer the native code sends `app.echoed`.
+function Home:echo()
+    app.onEchoed(function()
+        self.echoes = self.echoes + 1
+        self:showAnswer()
     end, {owner = self})
     haylen.spawn(function()
-        local answer, message = bridge.callAsync('app.greet', {name = 'Lua'}):await()
-        self.answer = answer and answer.message or ('The native code did not answer: ' .. message)
-        self:showGreeting()
+        local answer, message = app.echoAsync('Hello from Lua.'):await()
+        self.answer = answer and ('The native code answered "' .. answer.message .. '"') or ('The native code did not answer: ' .. message)
+        self:showAnswer()
     end, {owner = self})
 end
 
-function Home:showGreeting()
+function Home:showAnswer()
     local text = self.answer
-    if self.greetings > 0 then
-        text = text .. ' It sent ' .. self.greetings .. (self.greetings == 1 and ' event.' or ' events.')
+    if self.echoes > 0 then
+        text = text .. ' and sent ' .. self.echoes .. (self.echoes == 1 and ' event.' or ' events.')
     end
     self.gui:set('native', {text = text})
 end

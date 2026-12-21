@@ -49,10 +49,10 @@ class WebSite:
         self.tree.finish()
 
     def minify(self) -> None:
-        """Minifies the page scripts of a release with the terser of the pinned Emscripten: the loader and the page scripts of the app keep their top-level names, which they share, and the web modules of the plugins minify as modules."""
+        """Minifies the page scripts of a release with the terser of the pinned Emscripten: the loader keeps its top-level names, such as `Module`, which the runtime reads, and the web modules of the plugins minify as modules."""
         terser = Emscripten.ROOT / "upstream" / "emscripten" / "node_modules" / "terser" / "bin" / "terser"
         node = Emscripten.node()
-        scripts = [self.folder / WebProject.LOADER, *sorted((self.folder / WebProject.SCRIPTS).rglob("*.js")), *sorted((self.folder / WebProject.PLUGINS).rglob("*"))]
+        scripts = [self.folder / WebProject.LOADER, *sorted((self.folder / WebProject.PLUGINS).rglob("*"))]
         for script in scripts:
             if not script.is_file() or script.suffix not in WebSite.MODULE_SUFFIXES:
                 continue

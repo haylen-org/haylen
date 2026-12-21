@@ -157,10 +157,6 @@ class AppleContributions:
             "type": "object",
             "additionalProperties": False,
             "properties": {
-                "sources": {
-                    **AppleContributions.NAMES,
-                    "description": "Folders and files of Swift, Objective-C, Objective-C++, C and C++ sources of the app, relative to the app folder, such as its bridge handlers.",
-                },
                 "team": {"type": "string", "pattern": "^[A-Z0-9]{10}$", "description": "The development team that signs the apps of devices."},
                 "buildSettings": settings,
                 "privacy": {"type": "object", "description": "Keys of the privacy manifest of the app."},
@@ -177,7 +173,7 @@ class AppleContributions:
                 platforms=AppleContributions.PLATFORMS,
                 schema=Frozen.freeze(apple),
                 contribution_keys=MappingProxyType({"privacy": AppleContributions.PRIVACY}),
-                description="The sources, team, build settings and privacy declarations of the apps of every Apple platform.",
+                description="The team, build settings and privacy declarations of the apps of every Apple platform.",
             )
         }
         for name in AppleContributions.PLATFORM_SECTIONS:

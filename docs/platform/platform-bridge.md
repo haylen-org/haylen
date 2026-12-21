@@ -22,7 +22,7 @@ bridge.on('app.link', function(payload)
 end)
 
 async.spawn(function()
-    local answer, err = bridge.callAsync('app.greet', {name = 'Ana'}, {timeout = 5}):await()
+    local answer, err = bridge.callAsync('app.echo', {message = 'Hello.'}, {timeout = 5}):await()
     print(answer and answer.message or err)
 end)
 ```
@@ -269,7 +269,7 @@ R8 keeps the classes that the engine reaches by name through the `consumer-rules
 
 ### Where Android handlers are added
 
-[Plugins](plugins.md#the-android-part) add their handlers through their context, which puts the id of the plugin in front of the name. Apps add theirs once, in `Application.onCreate` of the application class, before the first activity starts. The key `platforms.android.applicationClass` of `haylen.json` names that class, and the Android backend writes it into the `<application>` of the manifest of the generated project. Its source lies in a folder of the app that `platforms.android.sources` names, which the app module compiles where it lies. The command `haylen app new` writes it as `App` in `native/android/App.kt`, with the handler of the method `app.greet` and the event `app.greeted`.
+[Plugins](plugins.md#the-android-part) add their handlers through their context, which puts the id of the plugin in front of the name. The native code of an app is such a plugin, the local plugin `app` in `plugins/app/` that `haylen app new` creates, whose class `AppPlugin` in `plugins/app/android/` adds the handler of the method `app.echo` and sends the event `app.echoed` through its context. The static functions of `HaylenBridge` add a handler under its whole name:
 
 ```java
 import dev.haylen.HaylenBridge;
@@ -415,9 +415,9 @@ Every target of a generated Apple project compiles its Swift in the Swift 6 lang
 
 ### Where Apple handlers register
 
-The Swift, Objective-C, Objective-C++, C and C++ files of an app lie in the folders that `platforms.apple.sources` of `haylen.json` names, such as `native/apple/`, and the app target of every Apple platform compiles them where they lie. They register their handlers before the runtime starts, from `+load` of a class. The command `haylen app new` writes `AppBridge.swift`, whose `registerHandlers` registers the handler of `app.greet`, and `AppBridgeLoader.m`, whose `+load` calls it, since a Swift class runs no code when it loads.
+The native code of an app is the local plugin `app` in `plugins/app/` that `haylen app new` creates, and the app target of every Apple platform compiles the Apple sources of every plugin of the app where they lie. The class `AppPlugin` of `plugins/app/apple/AppPlugin.swift` adds the handler of the method `app.echo` and sends the event `app.echoed` through the context of the plugin, as the [Apple part of plugins](plugins.md#the-apple-part) describes.
 
-C++ apps take the same folders, so their Apple handlers register the same way, while their C++ code calls the bridge through `haylen::platform::Bridge`.
+C++ apps take the same plugins, so their Apple handlers register the same way, while their C++ code calls the bridge through `haylen::platform::Bridge`.
 
 ## Web
 
@@ -439,10 +439,10 @@ The handler returns the result or a promise of it. `ArrayBuffer` and `Uint8Array
 
 The web build has one thread, so handlers run on the main thread of the browser between frames. An asynchronous handler, such as one that waits for `fetch` or for a sign-in popup, never blocks the app while it waits.
 
-The function `register` exists once the runtime script has run, so a page registers its handlers in `Module.preRun`. A page script keeps its functions and its state in a class and starts it with one line, as the scripts of the engine do. The page scripts of an app, which `platforms.web.scripts` of `haylen.json` names, such as `native/web/app.js`, load after the loader of the page and before the runtime starts, for Lua and C++ apps alike. Plugins add theirs with `context.addHandler` of their web module. One such module is the sign-in of Haylen Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
+The function `register` exists once the runtime script has run, so a page registers its handlers in `Module.preRun`. A page script keeps its functions and its state in a class and starts it with one line, as the scripts of the engine do. Plugins add their handlers with `context.addHandler` of their web module, and the native code of an app on the web is the web module of its local plugin `app`, `plugins/app/web/app.js`, which adds the handler of `app.echo`. One such module is the sign-in of Haylen Island, which answers `sign-in.signIn`. It loads the script of the identity service only when the player first signs in and reads the client id from the parameters of the plugin. It resolves with `idToken`, `email`, `name` and `picture`, decoded from the credential that comes back. The development server sends no embedder policy, so the script loads. A site that serves the page with `Cross-Origin-Embedder-Policy: require-corp` blocks it, as the [distribution guide](../tools/distribution.md) explains.
 
 ```js
-// native/web/app.js
+// store-page.js
 class StorePage {
     static start() {
         Module.preRun = Module.preRun ?? [];
@@ -550,79 +550,59 @@ engine.getPlatform().call("gallery.save", {.json = {{"image", haylen::core::Json
 
 ## Complete example
 
-This example adds the method `accessibility.reducedMotion`, which tells the app whether the player asked the system for less motion, and the event `accessibility.reducedMotionChanged`. Android and the web answer natively. The app turns its camera shake off when the answer says so, and keeps it on where no native code answers.
+This example adds the method `app.reducedMotion` to the local plugin `app` of an app, which tells the app whether the player asked the system for less motion, and the event `app.reducedMotionChanged`. Android and the web answer natively. The app turns its camera shake off when the answer says so, and keeps it on where no native code answers.
 
 ### Android
 
-The file `native/android/MotionPlugin.java` in the folder of the app that `platforms.android.sources` of `haylen.json` names:
-
-```java
-package com.haylen.app;
-
-import android.content.ContentResolver;
-import android.database.ContentObserver;
-import android.os.Handler;
-import android.os.Looper;
-import android.provider.Settings;
-import dev.haylen.HaylenBridge;
-import dev.haylen.plugin.HaylenHandlerOptions;
-import java.util.Collections;
-
-// Tells the app whether the player turned the animations of Android off, and when that changes.
-final class MotionPlugin {
-    private MotionPlugin() {}
-
-    static void add(ContentResolver resolver) {
-        HaylenBridge.addHandler("accessibility.reducedMotion", HaylenHandlerOptions.BACKGROUND, (params, reply) -> reply.success(Collections.singletonMap("reduced", isReduced(resolver))));
-        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, new ContentObserver(new Handler(Looper.getMainLooper())) {
-            @Override
-            public void onChange(boolean selfChange) {
-                HaylenBridge.emit("accessibility.reducedMotionChanged", Collections.singletonMap("reduced", isReduced(resolver)));
-            }
-        });
-    }
-
-    private static boolean isReduced(ContentResolver resolver) {
-        return Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
-    }
-}
-```
-
-The application class of the app, `native/android/App.kt`, which `platforms.android.applicationClass` names, adds it:
+The class `AppPlugin` of `plugins/app/android/src/main/kotlin/AppPlugin.kt`, the Android part of the plugin, adds them when it starts:
 
 ```kotlin
-package com.haylen.app
+package com.example.game.app
 
-import android.app.Application
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import dev.haylen.plugin.HaylenHandlerOptions
+import dev.haylen.plugin.HaylenPlugin
+import dev.haylen.plugin.HaylenPluginContext
+import org.json.JSONObject
 
-class App : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        MotionPlugin.add(contentResolver)
+// Tells the app whether the player turned the animations of Android off, and when that changes.
+class AppPlugin : HaylenPlugin() {
+    override fun start(context: HaylenPluginContext) {
+        val resolver = context.application().contentResolver
+        context.addHandler("reducedMotion", HaylenHandlerOptions.BACKGROUND) { _, reply -> reply.success(motion(resolver)) }
+
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                context.emit("reducedMotionChanged", motion(resolver))
+            }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+    }
+
+    companion object {
+        fun motion(resolver: ContentResolver): JSONObject = JSONObject().put("reduced", Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
     }
 }
 ```
 
-The handler reads a setting and touches no view, so it runs on the background thread of the bridge. The observer and `Collections.singletonMap` work from API 27, the minimum of the engine. The event reaches the app even when the player changes the setting while the app is in the background.
+The handler reads a setting and touches no view, so it runs on the background thread of the bridge. The observer works from API 27, the minimum of the engine. The event reaches the app even when the player changes the setting while the app is in the background.
 
 ### Web
 
-A page script of the app, `native/web/motion.js`, which `platforms.web.scripts` of `haylen.json` lists, registers the handler in `preRun`:
+The web module of the plugin, `plugins/app/web/app.js`, adds them when it starts:
 
 ```js
-// native/web/motion.js
-class MotionPage {
-    static start() {
-        Module.preRun = Module.preRun ?? [];
-        Module.preRun.push(() => {
-            const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-            Module.haylen.register("accessibility.reducedMotion", () => ({ reduced: query.matches }));
-            query.addEventListener("change", () => Module.haylen.emit("accessibility.reducedMotionChanged", { reduced: query.matches }));
-        });
+export default class AppPlugin {
+    start(context) {
+        const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+        context.addHandler("reducedMotion", () => ({ reduced: query.matches }));
+        query.addEventListener("change", () => context.emit("reducedMotionChanged", { reduced: query.matches }));
     }
 }
-
-MotionPage.start();
 ```
 
 ### Lua
@@ -639,17 +619,17 @@ local function applyMotion(answer)
     motion.shake = not answer.reduced
 end
 
--- Only Android and the web answer accessibility.reducedMotion natively, so the call fails with the code noHandler elsewhere and the shake stays on.
+-- Only Android and the web answer app.reducedMotion natively, so the call fails with the code noHandler elsewhere and the shake stays on.
 async.spawn(function()
-    local answer, message, failure = bridge.callAsync('accessibility.reducedMotion'):await()
+    local answer, message, failure = bridge.callAsync('app.reducedMotion'):await()
     if answer then
         applyMotion(answer)
     elseif failure.code ~= 'noHandler' then
-        print('The method accessibility.reducedMotion failed: ' .. message)
+        print('The method app.reducedMotion failed: ' .. message)
     end
 end)
 
-bridge.on('accessibility.reducedMotionChanged', applyMotion)
+bridge.on('app.reducedMotionChanged', applyMotion)
 ```
 
 ## Testing bridge code

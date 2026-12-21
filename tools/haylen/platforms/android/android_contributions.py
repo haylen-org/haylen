@@ -23,8 +23,6 @@ class AndroidContributions:
     COMPILE_SDK_MINOR = 2
     TARGET_SDK = 37
     PLATFORMS = frozenset({AndroidPlatform.PLATFORM})
-    # The pattern of a name of Java and Kotlin, such as the class of the application or a package.
-    QUALIFIED_NAME = "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+$"
 
     @staticmethod
     def object_schema(properties: Mapping[str, object], required: tuple[str, ...]) -> dict[str, object]:
@@ -130,8 +128,6 @@ class AndroidContributions:
             "removedPermissions": names,
         }
         properties = {
-            "sources": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True},
-            "applicationClass": {"type": "string", "pattern": AndroidContributions.QUALIFIED_NAME},
             "manifest": AndroidContributions.object_schema(manifest, ()),
             "targetSdkVersion": {
                 "type": "integer",
@@ -152,5 +148,5 @@ class AndroidContributions:
             platforms=AndroidContributions.PLATFORMS,
             schema=MappingProxyType(AndroidContributions.object_schema(properties, ())),
             contribution_keys=MappingProxyType({}),
-            description="The Android app: the Kotlin and Java folders of the app module, the class of the application, the manifest and the oldest API level.",
+            description="The Android app: the manifest, the oldest API level and the one that it targets, the shrinking of a release and the properties of Gradle.",
         )

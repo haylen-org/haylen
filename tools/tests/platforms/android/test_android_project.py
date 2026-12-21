@@ -55,7 +55,7 @@ class AndroidProjectTest:
             "build": 12,
             "orientation": "portrait",
             "window": {"statusBar": "dark"},
-            "platforms": {"android": {"applicationClass": "com.haylen.app.tests.App", "minimumSystemVersion": "29"}},
+            "platforms": {"android": {"minimumSystemVersion": "29"}},
         }
         project = fixture.prepare(fixture.resolve(fixture.app(document))).project
         script = (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
@@ -66,7 +66,6 @@ class AndroidProjectTest:
         assert "versionCode = 12" in script
         assert "minSdk = 29" in script
         assert f'ndkVersion = "{AndroidNdk.VERSION}"' in script
-        assert 'android:name="com.haylen.app.tests.App"' in manifest
         assert 'android:label="\\@Tiny &amp; Island"' in manifest
         assert 'android:screenOrientation="sensorPortrait"' in manifest
         assert 'android:value="dark"' in manifest
@@ -351,15 +350,3 @@ class AndroidProjectTest:
 
         with pytest.raises(UnsupportedTargetError, match="is no application id of Android"):
             fixture.prepare(fixture.resolve(app))
-
-    def test_the_kotlin_and_java_folders_of_the_app_compile_where_they_lie(self, tmp_path):
-        fixture = AndroidFixture(tmp_path)
-        app = fixture.app({"platforms": {"android": {"sources": ["native/android"], "applicationClass": "com.haylen.app.tests.App"}}})
-        (app / "native" / "android").mkdir(parents=True)
-        folder = (app / "native" / "android").as_posix()
-
-        script = (fixture.prepare(fixture.resolve(app)).project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-
-        # The Kotlin compiler of the Android plugin compiles only the Kotlin folders, so a folder of the app is one of both kinds.
-        assert f'        java.directories.add("{folder}")' in script
-        assert f'        kotlin.directories.add("{folder}")' in script

@@ -9,18 +9,19 @@ from haylen.core.repository import Repository
 from haylen.model.app_category import AppCategory
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.scaffold.plugin_scaffold import PluginScaffold
 
 
 class AppScaffold:
-    """Creates a new app from the layers of `templates`: `common` with `haylen.json`, the logo, the bridge handlers of every platform under `native/` and the settings files of a repository, then `lua` or `cpp` with the code of its kind and the keys of `haylen.json` that its kind adds, in the fragment of its layer. The app holds no platform project, which every build generates from its backend."""
+    """Creates a new app from the layers of `templates`: `common` with `haylen.json`, the logo and the settings files of a repository, then `lua` or `cpp` with the code of its kind and the keys of `haylen.json` that its kind adds, in the fragment of its layer, and the local plugin `app` in `plugins/app` from the template of plugins, which holds the native code of the app on every platform. The app holds no platform project, which every build generates from its backend."""
 
     COMMON = Repository.TEMPLATES / "common"
     KINDS: ClassVar[dict[AppKind, Path]] = {AppKind.LUA: Repository.TEMPLATES / "lua", AppKind.CPP: Repository.TEMPLATES / "cpp"}
     KIND_WORDS: ClassVar[dict[AppKind, str]] = {AppKind.LUA: "Lua", AppKind.CPP: "C++"}
     # An identifier is also the application id of Android, whose parts start with a letter and hold letters, digits and underscores.
     IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
-    # The Kotlin package of the application class of an app without an identifier, which the identifier of the app names otherwise.
-    PACKAGE = "app"
+    # The local plugin that holds the native code of the app.
+    PLUGIN = "app"
     # The keys of "haylen.json" that a layer of a kind adds, which join the document of the common layer and never reach the app as a file.
     FRAGMENT = "haylen.fragment.json"
     IGNORED = frozenset({".DS_Store", FRAGMENT})
@@ -45,15 +46,13 @@ class AppScaffold:
             raise InvalidOptionError(
                 f'The identifier "{identifier}" is not a reverse domain identifier such as "com.example.game", whose parts start with a letter and hold letters, digits and underscores.'
             )
-        package = identifier or AppScaffold.PACKAGE
-
         for relative, source in AppScaffold.files(kind).items():
             target = folder / relative
             target.parent.mkdir(parents=True, exist_ok=True)
-            if relative.endswith(".kt"):
-                target.write_text(source.read_text(encoding="utf-8").replace("{{KOTLIN_PACKAGE}}", package), encoding="utf-8")
-            else:
-                shutil.copy2(source, target)
+            shutil.copy2(source, target)
+        # The Kotlin package of the plugin follows the identifier of the app, apart from the namespace of the app module, which the identifier takes.
+        package = f"{identifier}.{AppScaffold.PLUGIN}" if identifier is not None else AppScaffold.PLUGIN
+        PluginScaffold.create(folder / "plugins" / AppScaffold.PLUGIN, AppScaffold.PLUGIN, package)
 
         manifest_path = folder / AppManifest.FILE
         document = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -64,7 +63,6 @@ class AppScaffold:
         if category is not None:
             document = AppScaffold.insert(document, "build", "category", category.value)
         document["window"]["title"] = title
-        document["platforms"]["android"]["applicationClass"] = f"{package}.App"
         document = AppScaffold.join(document, AppScaffold.KINDS[kind] / AppScaffold.FRAGMENT)
         # The starter app is laid out for landscape, so a portrait app turns its window and design resolution upright.
         if orientation == "portrait":
@@ -75,11 +73,11 @@ class AppScaffold:
 
     @staticmethod
     def join(document: dict, fragment: Path) -> dict:
-        """The document with the keys of the fragment of a kind before `platforms`, the section that closes the manifest of every app, or the document as it is for a kind whose layer has no fragment."""
+        """The document with the keys of the fragment of a kind before `plugins`, the section that closes the manifest of every app, or the document as it is for a kind whose layer has no fragment."""
         if not fragment.is_file():
             return document
         keys = json.loads(fragment.read_text(encoding="utf-8"))
-        return {**{key: value for key, value in document.items() if key != "platforms"}, **keys, "platforms": document["platforms"]}
+        return {**{key: value for key, value in document.items() if key != "plugins"}, **keys, "plugins": document["plugins"]}
 
     @staticmethod
     def insert(document: dict, after: str, key: str, value: object) -> dict:

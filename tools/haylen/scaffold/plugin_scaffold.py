@@ -15,14 +15,14 @@ class PluginScaffold:
     IGNORED = frozenset({".DS_Store"})
 
     @staticmethod
-    def tokens(identifier: str) -> dict[str, str]:
-        """The tokens of the template, one for each meaning: the id, the id with underscores, which C, C++ and the C++ namespace of the plugin take, the class name, the Kotlin package, the name and the version of the contract."""
+    def tokens(identifier: str, package: str | None = None) -> dict[str, str]:
+        """The tokens of the template, one for each meaning: the id, the id with underscores, which C, C++ and the C++ namespace of the plugin take, the class name, the Kotlin package, `com.haylen.plugins.` with the id without dashes unless the caller names one, the name and the version of the contract."""
         words = identifier.split("-")
         return {
             "{{ID}}": identifier,
             "{{SYMBOL}}": "_".join(words),
             "{{NAME}}": "".join(word.capitalize() for word in words),
-            "{{KOTLIN_PACKAGE}}": "com.haylen.plugins." + "".join(words),
+            "{{KOTLIN_PACKAGE}}": package or "com.haylen.plugins." + "".join(words),
             # The name of the plugin for people, which no identifier spells.
             "{{TITLE}}": " ".join(word.capitalize() for word in words),
             # The template quotes the version of the contract, so it stays a JSON document, and the plugin takes it as a number.
@@ -36,7 +36,7 @@ class PluginScaffold:
         return text
 
     @staticmethod
-    def create(folder: Path, identifier: str) -> PluginManifest:
+    def create(folder: Path, identifier: str, package: str | None = None) -> PluginManifest:
         if not PluginScaffold.ID.fullmatch(identifier):
             raise InvalidOptionError(f'The name "{identifier}" is not a plugin id. Plugin ids are "dash-case", such as "camera-scanner".')
         if identifier != folder.name:
@@ -44,7 +44,7 @@ class PluginScaffold:
         if folder.exists() and any(folder.iterdir()):
             raise InvalidOptionError(f"The folder `{Repository.shown(folder)}` already exists and is not empty. Name a new folder or an empty one.")
 
-        tokens = PluginScaffold.tokens(identifier)
+        tokens = PluginScaffold.tokens(identifier, package)
         for source in sorted(PluginScaffold.TEMPLATE.rglob("*")):
             if not source.is_file() or source.name in PluginScaffold.IGNORED:
                 continue

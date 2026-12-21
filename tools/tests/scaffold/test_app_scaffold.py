@@ -35,7 +35,10 @@ class AppScaffoldTest:
         app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "notes"), *words])
         layer = Repository.TEMPLATES / kind.value
 
-        assert AppScaffoldTest.layer(app) == AppScaffoldTest.layer(AppScaffoldTest.COMMON) | AppScaffoldTest.layer(layer)
+        plugin = {f"plugins/{AppScaffold.PLUGIN}/{name}" for name in AppScaffoldTest.layer(app / "plugins" / AppScaffold.PLUGIN)}
+        assert AppScaffoldTest.layer(app) == AppScaffoldTest.layer(AppScaffoldTest.COMMON) | AppScaffoldTest.layer(layer) | plugin
+        assert AppManifest.load(app).document["plugins"] == {AppScaffold.PLUGIN: {}}
+        assert (app / "plugins" / AppScaffold.PLUGIN / "engine" / "AppEngine.cpp").is_file()
         assert (app / code).read_bytes() == (layer / code).read_bytes()
         assert all((app / name).read_bytes() == (AppScaffoldTest.COMMON / name).read_bytes() for name in AppScaffoldTest.SETTINGS)
         assert AppManifest.load(app).kind is kind
@@ -46,7 +49,7 @@ class AppScaffoldTest:
         fragment = json.loads((Repository.TEMPLATES / "cpp" / AppScaffold.FRAGMENT).read_text(encoding="utf-8"))
 
         assert (document["kind"], document["cpp"]) == ("cpp", {"sources": ["src"]})
-        assert list(document)[-len(fragment) - 1 :] == [*fragment, "platforms"]
+        assert list(document)[-len(fragment) - 1 :] == [*fragment, "plugins"]
         assert not (app / "source").exists()
         assert not AppManifest.load(app).runs_lua
 

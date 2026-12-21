@@ -35,7 +35,7 @@ from haylen.toolchains.gradle import Gradle
 
 
 class AndroidProject:
-    """The Gradle project of an Android app, which a preparation generates whole from the template, `haylen.json`, the plugins and the engine SDK, into the folder `project` of the product. The developer customizes it only through `platforms.android` of `haylen.json` and the files of the app that its `files` and `sources` name, so the project is disposable and the same inputs give the same files. The build outputs of Gradle and of its native build go to the folder `build` of the product, outside the project."""
+    """The Gradle project of an Android app, which a preparation generates whole from the template, `haylen.json`, the plugins and the engine SDK, into the folder `project` of the product. The developer customizes it only through `platforms.android` of `haylen.json` and the files of the app that its `files` name, so the project is disposable and the same inputs give the same files. The build outputs of Gradle and of its native build go to the folder `build` of the product, outside the project."""
 
     # The application id of Android, which also names the package of the app, takes letters, digits and underscores in each part.
     APPLICATION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -211,7 +211,6 @@ class AndroidProject:
             "PLACEHOLDERS": self.placeholders(),
             "ABIS": ", ".join(kotlin(abi) for abi in self.native.abis),
             "NATIVE_ARGUMENTS": self.native_arguments(),
-            "SOURCE_SETS": self.source_sets(),
             "NATIVE_BUILD": self.native_build(),
             "ASSET_PACKS": AndroidProject.asset_packs(packs),
             "DEPENDENCIES": self.dependencies(),
@@ -223,15 +222,6 @@ class AndroidProject:
             return ""
         entries = [f"            {AndroidTemplate.kotlin(name)} to {AndroidTemplate.kotlin(value)}," for name, value in self.plugins.placeholders]
         lines = ["        // The manifests of the plugin modules read their values from placeholders.", "        manifestPlaceholders += mapOf(", *entries, "        )"]
-        return "\n".join(lines)
-
-    def source_sets(self) -> str:
-        folders = self.source_folders()
-        if not folders:
-            return ""
-        added = [f"        {kind}.directories.add({AndroidTemplate.kotlin(folder.as_posix())})" for folder in folders for kind in ("java", "kotlin")]
-        comment = "    // The Kotlin and Java folders of the app compile into the app module where they lie, the Java sources with the compiler of Java and the Kotlin sources, which see them, with the compiler of Kotlin."
-        lines = ["", comment, '    sourceSets.getByName("main") {', *added, "    }"]
         return "\n".join(lines)
 
     @staticmethod
@@ -277,15 +267,6 @@ class AndroidProject:
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')
         lines += [f"    implementation(project({AndroidTemplate.kotlin(':' + identifier)}))" for identifier, _ in self.plugins.modules]
         return "\n".join(lines)
-
-    def source_folders(self) -> list[Path]:
-        """The Kotlin and Java folders of the app that compile into the app module, such as the one of its application class, where they lie, so the build always takes their current files."""
-        app = self.product.app
-        folders = [app.folder / str(folder) for folder in self.product.primary.setting(AndroidContributions.SECTION, "sources", ())]
-        for folder in folders:
-            if not folder.is_dir():
-                raise InvalidManifestError(f'The key "platforms.android.sources" of `{app.origin}` names `{Repository.shown(folder)}`, which is no folder of the app.', origin=app.origin)
-        return folders
 
     def local_properties(self) -> str:
         """The Android SDK and the CMake of this machine, which the native build of Gradle takes instead of an older CMake of the Android SDK."""

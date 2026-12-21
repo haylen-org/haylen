@@ -42,7 +42,7 @@ The targets of each backend, with their architectures and the systems they build
 haylen app new <folder> [--kind lua|cpp] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
 ```
 
-Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the bridge handlers of every platform under `native/` and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The app holds no platform project.
+Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the local plugin `app` in `plugins/app/` with the native code of every platform, which the `plugins` of `haylen.json` lists, and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The plugin `app` comes from the template of `haylen plugin new`, with its Kotlin package under the identifier of the app. The app holds no platform project.
 
 | Option | Default |
 | --- | --- |

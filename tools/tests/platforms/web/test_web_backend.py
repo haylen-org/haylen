@@ -21,7 +21,7 @@ from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 
 class WebBackendTest:
-    """The site of an app: the page of the template with the page scripts of the app, the web modules of its plugins in load order, the splash of `haylen.json` and, in Debug, the zipped package that the runtime of the app plays."""
+    """The site of an app: the page of the template, the web modules of its plugins in load order, the splash of `haylen.json` and, in Debug, the zipped package that the runtime of the app plays."""
 
     @pytest.fixture
     def fixture(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DesktopFixture:
@@ -38,18 +38,16 @@ class WebBackendTest:
         fixture.plugin(app, "banner", ["web"], [], files, parameters, {"web": {"module": "web/banner.js"}})
         return app
 
-    def test_the_site_holds_the_page_scripts_and_the_web_modules_of_the_plugins(self, fixture: DesktopFixture):
-        app = self.app(fixture, {"platforms": {"web": {"scripts": ["native/web/app.js"], "files": {"loader.css": "native/web/loader.css"}}}})
+    def test_the_site_holds_the_page_and_the_web_modules_of_the_plugins(self, fixture: DesktopFixture):
+        app = self.app(fixture, {"platforms": {"web": {"files": {"loader.css": "native/web/loader.css"}}}})
         (app / "native" / "web").mkdir(parents=True)
-        (app / "native" / "web" / "app.js").write_text("Module.preRun = [];\n", encoding="utf-8")
         (app / "native" / "web" / "loader.css").write_text(":root {}\n", encoding="utf-8")
         product = fixture.resolve(app, "web")
         project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
 
         index = (project / "index.html").read_text(encoding="utf-8")
-        assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js"></script>\n    <script src="scripts/native/web/app.js"></script>' in index
+        assert '<script src="haylen-splash.js"></script>\n    <script src="loader.js"></script>\n' in index
         assert index.count('src="loader.js"') == 1
-        assert (project / "scripts" / "native" / "web" / "app.js").is_file()
         assert (project / "loader.css").read_text(encoding="utf-8") == ":root {}\n"
         assert sorted(path.name for path in (project / "plugins" / "banner").iterdir()) == ["banner.js", "style.js"]
 
@@ -135,7 +133,7 @@ class WebBackendTest:
 
     def test_a_release_site_minifies_its_page_scripts_and_leaves_the_runtime(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         site = tmp_path / "site"
-        for name in ("loader.js", "haylen.js", "haylen-content-store.js", "scripts/app.js", "plugins/banner/banner.js", "plugins/banner/style.css"):
+        for name in ("loader.js", "haylen.js", "haylen-content-store.js", "plugins/banner/banner.js", "plugins/banner/style.css"):
             (site / name).parent.mkdir(parents=True, exist_ok=True)
             (site / name).write_text("const value = 1;\n", encoding="utf-8")
         fixture = DesktopFixture(tmp_path / "fixture", monkeypatch)
@@ -145,7 +143,7 @@ class WebBackendTest:
         WebSite(fixture.context, tmp_path / "project", site).minify()
 
         minified = {Path(command[2]).relative_to(site).as_posix(): command for command in commands}
-        assert sorted(minified) == ["loader.js", "plugins/banner/banner.js", "scripts/app.js"]
+        assert sorted(minified) == ["loader.js", "plugins/banner/banner.js"]
         assert "--module" in minified["plugins/banner/banner.js"]
         assert "--module" not in minified["loader.js"]
 

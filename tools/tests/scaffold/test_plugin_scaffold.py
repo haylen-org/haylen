@@ -22,6 +22,6 @@ class PluginScaffoldTest:
 
         checked = subprocess.run([formatter, "--style=file", "--dry-run", "--Werror", *sources], capture_output=True, text=True, encoding="utf-8", check=False)
 
-        assert [path.name for path in sources] == ["EchoKitEngine.cpp", "EchoKitEngine.hpp", "EchoKit.cpp", "EchoKitPlugin.cpp", "EchoKitPlugin.hpp"]
+        assert [path.name for path in sources] == ["EchoKitEngine.cpp", "EchoKitEngine.hpp"]
         assert checked.returncode == 0, checked.stderr
         assert SourceFormat.unguarded_lambdas(sources) == []

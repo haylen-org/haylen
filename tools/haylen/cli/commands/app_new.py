@@ -12,7 +12,7 @@ from haylen.scaffold.app_scaffold import AppScaffold
 
 class AppNewCommand(Command):
     PATH = ("app", "new")
-    HELP = 'Create an app with its "haylen.json", its starter code and the bridge handlers of every platform. The app holds no platform project: every build generates it.'
+    HELP = 'Create an app with its "haylen.json", its starter code and its native code in the local plugin "app". The app holds no platform project: every build generates it.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("folder", help="The folder of the new app, which must not exist or be empty.")

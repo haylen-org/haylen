@@ -13,7 +13,7 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 
 class AndroidManifestFile:
-    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application with the class of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins and the link activity with the URL schemes of the `urlScheme` contributions."""
+    """Writes the manifest of the app module from the template: the permissions that every app gets unless `platforms.android.manifest.removedPermissions` of `haylen.json` names them, which the merged manifest then leaves out whichever library brings them, and the ones the app adds, the features that the app uses, which it requires only where `features` says so, the attributes of the application, the category of `category` where Android has one, the game mode of a game and the ones the app gives, the attributes of the activity, the status bar, the library that the activity loads, the provider that starts the native parts of the plugins and the link activity with the URL schemes of the `urlScheme` contributions."""
 
     PATH = "app/src/main/AndroidManifest.xml"
     # The permissions of the template, which network access, the network events, the rumble of gamepads and the local network need.
@@ -155,9 +155,6 @@ class AndroidManifestFile:
             "label": AndroidTemplate.text(app.name),
             "theme": "@style/Theme.Haylen.Splash",
         }
-        application_class = product.primary.setting(AndroidContributions.SECTION, "applicationClass")
-        if application_class is not None:
-            attributes = {"name": str(application_class), **attributes}
         category = AndroidManifestFile.CATEGORIES.get(app.category) if app.category is not None else None
         if category is not None:
             attributes["appCategory"] = category

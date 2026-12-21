@@ -200,7 +200,7 @@ A build with a `BOOTSTRAP` also builds without symbols, which stay in `symbols/<
 
 ## An app written in C++
 
-A C++ app is an app like any other, whose `haylen.json` names its kind and its sources. The command `haylen app new <folder> --kind cpp` creates one with `src/App.cpp` and the bridge handlers of every platform under `native/`, and with no CMake project or platform project of its own. Every backend generates the project of its target and compiles the sources of the app against the SDK of that target, so a C++ app goes through the same backends, plugins and checks as a Lua app, and its builds never compile the engine.
+A C++ app is an app like any other, whose `haylen.json` names its kind and its sources. The command `haylen app new <folder> --kind cpp` creates one with `src/App.cpp` and the local plugin `app` in `plugins/app/` with the native code of every platform, and with no CMake project or platform project of its own. Every backend generates the project of its target and compiles the sources of the app against the SDK of that target, so a C++ app goes through the same backends, plugins and checks as a Lua app, and its builds never compile the engine.
 
 ```json
 {
