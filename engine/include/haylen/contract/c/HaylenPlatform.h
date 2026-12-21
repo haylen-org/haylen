@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e166ec6857fa6d2c7c7c69cc243787a9d6e4f6c3a273be0411b7eae046cd5bb7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `83a8e8c2e4189b51fd5305a6924f990c8285830487e5cab87451fb977cd5994b`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -146,12 +146,24 @@ typedef struct HaylenPlatformNativeViewFrame {
     HaylenVec4 radii;
     float opacity;
     bool visible;
+    uint32_t layer;
     const HaylenRect* touchRegions;
     size_t touchRegionsCount;
 } HaylenPlatformNativeViewFrame;
 
 // The id of the type of `HaylenPlatformNativeViewFrame`, the hash of `haylen.platform.NativeView.Frame`.
 static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_FRAME_TYPE = 0x62869DF28F68EE7CULL;
+
+// Where an overlay lies in one frame.
+typedef struct HaylenPlatformNativeOverlayFrame {
+    HaylenStruct header;
+    HaylenRect rect;
+    uint32_t layer;
+    bool visible;
+} HaylenPlatformNativeOverlayFrame;
+
+// The id of the type of `HaylenPlatformNativeOverlayFrame`, the hash of `haylen.platform.NativeOverlay.Frame`.
+static const uint64_t HAYLEN_PLATFORM_NATIVE_OVERLAY_FRAME_TYPE = 0xB994BEF4A2B731E9ULL;
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -333,6 +345,9 @@ enum HaylenPlatformNativeViewsMode { HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_LAYERED =
 
 // Who takes the pointer over a view.
 enum HaylenPlatformNativeViewsInteraction { HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_COOPERATIVE = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NATIVE_FIRST = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_INTERACTION_NONE = 2 };
+
+// How the platform stacks the native views of the window with the content of the GUI.
+enum HaylenPlatformNativeViewsStacking { HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_OVERLAYS = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_STACKING_ABOVE = 1 };
 
 // What a view tells the engine.
 enum HaylenPlatformNativeViewsEventKind { HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY = 0, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED = 1, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PREFERRED_SIZE = 2, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED = 3, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED = 4, HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN = 5 };
@@ -1060,6 +1075,16 @@ typedef struct HaylenPlatformNativeViewTable {
     void (*release)(void* self);
 } HaylenPlatformNativeViewTable;
 
+// One overlay of `haylen.platform.NativeViews`, a transparent surface that the platform stacks right over the native view of its layer and that the GPU device of the app draws the content of the GUI over that view into. The engine drives it on the frame thread, and the one who opened it lets it go once with `release`, after the GPU device let go of its surface.
+typedef struct HaylenPlatformNativeOverlayTable {
+    // Places the overlay for the frame that the engine draws now, before the GPU device presents its surface.
+    HaylenResult (*update)(void* self, const HaylenPlatformNativeOverlayFrame* frame, HaylenError* error);
+    // Returns the surface that the GPU device draws the overlay into, whose drawable follows the size of the rectangle of the last frame.
+    void (*getSurface)(void* self, HaylenPlatformGpuSurface* result);
+    // Removes the overlay and lets the object go.
+    void (*release)(void* self);
+} HaylenPlatformNativeOverlayTable;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -1176,6 +1201,10 @@ static const char HAYLEN_PLATFORM_NATIVE_VIEWS_SERVICE[] = "haylen.platform.Nati
 
 // The native views that a GUI shows inside its `nativeView` nodes, each one a view of a plugin that the platform places where the node lies, under or over the rest of the GUI, and that follows the node in its layout, scroll, clip, opacity and transform through the frames that the engine sends it once per frame on the frame thread. The platform makes each view through the factory that the plugin added for its name, and a view that the platform cannot show in the mode of its node fails with the reason.
 typedef struct HaylenPlatformNativeViewsTable {
+    // Returns how the platform stacks the native views of the window, which stays the same while the window lives.
+    uint32_t (*getStacking)(void* self);
+    // Opens an overlay for the `overlays` stacking, which shows once its first frame arrives.
+    HaylenResult (*openOverlay)(void* self, HaylenObject* result, HaylenError* error);
     // Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives.
     HaylenResult (*create)(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenPlatformNativeViewsTable;

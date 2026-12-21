@@ -48,6 +48,24 @@ void RecordingNativeViews::View::report(const platform::NativeViewsClient::Event
     callback.invoke(value.header);
 }
 
+void RecordingNativeViews::Overlay::update(const platform::NativeOverlayClient::Frame& value) {
+    frame = value;
+}
+
+platform::GpuSurface RecordingNativeViews::Overlay::getSurface() noexcept {
+    const auto width = static_cast<std::int32_t>(frame.rect.width);
+    const auto height = static_cast<std::int32_t>(frame.rect.height);
+    return {.kind = platform::GpuSurfaceKind::Gl, .width = width, .height = height, .windowWidth = width, .windowHeight = height, .sampleCount = 1, .transparent = true, .detached = true};
+}
+
+void RecordingNativeViews::Overlay::release() noexcept {
+    released = true;
+}
+
+platform::NativeOverlayClient RecordingNativeViews::openOverlay() {
+    return overlays.emplace_back(std::make_unique<Overlay>())->getClient();
+}
+
 platform::NativeViewClient RecordingNativeViews::create(HaylenCallback events, const platform::NativeViewsClient::Options& options) {
     View& made = *views.emplace_back(std::make_unique<View>(options, core::ContractCallback(events)));
     if (std::ranges::find(names, options.view) == names.end()) {

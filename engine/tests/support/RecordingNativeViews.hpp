@@ -10,6 +10,9 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/GpuSurface.hpp"
+#include "haylen/platform/NativeOverlayClient.hpp"
+#include "haylen/platform/NativeOverlayProvider.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewProvider.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
@@ -17,7 +20,7 @@
 
 namespace haylen::test {
 
-// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters, the input that it took and whether it was focused and released, in storage that the next frame reuses.
+// The native views of the headless platform of the tests, which a test provides through `EngineFixture::Options::nativeViews`. A view of a name that the test added reports that it is ready inside the call that makes it, a view of the `texture` or the `stream` mode with the video stream of its plugin named after the view, and every other view fails there, as a plugin that added no such view does. Each view keeps the last frame it took, its count of frames, its parameters, the input that it took and whether it was focused and released, in storage that the next frame reuses. The views stack with overlays unless the test picks another stacking, and each overlay keeps its last frame and a transparent surface of the size of its rectangle.
 class RecordingNativeViews final : public platform::NativeViewsProvider {
   public:
     // One view that the engine made, which stays for the test to read after the engine released it.
@@ -89,12 +92,45 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
         bool released = false;
     };
 
+    // One overlay that the engine opened, which stays for the test to read after the engine released it.
+    class Overlay final : public platform::NativeOverlayProvider {
+      public:
+        void update(const platform::NativeOverlayClient::Frame& value) override;
+        [[nodiscard]] platform::GpuSurface getSurface() noexcept override;
+        void release() noexcept override;
+
+        [[nodiscard]] const platform::NativeOverlayClient::Frame& getFrame() const noexcept {
+            return frame;
+        }
+        [[nodiscard]] bool isReleased() const noexcept {
+            return released;
+        }
+
+      private:
+        platform::NativeOverlayClient::Frame frame;
+        bool released = false;
+    };
+
     // Lets views of the name be made.
     void addView(std::string name) {
         names.push_back(std::move(name));
     }
 
+    void setStacking(platform::NativeViewsClient::Stacking value) noexcept {
+        stacking = value;
+    }
+
+    [[nodiscard]] platform::NativeViewsClient::Stacking getStacking() noexcept override {
+        return stacking;
+    }
+
+    [[nodiscard]] platform::NativeOverlayClient openOverlay() override;
     [[nodiscard]] platform::NativeViewClient create(HaylenCallback events, const platform::NativeViewsClient::Options& options) override;
+
+    // The overlays in the order the engine opened them, released ones included.
+    [[nodiscard]] const std::vector<std::unique_ptr<Overlay>>& getOverlays() const noexcept {
+        return overlays;
+    }
 
     // The views in the order the engine made them, released ones included.
     [[nodiscard]] const std::vector<std::unique_ptr<View>>& getViews() const noexcept {
@@ -107,6 +143,8 @@ class RecordingNativeViews final : public platform::NativeViewsProvider {
   private:
     std::vector<std::string> names;
     std::vector<std::unique_ptr<View>> views;
+    std::vector<std::unique_ptr<Overlay>> overlays;
+    platform::NativeViewsClient::Stacking stacking = platform::NativeViewsClient::Stacking::Overlays;
 };
 
 } // namespace haylen::test

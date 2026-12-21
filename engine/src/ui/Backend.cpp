@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -391,6 +393,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     requestedCursor.reset();
     player.beginFrame();
     panes.beginFrame(getDisplayRect());
+    drawnPanes.clear();
     fades.clear();
     effects.clear();
     scrollArbiter->beginFrame(deltaSeconds, pointer);
@@ -545,7 +548,63 @@ void Backend::drawPanes(graphics2d::Renderer2D& renderer, std::span<const Panes:
     renderer.beginWorld(camera, {.debugDrawings = false});
     rendering = &renderer;
     for (const Panes::Pane* pane : stacked) {
+        drawnPanes.push_back(pane->id);
         for (const Panes::Command& command : pane->commands) {
+            replay(command);
+        }
+    }
+
+    rendering = nullptr;
+}
+
+Backend::Cut Backend::getCut() const {
+    const std::optional<Panes::Id> current = panes.getCurrent();
+    const Panes::Pane* pane = current ? panes.find(*current) : nullptr;
+    if (pane == nullptr) {
+        throw std::logic_error("Haylen hit an internal error while it drew the interface. Please report it.");
+    }
+
+    return {.pane = pane->id, .command = pane->commands.size()};
+}
+
+// The commands before the cut balance their pushes and pops, so the pushes that are still open at the cut open again first and the pops after the cut close them. The panes go by their ids, since a pane that begins later may move the storage of the panes.
+void Backend::replayFrom(graphics2d::Renderer2D& renderer, const Cut& cut) {
+    const auto first = std::ranges::find(drawnPanes, cut.pane);
+    const Panes::Pane* pane = panes.find(cut.pane);
+    if (first == drawnPanes.end() || pane == nullptr) {
+        return;
+    }
+
+    reopened.clear();
+    const std::vector<Panes::Command>& commands = pane->commands;
+    for (std::size_t index = 0; index < cut.command && index < commands.size(); ++index) {
+        switch (commands[index].kind) {
+        case Panes::Command::Kind::PushFade:
+        case Panes::Command::Kind::PushGroup:
+        case Panes::Command::Kind::PushEffectClip:
+            reopened.push_back(&commands[index]);
+            break;
+        case Panes::Command::Kind::PopFade:
+        case Panes::Command::Kind::PopGroup:
+        case Panes::Command::Kind::PopEffectClip:
+            reopened.pop_back();
+            break;
+        case Panes::Command::Kind::Segment:
+            break;
+        }
+    }
+
+    rendering = &renderer;
+    for (const Panes::Command* command : reopened) {
+        replay(*command);
+    }
+
+    for (std::size_t index = cut.command; index < commands.size(); ++index) {
+        replay(commands[index]);
+    }
+
+    for (auto later = std::next(first); later != drawnPanes.end(); ++later) {
+        for (const Panes::Command& command : panes.find(*later)->commands) {
             replay(command);
         }
     }

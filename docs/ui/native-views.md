@@ -47,7 +47,7 @@ The view reports events of its own, which reach the node as `nativeEvent` with t
 
 ## How the view follows its node
 
-The view lies in the window, under the content of the GUI that draws after its node. Once every GUI drew a frame, the engine sends each view where it lies in that frame, in framebuffer pixels of the window:
+The view lies in the window, over the content of the GUI that draws before its node and under the content that draws after it. Once every GUI drew a frame, the engine sends each view where it lies in that frame, in framebuffer pixels of the window:
 
 - The rectangle of the node before its transform.
 - The transform of the node, as a scale and a translation about the origin of the window.
@@ -55,8 +55,20 @@ The view lies in the window, under the content of the GUI that draws after its n
 - The radii of the rounded corners of the node, which the `radius` of its style sets.
 - The opacity of the node.
 - Whether the view shows. A view hides when its node scrolls out of its clip, when its opacity reaches zero and when its node or its GUI stops drawing.
+- The layer of the view, its place among the views of the window in the order their nodes draw, from 0 at the bottom.
 
 So the view moves with the scroll, the layout and the transitions of its GUI in the same frame.
+
+## Content over a view
+
+A layered view is a view of the system, which the GPU of the app cannot draw over. So the platform says how it stacks its views with the content of the GUIs, and the engine follows it:
+
+| Stacking | What shows over a view |
+| --- | --- |
+| `overlays` | The platform lays a transparent overlay right over each view that content covers. The engine draws into it everything that the GUIs draw after the node of the view, clipped to the part of the view that shows, so a menu, a badge or a sheet over a map looks the same as over any other node. |
+| `above` | Nothing. The views lie over every GUI and keep every pointer over them, and in development the log names the first node that draws over a view. |
+
+The overlays stack in the order of the views, so a view lies over everything under it, its overlay over the view, and the next view over that overlay. The engine opens an overlay only for a view that content covers in a frame, keeps it while the views use it and hides it in the frames that nothing covers the view, so a screen whose views nothing covers draws no overlay at all. A view of the `texture` or the `stream` mode needs no overlay, since the GUI draws it as a picture among its other content.
 
 ## The pointer over a view
 
@@ -106,7 +118,7 @@ Since the platform shows such a view only as a picture, the node hands the view 
 
 ## What a platform provides
 
-The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
+The platform shows native views through the service `haylen.platform.NativeViews` of the plugin contract. Its `create` makes the view that a plugin added under its name, every frame reaches the view through `update`, and the input of a picture reaches it through `pointer`, `key` and `text`. Its `getStacking` tells how it stacks its views, and with the `overlays` stacking its `openOverlay` opens an overlay of the interface `haylen.platform.NativeOverlay`, which `update` places over the view of its layer and whose `getSurface` names the surface that the GPU device of the app draws it into, as [`docs/platform/ports.md`](../platform/ports.md) lists. A platform without the service shows the placeholder of every node, and every node reports `failed` with the sentence that the service is absent.
 
 | Platform | Native views |
 | --- | --- |

@@ -1,14 +1,21 @@
 #include "ui/native/NativeViewCompositor.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 #include <string>
 #include <utility>
 
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/gpu/Device.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -16,10 +23,27 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/NodeTable.hpp"
+#include "platform/ContractOutputs.hpp"
 
 namespace haylen::ui {
 
-NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) noexcept : engine(owner), views(service), logsCovers(owner.getDevelopmentSession() != nullptr) {}
+NativeViewCompositor::NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) : engine(owner), views(service), logsCovers(owner.getDevelopmentSession() != nullptr) {
+    if (views.isPresent()) {
+        stacking = views.getStacking();
+    }
+}
+
+// The GPU device lets go of the surface of an overlay before the platform removes the overlay.
+NativeViewCompositor::~NativeViewCompositor() {
+    gpu::Device& gpu = engine.getGraphics().getGpu();
+    for (Overlay& overlay : overlays) {
+        if (overlay.surface != 0) {
+            gpu.removeSurface(overlay.surface);
+        }
+
+        overlay.client.release();
+    }
+}
 
 std::shared_ptr<PlatformView> NativeViewCompositor::create(PlatformView::Request request, std::string_view params) {
     const std::uint64_t id = nextId++;
@@ -60,25 +84,30 @@ void NativeViewCompositor::place(const std::shared_ptr<PlatformView>& view, cons
     placed.push_back({.view = view, .node = &node, .placement = placement, .list = static_cast<std::size_t>(noted - lists.begin())});
 }
 
-// The lists belong to the GUIs that drew this frame, so the views read them before any GUI changes again.
-void NativeViewCompositor::publish(const Mapping& value) {
+// The lists belong to the GUIs that drew this frame, so the views read them before any GUI changes again. Each view takes the layer of its place among the views in the order they drew, and a view that content of the GUIs draws over gets the overlay of its layer.
+void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D& renderer, Backend& backend) {
     mapping = value;
-    for (const Placed& entry : placed) {
+    std::size_t used = 0;
+    for (std::size_t layer = 0; layer < placed.size(); ++layer) {
+        const Placed& entry = placed[layer];
         const std::shared_ptr<PlatformView> view = entry.view.lock();
         if (view == nullptr || view->hasFailed()) {
             continue;
         }
 
         platform::NativeViewClient::Frame frame = makeFrame(entry.placement);
+        frame.layer = static_cast<std::uint32_t>(layer);
         touchRegions.clear();
-        if (frame.visible && !entry.placement.picture) {
-            collectCovers(entry);
-        }
-
+        const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry);
         frame.touchRegions = touchRegions;
         view->update(frame);
+        if (covered && stacking == platform::NativeViewsClient::Stacking::Overlays && !overlaysFailed) {
+            drawOverlay(used, frame.layer, frame.rect.intersection(frame.clip), entry.placement.cut, renderer, backend);
+            ++used;
+        }
     }
 
+    hideOverlays(used);
     lists.clear();
     placed.clear();
 }
@@ -114,42 +143,111 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
     return frame;
 }
 
-void NativeViewCompositor::collectCovers(const Placed& entry) {
+bool NativeViewCompositor::collectCovers(const Placed& entry) {
     const Noted& own = lists[entry.list];
     const std::span<const DisplayList::Entry> entries = own.list->getEntries();
     const math::Rect2D shown = own.list->getShownRect(entries[entry.placement.entry]);
+    bool covered = false;
     for (std::size_t index = entry.placement.entry + 1; index < entries.size(); ++index) {
         if (!isInside(*own.list, index, entry.placement.entry)) {
-            addCover(entry, own, index, shown);
+            covered = addCover(entry, own, index, shown) || covered;
         }
     }
 
     for (std::size_t later = entry.list + 1; later < lists.size(); ++later) {
         const std::size_t count = lists[later].list->getEntries().size();
         for (std::size_t index = 0; index < count; ++index) {
-            addCover(entry, lists[later], index, shown);
+            covered = addCover(entry, lists[later], index, shown) || covered;
         }
     }
+
+    return covered;
 }
 
-// A node that takes the pointer over the view keeps the part it covers for the GUI, while a node that lets the pointer through leaves it to the view.
-void NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown) {
+// A node that takes the pointer over the view keeps the part it covers for the GUI, while a node that lets the pointer through leaves it to the view. A view that keeps every pointer, because it is exclusive or the platform stacks its views over everything, leaves nothing to the GUI.
+bool NativeViewCompositor::addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown) {
     const DisplayList::Entry& cover = noted.list->getEntries()[index];
-    if (cover.ignoresPointer || cover.coverage == PointerCoverage::Pass) {
-        return;
-    }
-
     const math::Rect2D covered = noted.list->getShownRect(cover).intersection(shown);
     if (covered.isEmpty()) {
-        return;
+        return false;
     }
 
-    if (entry.placement.exclusive) {
+    if (cover.ignoresPointer || cover.coverage == PointerCoverage::Pass) {
+        return true;
+    }
+
+    if (entry.placement.exclusive || stacking == platform::NativeViewsClient::Stacking::Above) {
         logCover(entry, noted, index);
-        return;
+        return true;
     }
 
     touchRegions.push_back(core::ContractValues::toC(toPixels(covered)));
+    return true;
+}
+
+// The overlay spans the whole pixels of the part of the view that shows, and its canvas maps the units of the UI onto those pixels as the window does.
+void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend) {
+    const math::Vec2 low{std::floor(pixels.getMin().x), std::floor(pixels.getMin().y)};
+    const math::Vec2 high{std::ceil(pixels.getMax().x), std::ceil(pixels.getMax().y)};
+    const math::Rect2D area = math::Rect2D::fromMinMax(low, high);
+    if (area.isEmpty()) {
+        return;
+    }
+
+    try {
+        if (index == overlays.size()) {
+            overlays.push_back({.client = views.openOverlay()});
+        }
+
+        Overlay& overlay = overlays[index];
+        overlay.client.update({.rect = area, .layer = layer, .visible = true});
+        overlay.layer = layer;
+        overlay.shown = true;
+        const gpu::Surface surface = platform::ContractOutputs::read(overlay.client.getSurface());
+        gpu::Device& gpu = engine.getGraphics().getGpu();
+        if (overlay.surface == 0) {
+            overlay.surface = gpu.addSurface(surface);
+        } else if (surface.size != overlay.surfaceSize) {
+            gpu.resizeSurface(overlay.surface, surface.size);
+        }
+
+        overlay.surfaceSize = surface.size;
+        const int width = static_cast<int>(area.width);
+        const int height = static_cast<int>(area.height);
+        if (!overlay.target.isValid() || overlay.target.getWidth() != width || overlay.target.getHeight() != height) {
+            overlay.target = engine.getGraphics().createRenderTarget(width, height);
+        }
+    } catch (const core::ContractError& error) {
+        overlaysFailed = true;
+        core::Log::error("The platform could not open an overlay over a native view, so the content of the GUI over native views stays under them. {}", error.what());
+        return;
+    }
+
+    Overlay& overlay = overlays[index];
+    graphics2d::Camera camera;
+    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    camera.position = {(area.x - mapping.origin.x) / mapping.scale.x, (area.y - mapping.origin.y) / mapping.scale.y};
+    camera.setZoom(mapping.scale);
+    renderer.beginTarget(overlay.target, camera, {.clear = math::Color::transparent(), .debugDrawings = false});
+    backend.replayFrom(renderer, cut);
+    engine.getFrameComposer().present(overlay.target, overlay.surface, area.getSize(), math::Color::transparent());
+}
+
+void NativeViewCompositor::hideOverlays(std::size_t used) {
+    for (std::size_t index = used; index < overlays.size(); ++index) {
+        Overlay& overlay = overlays[index];
+        if (!overlay.shown) {
+            continue;
+        }
+
+        overlay.shown = false;
+        try {
+            overlay.client.update({.layer = overlay.layer, .visible = false});
+        } catch (const core::ContractError& error) {
+            overlaysFailed = true;
+            core::Log::error("The platform could not hide an overlay over a native view. {}", error.what());
+        }
+    }
 }
 
 bool NativeViewCompositor::isInside(const DisplayList& list, std::size_t entry, std::size_t outer) noexcept {

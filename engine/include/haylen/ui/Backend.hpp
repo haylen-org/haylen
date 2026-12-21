@@ -110,6 +110,17 @@ class Backend final {
     // Ends the frame and draws the panes without a group with the renderer.
     void render(graphics2d::Renderer2D& renderer);
 
+    // Where a node stands among the commands of the panes of the frame: the pane that is open and the count of its commands so far.
+    struct Cut {
+        Panes::Id pane = 0;
+        std::size_t command = 0;
+    };
+
+    [[nodiscard]] Cut getCut() const;
+
+    // Draws again what the panes drew in this frame from the cut on, in the order they drew, into the open canvas of the renderer, such as the content of the GUIs over a native view, with the fades, groups and clips of effects that were open at the cut.
+    void replayFrom(graphics2d::Renderer2D& renderer, const Cut& cut);
+
     // Draws the panes of a group that have not drawn yet in the order they stack, such as the GUIs of a scene that leaves through a transition into an image of its own, the GUIs of no scene above a transition or the GUIs of the debug tools in the debug layer.
     void renderPanes(graphics2d::Renderer2D& renderer, const void* group);
 
@@ -314,6 +325,8 @@ class Backend final {
     DrawListPlayer player;
     Panes& panes;
     std::vector<const Panes::Pane*> stackedPanes;
+    std::vector<Panes::Id> drawnPanes;
+    std::vector<const Panes::Command*> reopened;
     std::vector<Fade> fades;
     std::vector<std::shared_ptr<const NodeEffect>> effects;
     graphics2d::Renderer2D* rendering = nullptr;

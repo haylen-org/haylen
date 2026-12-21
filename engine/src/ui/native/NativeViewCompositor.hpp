@@ -10,10 +10,14 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/gpu/Surface.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeOverlayClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "ui/native/PlatformView.hpp"
 
@@ -22,6 +26,12 @@ namespace haylen::core {
 class Engine;
 
 } // namespace haylen::core
+
+namespace haylen::graphics2d {
+
+class Renderer2D;
+
+} // namespace haylen::graphics2d
 
 namespace haylen::ui {
 
@@ -47,9 +57,14 @@ class NativeViewCompositor final {
         bool exclusive = false;
         bool picture = false;
         std::array<float, 4> radii{};
+        Backend::Cut cut;
     };
 
-    NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service) noexcept;
+    NativeViewCompositor(core::Engine& owner, platform::NativeViewsClient service);
+    ~NativeViewCompositor();
+
+    NativeViewCompositor(const NativeViewCompositor&) = delete;
+    NativeViewCompositor& operator=(const NativeViewCompositor&) = delete;
 
     // Whether the platform shows native views, which a node without them answers with its placeholder.
     [[nodiscard]] bool isPresent() const noexcept {
@@ -71,8 +86,8 @@ class NativeViewCompositor final {
     // A node drew its view into the display list of the GUI that draws it.
     void place(const std::shared_ptr<PlatformView>& view, const Component& node, const DisplayList& list, const Placement& placement);
 
-    // Sends every view placed in the frame where it lies, once every GUI drew.
-    void publish(const Mapping& value);
+    // Sends every view placed in the frame where it lies, once every GUI drew, and draws the content of the GUIs over each view into the overlay right over it where the platform stacks its views with overlays.
+    void publish(const Mapping& value, graphics2d::Renderer2D& renderer, Backend& backend);
 
     // A length in framebuffer pixels in units of the UI, by the mapping of the last frame.
     [[nodiscard]] math::Vec2 toUnits(math::Vec2 pixels) const noexcept;
@@ -90,12 +105,26 @@ class NativeViewCompositor final {
         std::size_t list = 0;
     };
 
+    // An overlay that the platform opened, with the surface of the GPU device that shows it and the render target that the content over its view draws into, which the frames reuse while their sizes stay.
+    struct Overlay {
+        platform::NativeOverlayClient client;
+        int surface = 0;
+        gpu::Surface::Size surfaceSize{};
+        graphics::RenderTarget target;
+        std::uint32_t layer = 0;
+        bool shown = false;
+    };
+
     [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) const noexcept;
     [[nodiscard]] platform::NativeViewClient::Frame makeFrame(const Placement& placement) const;
 
-    // Gathers the parts of the view that the nodes drawn after it cover, from the entry of the view on, into the touch regions of the frame.
-    void collectCovers(const Placed& entry);
-    void addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
+    // Gathers the parts of the view that the nodes drawn after it cover, from the entry of the view on, into the touch regions of the frame, and returns whether any node draws over it.
+    [[nodiscard]] bool collectCovers(const Placed& entry);
+    [[nodiscard]] bool addCover(const Placed& entry, const Noted& noted, std::size_t index, const math::Rect2D& shown);
+
+    // Draws the content of the GUIs over the view of a layer into an overlay, the overlays of the frame taken in order and opened by the platform the first time, and hides the overlays that no view used in the frame.
+    void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend);
+    void hideOverlays(std::size_t used);
     [[nodiscard]] static bool isInside(const DisplayList& list, std::size_t entry, std::size_t outer) noexcept;
     void logCover(const Placed& entry, const Noted& noted, std::size_t index);
 
@@ -104,7 +133,10 @@ class NativeViewCompositor final {
 
     core::Engine& engine;
     platform::NativeViewsClient views;
+    platform::NativeViewsClient::Stacking stacking = platform::NativeViewsClient::Stacking::Overlays;
     bool logsCovers;
+    bool overlaysFailed = false;
+    std::vector<Overlay> overlays;
     std::uint64_t nextId = 1;
     Mapping mapping;
     std::vector<Noted> lists;

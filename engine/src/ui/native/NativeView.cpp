@@ -8,6 +8,7 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Utf8.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/PropertyReader.hpp"
@@ -304,7 +305,7 @@ void NativeView::place(Context& context) {
     }
 
     const math::Rect2D& bounds = getBounds();
-    const NativeViewCompositor::Placement placement{.bounds = bounds, .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive, .picture = mode != platform::NativeViewsClient::Mode::Layered, .radii = getCornerRadii(bounds, context.isRightToLeft())};
+    const NativeViewCompositor::Placement placement{.bounds = bounds, .reshape = context.getReshape(), .clip = context.getClip(), .entry = list->getEntries().size() - 1, .exclusive = exclusive, .picture = mode != platform::NativeViewsClient::Mode::Layered, .radii = getCornerRadii(bounds, context.isRightToLeft()), .cut = context.getBackend().getCut()};
     views->place(platformView, *this, *list, placement);
 }
 

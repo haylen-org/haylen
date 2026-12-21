@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `518d57e24e690de2e9d2bc96aee05aa236460a78e511d7fa2456c89c1f7a9654`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4dcd16ce0a3be3dcb8cc6b43a116ffb53fe93b8ac3d2c6da894c0017258a9767`.
 #pragma once
 
 #include <array>
@@ -13,6 +13,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/NativeOverlayClient.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 
 namespace haylen::platform {
@@ -32,6 +33,12 @@ class NativeViewsClient final {
         Cooperative,
         NativeFirst,
         None,
+    };
+
+    // How the platform stacks the native views of the window with the content of the GUI.
+    enum class Stacking : std::uint32_t {
+        Overlays,
+        Above,
     };
 
     // What a view tells the engine.
@@ -127,6 +134,24 @@ class NativeViewsClient final {
         return {table, self};
     }
 
+    [[nodiscard]] NativeViewsClient::Stacking getStacking() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        return static_cast<NativeViewsClient::Stacking>(table->getStacking(self));
+    }
+
+    [[nodiscard]] NativeOverlayClient openOverlay() const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        HaylenObject result{};
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->openOverlay(self, &result, failure.getError());
+        failure.check(code, kName, "openOverlay");
+        return NativeOverlayClient(result);
+    }
+
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) const {
         if (table == nullptr) {
             throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
@@ -154,6 +179,10 @@ template <> struct EnumNames<haylen::platform::NativeViewsClient::Mode> : EnumTa
 
 template <> struct EnumNames<haylen::platform::NativeViewsClient::Interaction> : EnumTable<haylen::platform::NativeViewsClient::Interaction> {
     static constexpr std::array<Entry, 3> kNames{{{"cooperative", Value::Cooperative}, {"nativeFirst", Value::NativeFirst}, {"none", Value::None}}};
+};
+
+template <> struct EnumNames<haylen::platform::NativeViewsClient::Stacking> : EnumTable<haylen::platform::NativeViewsClient::Stacking> {
+    static constexpr std::array<Entry, 2> kNames{{{"overlays", Value::Overlays}, {"above", Value::Above}}};
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewsClient::EventKind> : EnumTable<haylen::platform::NativeViewsClient::EventKind> {

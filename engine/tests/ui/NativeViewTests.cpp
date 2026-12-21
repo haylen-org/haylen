@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -37,7 +38,9 @@ class NativeViewTest : public ::testing::Test, public test::UiFixture {
   protected:
     static constexpr const char* kMap = R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})";
 
-    NativeViewTest() : NativeViewTest(std::make_shared<test::RecordingNativeViews>()) {}
+    NativeViewTest() : NativeViewTest(platform::NativeViewsClient::Stacking::Overlays) {}
+
+    explicit NativeViewTest(platform::NativeViewsClient::Stacking stacking) : NativeViewTest(makeViews(stacking)) {}
 
     [[nodiscard]] test::RecordingNativeViews& getViews() const noexcept {
         return *views;
@@ -57,6 +60,12 @@ class NativeViewTest : public ::testing::Test, public test::UiFixture {
   private:
     explicit NativeViewTest(std::shared_ptr<test::RecordingNativeViews> made) : test::UiFixture(makeEngine(made)), views(std::move(made)) {
         views->addView("map");
+    }
+
+    [[nodiscard]] static std::shared_ptr<test::RecordingNativeViews> makeViews(platform::NativeViewsClient::Stacking stacking) {
+        auto made = std::make_shared<test::RecordingNativeViews>();
+        made->setStacking(stacking);
+        return made;
     }
 
     [[nodiscard]] static std::unique_ptr<test::EngineFixture> makeEngine(const std::shared_ptr<test::RecordingNativeViews>& made) {
@@ -136,6 +145,63 @@ TEST_F(NativeViewTest, LeavesThePartsThatContentCoversToTheGuiUnlessTheViewIsExc
     gui->set("map", {{"exclusive", true}});
     frames(2);
     EXPECT_TRUE(view.getTouchRegions().empty());
+}
+
+TEST_F(NativeViewTest, DrawsTheContentOverAViewIntoAnOverlayRightOverItWhileContentCoversIt) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "column", "width": 300, "height": 200, "children": [
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 300, "height": 200},
+        {"kind": "button", "id": "menu", "text": "Menu", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 100, "height": 40, "zIndex": 1}
+    ]}, {"kind": "nativeView", "id": "street", "plugin": "maps", "view": "map", "width": 300, "height": 100}]})");
+    // clang-format on
+    frames(2);
+    ASSERT_EQ(getViews().getViews().size(), 2U);
+    const test::RecordingNativeViews::View& map = *getViews().getViews()[0];
+    const test::RecordingNativeViews::View& street = *getViews().getViews()[1];
+    EXPECT_EQ(map.getFrame().layer, 0U);
+    EXPECT_EQ(street.getFrame().layer, 1U);
+
+    ASSERT_EQ(getViews().getOverlays().size(), 1U);
+    const test::RecordingNativeViews::Overlay& overlay = *getViews().getOverlays().front();
+    const math::Rect2D shown = map.getFrame().rect.intersection(map.getFrame().clip);
+    const math::Vec2 low{std::floor(shown.x), std::floor(shown.y)};
+    const math::Vec2 high{std::ceil(shown.getRight()), std::ceil(shown.getBottom())};
+    EXPECT_TRUE(overlay.getFrame().visible);
+    EXPECT_EQ(overlay.getFrame().layer, 0U);
+    EXPECT_EQ(overlay.getFrame().rect, math::Rect2D::fromMinMax(low, high));
+
+    gui->set("menu", {{"visible", false}});
+    frames(2);
+    EXPECT_FALSE(overlay.getFrame().visible);
+    EXPECT_TRUE(map.getTouchRegions().empty());
+    EXPECT_EQ(getViews().getOverlays().size(), 1U);
+
+    gui->set("menu", {{"visible", true}});
+    frames(2);
+    EXPECT_TRUE(overlay.getFrame().visible);
+    EXPECT_EQ(getViews().getOverlays().size(), 1U);
+
+    getUi().unmount(*gui);
+    frames();
+    EXPECT_FALSE(overlay.getFrame().visible);
+}
+
+class NativeViewAboveTest : public NativeViewTest {
+  protected:
+    NativeViewAboveTest() : NativeViewTest(platform::NativeViewsClient::Stacking::Above) {}
+};
+
+TEST_F(NativeViewAboveTest, LeavesEveryPointerToAViewThatThePlatformStacksOverTheGui) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "width": 300, "height": 200, "children": [
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 300, "height": 200},
+        {"kind": "button", "id": "menu", "text": "Menu", "position": "absolute", "inset": {"top": 0, "start": 0}, "width": 100, "height": 40, "zIndex": 1}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_TRUE(getViews().getLast().getFrame().visible);
+    EXPECT_TRUE(getViews().getLast().getTouchRegions().empty());
+    EXPECT_TRUE(getViews().getOverlays().empty());
 }
 
 TEST_F(NativeViewTest, KeepsItsViewThroughARebuildAndHidesAndReleasesIt) {

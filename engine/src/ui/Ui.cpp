@@ -229,6 +229,7 @@ void Ui::stop(core::Engine& engine) {
     host.reset();
     events.clear();
     context.reset();
+    nativeViews.reset();
     router.reset();
     layers.clear();
     debugLayer.reset();
@@ -456,12 +457,12 @@ void Ui::publishAccessibility(core::Engine& engine) {
     engine.getAccessibility().publish(tree.getElements(), tree.getFocused());
 }
 
-// The current view ends the frame of the UI, so every GUI drew and the views lie in framebuffer pixels, where the platform places them.
+// The current view ends the frame of the UI, so every GUI drew and the views lie in framebuffer pixels, where the platform places them, with the content of the GUIs over them in their overlays.
 void Ui::publishNativeViews(core::Engine& engine) {
     const graphics::Viewport& viewport = engine.getService<graphics::Viewport>();
     const math::Vec2 origin = viewport.toFramebuffer(backend->toDesign({}));
     const math::Vec2 unit = viewport.toFramebuffer(backend->toDesign({1.0F, 1.0F}));
-    nativeViews->publish({.origin = origin, .scale = unit - origin});
+    nativeViews->publish({.origin = origin, .scale = unit - origin}, engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), *backend);
 }
 
 math::Rect2D Ui::toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const {

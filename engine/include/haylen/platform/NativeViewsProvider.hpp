@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a3d06f031883a5be202399e8b1043d0cb7b0f696a21a02ade25260177dc11389`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `da911a2da8fbe6e97a4024095a89e4aa58504c50cdeb034c72f7339a65349a30`.
 #pragma once
 
 #include <cstdint>
@@ -8,6 +8,7 @@
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/platform/NativeOverlayClient.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 
@@ -35,12 +36,22 @@ class NativeViewsProvider {
         return {};
     }
 
+    [[nodiscard]] virtual NativeViewsClient::Stacking getStacking() noexcept = 0;
+    [[nodiscard]] virtual NativeOverlayClient openOverlay() = 0;
     [[nodiscard]] virtual NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) = 0;
 
   protected:
     NativeViewsProvider() = default;
 
   private:
+    static uint32_t getStackingEntry(void* self) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "getStacking", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<NativeViewsProvider*>(self)->getStacking()); });
+    }
+
+    static HaylenResult openOverlayEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "openOverlay", {}}, [&] { *result = static_cast<NativeViewsProvider*>(self)->openOverlay().getObject(); });
+    }
+
     static HaylenResult createEntry(void* self, HaylenCallback events, const HaylenPlatformNativeViewsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, NativeViewsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_NATIVE_VIEWS_OPTIONS_TYPE, "haylen.platform.NativeViews.Options"}}}, [&] {
@@ -51,7 +62,7 @@ class NativeViewsProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformNativeViewsTable& getTable() noexcept {
-        static constexpr HaylenPlatformNativeViewsTable table{.create = &NativeViewsProvider::createEntry};
+        static constexpr HaylenPlatformNativeViewsTable table{.getStacking = &NativeViewsProvider::getStackingEntry, .openOverlay = &NativeViewsProvider::openOverlayEntry, .create = &NativeViewsProvider::createEntry};
         return table;
     }
 };

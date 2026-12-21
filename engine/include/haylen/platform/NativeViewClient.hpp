@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `efcfed42b677701e05db3fba934b9f7dcf4c357e93b1a17f276aef1756302d1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7bcb68dbfd952af06a2cea3c0fb8995944d0bb679c7b923656fef325cbe0e87f`.
 #pragma once
 
 #include <array>
@@ -153,6 +153,7 @@ class NativeViewClient final {
         math::Vec4 radii{};
         float opacity{};
         bool visible{};
+        std::uint32_t layer{};
         std::span<const HaylenRect> touchRegions{};
         const HaylenStruct* next = nullptr;
 
@@ -167,6 +168,7 @@ class NativeViewClient final {
             result.radii = core::ContractValues::toC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
+            result.layer = value.layer;
             result.touchRegions = value.touchRegions.data();
             result.touchRegionsCount = value.touchRegions.size();
             return result;
@@ -180,6 +182,7 @@ class NativeViewClient final {
             result.radii = core::ContractValues::fromC(value.radii);
             result.opacity = value.opacity;
             result.visible = value.visible;
+            result.layer = value.layer;
             result.touchRegions = value.touchRegionsCount == 0 ? std::span<const HaylenRect>() : std::span<const HaylenRect>(value.touchRegions, value.touchRegionsCount);
             result.next = value.header.next;
             return result;

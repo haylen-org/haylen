@@ -325,6 +325,7 @@
             {"name": "radii", "type": "vec4", "documentation": "The radii of the rounded corners of the view from the top left clockwise, which the radius of the style of its node sets."},
             {"name": "opacity", "type": "f32", "documentation": "The opacity of the view from 0 to 1."},
             {"name": "visible", "type": "bool", "documentation": "Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off."},
+            {"name": "layer", "type": "u32", "documentation": "The place of the view among the views and the overlays of the window, from 0 at the bottom. With the `overlays` stacking the view lies over everything of lower layers and under the overlay of its own layer."},
             {"name": "touchRegions", "type": "list<rect>", "documentation": "The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view."}
           ]
         }
@@ -385,6 +386,47 @@
         {
           "name": "release",
           "documentation": "Removes the view without reporting anything more and lets the object go.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "NativeOverlay",
+      "documentation": "One overlay of `haylen.platform.NativeViews`, a transparent surface that the platform stacks right over the native view of its layer and that the GPU device of the app draws the content of the GUI over that view into. The engine drives it on the frame thread, and the one who opened it lets it go once with `release`, after the GPU device let go of its surface.",
+      "structs": [
+        {
+          "name": "Frame",
+          "documentation": "Where an overlay lies in one frame.",
+          "fields": [
+            {"name": "rect", "type": "rect", "documentation": "The part of the window that the overlay covers in framebuffer pixels, which its surface spans."},
+            {"name": "layer", "type": "u32", "documentation": "The layer of the view that the overlay lies over."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the overlay shows, which an overlay that no content covers in a frame turns off."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "update",
+          "documentation": "Places the overlay for the frame that the engine draws now, before the GPU device presents its surface.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "frame", "type": "struct<Frame>", "documentation": "Where the overlay lies."}
+          ]
+        },
+        {
+          "name": "getSurface",
+          "documentation": "Returns the surface that the GPU device draws the overlay into, whose drawable follows the size of the rectangle of the last frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<GpuSurface>", "documentation": "The surface, which stays valid until the next call."}
+        },
+        {
+          "name": "release",
+          "documentation": "Removes the overlay and lets the object go.",
           "thread": "frame",
           "errors": [],
           "parameters": []
@@ -968,6 +1010,14 @@
           ]
         },
         {
+          "name": "Stacking",
+          "documentation": "How the platform stacks the native views of the window with the content of the GUI.",
+          "values": [
+            {"name": "overlays", "documentation": "The views lie over the canvas of the window, and the content that the GUI draws over a view goes into an overlay of `openOverlay` right over it."},
+            {"name": "above", "documentation": "The views lie over everything that the GUI draws, so no content of the GUI shows over them and every pointer over them goes to them."}
+          ]
+        },
+        {
           "name": "EventKind",
           "documentation": "What a view tells the engine.",
           "values": [
@@ -1007,6 +1057,22 @@
         }
       ],
       "functions": [
+        {
+          "name": "getStacking",
+          "documentation": "Returns how the platform stacks the native views of the window, which stays the same while the window lives.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "enum<Stacking>", "documentation": "The stacking."}
+        },
+        {
+          "name": "openOverlay",
+          "documentation": "Opens an overlay for the `overlays` stacking, which shows once its first frame arrives.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [],
+          "returns": {"type": "object<NativeOverlay>", "documentation": "The overlay, which the caller releases."}
+        },
         {
           "name": "create",
           "documentation": "Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives.",

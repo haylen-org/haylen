@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 97 of the contract.
+The engine follows version 99 of the contract.
 
 ## The context content
 
@@ -1785,7 +1785,28 @@ Where a view lies in one frame, in framebuffer pixels of the window.
 | `radii` | `vec4` | The radii of the rounded corners of the view from the top left clockwise, which the radius of the style of its node sets. |
 | `opacity` | `f32` | The opacity of the view from 0 to 1. |
 | `visible` | `bool` | Whether the view shows, which a node that scrolled out of sight or whose GUI hides turns off. |
+| `layer` | `u32` | The place of the view among the views and the overlays of the window, from 0 at the bottom. With the `overlays` stacking the view lies over everything of lower layers and under the overlay of its own layer. |
 | `touchRegions` | `list<rect>` | The parts of the view that content of the GUI over it covers, where the pointer reaches the GUI and not the view. |
+
+### `haylen.platform.NativeOverlay`
+
+An interface. One overlay of `haylen.platform.NativeViews`, a transparent surface that the platform stacks right over the native view of its layer and that the GPU device of the app draws the content of the GUI over that view into. The engine drives it on the frame thread, and the one who opened it lets it go once with `release`, after the GPU device let go of its surface. The C++ layer calls it through `platform::NativeOverlayClient` and implements it through `platform::NativeOverlayProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `update(frame: struct<Frame>)` | Nothing | `frame` | `unsupported` | Places the overlay for the frame that the engine draws now, before the GPU device presents its surface. |
+| `getSurface()` | `struct<GpuSurface>` | `frame` | None | Returns the surface that the GPU device draws the overlay into, whose drawable follows the size of the rectangle of the last frame. |
+| `release()` | Nothing | `frame` | None | Removes the overlay and lets the object go. |
+
+#### The struct `NativeOverlay.Frame` of platform
+
+Where an overlay lies in one frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `rect` | `rect` | The part of the window that the overlay covers in framebuffer pixels, which its surface spans. |
+| `layer` | `u32` | The layer of the view that the overlay lies over. |
+| `visible` | `bool` | Whether the overlay shows, which an overlay that no content covers in a frame turns off. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -2156,6 +2177,8 @@ Without a provider: This platform shows no native views inside a GUI, so every `
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
+| `getStacking()` | `enum<Stacking>` | `frame` | None | Returns how the platform stacks the native views of the window, which stays the same while the window lives. |
+| `openOverlay()` | `object<NativeOverlay>` | `frame` | `failed`, `unsupported` | Opens an overlay for the `overlays` stacking, which shows once its first frame arrives. |
 | `create(events: callback<Event>, options: struct<Options>)` | `object<NativeView>` | `frame` | `failed`, `unsupported` | Makes a view of a plugin and reports what happens to it through the callback on the frame thread until the one who made it releases it. The view shows once its first frame arrives. |
 
 #### The enum `NativeViews.Mode` of platform
@@ -2177,6 +2200,15 @@ Who takes the pointer over a view.
 | `cooperative` | The view takes taps and clicks, and a drag that scrolls an area of the GUI around it goes to the GUI. |
 | `nativeFirst` | The view takes every pointer that lands on it. |
 | `none` | The view takes no pointer, so the GUI under it does. |
+
+#### The enum `NativeViews.Stacking` of platform
+
+How the platform stacks the native views of the window with the content of the GUI.
+
+| Value | Description |
+| --- | --- |
+| `overlays` | The views lie over the canvas of the window, and the content that the GUI draws over a view goes into an overlay of `openOverlay` right over it. |
+| `above` | The views lie over everything that the GUI draws, so no content of the GUI shows over them and every pointer over them goes to them. |
 
 #### The enum `NativeViews.EventKind` of platform
 
