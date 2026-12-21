@@ -22,8 +22,6 @@ NS_ASSUME_NONNULL_BEGIN
 @interface HaylenAccessibilityView : UIView
 #endif
 
-@property(class, nonatomic, readonly) HaylenAccessibilityView* shared;
-
 // Whether an assistive technology asked for the elements since the process started, or VoiceOver runs.
 @property(nonatomic, readonly) BOOL wanted;
 

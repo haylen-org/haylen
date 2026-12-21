@@ -43,7 +43,7 @@ void ApplePlugins::load() {
         }
 
         id<HaylenPlugin> plugin = [[type alloc] init];
-        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:AppleBridge::fromJson(listed.parameters.dump())];
+        HaylenPluginContext* context = [[HaylenPluginContext alloc] initWithIdentifier:@(listed.id.c_str()) parameters:AppleBridge::fromJson(listed.parameters.dump()) overlayLayer:overlay];
         [plugins addObject:plugin];
         [contexts addObject:context];
         [plugin loadWithContext:context];

@@ -26,26 +26,26 @@
 
 - (void)setVisible:(BOOL)value {
     shown = value;
-    [HaylenOverlayLayer.shared placeItem:self];
+    [self.layer placeItem:self];
 }
 
 // The overlay lays out the views it just placed first, so the bounds hold right after the view was added or moved.
 - (CGRect)bounds {
 #if TARGET_OS_OSX
-    [HaylenOverlayLayer.shared layoutSubtreeIfNeeded];
+    [self.layer layoutSubtreeIfNeeded];
 #else
-    [HaylenOverlayLayer.shared layoutIfNeeded];
+    [self.layer layoutIfNeeded];
 #endif
     return self.view.frame;
 }
 
 - (void)updatePlacement:(HaylenPlacement*)value {
     self.placement = value;
-    [HaylenOverlayLayer.shared placeItem:self];
+    [self.layer placeItem:self];
 }
 
 - (void)remove {
-    [HaylenOverlayLayer.shared removeItem:self];
+    [self.layer removeItem:self];
 }
 
 @end

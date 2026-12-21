@@ -17,11 +17,6 @@ using haylen::platform::AccessibilityElements;
     BOOL asked;
 }
 
-+ (HaylenAccessibilityView*)shared {
-    static HaylenAccessibilityView* view = [[HaylenAccessibilityView alloc] initWithFrame:CGRectZero];
-    return view;
-}
-
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     known = [NSMutableDictionary dictionary];

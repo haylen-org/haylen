@@ -12,8 +12,11 @@
 
 namespace haylen::platform {
 
-std::mutex& AppleFonts::lock = *new std::mutex();
-std::map<std::string, CTFontDescriptorRef, std::less<>>& AppleFonts::descriptors = *new std::map<std::string, CTFontDescriptorRef, std::less<>>();
+AppleFonts::~AppleFonts() {
+    for (const auto& [name, descriptor] : descriptors) {
+        CFRelease(descriptor);
+    }
+}
 
 // The cascade of CoreText lists, after the font of the interface of the system, the faces that draw each script in the languages the person prefers. The first face of that order that holds the character and whose glyphs the engine draws answers, so a face whose outlines are in a table the engine does not read, such as the Chinese faces of recent versions of macOS, gives way to the next face of the cascade that holds the character. The faces of the interface have names that CoreText refuses to open again, so the descriptor of each face that answers stays for its read.
 std::optional<SystemFont> AppleFonts::find(char32_t codePoint) {

@@ -39,6 +39,7 @@
 #include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
+#import "platform/apple/AppleAccessibility.hpp"
 #import "platform/apple/AppleAccessibilitySettings.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleBattery.hpp"
@@ -57,7 +58,6 @@
 #import "platform/apple/ApplePowerSaving.hpp"
 #import "platform/apple/AppleScreens.hpp"
 #import "platform/apple/AppleStatusBar.hpp"
-#import "platform/apple/AppleStrings.hpp"
 #import "platform/apple/AppleSystem.hpp"
 #import "platform/apple/AppleSystemGestures.hpp"
 #import "platform/apple/AppleTextInput.hpp"
@@ -67,10 +67,11 @@
 #import "platform/apple/AppleVideoDecoder.hpp"
 #import "platform/apple/AppleWindowSize.hpp"
 #import "platform/apple/CatalystWindow.hpp"
-#import "platform/apple/HaylenAccessibilityView.h"
 #include "platform/sdl/Clipboard.hpp"
+#include "platform/sdl/Layer.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/WindowService.hpp"
+#import "platform/sdl/apple/AppleApplication.hpp"
 #if !TARGET_OS_OSX
 #include "haylen/core/Kernel.hpp"
 #include "platform/BackgroundHoldsService.hpp"
@@ -101,6 +102,10 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto userData = std::make_shared<UserDataService>(&AppleServices::getUserDataDirectory, nullptr, nullptr);
     const auto plugins = std::make_shared<ApplePlugins>();
     runtime.addCapability(plugins);
+    const auto accessibility = std::make_shared<AppleAccessibility>();
+    const auto application = std::make_shared<sdl::AppleApplication>(accessibility, plugins);
+    runtime.addCapability(application);
+    runtime.addCapability(std::make_shared<sdl::Layer>(sdl::Layer{.parts = application->getRuntimeParts()}));
     const auto nativeCalls = std::make_shared<NativeCallsService>([plugins] { return plugins->getIds(); }, &AppleServices::dispatch, &AppleBridge::cancel, &ApplePlugins::reportError);
     const auto appleScreens = std::make_shared<AppleScreens>();
     runtime.addCapability(appleScreens);
@@ -129,9 +134,16 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
-    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)));
+    const auto fonts = std::make_shared<AppleFonts>();
+    runtime.provide(port::Provision::of(std::make_shared<SystemFontsService>([fonts](char32_t codePoint) { return fonts->find(codePoint); }, [fonts](const SystemFont& font) { return fonts->read(font); })));
     runtime.provide(port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)));
-    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce, AccessibilityService::LiveRegions::Said)));
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
+        [accessibility] { return accessibility->isTreeWanted(); },
+        [accessibility](const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) { accessibility->showTree(elements, changes); },
+        [accessibility](std::string_view text, bool interrupt) { accessibility->announce(text, interrupt); },
+        AccessibilityService::LiveRegions::Said)));
+    // clang-format on
 #if TARGET_OS_OSX
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &AppleDesktop::setStyle});
@@ -414,18 +426,6 @@ void AppleServices::getCutouts(std::vector<math::Rect2D>& cutouts) {
 // The parameters reach the handler with a VarnDataView of their own for every view, which the decode takes while the bridge still holds the views.
 void AppleServices::dispatch(std::uint64_t call, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView>) {
     AppleBridge::dispatch(call, method, paramsJson, buffers);
-}
-
-bool AppleServices::isTreeWanted() noexcept {
-    return HaylenAccessibilityView.shared.wanted;
-}
-
-void AppleServices::showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes) {
-    [HaylenAccessibilityView.shared updateElements:elements changes:changes];
-}
-
-void AppleServices::announce(std::string_view text, bool interrupt) {
-    [HaylenAccessibilityView.shared announce:AppleStrings::toNSString(text) interrupt:interrupt];
 }
 
 void AppleServices::postToFrameThread(std::function<void()> task) {

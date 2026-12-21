@@ -16,11 +16,7 @@ using haylen::platform::Process;
 #else
     UILayoutGuide* edges;
 #endif
-}
-
-+ (HaylenOverlayLayer*)shared {
-    static HaylenOverlayLayer* layer = [[HaylenOverlayLayer alloc] initWithFrame:CGRectZero];
-    return layer;
+    NSUInteger serial;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -69,8 +65,14 @@ using haylen::platform::Process;
     // clang-format on
 }
 
+- (NSString*)nextKeyOf:(NSString*)identifier {
+    serial += 1;
+    return [NSString stringWithFormat:@"%@#%lu", identifier, static_cast<unsigned long>(serial)];
+}
+
 - (void)addItem:(HaylenOverlayItem*)item {
     [items addObject:item];
+    item.layer = self;
     item.view.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:item.view];
     [self placeItem:item];

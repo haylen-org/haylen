@@ -1,15 +1,16 @@
 #import "platform/apple/HaylenOverlay+Runtime.h"
 
 #import "platform/apple/HaylenOverlayItem+Runtime.h"
-#import "platform/apple/HaylenOverlayLayer.h"
 
 @implementation HaylenOverlay {
     NSString* plugin;
+    HaylenOverlayLayer* layer;
 }
 
-- (instancetype)initWithIdentifier:(NSString*)identifier {
+- (instancetype)initWithIdentifier:(NSString*)identifier layer:(HaylenOverlayLayer*)overlayLayer {
     self = [super init];
     plugin = [identifier copy];
+    layer = overlayLayer;
     return self;
 }
 
@@ -18,15 +19,9 @@
 #else
 - (HaylenOverlayItem*)addView:(UIView*)view placement:(HaylenPlacement*)placement {
 #endif
-    HaylenOverlayItem* item = [[HaylenOverlayItem alloc] initWithView:view placement:placement key:[HaylenOverlay nextKeyOf:plugin]];
-    [HaylenOverlayLayer.shared addItem:item];
+    HaylenOverlayItem* item = [[HaylenOverlayItem alloc] initWithView:view placement:placement key:[layer nextKeyOf:plugin]];
+    [layer addItem:item];
     return item;
-}
-
-// Names the reservation of a new view after its plugin, uniquely among the views of every overlay.
-+ (NSString*)nextKeyOf:(NSString*)identifier {
-    static NSUInteger serial = 0;
-    return [NSString stringWithFormat:@"%@#%lu", identifier, static_cast<unsigned long>(++serial)];
 }
 
 @end

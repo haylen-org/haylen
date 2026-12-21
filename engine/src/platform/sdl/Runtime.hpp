@@ -56,7 +56,7 @@ class Runtime final {
         // Whether the process plays on once the main callbacks returned, as a web page does, so the plugins of the process live as long as the page.
         bool playsOnAfterReturn = false;
         // Hears what the player does with its apps, such as the frame pacer of Apple platforms and the web page.
-        void (*hearPlayer)(const core::EmbeddingClient::Report& report) = nullptr;
+        std::function<void(const core::EmbeddingClient::Report& report)> hearPlayer{};
         // Follows the runtime once SDL started, before the window opens, such as the frame pacer of Apple platforms.
         std::function<void(Runtime& runtime)> initialize{};
         // Takes the options of an app before its window opens, such as the orientations of an iPhone or iPad app.

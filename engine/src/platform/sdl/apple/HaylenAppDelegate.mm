@@ -11,9 +11,8 @@
 #import "platform/apple/AppleAccessibilitySettings.hpp"
 #import "platform/apple/ApplePlugins.hpp"
 #import "platform/apple/AppleTheme.hpp"
-#import "platform/apple/HaylenAccessibilityView.h"
-#import "platform/apple/HaylenOverlayLayer.h"
 #include "platform/sdl/Runtime.hpp"
+#import "platform/sdl/apple/AppleApplication.hpp"
 
 using haylen::platform::AppleAccessibilitySettings;
 using haylen::platform::ApplePlugins;
@@ -22,6 +21,7 @@ using haylen::platform::BoundaryGuard;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
 using haylen::platform::Process;
+using haylen::platform::sdl::AppleApplication;
 using haylen::platform::sdl::Runtime;
 
 @implementation HaylenAppDelegate
@@ -60,8 +60,7 @@ using haylen::platform::sdl::Runtime;
 // The runtime finishes launching once the window is open, which the elements of screen readers and the overlay lie over from now on, and brings the app to the front, also when a terminal launched it.
 - (void)applicationDidFinishLaunching:(NSNotification*)notification {
     NSView* content = ((__bridge NSWindow*)NativeWindow::getHandle()).contentView;
-    [HaylenAccessibilityView.shared attachToView:content];
-    [HaylenOverlayLayer.shared attachToView:content];
+    BoundaryGuard::run(__func__, [&] { Process::getCurrent().getCapabilities().get<AppleApplication>().coverContent(content); });
     [NSApp activateIgnoringOtherApps:YES];
 
     for (id<HaylenPlugin> plugin in ApplePlugins::answering(_cmd)) {

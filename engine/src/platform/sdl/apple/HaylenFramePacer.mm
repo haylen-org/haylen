@@ -38,11 +38,6 @@ using haylen::platform::NativeWindow;
     BOOL wakePending;
 }
 
-+ (HaylenFramePacer*)shared {
-    static HaylenFramePacer* pacer = [HaylenFramePacer new];
-    return pacer;
-}
-
 - (void)startWithWakeType:(std::uint32_t)type {
     wakeType = type;
     running = YES;
@@ -144,7 +139,8 @@ using haylen::platform::NativeWindow;
 
     const int maximum = [self maximumRate];
     const int preferred = rate > 0 && maximum > 0 ? std::min(rate, maximum) : std::max(rate, maximum);
-    devicePaces = device != nullptr && device->paceWindow(preferred, [] { [HaylenFramePacer.shared arrive]; }) ? YES : NO;
+    __weak HaylenFramePacer* weakSelf = self;
+    devicePaces = device != nullptr && device->paceWindow(preferred, [weakSelf] { [weakSelf arrive]; }) ? YES : NO;
     if (devicePaces) {
         return;
     }

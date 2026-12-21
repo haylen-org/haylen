@@ -1,6 +1,7 @@
 #pragma once
 
 #import "haylen/platform/apple/HaylenPlugin.h"
+#import "platform/apple/HaylenOverlayLayer.h"
 
 #include <TargetConditionals.h>
 
@@ -42,6 +43,11 @@ class ApplePlugins final {
 
     // Ends the covers that the plugins left open, when the window of the app goes away.
     void closeCovers() noexcept;
+
+    // The view over the view of the app that holds the views of the overlays of the plugins.
+    [[nodiscard]] HaylenOverlayLayer* getOverlay() const noexcept {
+        return overlay;
+    }
 #if !TARGET_OS_OSX
 
     // The scenes of roles of the system that the loaded plugins declare.
@@ -53,6 +59,7 @@ class ApplePlugins final {
   private:
     NSMutableArray<id<HaylenPlugin>>* plugins = [NSMutableArray array];
     NSMutableArray<HaylenPluginContext*>* contexts = [NSMutableArray array];
+    HaylenOverlayLayer* overlay = [[HaylenOverlayLayer alloc] initWithFrame:CGRectZero];
 #if !TARGET_OS_OSX
     AppleScenes scenes;
 #endif

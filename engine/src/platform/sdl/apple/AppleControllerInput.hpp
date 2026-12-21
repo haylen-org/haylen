@@ -16,7 +16,7 @@ class Runtime;
 class AppleControllerInput final {
   public:
     // Watches the remotes that are connected and that connect later, whose buttons post their keys to the runtime while UIKit does not receive them.
-    static void watch(Runtime& runtime);
+    void watch(Runtime& target);
 
     // Hands the presses of controllers to UIKit only while back goes to the system, which the runtime follows after every frame.
     static void follow();
@@ -33,12 +33,17 @@ class AppleControllerInput final {
     static constexpr std::size_t kSelect = 1;
     static constexpr std::size_t kPlayPause = 2;
 
-    static void watchRemote(const void* controller);
-    static void press(std::size_t index, bool pressed);
+    void watchRemote(const void* controller);
+    void press(std::size_t index, bool pressed);
     [[nodiscard]] static bool isReachingUiKit();
 
-    static Runtime* runtime;
-    static std::array<Button, 3> buttons;
+    // The runtime of UIKit, which plays for the whole process once the window opened.
+    Runtime* runtime = nullptr;
+    std::array<Button, 3> buttons{{
+        {.key = input::Key::Escape, .fromBackButton = true},
+        {.key = input::Key::Enter},
+        {.key = input::Key::Pause},
+    }};
 };
 
 } // namespace haylen::platform::sdl

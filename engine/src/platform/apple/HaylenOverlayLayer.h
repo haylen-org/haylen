@@ -11,8 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
 @interface HaylenOverlayLayer : UIView
 #endif
 
-@property(class, nonatomic, readonly) HaylenOverlayLayer* shared;
-
 // Lies over the view of the app from now on, which exists once the window of the app does.
 #if TARGET_OS_OSX
 - (void)attachToView:(NSView*)host;
@@ -20,6 +18,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)attachToView:(UIView*)host;
 #endif
 - (void)detach;
+
+// Names the reservation of a new view after its plugin, uniquely among the views of every overlay.
+- (NSString*)nextKeyOf:(NSString*)identifier;
 
 - (void)addItem:(HaylenOverlayItem*)item;
 - (void)placeItem:(HaylenOverlayItem*)item;

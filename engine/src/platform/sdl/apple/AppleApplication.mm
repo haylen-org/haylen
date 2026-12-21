@@ -1,8 +1,10 @@
 #import "platform/sdl/apple/AppleApplication.hpp"
 
 #include <memory>
+#include <utility>
 
 #include "platform/NativeWindow.hpp"
+#include "platform/Player.hpp"
 #include "platform/sdl/Runtime.hpp"
 #include "platform/sdl/apple/AppleFramePacer.hpp"
 
@@ -11,12 +13,9 @@
 
 #import "platform/apple/AppleScroll.hpp"
 #import "platform/apple/HaylenFieldEditor.h"
-#import "platform/sdl/apple/HaylenAppDelegate.h"
 #else
 #import <UIKit/UIKit.h>
 #include <objc/runtime.h>
-
-#include <utility>
 
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_main.h>
@@ -24,43 +23,73 @@
 
 #include "haylen/core/EngineHolds.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/Player.hpp"
 #include "platform/Process.hpp"
 
 #import "platform/apple/AppleGamepads.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/AppleSplash.hpp"
 #import "platform/apple/AppleTheme.hpp"
-#import "platform/apple/HaylenAccessibilityView.h"
-#import "platform/apple/HaylenOverlayLayer.h"
 #import "platform/apple/HaylenScrollGesture.h"
 #import "platform/sdl/apple/HaylenRootViewController.h"
 #import "platform/sdl/apple/HaylenSceneDelegate.h"
 #endif
-#if TARGET_OS_TV
-#import "platform/sdl/apple/AppleControllerInput.hpp"
-#endif
 
 namespace haylen::platform::sdl {
 
-// The application of macOS reads the scrolls of trackpads with their phases on its own. UIKit apps take their typed text from the native field alone, and the runtime reads the scrolls of a pointer that the scene does not lock from UIKit, so the wheel of SDL reports only the scrolls of a locked pointer and of the mice of tvOS there.
+AppleApplication::AppleApplication(std::shared_ptr<AppleAccessibility> screenReaders, std::shared_ptr<ApplePlugins> nativePlugins) : accessibility(std::move(screenReaders)), plugins(std::move(nativePlugins)) {}
+
+// The parts reach the application, which lives as long as the process that keeps it among the capabilities of its runtime. The application of macOS reads the scrolls of trackpads with their phases on its own. UIKit apps take their typed text from the native field alone, and the runtime reads the scrolls of a pointer that the scene does not lock from UIKit, so the wheel of SDL reports only the scrolls of a locked pointer and of the mice of tvOS there.
 Runtime::Parts AppleApplication::getRuntimeParts() {
+    Runtime::Parts parts{
+        .prepare = [this] { prepare(); },
+        .hearPlayer = [this](const core::EmbeddingClient::Report& report) { hearPlayer(report); },
+        .initialize = [this](Runtime& runtime) { startPacing(runtime); },
+        .prepareWindow = [this](const core::AppConfig& config) { prepareWindow(config); },
+        .start = [this](Runtime& runtime) { finishLaunching(runtime); },
+    };
 #if TARGET_OS_OSX
-    return {.prepare = &AppleApplication::prepare, .hearPlayer = &AppleFramePacer::hear, .initialize = &AppleApplication::startPacing, .prepareWindow = &AppleApplication::prepareWindow, .start = &AppleApplication::finishLaunching, .isTextFieldFocused = &AppleApplication::isTextFieldFocused, .readsWheel = false};
+    parts.isTextFieldFocused = &AppleApplication::isTextFieldFocused;
+    parts.readsWheel = false;
 #else
-    return {.prepare = &AppleApplication::prepare, .hearPlayer = &AppleFramePacer::hear, .initialize = &AppleApplication::startPacing, .prepareWindow = &AppleApplication::prepareWindow, .start = &AppleApplication::finishLaunching, .followFrame = &AppleApplication::followFrame, .readsText = false};
+    parts.followFrame = [this] { followFrame(); };
+    parts.readsText = false;
 #endif
+    return parts;
+}
+
+#if TARGET_OS_OSX
+void AppleApplication::coverContent(NSView* content) {
+#else
+void AppleApplication::coverContent(UIView* content) {
+#endif
+    accessibility->attach(content);
+    [plugins->getOverlay() attachToView:content];
+}
+
+void AppleApplication::followScreen() {
+    [pacer followScreen];
+}
+
+// The pacer paces the window through the device of each app that starts, and through nothing once the app stopped and its device is gone.
+void AppleApplication::hearPlayer(const core::EmbeddingClient::Report& report) {
+    if (report.kind == core::EmbeddingClient::ReportKind::Started) {
+        [pacer followDevice:Player::getGpuDevice()];
+        return;
+    }
+
+    if (report.kind == core::EmbeddingClient::ReportKind::Stopped) {
+        [pacer followDevice:nullptr];
+    }
 }
 
 // The frames come from a display link as events, so the main thread waits between the frames in the run loop of AppKit or UIKit.
 void AppleApplication::startPacing(Runtime& runtime) {
-    runtime.setPacer(std::make_unique<AppleFramePacer>());
+    runtime.setPacer(std::make_unique<AppleFramePacer>(pacer));
 }
 
 #if TARGET_OS_OSX
-// The application keeps its delegate for the whole process, since AppKit holds it only weakly.
 void AppleApplication::prepare() {
-    static HaylenAppDelegate* delegate = [HaylenAppDelegate new];
+    delegate = [HaylenAppDelegate new];
     [NSApplication sharedApplication];
     NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
     NSApp.delegate = delegate;
@@ -87,11 +116,21 @@ void AppleApplication::prepare() {
     const IMP name = imp_implementationWithBlock(^NSString*(id) { return NSStringFromClass(HaylenSceneDelegate.class); });
     class_replaceMethod(object_getClass(HaylenSceneDelegate.superclass), @selector(getSceneDelegateClassName), name, "@@:");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
-    Player::getKernel().getEngineHolds().setWake(&AppleApplication::wake);
+    Player::getKernel().getEngineHolds().setWake([this] { wake(); });
 }
 
 bool AppleApplication::takeStart() noexcept {
     return !std::exchange(started, true);
+}
+
+void AppleApplication::awaitWindow(HaylenSceneDelegate* scene) {
+    [waiting addObject:scene];
+}
+
+HaylenSceneDelegate* AppleApplication::takeWaitingScene() {
+    HaylenSceneDelegate* scene = waiting.anyObject;
+    [waiting removeAllObjects];
+    return scene;
 }
 
 // A hold on the main thread starts the app at once, so the scene that holds it can add its display to the app that runs, and a hold on another thread starts it at the next turn of the main run loop.
@@ -103,7 +142,7 @@ void AppleApplication::wake() {
 
     // clang-format off
     dispatch_async(dispatch_get_main_queue(), ^{
-      BoundaryGuard::run("the start of the app for a hold of the engine", [] { startForHold(); });
+      BoundaryGuard::run("the start of the app for a hold of the engine", [this] { startForHold(); });
     });
     // clang-format on
 }
@@ -139,8 +178,7 @@ void AppleApplication::finishLaunching(Runtime& runtime) {
     object_setClass(window.rootViewController, HaylenRootViewController.class);
 #endif
     UIView* content = window.rootViewController.view;
-    [HaylenAccessibilityView.shared attachToView:content];
-    [HaylenOverlayLayer.shared attachToView:content];
+    coverContent(content);
     platform::Process::getCurrent().getCapabilities().get<AppleSplash>().cover(window.rootViewController);
     AppleTheme::observe(window);
 #if !TARGET_OS_TV
@@ -151,7 +189,7 @@ void AppleApplication::finishLaunching(Runtime& runtime) {
     [HaylenSceneDelegate placeWindow:window];
 #if TARGET_OS_TV
     runtime.filterBack();
-    AppleControllerInput::watch(runtime);
+    controllerInput.watch(runtime);
 #endif
 }
 

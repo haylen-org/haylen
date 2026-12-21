@@ -248,7 +248,7 @@ void Runtime::onQuit(void* state, SDL_AppResult) {
 }
 
 void Runtime::listenToPlayer() {
-    if (getLayer().parts.hearPlayer != nullptr) {
+    if (getLayer().parts.hearPlayer) {
         Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(getLayer().parts.hearPlayer), {});
     }
 }

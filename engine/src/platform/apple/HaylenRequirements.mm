@@ -15,11 +15,14 @@ using haylen::platform::BoundaryGuard;
 
 @implementation HaylenRequirements {
     NSString* owner;
+    // The requirements whose lack the owner logged, by their kind and name.
+    NSMutableSet<NSString*>* logged;
 }
 
 - (instancetype)initWithOwner:(NSString*)value {
     self = [super init];
     owner = [value copy];
+    logged = [NSMutableSet set];
     return self;
 }
 
@@ -116,10 +119,9 @@ using haylen::platform::BoundaryGuard;
     return NO;
 }
 
-// Logs once per process what the owner needs, what happens without it and how to add it.
+// Logs once for each owner what it needs, what happens without it and how to add it.
 - (void)report:(HaylenRequirement*)requirement {
-    static NSMutableSet<NSString*>* const logged = [NSMutableSet set];
-    NSString* key = [NSString stringWithFormat:@"%@\n%@\n%@", owner, requirement.kind, requirement.name];
+    NSString* key = [NSString stringWithFormat:@"%@\n%@", requirement.kind, requirement.name];
     @synchronized(logged) {
         if ([logged containsObject:key]) {
             return;

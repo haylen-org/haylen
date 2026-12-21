@@ -14,13 +14,10 @@
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
 #import "platform/apple/AppleScreens.hpp"
-#import "platform/apple/HaylenAccessibilityView.h"
 #import "platform/apple/HaylenDisplaySceneDelegate.h"
-#import "platform/apple/HaylenOverlayLayer.h"
 #import "platform/apple/HaylenScreenSceneDelegate.h"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/apple/AppleApplication.hpp"
-#import "platform/sdl/apple/HaylenFramePacer.h"
+#import "platform/sdl/apple/AppleApplication.hpp"
 
 using haylen::platform::AppleBackgroundAudio;
 using haylen::platform::AppleDisplayFrames;
@@ -130,14 +127,15 @@ using haylen::platform::sdl::AppleApplication;
     connectedSession = session;
     connectionOptions = options;
 
-    if (AppleApplication::takeStart()) {
+    const bool starts = BoundaryGuard::run(__func__, false, [] { return Process::getCurrent().getCapabilities().get<AppleApplication>().takeStart(); });
+    if (starts) {
         [super scene:scene willConnectToSession:session options:options];
         return;
     }
 
     // The app that a hold started opens its window in a moment, which then takes this scene.
     if (window == nil) {
-        [HaylenSceneDelegate.waiting addObject:self];
+        BoundaryGuard::run(__func__, [&] { Process::getCurrent().getCapabilities().get<AppleApplication>().awaitWindow(self); });
         return;
     }
 
@@ -150,14 +148,13 @@ using haylen::platform::sdl::AppleApplication;
         return;
     }
 
-    HaylenSceneDelegate* waiting = HaylenSceneDelegate.waiting.anyObject;
-    [HaylenSceneDelegate.waiting removeAllObjects];
+    HaylenSceneDelegate* waiting = BoundaryGuard::run(__func__, static_cast<HaylenSceneDelegate*>(nil), [] { return Process::getCurrent().getCapabilities().get<AppleApplication>().takeWaitingScene(); });
     if (waiting != nil) {
         [waiting takeWindow:window];
         return;
     }
 
-    [HaylenFramePacer.shared followScreen];
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<AppleApplication>().followScreen(); });
     BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowDetached}); });
     [self runInBackground];
 
@@ -171,19 +168,17 @@ using haylen::platform::sdl::AppleApplication;
     // clang-format on
 }
 
-// The scene of the window that connected while the app that a hold started had not opened its window yet, which takes the window once it opens.
-+ (NSHashTable<HaylenSceneDelegate*>*)waiting {
-    static NSHashTable<HaylenSceneDelegate*>* delegates = [NSHashTable weakObjectsHashTable];
-    return delegates;
-}
-
 // The window joins the app that runs, which hears that it has a window again.
 - (void)takeWindow:(UIWindow*)window {
     window.windowScene = static_cast<UIWindowScene*>(connectedScene);
     [window makeKeyAndVisible];
-    [HaylenFramePacer.shared followScreen];
-    [HaylenAccessibilityView.shared attachToView:window.rootViewController.view];
-    [HaylenOverlayLayer.shared attachToView:window.rootViewController.view];
+    // clang-format off
+    BoundaryGuard::run(__func__, [&] {
+        AppleApplication& application = Process::getCurrent().getCapabilities().get<AppleApplication>();
+        application.followScreen();
+        application.coverContent(window.rootViewController.view);
+    });
+    // clang-format on
     [self connectPlugins];
     BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowAttached}); });
 }
@@ -220,9 +215,14 @@ using haylen::platform::sdl::AppleApplication;
         return;
     }
 
-    [HaylenOverlayLayer.shared detach];
-    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<ApplePlugins>().closeCovers(); });
-    [HaylenFramePacer.shared followScreen];
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        ApplePlugins& plugins = Process::getCurrent().getCapabilities().get<ApplePlugins>();
+        [plugins.getOverlay() detach];
+        plugins.closeCovers();
+        Process::getCurrent().getCapabilities().get<AppleApplication>().followScreen();
+    });
+    // clang-format on
 #if TARGET_OS_MACCATALYST
     if (!Player::getKernel().getEngineHolds().isHeld()) {
         if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {

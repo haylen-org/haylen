@@ -1,13 +1,15 @@
 #pragma once
 
 #import "haylen/platform/apple/HaylenPluginContext.h"
+#import "platform/apple/HaylenOverlayLayer.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 // What the runtime reaches in the context of a plugin beyond its public API.
 @interface HaylenPluginContext ()
 
-- (instancetype)initWithIdentifier:(NSString*)identifier parameters:(NSDictionary<NSString*, id>*)parameters;
+// The views of the overlay of the plugin lie in the overlay layer of the app.
+- (instancetype)initWithIdentifier:(NSString*)identifier parameters:(NSDictionary<NSString*, id>*)parameters overlayLayer:(HaylenOverlayLayer*)layer;
 
 // Ends the covers that the plugin left open.
 - (void)closeCovers;

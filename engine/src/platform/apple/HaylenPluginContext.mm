@@ -46,11 +46,11 @@ using haylen::platform::VideoStream;
     NSInteger covers;
 }
 
-- (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values {
+- (instancetype)initWithIdentifier:(NSString*)plugin parameters:(NSDictionary<NSString*, id>*)values overlayLayer:(HaylenOverlayLayer*)layer {
     self = [super init];
     self.identifier = plugin;
     self.parameters = values;
-    self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin];
+    self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin layer:layer];
     self.requirements = [[HaylenRequirements alloc] initWithOwner:[NSString stringWithFormat:@"The plugin \"%@\"", plugin]];
     return self;
 }

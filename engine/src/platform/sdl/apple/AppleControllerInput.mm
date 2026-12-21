@@ -10,20 +10,13 @@
 
 namespace haylen::platform::sdl {
 
-Runtime* AppleControllerInput::runtime = nullptr;
-std::array<AppleControllerInput::Button, 3> AppleControllerInput::buttons{{
-    {.key = input::Key::Escape, .fromBackButton = true},
-    {.key = input::Key::Enter},
-    {.key = input::Key::Pause},
-}};
-
 void AppleControllerInput::watch(Runtime& target) {
     runtime = &target;
     for (GCController* controller in GCController.controllers) {
         watchRemote((__bridge const void*)controller);
     }
 
-    [NSNotificationCenter.defaultCenter addObserverForName:GCControllerDidConnectNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { watchRemote((__bridge const void*)notification.object); }];
+    [NSNotificationCenter.defaultCenter addObserverForName:GCControllerDidConnectNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) { this->watchRemote((__bridge const void*)notification.object); }];
 }
 
 void AppleControllerInput::follow() {
@@ -43,9 +36,9 @@ void AppleControllerInput::watchRemote(const void* handle) {
         return;
     }
 
-    remote.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { press(kMenu, pressed == YES); };
-    remote.buttonA.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { press(kSelect, pressed == YES); };
-    remote.buttonX.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { press(kPlayPause, pressed == YES); };
+    remote.buttonMenu.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kMenu, pressed == YES); };
+    remote.buttonA.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kSelect, pressed == YES); };
+    remote.buttonX.pressedChangedHandler = ^(GCControllerButtonInput*, float, BOOL pressed) { this->press(kPlayPause, pressed == YES); };
 }
 
 // A press that UIKit receives reaches the app through UIKit, so only the presses that UIKit does not receive post their keys.
