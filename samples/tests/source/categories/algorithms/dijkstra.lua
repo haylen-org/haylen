@@ -22,7 +22,7 @@ Dijkstra.code = [[
 local chase = grid:dijkstraMap({{x = 10, y = 5}, {x = 30, y = 12, value = -6}})  -- The player and the gold.
 local flee = grid:dijkstraMap({{x = 10, y = 5}})
 flee:flee()
-local x, y = chase:next(monster.x, monster.y)  -- One step downhill.]]
+local x, y = chase:next({monster.x, monster.y})  -- One step downhill.]]
 
 local kColumns, kRows, kCell = 48, 26, 28
 local kMonsters = 10
@@ -70,7 +70,7 @@ function Dijkstra:build()
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
             local wall = cave:get(column, row) == 1
-            self.grid:setWalkable(column, row, not wall)
+            self.grid:setWalkable({column, row}, not wall)
             if not wall then
                 open[#open + 1] = {column, row}
             end
@@ -106,7 +106,7 @@ function Dijkstra:paint()
     local low, high = math.huge, -math.huge
     if self.shownMap ~= 'none' then
         for _, cell in ipairs(self.open) do
-            local value = map:value(cell[1], cell[2])
+            local value = map:value({cell[1], cell[2]})
             if value < math.huge then
                 low, high = math.min(low, value), math.max(high, value)
             end
@@ -119,14 +119,14 @@ function Dijkstra:paint()
         if self.shownMap == 'none' then
             return '#FF232A36'
         end
-        local value = map:value(column, row)
+        local value = map:value({column, row})
         return value < math.huge and picture.heat((value - low) / math.max(high - low, 1)) or '#FF000000'
     end)
 end
 
 function Dijkstra:stepMonsters()
     for _, monster in ipairs(self.monsters) do
-        local x, y = (monster.chaser and self.chase or self.flee):next(monster.x, monster.y)
+        local x, y = (monster.chaser and self.chase or self.flee):next({monster.x, monster.y})
         if x then
             monster.x, monster.y = x, y
         end
@@ -139,11 +139,11 @@ function Dijkstra:update(dt)
         self:build()
     end
     local column, row = self.board:cellAt(self.pointer.worldX, self.pointer.worldY)
-    if column and self.grid:walkable(column, row) and (column ~= self.player[1] or row ~= self.player[2]) then
+    if column and self.grid:walkable({column, row}) and (column ~= self.player[1] or row ~= self.player[2]) then
         self.player = {column, row}
         self:plan()
     end
-    self:status(string.format('Both maps took %s, and the adventurer stands at %d, %d, where the chase map holds %.1f.', AlgorithmTest.milliseconds(self:timing('dijkstraMaps')), self.player[1], self.player[2], self.chase:value(self.player[1], self.player[2])))
+    self:status(string.format('Both maps took %s, and the adventurer stands at %d, %d, where the chase map holds %.1f.', AlgorithmTest.milliseconds(self:timing('dijkstraMaps')), self.player[1], self.player[2], self.chase:value({self.player[1], self.player[2]})))
 end
 
 function Dijkstra:draw(area)

@@ -6,7 +6,7 @@
 
 namespace haylen::navigation3d {
 
-TileGrid TileGrid::make(const BuildSettings& settings, const math::Box3D& area) {
+TileGrid TileGrid::make(const NavMeshSettings3D& settings, const math::Box3D& area) {
     TileGrid grid;
     grid.bounds = area;
     grid.tileCells = settings.getTileCells();

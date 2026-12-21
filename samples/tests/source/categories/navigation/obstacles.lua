@@ -63,14 +63,14 @@ end
 -- Draws the wall of the yard on the plinth of the stage, whose top is its ground, bakes the yard with obstacles, places the crate and the barrel, and starts the walkers.
 function Obstacles:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     self.box = shapes.box(1)
     local stone = self:material('stone')
     geometry:addBox(m.obb3d(Obstacles.floor.center, nil, Obstacles.floor.half))
     for _, wall in ipairs(Obstacles.walls) do
         NavDrawing.block(world, self.box, stone, wall.center, wall.half, geometry)
     end
-    self.mesh = navigation3d.build(geometry, {agentRadius = Obstacles.agentRadius, obstacles = true, tileSize = 8, maxObstacles = Obstacles.maxObstacles})
+    self.mesh = navigation3d.buildNavMesh(geometry, {agentRadius = Obstacles.agentRadius, obstacles = true, tileSize = 8, maxObstacles = Obstacles.maxObstacles})
     self.surfaceMaterial = self:material('water', {opacity = 0.5, doubleSided = true})
     self.meshSurface = NavDrawing.surface(world, self.mesh, self.surfaceMaterial)
     self.route = NavDrawing.Line(world, self.box, self:material('accent'), 0.12)
@@ -158,7 +158,8 @@ function Obstacles:clearDropped()
 end
 
 function Obstacles:plan()
-    self.path = self.mesh:findPath(Obstacles.posts[1], Obstacles.posts[2])
+    local path = self.mesh:findPath(Obstacles.posts[1], Obstacles.posts[2])
+    self.path = path.status ~= 'outside' and path or nil
     if self.path then
         self.route:show(self.path.points)
     else
@@ -183,7 +184,7 @@ end
 function Obstacles:source()
     local crate, barrel = self.crate, self.barrel.position
     local lines = {
-        string.format('local mesh = navigation3d.build(level, {obstacles = true, tileSize = 8, maxObstacles = %d})', Obstacles.maxObstacles),
+        string.format('local mesh = navigation3d.buildNavMesh(level, {obstacles = true, tileSize = 8, maxObstacles = %d})', Obstacles.maxObstacles),
         string.format("mesh:setObstacle(crate, {shape = 'box', position = {%.1f, 0.8, %.1f}, halfExtents = {1.2, 0.8, 1.8}, yaw = %.2f})", crate.position.x, crate.position.z, crate.yaw),
         string.format("mesh:setObstacle(barrel, {shape = 'cylinder', position = {%.1f, 0, %.1f}, radius = 0.7, height = 1.4})", barrel.x, barrel.z),
         "local dropped = mesh:addObstacle({shape = 'cylinder', position = point, radius = 0.7, height = 1.4})",
@@ -213,7 +214,7 @@ function Obstacles:update(dt)
     self:showCode()
 
     local path = self.path
-    local route = path and string.format('path %.1f m%s', path.length, path.partial and ', partial since both gaps are closed' or '') or 'no path'
+    local route = path and string.format('path %.1f m%s', path.length, path.status == 'partial' and ', partial since both gaps are closed' or '') or 'no path'
     self:status(string.format('Obstacles %d of %d, tiles waiting %d, polygons %d, %s.', self.mesh.obstacleCount, Obstacles.maxObstacles, self.mesh.pendingTiles, self.mesh.polygonCount, route))
 end
 

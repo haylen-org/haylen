@@ -17,7 +17,7 @@ WorldMap.code = [[
 local height = noise:fractal(x / 120, y / 120, 5) * 0.55 + islandMask(x, y) - 0.45  -- Above the sea level is land.
 local biome = pickBiome(height, moisture:fractal(x / 160, y / 160, 4))  -- Desert, grass, forest, rock or snow.
 river = downhillFrom(wetHighland)  -- Each step goes to the lowest neighbor until it meets the sea.
-local road = grid:findPath(townA.x, townA.y, townB.x, townB.y)  -- Water is blocked, hills cost more.]]
+local road = grid:findPath({townA.x, townA.y}, {townB.x, townB.y})  -- Water is blocked, hills cost more.]]
 
 WorldMap.columns, WorldMap.rows, WorldMap.cell = 400, 216, 4
 WorldMap.regenerateDelay = 0.25
@@ -218,9 +218,9 @@ function WorldMap.roads(heights, rivers, towns)
             local index = row * columns + column + 1
             local height = heights[index]
             if height < 0 then
-                grid:setWalkable(column, row, false)
+                grid:setWalkable({column, row}, false)
             else
-                grid:setCost(column, row, WorldMap.openCost + math.max(0, height - 0.1) * 14 + (rivers.wet[index] and 6 or 0))
+                grid:setCost({column, row}, WorldMap.openCost + math.max(0, height - 0.1) * 14 + (rivers.wet[index] and 6 or 0))
             end
         end
     end
@@ -228,11 +228,11 @@ function WorldMap.roads(heights, rivers, towns)
     for _, town in ipairs(towns) do
         table.sort(joined, function(a, b) return (a.column - town.column) ^ 2 + (a.row - town.row) ^ 2 < (b.column - town.column) ^ 2 + (b.row - town.row) ^ 2 end)
         for _, other in ipairs(joined) do
-            local path = grid:findPath(town.column, town.row, other.column, other.row)
+            local path = grid:findPath({town.column, town.row}, {other.column, other.row})
             if path then
                 roads[#roads + 1] = path
                 for _, cell in ipairs(path) do
-                    grid:setCost(cell.x, cell.y, 1)
+                    grid:setCost({cell.x, cell.y}, 1)
                 end
                 break
             end

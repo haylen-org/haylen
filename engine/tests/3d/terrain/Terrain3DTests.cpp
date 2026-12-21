@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/terrain/Terrain3D.hpp"
 #include "haylen/math/Ray3D.hpp"
 
@@ -187,7 +187,7 @@ TEST_F(Terrain3DTest, BecomesTheHeightfieldOfPhysicsAndTheGeometryOfNavigation) 
     ASSERT_EQ(field.holes.size(), 1U);
     EXPECT_EQ(field.holes.front(), 6U * 9U + 6U);
 
-    navigation3d::SourceGeometry geometry;
+    navigation3d::SourceGeometry3D geometry;
     terrain.addTo(geometry);
     EXPECT_EQ(geometry.getTriangleCount(), 8U * 8U * 2U - 6U);
 }

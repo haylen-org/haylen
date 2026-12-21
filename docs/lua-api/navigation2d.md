@@ -1,6 +1,6 @@
 # 📖 `haylen.navigation2d`
 
-The module `haylen.navigation2d` moves characters through the world. Navigation grids plan routes over square, isometric, staggered and hexagonal tile maps with A\*, weighted A\*, jump point search and hierarchical path finding. They also build Dijkstra maps and flow fields, which guide any number of units at once. Waypoint graphs find routes between points that the app places, and navigation meshes find smooth routes through open levels for agents of any size. Steering agents move one character smoothly, and crowds move thousands of agents together without overlaps. Long searches run in the background and return promises. The [navigation guide](../2d/navigation.md) explains how to pick a method, how the parts combine and what each one costs.
+The module `haylen.navigation2d` moves characters through the world. Navigation grids plan routes over square, isometric, staggered and hexagonal tile maps with A\*, weighted A\*, jump point search and hierarchical path finding. They also build Dijkstra maps and flow fields, which guide any number of units at once. Waypoint graphs find routes between points that the app places. Navigation meshes cover open levels with triangles in tiles, with areas and filters, links across gaps, obstacles that rebuild only the tiles they touch and files of their own, and find smooth routes for agents of any size. Crowds walk many agents on a mesh together, steering agents move one character smoothly, and an avoidance moves thousands of agents without overlaps where no mesh is needed. Long searches and builds run in the background and return promises. The [navigation guide](../2d/navigation.md) explains how to pick a method, how the parts combine and what each one costs.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -14,20 +14,44 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`navigation2d.newGrid(width, height, layout)`](#navigation2dnewgridwidth-height-layout) | A grid of walkable cells | [NavGrid](#navgrid) |
 | [`navigation2d.newGraph()`](#navigation2dnewgraph) | An empty waypoint graph | [NavGraph](#navgraph) |
-| [`navigation2d.newNavMesh(boundary)`](#navigation2dnewnavmeshboundary) | A navigation mesh | [NavMesh2D](#navmesh2d) |
-| [`navigation2d.buildNavMeshAsync(boundary, obstacles, options)`](#navigation2dbuildnavmeshasyncboundary-obstacles-options) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
-| [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent](#steeringagent) |
-| [`navigation2d.newCrowd(flocking)`](#navigation2dnewcrowdflocking) | A crowd of agents | [Crowd2D](#crowd2d) |
+| [`navigation2d.newSourceGeometry()`](#navigation2dnewsourcegeometry) | An empty source geometry | [SourceGeometry2D](#sourcegeometry2d) |
+| [`navigation2d.buildNavMesh(geometry, settings)`](#navigation2dbuildnavmeshgeometry-settings) | A built navigation mesh | [NavMesh2D](#navmesh2d) |
+| [`navigation2d.buildNavMeshAsync(geometry, settings)`](#navigation2dbuildnavmeshasyncgeometry-settings) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
+| [`navigation2d.decodeNavMesh(bytes, name)`](#navigation2ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh2d` file | [NavMesh2D](#navmesh2d) |
+| [`navigation2d.newCrowd(mesh, options)`](#navigation2dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd2D](#crowd2d) |
+| [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent2D](#steeringagent2d) |
+| [`navigation2d.newAvoidance(flocking)`](#navigation2dnewavoidanceflocking) | A group of agents that avoid each other | [Avoidance2D](#avoidance2d) |
 
 ### Cells
 
-Grid cells are addressed by column and row, counting from 0 like the cells of Tiled. So the `column, row` that [`map:worldToCell`](tiled.md#mapworldtocellx-y) of `haylen.tiled` returns is a cell that a grid accepts. Hexagonal and staggered grids use the same offset coordinates as Tiled. Paths come back as lists of cell tables `{x = column, y = row}`. Functions that take cells in a list also accept a cell written as `{column, row}`.
+Grid cells are addressed by column and row, counting from 0 like the cells of Tiled. Every function takes a cell as one table, `{x = column, y = row}` or `{column, row}`, so the `column, row` that [`map:worldToCell`](tiled.md#mapworldtocellx-y) of `haylen.tiled` returns make the cell `{column, row}`. Hexagonal and staggered grids use the same offset coordinates as Tiled. Paths come back as lists of cell tables `{x = column, y = row}`.
 
 ### Background work
 
 Functions whose names end in `Async` copy what they need, run on a worker thread and return a promise of the `async` module of Varn. Call `:await()` on it inside a coroutine that `async.spawn` starts. It returns the result on success, and `nil` and the error message on failure. Wrong arguments still raise at once, in the call. Every coroutine that waits for the same promise gets its own copy of the result.
 
 A grid keeps one copy of its cells for background work, and it shares that copy between calls until one of its cells changes. So many background searches on a grid that does not change copy it once.
+
+### Settings
+
+The table of [`navigation2d.buildNavMesh`](#navigation2dbuildnavmeshgeometry-settings) and [`navigation2d.buildNavMeshAsync`](#navigation2dbuildnavmeshasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`. A value out of its range raises a sentence that names the setting, such as `The setting "tileSize" of a navigation mesh must be a finite number above zero.`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `tileSize` | `512` | The side of a square tile. Each tile triangulates on its own, so an obstacle rebuilds only the tiles it touches. A mesh holds at most 65536 tiles. |
+| `maxObstacles` | `256` | How many obstacles the mesh holds at once, from 1 to 65536. |
+| `bounds` | the geometry | A `Rect2D` of [`haylen.math`](math.md#rect2d), the part of the world to build. |
+
+### Links
+
+A link crosses a gap that the mesh does not cover, such as a jump over a river, a ladder or a teleporter. Each end joins the mesh within its radius. The options of a link are:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `radius` | `16` | How far from each end the link joins the mesh. |
+| `bidirectional` | `true` | Whether agents cross it both ways or from its start to its end only. |
+| `kind` | `'jump'` | How a crowd crosses it: `'jump'`, `'ladder'` or `'teleport'`. |
+| `area` | `'ground'` | The area whose cost a filter gives the crossing. |
 
 ## NavGrid
 
@@ -63,7 +87,7 @@ local hexes = navigation2d.newGrid(20, 20, {topology = 'hexagonal', staggerX = t
 print(grid.width, grid.height, hexes.topology, hexes.staggerX) -- 40 30 hexagonal true
 ```
 
-### grid:contains(x, y)
+### grid:contains(cell)
 
 Returns `true` when the cell lies inside the grid.
 
@@ -71,10 +95,10 @@ Returns `true` when the cell lies inside the grid.
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
-print(grid:contains(9, 9), grid:contains(10, 0)) -- true false
+print(grid:contains({9, 9}), grid:contains({10, 0})) -- true false
 ```
 
-### grid:setWalkable(x, y, walkable)
+### grid:setWalkable(cell, walkable)
 
 Marks the cell as walkable when `walkable` is `true`, or as blocked when it is `false`.
 
@@ -83,11 +107,11 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
 for row = 0, 7 do
-    grid:setWalkable(5, row, false)
+    grid:setWalkable({5, row}, false)
 end
 ```
 
-### grid:walkable(x, y)
+### grid:walkable(cell)
 
 Returns `true` when the cell lies inside the grid and is walkable.
 
@@ -95,11 +119,11 @@ Returns `true` when the cell lies inside the grid and is walkable.
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
-grid:setWalkable(5, 3, false)
-print(grid:walkable(5, 3), grid:walkable(5, 8), grid:walkable(-1, 0)) -- false true false
+grid:setWalkable({5, 3}, false)
+print(grid:walkable({5, 3}), grid:walkable({5, 8}), grid:walkable({-1, 0})) -- false true false
 ```
 
-### grid:setCost(x, y, cost)
+### grid:setCost(cell, cost)
 
 Sets the cost of entering the cell. A cost of 1 is plain ground, and larger costs make paths avoid the cell, such as a swamp. A cost below 1 or not finite raises `A navigation cost must be finite and at least 1.`
 
@@ -108,12 +132,12 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(20, 12)
 for column = 4, 15 do
-    grid:setCost(column, 6, 5)
+    grid:setCost({column, 6}, 5)
 end
 print(grid.uniformCost) -- false
 ```
 
-### grid:cost(x, y)
+### grid:cost(cell)
 
 Returns the cost of entering the cell.
 
@@ -121,11 +145,11 @@ Returns the cost of entering the cell.
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(20, 12)
-grid:setCost(8, 6, 5)
-print(grid:cost(8, 6), grid:cost(8, 5)) -- 5.0 1.0
+grid:setCost({8, 6}, 5)
+print(grid:cost({8, 6}), grid:cost({8, 5})) -- 5.0 1.0
 ```
 
-### grid:estimate(fromX, fromY, toX, toY, heuristic)
+### grid:estimate(from, to, heuristic)
 
 Returns how long the walk between two cells is by the guess that searches use, a heuristic, which ignores walls and costs. The argument `heuristic` is `'manhattan'`, `'octile'`, `'euclidean'` or `'chebyshev'`. Hexagonal grids always count hex steps, whatever the heuristic.
 
@@ -133,10 +157,10 @@ Returns how long the walk between two cells is by the guess that searches use, a
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(20, 20)
-print(grid:estimate(0, 0, 3, 4, 'manhattan'), grid:estimate(0, 0, 3, 4, 'octile'), grid:estimate(0, 0, 3, 4, 'euclidean'))
+print(grid:estimate({0, 0}, {3, 4}, 'manhattan'), grid:estimate({0, 0}, {3, 4}, 'octile'), grid:estimate({0, 0}, {3, 4}, 'euclidean'))
 ```
 
-### grid:findPath(startX, startY, goalX, goalY, options)
+### grid:findPath(start, goal, options)
 
 Finds the cheapest path from the start cell to the goal cell. It returns two values: the path, a list of cells with both ends, and its cost. It returns `nil` when either end is blocked or the goal cannot be reached. Diagonal steps never cut the corner of a blocked cell. Equal paths always resolve the same way, so the same grid gives the same path on every device. The grid keeps its search buffers, so repeated searches allocate nothing once the buffers have grown. The table `options` is optional.
 
@@ -160,30 +184,30 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(9, 5)
 for row = 0, 3 do
-    grid:setWalkable(4, row, false)
+    grid:setWalkable({4, row}, false)
 end
 
-local path, cost = grid:findPath(0, 0, 8, 0)
+local path, cost = grid:findPath({0, 0}, {8, 0})
 for _, cell in ipairs(path) do
     print(cell.x, cell.y)
 end
 print('Cost', cost)
 
-local corners = grid:findPath(0, 0, 8, 0, {smooth = true})
-local manhattan = grid:findPath(0, 0, 3, 3, {diagonal = false})
-local jumped = grid:findPath(0, 0, 8, 0, {jumpPoint = true})
-local rough = grid:findPath(0, 0, 8, 0, {weight = 2, heuristic = 'euclidean'})
-print(#corners, #manhattan, #jumped, #rough, grid:findPath(0, 0, 20, 20))
+local corners = grid:findPath({0, 0}, {8, 0}, {smooth = true})
+local manhattan = grid:findPath({0, 0}, {3, 3}, {diagonal = false})
+local jumped = grid:findPath({0, 0}, {8, 0}, {jumpPoint = true})
+local rough = grid:findPath({0, 0}, {8, 0}, {weight = 2, heuristic = 'euclidean'})
+print(#corners, #manhattan, #jumped, #rough, grid:findPath({0, 0}, {20, 20}))
 
-grid:findPath(0, 0, 8, 0)
+grid:findPath({0, 0}, {8, 0})
 local plain = grid.expandedCount
-grid:findPath(0, 0, 8, 0, {jumpPoint = true})
+grid:findPath({0, 0}, {8, 0}, {jumpPoint = true})
 print(plain, grid.expandedCount)
 ```
 
-### grid:findPathAsync(startX, startY, goalX, goalY, options)
+### grid:findPathAsync(start, goal, options)
 
-Searches like [`grid:findPath`](#gridfindpathstartx-starty-goalx-goaly-options) on a copy of the grid on a worker thread. It returns a promise that resolves with the path, or with `nil` when there is none. Changes to the grid after the call do not affect the search. Wrong options, such as jump point search on a grid with costs, raise at once.
+Searches like [`grid:findPath`](#gridfindpathstart-goal-options) on a copy of the grid on a worker thread. It returns a promise that resolves with the path, or with `nil` when there is none. Changes to the grid after the call do not affect the search. Wrong options, such as jump point search on a grid with costs, raise at once.
 
 The options also take two keys of the call, which `grid:findPath` does not take:
 
@@ -198,12 +222,12 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(512, 512)
 async.spawn(function()
-    local path = grid:findPathAsync(0, 0, 511, 511, {jumpPoint = true}):await()
+    local path = grid:findPathAsync({0, 0}, {511, 511}, {jumpPoint = true}):await()
     print(#path)
 end)
 ```
 
-### grid:lineOfSight(fromX, fromY, toX, toY)
+### grid:lineOfSight(from, to)
 
 Returns `true` when the straight line between the centers of two cells crosses only walkable cells. A line that passes exactly through a corner needs both cells beside the corner to be walkable. On hexagonal grids, it checks the cells along the line between the centers of both hexagons.
 
@@ -211,8 +235,8 @@ Returns `true` when the straight line between the centers of two cells crosses o
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(8, 8)
-grid:setWalkable(3, 1, false)
-print(grid:lineOfSight(0, 1, 7, 1), grid:lineOfSight(0, 0, 7, 0)) -- false true
+grid:setWalkable({3, 1}, false)
+print(grid:lineOfSight({0, 1}, {7, 1}), grid:lineOfSight({0, 0}, {7, 0})) -- false true
 ```
 
 ### grid:smoothPath(path)
@@ -223,7 +247,7 @@ Returns a shorter copy of `path`. It keeps the start, the goal and every cell wh
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
-local path = grid:findPath(0, 0, 9, 3, {diagonal = false})
+local path = grid:findPath({0, 0}, {9, 3}, {diagonal = false})
 local waypoints = grid:smoothPath(path)
 print(#path, #waypoints)
 print(#grid:smoothPath({{0, 4}, {1, 4}, {2, 4}})) -- 2
@@ -237,7 +261,7 @@ Casts a ray in world units from the point `from` to the point `to` over a square
 local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(20, 12)
-grid:setWalkable(10, 2, false)
+grid:setWalkable({10, 2}, false)
 local hit = grid:raycast({8, 80}, {600, 80}, 32)
 print(hit.column, hit.row, hit.point.x, hit.normal.x) -- 10 2 320.0 -1.0
 ```
@@ -253,7 +277,7 @@ local grid = navigation2d.newGrid(30, 20)
 local player = {x = 5, y = 5}
 local gold = {x = 25, y = 15, value = -4}
 local chase = grid:dijkstraMap({player, gold})
-print(chase:value(5, 5), chase:value(25, 15), chase:value(6, 5)) -- 0.0 -4.0 1.0
+print(chase:value({5, 5}), chase:value({25, 15}), chase:value({6, 5})) -- 0.0 -4.0 1.0
 ```
 
 ### grid:dijkstraMapAsync(sources, options)
@@ -274,7 +298,7 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(256, 256)
 async.spawn(function()
     local chase = grid:dijkstraMapAsync({{128, 128}}):await()
-    print(chase:value(0, 0))
+    print(chase:value({0, 0}))
 end)
 ```
 
@@ -287,8 +311,8 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(40, 30)
 local field = grid:flowField({{39, 15}})
-print(field:next(0, 15)) -- 1 15
-print(field:direction(0, 0), field:distance(0, 15))
+print(field:next({0, 15})) -- 1 15
+print(field:direction({0, 0}), field:distance({0, 15}))
 ```
 
 ### grid:flowFieldAsync(goals, options)
@@ -309,7 +333,7 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(256, 256)
 async.spawn(function()
     local field = grid:flowFieldAsync({{128, 128}}):await()
-    print(field:distance(0, 0))
+    print(field:distance({0, 0}))
 end)
 ```
 
@@ -327,16 +351,16 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(256, 256)
 for row = 0, 200 do
-    grid:setWalkable(128, row, false)
+    grid:setWalkable({128, row}, false)
 end
 local router = grid:hierarchicalPathfinder({clusterSize = 32})
-local path, cost = router:findPath(0, 0, 255, 0)
+local path, cost = router:findPath({0, 0}, {255, 0})
 print(#path, cost, router.nodeCount)
 ```
 
 ### grid:hierarchicalPathfinderAsync(options)
 
-Builds a `HierarchicalPathfinder` like [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) from a copy of the grid on a worker thread, so building one over a large map never stalls a frame. It returns a promise that resolves with the path finder. The path finder reads the grid itself once it arrives, so cells that changed after the call need [`router:update`](#routerupdatex1-y1-x2-y2). Wrong options and grids that are not square raise at once.
+Builds a `HierarchicalPathfinder` like [`grid:hierarchicalPathfinder`](#gridhierarchicalpathfinderoptions) from a copy of the grid on a worker thread, so building one over a large map never stalls a frame. It returns a promise that resolves with the path finder. The path finder reads the grid itself once it arrives, so cells that changed after the call need [`router:update`](#routerupdatefirst-last). Wrong options and grids that are not square raise at once.
 
 The options also take two keys of the call, which `grid:hierarchicalPathfinder` does not take:
 
@@ -352,7 +376,7 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(1024, 1024)
 async.spawn(function()
     local router = grid:hierarchicalPathfinderAsync({clusterSize = 32}):await()
-    print(#router:findPath(0, 0, 1023, 1023), router.nodeCount)
+    print(#router:findPath({0, 0}, {1023, 1023}), router.nodeCount)
 end)
 ```
 
@@ -365,7 +389,7 @@ A `DijkstraMap` is a map of distances, which [`grid:dijkstraMap`](#griddijkstram
 | `width` | integer | read | The number of columns. |
 | `height` | integer | read | The number of rows. |
 
-### map:value(x, y)
+### map:value(cell)
 
 Returns the value of the cell, or `math.huge` for a blocked or unreachable cell.
 
@@ -374,10 +398,10 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
 local map = grid:dijkstraMap({{0, 0}})
-print(map:value(3, 0), map.width, map.height) -- 3.0 10 10
+print(map:value({3, 0}), map.width, map.height) -- 3.0 10 10
 ```
 
-### map:next(x, y)
+### map:next(cell)
 
 Returns the column and row of the neighbor that leads downhill along a cheapest path. It reads the walkability of the grid as it is now. It returns `nil` at a lowest point, at a blocked cell, at an unreachable one and outside the map.
 
@@ -386,8 +410,8 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
 local map = grid:dijkstraMap({{0, 0}})
-local x, y = map:next(3, 0)
-print(x, y, map:next(0, 0)) -- 2 0 nil
+local x, y = map:next({3, 0})
+print(x, y, map:next({0, 0})) -- 2 0 nil
 ```
 
 ### map:values()
@@ -418,7 +442,7 @@ scene.push({
     update = function(self, dt)
         local fear = grid:dijkstraMap({player})
         fear:flee()
-        local x, y = fear:next(monster.x, monster.y)
+        local x, y = fear:next({monster.x, monster.y})
         if x then
             monster.x, monster.y = x, y
         end
@@ -435,7 +459,7 @@ A `FlowField` stores the step toward the nearest goal for every cell, which [`gr
 | `width` | integer | read | The number of columns. |
 | `height` | integer | read | The number of rows. |
 
-### field:next(x, y)
+### field:next(cell)
 
 Returns the column and row of the cell to step into. It returns `nil` at a goal, at a blocked cell and at an unreachable one.
 
@@ -444,11 +468,11 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
 local field = grid:flowField({{9, 0}})
-local x, y = field:next(5, 0)
-print(x, y, field:next(9, 0)) -- 6 0 nil
+local x, y = field:next({5, 0})
+print(x, y, field:next({9, 0})) -- 6 0 nil
 ```
 
-### field:direction(x, y)
+### field:direction(cell)
 
 Returns the unit `Vec2` from the cell toward its next cell, in grid coordinates, which is the world direction on square grids. It returns a zero vector where there is no next cell.
 
@@ -467,7 +491,7 @@ end
 scene.push({
     update = function(self, dt)
         for _, unit in ipairs(units) do
-            local direction = field:direction(unit.x // tileSize, unit.y // tileSize)
+            local direction = field:direction({unit.x // tileSize, unit.y // tileSize})
             unit.x = unit.x + direction.x * 80 * dt
             unit.y = unit.y + direction.y * 80 * dt
         end
@@ -475,7 +499,7 @@ scene.push({
 })
 ```
 
-### field:distance(x, y)
+### field:distance(cell)
 
 Returns the cost of the cheapest walk from the cell to a goal, or `math.huge` when no goal can be reached.
 
@@ -484,7 +508,7 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(10, 10)
 local field = grid:flowField({{9, 0}}, {diagonal = false})
-print(field:distance(0, 0), field.width) -- 9.0 10
+print(field:distance({0, 0}), field.width) -- 9.0 10
 ```
 
 ## HierarchicalPathfinder
@@ -497,7 +521,7 @@ A `HierarchicalPathfinder` plans long paths over clusters of a square grid, whic
 | `diagonal` | boolean | read | Whether paths take diagonal steps. |
 | `nodeCount` | integer | read | The number of entrance cells in the graph of entrances. |
 
-### router:findPath(startX, startY, goalX, goalY)
+### router:findPath(start, goal)
 
 Returns the cells from the start to the goal, both included, and the cost of the path. It returns `nil` when either end is blocked, the goal cannot be reached or the route crosses cells that changed since the last `router:update`.
 
@@ -506,14 +530,14 @@ local navigation2d = require('haylen.navigation2d')
 
 local grid = navigation2d.newGrid(128, 128)
 local router = grid:hierarchicalPathfinder({diagonal = false})
-local path, cost = router:findPath(0, 64, 127, 64)
+local path, cost = router:findPath({0, 64}, {127, 64})
 print(#path, cost)
 print(router.clusterSize, router.diagonal) -- 16 false
 ```
 
-### router:update(x1, y1, x2, y2)
+### router:update(first, last)
 
-Rebuilds the clusters that hold the cells from `x1`, `y1` to `x2`, `y2` after their walkability or costs changed. With two arguments, `router:update(x, y)` rebuilds the cluster of one cell. Only the changed clusters and their neighbors are rebuilt.
+Rebuilds the clusters that hold the cells from the cell `first` to the cell `last` after their walkability or costs changed. With one cell, `router:update(cell)` rebuilds the cluster of that cell. Only the changed clusters and their neighbors are rebuilt.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -521,10 +545,10 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(128, 128)
 local router = grid:hierarchicalPathfinder({diagonal = false})
 for row = 0, 127 do
-    grid:setWalkable(64, row, row == 100)
+    grid:setWalkable({64, row}, row == 100)
 end
-router:update(64, 0, 64, 127)
-print(#router:findPath(0, 64, 127, 64))
+router:update({64, 0}, {64, 127})
+print(#router:findPath({0, 64}, {127, 64}))
 ```
 
 ### router:rebuild()
@@ -537,7 +561,7 @@ local navigation2d = require('haylen.navigation2d')
 local grid = navigation2d.newGrid(64, 64)
 local router = grid:hierarchicalPathfinder()
 for column = 0, 63 do
-    grid:setCost(column, 32, 4)
+    grid:setCost({column, 32}, 4)
 end
 router:rebuild()
 print(router.nodeCount)
@@ -562,16 +586,16 @@ local roads = navigation2d.newGraph()
 print(roads.size) -- 0
 ```
 
-### graph:addPoint(id, x, y, weight)
+### graph:addPoint(id, position, weight)
 
-Adds a point at `x`, `y`. When the point exists, it moves and takes the new weight, and it keeps its connections. The argument `weight` scales the cost of stepping into the point, `1` by default. A weight below 1 or not finite raises `A graph point weight must be finite and at least 1.`
+Adds a point at the `Vec2` `position`. When the point exists, it moves and takes the new weight, and it keeps its connections. The argument `weight` scales the cost of stepping into the point, `1` by default. A weight below 1 or not finite raises `A graph point weight must be finite and at least 1.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
 local rooms = navigation2d.newGraph()
-rooms:addPoint(1, 0, 0)
-rooms:addPoint(2, 50, 0, 3)
+rooms:addPoint(1, {0, 0})
+rooms:addPoint(2, {50, 0}, 3)
 print(rooms.size) -- 2
 ```
 
@@ -583,7 +607,7 @@ Removes the point and its connections and returns `true`, or returns `false` whe
 local navigation2d = require('haylen.navigation2d')
 
 local rooms = navigation2d.newGraph()
-rooms:addPoint(2, 50, 0)
+rooms:addPoint(2, {50, 0})
 print(rooms:removePoint(2), rooms:removePoint(2)) -- true false
 ```
 
@@ -595,7 +619,7 @@ Returns `true` when the point is in the graph.
 local navigation2d = require('haylen.navigation2d')
 
 local rooms = navigation2d.newGraph()
-rooms:addPoint(1, 0, 0)
+rooms:addPoint(1, {0, 0})
 print(rooms:hasPoint(1), rooms:hasPoint(2)) -- true false
 ```
 
@@ -607,11 +631,11 @@ Returns the position of the point as a `Vec2`.
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 40, 30)
+stops:addPoint(1, {40, 30})
 print(stops:position(1)) -- Vec2(40.0, 30.0)
 ```
 
-### graph:setPosition(id, x, y)
+### graph:setPosition(id, position)
 
 Moves the point.
 
@@ -619,8 +643,8 @@ Moves the point.
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 0, 0)
-stops:setPosition(1, 40, 30)
+stops:addPoint(1, {0, 0})
+stops:setPosition(1, {40, 30})
 print(stops:position(1).x) -- 40.0
 ```
 
@@ -632,7 +656,7 @@ Returns the weight of the point.
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 0, 0, 2.5)
+stops:addPoint(1, {0, 0}, 2.5)
 print(stops:weight(1)) -- 2.5
 ```
 
@@ -644,7 +668,7 @@ Changes the weight of the point, with the same rule as `graph:addPoint`.
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 0, 0)
+stops:addPoint(1, {0, 0})
 stops:setWeight(1, 4)
 print(stops:weight(1)) -- 4.0
 ```
@@ -657,7 +681,7 @@ Returns `true` when paths may pass through the point.
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 0, 0)
+stops:addPoint(1, {0, 0})
 print(stops:enabled(1)) -- true
 ```
 
@@ -669,7 +693,7 @@ Enables or disables the point. A disabled point keeps its connections, so a door
 local navigation2d = require('haylen.navigation2d')
 
 local stops = navigation2d.newGraph()
-stops:addPoint(1, 0, 0)
+stops:addPoint(1, {0, 0})
 stops:setEnabled(1, false)
 print(stops:enabled(1)) -- false
 ```
@@ -682,9 +706,9 @@ Connects two points, both ways unless `bidirectional` is `false`. Connecting a p
 local navigation2d = require('haylen.navigation2d')
 
 local rails = navigation2d.newGraph()
-rails:addPoint(1, 0, 0)
-rails:addPoint(2, 100, 0)
-rails:addPoint(3, 200, 0)
+rails:addPoint(1, {0, 0})
+rails:addPoint(2, {100, 0})
+rails:addPoint(3, {200, 0})
 rails:connect(1, 2)
 rails:connect(2, 3, false)
 print(rails:connected(2, 1), rails:connected(3, 2)) -- true false
@@ -698,8 +722,8 @@ Removes the connection, both ways unless `bidirectional` is `false`.
 local navigation2d = require('haylen.navigation2d')
 
 local rails = navigation2d.newGraph()
-rails:addPoint(1, 0, 0)
-rails:addPoint(2, 100, 0)
+rails:addPoint(1, {0, 0})
+rails:addPoint(2, {100, 0})
 rails:connect(1, 2)
 rails:disconnect(2, 1, false)
 print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
@@ -713,8 +737,8 @@ Returns `true` when a path may step from the first point into the second.
 local navigation2d = require('haylen.navigation2d')
 
 local rails = navigation2d.newGraph()
-rails:addPoint(1, 0, 0)
-rails:addPoint(2, 100, 0)
+rails:addPoint(1, {0, 0})
+rails:addPoint(2, {100, 0})
 rails:connect(1, 2, false)
 print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
 ```
@@ -728,7 +752,7 @@ local navigation2d = require('haylen.navigation2d')
 
 local rails = navigation2d.newGraph()
 for id = 1, 3 do
-    rails:addPoint(id, id * 100, 0)
+    rails:addPoint(id, {id * 100, 0})
 end
 rails:connect(1, 3)
 rails:connect(1, 2)
@@ -744,23 +768,23 @@ local navigation2d = require('haylen.navigation2d')
 
 local rails = navigation2d.newGraph()
 for id = 3, 1, -1 do
-    rails:addPoint(id, id * 100, 0)
+    rails:addPoint(id, {id * 100, 0})
 end
 print(table.concat(rails:points(), ' ')) -- 1 2 3
 ```
 
-### graph:closestPoint(x, y, includeDisabled)
+### graph:closestPoint(position, options)
 
-Returns the id of the enabled point closest to `x`, `y`, or of any point when `includeDisabled` is `true`. A tie goes to the smaller id. It returns `nil` for an empty graph. It checks every point, so its cost grows with the size of the graph.
+Returns the id of the enabled point closest to the `Vec2` `position`, or of any point when the option `includeDisabled` is `true`. A tie goes to the smaller id. It returns `nil` for an empty graph. It checks every point, so its cost grows with the size of the graph.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
 local roads = navigation2d.newGraph()
-roads:addPoint(1, 0, 0)
-roads:addPoint(2, 100, 0)
+roads:addPoint(1, {0, 0})
+roads:addPoint(2, {100, 0})
 roads:setEnabled(2, false)
-print(roads:closestPoint(90, 10), roads:closestPoint(90, 10, true)) -- 1 2
+print(roads:closestPoint({90, 10}), roads:closestPoint({90, 10}, {includeDisabled = true})) -- 1 2
 ```
 
 ### graph:findPath(from, to)
@@ -771,10 +795,10 @@ Returns the list of point ids from `from` to `to`, both included, and the cost o
 local navigation2d = require('haylen.navigation2d')
 
 local roads = navigation2d.newGraph()
-roads:addPoint(1, 0, 0)
-roads:addPoint(2, 100, 0)
-roads:addPoint(3, 100, 100)
-roads:addPoint(4, 0, 100, 3)
+roads:addPoint(1, {0, 0})
+roads:addPoint(2, {100, 0})
+roads:addPoint(3, {100, 100})
+roads:addPoint(4, {0, 100}, 3)
 roads:connect(1, 2)
 roads:connect(2, 3)
 roads:connect(1, 4)
@@ -796,9 +820,9 @@ Returns a table from point id to the cost of the cheapest path from `source`, co
 local navigation2d = require('haylen.navigation2d')
 
 local roads = navigation2d.newGraph()
-roads:addPoint(1, 0, 0)
-roads:addPoint(2, 100, 0)
-roads:addPoint(3, 500, 500)
+roads:addPoint(1, {0, 0})
+roads:addPoint(2, {100, 0})
+roads:addPoint(3, {500, 500})
 roads:connect(1, 2)
 local costs = roads:distances(1)
 print(costs[2], costs[3]) -- 100.0 nil
@@ -812,223 +836,512 @@ Removes every point.
 local navigation2d = require('haylen.navigation2d')
 
 local roads = navigation2d.newGraph()
-roads:addPoint(1, 0, 0)
+roads:addPoint(1, {0, 0})
 roads:clear()
-print(roads.size, roads:closestPoint(0, 0)) -- 0 nil
+print(roads.size, roads:closestPoint({0, 0})) -- 0 nil
+```
+
+## SourceGeometry2D
+
+A `SourceGeometry2D` collects the world that a mesh builds from, in the units of the world. Each polygon names its area in the option `area`: `'ground'` by default, `'none'` for a hole, such as a wall, a pillar or a pond that agents never cross, or any other name, which takes the next free area as it first appears. Polygons paint their areas in the order they are added, so a later polygon wins where two overlap, and a hole cuts every polygon added before it. A geometry holds up to 63 areas besides `'none'`, and a 64th raises `A navigation mesh holds at most 63 areas besides "none", so the area "<name>" does not fit.`. A point that is not finite or lies more than 1e12 units from the origin raises `A point of the geometry of a navigation mesh must be finite and lie within 1e12 units of the origin.`.
+
+### navigation2d.newSourceGeometry()
+
+Returns an empty [`SourceGeometry2D`](#sourcegeometry2d), the world that a mesh builds from.
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{0, 0}, {1200, 0}, {1200, 800}, {0, 800}})
+level:addBox({600, 400}, {80, 40}, {area = 'none'})
+print(level.polygonCount) -- 2
+```
+
+### geometry:addPolygon(points, options)
+
+Adds a polygon, a list of at least three `Vec2` points in either winding, such as the floor of a room or the outline of a Tiled object that [`map:objectOutlines`](tiled.md#mapobjectoutlineslayer) returns. The option is `area`. Fewer points raise `A polygon of the geometry of a navigation mesh needs at least three points.`.
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{0, 0}, {800, 0}, {800, 600}, {0, 600}})
+level:addPolygon({{0, 280}, {800, 280}, {800, 320}, {0, 320}}, {area = 'road'})
+print(level.areas[2]) -- road
+```
+
+### geometry:addBox(center, halfExtents, options) and geometry:addCircle(circle, options)
+
+Add a box around its center, turned by the option `rotation` in radians, and a circle, a table such as `{center = {400, 300}, radius = 40}`, cut into 16 sides. The option of both is `area`. A box with half extents that are not finite numbers above zero raises `A box of the geometry of a navigation mesh needs half extents of finite numbers above zero and a finite rotation.`, and a circle without a finite radius above zero raises `A circle of the geometry of a navigation mesh needs a radius that is a finite number above zero.`.
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addBox({400, 300}, {400, 300})
+level:addBox({200, 200}, {60, 20}, {rotation = 0.5, area = 'none'})
+level:addCircle({center = {600, 400}, radius = 50}, {area = 'water'})
+```
+
+### geometry:addLink(start, end, options)
+
+Adds a [link](#links) that the build places in the tile of its start.
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addLink({380, 300}, {420, 300}, {kind = 'jump', bidirectional = false})
+```
+
+### geometry.areas, geometry.bounds and geometry.polygonCount
+
+The names of the areas from area 1 on, where `'ground'` comes first, the `Rect2D` around every polygon, or `nil` without polygons, and the count of polygons.
+
+### Reading the geometry
+
+These methods read back what the geometry holds, such as for a tool that draws the world the mesh builds from:
+
+| Method | Returns |
+| --- | --- |
+| `geometry:polygons()` | A new list of the polygons, each `{points, area}`, in the order they were added. |
+| `geometry:links()` | A new list of the links, each `{start, end, radius, bidirectional, kind, area}`. |
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addBox({0, 0}, {100, 100})
+for _, polygon in ipairs(level:polygons()) do
+    print(#polygon.points, polygon.area) -- 4 ground
+end
 ```
 
 ## NavMesh2D
 
-A `NavMesh2D` covers the walkable area of a level with triangles, which [`navigation2d.newNavMesh`](#navigation2dnewnavmeshboundary) and [`navigation2d.buildNavMeshAsync`](#navigation2dbuildnavmeshasyncboundary-obstacles-options) return. It is built with a constrained Delaunay triangulation, from a boundary polygon and obstacle polygons, such as the collision objects of a Tiled map that [`map:objectOutlines`](tiled.md#mapobjectoutlineslayer) returns. Obstacles may overlap each other and cross the boundary. The [navigation guide](../2d/navigation.md#navigation-meshes) explains how paths keep an agent clear of walls.
+A `NavMesh2D` covers the walkable area of a level with triangles in square tiles. Each tile is a constrained Delaunay triangulation of the polygons and obstacles that touch it, so tiles build side by side on the job system and an obstacle rebuilds only the tiles it touches. Paths walk the triangles with A\*, pull tight around the corners with the funnel algorithm and keep the radius of their agent away from every wall. Its queries run on the frame thread, and every query takes an optional table of these options, whose unknown keys raise `Unknown option "<key>".`:
 
-Changing a polygon marks the mesh as dirty, and the mesh rebuilds on the next query or on `mesh:build`. A polygon is a list of points. A polygon with fewer than three points raises `A navigation mesh polygon needs at least three points.`, and a point that is not finite raises `A navigation mesh polygon needs finite points.`
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `filter` | every area at cost 1 | A [`NavQueryFilter2D`](#navqueryfilter2d) made by this mesh. |
+| `searchExtents` | `{32, 32}` | Half the size of the box around a point in which the point snaps to the mesh. A point farther than that from every triangle is off the mesh. |
+| `maxNodes` | `4096` | How many triangles a search visits at most. |
+| `maxPolygons` | `1024` | How many triangles a path keeps at most. |
+| `maxPoints` | `256` | How many points a path keeps at most. |
+| `radius` | `0` | The radius of the agent. A path keeps that far from every wall and takes only the gaps an agent of that size fits through. |
 
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `boundary` | list of Vec2 | read and write | The outline of the walkable area, a list of at least three points. Writing it marks the mesh dirty. A list of fewer points raises `A navigation mesh polygon needs at least three points.`. |
-| `obstacleCount` | integer | read | The number of obstacles. |
-| `triangleCount` | integer | read | The number of triangles. Reading it rebuilds a dirty mesh first. |
-| `dirty` | boolean | read | The value is `true` when the polygons changed since the last build. A new mesh is dirty. |
+A search that runs out of nodes, polygons or points answers with the partial path it found. The [navigation guide](../2d/navigation.md#navigation-meshes) explains how the parts fit together.
 
-### navigation2d.newNavMesh(boundary)
+### navigation2d.buildNavMesh(geometry, settings)
 
-Returns a [`NavMesh2D`](#navmesh2d). The argument `boundary` is optional. It sets the outline of the walkable area, a list of at least three points, which the property `mesh.boundary` can also set later.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-print(mesh.dirty) -- true
-print(mesh.triangleCount, mesh.dirty)
-```
-
-### navigation2d.buildNavMeshAsync(boundary, obstacles, options)
-
-Builds a `NavMesh2D` from the outline `boundary` and the optional list of obstacle polygons on a worker thread. It returns a promise that resolves with the built mesh. Use it for large levels, so loading never stalls a frame. A wrong polygon raises at once, and a build that fails rejects the promise.
-
-The optional table `options` takes:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-```lua
-local async = require('async')
-local navigation2d = require('haylen.navigation2d')
-
-async.spawn(function()
-    local boundary = {{0, 0}, {4096, 0}, {4096, 4096}, {0, 4096}}
-    local rocks = {{{1000, 1000}, {1200, 1000}, {1200, 1200}, {1000, 1200}}}
-    local mesh = navigation2d.buildNavMeshAsync(boundary, rocks):await()
-    print(mesh.triangleCount, mesh.dirty)
-end)
-```
-
-### mesh:addObstacle(polygon)
-
-Adds an obstacle and returns its id. Ids count from 1.
+Builds the [`SourceGeometry2D`](#sourcegeometry2d) `geometry` on the calling thread and returns a [`NavMesh2D`](#navmesh2d). The table `settings` is optional, with the keys that [settings](#settings) lists. A geometry without polygons raises `The geometry of a navigation mesh holds no polygons, so there is nothing to build.`. A large world builds with `buildNavMeshAsync` instead.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-local pillar = mesh:addObstacle({{300, 200}, {340, 200}, {340, 240}, {300, 240}})
-print(pillar, mesh.obstacleCount) -- 1 1
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{0, 0}, {1200, 0}, {1200, 800}, {0, 800}})
+level:addBox({600, 400}, {80, 300}, {area = 'none'})
+local mesh = navigation2d.buildNavMesh(level, {tileSize = 256})
+print(mesh.tileCount) -- 20
 ```
 
-### mesh:setObstacle(id, polygon)
+### navigation2d.buildNavMeshAsync(geometry, settings)
 
-Changes the shape of an obstacle, such as a door that moves. An unknown id raises an error such as `Obstacle 3 is not in the navigation mesh.`
+Builds a copy of the geometry with every tile in a job of its own on the task pool, and returns a promise that resolves with the [`NavMesh2D`](#navmesh2d) or rejects with the error of the build. The geometry may change while the build runs. Settings out of their range raise at once.
 
-```lua
-local navigation2d = require('haylen.navigation2d')
+The settings also take two keys of the call, which `navigation2d.buildNavMesh` does not take:
 
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-local door = mesh:addObstacle({{300, 0}, {340, 0}, {340, 200}, {300, 200}})
-mesh:setObstacle(door, {{300, 0}, {340, 0}, {340, 400}, {300, 400}})
-```
-
-### mesh:removeObstacle(id)
-
-Removes an obstacle and returns `true`, or returns `false` when it was not in the mesh.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
 
 ```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-local crate = mesh:addObstacle({{100, 100}, {140, 100}, {140, 140}, {100, 140}})
-print(mesh:removeObstacle(crate), mesh:removeObstacle(crate)) -- true false
-```
-
-### mesh:clearObstacles()
-
-Removes every obstacle.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-mesh:addObstacle({{100, 100}, {140, 100}, {140, 140}, {100, 140}})
-mesh:clearObstacles()
-print(mesh.obstacleCount) -- 0
-```
-
-### mesh:build()
-
-Rebuilds the triangles now, instead of on the next query, such as during a loading screen. A mesh without a boundary raises `A navigation mesh needs a boundary before it builds.`, here and on any query that rebuilds it.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {640, 0}, {640, 480}, {0, 480}})
-mesh:addObstacle({{300, 0}, {340, 0}, {340, 400}, {300, 400}})
-mesh:build()
-print(mesh.dirty, mesh.triangleCount)
-```
-
-### mesh:findPath(x1, y1, x2, y2, agentRadius)
-
-Returns the path from the start point to the goal point and its length. The path is a list of `Vec2`: the start, the points to turn at and the goal. The argument `agentRadius` is the radius of the agent that walks it, `0` by default. A radius that is negative or not finite raises `An agent radius must be finite and not negative.`
-
-Paths run through the triangles with A\*, and the funnel algorithm pulls them straight, so they turn only around the corners of obstacles. With an agent radius, the path keeps the agent clear of walls:
-
-- It skips a passage narrower than the agent. A way through the triangles has room exactly when every edge it crosses is at least as long as the agent is wide, within a thousandth of that width. The triangulation adds points on the walls where corners come close to them, which makes this hold, and it keeps walls that run almost parallel from filling with points.
-- Every leg of the path stays inside the mesh. The path turns at points just off each corner: one point for a turn up to a right angle, and two for a wider turn. So the legs on both sides of a corner stay at least the radius away from it.
-- A start closer than the radius to a wall first steps straight to its room. The room is the closest point within twice the radius that is the radius away from every wall. A goal that close to a wall is reached last from its room. So an agent pushed against a wall, or sent to a point on one, still finds its way.
-
-It returns `nil` when either point lies outside the mesh, when no corridor is wide enough for the agent, or when the start or the goal has no room or cannot step straight to it.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {300, 0}, {300, 200}, {0, 200}})
-mesh:addObstacle({{140, -20}, {160, -20}, {160, 130}, {140, 130}})
-
--- The start touches the left wall, so the path first steps to 10, 50, where an agent of radius 10 has room.
-local path, length = mesh:findPath(3, 50, 290, 50, 10)
-print(#path, path[2].x, path[2].y, length)
-
--- A corridor narrower than the agent leaves it no room at all.
-local corridor = navigation2d.newNavMesh({{0, 0}, {200, 0}, {200, 12}, {0, 12}})
-print(corridor:findPath(20, 6, 180, 6, 10)) -- nil
-```
-
-### mesh:findTriangle(x, y)
-
-Returns the index of the triangle under the point, counted from 1 like the list of `mesh:triangles`, or `nil` outside the mesh.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {400, 0}, {400, 300}, {0, 300}})
-print(mesh:findTriangle(50, 150), mesh:findTriangle(-5, -5))
-```
-
-### mesh:contains(x, y)
-
-Returns `true` when the point lies on the walkable area.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {400, 0}, {400, 300}, {0, 300}})
-mesh:addObstacle({{150, 50}, {250, 50}, {250, 250}, {150, 250}})
-print(mesh:contains(50, 150), mesh:contains(200, 150)) -- true false
-```
-
-### mesh:closestPoint(x, y)
-
-Returns the closest point of the walkable area as two numbers `x, y`: the point itself when it lies inside the mesh, or the closest point of the mesh when it lies outside. It returns `nil` for an empty mesh. Use it to move a click on a wall onto walkable ground.
-
-```lua
-local navigation2d = require('haylen.navigation2d')
-
-local mesh = navigation2d.newNavMesh({{0, 0}, {400, 0}, {400, 300}, {0, 300}})
-print(mesh:closestPoint(500, 100)) -- 400.0 100.0
-```
-
-### mesh:triangles()
-
-Returns the list of triangles, each a list of three `Vec2` corners, for drawing the mesh.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
+local haylen = require('haylen')
 local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-local mesh = navigation2d.newNavMesh({{0, 0}, {800, 0}, {800, 600}, {0, 600}})
-mesh:addObstacle({{300, 100}, {500, 100}, {500, 300}, {300, 300}})
-local door = mesh:addObstacle({{600, 350}, {620, 350}, {620, 600}, {600, 600}})
-local hero = {x = 50, y = 50}
+local level = {}
+
+function level:enter()
+    local geometry = navigation2d.newSourceGeometry()
+    geometry:addPolygon({{0, 0}, {4000, 0}, {4000, 3000}, {0, 3000}})
+    haylen.spawn(function()
+        self.mesh = navigation2d.buildNavMeshAsync(geometry, {tileSize = 512}):await()
+        print(self.mesh.tileCount)
+    end, {owner = self})
+end
+
+scene.push(level)
+```
+
+### navigation2d.decodeNavMesh(bytes, name)
+
+Reads the bytes of a `.navmesh2d` file, a Lua string that [`mesh:encode`](#meshencode) wrote, such as one read from the storage of the app, and returns a [`NavMesh2D`](#navmesh2d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh2d` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh2d`.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+print(mesh.polygonCount)
+```
+
+### mesh:findPath(start, goal, options)
+
+Returns the path from the start to the goal as `{points, links, status, length}`. The list `points` holds `Vec2` values from the start, where the path turns around corners the `radius` of the options away from them, to the end. The item of `links` at a point is the id of the link that starts there, or `0`. The `status` is `'complete'`, `'partial'` when the path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed gate, or the search ran out, or `'outside'` with no points when the start or the goal is off the mesh or has no room for the radius. A start or a goal closer than the radius to a wall steps into the room first.
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{0, 0}, {800, 0}, {800, 600}, {0, 600}})
+level:addBox({400, 250}, {20, 250}, {area = 'none'})
+local mesh = navigation2d.buildNavMesh(level)
+local path = mesh:findPath({100, 300}, {700, 300}, {radius = 16})
+if path.status == 'complete' then
+    print(#path.points .. ' points over ' .. path.length .. ' units')
+end
+```
+
+### mesh:findNearest(point, options)
+
+Returns the point of the mesh closest to `point` within the search extents as `{position, polygon, area}`, with the name of its area, or `nil`. A polygon is a whole number that stays valid until its tile rebuilds.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local spot = mesh:findNearest({400, 380}, {searchExtents = {100, 100}})
+print(spot and spot.area)
+```
+
+### mesh:raycast(start, end, options)
+
+Casts a ray along the mesh from the start toward the end, and returns `nil` when it reaches its end, or the hit `{point, normal, distance, fraction, polygon}` where it met a wall, with the `normal` of the wall and the polygon it stopped in. A start that is off the mesh is a hit at the start with the polygon `0`. Use it to tell whether an agent sees its goal across the mesh.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local wall = mesh:raycast({100, 300}, {700, 300})
+print(wall and wall.point)
+```
+
+### mesh:moveAlongSurface(start, end, options)
+
+Moves from the start toward the end along the mesh, without crossing the walls it meets, and returns where it stopped as `{position, polygon, area}`, or `nil` when the start is off the mesh. It suits a character that the player steers and that must stay on the mesh.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local moved = mesh:moveAlongSurface({100, 300}, {104, 302})
+print(moved and moved.position)
+```
+
+### mesh:findDistanceToWall(point, radius, options)
+
+Returns the closest wall within `radius` of the point as `{distance, position, normal}`, where `normal` points from the wall toward the point, or `nil` when no wall is that close. A radius that is not a finite number above zero raises `The radius of a search for walls must be a finite number above zero.`.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local wall = mesh:findDistanceToWall({120, 300}, 64)
+print(wall and wall.distance)
+```
+
+### mesh:findRandomPoint(options) and mesh:findRandomPointAround(center, radius, options)
+
+Return a random point of the mesh as `{position, polygon, area}`, where every unit of area is as likely as any other, or `nil` for a mesh without triangles that the filter passes. The second one picks within `radius` of the center, among the triangles that the center reaches, so the point never lies across a wall. The options also take the generator: a `Random` of [`haylen.math`](math.md#random) in `random`, which advances, or a `seed`, `0` by default.
+
+```lua
+local assets = require('haylen.assets')
+local m = require('haylen.math')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local random = m.random(7)
+for index = 1, 10 do
+    local spawn = mesh:findRandomPoint({random = random})
+    print(spawn.position)
+end
+local nearby = mesh:findRandomPointAround({400, 300}, 120, {seed = 3})
+print(nearby and nearby.position)
+```
+
+### mesh:newFilter(options)
+
+Returns a [`NavQueryFilter2D`](#navqueryfilter2d) for this mesh. The option `costs` maps the names of areas to costs of at least 1, and the option `excluded` lists the areas a query never crosses. A name that the mesh does not hold raises `The navigation mesh has no area "<name>". Name it in the geometry that the mesh builds from.`, and a cost below 1 raises `The cost of an area of a query filter must be a finite number of at least 1.`.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local wader = mesh:newFilter({costs = {water = 4}, excluded = {'lava'}})
+local path = mesh:findPath({100, 300}, {700, 300}, {filter = wader})
+print(path.length)
+```
+
+### mesh:area(name)
+
+Returns the number of an area, from 1 to 63, or 0 for `'none'`.
+
+### mesh:addObstacle(obstacle), mesh:setObstacle(id, obstacle) and mesh:removeObstacle(id)
+
+Add, move and remove an obstacle that carves the mesh while it stands, such as a crate, a cart or a closed gate. An obstacle is a table: `{shape = 'circle', position, radius}` stands around its position, `{shape = 'box', position, halfExtents, rotation}` around it, turned by `rotation` radians, and `{shape = 'polygon', position, points, rotation}` holds 3 to 256 points around its position. Paths keep the radius of their agent away from an obstacle as from every wall. `addObstacle` returns the id of the obstacle, and `removeObstacle` returns whether the mesh held it. The tiles that an obstacle touches rebuild on the task pool, and take their place at the start of a later frame. A mesh with all of its obstacles raises `The navigation mesh holds at most <count> obstacles, the "maxObstacles" of its settings.`.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local cart = mesh:addObstacle({shape = 'box', position = {300, 200}, halfExtents = {40, 20}, rotation = 0.4})
+mesh:setObstacle(cart, {shape = 'box', position = {360, 200}, halfExtents = {40, 20}, rotation = 0.4})
+mesh:removeObstacle(cart)
+```
+
+### mesh:obstacle(id)
+
+Returns the table of an obstacle, or `nil` for an id that the mesh does not hold.
+
+### mesh:addLink(start, end, options), mesh:removeLink(id) and mesh:link(id)
+
+Add a [link](#links) and return its id, remove one, and return the table of one as `{start, end, radius, bidirectional, kind, area}`, or `nil`. The links of the geometry of the build keep the ids from 1 on, in their order. A link takes effect at the next update of the mesh and rebuilds no tile.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local rope = mesh:addLink({380, 300}, {420, 300}, {kind = 'ladder'})
+print(mesh:link(rope).kind) -- ladder
+```
+
+### mesh:rebuildAsync(geometry, rect, options)
+
+Builds the tiles that touch the `Rect2D` again from a copy of the geometry, such as after a wall fell, and returns a promise that resolves with `true` once every tile is in place. The links of the geometry stay out, since links belong to the mesh. A rectangle outside the bounds the mesh was built for raises `The area of a rebuild must touch the bounds that the navigation mesh was built for.`.
+
+The optional table `options` takes:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
+
+```lua
+local haylen = require('haylen')
+local assets = require('haylen.assets')
+local navigation2d = require('haylen.navigation2d')
+local scene = require('haylen.scene')
+
+local level = {}
+
+function level:enter()
+    self.mesh = assets.load('levels/castle.navmesh2d')
+    self.geometry = navigation2d.newSourceGeometry()
+    self.geometry:addPolygon({{0, 0}, {1200, 0}, {1200, 800}, {0, 800}})
+end
+
+function level:wallFell()
+    haylen.spawn(function()
+        self.mesh:rebuildAsync(self.geometry, {560, 0, 80, 800}):await()
+    end, {owner = self})
+end
+
+scene.push(level)
+```
+
+### mesh:updatedAsync(options)
+
+Returns a promise that resolves with `true` once no tile waits for its rebuild, or rejects with the error of a rebuild that failed.
+
+The optional table `options` takes:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | the [default owner](events.md#owners) | A table or userdata that gives the call up when it ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | none | A `Cancellation` of [`haylen.newCancellation`](haylen.md#haylennewcancellation) that gives the call up when it is cancelled first, as the owner does. |
+
+### mesh:encode()
+
+Returns the bytes of the mesh as a Lua string in the `.navmesh2d` format, which [`navigation2d.decodeNavMesh`](#navigation2ddecodenavmeshbytes-name) reads back. Obstacles stay out, since they belong to the running app.
+
+### mesh:triangles()
+
+Returns a float buffer with six numbers for each triangle, its three corners, such as to draw the mesh.
+
+### mesh.tileCount, mesh.polygonCount, mesh.obstacleCount and mesh.linkCount
+
+The counts of the tiles in place, of the triangles of the mesh, of the obstacles and of the links.
+
+### mesh.areas, mesh.bounds and mesh.settings
+
+The names of the areas from area 1 on, the `Rect2D` the mesh was built over, and the table of its [settings](#settings).
+
+### mesh.upToDate and mesh.pendingTiles
+
+Whether no tile waits for its rebuild, and how many tiles wait.
+
+## NavQueryFilter2D
+
+A `NavQueryFilter2D` holds the cost of each area of one mesh and the areas its queries never cross, which [`mesh:newFilter`](#meshnewfilteroptions) makes. A path through an area costs its length times the cost of the area.
+
+### filter:cost(area) and filter:excluded(area)
+
+Return the cost of an area by its name and whether the filter skips it. A name that the mesh of the filter does not hold raises `The filter has no area "<name>", since the navigation mesh it was made for has none.`.
+
+```lua
+local assets = require('haylen.assets')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local filter = mesh:newFilter({costs = {water = 4}})
+print(filter:cost('water'), filter:excluded('water')) -- 4.0 false
+```
+
+## Crowd2D
+
+A `Crowd2D` moves many agents together on a mesh. Each agent follows a path for its radius toward its target, which the path requests of the crowd plan within a budget of each step, steers around the corners ahead, keeps clear of the other agents with optimal reciprocal collision avoidance, stays on the mesh, and crosses the links on its way by their kind. The work of each agent spreads over the job system, and a step gives the same result whatever the number of threads. Agents are named by whole numbers that are never reused while the crowd lives. A crowd without a mesh, which only keeps agents clear of each other and of the walls it holds, is an [`Avoidance2D`](#avoidance2d).
+
+### navigation2d.newCrowd(mesh, options)
+
+Returns a [`Crowd2D`](#crowd2d) of agents that walk the mesh. The table `options` is optional:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `maxAgents` | `256` | How many agents the crowd holds at once, from 1 to 65535. The crowd allocates every agent when it is made. |
+| `maxAgentRadius` | `32` | The largest radius of its agents, which sizes the grid that finds neighbors and how far an agent looks for the mesh. |
+| `pathBudget` | `4096` | How many search steps the paths of all agents take in each step at most, so a crowd that plans long paths never stalls a frame. |
+
+```lua
+local navigation2d = require('haylen.navigation2d')
+
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{0, 0}, {1600, 0}, {1600, 900}, {0, 900}})
+local crowd = navigation2d.newCrowd(navigation2d.buildNavMesh(level), {maxAgents = 500})
+print(crowd.count) -- 0
+```
+
+### crowd:addAgent(options)
+
+Adds an agent and returns its id. The agent starts at the point of the mesh closest to `position`, or in the state `'invalid'` when the mesh is not near. A full crowd raises `The crowd is full with its <count> agents, the "maxAgents" it was made with.`, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `position` | `{0, 0}` | Where the agent starts. |
+| `radius` | `16` | Its radius, at most the `maxAgentRadius` of the crowd. |
+| `maxSpeed` | `120` | Its top speed. |
+| `maxAcceleration` | `600` | How fast its velocity changes, in units per second squared. |
+| `collisionRange` | 12 times the radius | How far it looks for walls and agents. |
+| `pathOptimizationRange` | 30 times the radius | How far ahead it shortens its corridor when it sees past a corner. |
+| `separation` | `false` | Whether it also pushes away from close neighbors, with the weight `separationWeight`, `2` by default. |
+| `avoidance` | `'high'` | How many of its closest neighbors it avoids: `'none'` walks straight at them, and `'low'`, `'medium'` and `'high'` avoid more of the closest ones. |
+| `anticipateTurns` | `true` | Whether it rounds the next corner instead of walking to it. |
+| `optimizeVisibility` | `true` | Whether it shortens its corridor to corners it sees. |
+| `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. |
+| `filter` | every area at cost 1 | A [`NavQueryFilter2D`](#navqueryfilter2d) of the mesh. |
+| `linkTraversal` | `'automatic'` | How it crosses a link: `'automatic'` by the kind of the link, a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |
+| `climbSpeed` | `60` | The speed on a ladder. |
+
+```lua
+local assets = require('haylen.assets')
+local navigation2d = require('haylen.navigation2d')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local crowd = navigation2d.newCrowd(mesh, {maxAgents = 64, maxAgentRadius = 20})
+local guard = crowd:addAgent({position = {100, 300}, radius = 12, maxSpeed = 90, linkTraversal = 'manual'})
+crowd:setTarget(guard, {700, 300})
+```
+
+### crowd:setFilter(filter, replacement)
+
+Gives every agent that walks with the [`NavQueryFilter2D`](#navqueryfilter2d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
+
+```lua
+local careful = mesh:newFilter({excluded = {'bridge'}})
+crowd:setFilter(nil, careful)
+```
+
+### crowd:removeAgent(id) and crowd:hasAgent(id)
+
+Remove an agent, returning whether the crowd held it, and tell whether it holds one. Every other method raises `The crowd has no agent <id>.` for an id that it does not hold.
+
+### crowd:setTarget(id, point), crowd:setVelocity(id, velocity) and crowd:clearTarget(id)
+
+Send an agent to a point of the mesh near `point`, returning `false` when no triangle is near it, make it walk at a velocity, such as from a flow field, or stop it.
+
+### crowd:setTargets(buffer, first)
+
+Sends every agent at once, with two numbers for each agent in the order of [`crowd.agents`](#crowdagents-and-crowdcount), from the value `first` of the float buffer on, `1` by default.
+
+### crowd:setPosition(id, point)
+
+Moves an agent to the point of the mesh near `point` at once, such as after a teleport, and plans its target again from there. It returns `false` when no triangle is near the point.
+
+### crowd:completeLink(id)
+
+Lets an agent that waits at the start of a link with `'manual'` traversal go on from its end, such as after the animation of a climb, and returns whether it waited.
+
+### crowd:step(dt)
+
+Moves every agent by `dt` seconds over the job system of the engine. Call it once a frame, in the update of the scene.
+
+```lua
+local assets = require('haylen.assets')
+local collections = require('haylen.collections')
+local navigation2d = require('haylen.navigation2d')
+local scene = require('haylen.scene')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local crowd = navigation2d.newCrowd(mesh, {maxAgents = 1000})
+for index = 1, 1000 do
+    local id = crowd:addAgent({position = {index % 40 * 20, index // 40 * 20}})
+    crowd:setTarget(id, {1200, 400})
+end
+local positions = collections.newFloatBuffer(1000 * 2)
 
 scene.push({
     update = function(self, dt)
-        if input.mousePressed() then
-            local x, y = mesh:closestPoint(camera:screenToWorld(input.mousePosition()))
-            self.route = mesh:findPath(hero.x, hero.y, x, y, 12)
-        end
-        if input.keyPressed('o') then
-            mesh:removeObstacle(door)
-        end
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        for _, triangle in ipairs(mesh:triangles()) do
-            graphics2d.drawPolyline(triangle, 1, '#40FFFFFF', true)
-        end
-        if self.route then
-            graphics2d.drawPolyline(self.route, 3, '#FFFFD040')
-        end
+        crowd:step(dt)
+        crowd:readPositions(positions)
     end,
 })
 ```
 
-## SteeringAgent
+### crowd:position(id), crowd:velocity(id) and crowd:target(id)
 
-A `SteeringAgent` is a moving body for steering behaviors, which [`navigation2d.newAgent`](#navigation2dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec2`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. Targets and neighbors are a `Vec2` or a table `{x, y}` or `{x = 0, y = 0}`.
+Return the position and the velocity of an agent as `Vec2` values, and its target, or `nil` when it has none or walks at a velocity.
+
+### crowd:state(id) and crowd:partial(id)
+
+Return the state of an agent, `'walking'`, `'onLink'` or `'invalid'` when the mesh is not under it, and whether its target is cut off from it, so it walks to the closest point it reaches.
+
+### crowd:readPositions(buffer, first) and crowd:readVelocities(buffer, first)
+
+Write two numbers for each agent in the order of [`crowd.agents`](#crowdagents-and-crowdcount) into the float buffer, from the value `first` on, `1` by default, so the positions of every agent reach Lua in one call. A buffer too short raises `The positions of <count> agents need <numbers> numbers, but there is room for <size>.`, and a `first` below 1 raises an argument error that says `the values of a buffer are numbered from one`.
+
+### crowd:linkEntries()
+
+Lists the agents that reached a link in the last step as `{agent, link, kind, start, end}`, such as to play the animation of a climb.
+
+```lua
+local assets = require('haylen.assets')
+local navigation2d = require('haylen.navigation2d')
+
+local mesh = assets.load('levels/castle.navmesh2d')
+local crowd = navigation2d.newCrowd(mesh)
+crowd:step(1 / 60)
+for _, entry in ipairs(crowd:linkEntries()) do
+    print(entry.agent .. ' takes the ' .. entry.kind .. ' ' .. entry.link)
+end
+```
+
+### crowd.agents and crowd.count
+
+The ids of the agents in the order that the bulk reads and writes use, which changes only when an agent is added or removed, and how many agents the crowd holds.
+
+## SteeringAgent2D
+
+A `SteeringAgent2D` is a moving body for steering behaviors, which [`navigation2d.newAgent`](#navigation2dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec2`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. Targets and neighbors are a `Vec2` or a table `{x, y}` or `{x = 0, y = 0}`. The [`SteeringAgent3D`](navigation3d.md#steeringagent3d) of `haylen.navigation3d` has the same behaviors in meters.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1052,11 +1365,12 @@ print(moth.wanderDistance, moth.wanderRadius, moth.position.x) -- 60.0 60.0 200.
 
 ### navigation2d.newAgent(options)
 
-Returns a [`SteeringAgent`](#steeringagent). The table `options` is optional.
+Returns a [`SteeringAgent2D`](#steeringagent2d). The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `x`, `y` | number | `0` | The starting position. |
+| `position` | Vec2 | `{0, 0}` | The starting position. |
+| `velocity` | Vec2 | `{0, 0}` | The starting velocity. |
 | `maxSpeed` | number | `120` | The speed limit in units per second. |
 | `maxForce` | number | `600` | The largest change of velocity per second. Lower values turn and brake more slowly. |
 | `wanderDistance` | number | `60` | How far ahead of the agent the circle of `agent:wander` lies. |
@@ -1067,7 +1381,7 @@ Returns a [`SteeringAgent`](#steeringagent). The table `options` is optional.
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local bat = navigation2d.newAgent({x = 100, y = 100, maxSpeed = 90, maxForce = 300, wanderJitter = 6, seed = 42})
+local bat = navigation2d.newAgent({position = {100, 100}, maxSpeed = 90, maxForce = 300, wanderJitter = 6, seed = 42})
 print(bat.position, bat.maxSpeed) -- Vec2(100.0, 100.0) 90.0
 ```
 
@@ -1090,7 +1404,7 @@ Returns the change that turns the velocity away from `threat` at full speed. An 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local rabbit = navigation2d.newAgent({x = 10, y = 0})
+local rabbit = navigation2d.newAgent({position = {10, 0}})
 rabbit:apply(rabbit:flee({0, 0}), 1 / 60)
 print(rabbit.velocity.x > 0) -- true
 ```
@@ -1116,7 +1430,7 @@ Returns a push away from every position of the list `neighbors` that is closer t
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local sheep = navigation2d.newAgent({x = 0, y = 0})
+local sheep = navigation2d.newAgent({position = {0, 0}})
 print(sheep:separation({{10, 0}, {0, 10}}, 30))
 ```
 
@@ -1181,10 +1495,10 @@ local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local leader = navigation2d.newAgent({x = -300, y = 0, maxSpeed = 140})
+local leader = navigation2d.newAgent({position = {-300, 0}, maxSpeed = 140})
 local followers = {}
 for index = 1, 5 do
-    followers[index] = navigation2d.newAgent({x = -300 - index * 20, y = index * 10, maxSpeed = 120, seed = index})
+    followers[index] = navigation2d.newAgent({position = {-300 - index * 20, index * 10}, maxSpeed = 120, seed = index})
 end
 local goal = {300, -100}
 local rocks = {{center = {0, -40}, radius = 50}}
@@ -1217,11 +1531,11 @@ scene.push({
 })
 ```
 
-## Crowd2D
+## Avoidance2D
 
-A `Crowd2D` moves many agents at once with optimal reciprocal collision avoidance, ORCA, which [`navigation2d.newCrowd`](#navigation2dnewcrowdflocking) returns. Every step, each agent takes the velocity closest to the one it wants among the velocities that keep it clear of its neighbors for a time horizon, and clear of obstacles for a shorter one. Each agent of a pair takes half of the effort to avoid the other. Steps are deterministic, allocate nothing once the crowd has grown, and spread over the job system of the engine.
+An `Avoidance2D` moves many agents at once with optimal reciprocal collision avoidance, ORCA, which [`navigation2d.newAvoidance`](#navigation2dnewavoidanceflocking) returns. It needs no mesh: agents head straight for their targets, or take the velocities the app gives them, such as from a flow field, and keep clear of each other and of the walls the avoidance holds. A [`Crowd2D`](#crowd2d) walks agents on a navigation mesh instead. Every step, each agent takes the velocity closest to the one it wants among the velocities that keep it clear of its neighbors for a time horizon, and clear of obstacles for a shorter one. Each agent of a pair takes half of the effort to avoid the other. Steps are deterministic, allocate nothing once the avoidance has grown, and spread over the job system of the engine.
 
-Agents are known by the integer ids that `crowd:addAgent` returns, which count from 0 while no agent has been removed. A later agent takes the place of a removed one with an id of its own, so an id that an app kept after the removal never names the new agent, and `crowd:hasAgent` answers `false` for it. An unknown id raises an error such as `Agent 7 is not in the crowd.`, and a position, target or velocity that is not finite raises `Crowd positions, targets and velocities must be finite.`
+Agents are known by the integer ids that `avoidance:addAgent` returns, which count from 0 while no agent has been removed. A later agent takes the place of a removed one with an id of its own, so an id that an app kept after the removal never names the new agent, and `avoidance:hasAgent` answers `false` for it. An unknown id raises an error such as `Agent 7 is not in the avoidance.`, and a position, target or velocity that is not finite raises `The positions, targets and velocities of an avoidance must be finite.`
 
 Agents that all want the same spot, or that meet head on in a symmetric formation, can settle in a standoff where every agent keeps its neighbors clear. That is the correct ORCA answer. Break it by giving the targets a small spread, or by adding a little `separation`.
 
@@ -1232,9 +1546,9 @@ Agents that all want the same spot, or that meet head on in a symmetric formatio
 | `alignment` | number | read and write | The weight of the turn toward the heading of neighbors. |
 | `cohesion` | number | read and write | The weight of the pull toward the center of neighbors. |
 
-### navigation2d.newCrowd(flocking)
+### navigation2d.newAvoidance(flocking)
 
-Returns a [`Crowd2D`](#crowd2d). The table `flocking` is optional. It sets the weights of the flocking forces, which the crowd adds to the velocity that every agent wants, from the neighbors that the agent avoids.
+Returns an [`Avoidance2D`](#avoidance2d). The table `flocking` is optional. It sets the weights of the flocking forces, which the avoidance adds to the velocity that every agent wants, from the neighbors that the agent avoids.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1245,18 +1559,18 @@ Returns a [`Crowd2D`](#crowd2d). The table `flocking` is optional. It sets the w
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local sheep = navigation2d.newCrowd({separation = 0.5, alignment = 0.3, cohesion = 0.2})
+local sheep = navigation2d.newAvoidance({separation = 0.5, alignment = 0.3, cohesion = 0.2})
 print(sheep.agentCount, sheep.separation) -- 0 0.5
 ```
 
-### crowd:addAgent(options)
+### avoidance:addAgent(options)
 
 Adds an agent and returns its id. The table `options` is optional.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `x`, `y` | number | `0` | The starting position. |
-| `vx`, `vy` | number | `0` | The starting velocity. |
+| `position` | Vec2 | `{0, 0}` | The starting position. |
+| `velocity` | Vec2 | `{0, 0}` | The starting velocity. |
 | `radius` | number | `16` | The radius that the agent keeps clear. |
 | `maxSpeed` | number | `120` | The speed limit in units per second. |
 | `neighborDistance` | number | `160` | How far the agent looks for neighbors to avoid. |
@@ -1264,199 +1578,199 @@ Adds an agent and returns its id. The table `options` is optional.
 | `timeHorizon` | number | `2` | How many seconds ahead the agent avoids other agents. Larger values react earlier and move more carefully. |
 | `obstacleTimeHorizon` | number | `1` | How many seconds ahead the agent avoids obstacles. |
 
-A negative size, a value that is not finite or a time horizon that is not positive raises `A crowd agent needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.`
+A negative size, a value that is not finite or a time horizon that is not positive raises `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local scout = crowd:addAgent({x = 10, y = 20, radius = 8, maxSpeed = 90})
-print(scout, crowd.agentCount) -- 0 1
+local avoidance = navigation2d.newAvoidance()
+local scout = avoidance:addAgent({position = {10, 20}, radius = 8, maxSpeed = 90})
+print(scout, avoidance.agentCount) -- 0 1
 ```
 
-### crowd:removeAgent(id)
+### avoidance:removeAgent(id)
 
-Removes the agent and returns `true`, or returns `false` when it was not in the crowd.
+Removes the agent and returns `true`, or returns `false` when it was not in the avoidance.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local scout = crowd:addAgent()
-print(crowd:removeAgent(scout), crowd:removeAgent(scout), crowd.agentCount) -- true false 0
+local avoidance = navigation2d.newAvoidance()
+local scout = avoidance:addAgent()
+print(avoidance:removeAgent(scout), avoidance:removeAgent(scout), avoidance.agentCount) -- true false 0
 ```
 
-### crowd:hasAgent(id)
+### avoidance:hasAgent(id)
 
-Returns `true` when the agent is in the crowd.
+Returns `true` when the agent is in the avoidance.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local scout = crowd:addAgent()
-print(crowd:hasAgent(scout), crowd:hasAgent(99)) -- true false
+local avoidance = navigation2d.newAvoidance()
+local scout = avoidance:addAgent()
+print(avoidance:hasAgent(scout), avoidance:hasAgent(99)) -- true false
 ```
 
-### crowd:addObstacle(polygon)
+### avoidance:addObstacle(polygon)
 
-Adds a solid polygon, in either winding, that agents steer around. A list of two points makes a wall that blocks both sides. Fewer points raise `A crowd obstacle needs at least two points.`, and a point that is not finite raises `A crowd obstacle needs finite points.` A polygon that ends on its first point is the same outline without that last point. Any other point equal to the next one leaves an edge without a direction and raises `A crowd obstacle needs every point apart from the next one, so each of its edges has a direction.`
+Adds a solid polygon, in either winding, that agents steer around. A list of two points makes a wall that blocks both sides. Fewer points raise `An obstacle of an avoidance needs at least two points.`, and a point that is not finite raises `An obstacle of an avoidance needs finite points.` A polygon that ends on its first point is the same outline without that last point. Any other point equal to the next one leaves an edge without a direction and raises `An obstacle of an avoidance needs every point apart from the next one, so each of its edges has a direction.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local runner = crowd:addAgent({x = 0, y = 0, radius = 8})
-crowd:addObstacle({{50, -400}, {50, 400}})
-crowd:setTarget(runner, 100, 0)
+local avoidance = navigation2d.newAvoidance()
+local runner = avoidance:addAgent({position = {0, 0}, radius = 8})
+avoidance:addObstacle({{50, -400}, {50, 400}})
+avoidance:setTarget(runner, {100, 0})
 for _ = 1, 30 do
-    crowd:step(1 / 30)
+    avoidance:step(1 / 30)
 end
-print(crowd:position(runner).x < 50) -- true
+print(avoidance:position(runner).x < 50) -- true
 ```
 
-### crowd:clearObstacles()
+### avoidance:clearObstacles()
 
 Removes every obstacle.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-crowd:addObstacle({{50, -400}, {50, 400}})
-crowd:clearObstacles()
+local avoidance = navigation2d.newAvoidance()
+avoidance:addObstacle({{50, -400}, {50, 400}})
+avoidance:clearObstacles()
 ```
 
-### crowd:position(id)
+### avoidance:position(id)
 
 Returns the position of the agent as a `Vec2`.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local guard = crowd:addAgent({x = 30, y = 40})
-print(crowd:position(guard)) -- Vec2(30.0, 40.0)
+local avoidance = navigation2d.newAvoidance()
+local guard = avoidance:addAgent({position = {30, 40}})
+print(avoidance:position(guard)) -- Vec2(30.0, 40.0)
 ```
 
-### crowd:setPosition(id, x, y)
+### avoidance:setPosition(id, position)
 
 Moves the agent at once, such as after a teleport.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local guard = crowd:addAgent()
-crowd:setPosition(guard, 200, 100)
-print(crowd:position(guard).x) -- 200.0
+local avoidance = navigation2d.newAvoidance()
+local guard = avoidance:addAgent()
+avoidance:setPosition(guard, {200, 100})
+print(avoidance:position(guard).x) -- 200.0
 ```
 
-### crowd:velocity(id)
+### avoidance:velocity(id)
 
 Returns the velocity that the agent took in the last step, as a `Vec2`.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local guard = crowd:addAgent({vx = 30})
-print(crowd:velocity(guard).x) -- 30.0
+local avoidance = navigation2d.newAvoidance()
+local guard = avoidance:addAgent({velocity = {30, 0}})
+print(avoidance:velocity(guard).x) -- 30.0
 ```
 
-### crowd:radius(id)
+### avoidance:radius(id)
 
 Returns the radius of the agent.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local guard = crowd:addAgent({radius = 12})
-print(crowd:radius(guard)) -- 12.0
+local avoidance = navigation2d.newAvoidance()
+local guard = avoidance:addAgent({radius = 12})
+print(avoidance:radius(guard)) -- 12.0
 ```
 
-### crowd:maxSpeed(id)
+### avoidance:maxSpeed(id)
 
 Returns the speed limit of the agent.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local guard = crowd:addAgent({maxSpeed = 60})
-print(crowd:maxSpeed(guard)) -- 60.0
+local avoidance = navigation2d.newAvoidance()
+local guard = avoidance:addAgent({maxSpeed = 60})
+print(avoidance:maxSpeed(guard)) -- 60.0
 ```
 
-### crowd:setPreferredVelocity(id, vx, vy)
+### avoidance:setPreferredVelocity(id, velocity)
 
 Sets the velocity that the agent wants, such as the direction of a flow field times its speed. It also drops the target of the agent.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local drone = crowd:addAgent({maxSpeed = 80})
-crowd:setTarget(drone, 300, 0)
-crowd:setPreferredVelocity(drone, 0, 40)
-print(crowd:target(drone), crowd:preferredVelocity(drone).y) -- nil 40.0
+local avoidance = navigation2d.newAvoidance()
+local drone = avoidance:addAgent({maxSpeed = 80})
+avoidance:setTarget(drone, {300, 0})
+avoidance:setPreferredVelocity(drone, {0, 40})
+print(avoidance:target(drone), avoidance:preferredVelocity(drone).y) -- nil 40.0
 ```
 
-### crowd:preferredVelocity(id)
+### avoidance:preferredVelocity(id)
 
 Returns the velocity that the agent wants, as a `Vec2`. It is zero while the agent has a target.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local drone = crowd:addAgent()
-crowd:setTarget(drone, 300, 0)
-print(crowd:preferredVelocity(drone).x) -- 0.0
+local avoidance = navigation2d.newAvoidance()
+local drone = avoidance:addAgent()
+avoidance:setTarget(drone, {300, 0})
+print(avoidance:preferredVelocity(drone).x) -- 0.0
 ```
 
-### crowd:setTarget(id, x, y)
+### avoidance:setTarget(id, target)
 
 Makes the agent head for the point at full speed every step, and slow down to stop on it.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local drone = crowd:addAgent()
-crowd:setTarget(drone, 300, 0)
-print(crowd:target(drone).x) -- 300.0
+local avoidance = navigation2d.newAvoidance()
+local drone = avoidance:addAgent()
+avoidance:setTarget(drone, {300, 0})
+print(avoidance:target(drone).x) -- 300.0
 ```
 
-### crowd:clearTarget(id)
+### avoidance:clearTarget(id)
 
 Drops the target of the agent, which then wants to stand still.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local drone = crowd:addAgent()
-crowd:setTarget(drone, 0, 0)
-crowd:clearTarget(drone)
-print(crowd:target(drone)) -- nil
+local avoidance = navigation2d.newAvoidance()
+local drone = avoidance:addAgent()
+avoidance:setTarget(drone, {0, 0})
+avoidance:clearTarget(drone)
+print(avoidance:target(drone)) -- nil
 ```
 
-### crowd:target(id)
+### avoidance:target(id)
 
 Returns the target of the agent as a `Vec2`, or `nil` when it has none.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local crowd = navigation2d.newCrowd()
-local drone = crowd:addAgent()
-print(crowd:target(drone)) -- nil
+local avoidance = navigation2d.newAvoidance()
+local drone = avoidance:addAgent()
+print(avoidance:target(drone)) -- nil
 ```
 
-### crowd:step(dt)
+### avoidance:step(dt)
 
-Picks the new velocity of every agent from the state before the step, then moves them all by `dt` seconds. A time that is not positive and finite raises `A crowd step needs a positive and finite time.`
+Picks the new velocity of every agent from the state before the step, then moves them all by `dt` seconds. A time that is not positive and finite raises `A step of an avoidance needs a positive and finite time.`
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1464,28 +1778,28 @@ local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local crowd = navigation2d.newCrowd({separation = 0.2})
-crowd:addObstacle({{-60, -60}, {60, -60}, {60, 60}, {-60, 60}})
-crowd:addObstacle({{-400, 250}, {400, 250}})
+local avoidance = navigation2d.newAvoidance({separation = 0.2})
+avoidance:addObstacle({{-60, -60}, {60, -60}, {60, 60}, {-60, 60}})
+avoidance:addObstacle({{-400, 250}, {400, 250}})
 
 local soldiers = {}
 for index = 0, 99 do
     local angle = index / 100 * math.pi * 2
-    local id = crowd:addAgent({x = math.cos(angle) * 300, y = math.sin(angle) * 200, radius = 8, maxSpeed = 90})
-    crowd:setTarget(id, -math.cos(angle) * 300, -math.sin(angle) * 200)
+    local id = avoidance:addAgent({position = {math.cos(angle) * 300, math.sin(angle) * 200}, radius = 8, maxSpeed = 90})
+    avoidance:setTarget(id, {-math.cos(angle) * 300, -math.sin(angle) * 200})
     soldiers[#soldiers + 1] = id
 end
 
 scene.push({
     update = function(self, dt)
-        crowd:step(dt)
+        avoidance:step(dt)
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
         graphics2d.drawRect({-60, -60, 120, 120}, '#FF404040')
         for _, id in ipairs(soldiers) do
-            local position = crowd:position(id)
-            graphics2d.drawCircle(position.x, position.y, crowd:radius(id), '#FF60C0FF')
+            local position = avoidance:position(id)
+            graphics2d.drawCircle(position.x, position.y, avoidance:radius(id), '#FF60C0FF')
         end
     end,
 })
@@ -1499,7 +1813,7 @@ These messages come from the functions and methods of the module. Messages that 
 | --- | --- |
 | `Unknown option "<key>".` | An options table has a key that it does not take. |
 | `The option "<option>" of "<function>" is invalid: <reason>.` | An option has the wrong type or an unknown name, such as `The option "heuristic" of "findPath" is invalid: unknown value 'taxi'.`. |
-| `bad argument #5 to 'estimate' (unknown value '<name>')` | The heuristic of `grid:estimate` is not one of the four names. |
+| `bad argument #4 to 'estimate' (unknown value '<name>')` | The heuristic of `grid:estimate` is not one of the four names. |
 | `A navigation grid needs a positive size of at most 16777216 cells.` | The size of `navigation2d.newGrid` is out of range. |
 | `Cell <x>,<y> is outside the navigation grid.` | The method `grid:setWalkable`, `grid:setCost` or `grid:cost` got a cell outside the grid. |
 | `A navigation cost must be finite and at least 1.` | The cost of `grid:setCost` is out of range. |
@@ -1517,17 +1831,56 @@ These messages come from the functions and methods of the module. Messages that 
 | `A graph point weight must be finite and at least 1.` | The weight of a graph point is out of range. |
 | `Point <id> is not in the graph.` | A method of a `NavGraph` got an unknown id. |
 | `A graph point cannot connect to itself.` | The method `graph:connect` got the same point twice. |
-| `A navigation mesh polygon needs at least three points.` | A boundary or obstacle has fewer than three points. |
-| `A navigation mesh polygon needs finite points.` | A point of a boundary or obstacle is not finite. |
-| `Obstacle <id> is not in the navigation mesh.` | The method `mesh:setObstacle` got an unknown id. |
-| `A navigation mesh needs a boundary before it builds.` | A mesh without a boundary was built or queried. |
-| `An agent radius must be finite and not negative.` | The agent radius of `mesh:findPath` is out of range. |
-| `The navigation mesh triangulation lost a constraint.` | The build could not keep a wall in the triangles, which only extreme or broken polygons cause. |
-| `The navigation mesh triangulation did not converge.` | The build could not settle the triangles around a wall, which only extreme or broken polygons cause. |
-| `A crowd agent needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.` | An option of `crowd:addAgent` is out of range. |
-| `Agent <id> is not in the crowd.` | A method of a `Crowd2D` got an unknown id. |
-| `Crowd positions, targets and velocities must be finite.` | A position, target or velocity given to a `Crowd2D` is not finite. |
-| `A crowd obstacle needs at least two points.` | The polygon of `crowd:addObstacle` has fewer than two points. |
-| `A crowd obstacle needs every point apart from the next one, so each of its edges has a direction.` | The polygon of `crowd:addObstacle` repeats a point right after itself. |
-| `A crowd obstacle needs finite points.` | A point of `crowd:addObstacle` is not finite. |
-| `A crowd step needs a positive and finite time.` | The time of `crowd:step` is not positive and finite. |
+| `The setting "<setting>" of a navigation mesh must be <range>.` | A setting of a build is out of its range. |
+| `The geometry of a navigation mesh holds no polygons, so there is nothing to build.` | A build got a geometry without polygons. |
+| `A navigation mesh holds at most 65536 tiles. Build it with a larger "tileSize" or smaller "bounds".` | The bounds of a build need too many tiles. |
+| `A tile of a navigation mesh holds more than 16777216 triangles. Build the mesh with a smaller "tileSize".` | One tile holds more triangles than a tile keeps. |
+| `A navigation mesh holds at most 63 areas besides "none", so the area "<name>" does not fit.` | A geometry names a 64th area. |
+| `The name of an area of a navigation mesh cannot be empty.` | A polygon or a link of a geometry names the area `''`. |
+| `A point of the geometry of a navigation mesh must be finite and lie within 1e12 units of the origin.` | A point of the geometry is not finite or lies too far away. |
+| `A polygon of the geometry of a navigation mesh needs at least three points.` | The method `geometry:addPolygon` got fewer than three points. |
+| `A box of the geometry of a navigation mesh needs half extents of finite numbers above zero and a finite rotation.` | The box of `geometry:addBox` is empty or not finite. |
+| `A circle of the geometry of a navigation mesh needs a radius that is a finite number above zero.` | The circle of `geometry:addCircle` has no radius. |
+| `The geometry of a navigation mesh holds at most 16777216 points.` | A geometry holds too many points. |
+| `The radius of a link of a navigation mesh must be a finite number above zero.` | A link of a geometry or of a mesh has a radius of zero or less. |
+| `The navigation mesh has no area "<name>". Name it in the geometry that the mesh builds from.` | A filter or a link names an area that the mesh does not hold. |
+| `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.` | The bytes of a `.navmesh2d` file break a rule of the format. |
+| `The navigation mesh holds at most <count> obstacles, the "maxObstacles" of its settings.` | A mesh holds all of its obstacles. |
+| `The navigation mesh has no obstacle <id>.` | The method `mesh:setObstacle` got an id that the mesh does not hold. |
+| `The radius of a circle obstacle must be a finite number above zero.` | A circle obstacle has no radius. |
+| `The half extents of a box obstacle must be finite numbers above zero.` | A box obstacle is empty. |
+| `A polygon obstacle needs from 3 to 256 points.` | A polygon obstacle has too few or too many points. |
+| `The points of a polygon obstacle must be finite numbers.` | A point of a polygon obstacle is not finite. |
+| `The position and the rotation of an obstacle must be finite numbers.` | An obstacle stands at a point or a turn that is not finite. |
+| `The area of a rebuild must touch the bounds that the navigation mesh was built for.` | The rectangle of `mesh:rebuildAsync` lies outside the mesh. |
+| `The option "searchExtents" of a query of a navigation mesh must be a vector of finite numbers of at least zero.` | The `searchExtents` of a query is negative or not finite. |
+| `The radius of a path search must be a finite number of at least zero.` | The `radius` of a query is negative or not finite. |
+| `A path search keeps at least 1 polygon and 2 points.` | The `maxPolygons` or `maxPoints` of a query is too small. |
+| `The radius of a search for walls must be a finite number above zero.` | The radius of `mesh:findDistanceToWall` is zero or less. |
+| `The radius of a random point around a center must be a finite number above zero.` | The radius of `mesh:findRandomPointAround` is zero or less. |
+| `The cost of an area of a query filter must be a finite number of at least 1.` | A cost of `mesh:newFilter` is below 1 or not finite. |
+| `The filter has no area "<name>", since the navigation mesh it was made for has none.` | The method `filter:cost` or `filter:excluded` named an area that the mesh of the filter does not hold. |
+| `The navigation mesh triangulation lost a constraint.` | A build could not keep a wall in the triangles, which only extreme or broken polygons cause. |
+| `The navigation mesh triangulation did not converge.` | A build could not settle the triangles around a wall, which only extreme or broken polygons cause. |
+| `A crowd holds from 1 to 65535 agents.` | The `maxAgents` of `navigation2d.newCrowd` is out of range. |
+| `The largest radius of the agents of a crowd must be a finite number above zero.` | The `maxAgentRadius` of a crowd is zero or less. |
+| `The path budget of a crowd must be at least 1.` | The `pathBudget` of a crowd is 0. |
+| `The crowd is full with its <count> agents, the "maxAgents" it was made with.` | The method `crowd:addAgent` found no free slot. |
+| `The crowd has no agent <id>.` | A method of a crowd got an id that it does not hold. |
+| `The radius, speeds and acceleration of an agent must be finite numbers above zero, and its ranges and separation weight finite numbers of at least zero.` | An option of `crowd:addAgent` is out of range. |
+| `The radius of an agent cannot pass the largest radius of the agents of its crowd.` | The `radius` of an agent passes the `maxAgentRadius` of its crowd. |
+| `The position of an agent must be a point of finite numbers.` | The position of an agent of a crowd is not finite. |
+| `The target of an agent must be a point of finite numbers.` | The target of an agent of a crowd is not finite. |
+| `The velocity of an agent must be a vector of finite numbers.` | The velocity of an agent of a crowd is not finite. |
+| `A crowd holds at most 16 filters.` | The agents of a crowd walk with more than 16 filters. |
+| `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.` | The method `crowd:setFilter` named a filter that no agent walks with. |
+| `The positions of <count> agents need <numbers> numbers, but there is room for <size>.` | The buffer of `crowd:readPositions` is too short, and the same sentence names the velocities of `crowd:readVelocities`. |
+| `The targets of <count> agents need <numbers> numbers, but there are <size>.` | The buffer of `crowd:setTargets` is too short. |
+| `The step of a crowd takes a finite number of seconds of at least zero.` | The time of `crowd:step` is negative or not finite. |
+| `An agent of an avoidance needs a finite position, velocity, radius, speed and neighbor distance and positive time horizons.` | An option of `avoidance:addAgent` is out of range. |
+| `Agent <id> is not in the avoidance.` | A method of an `Avoidance2D` got an unknown id. |
+| `The positions, targets and velocities of an avoidance must be finite.` | A position, target or velocity given to an `Avoidance2D` is not finite. |
+| `An obstacle of an avoidance needs at least two points.` | The polygon of `avoidance:addObstacle` has fewer than two points. |
+| `An obstacle of an avoidance needs every point apart from the next one, so each of its edges has a direction.` | The polygon of `avoidance:addObstacle` repeats a point right after itself. |
+| `An obstacle of an avoidance needs finite points.` | A point of `avoidance:addObstacle` is not finite. |
+| `A step of an avoidance needs a positive and finite time.` | The time of `avoidance:step` is not positive and finite. |

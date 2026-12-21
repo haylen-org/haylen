@@ -4,14 +4,14 @@
 
 #include <cstdint>
 
-#include "haylen/3d/navigation/QueryFilter.hpp"
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 
 namespace haylen::navigation3d {
 
-// The filter of Detour that a `QueryFilter` turns into: it passes the polygons of the areas the filter does not exclude and weighs each step by the cost of the area of its polygon.
+// The filter of Detour that a `NavQueryFilter3D` turns into: it passes the polygons of the areas the filter does not exclude and weighs each step by the cost of the area of its polygon.
 class AreaFilter final : public dtQueryFilter {
   public:
-    explicit AreaFilter(const QueryFilter& filter) noexcept;
+    explicit AreaFilter(const NavQueryFilter3D& filter) noexcept;
 
     bool passFilter(dtPolyRef ref, const dtMeshTile* tile, const dtPoly* poly) const override;
 

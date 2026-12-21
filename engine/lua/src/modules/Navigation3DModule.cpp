@@ -4,7 +4,7 @@
 
 #include "3d/navigation/NavMeshBinding.hpp"
 #include "3d/navigation/Navigation3DBinding.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -18,8 +18,8 @@ void Navigation3DModule::install(haylen::core::Engine& engine, lua_State* L) {
     // The plugin follows a mesh of the cache from the moment it loads, so pushing it only hands it to Lua.
     // clang-format off
     AssetsModule& assets = engine.getService<ScriptPlugin>().getModule<AssetsModule>();
-    assets.addPusher<std::shared_ptr<haylen::navigation3d::NavMesh>>("navMesh3d", [](lua_State* state, const std::shared_ptr<haylen::navigation3d::NavMesh>& asset) {
-        lua::Userdata::emplace<haylen::navigation3d::NavMesh>(state, asset);
+    assets.addPusher<std::shared_ptr<haylen::navigation3d::NavMesh3D>>("navMesh3d", [](lua_State* state, const std::shared_ptr<haylen::navigation3d::NavMesh3D>& asset) {
+        lua::Userdata::emplace<haylen::navigation3d::NavMesh3D>(state, asset);
     });
     // clang-format on
 }

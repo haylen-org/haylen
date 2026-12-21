@@ -24,7 +24,7 @@ std::uint8_t QueryFilterBinding::checkArea(lua_State* L, const ScriptedQueryFilt
     return static_cast<std::uint8_t>(found - self.areas.begin() + 1);
 }
 
-void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavMesh& mesh, int options) {
+void QueryFilterBinding::create(lua_State* L, const haylen::navigation3d::NavMesh3D& mesh, int options) {
     create(L, mesh.getAreas(), [&mesh](std::string_view name) { return mesh.getArea(name); }, options);
 }
 

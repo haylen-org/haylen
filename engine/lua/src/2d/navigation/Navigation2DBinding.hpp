@@ -4,7 +4,7 @@ struct lua_State;
 
 namespace haylen::lua::navigation2d {
 
-// Installs `haylen.navigation2d` with its grids, maps, flow fields, hierarchies, graphs, navigation meshes, steering agents and crowds.
+// Installs `haylen.navigation2d` with its grids, maps, flow fields, hierarchies, graphs, source geometry, navigation meshes, query filters, crowds, avoidance and steering agents.
 class Navigation2DBinding final {
   public:
     static void install(lua_State* L);

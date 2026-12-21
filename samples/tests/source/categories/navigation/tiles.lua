@@ -67,7 +67,7 @@ end
 
 -- The geometry of the field, with the river closed to walking and the bridge over it when it stands.
 function Tiles:geometry(bridged)
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local half = Tiles.half
     geometry:addMesh({m.vec3(-half, 0, -half), m.vec3(-half, 0, half), m.vec3(half, 0, half), m.vec3(half, 0, -half)}, {1, 2, 3, 1, 3, 4})
     for _, crate in ipairs(self.crates) do
@@ -107,7 +107,7 @@ function Tiles:bake()
     local ticket = self.bakes
     local size = self.tileSize
     haylen.spawn(function()
-        local mesh = navigation3d.buildAsync(self:geometry(self.bridged), {agentRadius = 0.5, cellSize = 0.25, tileSize = size}):await()
+        local mesh = navigation3d.buildNavMeshAsync(self:geometry(self.bridged), {agentRadius = 0.5, cellSize = 0.25, tileSize = size}):await()
         if ticket ~= self.bakes then
             return
         end
@@ -151,7 +151,7 @@ function Tiles:saveAndLoad()
         return
     end
     local bytes = self.mesh:encode()
-    self.mesh = navigation3d.decode(bytes, 'field.navmesh')
+    self.mesh = navigation3d.decodeNavMesh(bytes, 'field.navmesh')
     self.work = string.format('Saved %d kB and loaded %d tiles back', math.floor(#bytes / 1024 + 0.5), self.mesh.tileCount)
     self:showMesh()
 end
@@ -196,7 +196,8 @@ function Tiles:moveEnd(key, point)
 end
 
 function Tiles:plan()
-    self.path = self.mesh:findPath(self.start, self.goal, {searchExtents = {2, 2, 2}})
+    local path = self.mesh:findPath(self.start, self.goal, {searchExtents = {2, 2, 2}})
+    self.path = path.status ~= 'outside' and path or nil
     if self.path then
         self.route:show(self.path.points)
     else
@@ -207,9 +208,9 @@ end
 -- The calls with the tile size and the bridge on screen.
 function Tiles:source()
     local lines = {
-        string.format('local mesh = navigation3d.buildAsync(level, {agentRadius = 0.5, tileSize = %d}):await()', self.tileSize),
+        string.format('local mesh = navigation3d.buildNavMeshAsync(level, {agentRadius = 0.5, tileSize = %d}):await()', self.tileSize),
         string.format('mesh:rebuildAsync(%s, m.box3dFromCenter({0, 0.35, 0}, {4, 1, 8})):await()', self.bridged and 'levelWithBridge' or 'levelWithoutBridge'),
-        "local copy = navigation3d.decode(mesh:encode(), 'field.navmesh')",
+        "local copy = navigation3d.decodeNavMesh(mesh:encode(), 'field.navmesh')",
         'local path = mesh:findPath(start, goal)',
     }
     return table.concat(lines, '\n')
@@ -234,7 +235,7 @@ function Tiles:update(dt)
         return
     end
     local path = self.path
-    local route = path and string.format('path %.1f m%s', path.length, path.partial and ', partial at the bank' or '') or 'no path'
+    local route = path and string.format('path %.1f m%s', path.length, path.status == 'partial' and ', partial at the bank' or '') or 'no path'
     self:status(string.format('%s. Tiles %d of %d m, waiting %d, polygons %d, %s.', self.work, self.mesh.tileCount, self.mesh.settings.tileSize, self.mesh.pendingTiles, self.mesh.polygonCount, route))
 end
 

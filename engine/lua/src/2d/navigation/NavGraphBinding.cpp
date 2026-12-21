@@ -7,6 +7,7 @@
 #include "2d/navigation/ScriptedGraph.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -44,10 +45,10 @@ int NavGraphBinding::newGraph(lua_State* L) {
     return 1;
 }
 
-// Adds or moves a point with `addPoint(id, x, y[, weight])`.
+// Adds or moves a point with `addPoint(id, position[, weight])`.
 int NavGraphBinding::addPoint(lua_State* L) {
-    const float weight = lua_isnoneornil(L, 5) ? 1.0F : lua::Stack::read<float>(L, 5);
-    check(L).addPoint(readId(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, weight);
+    const float weight = lua_isnoneornil(L, 4) ? 1.0F : lua::Stack::read<float>(L, 4);
+    check(L).addPoint(readId(L, 2), lua::Stack::read<haylen::math::Vec2>(L, 3), weight);
     return 0;
 }
 
@@ -67,7 +68,7 @@ int NavGraphBinding::getPosition(lua_State* L) {
 }
 
 int NavGraphBinding::setPosition(lua_State* L) {
-    check(L).setPosition(readId(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)});
+    check(L).setPosition(readId(L, 2), lua::Stack::read<haylen::math::Vec2>(L, 3));
     return 0;
 }
 
@@ -121,10 +122,16 @@ int NavGraphBinding::points(lua_State* L) {
     return 1;
 }
 
-// Returns the id of the point closest to `x`, `y` with `closestPoint(x, y[, includeDisabled])`, or `nil` for an empty graph.
+// Returns the id of the point closest to a position with `closestPoint(position[, {includeDisabled}])`, or `nil` for an empty graph.
 int NavGraphBinding::closestPoint(lua_State* L) {
-    const bool includeDisabled = !lua_isnoneornil(L, 4) && lua::Stack::read<bool>(L, 4);
-    const std::optional<std::int64_t> id = check(L).getClosestPoint({lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)}, includeDisabled);
+    bool includeDisabled = false;
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        const lua::Options fields(L, 3, {kClosestFields});
+        fields.read("includeDisabled", includeDisabled);
+    }
+
+    const std::optional<std::int64_t> id = check(L).getClosestPoint(lua::Stack::read<haylen::math::Vec2>(L, 2), includeDisabled);
     lua::Stack::push(L, id);
     return 1;
 }

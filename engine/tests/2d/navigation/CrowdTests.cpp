@@ -1,221 +1,201 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
-#include <limits>
-#include <numbers>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
-#include "haylen/2d/navigation/Crowd.hpp"
-#include "haylen/2d/navigation/SteeringAgent.hpp"
+#include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/2d/navigation/NavMesh2D.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "haylen/math/Geometry2D.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::navigation2d {
 
-class CrowdTest : public ::testing::Test {
+// Steps crowds on navigation meshes of 2D: many agents that cross a plaza around its pillars, the same steps on one thread and on many, agents that cross links by their kind and the reads and writes of every agent at once.
+class Crowd2DTest : public ::testing::Test {
   protected:
-    // Places agents on a circle, each heading for the opposite side, which makes them all meet in the middle.
-    static std::vector<navigation2d::Crowd::AgentId> swapAcrossCircle(navigation2d::Crowd& crowd, int count, float radius) {
-        std::vector<navigation2d::Crowd::AgentId> ids;
+    static constexpr float kStep = 0.1F;
+
+    // A plaza of 1400 by 1400 units around the origin with five pillars down its middle.
+    [[nodiscard]] static NavMesh2D plaza() {
+        SourceGeometry2D source;
+        source.addBox({0.0F, 0.0F}, {700.0F, 700.0F});
+        for (int pillar = 0; pillar < 5; ++pillar) {
+            source.addBox({0.0F, -360.0F + static_cast<float>(pillar) * 180.0F}, {15.0F, 15.0F}, 0.0F, SourceGeometry2D::kNone);
+        }
+
+        NavMeshSettings2D settings;
+        settings.tileSize = 320.0F;
+        return NavMesh2D::build(source, settings);
+    }
+
+    // Places agents on a tight grid on the left of the plaza, each heading for its own place on a grid of 20 units on the right.
+    static std::vector<Crowd2D::AgentId> fillPlaza(Crowd2D& crowd, int count) {
+        std::vector<Crowd2D::AgentId> ids;
+        const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
         for (int index = 0; index < count; ++index) {
-            const float angle = std::numbers::pi_v<float> * 2.0F * static_cast<float>(index) / static_cast<float>(count);
-            const math::Vec2 start = math::Vec2::fromAngle(angle, radius);
-            ids.push_back(crowd.addAgent({.position = start, .radius = 12.0F, .maxSpeed = 60.0F, .neighborDistance = 90.0F}));
-            crowd.setTarget(ids.back(), -start);
+            const int column = index % columns;
+            const int row = index / columns;
+            const math::Vec2 start{-680.0F + static_cast<float>(column) * 13.0F, -200.0F + static_cast<float>(row) * 13.0F};
+            const math::Vec2 target{40.0F + static_cast<float>(column) * 20.0F, -310.0F + static_cast<float>(row) * 20.0F};
+            const Crowd2D::AgentId id = crowd.addAgent({.position = start, .radius = 4.0F, .maxSpeed = 35.0F});
+            EXPECT_TRUE(crowd.setTarget(id, target));
+            ids.push_back(id);
         }
 
         return ids;
     }
 
-    [[nodiscard]] static float closestPair(const navigation2d::Crowd& crowd, const std::vector<navigation2d::Crowd::AgentId>& ids) {
-        float closest = std::numeric_limits<float>::infinity();
-        for (std::size_t first = 0; first < ids.size(); ++first) {
-            for (std::size_t second = first + 1; second < ids.size(); ++second) {
-                const float gap = math::Vec2::distance(crowd.getPosition(ids[first]), crowd.getPosition(ids[second])) - crowd.getRadius(ids[first]) - crowd.getRadius(ids[second]);
-                closest = std::min(closest, gap);
+    [[nodiscard]] static std::size_t countArrived(const Crowd2D& crowd, const std::vector<Crowd2D::AgentId>& ids, float within) {
+        std::size_t arrived = 0;
+        for (const Crowd2D::AgentId id : ids) {
+            const std::optional<math::Vec2> target = crowd.getTarget(id);
+            if (target && math::Vec2::distance(crowd.getPosition(id), *target) < within) {
+                ++arrived;
             }
         }
 
-        return closest;
+        return arrived;
     }
 };
 
-TEST_F(CrowdTest, SwapsSidesWithoutAgentsOverlapping) {
-    navigation2d::Crowd crowd;
-    const std::vector<navigation2d::Crowd::AgentId> ring = swapAcrossCircle(crowd, 8, 200.0F);
-
-    // Two columns cross each other head on, with their rows interleaved.
-    std::vector<navigation2d::Crowd::AgentId> ids = ring;
-    for (int row = 0; row < 10; ++row) {
-        const float y = 600.0F + static_cast<float>(row) * 20.0F;
-        ids.push_back(crowd.addAgent({.position = {-200.0F, y}, .radius = 8.0F, .maxSpeed = 60.0F}));
-        crowd.setTarget(ids.back(), {200.0F, y});
-        ids.push_back(crowd.addAgent({.position = {200.0F, y + 10.0F}, .radius = 8.0F, .maxSpeed = 60.0F}));
-        crowd.setTarget(ids.back(), {-200.0F, y + 10.0F});
-    }
-
-    EXPECT_EQ(crowd.getAgentCount(), 28U);
-
-    float closest = std::numeric_limits<float>::infinity();
-    for (int step = 0; step < 600; ++step) {
-        crowd.step(1.0F / 30.0F);
-        closest = std::min(closest, closestPair(crowd, ids));
-    }
-
-    EXPECT_GT(closest, -0.5F);
-
-    for (const navigation2d::Crowd::AgentId id : ids) {
-        ASSERT_TRUE(crowd.getTarget(id).has_value());
-        EXPECT_LT(math::Vec2::distance(crowd.getPosition(id), *crowd.getTarget(id)), 2.0F);
-        EXPECT_LE(crowd.getVelocity(id).getLength(), crowd.getMaxSpeed(id) + 1e-3F);
-    }
-}
-
-TEST_F(CrowdTest, WalksAroundObstaclesAndWalls) {
-    navigation2d::Crowd crowd;
-    const std::vector<math::Vec2> block{{-40.0F, -40.0F}, {-40.0F, 40.0F}, {40.0F, 40.0F}, {40.0F, -40.0F}};
-    crowd.addObstacle(block);
-    crowd.addObstacle(std::vector<math::Vec2>{{100.0F, -200.0F}, {100.0F, 200.0F}});
-    const navigation2d::Crowd::AgentId walker = crowd.addAgent({.position = {-150.0F, 45.0F}, .radius = 10.0F, .maxSpeed = 80.0F});
-    crowd.setTarget(walker, {60.0F, 60.0F});
-
-    for (int step = 0; step < 400; ++step) {
-        crowd.step(1.0F / 30.0F);
-        const math::Vec2 position = crowd.getPosition(walker);
-        EXPECT_FALSE(math::Geometry2D::contains(block, position));
-        EXPECT_LT(position.x, 100.0F);
-    }
-
-    EXPECT_LT(math::Vec2::distance(crowd.getPosition(walker), {60.0F, 60.0F}), 2.0F);
-
-    // A preferred velocity replaces the target, and the wall stops the agent that runs into it.
-    crowd.setPreferredVelocity(walker, {80.0F, 0.0F});
-    EXPECT_FALSE(crowd.getTarget(walker).has_value());
-    EXPECT_EQ(crowd.getPreferredVelocity(walker), (math::Vec2{80.0F, 0.0F}));
-
-    for (int step = 0; step < 200; ++step) {
-        crowd.step(1.0F / 30.0F);
-    }
-
-    EXPECT_LT(crowd.getPosition(walker).x, 100.0F - 10.0F + 0.5F);
-
-    crowd.clearObstacles();
-
-    for (int step = 0; step < 100; ++step) {
-        crowd.step(1.0F / 30.0F);
-    }
-
-    EXPECT_GT(crowd.getPosition(walker).x, 150.0F);
-}
-
-TEST_F(CrowdTest, StepsTheSameWayOnEveryThread) {
+TEST_F(Crowd2DTest, CrossesAPlazaWithFiveHundredAgentsWithoutAllocatingAsItSteps) {
     test::EngineFixture fixture;
-    navigation2d::Crowd serial;
-    navigation2d::Crowd parallel;
-    const std::vector<navigation2d::Crowd::AgentId> ids = swapAcrossCircle(serial, 300, 1500.0F);
-    swapAcrossCircle(parallel, 300, 1500.0F);
+    const NavMesh2D mesh = plaza();
+    Crowd2D crowd(mesh, {.maxAgents = 500, .maxAgentRadius = 4.0F});
+    const std::vector<Crowd2D::AgentId> ids = fillPlaza(crowd, 500);
+    core::JobSystem& jobs = fixture.engine().getJobs();
+
+    for (int step = 0; step < 20; ++step) {
+        crowd.step(kStep, &jobs);
+    }
+
+    // Once every agent has its path, a step on one thread allocates nothing.
+    {
+        const test::AllocationTracker tracker;
+        crowd.step(kStep, nullptr);
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+
+    int steps = 21;
+    for (; steps < 900 && countArrived(crowd, ids, 10.0F) < ids.size(); ++steps) {
+        crowd.step(kStep, &jobs);
+    }
+
+    for (const Crowd2D::AgentId id : ids) {
+        EXPECT_EQ(crowd.getState(id), Crowd2D::AgentState::Walking);
+        EXPECT_TRUE(crowd.getPosition(id).isFinite());
+        EXPECT_FALSE(crowd.isPartial(id));
+    }
+    EXPECT_EQ(countArrived(crowd, ids, 10.0F), ids.size());
+    EXPECT_LT(steps, 900);
+}
+
+TEST_F(Crowd2DTest, StepsTheSameOnOneThreadAsOnManyAndReadsEveryAgentAtOnce) {
+    test::EngineFixture fixture;
+    const NavMesh2D mesh = plaza();
+    Crowd2D serial(mesh, {.maxAgents = 200});
+    Crowd2D parallel(mesh, {.maxAgents = 200});
+    fillPlaza(serial, 200);
+    fillPlaza(parallel, 200);
 
     for (int step = 0; step < 60; ++step) {
-        serial.step(1.0F / 30.0F);
-        parallel.step(1.0F / 30.0F, &fixture.engine().getJobs());
+        serial.step(kStep, nullptr);
+        parallel.step(kStep, &fixture.engine().getJobs());
     }
 
-    for (const navigation2d::Crowd::AgentId id : ids) {
-        EXPECT_EQ(serial.getPosition(id), parallel.getPosition(id));
-    }
+    std::vector<float> serialPositions(serial.getAgentCount() * 2);
+    std::vector<float> parallelPositions(parallel.getAgentCount() * 2);
+    serial.readPositions(serialPositions);
+    parallel.readPositions(parallelPositions);
+    EXPECT_EQ(serialPositions, parallelPositions);
+
+    const math::Vec2 first = serial.getPosition(serial.getAgents()[0]);
+    EXPECT_EQ(serialPositions[0], first.x);
+    EXPECT_EQ(serialPositions[1], first.y);
+
+    // Targets for every agent at once take two numbers for each agent in the order of the agents.
+    std::vector<float> targets(serial.getAgentCount() * 2, -600.0F);
+    serial.setTargets(targets);
+    const std::optional<math::Vec2> target = serial.getTarget(serial.getAgents()[0]);
+    ASSERT_TRUE(target.has_value());
+    EXPECT_NEAR(target->x, -600.0F, 1e-3F);
+    EXPECT_THROW(serial.readVelocities(std::span(targets).first(3)), std::invalid_argument);
 }
 
-TEST_F(CrowdTest, FlocksAndManagesAgents) {
-    navigation2d::Crowd crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
-    const navigation2d::Crowd::AgentId left = crowd.addAgent({.position = {-60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
-    const navigation2d::Crowd::AgentId right = crowd.addAgent({.position = {60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
+TEST_F(Crowd2DTest, CrossesLinksByTheirKindAndReportsEachEntry) {
+    SourceGeometry2D source;
+    source.addBox({-110.0F, 0.0F}, {100.0F, 200.0F});
+    source.addBox({110.0F, 0.0F}, {100.0F, 200.0F});
+    source.addLink({.start = {-15.0F, -100.0F}, .end = {15.0F, -100.0F}, .kind = NavLink2D::Kind::Teleport});
+    source.addLink({.start = {-15.0F, 0.0F}, .end = {15.0F, 0.0F}, .kind = NavLink2D::Kind::Ladder});
+    source.addLink({.start = {-15.0F, 100.0F}, .end = {15.0F, 100.0F}, .kind = NavLink2D::Kind::Jump});
+    const NavMesh2D mesh = NavMesh2D::build(source, NavMeshSettings2D{});
+    Crowd2D crowd(mesh);
 
+    const Crowd2D::AgentId teleporting = crowd.addAgent({.position = {-60.0F, -100.0F}, .radius = 4.0F});
+    const Crowd2D::AgentId climbing = crowd.addAgent({.position = {-60.0F, 0.0F}, .radius = 4.0F, .climbSpeed = 7.5F});
+    const Crowd2D::AgentId waiting = crowd.addAgent({.position = {-60.0F, 100.0F}, .radius = 4.0F, .linkTraversal = Crowd2D::LinkTraversal::Manual});
+    crowd.setTarget(teleporting, {60.0F, -100.0F});
+    crowd.setTarget(climbing, {60.0F, 0.0F});
+    crowd.setTarget(waiting, {60.0F, 100.0F});
+
+    std::vector<Crowd2D::LinkEntry> entries;
+    int climbSteps = 0;
+    for (int step = 0; step < 100; ++step) {
+        crowd.step(kStep);
+        entries.insert(entries.end(), crowd.getLinkEntries().begin(), crowd.getLinkEntries().end());
+        climbSteps += crowd.getState(climbing) == Crowd2D::AgentState::OnLink ? 1 : 0;
+    }
+
+    ASSERT_EQ(entries.size(), 3U);
+    EXPECT_EQ(entries[0].kind, NavLink2D::Kind::Teleport);
+    EXPECT_EQ(entries[0].agent, teleporting);
+    EXPECT_GT(crowd.getPosition(teleporting).x, 50.0F);
+
+    // A ladder of 30 units at 7.5 units a second takes four seconds besides the walk to its start.
+    EXPECT_GE(climbSteps, 40);
+    EXPECT_GT(crowd.getPosition(climbing).x, 50.0F);
+
+    // A manual crossing waits at the start of the link until the app lets it go.
+    EXPECT_EQ(crowd.getState(waiting), Crowd2D::AgentState::OnLink);
+    EXPECT_LT(crowd.getPosition(waiting).x, 0.0F);
+    EXPECT_TRUE(crowd.completeLink(waiting));
     for (int step = 0; step < 60; ++step) {
-        crowd.step(1.0F / 30.0F);
+        crowd.step(kStep);
     }
-
-    EXPECT_LT(math::Vec2::distance(crowd.getPosition(left), crowd.getPosition(right)), 100.0F);
-    EXPECT_EQ(crowd.getFlocking().cohesion, 1.0F);
-    crowd.setFlocking({.separation = 2.0F});
-    EXPECT_EQ(crowd.getFlocking().separation, 2.0F);
-
-    EXPECT_TRUE(crowd.removeAgent(left));
-    EXPECT_FALSE(crowd.removeAgent(left));
-    EXPECT_FALSE(crowd.hasAgent(left));
-    EXPECT_EQ(crowd.getAgentCount(), 1U);
-
-    // An agent that takes the slot of a removed one gets an id of its own, so the stale id names no agent.
-    const navigation2d::Crowd::AgentId next = crowd.addAgent({});
-    EXPECT_NE(next, left);
-    EXPECT_TRUE(crowd.hasAgent(next));
-    EXPECT_FALSE(crowd.hasAgent(left));
-    EXPECT_THROW(crowd.setPosition(left, {5.0F, 6.0F}), std::out_of_range);
-    EXPECT_FALSE(crowd.removeAgent(left));
-    crowd.setPosition(next, {5.0F, 6.0F});
-    EXPECT_EQ(crowd.getPosition(next), (math::Vec2{5.0F, 6.0F}));
-    crowd.clearTarget(next);
-
-    EXPECT_THROW((void)crowd.getPosition(99), std::out_of_range);
-    EXPECT_THROW((void)crowd.addAgent({.radius = -1.0F}), std::invalid_argument);
-    EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(crowd.step(0.0F), std::invalid_argument);
+    EXPECT_GT(crowd.getPosition(waiting).x, 50.0F);
 }
 
-TEST(SteeringTest, AlignsCoheresAndAvoidsObstacles) {
-    const navigation2d::SteeringAgent agent{.position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    const std::vector<math::Vec2> headings{{0.0F, 30.0F}, {0.0F, 10.0F}};
-    EXPECT_EQ(agent.alignment(headings), math::Vec2(-10.0F, 100.0F));
-    EXPECT_EQ(agent.alignment({}), math::Vec2());
-    const std::vector<math::Vec2> flock{{20.0F, 0.0F}, {40.0F, 0.0F}};
-    EXPECT_EQ(agent.cohesion(flock), math::Vec2(90.0F, 0.0F));
-    EXPECT_EQ(agent.cohesion({}), math::Vec2());
+TEST_F(Crowd2DTest, KeepsIdsOfRemovedAgentsFromNamingNewOnes) {
+    const NavMesh2D mesh = plaza();
+    Crowd2D crowd(mesh, {.maxAgents = 2});
+    const Crowd2D::AgentId first = crowd.addAgent({.position = {-100.0F, 0.0F}});
+    EXPECT_TRUE(crowd.removeAgent(first));
+    const Crowd2D::AgentId second = crowd.addAgent({.position = {-100.0F, 0.0F}});
+    EXPECT_NE(first, second);
+    EXPECT_FALSE(crowd.hasAgent(first));
+    EXPECT_TRUE(crowd.hasAgent(second));
 
-    // A rock slightly left of the path pushes the agent to the other side, harder when it is closer.
-    const std::vector<math::Circle2D> rocks{{{50.0F, -5.0F}, 10.0F}, {{200.0F, 0.0F}, 10.0F}};
-    const math::Vec2 swerve = agent.avoid(rocks, 100.0F);
-    EXPECT_EQ(swerve.x, 0.0F);
-    EXPECT_GT(swerve.y, 0.0F);
-    EXPECT_GT(swerve.y, agent.avoid(std::vector<math::Circle2D>{{{80.0F, -5.0F}, 10.0F}}, 100.0F).y);
-    EXPECT_EQ(agent.avoid(rocks, 20.0F), math::Vec2());
-    const navigation2d::SteeringAgent resting{.position = {}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    EXPECT_EQ(resting.avoid(rocks, 100.0F), math::Vec2());
-    EXPECT_NE(agent.avoid(std::vector<math::Circle2D>{{{50.0F, 0.0F}, 10.0F}}, 100.0F), math::Vec2());
-}
-
-// An agent on its target or on its threat has no direction to steer along, so it wants to stop, while a position that is not a number raises the error of the vector.
-TEST(SteeringTest, StopsWhereNoDirectionLeadsAndRefusesPositionsThatAreNotNumbers) {
-    const navigation2d::SteeringAgent agent{.position = {10.0F, 20.0F}, .velocity = {3.0F, -4.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
-    EXPECT_EQ(agent.seek({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));
-    EXPECT_EQ(agent.flee({10.0F, 20.0F}), math::Vec2(-3.0F, 4.0F));
-    EXPECT_EQ(agent.seek({110.0F, 20.0F}), math::Vec2(97.0F, 4.0F));
-    EXPECT_THROW(static_cast<void>(agent.seek({std::nanf(""), 0.0F})), std::invalid_argument);
-    EXPECT_EQ(agent.cohesion(std::vector<math::Vec2>{{10.0F, 20.0F}}), math::Vec2(-3.0F, 4.0F));
-}
-
-// Every edge of an obstacle needs a direction, and an agent right at the center of its flock or right on the corner of an obstacle still steps.
-TEST_F(CrowdTest, RefusesObstaclesWithRepeatedPointsAndStepsAgentsWithoutADirection) {
-    navigation2d::Crowd crowd({.separation = 0.0F, .alignment = 0.0F, .cohesion = 1.0F});
-    EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.0F, 0.0F}, {10.0F, 0.0F}}), std::invalid_argument);
-    EXPECT_THROW(crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {0.0F, 0.0F}}), std::invalid_argument);
-    crowd.addObstacle(std::vector<math::Vec2>{{100.0F, 0.0F}, {110.0F, 0.0F}, {110.0F, 10.0F}, {100.0F, 0.0F}});
-
-    crowd.addObstacle(std::vector<math::Vec2>{{0.0F, 0.0F}, {40.0F, 0.0F}, {40.0F, 40.0F}, {0.0F, 40.0F}});
-    const navigation2d::Crowd::AgentId cornered = crowd.addAgent({.position = {0.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
-    const navigation2d::Crowd::AgentId first = crowd.addAgent({.position = {-60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
-    const navigation2d::Crowd::AgentId second = crowd.addAgent({.position = {-60.0F, 0.0F}, .radius = 5.0F, .maxSpeed = 40.0F});
-    crowd.setTarget(cornered, {-30.0F, -30.0F});
-    for (int step = 0; step < 30; ++step) {
-        crowd.step(1.0F / 30.0F);
+    static_cast<void>(crowd.addAgent({.position = {-120.0F, 0.0F}}));
+    try {
+        static_cast<void>(crowd.addAgent({.position = {-140.0F, 0.0F}}));
+        FAIL() << "A full crowd took another agent.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string(error.what()), "The crowd is full with its 2 agents, the \"maxAgents\" it was made with.");
     }
 
-    for (const navigation2d::Crowd::AgentId id : {cornered, first, second}) {
-        const math::Vec2 position = crowd.getPosition(id);
-        EXPECT_TRUE(std::isfinite(position.x) && std::isfinite(position.y));
-    }
-
-    EXPECT_LT(crowd.getPosition(cornered).x, 0.0F);
+    // An agent far from the mesh stays where it was put until it moves onto the mesh.
+    Crowd2D lost(mesh);
+    const Crowd2D::AgentId away = lost.addAgent({.position = {5000.0F, 0.0F}});
+    EXPECT_EQ(lost.getState(away), Crowd2D::AgentState::Invalid);
+    EXPECT_TRUE(lost.setPosition(away, {0.0F, 300.0F}));
+    EXPECT_EQ(lost.getState(away), Crowd2D::AgentState::Walking);
 }
 
 } // namespace haylen::navigation2d

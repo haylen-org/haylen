@@ -2,18 +2,18 @@
 
 namespace haylen::navigation3d {
 
-math::Vec3 TileIndex::getCorner(const SourceGeometry& source, std::size_t triangle, std::size_t corner) noexcept {
+math::Vec3 TileIndex::getCorner(const SourceGeometry3D& source, std::size_t triangle, std::size_t corner) noexcept {
     const auto vertex = static_cast<std::size_t>(source.getTriangles()[triangle * 3 + corner]) * 3;
     const std::vector<float>& vertices = source.getVertices();
     return {vertices[vertex], vertices[vertex + 1], vertices[vertex + 2]};
 }
 
-math::Box3D TileIndex::getTriangleBounds(const SourceGeometry& source, std::size_t triangle) noexcept {
+math::Box3D TileIndex::getTriangleBounds(const SourceGeometry3D& source, std::size_t triangle) noexcept {
     const math::Vec3 first = getCorner(source, triangle, 0);
     return math::Box3D{first, first}.merged(getCorner(source, triangle, 1)).merged(getCorner(source, triangle, 2));
 }
 
-TileIndex::TileIndex(const SourceGeometry& source, const TileGrid& tileGrid, float cellSize) : grid(&tileGrid) {
+TileIndex::TileIndex(const SourceGeometry3D& source, const TileGrid& tileGrid, float cellSize) : grid(&tileGrid) {
     const float border = static_cast<float>(tileGrid.borderCells) * cellSize;
     const math::Vec3 reach{border, 0.0F, border};
     const std::size_t triangleCount = source.getTriangleCount();
@@ -51,7 +51,7 @@ std::span<const std::int32_t> TileIndex::getTriangles(int x, int z) const noexce
     return std::span<const std::int32_t>(triangles).subspan(offsets[column], offsets[column + 1] - offsets[column]);
 }
 
-void TileIndex::collect(const SourceGeometry& source, const TileGrid& grid, float cellSize, int x, int z, std::vector<std::int32_t>& triangles) {
+void TileIndex::collect(const SourceGeometry3D& source, const TileGrid& grid, float cellSize, int x, int z, std::vector<std::int32_t>& triangles) {
     const math::Box3D area = grid.getBakeBounds(x, z, cellSize);
     triangles.clear();
     for (std::size_t triangle = 0; triangle < source.getTriangleCount(); ++triangle) {

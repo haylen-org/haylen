@@ -63,19 +63,20 @@ math::Vec3 VolumeSearch3D::getEntry(const NavVolume3D::State& state, std::uint32
     return shared.clamp(point);
 }
 
-bool VolumeSearch3D::findPath(const NavVolume3D& volume, math::Vec3 start, math::Vec3 goal, NavVolume3D::Path& path, const NavVolume3D::QueryOptions& options) {
+void VolumeSearch3D::findPath(const NavVolume3D& volume, math::Vec3 start, math::Vec3 goal, NavVolume3D::Path& path, const NavVolume3D::QueryOptions& options) {
     options.validate();
     const NavVolume3D::State& state = *volume.state;
-    const QueryFilter defaultFilter;
-    const QueryFilter& filter = options.filter != nullptr ? *options.filter : defaultFilter;
+    const NavQueryFilter3D defaultFilter;
+    const NavQueryFilter3D& filter = options.filter != nullptr ? *options.filter : defaultFilter;
     path.points.clear();
-    path.partial = false;
+    path.status = NavVolume3D::Path::Status::Complete;
     path.length = 0.0F;
 
     const std::optional<std::pair<std::uint32_t, math::Vec3>> from = state.findNearest(start, options.searchExtents, filter);
     const std::optional<std::pair<std::uint32_t, math::Vec3>> to = state.findNearest(goal, options.searchExtents, filter);
     if (!from || !to) {
-        return false;
+        path.status = NavVolume3D::Path::Status::Outside;
+        return;
     }
 
     const auto [startCell, startPoint] = *from;
@@ -140,13 +141,12 @@ bool VolumeSearch3D::findPath(const NavVolume3D& volume, math::Vec3 start, math:
         }
     }
 
-    path.partial = !found;
+    path.status = found ? NavVolume3D::Path::Status::Complete : NavVolume3D::Path::Status::Partial;
     const math::Vec3 end = found ? goalPoint : state.getCellBox(records[closest].cell).clamp(goalPoint);
     buildPath(state, closest, end, options, filter, path);
-    return true;
 }
 
-void VolumeSearch3D::buildPath(const NavVolume3D::State& state, std::uint32_t last, math::Vec3 end, const NavVolume3D::QueryOptions& options, const QueryFilter& filter, NavVolume3D::Path& path) {
+void VolumeSearch3D::buildPath(const NavVolume3D::State& state, std::uint32_t last, math::Vec3 end, const NavVolume3D::QueryOptions& options, const NavQueryFilter3D& filter, NavVolume3D::Path& path) {
     corridor.clear();
     corners.clear();
     for (std::uint32_t record = last; record != kNone; record = records[record].parent) {

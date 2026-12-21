@@ -7,23 +7,23 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
 
 namespace haylen::lua {
 
-template <> struct Type<haylen::navigation3d::SourceGeometry> {
-    static constexpr const char* kName = "haylen.SourceGeometry";
-    using Storage = std::shared_ptr<haylen::navigation3d::SourceGeometry>;
+template <> struct Type<haylen::navigation3d::SourceGeometry3D> {
+    static constexpr const char* kName = "haylen.SourceGeometry3D";
+    using Storage = std::shared_ptr<haylen::navigation3d::SourceGeometry3D>;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::lua::navigation3d {
 
-// Installs the `SourceGeometry` class, the world that a navigation mesh bakes from, with its meshes, shapes, heightfields, volumes and links.
+// Installs the `SourceGeometry3D` class, the world that a navigation mesh bakes from, with its meshes, shapes, heightfields, volumes and links.
 class GeometryBinding final {
   public:
     static constexpr std::array<std::string_view, 2> kMeshFields{"transform", "area"};
@@ -32,11 +32,11 @@ class GeometryBinding final {
 
     static void install(lua_State* L);
 
-    // Creates an empty geometry with `newGeometry()`.
+    // Creates an empty geometry with `newSourceGeometry()`.
     static int create(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::navigation3d::SourceGeometry& check(lua_State* L);
+    [[nodiscard]] static haylen::navigation3d::SourceGeometry3D& check(lua_State* L);
     [[nodiscard]] static std::string readArea(lua_State* L, int index);
     [[nodiscard]] static std::vector<haylen::math::Vec3> readPoints(lua_State* L, int index);
 
@@ -57,7 +57,7 @@ class GeometryBinding final {
     static int triangleAreas(lua_State* L);
     static int volumes(lua_State* L);
     static int links(lua_State* L);
-    static void pushArea(lua_State* L, const haylen::navigation3d::SourceGeometry& self, std::uint8_t area);
+    static void pushArea(lua_State* L, const haylen::navigation3d::SourceGeometry3D& self, std::uint8_t area);
 };
 
 } // namespace haylen::lua::navigation3d

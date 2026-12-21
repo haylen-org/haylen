@@ -2,13 +2,13 @@
 
 #include <stdexcept>
 
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::test {
 
 std::vector<std::uint8_t> DamagedNavMeshes::bake(bool obstacles) {
-    navigation3d::SourceGeometry source;
+    navigation3d::SourceGeometry3D source;
     const std::vector<math::Vec3> corners{{-10.0F, 0.0F, -10.0F}, {-10.0F, 0.0F, 10.0F}, {10.0F, 0.0F, 10.0F}, {10.0F, 0.0F, -10.0F}};
     const std::vector<std::uint32_t> indices{0, 1, 2, 0, 2, 3};
     source.addMesh(corners, indices);
@@ -16,10 +16,10 @@ std::vector<std::uint8_t> DamagedNavMeshes::bake(bool obstacles) {
     source.addVolume({.outline = {{-10.0F, 0.0F, 6.0F}, {-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 6.0F}}, .bottom = -1.0F, .top = 1.0F, .area = "road"});
     source.addLink({.start = {-1.0F, 0.0F, -5.0F}, .end = {1.0F, 0.0F, -5.0F}});
 
-    navigation3d::BuildSettings settings;
+    navigation3d::NavMeshSettings3D settings;
     settings.tileSize = 6.0F;
     settings.obstacles = obstacles;
-    return navigation3d::NavMesh::build(source, settings).encode();
+    return navigation3d::NavMesh3D::build(source, settings).encode();
 }
 
 const std::vector<std::uint8_t>& DamagedNavMeshes::getRoom(bool obstacles) {
@@ -44,7 +44,7 @@ std::vector<std::uint8_t> DamagedNavMeshes::damage(std::span<const std::uint8_t>
 
 void DamagedNavMeshes::read(std::span<const std::uint8_t> bytes) {
     try {
-        const navigation3d::NavMesh mesh = navigation3d::NavMesh::decode(bytes, "fuzz.navmesh");
+        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::decode(bytes, "fuzz.navmesh");
         math::Random random(1);
         static_cast<void>(mesh.findPath({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));
         static_cast<void>(mesh.raycast({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));

@@ -219,14 +219,14 @@ world:addBody({type = 'static', shape = field:newCollisionShape()})
 
 ### terrain:addTo(geometry, options)
 
-Adds every triangle of the terrain to a [`SourceGeometry`](navigation3d.md#sourcegeometry) of a navigation mesh. The table `options` takes `area`, `ground` by default.
+Adds every triangle of the terrain to a [`SourceGeometry3D`](navigation3d.md#sourcegeometry3d) of a navigation mesh. The table `options` takes `area`, `ground` by default.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
 local terrain3d = require('haylen.terrain3d')
 
 local field = terrain3d.newTerrain({resolution = 17, size = 16, chunkCells = 4})
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 field:addTo(level, {area = 'grass'})
 print(level.triangleCount) -- 512
 ```

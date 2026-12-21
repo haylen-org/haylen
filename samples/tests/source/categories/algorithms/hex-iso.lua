@@ -16,7 +16,7 @@ local hexes = navigation2d.newGrid(18, 14, {topology = 'hexagonal'})  -- Shifted
 local columns = navigation2d.newGrid(22, 12, {topology = 'hexagonal', staggerX = true})
 local diamonds = navigation2d.newGrid(12, 26, {topology = 'staggered'})
 local isometric = navigation2d.newGrid(14, 14)  -- Isometric maps step like square ones.
-local path, cost = hexes:findPath(0, 0, 17, 13)  -- Steps through the six sides.]]
+local path, cost = hexes:findPath({0, 0}, {17, 13})  -- Steps through the six sides.]]
 
 local kRadius = 26
 local kSqrt3 = math.sqrt(3)
@@ -89,7 +89,7 @@ end
 
 function HexIso:setWall(column, row, wall)
     self.walls[row * self.shape.columns + column] = wall or nil
-    self.grid:setWalkable(column, row, not wall)
+    self.grid:setWalkable({column, row}, not wall)
 end
 
 function HexIso:center(column, row)
@@ -113,7 +113,7 @@ function HexIso:cellAt(x, y)
 end
 
 function HexIso:search()
-    self.path, self.cost = self.grid:findPath(self.start[1], self.start[2], self.goal[1], self.goal[2])
+    self.path, self.cost = self.grid:findPath({self.start[1], self.start[2]}, {self.goal[1], self.goal[2]})
 end
 
 function HexIso:update(dt)

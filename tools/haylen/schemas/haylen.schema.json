@@ -284,7 +284,7 @@
             "type": "array",
             "description": "The modules of the engine that the app keeps, which the engine applies before any plugin starts. Without the key the app keeps every module.",
             "uniqueItems": true,
-            "items": {"enum": ["animation2d", "particles2d", "physics2d", "tiled", "graphics3d", "gltf", "animation3d", "navigation3d", "physics3d"]}
+            "items": {"enum": ["animation2d", "particles2d", "physics2d", "navigation2d", "tiled", "graphics3d", "gltf", "animation3d", "navigation3d", "physics3d"]}
         },
         "native": {
             "type": "object",

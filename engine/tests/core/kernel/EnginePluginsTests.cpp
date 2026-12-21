@@ -276,7 +276,7 @@ TEST_F(EnginePluginsTest, KeepsOnlyTheModulesOfTheEngineThatTheModulesListNames)
         (void)Engine::createPlugins(platform::Player::getEngineSetup(), emptyApplication, {.remove = {}, .choose = {}, .modules = std::vector<std::string>{"physics4d"}});
         FAIL() << "The set kept a module that the engine does not have.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "The \"modules\" list of \"haylen.json\" names \"physics4d\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".");
+        EXPECT_STREQ(error.what(), "The \"modules\" list of \"haylen.json\" names \"physics4d\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"navigation2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".");
     }
 }
 

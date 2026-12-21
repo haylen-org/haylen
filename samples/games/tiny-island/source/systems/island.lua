@@ -29,7 +29,7 @@ function island.new()
         local right, bottom = self.map:worldToCell(wall.x + wall.width - 1, wall.y + wall.height - 1)
         for row = top, bottom do
             for column = left, right do
-                self.grid:setWalkable(column, row, false)
+                self.grid:setWalkable({column, row}, false)
             end
         end
     end
@@ -52,7 +52,7 @@ end
 
 function island:walkable(x, y)
     local column, row = self.map:worldToCell(x, y)
-    return self.grid:contains(column, row) and self.grid:walkable(column, row)
+    return self.grid:contains({column, row}) and self.grid:walkable({column, row})
 end
 
 -- Whether a point lies on a worn path, whose tiles sit half a cell right and down, so four of them touch every cell.
@@ -100,7 +100,7 @@ end
 function island:path(fromX, fromY, toX, toY)
     local startColumn, startRow = self.map:worldToCell(fromX, fromY)
     local goalColumn, goalRow = self.map:worldToCell(toX, toY)
-    local cells = self.grid:findPath(startColumn, startRow, goalColumn, goalRow, {diagonal = true, smooth = true})
+    local cells = self.grid:findPath({startColumn, startRow}, {goalColumn, goalRow}, {diagonal = true, smooth = true})
     if not cells then
         return nil
     end

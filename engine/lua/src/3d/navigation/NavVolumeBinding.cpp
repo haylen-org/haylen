@@ -27,6 +27,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "math/Geometry3DBinding.hpp"
 
 namespace haylen::lua::navigation3d {
 
@@ -35,7 +36,7 @@ ScriptedNavVolume3D& NavVolumeBinding::check(lua_State* L) {
 }
 
 int NavVolumeBinding::build(lua_State* L) {
-    const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
+    const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2);
     auto volume = std::make_shared<const haylen::navigation3d::NavVolume3D>(haylen::navigation3d::NavVolume3D::build(geometry, settings));
     lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(volume);
@@ -45,13 +46,13 @@ int NavVolumeBinding::build(lua_State* L) {
 
 // The bake reads a copy of the geometry, so the app may change its geometry while the bake runs.
 int NavVolumeBinding::buildAsync(lua_State* L) {
-    const haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
+    const haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
     const haylen::navigation3d::NavVolume3D::Settings settings = NavigationOptions::readVolumeSettings(L, 2, lua::Promise::kTieOptions);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
+    haylen::navigation3d::NavVolume3D::buildAsync(engine.getJobs(), std::make_shared<const haylen::navigation3d::SourceGeometry3D>(geometry), settings, [&engine, promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result) {
         settleBuild(engine, promise, std::move(result));
     });
     // clang-format on
@@ -72,25 +73,16 @@ void NavVolumeBinding::settleBuild(haylen::core::Engine& engine, const lua::Prom
     promise.resolveWith([volume](lua_State* state) { lua::Userdata::emplace<ScriptedNavVolume3D>(state, volume); });
 }
 
-void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
-    // clang-format off
-    promise.settle(std::move(result), [](lua_State* state, const std::optional<haylen::navigation3d::NavVolume3D::Path>& path) {
-        if (!path) {
-            lua_pushnil(state);
-            return;
-        }
-
-        pushPath(state, *path);
-    });
-    // clang-format on
+void NavVolumeBinding::settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D::Path> result) {
+    promise.settle(std::move(result), [](lua_State* state, const haylen::navigation3d::NavVolume3D::Path& path) { pushPath(state, path); });
 }
 
 void NavVolumeBinding::pushPath(lua_State* L, const haylen::navigation3d::NavVolume3D::Path& path) {
     lua_createtable(L, 0, 3);
     lua::Stack::push(L, path.points);
     lua_setfield(L, -2, "points");
-    lua::Stack::push(L, path.partial);
-    lua_setfield(L, -2, "partial");
+    lua::Stack::push(L, path.status);
+    lua_setfield(L, -2, "status");
     lua::Stack::push(L, path.length);
     lua_setfield(L, -2, "length");
 }
@@ -99,16 +91,12 @@ void NavVolumeBinding::pushArea(lua_State* L, const haylen::navigation3d::NavVol
     lua::Stack::push(L, std::string_view(volume.getAreas()[area - 1U]));
 }
 
-// Finds a path with `findPath(start, goal[, options])` and returns `{points, partial, length}`, or `nil` when the start or the goal is not near open space.
+// Finds a path with `findPath(start, goal[, options])` and returns `{points, status, length}`.
 int NavVolumeBinding::findPath(lua_State* L) {
     ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
     haylen::navigation3d::NavVolume3D::Path path;
-    if (!self.search.findPath(*self.volume, lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), path, options)) {
-        lua_pushnil(L);
-        return 1;
-    }
-
+    self.search.findPath(*self.volume, lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), path, options);
     pushPath(L, path);
     return 1;
 }
@@ -121,7 +109,7 @@ int NavVolumeBinding::findPathAsync(lua_State* L) {
     const lua::Promise promise(engine);
 
     // clang-format off
-    self.volume->findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result) {
+    self.volume->findPathAsync(engine.getJobs(), lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options, [promise](haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D::Path> result) {
         settlePath(promise, std::move(result));
     });
     // clang-format on
@@ -148,27 +136,11 @@ int NavVolumeBinding::findNearest(lua_State* L) {
     return 1;
 }
 
-// Casts a line with `raycast(start, end[, options])` and returns `{hit, fraction, position, normal}`, or `nil` when the start is not in open space.
+// Casts a line with `raycast(start, end[, options])` and returns `{point, normal, distance, fraction}`, or `nil` when the line reaches its end.
 int NavVolumeBinding::raycast(lua_State* L) {
     const ScriptedNavVolume3D& self = check(L);
     const haylen::navigation3d::NavVolume3D::QueryOptions options = NavigationOptions::readVolumeQuery(L, 4);
-    const std::optional<haylen::navigation3d::NavVolume3D::RayHit> hit = self.volume->raycast(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options);
-    if (!hit) {
-        lua_pushnil(L);
-        return 1;
-    }
-
-    lua_createtable(L, 0, 4);
-    lua::Stack::push(L, hit->hit);
-    lua_setfield(L, -2, "hit");
-    lua::Stack::push(L, hit->fraction);
-    lua_setfield(L, -2, "fraction");
-    lua::Stack::push(L, hit->position);
-    lua_setfield(L, -2, "position");
-    if (hit->hit) {
-        lua::Stack::push(L, hit->normal);
-        lua_setfield(L, -2, "normal");
-    }
+    lua::math::Geometry3DBinding::pushHit(L, self.volume->raycast(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<haylen::math::Vec3>(L, 3), options));
     return 1;
 }
 

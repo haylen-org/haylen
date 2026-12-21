@@ -1,4 +1,4 @@
--- A navigation mesh built on a worker thread from a boundary and obstacles, with funnel paths that keep an agent radius clear, and obstacles added or removed by the player.
+-- A navigation mesh built in tiles on worker threads from a floor and rocks, with funnel paths that keep an agent radius clear, and crates that the player adds or removes, which rebuild only the tiles they touch.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -13,10 +13,13 @@ local Art = require('categories.algorithms.art')
 local NavMesh = haylen.class('NavMesh', AlgorithmTest)
 
 NavMesh.code = [[
-local mesh = navigation2d.buildNavMeshAsync(boundary, rocks):await()  -- Inside a coroutine.
-local crate = mesh:addObstacle({{100, 0}, {180, 0}, {180, 60}, {100, 60}})
-local x, y = mesh:closestPoint(400, 380)
-local path, length = mesh:findPath(agent.x, agent.y, x, y, 20)  -- Keeps a radius of 20 clear.
+local floor = navigation2d.newSourceGeometry()
+floor:addPolygon(boundary)
+floor:addBox(rock.center, rock.halfExtents, {rotation = rock.rotation, area = 'none'})
+local mesh = navigation2d.buildNavMeshAsync(floor, {tileSize = 256}):await()  -- Inside a coroutine.
+local crate = mesh:addObstacle({shape = 'box', position = {140, 30}, halfExtents = {40, 30}})
+local goal = mesh:findNearest({400, 380}).position
+local path = mesh:findPath(agent.position, goal, {radius = 20})  -- Keeps a radius of 20 clear.
 mesh:removeObstacle(crate)]]
 
 local kBoundary = {{-740, -400}, {740, -400}, {740, 400}, {140, 400}, {140, 300}, {-140, 300}, {-140, 400}, {-740, 400}}
@@ -26,7 +29,7 @@ NavMesh.ringSteps = 48
 
 function NavMesh:enter()
     self:frame{
-        hint = 'Tap or click to send the agent there, or to add and remove crates with the other brushes. The rocks come from the first build on a worker thread. Paths turn only at corners and skip gaps narrower than the agent. R or the X button places new obstacles.',
+        hint = 'Tap or click to send the agent there, or to add and remove crates with the other brushes. The rocks come from the first build on worker threads, and each crate rebuilds only the tiles it touches. Paths turn only at corners and skip gaps narrower than the agent. R or the X button places new obstacles.',
         code = NavMesh.code,
         controls = {
             ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'walk', text = 'Walk there'}, {id = 'add', text = 'Add a crate'}, {id = 'remove', text = 'Remove a crate'}}, selected = 'walk', onChange = function(event) self.brush = event.value end}},
@@ -47,6 +50,7 @@ function NavMesh:enter()
     self:build()
 end
 
+-- A turned box around a point, with its corners for drawing and for finding the box under a tap.
 function NavMesh:randomObstacle(x, y)
     local width, height, angle = self.random:range(60, 180), self.random:range(40, 120), self.random:range(0, math.pi)
     local cos, sin = math.cos(angle), math.sin(angle)
@@ -55,10 +59,10 @@ function NavMesh:randomObstacle(x, y)
         local cx, cy = corner[1] * width / 2, corner[2] * height / 2
         points[#points + 1] = {x + cx * cos - cy * sin, y + cx * sin + cy * cos}
     end
-    return points
+    return {center = {x, y}, halfExtents = {width / 2, height / 2}, rotation = angle, points = points}
 end
 
--- The rocks build into the first mesh on a worker thread, and later crates rebuild it on the next query.
+-- The rocks build into the first mesh in tiles on worker threads, and later crates rebuild the tiles they touch.
 function NavMesh:build()
     self.rocks, self.crates = {}, {}
     -- Rocks keep apart from each other and from the corner where the agent starts, so none overlap.
@@ -74,19 +78,44 @@ function NavMesh:build()
             self.rocks[#self.rocks + 1] = self:randomObstacle(x, y)
         end
     end
-    self.mesh, self.path = nil, nil
+    local floor = navigation2d.newSourceGeometry()
+    floor:addPolygon(kBoundary)
+    for _, rock in ipairs(self.rocks) do
+        floor:addBox(rock.center, rock.halfExtents, {rotation = rock.rotation, area = 'none'})
+    end
+    self.mesh, self.path, self.triangles = nil, nil, nil
     local rocks, started = self.rocks, haylen.elapsed()
     haylen.spawn(function()
-        local mesh = navigation2d.buildNavMeshAsync(kBoundary, rocks):await()
+        local mesh = navigation2d.buildNavMeshAsync(floor, {tileSize = 256}):await()
         if mesh == nil or rocks ~= self.rocks then
             return
         end
         self.mesh = mesh
         self.buildLatency = (haylen.elapsed() - started) * 1000
         -- The agent sets off for the far corner as soon as the mesh is ready, so the funnel shows at once.
-        local x, y = mesh:closestPoint(660, 330)
-        self.goal = {x, y}
-        self:route()
+        self.goal = mesh:findNearest({660, 330}).position
+        self:refresh()
+    end, {owner = self})
+end
+
+-- Reads the triangles of the mesh once for each change for the drawing, and routes the agent again.
+function NavMesh:refresh()
+    local corners = self.mesh:triangles()
+    self.triangles = {}
+    for first = 1, #corners, 6 do
+        self.triangles[#self.triangles + 1] = {corners[first], corners[first + 1], corners[first + 2], corners[first + 3], corners[first + 4], corners[first + 5]}
+    end
+    self:route()
+end
+
+-- Waits until the crates rebuilt the tiles they touch, then shows the new mesh.
+function NavMesh:rebuilt()
+    local mesh = self.mesh
+    haylen.spawn(function()
+        mesh:updatedAsync():await()
+        if mesh == self.mesh then
+            self:refresh()
+        end
     end, {owner = self})
 end
 
@@ -95,32 +124,35 @@ function NavMesh:route()
         return
     end
     profiler.beginScope('navmesh')
-    if self.mesh.dirty then
-        self.mesh:build()
-    end
-    self.path, self.length = self.mesh:findPath(self.agent.x, self.agent.y, self.goal[1], self.goal[2], self.radius)
+    local path = self.mesh:findPath({self.agent.x, self.agent.y}, self.goal, {radius = self.radius})
     profiler.endScope()
+    self.path = path.status ~= 'outside' and path.points or nil
+    self.length = path.length
     self.waypoint = 2
 end
 
 function NavMesh:apply(x, y)
     if self.brush == 'walk' then
-        local cx, cy = self.mesh:closestPoint(x, y)
-        self.goal = {cx, cy}
+        local nearest = self.mesh:findNearest({x, y}, {searchExtents = {400, 400}})
+        if nearest then
+            self.goal = nearest.position
+            self:route()
+        end
     elseif self.brush == 'add' then
-        local crate = {points = self:randomObstacle(x, y)}
-        crate.id = self.mesh:addObstacle(crate.points)
+        local crate = self:randomObstacle(x, y)
+        crate.id = self.mesh:addObstacle({shape = 'box', position = crate.center, halfExtents = crate.halfExtents, rotation = crate.rotation})
         self.crates[#self.crates + 1] = crate
+        self:rebuilt()
     else
         for index, crate in ipairs(self.crates) do
             if m.polygonContains(crate.points, {x, y}) then
                 self.mesh:removeObstacle(crate.id)
                 table.remove(self.crates, index)
+                self:rebuilt()
                 break
             end
         end
     end
-    self:route()
 end
 
 function NavMesh:update(dt)
@@ -129,14 +161,14 @@ function NavMesh:update(dt)
         self:build()
     end
     if self.mesh == nil then
-        self:status('Building on a worker thread.')
+        self:status('Building on worker threads.')
         return
     end
     if self.pointer.pressed then
         self:apply(self.pointer.worldX, self.pointer.worldY)
     end
     self:walk(dt)
-    self:status(string.format('The mesh has %d triangles around %d obstacles and was built first in %.0f ms, and a query of %s %s.', self.mesh.triangleCount, self.mesh.obstacleCount, self.buildLatency or 0, AlgorithmTest.milliseconds(self:timing('navmesh')), self.path and string.format('found a path of %d corners, %.0f long', #self.path, self.length) or 'found no path'))
+    self:status(string.format('The mesh has %d triangles around %d obstacles and was built first in %.0f ms, and a query of %s %s.', self.mesh.polygonCount, self.mesh.obstacleCount, self.buildLatency or 0, AlgorithmTest.milliseconds(self:timing('navmesh')), self.path and string.format('found a path of %d corners, %.0f long', #self.path, self.length) or 'found no path'))
 end
 
 function NavMesh:walk(dt)
@@ -166,23 +198,23 @@ function NavMesh:draw(area)
     graphics2d.drawStroke(self.boundaryStroke, {width = 16, color = '#FF15172A', closed = true, join = 'round', layer = 2})
     graphics2d.drawStroke(self.boundaryStroke, {width = 9, color = '#FF8D97B5', closed = true, join = 'round', layer = 2})
     for _, rock in ipairs(self.rocks) do
-        graphics2d.drawPolygon(rock, '#FF7C86A3', {layer = 2})
-        graphics2d.drawStroke(NavMesh.flat(rock), {width = 4, color = '#FF15172A', closed = true, join = 'round', layer = 2})
+        graphics2d.drawPolygon(rock.points, '#FF7C86A3', {layer = 2})
+        graphics2d.drawStroke(NavMesh.flat(rock.points), {width = 4, color = '#FF15172A', closed = true, join = 'round', layer = 2})
     end
     for _, crate in ipairs(self.crates) do
         graphics2d.drawPolygon(crate.points, '#FFB07A44', {layer = 2})
         graphics2d.drawStroke(NavMesh.flat(crate.points), {width = 4, color = '#FF5A3A20', closed = true, join = 'round', layer = 2})
     end
-    if self.mesh and self.showTriangles then
-        for _, triangle in ipairs(self.mesh:triangles()) do
-            graphics2d.drawStroke(NavMesh.flat(triangle), {width = 2, color = '#38FFFFFF', closed = true, layer = 1})
+    if self.triangles and self.showTriangles then
+        for _, triangle in ipairs(self.triangles) do
+            graphics2d.drawStroke(triangle, {width = 2, color = '#38FFFFFF', closed = true, layer = 1})
         end
     end
     if self.path then
         graphics2d.drawStroke(NavMesh.flat(self.path), {width = 6, color = '#FFFFC93C', join = 'round', cap = 'round', layer = 3})
     end
     if self.goal then
-        self.art:goal(self.goal[1], self.goal[2] + 6, 44, 4)
+        self.art:goal(self.goal.x, self.goal.y + 6, 44, 4)
     end
     local agent = self.agent
     if self.radius > 0 then

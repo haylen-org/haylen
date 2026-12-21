@@ -77,7 +77,7 @@ end
 -- Draws the wall of the field on the plinth of the stage, whose top is the field, and bakes the field with an area for the grass and a volume for each other area, and colors the mesh by the area under each of its triangles.
 function AreasFilters:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local box = shapes.box(1)
     local field = AreasFilters.field
     local corners = {m.vec3(field[1], 0, field[2]), m.vec3(field[1], 0, field[4]), m.vec3(field[3], 0, field[4]), m.vec3(field[3], 0, field[2])}
@@ -92,7 +92,7 @@ function AreasFilters:showLevel()
     end
     self.door = world:add({mesh = box, materials = {self:material('wood')}, transform = m.compose({0, 1, -5}, nil, {0.3, 2, 2}), visible = false})
 
-    self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
+    self.mesh = navigation3d.buildNavMesh(geometry, {agentRadius = 0.4, tileSize = 16})
     self:showAreas(world)
     self.picker = spatial3d.newMeshBvh(self.mesh:triangles())
     self.lines = {}
@@ -168,6 +168,9 @@ function AreasFilters:plan()
             from, to = first and first.position, last and last.position
         end
         local path = from and to and self.mesh:findPath(from, to, {filter = filter}) or nil
+        if path and path.status == 'outside' then
+            path = nil
+        end
         self.paths[route.key] = path
         if path then
             self.lines[route.key]:show(path.points)
@@ -227,7 +230,7 @@ function AreasFilters:update(dt)
     for _, route in ipairs(AreasFilters.routes) do
         local path = self.paths[route.key]
         if path then
-            parts[#parts + 1] = string.format('%s %.1f m%s', route.text, path.length, path.partial and ' partial' or '')
+            parts[#parts + 1] = string.format('%s %.1f m%s', route.text, path.length, path.status == 'partial' and ' partial' or '')
         else
             parts[#parts + 1] = route.text .. ' has no path'
         end

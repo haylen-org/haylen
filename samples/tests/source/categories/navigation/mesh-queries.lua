@@ -65,7 +65,7 @@ end
 -- Draws the walls and the pillar of the courtyard on the plinth of the stage, whose top is its ground, and bakes them with the ground, and keeps a hierarchy of the triangles of the mesh that a tap casts against.
 function MeshQueries:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local box = shapes.box(1)
     local stone = self:material('stone')
     geometry:addBox(m.obb3d(MeshQueries.floor.center, nil, MeshQueries.floor.half))
@@ -77,7 +77,7 @@ function MeshQueries:showLevel()
     geometry:addCylinder(base, base + m.vec3(0, pillar.height, 0), pillar.radius)
     world:add({mesh = NavDrawing.cylinder(pillar.radius, pillar.height), materials = {stone}, transform = m.compose(base)})
 
-    self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
+    self.mesh = navigation3d.buildNavMesh(geometry, {agentRadius = 0.4, tileSize = 16})
     self.meshSurface = NavDrawing.surface(world, self.mesh, self:material('water', {opacity = 0.5, doubleSided = true}))
     self.picker = spatial3d.newMeshBvh(self.mesh:triangles())
 
@@ -119,10 +119,10 @@ function MeshQueries:castSight()
     local up = m.vec3(0, 0.9, 0)
     self.sightHit = self.mesh:raycast(self.guard, self.walker)
     local hit = self.sightHit
-    if hit and hit.hit then
+    if hit and hit.polygon ~= 0 then
         self.sight:hide()
-        self.blocked:show({self.guard + up, hit.position + up})
-        self.normalTick:show({hit.position + up, hit.position + up + hit.normal * 0.8})
+        self.blocked:show({self.guard + up, hit.point + up})
+        self.normalTick:show({hit.point + up, hit.point + up + hit.normal * 0.8})
     else
         self.blocked:hide()
         self.normalTick:hide()
@@ -182,7 +182,7 @@ function MeshQueries:source()
     local hit = self.sightHit
     local sight = 'nil'
     if hit then
-        sight = string.format('hit = %s, fraction = %.2f', tostring(hit.hit), hit.fraction)
+        sight = string.format('fraction = %.2f, polygon = %d', hit.fraction, hit.polygon)
     end
     local lines = {
         string.format('local moved = mesh:moveAlongSurface(walker, target) -- m.vec3(%.1f, %.1f, %.1f)', self.walker.x, self.walker.y, self.walker.z),
@@ -209,9 +209,9 @@ function MeshQueries:update(dt)
     MeshQueries.super.update(self, dt)
     self:showCode()
     local hit = self.sightHit
-    local sight = 'The guard stands off the mesh'
+    local sight = 'The guard sees the walker'
     if hit then
-        sight = hit.hit and string.format('A wall hides the walker %.0f%% of the way', hit.fraction * 100) or 'The guard sees the walker'
+        sight = hit.polygon == 0 and 'The guard stands off the mesh' or string.format('A wall hides the walker %.0f%% of the way', hit.fraction * 100)
     end
     local wall = self.wall and string.format('the nearest wall is %.2f m away', self.wall.distance) or string.format('no wall within %d m', MeshQueries.wallReach)
     self:status(string.format('%s, %s, %d points scattered.', sight, wall, self.scattered))

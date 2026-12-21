@@ -26,12 +26,12 @@
 
 namespace haylen::lua::navigation3d {
 
-haylen::navigation3d::SourceGeometry& GeometryBinding::check(lua_State* L) {
-    return lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 1);
+haylen::navigation3d::SourceGeometry3D& GeometryBinding::check(lua_State* L) {
+    return lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 1);
 }
 
 std::string GeometryBinding::readArea(lua_State* L, int index) {
-    std::string area(haylen::navigation3d::SourceGeometry::kGround);
+    std::string area(haylen::navigation3d::SourceGeometry3D::kGround);
     if (!lua_isnoneornil(L, index)) {
         luaL_checktype(L, index, LUA_TTABLE);
         const lua::Options fields(L, index, {kAreaField});
@@ -53,17 +53,17 @@ std::vector<haylen::math::Vec3> GeometryBinding::readPoints(lua_State* L, int in
 }
 
 int GeometryBinding::create(lua_State* L) {
-    lua::Userdata::emplace<haylen::navigation3d::SourceGeometry>(L, std::make_shared<haylen::navigation3d::SourceGeometry>());
+    lua::Userdata::emplace<haylen::navigation3d::SourceGeometry3D>(L, std::make_shared<haylen::navigation3d::SourceGeometry3D>());
     return 1;
 }
 
 // Adds a mesh with `addMesh(positions[, indices][, options])`, whose options are `transform` and `area`.
 int GeometryBinding::addMesh(lua_State* L) {
-    haylen::navigation3d::SourceGeometry& self = check(L);
+    haylen::navigation3d::SourceGeometry3D& self = check(L);
     const std::vector<haylen::math::Vec3> positions = readPoints(L, 2);
     const std::vector<std::uint32_t> indices = lua::spatial3d::MeshBvhBinding::readIndices(L, 3, positions.size());
     haylen::math::Mat4 transform = haylen::math::Mat4::identity();
-    std::string area(haylen::navigation3d::SourceGeometry::kGround);
+    std::string area(haylen::navigation3d::SourceGeometry3D::kGround);
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         const lua::Options fields(L, 4, {kMeshFields});
@@ -98,8 +98,8 @@ int GeometryBinding::addCylinder(lua_State* L) {
 
 // Adds terrain with `addHeightfield(heights, columns, rows[, options])`, whose heights are a float buffer or a list of numbers, row by row, and whose options are `origin`, `spacing` and `area`.
 int GeometryBinding::addHeightfield(lua_State* L) {
-    haylen::navigation3d::SourceGeometry& self = check(L);
-    haylen::navigation3d::SourceGeometry::Heightfield terrain;
+    haylen::navigation3d::SourceGeometry3D& self = check(L);
+    haylen::navigation3d::SourceGeometry3D::Heightfield terrain;
     if (const haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 2)) {
         const std::span<const float> values = buffer->getValues();
         terrain.heights.assign(values.begin(), values.end());
@@ -109,7 +109,7 @@ int GeometryBinding::addHeightfield(lua_State* L) {
 
     terrain.columns = lua::Stack::read<std::size_t>(L, 3);
     terrain.rows = lua::Stack::read<std::size_t>(L, 4);
-    std::string area(haylen::navigation3d::SourceGeometry::kGround);
+    std::string area(haylen::navigation3d::SourceGeometry3D::kGround);
     if (!lua_isnoneornil(L, 5)) {
         luaL_checktype(L, 5, LUA_TTABLE);
         const lua::Options fields(L, 5, {kHeightfieldFields});
@@ -124,8 +124,8 @@ int GeometryBinding::addHeightfield(lua_State* L) {
 
 // Marks an area with `addVolume(outline, bottom, top[, options])`, whose outline is a list of points on the ground.
 int GeometryBinding::addVolume(lua_State* L) {
-    haylen::navigation3d::SourceGeometry& self = check(L);
-    haylen::navigation3d::SourceGeometry::Volume volume{.outline = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 2), .bottom = lua::Stack::read<float>(L, 3), .top = lua::Stack::read<float>(L, 4), .area = readArea(L, 5)};
+    haylen::navigation3d::SourceGeometry3D& self = check(L);
+    haylen::navigation3d::SourceGeometry3D::Volume volume{.outline = lua::Stack::read<std::vector<haylen::math::Vec3>>(L, 2), .bottom = lua::Stack::read<float>(L, 3), .top = lua::Stack::read<float>(L, 4), .area = readArea(L, 5)};
     self.addVolume(volume);
     return 0;
 }
@@ -142,7 +142,7 @@ int GeometryBinding::areas(lua_State* L) {
 }
 
 int GeometryBinding::bounds(lua_State* L) {
-    const haylen::navigation3d::SourceGeometry& self = check(L);
+    const haylen::navigation3d::SourceGeometry3D& self = check(L);
     if (self.isEmpty()) {
         lua_pushnil(L);
         return 1;
@@ -187,7 +187,7 @@ int GeometryBinding::triangles(lua_State* L) {
 }
 
 int GeometryBinding::triangleAreas(lua_State* L) {
-    const haylen::navigation3d::SourceGeometry& self = check(L);
+    const haylen::navigation3d::SourceGeometry3D& self = check(L);
     const std::vector<std::uint8_t>& areas = self.getTriangleAreas();
     lua_createtable(L, static_cast<int>(areas.size()), 0);
     for (std::size_t place = 0; place < areas.size(); ++place) {
@@ -200,11 +200,11 @@ int GeometryBinding::triangleAreas(lua_State* L) {
 
 // Returns every volume with `volumes()` as `{outline, bottom, top, area}`, whose outline holds its points at its bottom.
 int GeometryBinding::volumes(lua_State* L) {
-    const haylen::navigation3d::SourceGeometry& self = check(L);
-    const std::vector<haylen::navigation3d::SourceGeometry::MarkedVolume>& marked = self.getVolumes();
+    const haylen::navigation3d::SourceGeometry3D& self = check(L);
+    const std::vector<haylen::navigation3d::SourceGeometry3D::MarkedVolume>& marked = self.getVolumes();
     lua_createtable(L, static_cast<int>(marked.size()), 0);
     for (std::size_t place = 0; place < marked.size(); ++place) {
-        const haylen::navigation3d::SourceGeometry::MarkedVolume& volume = marked[place];
+        const haylen::navigation3d::SourceGeometry3D::MarkedVolume& volume = marked[place];
         lua_createtable(L, 0, 4);
         lua_createtable(L, static_cast<int>(volume.outline.size() / 3), 0);
         for (std::size_t point = 0; point + 2 < volume.outline.size(); point += 3) {
@@ -226,7 +226,7 @@ int GeometryBinding::volumes(lua_State* L) {
 }
 
 int GeometryBinding::links(lua_State* L) {
-    const std::vector<haylen::navigation3d::Link>& found = check(L).getLinks();
+    const std::vector<haylen::navigation3d::NavLink3D>& found = check(L).getLinks();
     lua_createtable(L, static_cast<int>(found.size()), 0);
     for (std::size_t place = 0; place < found.size(); ++place) {
         NavigationOptions::pushLink(L, found[place]);
@@ -237,9 +237,9 @@ int GeometryBinding::links(lua_State* L) {
 }
 
 // Pushes the name of an area, `none` for the area that agents never walk.
-void GeometryBinding::pushArea(lua_State* L, const haylen::navigation3d::SourceGeometry& self, std::uint8_t area) {
-    if (area == haylen::navigation3d::SourceGeometry::kNoneArea) {
-        lua::Stack::push(L, haylen::navigation3d::SourceGeometry::kNone);
+void GeometryBinding::pushArea(lua_State* L, const haylen::navigation3d::SourceGeometry3D& self, std::uint8_t area) {
+    if (area == haylen::navigation3d::SourceGeometry3D::kNoneArea) {
+        lua::Stack::push(L, haylen::navigation3d::SourceGeometry3D::kNone);
         return;
     }
 
@@ -247,7 +247,7 @@ void GeometryBinding::pushArea(lua_State* L, const haylen::navigation3d::SourceG
 }
 
 void GeometryBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::navigation3d::SourceGeometry>(L).function("addMesh", &lua::Binding::native<&addMesh>).function("addBox", &lua::Binding::native<&addBox>).function("addSphere", &lua::Binding::native<&addSphere>).function("addCapsule", &lua::Binding::native<&addCapsule>).function("addCylinder", &lua::Binding::native<&addCylinder>).function("addHeightfield", &lua::Binding::native<&addHeightfield>).function("addVolume", &lua::Binding::native<&addVolume>).function("addLink", &lua::Binding::native<&addLink>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("triangleCount", &lua::Binding::native<&triangleCount>).property("vertexCount", &lua::Binding::native<&vertexCount>).function("readVertices", &lua::Binding::native<&readVertices>).function("triangles", &lua::Binding::native<&triangles>).function("triangleAreas", &lua::Binding::native<&triangleAreas>).function("volumes", &lua::Binding::native<&volumes>).function("links", &lua::Binding::native<&links>).install();
+    lua::ClassBuilder<haylen::navigation3d::SourceGeometry3D>(L).function("addMesh", &lua::Binding::native<&addMesh>).function("addBox", &lua::Binding::native<&addBox>).function("addSphere", &lua::Binding::native<&addSphere>).function("addCapsule", &lua::Binding::native<&addCapsule>).function("addCylinder", &lua::Binding::native<&addCylinder>).function("addHeightfield", &lua::Binding::native<&addHeightfield>).function("addVolume", &lua::Binding::native<&addVolume>).function("addLink", &lua::Binding::native<&addLink>).property("areas", &lua::Binding::native<&areas>).property("bounds", &lua::Binding::native<&bounds>).property("triangleCount", &lua::Binding::native<&triangleCount>).property("vertexCount", &lua::Binding::native<&vertexCount>).function("readVertices", &lua::Binding::native<&readVertices>).function("triangles", &lua::Binding::native<&triangles>).function("triangleAreas", &lua::Binding::native<&triangleAreas>).function("volumes", &lua::Binding::native<&volumes>).function("links", &lua::Binding::native<&links>).install();
 }
 
 } // namespace haylen::lua::navigation3d

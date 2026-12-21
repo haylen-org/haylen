@@ -1,4 +1,4 @@
--- A crowd that steps hundreds of agents with ORCA, so they pass each other and the pillars without touching, plus the flocking weights of separation, alignment and cohesion.
+-- An avoidance that steps hundreds of agents with ORCA without a navigation mesh, so they pass each other and the pillars without touching, plus the flocking weights of separation, alignment and cohesion.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -13,11 +13,11 @@ local Art = require('categories.algorithms.art')
 local Crowd = haylen.class('Crowd', AlgorithmTest)
 
 Crowd.code = [[
-local crowd = navigation2d.newCrowd({separation = 0.2, alignment = 0, cohesion = 0})
-crowd:addObstacle({{-40, -40}, {40, -40}, {40, 40}, {-40, 40}})
-local id = crowd:addAgent({x = -650, y = 120, radius = 12, maxSpeed = 120})
-crowd:setTarget(id, 650, 120)
-crowd:step(dt)  -- Moves every agent without overlaps.]]
+local avoidance = navigation2d.newAvoidance({separation = 0.2, alignment = 0, cohesion = 0})
+avoidance:addObstacle({{-40, -40}, {40, -40}, {40, 40}, {-40, 40}})
+local id = avoidance:addAgent({position = {-650, 120}, radius = 12, maxSpeed = 120})
+avoidance:setTarget(id, {650, 120})
+avoidance:step(dt)  -- Moves every agent without overlaps.]]
 
 local kAgents = 300
 local kRadius = 12
@@ -32,30 +32,30 @@ function Crowd:enter()
         code = Crowd.code,
         controls = {
             ui.formField{label = 'Where the agents go', ui.radioGroup{id = 'mode', items = {{id = 'swap', text = 'Swap sides'}, {id = 'circle', text = 'Cross a circle'}, {id = 'pointer', text = 'Follow the pointer'}}, selected = 'swap', onChange = function(event) self:setMode(event.value) end}},
-            ui.formField{label = 'Separation', ui.slider{id = 'separation', value = 0.2, min = 0, max = 2, showValue = true, onChange = function(event) self.crowd.separation = event.value end}},
-            ui.formField{label = 'Alignment', ui.slider{id = 'alignment', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.crowd.alignment = event.value end}},
-            ui.formField{label = 'Cohesion', ui.slider{id = 'cohesion', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.crowd.cohesion = event.value end}},
+            ui.formField{label = 'Separation', ui.slider{id = 'separation', value = 0.2, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.separation = event.value end}},
+            ui.formField{label = 'Alignment', ui.slider{id = 'alignment', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.alignment = event.value end}},
+            ui.formField{label = 'Cohesion', ui.slider{id = 'cohesion', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.cohesion = event.value end}},
         },
         focus = 'mode',
     }
     self.random = m.random(71)
     self.art = Art()
-    self.crowd = navigation2d.newCrowd({separation = 0.2})
+    self.avoidance = navigation2d.newAvoidance({separation = 0.2})
     for _, pillar in ipairs(kPillars) do
         local x, y = pillar[1], pillar[2]
-        self.crowd:addObstacle({{x - 40, y - 40}, {x + 40, y - 40}, {x + 40, y + 40}, {x - 40, y + 40}})
+        self.avoidance:addObstacle({{x - 40, y - 40}, {x + 40, y - 40}, {x + 40, y + 40}, {x - 40, y + 40}})
     end
     -- The walls of the arena keep the agents inside it.
     for _, wall in ipairs(kWalls) do
         local x, y, width, height = wall[1], wall[2], wall[3], wall[4]
-        self.crowd:addObstacle({{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}})
+        self.avoidance:addObstacle({{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}})
     end
     self.agents = {}
     for index = 1, kAgents do
         local left = index % 2 == 0
         local x = (left and -650 or 650) + self.random:range(-80, 80)
         local y = self.random:range(-340, 340)
-        self.agents[index] = {id = self.crowd:addAgent({x = x, y = y, radius = kRadius, maxSpeed = self.random:range(90, 140)}), left = left, angle = index / kAgents * math.pi * 2}
+        self.agents[index] = {id = self.avoidance:addAgent({position = {x, y}, radius = kRadius, maxSpeed = self.random:range(90, 140)}), left = left, angle = index / kAgents * math.pi * 2}
     end
     self.disc = {kind = 'ellipse', color = nil, borderWidth = 2, borderColor = '#FF15172A', layer = 1}
     self.arrow = {{0, 0}, {0, 0}, {0, 0}}
@@ -66,13 +66,13 @@ end
 function Crowd:setMode(mode)
     self.mode = mode
     for _, agent in ipairs(self.agents) do
-        local position = self.crowd:position(agent.id)
+        local position = self.avoidance:position(agent.id)
         if mode == 'swap' then
             agent.left = not agent.left
-            self.crowd:setTarget(agent.id, (agent.left and -650 or 650) + self.random:range(-80, 80), position.y)
+            self.avoidance:setTarget(agent.id, {(agent.left and -650 or 650) + self.random:range(-80, 80), position.y})
         elseif mode == 'circle' then
-            self.crowd:setPosition(agent.id, math.cos(agent.angle) * 360, math.sin(agent.angle) * 360)
-            self.crowd:setTarget(agent.id, -math.cos(agent.angle) * 360, -math.sin(agent.angle) * 360)
+            self.avoidance:setPosition(agent.id, {math.cos(agent.angle) * 360, math.sin(agent.angle) * 360})
+            self.avoidance:setTarget(agent.id, {-math.cos(agent.angle) * 360, -math.sin(agent.angle) * 360})
         end
     end
 end
@@ -85,13 +85,13 @@ function Crowd:update(dt)
     if self.mode == 'pointer' then
         for index, agent in ipairs(self.agents) do
             local spread = (index % 12) * 6
-            self.crowd:setTarget(agent.id, self.pointer.worldX + math.cos(index) * spread, self.pointer.worldY + math.sin(index) * spread)
+            self.avoidance:setTarget(agent.id, {self.pointer.worldX + math.cos(index) * spread, self.pointer.worldY + math.sin(index) * spread})
         end
     end
-    profiler.beginScope('crowd')
-    self.crowd:step(dt)
+    profiler.beginScope('avoidance')
+    self.avoidance:step(dt)
     profiler.endScope()
-    self:status(string.format('%d agents keep clear of each other, stepped in %s.', self.crowd.agentCount, AlgorithmTest.milliseconds(self:timing('crowd'))))
+    self:status(string.format('%d agents keep clear of each other, stepped in %s.', self.avoidance.agentCount, AlgorithmTest.milliseconds(self:timing('avoidance'))))
 end
 
 -- Each agent is a disc with a dark rim and a small arrow of its heading, in the color of the side it started on, among stone pillars on a floor with a rim.
@@ -103,8 +103,8 @@ function Crowd:draw(area)
     end
     local disc, arrow = self.disc, self.arrow
     for _, agent in ipairs(self.agents) do
-        local position = self.crowd:position(agent.id)
-        local velocity = self.crowd:velocity(agent.id)
+        local position = self.avoidance:position(agent.id)
+        local velocity = self.avoidance:velocity(agent.id)
         disc.color = agent.left and '#FF2FB3C4' or '#FFFFA44D'
         graphics2d.drawShape({position.x - kRadius, position.y - kRadius, kRadius * 2, kRadius * 2}, disc)
         local speed = math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y)

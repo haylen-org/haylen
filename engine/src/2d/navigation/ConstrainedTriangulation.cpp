@@ -264,7 +264,7 @@ void ConstrainedTriangulation::addSuperTriangle() {
     points.push_back({center.x, center.y + 3.0 * size});
     vertexTriangles.assign(points.size(), 0);
     triangles.assign(1, {});
-    kept.assign(1, false);
+    areas.assign(1, 0);
     setTriangle(0, {firstSuper, firstSuper + 1, firstSuper + 2}, {-1, -1, -1}, {});
     lastTriangle = 0;
 }
@@ -296,7 +296,7 @@ void ConstrainedTriangulation::splitTriangle(std::int32_t triangle, std::int32_t
     const auto second = static_cast<std::int32_t>(triangles.size());
     const std::int32_t third = second + 1;
     triangles.resize(triangles.size() + 2);
-    kept.resize(triangles.size(), kept[static_cast<std::size_t>(triangle)]);
+    areas.resize(triangles.size(), areas[static_cast<std::size_t>(triangle)]);
 
     setTriangle(triangle, {a, b, vertex}, {old.neighbors[0], second, third}, {old.constrained[0], false, false});
     setTriangle(second, {b, c, vertex}, {old.neighbors[1], third, triangle}, {old.constrained[1], false, false});
@@ -322,10 +322,10 @@ void ConstrainedTriangulation::splitEdge(std::int32_t triangle, int side, std::i
     const std::int32_t d = opposite.vertices[(otherSide + 2) % 3];
     const std::int32_t last = first + 1;
     triangles.resize(triangles.size() + 2);
-    const bool keptTriangle = kept[static_cast<std::size_t>(triangle)];
-    const bool keptOther = kept[static_cast<std::size_t>(other)];
-    kept.push_back(keptTriangle);
-    kept.push_back(keptOther);
+    const std::uint8_t triangleArea = areas[static_cast<std::size_t>(triangle)];
+    const std::uint8_t otherArea = areas[static_cast<std::size_t>(other)];
+    areas.push_back(triangleArea);
+    areas.push_back(otherArea);
 
     setTriangle(triangle, {vertex, b, c}, {last, old.neighbors[(index + 1) % 3], first}, {fixed, old.constrained[(index + 1) % 3], false});
     setTriangle(first, {a, vertex, c}, {other, triangle, old.neighbors[(index + 2) % 3]}, {fixed, false, old.constrained[(index + 2) % 3]});
@@ -580,131 +580,29 @@ void ConstrainedTriangulation::insertConstraint(std::int32_t from, std::int32_t 
     }
 }
 
-double ConstrainedTriangulation::distance(const Point& a, const Point& b) noexcept {
-    return std::hypot(b.x - a.x, b.y - a.y);
-}
-
-std::optional<ConstrainedTriangulation::Point> ConstrainedTriangulation::projectInside(const Point& point, const Point& a, const Point& b) noexcept {
-    const Point direction{b.x - a.x, b.y - a.y};
-    const double along = ((point.x - a.x) * direction.x + (point.y - a.y) * direction.y) / (direction.x * direction.x + direction.y * direction.y);
-    if (!(along > 0.0 && along < 1.0)) {
-        return std::nullopt;
-    }
-
-    return Point{a.x + direction.x * along, a.y + direction.y * along};
-}
-
-std::optional<ConstrainedTriangulation::Side> ConstrainedTriangulation::findConstraint(const Point& point, Side side, double reach) const {
-    // Every side beyond lies farther from the point than the one before, which ends the walk.
-    double nearest = 0.0;
-    for (;;) {
-        const Triangle& current = triangles[static_cast<std::size_t>(side.triangle)];
-        const auto index = static_cast<std::size_t>(side.index);
-        const std::int32_t a = current.vertices[index];
-        const std::int32_t b = current.vertices[(index + 1) % 3];
-        const std::optional<Point> foot = projectInside(point, pointAt(a), pointAt(b));
-        const double gap = foot ? distance(point, *foot) : reach;
-        if (gap >= reach || gap <= nearest) {
-            return std::nullopt;
-        }
-
-        if (current.constrained[index]) {
-            return side;
-        }
-
-        const std::int32_t next = current.neighbors[index];
-        if (next < 0) {
-            return std::nullopt;
-        }
-
-        // By the Delaunay rule only the longer of the two far sides of the next triangle can hold a point nearer than the reach.
-        const int back = edgeIndex(next, b, a);
-        const std::int32_t apex = triangles[static_cast<std::size_t>(next)].vertices[static_cast<std::size_t>((back + 2) % 3)];
-        side = {.triangle = next, .index = distance(pointAt(apex), pointAt(a)) > distance(pointAt(apex), pointAt(b)) ? (back + 1) % 3 : (back + 2) % 3};
-        nearest = gap;
-    }
-}
-
-bool ConstrainedTriangulation::refineCorner(std::int32_t triangle, int corner) {
-    const Triangle& current = triangles[static_cast<std::size_t>(triangle)];
-    const auto index = static_cast<std::size_t>(corner);
-    if (current.constrained[index] || current.constrained[(index + 2) % 3]) {
-        return false;
-    }
-
-    const Point apex = pointAt(current.vertices[index]);
-    const Point& next = pointAt(current.vertices[(index + 1) % 3]);
-    const Point& previous = pointAt(current.vertices[(index + 2) % 3]);
-    const double reach = std::min(distance(apex, next), distance(apex, previous)) * (1.0 - kRoomSlack);
-    const Side far{.triangle = triangle, .index = (corner + 1) % 3};
-
-    // A vertex that comes too close lies between the corner and its mirror across the perpendicular bisector of the far side, which lies on the circumcircle, so testing both ends covers it.
-    std::optional<Side> constraint = findConstraint(apex, far, reach);
-    if (!constraint) {
-        const Point direction{previous.x - next.x, previous.y - next.y};
-        const double shift = 2.0 * ((apex.x - (next.x + previous.x) * 0.5) * direction.x + (apex.y - (next.y + previous.y) * 0.5) * direction.y) / (direction.x * direction.x + direction.y * direction.y);
-        constraint = findConstraint({apex.x - direction.x * shift, apex.y - direction.y * shift}, far, reach);
-    }
-
-    if (!constraint) {
-        return false;
-    }
-
-    // A foot that falls within the weld tolerance of an end of the edge would only duplicate that end.
-    const Triangle& holder = triangles[static_cast<std::size_t>(constraint->triangle)];
-    const Point& start = pointAt(holder.vertices[static_cast<std::size_t>(constraint->index)]);
-    const Point& end = pointAt(holder.vertices[static_cast<std::size_t>((constraint->index + 1) % 3)]);
-    const std::optional<Point> foot = projectInside(apex, start, end);
-    if (!foot || distance(*foot, start) <= tolerance || distance(*foot, end) <= tolerance) {
-        return false;
-    }
-
-    points.push_back(*foot);
-    vertexTriangles.push_back(constraint->triangle);
-    std::vector<std::pair<std::int32_t, int>> pending;
-    splitEdge(constraint->triangle, constraint->index, static_cast<std::int32_t>(points.size() - 1), pending);
-    legalize(pending);
-    return true;
-}
-
-void ConstrainedTriangulation::refine() {
-    for (bool changed = true; changed;) {
-        changed = false;
-        for (std::int32_t triangle = 0; triangle < static_cast<std::int32_t>(triangles.size()); ++triangle) {
-            if (!kept[static_cast<std::size_t>(triangle)]) {
-                continue;
-            }
-
-            for (int corner = 0; corner < 3; ++corner) {
-                changed = refineCorner(triangle, corner) || changed;
-            }
-        }
-    }
-}
-
-void ConstrainedTriangulation::classify(const std::function<bool(math::Vec2)>& keeps) {
+void ConstrainedTriangulation::classify(const std::function<std::uint8_t(math::Vec2)>& areaAt) {
     std::vector<bool> seen(triangles.size(), false);
-    std::vector<std::int32_t> area;
+    std::vector<std::int32_t> region;
     for (std::size_t seed = 0; seed < triangles.size(); ++seed) {
         if (seen[seed]) {
             continue;
         }
 
-        // An area is every triangle reached from the seed without crossing a segment, and the area around everything touches the super triangle.
-        area.assign(1, static_cast<std::int32_t>(seed));
+        // A region is every triangle reached from the seed without crossing a segment, and the region around everything touches the super triangle.
+        region.assign(1, static_cast<std::int32_t>(seed));
         seen[seed] = true;
         bool enclosed = true;
-        std::int32_t largest = area.front();
+        std::int32_t largest = region.front();
         double largestSize = 0.0;
-        for (std::size_t next = 0; next < area.size(); ++next) {
-            const Triangle& current = triangles[static_cast<std::size_t>(area[next])];
+        for (std::size_t next = 0; next < region.size(); ++next) {
+            const Triangle& current = triangles[static_cast<std::size_t>(region[next])];
             enclosed = enclosed && std::ranges::none_of(current.vertices, [this](std::int32_t vertex) { return isSuper(vertex); });
             const Point& a = pointAt(current.vertices[0]);
             const Point& b = pointAt(current.vertices[1]);
             const Point& c = pointAt(current.vertices[2]);
             const double size = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
             if (size > largestSize) {
-                largest = area[next];
+                largest = region[next];
                 largestSize = size;
             }
 
@@ -712,17 +610,17 @@ void ConstrainedTriangulation::classify(const std::function<bool(math::Vec2)>& k
                 const std::int32_t neighbor = current.neighbors[side];
                 if (neighbor >= 0 && !current.constrained[side] && !seen[static_cast<std::size_t>(neighbor)]) {
                     seen[static_cast<std::size_t>(neighbor)] = true;
-                    area.push_back(neighbor);
+                    region.push_back(neighbor);
                 }
             }
         }
 
-        // The centroid of the largest triangle stands for the whole area, since no segment crosses it.
+        // The centroid of the largest triangle stands for the whole region, since no segment crosses it.
         const std::array<std::int32_t, 3>& corners = triangles[static_cast<std::size_t>(largest)].vertices;
         const math::Vec2 centroid{static_cast<float>((pointAt(corners[0]).x + pointAt(corners[1]).x + pointAt(corners[2]).x) / 3.0), static_cast<float>((pointAt(corners[0]).y + pointAt(corners[1]).y + pointAt(corners[2]).y) / 3.0)};
-        const bool keep = enclosed && keeps(centroid);
-        for (const std::int32_t triangle : area) {
-            kept[static_cast<std::size_t>(triangle)] = keep;
+        const std::uint8_t value = enclosed ? areaAt(centroid) : std::uint8_t{0};
+        for (const std::int32_t triangle : region) {
+            areas[static_cast<std::size_t>(triangle)] = value;
         }
     }
 }
@@ -739,9 +637,10 @@ void ConstrainedTriangulation::finish() {
     std::vector<std::int32_t> remap(triangles.size(), -1);
     std::vector<Triangle> output;
     for (std::size_t triangle = 0; triangle < triangles.size(); ++triangle) {
-        if (kept[triangle]) {
+        if (areas[triangle] != 0) {
             remap[triangle] = static_cast<std::int32_t>(output.size());
             output.push_back(triangles[triangle]);
+            output.back().area = areas[triangle];
         }
     }
 
@@ -758,7 +657,7 @@ void ConstrainedTriangulation::finish() {
     triangles = std::move(output);
 }
 
-void ConstrainedTriangulation::build(std::span<const math::Segment2D> segments, const std::function<bool(math::Vec2)>& keeps) {
+void ConstrainedTriangulation::build(std::span<const math::Segment2D> segments, const std::function<std::uint8_t(math::Vec2)>& areaAt) {
     triangles.clear();
     vertices.clear();
     prepare(segments);
@@ -781,8 +680,7 @@ void ConstrainedTriangulation::build(std::span<const math::Segment2D> segments, 
         insertConstraint(from, to);
     }
 
-    classify(keeps);
-    refine();
+    classify(areaAt);
     finish();
 }
 

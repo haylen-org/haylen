@@ -8,8 +8,8 @@
 namespace haylen::navigation3d {
 
 std::uint8_t NavVolume3D::State::getArea(std::string_view name) const {
-    if (name == SourceGeometry::kNone) {
-        return SourceGeometry::kNoneArea;
+    if (name == SourceGeometry3D::kNone) {
+        return SourceGeometry3D::kNoneArea;
     }
 
     for (std::size_t index = 0; index < areas.size(); ++index) {
@@ -56,7 +56,7 @@ std::optional<std::uint32_t> NavVolume3D::State::locate(math::Vec3 point) const 
     return locate(Voxel{static_cast<std::uint32_t>(voxels.x), static_cast<std::uint32_t>(voxels.y), static_cast<std::uint32_t>(voxels.z)});
 }
 
-std::optional<std::pair<std::uint32_t, math::Vec3>> NavVolume3D::State::findNearest(math::Vec3 point, math::Vec3 extents, const QueryFilter& filter) const {
+std::optional<std::pair<std::uint32_t, math::Vec3>> NavVolume3D::State::findNearest(math::Vec3 point, math::Vec3 extents, const NavQueryFilter3D& filter) const {
     const std::optional<std::uint32_t> holder = locate(point);
     if (holder && !filter.isExcluded(cells[*holder].area)) {
         return std::pair(*holder, point);
@@ -110,7 +110,7 @@ math::Vec3 NavVolume3D::State::faceNormal(std::size_t axis, float direction) noe
     return {normal[0], normal[1], normal[2]};
 }
 
-bool NavVolume3D::State::passes(std::optional<std::uint32_t> cell, const QueryFilter& filter, float maxCost) const noexcept {
+bool NavVolume3D::State::passes(std::optional<std::uint32_t> cell, const NavQueryFilter3D& filter, float maxCost) const noexcept {
     if (!cell) {
         return false;
     }
@@ -119,7 +119,7 @@ bool NavVolume3D::State::passes(std::optional<std::uint32_t> cell, const QueryFi
     return !filter.isExcluded(area) && filter.getCost(area) <= maxCost;
 }
 
-NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3 end, const QueryFilter& filter, float maxCost) const noexcept {
+NavVolume3D::State::Trace NavVolume3D::State::trace(math::Vec3 start, math::Vec3 end, const NavQueryFilter3D& filter, float maxCost) const noexcept {
     const math::Vec3 from = toVoxels(start);
     const math::Vec3 to = toVoxels(end);
     const std::array<float, 3> begin{from.x, from.y, from.z};

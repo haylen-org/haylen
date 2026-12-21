@@ -39,11 +39,11 @@ void NavVolume3D::QueryOptions::validate() const {
 
 NavVolume3D::NavVolume3D(std::shared_ptr<const State> value) noexcept : state(std::move(value)) {}
 
-NavVolume3D NavVolume3D::build(const SourceGeometry& source, const Settings& settings, core::JobSystem* jobs) {
+NavVolume3D NavVolume3D::build(const SourceGeometry3D& source, const Settings& settings, core::JobSystem* jobs) {
     return NavVolume3D(VolumeBaker3D::bake(source, settings, jobs));
 }
 
-void NavVolume3D::buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry> source, const Settings& settings, BuildCallback callback) {
+void NavVolume3D::buildAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const Settings& settings, BuildCallback callback) {
     settings.validate();
     // clang-format off
     jobs.run([&jobs, source = std::move(source), settings] {
@@ -74,7 +74,7 @@ std::uint8_t NavVolume3D::getArea(std::string_view name) const {
 
 std::optional<NavVolume3D::Location> NavVolume3D::findNearest(math::Vec3 point, const QueryOptions& options) const {
     options.validate();
-    const QueryFilter defaultFilter;
+    const NavQueryFilter3D defaultFilter;
     const std::optional<std::pair<std::uint32_t, math::Vec3>> found = state->findNearest(point, options.searchExtents, options.filter != nullptr ? *options.filter : defaultFilter);
     if (!found) {
         return std::nullopt;
@@ -83,19 +83,16 @@ std::optional<NavVolume3D::Location> NavVolume3D::findNearest(math::Vec3 point, 
     return Location{.position = found->second, .area = state->cells[found->first].area};
 }
 
-std::optional<NavVolume3D::Path> NavVolume3D::findPath(math::Vec3 start, math::Vec3 goal, const QueryOptions& options) const {
+NavVolume3D::Path NavVolume3D::findPath(math::Vec3 start, math::Vec3 goal, const QueryOptions& options) const {
     VolumeSearch3D search;
     Path path;
-    if (!search.findPath(*this, start, goal, path, options)) {
-        return std::nullopt;
-    }
-
+    search.findPath(*this, start, goal, path, options);
     return path;
 }
 
 void NavVolume3D::findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::Vec3 goal, const QueryOptions& options, PathCallback callback) const {
     options.validate();
-    const QueryFilter filter = options.filter != nullptr ? *options.filter : QueryFilter{};
+    const NavQueryFilter3D filter = options.filter != nullptr ? *options.filter : NavQueryFilter3D{};
     // clang-format off
     jobs.run([volume = *this, start, goal, options, filter] {
         QueryOptions own = options;
@@ -105,17 +102,21 @@ void NavVolume3D::findPathAsync(core::JobSystem& jobs, math::Vec3 start, math::V
     // clang-format on
 }
 
-std::optional<NavVolume3D::RayHit> NavVolume3D::raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options) const {
+std::optional<math::RayHit3D> NavVolume3D::raycast(math::Vec3 start, math::Vec3 end, const QueryOptions& options) const {
     options.validate();
-    const QueryFilter defaultFilter;
-    const QueryFilter& filter = options.filter != nullptr ? *options.filter : defaultFilter;
+    const NavQueryFilter3D defaultFilter;
+    const NavQueryFilter3D& filter = options.filter != nullptr ? *options.filter : defaultFilter;
     const std::optional<std::uint32_t> cell = state->locate(start);
     if (!cell || filter.isExcluded(state->cells[*cell].area)) {
-        return std::nullopt;
+        return math::RayHit3D{.point = start};
     }
 
     const State::Trace trace = state->trace(start, end, filter, std::numeric_limits<float>::infinity());
-    return RayHit{.hit = trace.blocked, .fraction = trace.fraction, .position = start + (end - start) * trace.fraction, .normal = trace.normal};
+    if (!trace.blocked) {
+        return std::nullopt;
+    }
+
+    return math::RayHit3D{.point = start + (end - start) * trace.fraction, .normal = trace.normal, .distance = math::Vec3::distance(start, end) * trace.fraction, .fraction = trace.fraction};
 }
 
 std::vector<NavVolume3D::Cell> NavVolume3D::getCells() const {

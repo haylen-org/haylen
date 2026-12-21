@@ -36,7 +36,7 @@ class NavGridBinding final {
     static constexpr std::array<std::string_view, 2> kHierarchyFields{"clusterSize", "diagonal"};
 
     [[nodiscard]] static haylen::navigation2d::Grid& check(lua_State* L);
-    [[nodiscard]] static haylen::navigation2d::Grid::Cell readCell(lua_State* L, int first);
+    [[nodiscard]] static haylen::navigation2d::Grid::Cell readCell(lua_State* L, int index);
     [[nodiscard]] static haylen::navigation2d::GridSearch::Options readPathOptions(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static bool readDiagonal(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::navigation2d::HierarchicalPathfinder::Options readHierarchyOptions(lua_State* L, int index, std::span<const std::string_view> extra);

@@ -4,8 +4,8 @@
 
 namespace haylen::navigation3d {
 
-AreaFilter::AreaFilter(const QueryFilter& filter) noexcept {
-    for (std::uint8_t area = 0; area < QueryFilter::kAreaCount; ++area) {
+AreaFilter::AreaFilter(const NavQueryFilter3D& filter) noexcept {
+    for (std::uint8_t area = 0; area < NavQueryFilter3D::kAreaCount; ++area) {
         setAreaCost(area, filter.getCost(area));
         if (filter.isExcluded(area)) {
             excludedAreas |= std::uint64_t{1} << area;

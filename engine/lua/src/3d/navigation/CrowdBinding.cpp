@@ -29,21 +29,21 @@ ScriptedCrowd3D& CrowdBinding::checkSelf(lua_State* L) {
     return lua::Userdata::check<ScriptedCrowd3D>(L, 1);
 }
 
-haylen::navigation3d::Crowd::AgentId CrowdBinding::checkAgent(lua_State* L, int index) {
+haylen::navigation3d::Crowd3D::AgentId CrowdBinding::checkAgent(lua_State* L, int index) {
     return lua::Stack::read<std::uint32_t>(L, index);
 }
 
 int CrowdBinding::create(lua_State* L) {
-    const std::shared_ptr<haylen::navigation3d::NavMesh>& mesh = lua::Userdata::checkShared<haylen::navigation3d::NavMesh>(L, 1);
-    const haylen::navigation3d::Crowd::Options options = NavigationOptions::readCrowd(L, 2);
-    auto crowd = std::make_shared<haylen::navigation3d::Crowd>(*mesh, options);
+    const std::shared_ptr<haylen::navigation3d::NavMesh3D>& mesh = lua::Userdata::checkShared<haylen::navigation3d::NavMesh3D>(L, 1);
+    const haylen::navigation3d::Crowd3D::Options options = NavigationOptions::readCrowd(L, 2);
+    auto crowd = std::make_shared<haylen::navigation3d::Crowd3D>(*mesh, options);
     lua::Runtime::getEngine(L).getService<haylen::navigation3d::Navigation3DPlugin>().track(crowd);
-    lua::Userdata::emplace<ScriptedCrowd3D>(L, ScriptedCrowd3D{.mesh = mesh, .crowd = std::move(crowd), .filters = {haylen::navigation3d::QueryFilter{}}});
+    lua::Userdata::emplace<ScriptedCrowd3D>(L, ScriptedCrowd3D{.mesh = mesh, .crowd = std::move(crowd), .filters = {haylen::navigation3d::NavQueryFilter3D{}}});
     return 1;
 }
 
 // Agents that name equal filters share one filter of the crowd.
-std::size_t CrowdBinding::findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::QueryFilter& filter) {
+std::size_t CrowdBinding::findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::NavQueryFilter3D& filter) {
     const auto found = std::ranges::find(self.filters, filter);
     if (found != self.filters.end()) {
         return static_cast<std::size_t>(found - self.filters.begin());
@@ -54,8 +54,8 @@ std::size_t CrowdBinding::findFilter(ScriptedCrowd3D& self, const haylen::naviga
     return index;
 }
 
-haylen::navigation3d::Crowd::AgentOptions CrowdBinding::readAgent(lua_State* L, ScriptedCrowd3D& self, int index) {
-    haylen::navigation3d::Crowd::AgentOptions options;
+haylen::navigation3d::Crowd3D::AgentOptions CrowdBinding::readAgent(lua_State* L, ScriptedCrowd3D& self, int index) {
+    haylen::navigation3d::Crowd3D::AgentOptions options;
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {NavigationOptions::kAgentFields});
     fields.read("position", options.position);
@@ -86,8 +86,8 @@ haylen::navigation3d::Crowd::AgentOptions CrowdBinding::readAgent(lua_State* L, 
 // Gives every agent that walks with a filter another one with `setFilter(filter, replacement)`, where a nil filter is the one of the agents that named none.
 int CrowdBinding::setFilter(lua_State* L) {
     ScriptedCrowd3D& self = checkSelf(L);
-    const haylen::navigation3d::QueryFilter current = lua_isnoneornil(L, 2) ? haylen::navigation3d::QueryFilter{} : lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter;
-    const haylen::navigation3d::QueryFilter& replacement = lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter;
+    const haylen::navigation3d::NavQueryFilter3D current = lua_isnoneornil(L, 2) ? haylen::navigation3d::NavQueryFilter3D{} : lua::Userdata::check<ScriptedQueryFilter3D>(L, 2).filter;
+    const haylen::navigation3d::NavQueryFilter3D& replacement = lua::Userdata::check<ScriptedQueryFilter3D>(L, 3).filter;
     const auto found = std::ranges::find(self.filters, current);
     if (found == self.filters.end()) {
         throw std::invalid_argument("No agent of the crowd walks with this filter. Name a filter that \"addAgent\" or \"setFilter\" gave the agents.");
@@ -100,7 +100,7 @@ int CrowdBinding::setFilter(lua_State* L) {
 
 int CrowdBinding::addAgent(lua_State* L) {
     ScriptedCrowd3D& self = checkSelf(L);
-    const haylen::navigation3d::Crowd::AgentOptions options = readAgent(L, self, 2);
+    const haylen::navigation3d::Crowd3D::AgentOptions options = readAgent(L, self, 2);
     lua_pushinteger(L, self.crowd->addAgent(options));
     return 1;
 }
@@ -198,10 +198,10 @@ int CrowdBinding::readVelocities(lua_State* L) {
 
 // Lists the agents that reached a link in the last step as `{agent, link, kind, start, end}`.
 int CrowdBinding::linkEntries(lua_State* L) {
-    const std::vector<haylen::navigation3d::Crowd::LinkEntry>& entries = checkSelf(L).crowd->getLinkEntries();
+    const std::vector<haylen::navigation3d::Crowd3D::LinkEntry>& entries = checkSelf(L).crowd->getLinkEntries();
     lua_createtable(L, static_cast<int>(entries.size()), 0);
     for (std::size_t index = 0; index < entries.size(); ++index) {
-        const haylen::navigation3d::Crowd::LinkEntry& entry = entries[index];
+        const haylen::navigation3d::Crowd3D::LinkEntry& entry = entries[index];
         lua_createtable(L, 0, 5);
         lua_pushinteger(L, entry.agent);
         lua_setfield(L, -2, "agent");
@@ -220,7 +220,7 @@ int CrowdBinding::linkEntries(lua_State* L) {
 }
 
 int CrowdBinding::agents(lua_State* L) {
-    const std::vector<haylen::navigation3d::Crowd::AgentId>& ids = checkSelf(L).crowd->getAgents();
+    const std::vector<haylen::navigation3d::Crowd3D::AgentId>& ids = checkSelf(L).crowd->getAgents();
     lua_createtable(L, static_cast<int>(ids.size()), 0);
     for (std::size_t index = 0; index < ids.size(); ++index) {
         lua_pushinteger(L, ids[index]);

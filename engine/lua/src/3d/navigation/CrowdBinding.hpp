@@ -3,8 +3,8 @@
 #include <cstddef>
 
 #include "3d/navigation/ScriptedCrowd3D.hpp"
-#include "haylen/3d/navigation/Crowd.hpp"
-#include "haylen/3d/navigation/QueryFilter.hpp"
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/lua/Type.hpp"
 
 struct lua_State;
@@ -30,9 +30,9 @@ class CrowdBinding final {
 
   private:
     [[nodiscard]] static ScriptedCrowd3D& checkSelf(lua_State* L);
-    [[nodiscard]] static haylen::navigation3d::Crowd::AgentId checkAgent(lua_State* L, int index);
-    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::QueryFilter& filter);
-    [[nodiscard]] static haylen::navigation3d::Crowd::AgentOptions readAgent(lua_State* L, ScriptedCrowd3D& self, int index);
+    [[nodiscard]] static haylen::navigation3d::Crowd3D::AgentId checkAgent(lua_State* L, int index);
+    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd3D& self, const haylen::navigation3d::NavQueryFilter3D& filter);
+    [[nodiscard]] static haylen::navigation3d::Crowd3D::AgentOptions readAgent(lua_State* L, ScriptedCrowd3D& self, int index);
 
     static int addAgent(lua_State* L);
     static int setFilter(lua_State* L);

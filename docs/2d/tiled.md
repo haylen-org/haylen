@@ -247,7 +247,7 @@ A game does not need a physics world to ask what a line hits on a map:
 
 - [`map:raycastTiles`](../lua-api/tiled.md#mapraycasttileslayer-from-to-solid) casts a ray over the cells of a tile layer, such as a bullet that stops at walls. A function can tell which tiles are solid.
 - [`map:raycastObjects`](../lua-api/tiled.md#mapraycastobjectslayer-from-to) casts a ray against the shapes of object layers.
-- [`map:objectOutlines`](../lua-api/tiled.md#mapobjectoutlineslayer) lists the closed outlines of objects, ready to become obstacles of a navigation mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md).
+- [`map:objectOutlines`](../lua-api/tiled.md#mapobjectoutlineslayer) lists the closed outlines of objects, ready to become the holes of the geometry of a navigation mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md#sourcegeometry2d).
 
 ```lua
 local assets = require('haylen.assets')
@@ -462,7 +462,7 @@ for _, wall in ipairs(island.map:objects('collision')) do
     local right, bottom = island.map:worldToCell(wall.x + wall.width - 1, wall.y + wall.height - 1)
     for row = top, bottom do
         for column = left, right do
-            island.grid:setWalkable(column, row, false)
+            island.grid:setWalkable({column, row}, false)
         end
     end
 end

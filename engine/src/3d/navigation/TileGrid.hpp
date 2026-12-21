@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-#include "haylen/3d/navigation/BuildSettings.hpp"
+#include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -28,7 +28,7 @@ struct TileGrid {
     static constexpr std::size_t kMaxColumns = std::size_t{1} << 16U;
 
     // Throws `std::invalid_argument` for bounds that need more columns than a mesh holds.
-    [[nodiscard]] static TileGrid make(const BuildSettings& settings, const math::Box3D& area);
+    [[nodiscard]] static TileGrid make(const NavMeshSettings3D& settings, const math::Box3D& area);
 
     [[nodiscard]] std::size_t getColumnCount() const noexcept {
         return static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);

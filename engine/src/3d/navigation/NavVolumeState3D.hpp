@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
-#include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -77,10 +77,10 @@ struct NavVolume3D::State {
     [[nodiscard]] std::optional<std::uint32_t> locate(math::Vec3 point) const noexcept;
 
     // The point itself in its open cell when the filter passes it, or the point of an open cell within the extents that lies closest to it, a hair inside that cell so it locates there again, with its cell.
-    [[nodiscard]] std::optional<std::pair<std::uint32_t, math::Vec3>> findNearest(math::Vec3 point, math::Vec3 extents, const QueryFilter& filter) const;
+    [[nodiscard]] std::optional<std::pair<std::uint32_t, math::Vec3>> findNearest(math::Vec3 point, math::Vec3 extents, const NavQueryFilter3D& filter) const;
 
     // Follows the straight line from the start to the end through the cells it crosses, and stops at the first one that is closed, that the filter excludes or whose area costs more than `maxCost`. A line that runs exactly through an edge or a corner of cells also checks the cells beside it, so it never slips between two closed cells.
-    [[nodiscard]] Trace trace(math::Vec3 start, math::Vec3 end, const QueryFilter& filter, float maxCost) const noexcept;
+    [[nodiscard]] Trace trace(math::Vec3 start, math::Vec3 end, const NavQueryFilter3D& filter, float maxCost) const noexcept;
 
     // Calls `visit` with every open cell that a box of voxels, from `min` up to but not including `max`, overlaps.
     template <typename Visit> void visitCells(Voxel min, Voxel max, Visit&& visit) const {
@@ -123,7 +123,7 @@ struct NavVolume3D::State {
     [[nodiscard]] static math::Vec3 faceNormal(std::size_t axis, float direction) noexcept;
 
     // Tells whether a line may cross a cell.
-    [[nodiscard]] bool passes(std::optional<std::uint32_t> cell, const QueryFilter& filter, float maxCost) const noexcept;
+    [[nodiscard]] bool passes(std::optional<std::uint32_t> cell, const NavQueryFilter3D& filter, float maxCost) const noexcept;
 };
 
 } // namespace haylen::navigation3d

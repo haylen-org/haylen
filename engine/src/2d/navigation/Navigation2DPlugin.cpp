@@ -1,0 +1,84 @@
+#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
+
+#include <memory>
+#include <utility>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
+#include "haylen/core/Stages.hpp"
+
+namespace haylen::navigation2d {
+
+void Navigation2DPlugin::define(core::PluginDefinition& definition) {
+    definition.setId("haylen.navigation2d");
+    definition.setName("2D navigation");
+    definition.provide(*this);
+    definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
+    definition.hook<&Navigation2DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Navigation2DPlugin::beginFrame>(core::Stages::kPreUpdate);
+}
+
+void Navigation2DPlugin::start(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<NavMesh2D>, std::shared_ptr<NavMesh2D>, NavMesh2D>({
+        .name = "navMesh2d",
+        .extensions = {".navmesh2d"},
+        .normalize = [](const core::Json&) { return core::Json::object(); },
+        .decode = [](assets::Manager::Request& request) { return std::make_shared<NavMesh2D>(NavMesh2D::decode(request.bytes, request.path)); },
+        .finalize = [this](std::shared_ptr<NavMesh2D> decoded, const assets::Manager::Request&) {
+            track(decoded);
+            return decoded;
+        },
+    }, getLifetime());
+    // clang-format on
+
+    drawings = debug::DrawingsClient(drawingsObject);
+    if (drawings.isPresent()) {
+        drawer = drawings.add(kDrawing, getClient(), 0);
+    }
+}
+
+void Navigation2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    core::JobSystem& jobs = engine.getJobs();
+    meshes.forEach([&jobs](NavMesh2D& mesh) { mesh.update(&jobs); });
+}
+
+void Navigation2DPlugin::stop(core::Engine&) {
+    if (drawer != 0) {
+        drawings.remove(std::exchange(drawer, 0));
+    }
+
+    meshes.clear();
+    crowds.clear();
+}
+
+void Navigation2DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
+    if (isMoving()) {
+        engine.getFrames().requestFrame(getLifetime());
+    }
+}
+
+bool Navigation2DPlugin::isMoving() const {
+    return meshes.any([](const NavMesh2D& mesh) { return !mesh.isUpToDate(); });
+}
+
+void Navigation2DPlugin::track(const std::shared_ptr<NavMesh2D>& mesh) {
+    meshes.add(mesh);
+}
+
+void Navigation2DPlugin::track(const std::shared_ptr<Crowd2D>& crowd) {
+    crowds.add(crowd);
+}
+
+void Navigation2DPlugin::draw(debug::DebugDrawClient target) {
+    const debug::DrawingDestination destination = target.getDestination();
+    if (destination != debug::DrawingDestination::World && destination != debug::DrawingDestination::Target) {
+        return;
+    }
+
+    meshes.forEach([&target](const NavMesh2D& mesh) { mesh.debugDraw(target); });
+    crowds.forEach([&target](const Crowd2D& crowd) { crowd.debugDraw(target); });
+}
+
+} // namespace haylen::navigation2d

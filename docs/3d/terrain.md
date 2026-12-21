@@ -137,7 +137,7 @@ local hills = terrain3d.newTerrain({resolution = 65, size = 64, chunkCells = 8})
 local world = physics3d.newWorld()
 world:addBody({type = 'static', shape = hills:newCollisionShape()})
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 hills:addTo(level)
 ```
 

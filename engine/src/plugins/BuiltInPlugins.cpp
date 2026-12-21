@@ -13,6 +13,7 @@
 #include "graphics/GraphicsPlugin.hpp"
 #include "haylen/2d/animation/Animation2DPlugin.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
+#include "haylen/2d/navigation/Navigation2DPlugin.hpp"
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
@@ -69,6 +70,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
     set.addBuiltIn(std::make_unique<gltf::GltfPlugin>());
     set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());
+    set.addBuiltIn(std::make_unique<navigation2d::Navigation2DPlugin>());
     set.addBuiltIn(std::make_unique<navigation3d::Navigation3DPlugin>());
     set.addBuiltIn(std::make_unique<localization::LocalizationPlugin>());
     set.addBuiltIn(std::make_unique<conversation::ConversationPlugin>());
@@ -88,7 +90,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
 void BuiltInPlugins::keepModules(core::PluginSet& set, std::span<const std::string> modules) {
     for (const std::string& module : modules) {
         if (std::ranges::find(kModules, module) == kModules.end()) {
-            throw std::invalid_argument(std::format("The \"modules\" list of \"haylen.json\" names \"{}\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".", module));
+            throw std::invalid_argument(std::format("The \"modules\" list of \"haylen.json\" names \"{}\", which is no module of the engine. Name \"animation2d\", \"particles2d\", \"physics2d\", \"navigation2d\", \"tiled\", \"graphics3d\", \"gltf\", \"animation3d\", \"navigation3d\" or \"physics3d\".", module));
         }
     }
 

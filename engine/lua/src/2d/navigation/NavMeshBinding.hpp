@@ -1,47 +1,79 @@
 #pragma once
 
-#include <lua.hpp>
+#include <memory>
+#include <string>
+#include <string_view>
 
-#include <cstdint>
-#include <vector>
+#include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Type.hpp"
 
-#include "haylen/math/Vec2.hpp"
+struct lua_State;
 
-namespace haylen::navigation2d {
-class NavMesh;
+namespace haylen::core {
+class Engine;
 }
 
+namespace haylen::lua {
+
+template <> struct Type<haylen::navigation2d::NavMesh2D> {
+    static constexpr const char* kName = "haylen.NavMesh2D";
+    using Storage = std::shared_ptr<haylen::navigation2d::NavMesh2D>;
+};
+
+} // namespace haylen::lua
+
 namespace haylen::lua::navigation2d {
-// Installs the `NavMesh2D` class of `haylen.navigation2d`. Polygons cross from Lua as lists of points, and obstacle lists as lists of polygons.
+
+// Installs the `NavMesh2D` class: the queries of a navigation mesh, its obstacles and links, the rebuild of its tiles and its bytes.
 class NavMeshBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets `newNavMesh` and `buildNavMeshAsync` on the module table at the top of the stack.
-    static void addFunctions(lua_State* L);
+    // Pushes a mesh that the plugin of 2D navigation follows, so its tiles rebuild in the frames that come.
+    static void push(lua_State* L, std::shared_ptr<haylen::navigation2d::NavMesh2D> mesh);
+
+    // Builds with `buildNavMesh(geometry[, settings])` and `buildNavMeshAsync(geometry[, settings])`, whose settings also take `owner` and `cancel`, and reads bytes with `decodeNavMesh(bytes[, name])`.
+    static int build(lua_State* L);
+    static int buildAsync(lua_State* L);
+    static int decode(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::navigation2d::NavMesh& check(lua_State* L);
-    [[nodiscard]] static std::vector<std::vector<haylen::math::Vec2>> readPolygons(lua_State* L, int index);
-    static void pushCopy(lua_State* L, const haylen::navigation2d::NavMesh& mesh);
+    [[nodiscard]] static haylen::navigation2d::NavMesh2D& check(lua_State* L);
+    static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation2d::NavMesh2D> result);
+    static void settleUpdate(const lua::Promise& promise, std::string error);
+    static int pushUpdated(lua_State* L, haylen::navigation2d::NavMesh2D& mesh, int options, std::string_view function);
 
-    static int newNavMesh(lua_State* L);
-    static int buildAsync(lua_State* L);
-    static int setBoundary(lua_State* L);
-    static int getBoundary(lua_State* L);
+    static int findNearest(lua_State* L);
+    static int findPath(lua_State* L);
+    static int raycast(lua_State* L);
+    static int moveAlongSurface(lua_State* L);
+    static int findDistanceToWall(lua_State* L);
+    static int findRandomPoint(lua_State* L);
+    static int findRandomPointAround(lua_State* L);
+    static int newFilter(lua_State* L);
+    static int area(lua_State* L);
     static int addObstacle(lua_State* L);
     static int setObstacle(lua_State* L);
     static int removeObstacle(lua_State* L);
-    static int clearObstacles(lua_State* L);
-    static int build(lua_State* L);
-    static int findPath(lua_State* L);
-    static int findTriangle(lua_State* L);
-    static int contains(lua_State* L);
-    static int closestPoint(lua_State* L);
+    static int obstacle(lua_State* L);
+    static int addLink(lua_State* L);
+    static int removeLink(lua_State* L);
+    static int link(lua_State* L);
+    static int rebuildAsync(lua_State* L);
+    static int updatedAsync(lua_State* L);
+    static int encode(lua_State* L);
     static int triangles(lua_State* L);
+    static int tileCount(lua_State* L);
+    static int polygonCount(lua_State* L);
     static int obstacleCount(lua_State* L);
-    static int triangleCount(lua_State* L);
-    static int isDirty(lua_State* L);
+    static int linkCount(lua_State* L);
+    static int areas(lua_State* L);
+    static int bounds(lua_State* L);
+    static int settings(lua_State* L);
+    static int upToDate(lua_State* L);
+    static int pendingTiles(lua_State* L);
 };
 
 } // namespace haylen::lua::navigation2d

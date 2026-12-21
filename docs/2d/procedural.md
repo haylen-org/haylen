@@ -98,7 +98,7 @@ local dungeon = procedural2d.dungeon({width = width, height = height, minimumRoo
 local grid = navigation2d.newGrid(width, height)
 for y = 0, height - 1 do
     for x = 0, width - 1 do
-        grid:setWalkable(x, y, dungeon.grid:get(x, y) == 0)
+        grid:setWalkable({x, y}, dungeon.grid:get(x, y) == 0)
     end
 end
 
@@ -112,7 +112,7 @@ local walk = grid:dijkstraMap({start})
 local exit, farthest = nil, -1
 for index, room in ipairs(dungeon.rooms) do
     local spot = center(room)
-    local distance = walk:value(spot.x, spot.y)
+    local distance = walk:value({spot.x, spot.y})
     if distance > farthest and distance < math.huge then
         exit, farthest = index, distance
     end

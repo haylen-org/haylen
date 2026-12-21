@@ -11,12 +11,16 @@
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
-#include "haylen/2d/navigation/Crowd.hpp"
+#include "haylen/2d/navigation/Avoidance2D.hpp"
+#include "haylen/2d/navigation/Crowd2D.hpp"
 #include "haylen/2d/navigation/FlowField.hpp"
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/2d/navigation/GridSearch.hpp"
 #include "haylen/2d/navigation/HierarchicalPathfinder.hpp"
-#include "haylen/2d/navigation/NavMesh.hpp"
+#include "haylen/2d/navigation/NavMesh2D.hpp"
+#include "haylen/2d/navigation/NavMeshSettings2D.hpp"
+#include "haylen/2d/navigation/NavObstacle2D.hpp"
+#include "haylen/2d/navigation/SourceGeometry2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -24,8 +28,8 @@
 #include "haylen/2d/spatial/KdTree2D.hpp"
 #include "haylen/spatial/Neighbor.hpp"
 #include "haylen/2d/spatial/SpatialRayHit2D.hpp"
-#include "haylen/3d/navigation/Crowd.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/3d/navigation/VolumeSearch3D.hpp"
 #include "haylen/3d/spatial/AabbTree3D.hpp"
@@ -60,8 +64,8 @@ class AlgorithmBenchmark final {
         BenchmarkTable::printTitles("Algorithm");
 
         measureGridPaths();
-        measureNavMesh();
-        measureCrowd(jobs);
+        measureNavMesh(jobs);
+        measureAvoidance(jobs);
         measureNavigation3D(jobs);
         measureSpatial();
         measureSpatial3D();
@@ -139,67 +143,92 @@ class AlgorithmBenchmark final {
         // clang-format on
     }
 
-    // Times runs without a warm-up, since the first run matters, and prints the slowest run next to the average.
-    // Returns a navmesh of 4096 by 4096 units with 400 square obstacles, before it is built.
-    [[nodiscard]] static navigation2d::NavMesh obstacleMesh(math::Random& random) {
-        navigation2d::NavMesh mesh;
-        mesh.setBoundary(std::vector<math::Vec2>{{0.0F, 0.0F}, {4096.0F, 0.0F}, {4096.0F, 4096.0F}, {0.0F, 4096.0F}});
+    // Returns a floor of 4096 by 4096 units with 400 square holes.
+    [[nodiscard]] static navigation2d::SourceGeometry2D obstacleYard(math::Random& random) {
+        navigation2d::SourceGeometry2D source;
+        source.addBox({2048.0F, 2048.0F}, {2048.0F, 2048.0F});
         for (int obstacle = 0; obstacle < 400; ++obstacle) {
             const math::Vec2 center{random.range(100.0F, 3996.0F), random.range(100.0F, 3996.0F)};
             const float size = random.range(10.0F, 60.0F);
-            mesh.addObstacle(std::vector<math::Vec2>{center + math::Vec2{-size, -size}, center + math::Vec2{size, -size}, center + math::Vec2{size, size}, center + math::Vec2{-size, size}});
+            source.addBox(center, {size, size}, 0.0F, navigation2d::SourceGeometry2D::kNone);
         }
 
-        return mesh;
+        return source;
     }
 
-    static void measureNavMesh() {
+    static void measureNavMesh(core::JobSystem& jobs) {
         math::Random random(12);
-        navigation2d::NavMesh mesh = obstacleMesh(random);
-        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&mesh] { mesh.build(); });
+        const navigation2d::SourceGeometry2D yard = obstacleYard(random);
+        const navigation2d::NavMeshSettings2D settings;
+        BenchmarkTable::measure("Navmesh build 4096x4096, 400 obstacles", 5, [&] { (void)navigation2d::NavMesh2D::build(yard, settings); });
+        navigation2d::NavMesh2D mesh = navigation2d::NavMesh2D::build(yard, settings);
 
         std::vector<std::pair<math::Vec2, math::Vec2>> trips;
         while (trips.size() < 200) {
-            const math::Vec2 start{random.range(0.0F, 4096.0F), random.range(0.0F, 4096.0F)};
-            const math::Vec2 goal{random.range(0.0F, 4096.0F), random.range(0.0F, 4096.0F)};
-            if (mesh.contains(start) && mesh.contains(goal)) {
-                trips.emplace_back(start, goal);
+            const std::optional<navigation2d::NavMesh2D::Location> start = mesh.findRandomPoint(random);
+            const std::optional<navigation2d::NavMesh2D::Location> goal = mesh.findRandomPoint(random);
+            if (start && goal) {
+                trips.emplace_back(start->position, goal->position);
             }
         }
 
         // clang-format off
         BenchmarkTable::measure("Navmesh path with the funnel, radius 8", 1000, [&, trip = std::size_t{0}]() mutable {
-            (void)mesh.findPath(trips[trip].first, trips[trip].second, 8.0F);
+            (void)mesh.findPath(trips[trip].first, trips[trip].second, {.radius = 8.0F});
             trip = (trip + 1) % trips.size();
+        });
+        // clang-format on
+
+        navigation2d::Crowd2D crowd(mesh, {.maxAgents = 2000, .maxAgentRadius = 8.0F});
+        for (const auto& [start, goal] : trips) {
+            for (int agent = 0; agent < 10; ++agent) {
+                const navigation2d::Crowd2D::AgentId id = crowd.addAgent({.position = start, .radius = 8.0F});
+                crowd.setTarget(id, goal);
+            }
+        }
+        for (int step = 0; step < 30; ++step) {
+            crowd.step(1.0F / 30.0F, &jobs);
+        }
+        BenchmarkTable::measure("Navmesh crowd step, 2000 agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
+        BenchmarkTable::measure("Navmesh crowd step, 2000 agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+
+        // A crate that moves rebuilds the tiles around it.
+        const std::uint32_t crate = mesh.addObstacle(navigation2d::NavObstacle2D::box({2048.0F, 2048.0F}, {24.0F, 24.0F}));
+        mesh.update(nullptr);
+        // clang-format off
+        BenchmarkTable::measure("Navmesh obstacle move, tiles rebuilt", 50, [&, step = 0]() mutable {
+            mesh.setObstacle(crate, navigation2d::NavObstacle2D::box({2048.0F + static_cast<float>(step % 64) * 8.0F, 2048.0F}, {24.0F, 24.0F}));
+            mesh.update(nullptr);
+            ++step;
         });
         // clang-format on
     }
 
-    static void measureCrowd(core::JobSystem& jobs) {
-        navigation2d::Crowd crowd;
+    static void measureAvoidance(core::JobSystem& jobs) {
+        navigation2d::Avoidance2D avoidance;
         math::Random random(13);
         for (int agent = 0; agent < 2000; ++agent) {
             const math::Vec2 position{random.range(0.0F, 3000.0F), random.range(0.0F, 3000.0F)};
-            const navigation2d::Crowd::AgentId id = crowd.addAgent({.position = position, .radius = 8.0F, .maxSpeed = 80.0F, .neighborDistance = 60.0F});
-            crowd.setTarget(id, {3000.0F - position.x, 3000.0F - position.y});
+            const navigation2d::Avoidance2D::AgentId id = avoidance.addAgent({.position = position, .radius = 8.0F, .maxSpeed = 80.0F, .neighborDistance = 60.0F});
+            avoidance.setTarget(id, {3000.0F - position.x, 3000.0F - position.y});
         }
 
-        BenchmarkTable::measure("Crowd step, 2000 ORCA agents, one thread", 20, [&crowd] { crowd.step(1.0F / 60.0F); });
-        BenchmarkTable::measure("Crowd step, 2000 ORCA agents, job system", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measure("Avoidance step, 2000 ORCA agents, one thread", 20, [&avoidance] { avoidance.step(1.0F / 60.0F); });
+        BenchmarkTable::measure("Avoidance step, 2000 ORCA agents, job system", 20, [&avoidance, &jobs] { avoidance.step(1.0F / 60.0F, &jobs); });
 
-        // Navmesh builds keep every worker busy, like a level that builds its mesh in the background while its crowd walks.
-        navigation2d::NavMesh mesh = obstacleMesh(random);
+        // Navmesh builds keep every worker busy, like a level that builds its mesh in the background while its agents walk.
+        const auto yard = std::make_shared<const navigation2d::SourceGeometry2D>(obstacleYard(random));
         std::atomic<std::size_t> building = jobs.getWorkerCount() * 4;
         for (std::size_t build = building; build > 0; --build) {
             // clang-format off
-            jobs.schedule([mesh, &building]() mutable {
-                mesh.build();
+            jobs.schedule([yard, &building] {
+                (void)navigation2d::NavMesh2D::build(*yard, navigation2d::NavMeshSettings2D{});
                 --building;
             });
             // clang-format on
         }
 
-        BenchmarkTable::measureCold("Crowd step, 2000 ORCA agents, pool busy building", 20, [&crowd, &jobs] { crowd.step(1.0F / 60.0F, &jobs); });
+        BenchmarkTable::measureCold("Avoidance step, 2000 ORCA agents, pool busy building", 20, [&avoidance, &jobs] { avoidance.step(1.0F / 60.0F, &jobs); });
 
         while (building > 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -207,8 +236,8 @@ class AlgorithmBenchmark final {
     }
 
     // Returns a world of 200 by 200 meters with 300 boxes of crates and walls on its floor.
-    [[nodiscard]] static navigation3d::SourceGeometry crateYard(math::Random& random) {
-        navigation3d::SourceGeometry source;
+    [[nodiscard]] static navigation3d::SourceGeometry3D crateYard(math::Random& random) {
+        navigation3d::SourceGeometry3D source;
         const std::vector<math::Vec3> corners{{-100.0F, 0.0F, -100.0F}, {-100.0F, 0.0F, 100.0F}, {100.0F, 0.0F, 100.0F}, {100.0F, 0.0F, -100.0F}};
         const std::vector<std::uint32_t> indices{0, 1, 2, 0, 2, 3};
         source.addMesh(corners, indices);
@@ -223,16 +252,16 @@ class AlgorithmBenchmark final {
 
     static void measureNavigation3D(core::JobSystem& jobs) {
         math::Random random(14);
-        const navigation3d::SourceGeometry yard = crateYard(random);
-        navigation3d::BuildSettings settings;
+        const navigation3d::SourceGeometry3D yard = crateYard(random);
+        navigation3d::NavMeshSettings3D settings;
         settings.agentRadius = 0.4F;
-        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh::build(yard, settings); });
-        const navigation3d::NavMesh mesh = navigation3d::NavMesh::build(yard, settings);
+        BenchmarkTable::measureCold("3D navmesh bake 200x200 m, 300 boxes, one thread", 3, [&] { (void)navigation3d::NavMesh3D::build(yard, settings); });
+        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::build(yard, settings);
 
         std::vector<std::pair<math::Vec3, math::Vec3>> trips;
         while (trips.size() < 200) {
-            const std::optional<navigation3d::NavMesh::Location> start = mesh.findRandomPoint(random);
-            const std::optional<navigation3d::NavMesh::Location> goal = mesh.findRandomPoint(random);
+            const std::optional<navigation3d::NavMesh3D::Location> start = mesh.findRandomPoint(random);
+            const std::optional<navigation3d::NavMesh3D::Location> goal = mesh.findRandomPoint(random);
             if (start && goal) {
                 trips.emplace_back(start->position, goal->position);
             }
@@ -245,10 +274,10 @@ class AlgorithmBenchmark final {
         });
         // clang-format on
 
-        navigation3d::Crowd crowd(mesh, {.maxAgents = 2000, .maxAgentRadius = 0.4F});
+        navigation3d::Crowd3D crowd(mesh, {.maxAgents = 2000, .maxAgentRadius = 0.4F});
         for (const auto& [start, goal] : trips) {
             for (int agent = 0; agent < 10; ++agent) {
-                const navigation3d::Crowd::AgentId id = crowd.addAgent({.position = start, .radius = 0.4F});
+                const navigation3d::Crowd3D::AgentId id = crowd.addAgent({.position = start, .radius = 0.4F});
                 crowd.setTarget(id, goal);
             }
         }
@@ -260,13 +289,13 @@ class AlgorithmBenchmark final {
 
         // A crate that moves rebuilds the tiles around it from their layers.
         settings.obstacles = true;
-        navigation3d::NavMesh carved = navigation3d::NavMesh::build(yard, settings);
-        const std::uint32_t crate = carved.addObstacle(navigation3d::Obstacle::box({0.0F, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
+        navigation3d::NavMesh3D carved = navigation3d::NavMesh3D::build(yard, settings);
+        const std::uint32_t crate = carved.addObstacle(navigation3d::NavObstacle3D::box({0.0F, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
         carved.update(nullptr);
         // clang-format off
         BenchmarkTable::measure("3D navmesh obstacle move, tiles rebuilt", 50, [&carved, crate, x = 0.0F]() mutable {
             x = x > 40.0F ? -40.0F : x + 0.5F;
-            carved.setObstacle(crate, navigation3d::Obstacle::box({x, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
+            carved.setObstacle(crate, navigation3d::NavObstacle3D::box({x, 1.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
             carved.update(nullptr);
         });
         // clang-format on
@@ -276,7 +305,7 @@ class AlgorithmBenchmark final {
 
     // The yard with towers of 30 meters among its crates, as the open space of 40 meters over it that drones fly through.
     static void measureNavigationVolume(core::JobSystem& jobs, math::Random& random) {
-        navigation3d::SourceGeometry towers = crateYard(random);
+        navigation3d::SourceGeometry3D towers = crateYard(random);
         for (int tower = 0; tower < 40; ++tower) {
             const math::Vec3 center{random.range(-90.0F, 90.0F), 15.0F, random.range(-90.0F, 90.0F)};
             towers.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = {random.range(2.0F, 6.0F), 15.0F, random.range(2.0F, 6.0F)}});
@@ -295,7 +324,7 @@ class AlgorithmBenchmark final {
         navigation3d::NavVolume3D::Path path;
         // clang-format off
         BenchmarkTable::measure("3D volume path across the towers", 200, [&, flight = std::size_t{0}]() mutable {
-            (void)search.findPath(volume, flights[flight].first, flights[flight].second, path);
+            search.findPath(volume, flights[flight].first, flights[flight].second, path);
             flight = (flight + 1) % flights.size();
         });
         // clang-format on

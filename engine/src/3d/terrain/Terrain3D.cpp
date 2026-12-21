@@ -672,7 +672,7 @@ physics3d::CollisionShape3D::HeightField Terrain3D::toHeightField() const {
     return field;
 }
 
-void Terrain3D::addTo(navigation3d::SourceGeometry& geometry, std::string_view area) const {
+void Terrain3D::addTo(navigation3d::SourceGeometry3D& geometry, std::string_view area) const {
     std::vector<math::Vec3> positions;
     positions.reserve(heights.size());
     for (int row = 0; row < options.resolution; ++row) {

@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cstddef>
+
+#include "2d/navigation/ScriptedCrowd2D.hpp"
+#include "haylen/2d/navigation/Crowd2D.hpp"
+#include "haylen/2d/navigation/NavQueryFilter2D.hpp"
+#include "haylen/lua/Type.hpp"
+
+struct lua_State;
+
+namespace haylen::lua {
+
+template <> struct Type<lua::navigation2d::ScriptedCrowd2D> {
+    static constexpr const char* kName = "haylen.Crowd2D";
+    using Storage = lua::navigation2d::ScriptedCrowd2D;
+};
+
+} // namespace haylen::lua
+
+namespace haylen::lua::navigation2d {
+
+// Installs the `Crowd2D` class: agents that walk a navigation mesh together, with reads and writes of every agent at once in float buffers.
+class CrowdBinding final {
+  public:
+    static void install(lua_State* L);
+
+    // Creates a crowd with `newCrowd(mesh[, options])`.
+    static int create(lua_State* L);
+
+  private:
+    [[nodiscard]] static ScriptedCrowd2D& checkSelf(lua_State* L);
+    [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentId checkAgent(lua_State* L, int index);
+    [[nodiscard]] static std::size_t findFilter(ScriptedCrowd2D& self, const haylen::navigation2d::NavQueryFilter2D& filter);
+    [[nodiscard]] static haylen::navigation2d::Crowd2D::AgentOptions readAgent(lua_State* L, ScriptedCrowd2D& self, int index);
+
+    static int addAgent(lua_State* L);
+    static int setFilter(lua_State* L);
+    static int removeAgent(lua_State* L);
+    static int hasAgent(lua_State* L);
+    static int setTarget(lua_State* L);
+    static int setTargets(lua_State* L);
+    static int setVelocity(lua_State* L);
+    static int clearTarget(lua_State* L);
+    static int setPosition(lua_State* L);
+    static int completeLink(lua_State* L);
+    static int step(lua_State* L);
+    static int position(lua_State* L);
+    static int velocity(lua_State* L);
+    static int state(lua_State* L);
+    static int partial(lua_State* L);
+    static int target(lua_State* L);
+    static int readPositions(lua_State* L);
+    static int readVelocities(lua_State* L);
+    static int linkEntries(lua_State* L);
+    static int agents(lua_State* L);
+    static int count(lua_State* L);
+};
+
+} // namespace haylen::lua::navigation2d

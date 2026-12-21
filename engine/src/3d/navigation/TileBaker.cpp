@@ -12,7 +12,7 @@
 
 namespace haylen::navigation3d {
 
-TileBaker::TileBaker(const BuildSettings& bakeSettings, const TileGrid& tileGrid) : settings(bakeSettings), grid(tileGrid) {
+TileBaker::TileBaker(const NavMeshSettings3D& bakeSettings, const TileGrid& tileGrid) : settings(bakeSettings), grid(tileGrid) {
     const float cellSize = settings.cellSize;
     const float cellHeight = settings.cellHeight;
     slopeDegrees = settings.agentMaxSlope * 180.0F / std::numbers::pi_v<float>;
@@ -50,7 +50,7 @@ void TileBaker::require(bool done, int x, int z) {
     }
 }
 
-TileBaker::Column TileBaker::bake(const SourceGeometry& source, std::span<const std::int32_t> triangles, int x, int z) {
+TileBaker::Column TileBaker::bake(const SourceGeometry3D& source, std::span<const std::int32_t> triangles, int x, int z) {
     Column column;
     if (triangles.empty()) {
         return column;
@@ -104,7 +104,7 @@ TileBaker::Column TileBaker::bake(const SourceGeometry& source, std::span<const 
     require(voxels != nullptr, x, z);
     require(rcBuildCompactHeightfield(&context, config.walkableHeight, config.walkableClimb, *solid, *voxels), x, z);
     require(rcErodeWalkableArea(&context, config.walkableRadius, *voxels), x, z);
-    for (const SourceGeometry::MarkedVolume& volume : source.getVolumes()) {
+    for (const SourceGeometry3D::MarkedVolume& volume : source.getVolumes()) {
         rcMarkConvexPolyArea(&context, volume.outline.data(), static_cast<int>(volume.outline.size() / 3), volume.bottom, volume.top, volume.area, *voxels);
     }
 
@@ -119,18 +119,18 @@ TileBaker::Column TileBaker::bake(const SourceGeometry& source, std::span<const 
 
 void TileBaker::bakeMesh(rcCompactHeightfield& voxels, int x, int z, Column& column) {
     switch (settings.partition) {
-    case BuildSettings::Partition::Watershed:
+    case NavMeshSettings3D::Partition::Watershed:
         require(rcBuildDistanceField(&context, voxels), x, z);
         if (!rcBuildRegions(&context, voxels, config.borderSize, config.minRegionArea, config.mergeRegionArea)) {
             failSize(x, z, "regions");
         }
         break;
-    case BuildSettings::Partition::Monotone:
+    case NavMeshSettings3D::Partition::Monotone:
         if (!rcBuildRegionsMonotone(&context, voxels, config.borderSize, config.minRegionArea, config.mergeRegionArea)) {
             failSize(x, z, "regions");
         }
         break;
-    case BuildSettings::Partition::Layers:
+    case NavMeshSettings3D::Partition::Layers:
         if (!rcBuildLayerRegions(&context, voxels, config.borderSize, config.minRegionArea)) {
             failSize(x, z, "regions");
         }

@@ -13,7 +13,7 @@
 
 namespace haylen::navigation3d {
 
-std::shared_ptr<NavVolume3D::State> VolumeBaker3D::bake(const SourceGeometry& source, const NavVolume3D::Settings& settings, core::JobSystem* jobs) {
+std::shared_ptr<NavVolume3D::State> VolumeBaker3D::bake(const SourceGeometry3D& source, const NavVolume3D::Settings& settings, core::JobSystem* jobs) {
     settings.validate();
     auto state = std::make_shared<NavVolume3D::State>();
     state->settings = settings;
@@ -72,7 +72,7 @@ std::shared_ptr<NavVolume3D::State> VolumeBaker3D::bake(const SourceGeometry& so
     return state;
 }
 
-VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state) {
+VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry3D& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state) {
     if (!settings.bounds && source.isEmpty()) {
         throw std::invalid_argument("A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting \"bounds\".");
     }
@@ -117,15 +117,15 @@ VolumeBaker3D::Space VolumeBaker3D::makeSpace(const SourceGeometry& source, cons
     }
 
     // The volumes of the geometry name their areas by the names of the geometry, which take the next free area of the volume as they first appear.
-    for (const SourceGeometry::MarkedVolume& marked : source.getVolumes()) {
-        Prism prism{.outline = {}, .bottom = marked.bottom, .top = marked.top, .area = SourceGeometry::kNoneArea};
+    for (const SourceGeometry3D::MarkedVolume& marked : source.getVolumes()) {
+        Prism prism{.outline = {}, .bottom = marked.bottom, .top = marked.top, .area = SourceGeometry3D::kNoneArea};
         for (std::size_t point = 0; point + 2 < marked.outline.size(); point += 3) {
             prism.outline.push_back({marked.outline[point], marked.outline[point + 2]});
         }
-        if (marked.area != SourceGeometry::kNoneArea) {
+        if (marked.area != SourceGeometry3D::kNoneArea) {
             const std::string& name = source.getAreas()[marked.area - 1U];
             const auto found = std::ranges::find(state.areas, name);
-            if (found == state.areas.end() && state.areas.size() == SourceGeometry::kMaxAreas) {
+            if (found == state.areas.end() && state.areas.size() == SourceGeometry3D::kMaxAreas) {
                 throw std::invalid_argument("A navigation volume holds at most 63 areas besides \"none\", so the area \"" + name + "\" does not fit.");
             }
             if (found == state.areas.end()) {
@@ -177,8 +177,8 @@ VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxe
 
     std::optional<Node> leaf;
     if (level == 0) {
-        const std::uint8_t area = touching.first != touching.second ? SourceGeometry::kNoneArea : getVoxelArea(space, part, min, marking);
-        leaf = Node{.kind = area == SourceGeometry::kNoneArea ? NodeKind::Closed : NodeKind::Open, .area = area, .index = 0};
+        const std::uint8_t area = touching.first != touching.second ? SourceGeometry3D::kNoneArea : getVoxelArea(space, part, min, marking);
+        leaf = Node{.kind = area == SourceGeometry3D::kNoneArea ? NodeKind::Closed : NodeKind::Open, .area = area, .index = 0};
     } else if (!partial && touching.first == touching.second && marking.first == marking.second) {
         leaf = Node{.kind = NodeKind::Open, .area = NavVolume3D::kOpenArea, .index = 0};
     } else if (!partial && touching.first == touching.second) {
@@ -186,7 +186,7 @@ VolumeBaker3D::Node VolumeBaker3D::bakeNode(const Space& space, Part& part, Voxe
         const Prism& last = space.prisms[part.prisms[marking.second - 1]];
         const bool holds = last.bottom <= box.min.y && box.max.y <= last.top && contains(last, {box.min.x, box.min.z}) && contains(last, {box.max.x, box.min.z}) && contains(last, {box.min.x, box.max.z}) && contains(last, {box.max.x, box.max.z});
         if (holds) {
-            leaf = Node{.kind = last.area == SourceGeometry::kNoneArea ? NodeKind::Closed : NodeKind::Open, .area = last.area, .index = 0};
+            leaf = Node{.kind = last.area == SourceGeometry3D::kNoneArea ? NodeKind::Closed : NodeKind::Open, .area = last.area, .index = 0};
         }
     }
     if (leaf) {

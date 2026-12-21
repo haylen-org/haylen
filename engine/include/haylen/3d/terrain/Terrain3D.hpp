@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Box3D.hpp"
@@ -173,7 +173,7 @@ class Terrain3D final {
     [[nodiscard]] physics3d::CollisionShape3D::HeightField toHeightField() const;
 
     // Adds every triangle of the terrain to the geometry of a navigation mesh in the area.
-    void addTo(navigation3d::SourceGeometry& geometry, std::string_view area = navigation3d::SourceGeometry::kGround) const;
+    void addTo(navigation3d::SourceGeometry3D& geometry, std::string_view area = navigation3d::SourceGeometry3D::kGround) const;
 
   private:
     // The height of the surface over the triangle of a cell that holds a point, with its corners and normal.

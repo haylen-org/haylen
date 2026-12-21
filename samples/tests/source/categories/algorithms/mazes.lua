@@ -18,7 +18,7 @@ Mazes.code = [[
 local maze = procedural2d.mazeAsync({width = 47, height = 25, algorithm = '%s', seed = 1}):await()
 local tiles = maze:toGrid()  -- Cell x, y sits on tile 2x + 1, 2y + 1.
 local deadEnd = maze:openings(3, 4) == procedural2d.north  -- It opens to the north alone.
-local path = grid:findPath(1, 1, 93, 49, {diagonal = false})  -- A grid walkable where the tiles are 0.]]
+local path = grid:findPath({1, 1}, {93, 49}, {diagonal = false})  -- A grid walkable where the tiles are 0.]]
 
 local kWidth, kHeight = 47, 25
 local kColumns, kRows, kCell = kWidth * 2 + 1, kHeight * 2 + 1, 15
@@ -72,10 +72,10 @@ function Mazes:show(maze)
     local grid = navigation2d.newGrid(kColumns, kRows)
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            grid:setWalkable(column, row, tiles:get(column, row) == 0)
+            grid:setWalkable({column, row}, tiles:get(column, row) == 0)
         end
     end
-    self.path = grid:findPath(1, 1, kColumns - 2, kRows - 2, {diagonal = false})
+    self.path = grid:findPath({1, 1}, {kColumns - 2, kRows - 2}, {diagonal = false})
     self.walked = 0
     self.picture = picture.cells(kColumns, kRows, function(column, row)
         return tiles:get(column, row) == 1 and '#FF263238' or '#FFD7CCC8'

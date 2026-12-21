@@ -59,14 +59,14 @@ end
 -- Draws the cliff on the plinth of the stage, whose top is the ground, and bakes them with the ladder, adds the jump and the teleport to the mesh, and starts the walkers.
 function Links:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local box = shapes.box(1)
     self.box = box
     geometry:addBox(m.obb3d(Links.floor.center, nil, Links.floor.half))
     NavDrawing.block(world, box, self:material('stone'), Links.cliff.center, Links.cliff.half, geometry)
     local ladder = Links.links[1]
     geometry:addLink(ladder.from, ladder.to, ladder.options)
-    self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
+    self.mesh = navigation3d.buildNavMesh(geometry, {agentRadius = 0.4, tileSize = 16})
     self.ids.ladder = 1
     for index = 2, #Links.links do
         local link = Links.links[index]
@@ -212,7 +212,7 @@ function Links:update(dt)
     self:walk(dt)
     local gold = self.walkers[1]
     local path = self.mesh:findPath(self.crowd:position(gold.id), self.goal)
-    if path then
+    if path.status ~= 'outside' then
         self.route:show(path.points)
     else
         self.route:hide()
@@ -221,7 +221,7 @@ function Links:update(dt)
     self:showCode()
 
     local crossings = 0
-    for _, link in ipairs(path and path.links or {}) do
+    for _, link in ipairs(path.links) do
         if link ~= 0 then
             crossings = crossings + 1
         end

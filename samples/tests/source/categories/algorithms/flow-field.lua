@@ -18,7 +18,7 @@ FlowField.code = [[
 async.spawn(function()
     field = grid:flowFieldAsync({{32, 17}}):await()  -- Computed on a worker thread.
 end)
-local direction = field:direction(unit.x // 24, unit.y // 24)  -- Each unit reads only its cell.
+local direction = field:direction({unit.x // 24, unit.y // 24})  -- Each unit reads only its cell.
 unit.x, unit.y = unit.x + direction.x * 150 * dt, unit.y + direction.y * 150 * dt]]
 
 local kColumns, kRows, kCell = 64, 34, 24
@@ -59,7 +59,7 @@ function FlowField:build()
         for column = 0, kColumns - 1 do
             local wall = noise:fractal(column / 12, row / 12, 3) > 0.25
             self.blocked[row * kColumns + column] = wall
-            self.grid:setWalkable(column, row, not wall)
+            self.grid:setWalkable({column, row}, not wall)
             if wall then
                 self.art:addCell(self.walls, 'stone', self.board.left, self.board.top, kCell, column, row)
             end
@@ -129,7 +129,7 @@ function FlowField:move(dt)
     for _, unit in ipairs(self.units) do
         local column, row = board:cellAt(unit.x, unit.y)
         if column then
-            local direction = field:direction(column, row)
+            local direction = field:direction({column, row})
             local nx, ny = unit.x + direction.x * kSpeed * dt, unit.y + direction.y * kSpeed * dt
             local nextColumn, nextRow = board:cellAt(nx, ny)
             if nextColumn and not self.blocked[nextRow * kColumns + nextColumn] then
@@ -148,7 +148,7 @@ function FlowField:pointArrows()
     self.arrows:clear()
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            local direction = field:direction(column, row)
+            local direction = field:direction({column, row})
             if not direction:isZero() then
                 local x, y = board:center(column, row)
                 self.arrows:add({x = x, y = y, width = kCell * 0.85, height = kCell * 0.85, rotation = math.atan(direction.y, direction.x) + FlowField.arrowTurn, source = source, color = '#80B4C8F0'})
@@ -167,7 +167,7 @@ function FlowField:draw(area)
     if field and self.showDistance then
         for row = 0, kRows - 1 do
             for column = 0, kColumns - 1 do
-                local distance = field:distance(column, row)
+                local distance = field:distance({column, row})
                 if distance < math.huge then
                     graphics2d.drawRect(board:cellRect(column, row, 1), picture.heat(distance / 80), {layer = 1})
                 end

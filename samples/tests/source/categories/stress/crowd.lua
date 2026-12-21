@@ -241,7 +241,7 @@ function Crowd:buildSquare(world)
     local planterMaterial = self:material('wood')
     local bushMaterial = self:material('good')
 
-    self.geometry = navigation3d.newGeometry()
+    self.geometry = navigation3d.newSourceGeometry()
     local half = extent
     self.geometry:addMesh({m.vec3(-half, 0, -half), m.vec3(-half, 0, half), m.vec3(half, 0, half), m.vec3(half, 0, -half)}, {1, 2, 3, 1, 3, 4})
     self.geometry:addCylinder({0, 0, 0}, {0, height, 0}, Crowd.fountainRadius)
@@ -258,7 +258,7 @@ end
 -- Bakes the navigation mesh of the square on the task pool, then fills the crowd with the walkers that the panel asks for.
 function Crowd:bake()
     haylen.spawn(function()
-        local mesh, failure = navigation3d.buildAsync(self.geometry, {cellSize = 0.25, agentRadius = 0.3, agentHeight = 1.5, agentMaxClimb = 0.3, tileSize = 40}):await()
+        local mesh, failure = navigation3d.buildNavMeshAsync(self.geometry, {cellSize = 0.25, agentRadius = 0.3, agentHeight = 1.5, agentMaxClimb = 0.3, tileSize = 40}):await()
         if not mesh then
             error(failure, 0)
         end

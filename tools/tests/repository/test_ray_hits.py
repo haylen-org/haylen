@@ -1,21 +1,16 @@
 import re
 from pathlib import Path
-from typing import ClassVar
 
 from haylen.core.repository import Repository
 
 
 class RayHitsTest:
-    """Every type of the engine that a ray cast hands out, a `RayHit` or a `RaycastHit` of any context, holds the `math::RayHit2D` or `math::RayHit3D` of the ray in a field next to what it adds, such as the body or the entry it hit, so every hit of a dimension reads its point, normal and distance through the same fields, and the types that do not yet are listed here with the reason."""
+    """Every type of the engine that a ray cast hands out, a `RayHit` or a `RaycastHit` of any context, holds the `math::RayHit2D` or `math::RayHit3D` of the ray in a field next to what it adds, such as the body or the entry it hit, so every hit of a dimension reads its point, normal and distance through the same fields."""
 
     FOLDERS = ("engine/include", "engine/src", "engine/lua/include", "engine/lua/src")
     DECLARATION = re.compile(r"\b(?:struct|class) (?P<name>\w*(?:RayHit|RaycastHit)\w*)(?: final)?(?: : [^{;]+)? \{")
     MATH_HIT = re.compile(r"^\s*(?:haylen::)?(?:math::)?RayHit[23]D \w+(?:\{\})?;", re.MULTILINE)
     MATH = frozenset({"engine/include/haylen/math/RayHit2D.hpp:RayHit2D", "engine/include/haylen/math/RayHit3D.hpp:RayHit3D"})
-    AWAITING_NAVIGATION: ClassVar[dict[str, str]] = {
-        "engine/include/haylen/3d/navigation/NavMesh.hpp:RayHit": "The ray along the surface of a navigation mesh keeps its own fields until navigation gives its hits the fields of ray hits.",
-        "engine/include/haylen/3d/navigation/NavVolume3D.hpp:RayHit": "The line through a navigation volume keeps its own fields until navigation gives its hits the fields of ray hits.",
-    }
 
     @staticmethod
     def body(text: str, start: int) -> str:
@@ -52,12 +47,7 @@ class RayHitsTest:
 
     def test_every_ray_hit_holds_the_hit_of_math(self):
         hits = RayHitsTest.hits()
-        apart = sorted(key for key, composed in hits.items() if not composed and key not in RayHitsTest.MATH and key not in RayHitsTest.AWAITING_NAVIGATION)
+        apart = sorted(key for key, composed in hits.items() if not composed and key not in RayHitsTest.MATH)
         assert apart == [], (
             f'These ray hits keep fields of their own instead of a hit of math: {apart}. Hold the hit of the ray in a field of type "math::RayHit2D" or "math::RayHit3D" and add only what the context knows, such as the body or the entry it hit.'
         )
-
-    def test_every_hit_that_awaits_navigation_still_keeps_fields_of_its_own(self):
-        hits = RayHitsTest.hits()
-        stale = sorted(key for key in RayHitsTest.AWAITING_NAVIGATION if hits.get(key, True))
-        assert stale == [], f"These ray hits no longer keep fields of their own or no longer exist: {stale}. Take them out of the list."

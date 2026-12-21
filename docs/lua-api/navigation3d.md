@@ -1,6 +1,6 @@
 # 📖 `haylen.navigation3d`
 
-The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. It also bakes the open space of a world into a navigation volume, whose paths guide agents that fly or swim. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
+The module `haylen.navigation3d` bakes navigation meshes of 3D worlds and walks them. It collects the geometry of a world, bakes it into a mesh of polygons in tiles, answers paths, nearest points, rays, walls and random points, carves the mesh around obstacles, crosses gaps through links and moves crowds of agents that keep clear of each other. It also bakes the open space of a world into a navigation volume, whose paths guide agents that fly or swim, and steering agents move one body smoothly. Every distance is in meters, every speed in meters per second and every angle in radians. The [navigation guide](../3d/navigation.md) explains how the parts fit together and what each one costs.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
@@ -12,17 +12,18 @@ The module has these functions. Each one is described in the section of what it 
 
 | Function | Returns | Section |
 | --- | --- | --- |
-| [`navigation3d.newGeometry()`](#navigation3dnewgeometry) | An empty source geometry | [SourceGeometry](#sourcegeometry) |
-| [`navigation3d.build(geometry, settings)`](#navigation3dbuildgeometry-settings) | A baked navigation mesh | [NavMesh3D](#navmesh3d) |
-| [`navigation3d.buildAsync(geometry, settings)`](#navigation3dbuildasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
-| [`navigation3d.decode(bytes, name)`](#navigation3ddecodebytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
+| [`navigation3d.newSourceGeometry()`](#navigation3dnewsourcegeometry) | An empty source geometry | [SourceGeometry3D](#sourcegeometry3d) |
+| [`navigation3d.buildNavMesh(geometry, settings)`](#navigation3dbuildnavmeshgeometry-settings) | A baked navigation mesh | [NavMesh3D](#navmesh3d) |
+| [`navigation3d.buildNavMeshAsync(geometry, settings)`](#navigation3dbuildnavmeshasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
+| [`navigation3d.decodeNavMesh(bytes, name)`](#navigation3ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.newCrowd(mesh, options)`](#navigation3dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd3D](#crowd3d) |
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
+| [`navigation3d.newAgent(options)`](#navigation3dnewagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
 
 ### Settings
 
-The table of [`navigation3d.build`](#navigation3dbuildgeometry-settings) and [`navigation3d.buildAsync`](#navigation3dbuildasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`. A value out of its range raises a sentence that names the setting, such as `The setting "agentMaxSlope" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.`.
+The table of [`navigation3d.buildNavMesh`](#navigation3dbuildnavmeshgeometry-settings) and [`navigation3d.buildNavMeshAsync`](#navigation3dbuildnavmeshasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`. A value out of its range raises a sentence that names the setting, such as `The setting "agentMaxSlope" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -59,19 +60,19 @@ A link crosses a gap that the mesh does not cover, such as a jump down a ledge, 
 | `kind` | `'jump'` | How a crowd crosses it: `'jump'`, `'ladder'` or `'teleport'`. |
 | `area` | `'ground'` | The area whose cost a filter gives the crossing. |
 
-## SourceGeometry
+## SourceGeometry3D
 
-A `SourceGeometry` collects the world that a mesh bakes from. Triangles whose corners run counter-clockwise seen from above face up and can be walked on, the front faces of the engine. Each piece names its area in the option `area`: `'ground'` by default, `'none'` for ground that is never walked, or any other name, which takes the next free area as it first appears. A geometry holds up to 63 areas besides `'none'`, and a 64th raises `A navigation mesh holds at most 63 areas besides "none", so the area "<name>" does not fit.`. Where two surfaces meet within a step, the area that appeared later wins. A number that is not finite or lies more than a trillion meters from the origin raises `Every <part> of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.`.
+A `SourceGeometry3D` collects the world that a mesh bakes from. Triangles whose corners run counter-clockwise seen from above face up and can be walked on, the front faces of the engine. Each piece names its area in the option `area`: `'ground'` by default, `'none'` for ground that is never walked, or any other name, which takes the next free area as it first appears. A geometry holds up to 63 areas besides `'none'`, and a 64th raises `A navigation mesh holds at most 63 areas besides "none", so the area "<name>" does not fit.`. Where two surfaces meet within a step, the area that appeared later wins. A number that is not finite or lies more than a trillion meters from the origin raises `Every <part> of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.`.
 
-### navigation3d.newGeometry()
+### navigation3d.newSourceGeometry()
 
-Returns an empty [`SourceGeometry`](#sourcegeometry), the world that a mesh bakes from.
+Returns an empty [`SourceGeometry3D`](#sourcegeometry3d), the world that a mesh bakes from.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addMesh({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, {1, 2, 3, 1, 3, 4})
 level:addBox(m.obb3d(m.vec3(0, 1, 0), nil, m.vec3(2, 1, 2)))
 print(level.triangleCount) -- 14
@@ -85,7 +86,7 @@ Adds the triangles of a mesh. The positions are a [float buffer](collections.md#
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 local ramp = {m.vec3(0, 0, 0), m.vec3(0, 0, 4), m.vec3(6, 2, 4), m.vec3(6, 2, 0)}
 level:addMesh(ramp, {1, 2, 3, 1, 3, 4}, {transform = m.compose({10, 0, 0}, m.quat()), area = 'ramp'})
 print(level.areas[2]) -- ramp
@@ -99,7 +100,7 @@ Add the surface of an `Obb3D`, a `Sphere3D` or a `Capsule3D` of [`haylen.math`](
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addBox(m.obb3d(m.vec3(0, 0.5, 0), m.fromAxisAngle(m.up(), 0.3), m.vec3(1, 0.5, 2)))
 level:addSphere(m.sphere3d(m.vec3(5, 1, 0), 1))
 level:addCapsule(m.capsule3d(m.vec3(-5, 0.5, 0), m.vec3(-5, 2, 0), 0.5))
@@ -112,7 +113,7 @@ Adds a cylinder between the centers of its caps, such as a pillar or a barrel. T
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addCylinder({0, 0, 0}, {0, 4, 0}, 0.6)
 ```
 
@@ -128,7 +129,7 @@ local heights = collections.newFloatBuffer(64 * 64)
 for index = 1, #heights do
     heights[index] = math.sin(index * 0.05)
 end
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addHeightfield(heights, 64, 64, {origin = {-32, 0, -32}})
 ```
 
@@ -139,7 +140,7 @@ Marks its area on the walkable ground inside a convex outline, a list of 3 to 25
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-10, 0, -10}, spacing = 20})
 level:addVolume({{-10, 0, 2}, {-10, 0, 5}, {10, 0, 5}, {10, 0, 2}}, -1, 1, {area = 'water'})
 ```
@@ -151,7 +152,7 @@ Adds a [link](#links) that the bake places in the tile of its start.
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addLink({4, 3, 0}, {6, 0, 0}, {kind = 'jump', bidirectional = false})
 ```
 
@@ -176,7 +177,7 @@ local collections = require('haylen.collections')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addBox(m.obb3d({0, 0, 0}, nil, {5, 0.5, 5}))
 local positions = collections.newFloatBuffer(level.vertexCount * 3)
 level:readVertices(positions)
@@ -189,7 +190,7 @@ A `NavMesh3D` is a baked navigation mesh. Its queries run on the frame thread, a
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `filter` | every area at cost 1 | A [`QueryFilter`](#queryfilter) made by this mesh. |
+| `filter` | every area at cost 1 | A [`NavQueryFilter3D`](#navqueryfilter3d) made by this mesh. |
 | `searchExtents` | `{2, 4, 2}` | Half the size of the box around a point in which the point snaps to the mesh. A point farther than that from every polygon is off the mesh. |
 | `maxNodes` | `4096` | How many polygons a search visits at most, from 1 to 65534. |
 | `maxPolygons` | `1024` | How many polygons a path keeps at most. |
@@ -197,24 +198,24 @@ A `NavMesh3D` is a baked navigation mesh. Its queries run on the frame thread, a
 
 A search that runs out of nodes, polygons or points answers with the partial path it found.
 
-### navigation3d.build(geometry, settings)
+### navigation3d.buildNavMesh(geometry, settings)
 
-Bakes the [`SourceGeometry`](#sourcegeometry) `geometry` on the calling thread and returns a [`NavMesh3D`](#navmesh3d). The table `settings` is optional, with the keys that [settings](#settings) lists. A geometry without triangles raises `The geometry of a navigation mesh holds no triangles, so there is nothing to bake.`, and a tile that holds more than it fits raises `The tile <x>, <z> of a navigation mesh holds more <regions, polygons, floors or vertices> than one tile fits. Bake it with a smaller "tileSize" or a larger "cellSize".`. A large world bakes with `buildAsync` instead.
+Bakes the [`SourceGeometry3D`](#sourcegeometry3d) `geometry` on the calling thread and returns a [`NavMesh3D`](#navmesh3d). The table `settings` is optional, with the keys that [settings](#settings) lists. A geometry without triangles raises `The geometry of a navigation mesh holds no triangles, so there is nothing to bake.`, and a tile that holds more than it fits raises `The tile <x>, <z> of a navigation mesh holds more <regions, polygons, floors or vertices> than one tile fits. Bake it with a smaller "tileSize" or a larger "cellSize".`. A large world bakes with `buildAsync` instead.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addHeightfield({0, 0, 0, 0.5, 1, 0.5, 0, 0, 0}, 3, 3, {origin = {-10, 0, -10}, spacing = 10})
-local mesh = navigation3d.build(level, {agentRadius = 0.4, agentHeight = 1.8})
+local mesh = navigation3d.buildNavMesh(level, {agentRadius = 0.4, agentHeight = 1.8})
 print(mesh.tileCount > 0) -- true
 ```
 
-### navigation3d.buildAsync(geometry, settings)
+### navigation3d.buildNavMeshAsync(geometry, settings)
 
 Bakes a copy of the geometry with every tile in a job of its own on the task pool, and returns a promise that resolves with the [`NavMesh3D`](#navmesh3d) or rejects with the error of the bake. The geometry may change while the bake runs. Settings out of their range raise at once.
 
-The settings also take two keys of the call, which `navigation3d.build` does not take:
+The settings also take two keys of the call, which `navigation3d.buildNavMesh` does not take:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -229,10 +230,10 @@ local scene = require('haylen.scene')
 local level = {}
 
 function level:enter()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     geometry:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-50, 0, -50}, spacing = 100})
     haylen.spawn(function()
-        self.mesh = navigation3d.buildAsync(geometry, {tileSize = 24}):await()
+        self.mesh = navigation3d.buildNavMeshAsync(geometry, {tileSize = 24}):await()
         print(self.mesh.tileCount)
     end, {owner = self})
 end
@@ -240,7 +241,7 @@ end
 scene.push(level)
 ```
 
-### navigation3d.decode(bytes, name)
+### navigation3d.decodeNavMesh(bytes, name)
 
 Reads the bytes of a `.navmesh` file, a Lua string that [`mesh:encode`](#meshencode) wrote, such as one read from the storage of the app, and returns a [`NavMesh3D`](#navmesh3d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh3d`.
 
@@ -253,14 +254,14 @@ print(mesh.polygonCount)
 
 ### mesh:findPath(start, goal, options)
 
-Returns the straight path from the start to the goal along the corridor of polygons, as `{points, links, partial, length}`, or `nil` when the start or the goal is off the mesh. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. The item of `links` at a point is the id of the link that starts there, or `0`. A path with `partial` set ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed door, or the search ran out. The search also casts rays across the polygons it reaches and takes the straight way where one is clear and costs less, so paths across wide polygons stay straight.
+Returns the straight path from the start to the goal along the corridor of polygons, as `{points, links, status, length}`. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. The item of `links` at a point is the id of the link that starts there, or `0`. The `status` is `'complete'`, `'partial'` when the path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed door, or the search ran out, or `'outside'` with no points when the start or the goal is off the mesh. The search also casts rays across the polygons it reaches and takes the straight way where one is clear and costs less, so paths across wide polygons stay straight.
 
 ```lua
 local assets = require('haylen.assets')
 
 local mesh = assets.load('levels/harbor.navmesh')
 local path = mesh:findPath({-40, 0, 12}, {35, 4, -8})
-if path and not path.partial then
+if path.status == 'complete' then
     print(#path.points .. ' points over ' .. path.length .. ' meters')
 end
 ```
@@ -279,14 +280,14 @@ print(spot and spot.area)
 
 ### mesh:raycast(start, end, options)
 
-Casts a ray along the surface from the start, which snaps to the mesh, toward the end seen from above, and returns `{hit, fraction, position, normal}`, or `nil` when the start is off the mesh. A ray that reaches its end has `hit` set to `false` and `fraction` 1. A ray that meets a wall gives the fraction of the way it went, the point on the ground and the `normal` of the wall. Use it to tell whether an agent sees its goal across the mesh.
+Casts a ray along the surface from the start, which snaps to the mesh, toward the end seen from above, and returns `nil` when it reaches its end, or the hit `{point, normal, distance, fraction, polygon}` where it met a wall, with the point on the ground, the `normal` of the wall and the polygon it stopped in. A start that is off the mesh is a hit at the start with the polygon `0`. Use it to tell whether an agent sees its goal across the mesh.
 
 ```lua
 local assets = require('haylen.assets')
 
 local mesh = assets.load('levels/harbor.navmesh')
-local ray = mesh:raycast({0, 0, 0}, {20, 0, 0})
-print(ray and ray.hit)
+local wall = mesh:raycast({0, 0, 0}, {20, 0, 0})
+print(wall and wall.point)
 ```
 
 ### mesh:moveAlongSurface(start, end, options)
@@ -333,7 +334,7 @@ print(nearby and nearby.position)
 
 ### mesh:newFilter(options)
 
-Returns a [`QueryFilter`](#queryfilter) for this mesh. The option `costs` maps the names of areas to costs of at least 1, and the option `excluded` lists the areas a query never crosses. A name that the mesh does not hold raises `The navigation mesh has no area "<name>". Name it in the geometry that the mesh bakes from.`, and a cost below 1 raises `The cost of an area of a query filter must be a finite number of at least 1.`.
+Returns a [`NavQueryFilter3D`](#navqueryfilter3d) for this mesh. The option `costs` maps the names of areas to costs of at least 1, and the option `excluded` lists the areas a query never crosses. A name that the mesh does not hold raises `The navigation mesh has no area "<name>". Name it in the geometry that the mesh bakes from.`, and a cost below 1 raises `The cost of an area of a query filter must be a finite number of at least 1.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -341,7 +342,7 @@ local assets = require('haylen.assets')
 local mesh = assets.load('levels/harbor.navmesh')
 local wader = mesh:newFilter({costs = {water = 4}, excluded = {'door'}})
 local path = mesh:findPath({-40, 0, 12}, {35, 0, -8}, {filter = wader})
-print(path and path.length)
+print(path.status, path.length)
 ```
 
 ### mesh:area(name)
@@ -399,7 +400,7 @@ local level = {}
 
 function level:enter()
     self.mesh = assets.load('levels/harbor.navmesh')
-    self.geometry = navigation3d.newGeometry()
+    self.geometry = navigation3d.newSourceGeometry()
     self.geometry:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-50, 0, -50}, spacing = 100})
 end
 
@@ -425,7 +426,7 @@ The optional table `options` takes:
 
 ### mesh:encode()
 
-Returns the bytes of the mesh as a Lua string in the `.navmesh` format, which [`navigation3d.decode`](#navigation3ddecodebytes-name) reads back. Obstacles stay out, since they belong to the running app.
+Returns the bytes of the mesh as a Lua string in the `.navmesh` format, which [`navigation3d.decodeNavMesh`](#navigation3ddecodenavmeshbytes-name) reads back. Obstacles stay out, since they belong to the running app.
 
 ### mesh:triangles()
 
@@ -443,9 +444,9 @@ The names of the areas from area 1 on, the `Box3D` the mesh was baked over, and 
 
 Whether no tile waits for its rebuild, and how many columns of tiles wait.
 
-## QueryFilter
+## NavQueryFilter3D
 
-A `QueryFilter` holds the cost of each area of one mesh or volume and the areas its queries never cross, which [`mesh:newFilter`](#meshnewfilteroptions) and [`volume:newFilter`](#volumenewfilteroptions) make. A path through an area costs its length times the cost of the area.
+A `NavQueryFilter3D` holds the cost of each area of one mesh or volume and the areas its queries never cross, which [`mesh:newFilter`](#meshnewfilteroptions) and [`volume:newFilter`](#volumenewfilteroptions) make. A path through an area costs its length times the cost of the area.
 
 ### filter:cost(area) and filter:excluded(area)
 
@@ -476,9 +477,9 @@ Returns a [`Crowd3D`](#crowd3d) of agents that walk the mesh. The table `options
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-20, 0, -20}, spacing = 40})
-local crowd = navigation3d.newCrowd(navigation3d.build(level), {maxAgents = 500})
+local crowd = navigation3d.newCrowd(navigation3d.buildNavMesh(level), {maxAgents = 500})
 print(crowd.count) -- 0
 ```
 
@@ -500,7 +501,7 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 | `anticipateTurns` | `true` | Whether it rounds the next corner instead of walking to it. |
 | `optimizeVisibility` | `true` | Whether it shortens its corridor to corners it sees. |
 | `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. |
-| `filter` | every area at cost 1 | A [`QueryFilter`](#queryfilter) of the mesh. |
+| `filter` | every area at cost 1 | A [`NavQueryFilter3D`](#navqueryfilter3d) of the mesh. |
 | `linkTraversal` | `'automatic'` | How it crosses a link: `'automatic'` by the kind of the link, a teleport at once, a jump on an arc of `jumpHeight` at its speed and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |
 | `jumpHeight` | `1` | The height of the arc of a jump above the line between its ends. |
 | `climbSpeed` | `1.5` | The speed on a ladder. |
@@ -517,7 +518,7 @@ crowd:setTarget(guard, {20, 0, 10})
 
 ### crowd:setFilter(filter, replacement)
 
-Gives every agent that walks with the [`QueryFilter`](#queryfilter) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
+Gives every agent that walks with the [`NavQueryFilter3D`](#navqueryfilter3d) `filter` the filter `replacement` at once, such as when a bridge burns and every agent that crossed it must keep off its area. A `filter` of `nil` names the filter of the agents that named none. A filter that no agent walks with raises `No agent of the crowd walks with this filter. Name a filter that "addAgent" or "setFilter" gave the agents.`.
 
 ```lua
 local careful = mesh:newFilter({excluded = {'bridge'}})
@@ -604,7 +605,7 @@ The ids of the agents in the order that the bulk reads and writes use, which cha
 
 ## NavVolume3D
 
-A `NavVolume3D` is the open space of a world for agents that fly or swim, baked from a [`SourceGeometry`](#sourcegeometry) into a sparse octree of voxels. Open space far from the geometry stays in large cells, and the space near it splits down to voxels of `cellSize`. Every open cell lies at least `agentRadius` from the geometry. The volumes of the geometry name the areas of the space inside them, the area `none` closes the space inside, and the rest of the space is the area `'open'`. The [navigation guide](../3d/navigation.md#flying-and-swimming) explains how the parts fit together.
+A `NavVolume3D` is the open space of a world for agents that fly or swim, baked from a [`SourceGeometry3D`](#sourcegeometry3d) into a sparse octree of voxels. Open space far from the geometry stays in large cells, and the space near it splits down to voxels of `cellSize`. Every open cell lies at least `agentRadius` from the geometry. The volumes of the geometry name the areas of the space inside them, the area `none` closes the space inside, and the rest of the space is the area `'open'`. The [navigation guide](../3d/navigation.md#flying-and-swimming) explains how the parts fit together.
 
 The table `settings` of [`navigation3d.buildVolume`](#navigation3dbuildvolumegeometry-settings) and [`navigation3d.buildVolumeAsync`](#navigation3dbuildvolumeasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`:
 
@@ -618,20 +619,20 @@ Every query takes an optional table of these options, whose unknown keys raise `
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `filter` | every area at cost 1 | A [`QueryFilter`](#queryfilter) made by this volume. |
+| `filter` | every area at cost 1 | A [`NavQueryFilter3D`](#navqueryfilter3d) made by this volume. |
 | `searchExtents` | `{2, 2, 2}` | Half the size of the box around a point in which the point snaps to the closest open point. |
 | `maxNodes` | `65536` | How many cells a search visits at most, at least 1. A search that runs out answers with the partial path it found. |
 | `smooth` | `true` | Drops every corner of a path that a straight line skips through open space and areas that cost no more. |
 
 ### navigation3d.buildVolume(geometry, settings)
 
-Bakes the [`SourceGeometry`](#sourcegeometry) `geometry` into a [`NavVolume3D`](#navvolume3d) on the calling thread. A geometry without triangles and settings without `bounds` raise `A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting "bounds".`, and bounds of more than 16384 voxels on a side raise `The bounds of a navigation volume hold more than 16384 voxels of its "cellSize" on a side. Give it larger cells or smaller bounds.`.
+Bakes the [`SourceGeometry3D`](#sourcegeometry3d) `geometry` into a [`NavVolume3D`](#navvolume3d) on the calling thread. A geometry without triangles and settings without `bounds` raise `A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting "bounds".`, and bounds of more than 16384 voxels on a side raise `The bounds of a navigation volume hold more than 16384 voxels of its "cellSize" on a side. Give it larger cells or smaller bounds.`.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local hangar = navigation3d.newGeometry()
+local hangar = navigation3d.newSourceGeometry()
 hangar:addBox(m.obb3d({0, -0.5, 0}, nil, {30, 0.5, 30}))
 hangar:addBox(m.obb3d({0, 4, 0}, nil, {6, 4, 6}))
 local volume = navigation3d.buildVolume(hangar, {cellSize = 0.5, agentRadius = 0.6, bounds = m.box3d({-30, 0, -30}, {30, 15, 30})})
@@ -658,7 +659,7 @@ local scene = require('haylen.scene')
 local reef = {}
 
 function reef:enter()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     geometry:addBox(m.obb3d({0, -0.5, 0}, nil, {80, 0.5, 80}))
     geometry:addVolume({m.vec3(-80, 0, -80), m.vec3(-80, 0, 80), m.vec3(80, 0, 80), m.vec3(80, 0, -80)}, 0, 20, {area = 'water'})
     haylen.spawn(function()
@@ -672,18 +673,18 @@ scene.push(reef)
 
 ### volume:findPath(start, goal, options)
 
-Returns the path from the start to the goal through open space as `{points, partial, length}`, or `nil` when the start or the goal is not within the search extents of open space that the filter passes. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. A path with `partial` set ends at the open point closest to the goal that the start reaches, because the goal is cut off, such as inside a sealed room, or the search ran out of nodes.
+Returns the path from the start to the goal through open space as `{points, status, length}`. The list `points` holds `Vec3` values from the start, where the path turns at corners, to the end. The `status` is `'complete'`, `'partial'` when the path ends at the open point closest to the goal that the start reaches, because the goal is cut off, such as inside a sealed room, or the search ran out of nodes, or `'outside'` with no points when the start or the goal is not within the search extents of open space that the filter passes.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local ridge = navigation3d.newGeometry()
+local ridge = navigation3d.newSourceGeometry()
 ridge:addBox(m.obb3d({0, -0.5, 0}, nil, {50, 0.5, 50}))
 ridge:addBox(m.obb3d({0, 10, 0}, nil, {1, 10, 50}))
 local sky = navigation3d.buildVolume(ridge, {cellSize = 1, agentRadius = 1, bounds = m.box3d({-50, 0, -50}, {50, 40, 50})})
 local path = sky:findPath({-30, 5, 0}, {30, 5, 0})
-print(path.partial, #path.points) -- false, with corners over the ridge
+print(path.status, #path.points) -- complete, with corners over the ridge
 ```
 
 ### volume:findPathAsync(start, goal, options)
@@ -703,7 +704,7 @@ local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local hills = navigation3d.newGeometry()
+local hills = navigation3d.newSourceGeometry()
 hills:addBox(m.obb3d({0, -0.5, 0}, nil, {200, 0.5, 200}))
 local sky = navigation3d.buildVolume(hills, {cellSize = 1, bounds = m.box3d({-200, 0, -200}, {200, 60, 200})})
 
@@ -712,7 +713,7 @@ local flight = {}
 function flight:enter()
     haylen.spawn(function()
         local path = sky:findPathAsync({-150, 20, -150}, {150, 30, 150}):await()
-        print(path and path.length)
+        print(path.status, path.length)
     end, {owner = self})
 end
 
@@ -727,7 +728,7 @@ Returns `point` itself in open space that the filter passes, or the closest such
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local room = navigation3d.newGeometry()
+local room = navigation3d.newSourceGeometry()
 room:addBox(m.obb3d({0, -0.5, 0}, nil, {10, 0.5, 10}))
 local volume = navigation3d.buildVolume(room, {bounds = m.box3d({-10, 0, -10}, {10, 6, 10})})
 local spot = volume:findNearest({0, 0.2, 0})
@@ -736,28 +737,28 @@ print(spot.area, spot.position.y >= 1) -- open true
 
 ### volume:raycast(start, end, options)
 
-Casts a straight line from the start, which must lie in open space that the filter passes, toward the end, and returns `{hit, fraction, position, normal}`, or `nil` when the start does not. A line that reaches its end has `hit` set to `false` and `fraction` 1. A line that meets closed space or an area the filter excludes gives the fraction of the way it went, the point and the `normal` of the face it met. Use it to tell whether an agent flies straight to a point.
+Casts a straight line from the start toward the end, and returns `nil` when it reaches its end, or the hit `{point, normal, distance, fraction}` where it met closed space or an area the filter excludes, with the `normal` of the face it met. A start outside open space that the filter passes is a hit at the start. Use it to tell whether an agent flies straight to a point.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local yard = navigation3d.newGeometry()
+local yard = navigation3d.newSourceGeometry()
 yard:addBox(m.obb3d({0, -0.5, 0}, nil, {20, 0.5, 20}))
 yard:addBox(m.obb3d({0, 3, 0}, nil, {1, 3, 20}))
 local volume = navigation3d.buildVolume(yard, {bounds = m.box3d({-20, 0, -20}, {20, 12, 20})})
-print(volume:raycast({-10, 2, 0}, {10, 2, 0}).hit, volume:raycast({-10, 9, 0}, {10, 9, 0}).hit) -- true false
+print(volume:raycast({-10, 2, 0}, {10, 2, 0}) ~= nil, volume:raycast({-10, 9, 0}, {10, 9, 0})) -- true nil
 ```
 
 ### volume:newFilter(options)
 
-Returns a [`QueryFilter`](#queryfilter) for the areas of this volume. The table `options` takes `costs`, which maps the names of areas to costs of at least 1, and `excluded`, a list of the names of areas that queries never cross. A name that the volume does not hold raises `The navigation volume has no area "<name>". Name it in a volume of the geometry that it bakes from.`.
+Returns a [`NavQueryFilter3D`](#navqueryfilter3d) for the areas of this volume. The table `options` takes `costs`, which maps the names of areas to costs of at least 1, and `excluded`, a list of the names of areas that queries never cross. A name that the volume does not hold raises `The navigation volume has no area "<name>". Name it in a volume of the geometry that it bakes from.`.
 
 ```lua
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local pond = navigation3d.newGeometry()
+local pond = navigation3d.newSourceGeometry()
 pond:addBox(m.obb3d({0, -0.5, 0}, nil, {20, 0.5, 20}))
 pond:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 3, {area = 'water'})
 local volume = navigation3d.buildVolume(pond, {bounds = m.box3d({-20, 0, -20}, {20, 10, 20})})
@@ -777,6 +778,100 @@ Returns a float buffer with seven numbers for each open cell: its smallest corne
 ### volume.cellCount, volume.areas, volume.bounds and volume.settings
 
 The count of the open cells, the names of the areas from area 1 on, where `'open'` comes first, the `Box3D` the voxels fill, which holds the bounds of the settings, and the table of its settings.
+
+## SteeringAgent3D
+
+A `SteeringAgent3D` is a moving body for steering behaviors in meters, such as a bird, a fish or a drone, which [`navigation3d.newAgent`](#navigation3dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec3`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. The [`SteeringAgent2D`](navigation2d.md#steeringagent2d) of `haylen.navigation2d` has the same behaviors in the units of 2D.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `position` | Vec3 | read and write | The current position. Reading returns a copy. |
+| `velocity` | Vec3 | read and write | The current velocity in meters per second. Reading returns a copy. |
+| `maxSpeed` | number | read and write | The speed limit. |
+| `maxForce` | number | read and write | The largest change of velocity per second. |
+| `wanderDistance` | number | read and write | How far ahead of the agent the sphere of `agent:wander` lies. |
+| `wanderRadius` | number | read and write | The radius of that sphere. |
+| `wanderJitter` | number | read and write | How fast the wander target drifts around the sphere, in radians per second. |
+
+### navigation3d.newAgent(options)
+
+Returns a [`SteeringAgent3D`](#steeringagent3d). The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `position` | Vec3 | `{0, 0, 0}` | The starting position. |
+| `velocity` | Vec3 | `{0, 0, 0}` | The starting velocity. |
+| `maxSpeed` | number | `3.5` | The speed limit in meters per second. |
+| `maxForce` | number | `8` | The largest change of velocity per second. Lower values turn and brake more slowly. |
+| `wanderDistance` | number | `2` | How far ahead of the agent the sphere of `agent:wander` lies. |
+| `wanderRadius` | number | `1` | The radius of that sphere. |
+| `wanderJitter` | number | `4` | How fast the wander target drifts around the sphere, in radians per second. |
+| `seed` | integer | `1` | The seed of the wander randomness. Agents with the same seed and state wander the same way. |
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local gull = navigation3d.newAgent({position = {0, 12, 0}, maxSpeed = 6, seed = 7})
+print(gull.position.y, gull.maxSpeed) -- 12.0 6.0
+```
+
+### agent:seek(target), agent:flee(threat) and agent:arrive(target, slowingRadius)
+
+Return the change that turns the velocity toward `target` at full speed, away from `threat` at full speed, or toward `target` while it slows down evenly inside `slowingRadius`, so the agent stops on the target. An agent already on its target, or right on its threat, wants to stop.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+local scene = require('haylen.scene')
+
+local drone = navigation3d.newAgent({position = {-10, 5, 0}})
+
+scene.push({
+    update = function(self, dt)
+        drone:apply(drone:arrive({10, 5, 0}, 4), dt)
+    end,
+})
+```
+
+### agent:separation(neighbors, radius), agent:alignment(velocities) and agent:cohesion(positions)
+
+Return the push away from every position of `neighbors` closer than `radius`, stronger the closer it is, the turn toward the average of the neighbor `velocities` at full speed, and the change that seeks the center of the neighbor `positions`, which together keep a flock or a school together. An empty list returns a zero vector.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+
+local fish = navigation3d.newAgent()
+local neighbors = {{1, 0, 0}, {0, 1, 0}}
+fish:apply(fish:separation(neighbors, 2) + fish:cohesion(neighbors) * 0.2, 1 / 60)
+```
+
+### agent:avoid(spheres, lookAhead)
+
+Returns a sideways swerve around the closest `Sphere3D` that the path ahead of the agent enters within `lookAhead` meters, stronger the closer it is. Spheres should include the radius of the agent. It returns a zero vector when the way ahead is clear or the agent stands still.
+
+```lua
+local m = require('haylen.math')
+local navigation3d = require('haylen.navigation3d')
+
+local bird = navigation3d.newAgent({velocity = {3, 0, 0}})
+print(bird:avoid({m.sphere3d({4, 0.2, 0}, 1)}, 6))
+```
+
+### agent:wander(dt) and agent:apply(force, dt)
+
+The method `wander` returns the change that follows a target drifting around a sphere ahead of the agent, which gives smooth and unpredictable motion, and moves its state on by `dt` seconds. The method `apply` changes the velocity by `force`, limited to `maxForce * dt`, caps the speed at `maxSpeed` and moves the position by the velocity over `dt` seconds.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+local scene = require('haylen.scene')
+
+local moth = navigation3d.newAgent({position = {0, 2, 0}, maxSpeed = 1.5, seed = 3})
+
+scene.push({
+    update = function(self, dt)
+        moth:apply(moth:wander(dt), dt)
+    end,
+})
+```
 
 ## Errors
 

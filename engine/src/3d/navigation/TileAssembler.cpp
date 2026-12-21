@@ -20,7 +20,7 @@ void TileAssembler::PolygonDeleter::operator()(dtTileCachePolyMesh* polygons) co
     dtFreeTileCachePolyMesh(allocator, polygons);
 }
 
-TileAssembler::TileAssembler(const BuildSettings& bakeSettings) : settings(bakeSettings), climbCells(static_cast<int>(std::floor(bakeSettings.agentMaxClimb / bakeSettings.cellHeight))) {}
+TileAssembler::TileAssembler(const NavMeshSettings3D& bakeSettings) : settings(bakeSettings), climbCells(static_cast<int>(std::floor(bakeSettings.agentMaxClimb / bakeSettings.cellHeight))) {}
 
 void TileAssembler::failAssembly(int x, int z) {
     throw std::runtime_error("The tile " + std::to_string(x) + ", " + std::to_string(z) + " of a navigation mesh did not assemble, since its voxels split into more regions or corners than one tile holds or the system ran out of memory. Bake the mesh again with a smaller \"tileSize\".");
@@ -100,11 +100,11 @@ TileAssembler::Tile TileAssembler::assemble(const TileMesh& mesh, std::span<cons
     return create(params, mesh.x, mesh.z);
 }
 
-void TileAssembler::mark(dtTileCacheLayer& voxels, const TileLayer& layer, const Obstacle& obstacle) const {
+void TileAssembler::mark(dtTileCacheLayer& voxels, const TileLayer& layer, const NavObstacle3D& obstacle) const {
     // An agent stands in the way of an obstacle when its radius reaches it on the ground and its height reaches the bottom of it, so the obstacle grows by both before it marks the voxels.
     const float reach = settings.agentRadius;
     const float rise = settings.agentHeight;
-    if (obstacle.shape == Obstacle::Shape::Cylinder) {
+    if (obstacle.shape == NavObstacle3D::Shape::Cylinder) {
         const float base[3] = {obstacle.position.x, obstacle.position.y - rise, obstacle.position.z};
         dtMarkCylinderArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, base, obstacle.radius + reach, obstacle.height + rise, 0);
         return;
@@ -118,7 +118,7 @@ void TileAssembler::mark(dtTileCacheLayer& voxels, const TileLayer& layer, const
     dtMarkBoxArea(voxels, layer.min.data(), settings.cellSize, settings.cellHeight, center, halfExtents, turn, 0);
 }
 
-TileAssembler::Tile TileAssembler::assemble(const TileLayer& layer, std::span<const Obstacle> obstacles, std::span<const MeshLink> links) {
+TileAssembler::Tile TileAssembler::assemble(const TileLayer& layer, std::span<const NavObstacle3D> obstacles, std::span<const MeshLink> links) {
     const std::size_t cells = layer.getCellCount();
     if (!LayerCodec::decompress(layer.compressed, cells * 3, voxelBytes)) {
         failAssembly(layer.x, layer.z);
@@ -148,7 +148,7 @@ TileAssembler::Tile TileAssembler::assemble(const TileLayer& layer, std::span<co
     voxels.areas = voxelBytes.data() + cells;
     voxels.cons = voxelBytes.data() + cells * 2;
     voxels.regs = regions.data();
-    for (const Obstacle& obstacle : obstacles) {
+    for (const NavObstacle3D& obstacle : obstacles) {
         mark(voxels, layer, obstacle);
     }
 

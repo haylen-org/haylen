@@ -17,12 +17,12 @@
 
 #include "3d/navigation/AreaFilter.hpp"
 #include "3d/navigation/NavMeshState.hpp"
-#include "haylen/3d/navigation/Crowd.hpp"
+#include "haylen/3d/navigation/Crowd3D.hpp"
 
 namespace haylen::navigation3d {
 
 // What a crowd owns: its agents in fixed slots, the filters they name, the proximity grid that finds neighbors, the path queue that plans long paths within the budget of a step, and one query of the mesh and of avoidance for each thread that steps agents.
-struct Crowd::State {
+struct Crowd3D::State {
     static constexpr std::size_t kMaxNeighbors = 6;
     static constexpr std::size_t kMaxCorners = 4;
     static constexpr std::size_t kLocalNodes = 512;
@@ -64,7 +64,7 @@ struct Crowd::State {
         float time = 0.0F;
         float approach = 0.0F;
         float duration = 0.0F;
-        Link::Kind kind = Link::Kind::Jump;
+        NavLink3D::Kind kind = NavLink3D::Kind::Jump;
     };
 
     struct Agent {
@@ -105,7 +105,7 @@ struct Crowd::State {
 
     using Phase = void (State::*)(Agent& agent, Workspace& workspace, float deltaSeconds);
 
-    std::shared_ptr<NavMesh::State> mesh;
+    std::shared_ptr<NavMesh3D::State> mesh;
     Options options;
     std::array<float, 3> placementExtents{};
     std::unique_ptr<Agent[]> agents;
@@ -121,7 +121,7 @@ struct Crowd::State {
     std::vector<LinkEntry> linkEntries;
     std::array<dtObstacleAvoidanceParams, 4> avoidance{};
 
-    State(const NavMesh& navMesh, const Options& crowdOptions);
+    State(const NavMesh3D& navMesh, const Options& crowdOptions);
 
     [[nodiscard]] static AgentId makeId(std::size_t slot, std::uint16_t generation) noexcept {
         return (static_cast<AgentId>(generation) << 16U) | static_cast<AgentId>(slot);

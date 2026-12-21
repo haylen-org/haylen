@@ -16,9 +16,9 @@ local Hpa = haylen.class('Hpa', AlgorithmTest)
 
 Hpa.code = [[
 local router = grid:hierarchicalPathfinder({clusterSize = 16})
-local path, cost = router:findPath(4, 4, 251, 251)
-grid:setWalkable(120, 40, false)
-router:update(120, 40)  -- Rebuilds only the cluster of the changed cell.]]
+local path, cost = router:findPath({4, 4}, {251, 251})
+grid:setWalkable({120, 40}, false)
+router:update({120, 40})  -- Rebuilds only the cluster of the changed cell.]]
 
 local kSize = 256
 local kCell = 3.05
@@ -80,7 +80,7 @@ end
 
 function Hpa:setWall(column, row, wall)
     self.walls[row * kSize + column] = wall or nil
-    self.grid:setWalkable(column, row, not wall)
+    self.grid:setWalkable({column, row}, not wall)
 end
 
 -- Returns the nearest walkable cell along the diagonal from a corner.
@@ -101,13 +101,13 @@ function Hpa:search()
     local sx, sy, gx, gy = self.start[1], self.start[2], self.goal[1], self.goal[2]
     local results = {}
     profiler.beginScope('hpa')
-    results[1] = {self.router:findPath(sx, sy, gx, gy)}
+    results[1] = {self.router:findPath({sx, sy}, {gx, gy})}
     profiler.endScope()
     profiler.beginScope('aStar')
-    results[2] = {self.grid:findPath(sx, sy, gx, gy)}
+    results[2] = {self.grid:findPath({sx, sy}, {gx, gy})}
     profiler.endScope()
     profiler.beginScope('jumpPoint')
-    results[3] = {self.grid:findPath(sx, sy, gx, gy, {jumpPoint = true})}
+    results[3] = {self.grid:findPath({sx, sy}, {gx, gy}, {jumpPoint = true})}
     profiler.endScope()
     self.searches = {}
     for index, result in ipairs(results) do
@@ -136,7 +136,7 @@ function Hpa:paint()
         local box = self.stroke
         self.stroke = nil
         profiler.beginScope('hpaUpdate')
-        self.router:update(box[1], box[2], math.min(box[3], kSize - 1), math.min(box[4], kSize - 1))
+        self.router:update({box[1], box[2]}, {math.min(box[3], kSize - 1), math.min(box[4], kSize - 1)})
         profiler.endScope()
         self:repaint()
         self:search()

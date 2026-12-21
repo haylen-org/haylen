@@ -13,9 +13,9 @@
 
 namespace haylen::navigation3d {
 
-std::uint8_t NavMesh::State::getArea(std::string_view name) const {
-    if (name == SourceGeometry::kNone) {
-        return SourceGeometry::kNoneArea;
+std::uint8_t NavMesh3D::State::getArea(std::string_view name) const {
+    if (name == SourceGeometry3D::kNone) {
+        return SourceGeometry3D::kNoneArea;
     }
 
     for (std::size_t index = 0; index < areas.size(); ++index) {
@@ -27,7 +27,7 @@ std::uint8_t NavMesh::State::getArea(std::string_view name) const {
     throw std::invalid_argument("The navigation mesh has no area \"" + std::string(name) + "\". Name it in the geometry that the mesh bakes from.");
 }
 
-NavMesh::State::Built NavMesh::State::buildColumn(const BuildSettings& settings, const TileGrid& grid, Work work) {
+NavMesh3D::State::Built NavMesh3D::State::buildColumn(const NavMeshSettings3D& settings, const TileGrid& grid, Work work) {
     Built built;
     if (work.source) {
         std::vector<std::int32_t> triangles;
@@ -53,7 +53,7 @@ NavMesh::State::Built NavMesh::State::buildColumn(const BuildSettings& settings,
     return built;
 }
 
-std::unique_ptr<NavMesh::State> NavMesh::State::bake(const SourceGeometry& source, const BuildSettings& settings) {
+std::unique_ptr<NavMesh3D::State> NavMesh3D::State::bake(const SourceGeometry3D& source, const NavMeshSettings3D& settings) {
     settings.validate();
     if (source.isEmpty()) {
         throw std::invalid_argument("The geometry of a navigation mesh holds no triangles, so there is nothing to bake.");
@@ -81,7 +81,7 @@ std::unique_ptr<NavMesh::State> NavMesh::State::bake(const SourceGeometry& sourc
     return state;
 }
 
-void NavMesh::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry> source, const BuildSettings& settings, BuildCallback callback) {
+void NavMesh3D::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback) {
     settings.validate();
     if (source->isEmpty()) {
         throw std::invalid_argument("The geometry of a navigation mesh holds no triangles, so there is nothing to bake.");
@@ -96,7 +96,7 @@ void NavMesh::State::bakeAsync(core::JobSystem& jobs, std::shared_ptr<const Sour
     jobs.schedule([bake] { indexBake(bake); });
 }
 
-void NavMesh::State::indexBake(const std::shared_ptr<Bake>& bake) {
+void NavMesh3D::State::indexBake(const std::shared_ptr<Bake>& bake) {
     try {
         State& state = *bake->state;
         state.areas = bake->source->getAreas();
@@ -118,7 +118,7 @@ void NavMesh::State::indexBake(const std::shared_ptr<Bake>& bake) {
     }
 }
 
-void NavMesh::State::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t index) {
+void NavMesh3D::State::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t index) {
     State& state = *bake->state;
     const int x = static_cast<int>(index % static_cast<std::size_t>(state.grid.columns));
     const int z = static_cast<int>(index / static_cast<std::size_t>(state.grid.columns));
@@ -140,12 +140,12 @@ void NavMesh::State::bakeColumn(const std::shared_ptr<Bake>& bake, std::size_t i
     }
 }
 
-void NavMesh::State::deliverBake(const std::shared_ptr<Bake>& bake) {
-    auto result = std::make_shared<core::JobSystem::Result<NavMesh>>();
+void NavMesh3D::State::deliverBake(const std::shared_ptr<Bake>& bake) {
+    auto result = std::make_shared<core::JobSystem::Result<NavMesh3D>>();
     if (bake->error.empty()) {
         try {
             bake->state->start();
-            result->value.emplace(NavMesh(std::move(bake->state)));
+            result->value.emplace(NavMesh3D(std::move(bake->state)));
         } catch (const std::exception& exception) {
             result->error = exception.what();
         }
@@ -156,14 +156,14 @@ void NavMesh::State::deliverBake(const std::shared_ptr<Bake>& bake) {
     bake->jobs->postToFrame([bake, result] { bake->callback(std::move(*result)); });
 }
 
-void NavMesh::State::addSourceLinks(const SourceGeometry& source) {
-    for (const Link& link : source.getLinks()) {
+void NavMesh3D::State::addSourceLinks(const SourceGeometry3D& source) {
+    for (const NavLink3D& link : source.getLinks()) {
         const std::uint32_t id = nextLink++;
         links.emplace(id, MeshLink{.id = id, .link = link, .area = getArea(link.area)});
     }
 }
 
-std::unique_ptr<NavMesh::State> NavMesh::State::make(const NavMeshFile::Contents& contents) {
+std::unique_ptr<NavMesh3D::State> NavMesh3D::State::make(const NavMeshFile::Contents& contents) {
     auto state = std::make_unique<State>();
     state->settings = contents.settings;
     state->areas = contents.areas;
@@ -184,7 +184,7 @@ std::unique_ptr<NavMesh::State> NavMesh::State::make(const NavMeshFile::Contents
     return state;
 }
 
-NavMeshFile::Contents NavMesh::State::getContents() const {
+NavMeshFile::Contents NavMesh3D::State::getContents() const {
     NavMeshFile::Contents contents{.settings = settings, .bounds = grid.bounds, .areas = areas, .links = {}, .meshes = {}, .layers = {}};
     for (const auto& [id, link] : links) {
         contents.links.push_back(link);
@@ -197,7 +197,7 @@ NavMeshFile::Contents NavMesh::State::getContents() const {
     return contents;
 }
 
-void NavMesh::State::start() {
+void NavMesh3D::State::start() {
     std::size_t layers = 0;
     for (const Column& column : columns) {
         layers += column.layers.size();
@@ -235,7 +235,7 @@ void NavMesh::State::start() {
     }
 }
 
-std::vector<MeshLink> NavMesh::State::collectLinks(int x, int z) const {
+std::vector<MeshLink> NavMesh3D::State::collectLinks(int x, int z) const {
     std::vector<MeshLink> found;
     const math::Box3D ground = grid.getColumnBounds(x, z);
     for (const auto& [id, link] : links) {
@@ -248,8 +248,8 @@ std::vector<MeshLink> NavMesh::State::collectLinks(int x, int z) const {
     return found;
 }
 
-std::vector<Obstacle> NavMesh::State::collectObstacles(int x, int z) const {
-    std::vector<Obstacle> found;
+std::vector<NavObstacle3D> NavMesh3D::State::collectObstacles(int x, int z) const {
+    std::vector<NavObstacle3D> found;
     const math::Box3D reach = grid.getBakeBounds(x, z, settings.cellSize);
     for (const auto& [id, obstacle] : obstacles) {
         const math::Box3D bounds = getObstacleBounds(obstacle);
@@ -261,7 +261,7 @@ std::vector<Obstacle> NavMesh::State::collectObstacles(int x, int z) const {
     return found;
 }
 
-NavMesh::State::Work NavMesh::State::prepare(std::size_t index) {
+NavMesh3D::State::Work NavMesh3D::State::prepare(std::size_t index) {
     Column& column = columns[index];
     Work work;
     work.x = static_cast<int>(index % static_cast<std::size_t>(grid.columns));
@@ -280,7 +280,7 @@ NavMesh::State::Work NavMesh::State::prepare(std::size_t index) {
     return work;
 }
 
-void NavMesh::State::place(std::size_t index, Built built) {
+void NavMesh3D::State::place(std::size_t index, Built built) {
     Column& column = columns[index];
     if (built.baked) {
         column.meshes = std::move(built.meshes);
@@ -309,7 +309,7 @@ void NavMesh::State::place(std::size_t index, Built built) {
     }
 }
 
-void NavMesh::State::finish(std::size_t index, core::JobSystem::Result<Built> result) {
+void NavMesh3D::State::finish(std::size_t index, core::JobSystem::Result<Built> result) {
     Column& column = columns[index];
     column.building = false;
 
@@ -345,7 +345,7 @@ void NavMesh::State::finish(std::size_t index, core::JobSystem::Result<Built> re
     }
 }
 
-void NavMesh::State::markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry>& source) {
+void NavMesh3D::State::markColumns(const math::Box3D& area, const std::shared_ptr<const SourceGeometry3D>& source) {
     // Every column whose border reaches the area changes, so the edges of neighboring tiles keep meeting.
     const float border = static_cast<float>(grid.borderCells) * settings.cellSize;
     const TileGrid::Range range = grid.getRange(area.expanded(border));
@@ -360,7 +360,7 @@ void NavMesh::State::markColumns(const math::Box3D& area, const std::shared_ptr<
     }
 }
 
-void NavMesh::State::markColumn(std::size_t index) {
+void NavMesh3D::State::markColumn(std::size_t index) {
     Column& column = columns[index];
     if (!column.dirty && !column.building) {
         ++pending;
@@ -371,7 +371,7 @@ void NavMesh::State::markColumn(std::size_t index) {
     }
 }
 
-void NavMesh::State::markLinkColumn(const Link& link) {
+void NavMesh3D::State::markLinkColumn(const NavLink3D& link) {
     const TileGrid::Range range = grid.getRange({link.start, link.start});
     if (range.minX > range.maxX || range.minZ > range.maxZ) {
         return;
@@ -380,9 +380,9 @@ void NavMesh::State::markLinkColumn(const Link& link) {
     markColumn(grid.getIndex(range.minX, range.minZ));
 }
 
-math::Box3D NavMesh::State::getObstacleBounds(const Obstacle& obstacle) const noexcept {
+math::Box3D NavMesh3D::State::getObstacleBounds(const NavObstacle3D& obstacle) const noexcept {
     const float reach = settings.agentRadius;
-    if (obstacle.shape == Obstacle::Shape::Cylinder) {
+    if (obstacle.shape == NavObstacle3D::Shape::Cylinder) {
         const float radius = obstacle.radius + reach;
         return {obstacle.position - math::Vec3{radius, settings.agentHeight, radius}, obstacle.position + math::Vec3{radius, obstacle.height, radius}};
     }
@@ -393,14 +393,14 @@ math::Box3D NavMesh::State::getObstacleBounds(const Obstacle& obstacle) const no
     return {obstacle.position - math::Vec3{radius, half + settings.agentHeight, radius}, obstacle.position + math::Vec3{radius, half, radius}};
 }
 
-NavMesh::Location NavMesh::State::locate(dtPolyRef polygon, const std::array<float, 3>& position) const {
+NavMesh3D::Location NavMesh3D::State::locate(dtPolyRef polygon, const std::array<float, 3>& position) const {
     const dtMeshTile* tile = nullptr;
     const dtPoly* poly = nullptr;
     mesh->getTileAndPolyByRefUnsafe(polygon, &tile, &poly);
     return {.position = DetourVector::toVec3(position.data()), .polygon = polygon, .area = poly->getArea()};
 }
 
-dtNavMeshQuery& NavMesh::State::getQuery(std::size_t maxNodes) {
+dtNavMeshQuery& NavMesh3D::State::getQuery(std::size_t maxNodes) {
     if (maxNodes == 0 || maxNodes > kMaxQueryNodes) {
         throw std::invalid_argument("A query of a navigation mesh visits from 1 to 65534 polygons, not " + std::to_string(maxNodes) + ".");
     }

@@ -146,8 +146,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/lighting/Light.cpp
   src/2d/lighting/Occluder.cpp
   src/2d/lighting/ShadowMap.cpp
+  src/2d/navigation/Avoidance2D.cpp
+  src/2d/navigation/BucketGrid2D.cpp
   src/2d/navigation/ConstrainedTriangulation.cpp
-  src/2d/navigation/Crowd.cpp
+  src/2d/navigation/Crowd2D.cpp
+  src/2d/navigation/CrowdState2D.cpp
   src/2d/navigation/DijkstraMap.cpp
   src/2d/navigation/FlowField.cpp
   src/2d/navigation/Graph.cpp
@@ -155,9 +158,19 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/navigation/Grid.cpp
   src/2d/navigation/GridSearch.cpp
   src/2d/navigation/HierarchicalPathfinder.cpp
-  src/2d/navigation/NavMesh.cpp
-  src/2d/navigation/SteeringAgent.cpp
-  src/2d/navigation/Wanderer.cpp
+  src/2d/navigation/NavGraph2D.cpp
+  src/2d/navigation/NavigationDrawing2D.cpp
+  src/2d/navigation/NavMesh2D.cpp
+  src/2d/navigation/NavMeshFile2D.cpp
+  src/2d/navigation/NavMeshQuery2D.cpp
+  src/2d/navigation/NavMeshSettings2D.cpp
+  src/2d/navigation/NavMeshState2D.cpp
+  src/2d/navigation/NavQueryFilter2D.cpp
+  src/2d/navigation/NavTile2D.cpp
+  src/2d/navigation/SourceGeometry2D.cpp
+  src/2d/navigation/SteeringAgent2D.cpp
+  src/2d/navigation/TileGrid2D.cpp
+  src/2d/navigation/Wanderer2D.cpp
   src/2d/nodes/ListenerComponent2D.cpp
   src/2d/nodes/Node2D.cpp
   src/2d/nodes/NodeTree2D.cpp
@@ -349,26 +362,28 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/WaterWaves3D.cpp
   src/3d/graphics/Wind3D.cpp
   src/3d/navigation/AreaFilter.cpp
-  src/3d/navigation/BuildSettings.cpp
-  src/3d/navigation/Crowd.cpp
+  src/3d/navigation/Crowd3D.cpp
   src/3d/navigation/CrowdState.cpp
   src/3d/navigation/LayerCodec.cpp
-  src/3d/navigation/NavMesh.cpp
+  src/3d/navigation/NavMesh3D.cpp
   src/3d/navigation/NavMeshFile.cpp
+  src/3d/navigation/NavMeshSettings3D.cpp
   src/3d/navigation/NavMeshState.cpp
+  src/3d/navigation/NavQueryFilter3D.cpp
   src/3d/navigation/NavVolume3D.cpp
   src/3d/navigation/NavVolumeState3D.cpp
   src/3d/navigation/NavigationDrawing3D.cpp
   src/3d/navigation/PolygonValidator.cpp
-  src/3d/navigation/QueryFilter.cpp
   src/3d/navigation/RandomPoints.cpp
-  src/3d/navigation/SourceGeometry.cpp
+  src/3d/navigation/SourceGeometry3D.cpp
+  src/3d/navigation/SteeringAgent3D.cpp
   src/3d/navigation/TileAssembler.cpp
   src/3d/navigation/TileBaker.cpp
   src/3d/navigation/TileGrid.cpp
   src/3d/navigation/TileIndex.cpp
   src/3d/navigation/VolumeBaker3D.cpp
   src/3d/navigation/VolumeSearch3D.cpp
+  src/3d/navigation/Wanderer3D.cpp
   src/3d/nodes/ListenerComponent3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeTree3D.cpp
@@ -977,6 +992,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/BuiltInPlugins.cpp
   src/3d/gltf/GltfPlugin.cpp
   src/3d/graphics/Graphics3DPlugin.cpp
+  src/2d/navigation/Navigation2DPlugin.cpp
   src/3d/navigation/Navigation3DPlugin.cpp
   src/3d/physics/Physics3DPlugin.cpp
   src/scenes/PluginScene.cpp

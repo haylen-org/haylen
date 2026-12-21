@@ -10,7 +10,7 @@
 
 #include "3d/navigation/NavVolumeState3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Box3D.hpp"
 #include "haylen/math/Triangle3D.hpp"
@@ -21,7 +21,7 @@ namespace haylen::navigation3d {
 // Bakes the octree of a navigation volume. A node is closed when a triangle of the geometry touches it grown by the radius of the agent, when it lies outside the bounds or when a volume of the area `none` holds it, open with one area when nothing splits it, and a branch of eight children otherwise, down to single voxels. The parts of the space two levels below the root bake side by side on the task pool, into the same nodes a bake on one thread makes. Then the open leaves become cells, and each cell learns the cells across its faces.
 class VolumeBaker3D final {
   public:
-    [[nodiscard]] static std::shared_ptr<NavVolume3D::State> bake(const SourceGeometry& source, const NavVolume3D::Settings& settings, core::JobSystem* jobs);
+    [[nodiscard]] static std::shared_ptr<NavVolume3D::State> bake(const SourceGeometry3D& source, const NavVolume3D::Settings& settings, core::JobSystem* jobs);
 
   private:
     using Node = NavVolume3D::State::Node;
@@ -63,7 +63,7 @@ class VolumeBaker3D final {
     // The levels below the root whose nodes bake as parts on the task pool.
     static constexpr int kPartDepth = 2;
 
-    [[nodiscard]] static Space makeSpace(const SourceGeometry& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state);
+    [[nodiscard]] static Space makeSpace(const SourceGeometry3D& source, const NavVolume3D::Settings& settings, NavVolume3D::State& state);
     [[nodiscard]] static math::Box3D getNodeBox(const Space& space, Voxel min, int level) noexcept;
 
     // Bakes the node of a part, with the triangles and volumes from the ranges of the stacks of the part that may reach it, and returns it, adding the nodes below it to the part.

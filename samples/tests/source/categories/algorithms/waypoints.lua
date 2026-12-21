@@ -13,7 +13,7 @@ local Waypoints = haylen.class('Waypoints', AlgorithmTest)
 
 Waypoints.code = [[
 local graph = navigation2d.newGraph()
-graph:addPoint(3, 180, 180, 4)  -- Point 3 at 180, 180, whose weight of 4 makes it heavy.
+graph:addPoint(3, {180, 180}, 4)  -- Point 3 at 180, 180, whose weight of 4 makes it heavy.
 graph:connect(2, 3, false)  -- The road from 2 to 3 is one way.
 graph:setEnabled(2, false)  -- A closed door blocks every path through it.
 local route, cost = graph:findPath(1, 3)
@@ -55,7 +55,7 @@ function Waypoints:build()
         for column = 0, kColumns - 1 do
             local x = (column - (kColumns - 1) / 2) * kSpacing[1] + self.random:range(-40, 40)
             local y = (row - (kRows - 1) / 2) * kSpacing[2] + self.random:range(-34, 34)
-            self.graph:addPoint(id(column, row), x, y)
+            self.graph:addPoint(id(column, row), {x, y})
         end
     end
     local function road(from, to, oneWay)
@@ -108,7 +108,7 @@ function Waypoints:update(dt)
     end
     local pointer = self.pointer
     if pointer.pressed then
-        local point = self.graph:closestPoint(pointer.worldX, pointer.worldY, true)
+        local point = self.graph:closestPoint({pointer.worldX, pointer.worldY}, {includeDisabled = true})
         if point and self.graph:position(point):distance({pointer.worldX, pointer.worldY}) < kPickDistance then
             self:apply(point)
         end

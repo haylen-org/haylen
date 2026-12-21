@@ -369,8 +369,8 @@ int Terrain3DBinding::newCollisionShape(lua_State* L) {
 // Adds the triangles to the geometry of a navigation mesh with `addTo(geometry[, {area}])`.
 int Terrain3DBinding::addTo(lua_State* L) {
     const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
-    haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 2);
-    std::string area(haylen::navigation3d::SourceGeometry::kGround);
+    haylen::navigation3d::SourceGeometry3D& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry3D>(L, 2);
+    std::string area(haylen::navigation3d::SourceGeometry3D::kGround);
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
         const lua::Options fields(L, 3, {kAreaFields});

@@ -10,8 +10,8 @@
 #include "3d/navigation/TileGrid.hpp"
 #include "3d/navigation/TileLayer.hpp"
 #include "3d/navigation/TileMesh.hpp"
-#include "haylen/3d/navigation/BuildSettings.hpp"
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/NavMeshSettings3D.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -23,10 +23,10 @@ class TileBaker final {
         std::vector<TileLayer> layers;
     };
 
-    TileBaker(const BuildSettings& bakeSettings, const TileGrid& tileGrid);
+    TileBaker(const NavMeshSettings3D& bakeSettings, const TileGrid& tileGrid);
 
     // Throws `std::invalid_argument` for a tile that holds more than its polygons or its floors fit, and `std::runtime_error` when the system runs out of memory.
-    [[nodiscard]] Column bake(const SourceGeometry& source, std::span<const std::int32_t> triangles, int x, int z);
+    [[nodiscard]] Column bake(const SourceGeometry3D& source, std::span<const std::int32_t> triangles, int x, int z);
 
   private:
     [[noreturn]] static void failMemory(int x, int z);
@@ -36,7 +36,7 @@ class TileBaker final {
     void bakeMesh(rcCompactHeightfield& voxels, int x, int z, Column& column);
     void bakeLayers(const rcCompactHeightfield& voxels, int x, int z, Column& column);
 
-    BuildSettings settings;
+    NavMeshSettings3D settings;
     TileGrid grid;
     rcConfig config{};
     float slopeDegrees = 0.0F;

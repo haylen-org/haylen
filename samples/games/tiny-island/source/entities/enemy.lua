@@ -26,7 +26,7 @@ function enemy.new(game, kindName, night, x, y)
     self.health = kind.health * strength
     self.maxHealth = self.health
     self.power = kind.damage * strength
-    self.agent = navigation2d.newAgent({x = x, y = y, maxSpeed = kind.speed, maxForce = kind.speed * 8, seed = math.random(1, 100000)})
+    self.agent = navigation2d.newAgent({position = {x, y}, maxSpeed = kind.speed, maxForce = kind.speed * 8, seed = math.random(1, 100000)})
     self.cooldown = 0.5 + math.random() * kind.cooldown
     self.pathTime = 0
     self.time = math.random() * 10

@@ -1,15 +1,12 @@
 #include "2d/navigation/AgentBinding.hpp"
 
 #include <cstdint>
-#include <optional>
 #include <vector>
 
-#include "2d/navigation/ScriptedAgent.hpp"
-#include "haylen/core/Engine.hpp"
+#include "2d/navigation/ScriptedAgent2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
-#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -18,34 +15,28 @@
 
 namespace haylen::lua {
 
-template <> struct Type<lua::navigation2d::ScriptedAgent> {
-    static constexpr const char* kName = "haylen.SteeringAgent";
-    using Storage = lua::navigation2d::ScriptedAgent;
-};
-
-template <> struct Type<haylen::navigation2d::Crowd> {
-    static constexpr const char* kName = "haylen.Crowd2D";
-    using Storage = haylen::navigation2d::Crowd;
+template <> struct Type<lua::navigation2d::ScriptedAgent2D> {
+    static constexpr const char* kName = "haylen.SteeringAgent2D";
+    using Storage = lua::navigation2d::ScriptedAgent2D;
 };
 
 } // namespace haylen::lua
 
 namespace haylen::lua::navigation2d {
 
-haylen::navigation2d::SteeringAgent& AgentBinding::checkAgent(lua_State* L) {
-    return lua::Userdata::check<ScriptedAgent>(L, 1).agent;
+haylen::navigation2d::SteeringAgent2D& AgentBinding::check(lua_State* L) {
+    return lua::Userdata::check<ScriptedAgent2D>(L, 1).agent;
 }
 
-// Creates an agent with `newAgent({x, y, maxSpeed, maxForce, wanderDistance, wanderRadius, wanderJitter, seed})`.
-int AgentBinding::newAgent(lua_State* L) {
-    haylen::navigation2d::SteeringAgent agent;
-    haylen::navigation2d::Wanderer::Settings wander;
+int AgentBinding::create(lua_State* L) {
+    haylen::navigation2d::SteeringAgent2D agent;
+    haylen::navigation2d::Wanderer2D::Settings wander;
     lua_Integer seed = 1;
     if (!lua_isnoneornil(L, 1)) {
         luaL_checktype(L, 1, LUA_TTABLE);
         const lua::Options fields(L, 1, {kAgentFields});
-        fields.read("x", agent.position.x);
-        fields.read("y", agent.position.y);
+        fields.read("position", agent.position);
+        fields.read("velocity", agent.velocity);
         fields.read("maxSpeed", agent.maxSpeed);
         fields.read("maxForce", agent.maxForce);
         fields.read("wanderDistance", wander.distance);
@@ -54,222 +45,72 @@ int AgentBinding::newAgent(lua_State* L) {
         fields.read("seed", seed);
     }
 
-    lua::Userdata::emplace<ScriptedAgent>(L, ScriptedAgent{.agent = agent, .wanderer = haylen::navigation2d::Wanderer(static_cast<std::uint64_t>(seed), wander)});
+    lua::Userdata::emplace<ScriptedAgent2D>(L, ScriptedAgent2D{.agent = agent, .wanderer = haylen::navigation2d::Wanderer2D(static_cast<std::uint64_t>(seed), wander)});
     return 1;
 }
 
-int AgentBinding::agentSeek(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).seek(lua::Stack::read<haylen::math::Vec2>(L, 2)));
+int AgentBinding::seek(lua_State* L) {
+    lua::Stack::push(L, check(L).seek(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
-int AgentBinding::agentFlee(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).flee(lua::Stack::read<haylen::math::Vec2>(L, 2)));
+int AgentBinding::flee(lua_State* L) {
+    lua::Stack::push(L, check(L).flee(lua::Stack::read<haylen::math::Vec2>(L, 2)));
     return 1;
 }
 
-int AgentBinding::agentArrive(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).arrive(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3)));
+int AgentBinding::arrive(lua_State* L) {
+    lua::Stack::push(L, check(L).arrive(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3)));
     return 1;
 }
 
-int AgentBinding::agentSeparation(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).separation(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2), lua::Stack::read<float>(L, 3)));
+int AgentBinding::separation(lua_State* L) {
+    lua::Stack::push(L, check(L).separation(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2), lua::Stack::read<float>(L, 3)));
     return 1;
 }
 
-int AgentBinding::agentAlignment(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).alignment(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2)));
+int AgentBinding::alignment(lua_State* L) {
+    lua::Stack::push(L, check(L).alignment(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2)));
     return 1;
 }
 
-int AgentBinding::agentCohesion(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).cohesion(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2)));
+int AgentBinding::cohesion(lua_State* L) {
+    lua::Stack::push(L, check(L).cohesion(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2)));
     return 1;
 }
 
-// Steers around circles with `avoid(circles, lookAhead)`, where each circle is `{center, radius}`.
-int AgentBinding::agentAvoid(lua_State* L) {
-    lua::Stack::push(L, checkAgent(L).avoid(lua::Stack::read<std::vector<haylen::math::Circle2D>>(L, 2), lua::Stack::read<float>(L, 3)));
+// Steers around circles with `avoid(circles, lookAhead)`, where each one is `{center, radius}`.
+int AgentBinding::avoid(lua_State* L) {
+    lua::Stack::push(L, check(L).avoid(lua::Stack::read<std::vector<haylen::math::Circle2D>>(L, 2), lua::Stack::read<float>(L, 3)));
     return 1;
 }
 
-int AgentBinding::agentWander(lua_State* L) {
-    ScriptedAgent& self = lua::Userdata::check<ScriptedAgent>(L, 1);
+int AgentBinding::wander(lua_State* L) {
+    ScriptedAgent2D& self = lua::Userdata::check<ScriptedAgent2D>(L, 1);
     lua::Stack::push(L, self.wanderer.steer(self.agent, lua::Stack::read<float>(L, 2)));
     return 1;
 }
 
-int AgentBinding::agentApply(lua_State* L) {
-    checkAgent(L).apply(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3));
+int AgentBinding::apply(lua_State* L) {
+    check(L).apply(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
-template <float haylen::navigation2d::Wanderer::Settings::* Field> int AgentBinding::agentGetWander(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<ScriptedAgent>(L, 1).wanderer.getSettings().*Field);
+template <float haylen::navigation2d::Wanderer2D::Settings::* Field> int AgentBinding::getWander(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<ScriptedAgent2D>(L, 1).wanderer.getSettings().*Field);
     return 1;
 }
 
-template <float haylen::navigation2d::Wanderer::Settings::* Field> int AgentBinding::agentSetWander(lua_State* L) {
-    haylen::navigation2d::Wanderer& wanderer = lua::Userdata::check<ScriptedAgent>(L, 1).wanderer;
-    haylen::navigation2d::Wanderer::Settings settings = wanderer.getSettings();
+template <float haylen::navigation2d::Wanderer2D::Settings::* Field> int AgentBinding::setWander(lua_State* L) {
+    haylen::navigation2d::Wanderer2D& wanderer = lua::Userdata::check<ScriptedAgent2D>(L, 1).wanderer;
+    haylen::navigation2d::Wanderer2D::Settings settings = wanderer.getSettings();
     settings.*Field = lua::Stack::read<float>(L, 3);
     wanderer.setSettings(settings);
     return 0;
 }
 
-haylen::navigation2d::Crowd& AgentBinding::checkCrowd(lua_State* L) {
-    return lua::Userdata::check<haylen::navigation2d::Crowd>(L, 1);
-}
-
-haylen::navigation2d::Crowd::AgentId AgentBinding::readAgentId(lua_State* L) {
-    return lua::Stack::read<haylen::navigation2d::Crowd::AgentId>(L, 2);
-}
-
-// Creates a crowd with `newCrowd([{separation = 0, alignment = 0, cohesion = 0}])`.
-int AgentBinding::newCrowd(lua_State* L) {
-    haylen::navigation2d::Crowd::Flocking flocking;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        const lua::Options fields(L, 1, {kFlockingFields});
-        fields.read("separation", flocking.separation);
-        fields.read("alignment", flocking.alignment);
-        fields.read("cohesion", flocking.cohesion);
-    }
-
-    lua::Userdata::emplace<haylen::navigation2d::Crowd>(L, flocking);
-    return 1;
-}
-
-// Adds an agent with `addAgent({x, y, vx, vy, radius, maxSpeed, neighborDistance, maxNeighbors, timeHorizon, obstacleTimeHorizon})` and returns its id.
-int AgentBinding::crowdAddAgent(lua_State* L) {
-    haylen::navigation2d::Crowd& crowd = checkCrowd(L);
-    haylen::navigation2d::Crowd::AgentOptions options;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kCrowdAgentFields});
-        fields.read("x", options.position.x);
-        fields.read("y", options.position.y);
-        fields.read("vx", options.velocity.x);
-        fields.read("vy", options.velocity.y);
-        fields.read("radius", options.radius);
-        fields.read("maxSpeed", options.maxSpeed);
-        fields.read("neighborDistance", options.neighborDistance);
-        fields.read("maxNeighbors", options.maxNeighbors);
-        fields.read("timeHorizon", options.timeHorizon);
-        fields.read("obstacleTimeHorizon", options.obstacleTimeHorizon);
-    }
-
-    lua::Stack::push(L, crowd.addAgent(options));
-    return 1;
-}
-
-int AgentBinding::crowdRemoveAgent(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).removeAgent(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdHasAgent(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).hasAgent(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdAddObstacle(lua_State* L) {
-    checkCrowd(L).addObstacle(lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2));
-    return 0;
-}
-
-int AgentBinding::crowdClearObstacles(lua_State* L) {
-    checkCrowd(L).clearObstacles();
-    return 0;
-}
-
-int AgentBinding::crowdPosition(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getPosition(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdSetPosition(lua_State* L) {
-    checkCrowd(L).setPosition(readAgentId(L), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)});
-    return 0;
-}
-
-int AgentBinding::crowdVelocity(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getVelocity(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdRadius(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getRadius(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdMaxSpeed(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getMaxSpeed(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdSetPreferredVelocity(lua_State* L) {
-    checkCrowd(L).setPreferredVelocity(readAgentId(L), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)});
-    return 0;
-}
-
-int AgentBinding::crowdPreferredVelocity(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getPreferredVelocity(readAgentId(L)));
-    return 1;
-}
-
-int AgentBinding::crowdSetTarget(lua_State* L) {
-    checkCrowd(L).setTarget(readAgentId(L), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)});
-    return 0;
-}
-
-int AgentBinding::crowdClearTarget(lua_State* L) {
-    checkCrowd(L).clearTarget(readAgentId(L));
-    return 0;
-}
-
-int AgentBinding::crowdTarget(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getTarget(readAgentId(L)));
-    return 1;
-}
-
-// Moves every agent with `step(dt)`, spreading the work over the engine job system.
-int AgentBinding::crowdStep(lua_State* L) {
-    checkCrowd(L).step(lua::Stack::read<float>(L, 2), &lua::Runtime::getEngine(L).getJobs());
-    return 0;
-}
-
-int AgentBinding::crowdAgentCount(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getAgentCount());
-    return 1;
-}
-
-template <float haylen::navigation2d::Crowd::Flocking::* Field> int AgentBinding::crowdGetFlocking(lua_State* L) {
-    lua::Stack::push(L, checkCrowd(L).getFlocking().*Field);
-    return 1;
-}
-
-template <float haylen::navigation2d::Crowd::Flocking::* Field> int AgentBinding::crowdSetFlocking(lua_State* L) {
-    haylen::navigation2d::Crowd& crowd = checkCrowd(L);
-    haylen::navigation2d::Crowd::Flocking flocking = crowd.getFlocking();
-    flocking.*Field = lua::Stack::read<float>(L, 3);
-    crowd.setFlocking(flocking);
-    return 0;
-}
-
-void AgentBinding::addFunctions(lua_State* L) {
-    const luaL_Reg functions[] = {
-        {"newAgent", &lua::Binding::native<&newAgent>},
-        {"newCrowd", &lua::Binding::native<&newCrowd>},
-        {nullptr, nullptr},
-    };
-    luaL_setfuncs(L, functions, 0);
-}
-
 void AgentBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedAgent>(L).nestedField<&ScriptedAgent::agent, &haylen::navigation2d::SteeringAgent::position>("position").nestedField<&ScriptedAgent::agent, &haylen::navigation2d::SteeringAgent::velocity>("velocity").nestedField<&ScriptedAgent::agent, &haylen::navigation2d::SteeringAgent::maxSpeed>("maxSpeed").nestedField<&ScriptedAgent::agent, &haylen::navigation2d::SteeringAgent::maxForce>("maxForce").property("wanderDistance", &agentGetWander<&haylen::navigation2d::Wanderer::Settings::distance>, &lua::Binding::native<&agentSetWander<&haylen::navigation2d::Wanderer::Settings::distance>>).property("wanderRadius", &agentGetWander<&haylen::navigation2d::Wanderer::Settings::radius>, &lua::Binding::native<&agentSetWander<&haylen::navigation2d::Wanderer::Settings::radius>>).property("wanderJitter", &agentGetWander<&haylen::navigation2d::Wanderer::Settings::jitter>, &lua::Binding::native<&agentSetWander<&haylen::navigation2d::Wanderer::Settings::jitter>>).function("seek", &lua::Binding::native<&agentSeek>).function("flee", &lua::Binding::native<&agentFlee>).function("arrive", &lua::Binding::native<&agentArrive>).function("separation", &lua::Binding::native<&agentSeparation>).function("alignment", &lua::Binding::native<&agentAlignment>).function("cohesion", &lua::Binding::native<&agentCohesion>).function("avoid", &lua::Binding::native<&agentAvoid>).function("wander", &lua::Binding::native<&agentWander>).function("apply", &lua::Binding::native<&agentApply>).install();
-    lua::ClassBuilder<haylen::navigation2d::Crowd>(L).function("addAgent", &lua::Binding::native<&crowdAddAgent>).function("removeAgent", &lua::Binding::native<&crowdRemoveAgent>).function("hasAgent", &lua::Binding::native<&crowdHasAgent>).function("addObstacle", &lua::Binding::native<&crowdAddObstacle>).function("clearObstacles", &lua::Binding::native<&crowdClearObstacles>).function("position", &lua::Binding::native<&crowdPosition>).function("setPosition", &lua::Binding::native<&crowdSetPosition>).function("velocity", &lua::Binding::native<&crowdVelocity>).function("radius", &lua::Binding::native<&crowdRadius>).function("maxSpeed", &lua::Binding::native<&crowdMaxSpeed>).function("setPreferredVelocity", &lua::Binding::native<&crowdSetPreferredVelocity>).function("preferredVelocity", &lua::Binding::native<&crowdPreferredVelocity>).function("setTarget", &lua::Binding::native<&crowdSetTarget>).function("clearTarget", &lua::Binding::native<&crowdClearTarget>).function("target", &lua::Binding::native<&crowdTarget>).function("step", &lua::Binding::native<&crowdStep>).property("agentCount", &crowdAgentCount).property("separation", &crowdGetFlocking<&haylen::navigation2d::Crowd::Flocking::separation>, &lua::Binding::native<&crowdSetFlocking<&haylen::navigation2d::Crowd::Flocking::separation>>).property("alignment", &crowdGetFlocking<&haylen::navigation2d::Crowd::Flocking::alignment>, &lua::Binding::native<&crowdSetFlocking<&haylen::navigation2d::Crowd::Flocking::alignment>>).property("cohesion", &crowdGetFlocking<&haylen::navigation2d::Crowd::Flocking::cohesion>, &lua::Binding::native<&crowdSetFlocking<&haylen::navigation2d::Crowd::Flocking::cohesion>>).install();
+    lua::ClassBuilder<ScriptedAgent2D>(L).nestedField<&ScriptedAgent2D::agent, &haylen::navigation2d::SteeringAgent2D::position>("position").nestedField<&ScriptedAgent2D::agent, &haylen::navigation2d::SteeringAgent2D::velocity>("velocity").nestedField<&ScriptedAgent2D::agent, &haylen::navigation2d::SteeringAgent2D::maxSpeed>("maxSpeed").nestedField<&ScriptedAgent2D::agent, &haylen::navigation2d::SteeringAgent2D::maxForce>("maxForce").property("wanderDistance", &getWander<&haylen::navigation2d::Wanderer2D::Settings::distance>, &lua::Binding::native<&setWander<&haylen::navigation2d::Wanderer2D::Settings::distance>>).property("wanderRadius", &getWander<&haylen::navigation2d::Wanderer2D::Settings::radius>, &lua::Binding::native<&setWander<&haylen::navigation2d::Wanderer2D::Settings::radius>>).property("wanderJitter", &getWander<&haylen::navigation2d::Wanderer2D::Settings::jitter>, &lua::Binding::native<&setWander<&haylen::navigation2d::Wanderer2D::Settings::jitter>>).function("seek", &lua::Binding::native<&seek>).function("flee", &lua::Binding::native<&flee>).function("arrive", &lua::Binding::native<&arrive>).function("separation", &lua::Binding::native<&separation>).function("alignment", &lua::Binding::native<&alignment>).function("cohesion", &lua::Binding::native<&cohesion>).function("avoid", &lua::Binding::native<&avoid>).function("wander", &lua::Binding::native<&wander>).function("apply", &lua::Binding::native<&apply>).install();
 }
 
 } // namespace haylen::lua::navigation2d

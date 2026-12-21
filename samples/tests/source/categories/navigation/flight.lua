@@ -69,7 +69,7 @@ end
 
 -- Bakes the volume from the boxes and the pond, with a filter for each agent.
 function Flight:bake()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     for _, box in ipairs(Flight.boxes) do
         geometry:addBox(m.obb3d(box.center, nil, box.half))
     end
@@ -159,7 +159,8 @@ function Flight:plan(goal)
     self.goal = goal
     profiler.profile('paths', function()
         for _, agent in ipairs({self.bird, self.fish}) do
-            agent.path = self.space:findPath(agent.position, goal, {filter = agent.filter, smooth = self.smooth, searchExtents = Flight.searchExtents})
+            local path = self.space:findPath(agent.position, goal, {filter = agent.filter, smooth = self.smooth, searchExtents = Flight.searchExtents})
+            agent.path = path.status ~= 'outside' and path or nil
             agent.corner = 1
         end
     end)
@@ -212,7 +213,7 @@ end
 function Flight:source()
     local goal = self.goal
     local lines = {
-        'local world = navigation3d.newGeometry()',
+        'local world = navigation3d.newSourceGeometry()',
         'world:addBox(m.obb3d({6, 15, 0}, nil, {2, 15, 3}))',
         "world:addVolume(pond, 0, 10, {area = 'water'})",
         'local space = navigation3d.buildVolume(world, {cellSize = 0.5, agentRadius = 0.5, bounds = bounds})',
@@ -239,8 +240,8 @@ function Flight:update(dt)
     self:showCode()
 
     local bird, fish = self.bird.path, self.fish.path
-    local birdText = bird and string.format('The bird flies %.1f m over %d corners%s', bird.length, #bird.points, bird.partial and ' and stops over the water' or '') or 'The goal is out of reach of the bird'
-    local fishText = fish and string.format('the fish swims %.1f m%s', fish.length, fish.partial and ' and stops at the water closest to the goal' or '') or 'the fish finds no water near the goal'
+    local birdText = bird and string.format('The bird flies %.1f m over %d corners%s', bird.length, #bird.points, bird.status == 'partial' and ' and stops over the water' or '') or 'The goal is out of reach of the bird'
+    local fishText = fish and string.format('the fish swims %.1f m%s', fish.length, fish.status == 'partial' and ' and stops at the water closest to the goal' or '') or 'the fish finds no water near the goal'
     self:status(string.format('%s, %s. %d cells, baked in %.1f ms, paths in %.2f ms.', birdText, fishText, self.space.cellCount, NavDrawing.timing(self.timings, 'bake'), NavDrawing.timing(self.timings, 'paths')))
 end
 

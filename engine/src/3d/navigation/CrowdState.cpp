@@ -13,7 +13,7 @@
 
 namespace haylen::navigation3d {
 
-Crowd::State::State(const NavMesh& navMesh, const Options& crowdOptions) : mesh(navMesh.state), options(crowdOptions) {
+Crowd3D::State::State(const NavMesh3D& navMesh, const Options& crowdOptions) : mesh(navMesh.state), options(crowdOptions) {
     if (options.maxAgents == 0 || options.maxAgents > kMaxAgents) {
         throw std::invalid_argument("A crowd holds from 1 to 65535 agents.");
     }
@@ -46,7 +46,7 @@ Crowd::State::State(const NavMesh& navMesh, const Options& crowdOptions) : mesh(
     active.reserve(options.maxAgents);
     linkEntries.reserve(options.maxAgents);
     filters.reserve(kMaxFilters);
-    filters.emplace_back(QueryFilter{});
+    filters.emplace_back(NavQueryFilter3D{});
     addWorkspaces(1);
 
     // The levels of avoidance sample more directions, rings and refinements of the best velocity.
@@ -66,7 +66,7 @@ Crowd::State::State(const NavMesh& navMesh, const Options& crowdOptions) : mesh(
     }
 }
 
-void Crowd::State::addWorkspaces(std::size_t count) {
+void Crowd3D::State::addWorkspaces(std::size_t count) {
     const std::scoped_lock lock(workspaceMutex);
     while (workspaces.size() < count) {
         Workspace workspace;
@@ -81,7 +81,7 @@ void Crowd::State::addWorkspaces(std::size_t count) {
     }
 }
 
-std::optional<std::size_t> Crowd::State::findSlot(AgentId id) const noexcept {
+std::optional<std::size_t> Crowd3D::State::findSlot(AgentId id) const noexcept {
     const std::size_t slot = id & 0xFFFFU;
     if (slot >= options.maxAgents || !agents[slot].active || agents[slot].generation != (id >> 16U)) {
         return std::nullopt;
@@ -90,7 +90,7 @@ std::optional<std::size_t> Crowd::State::findSlot(AgentId id) const noexcept {
     return slot;
 }
 
-std::size_t Crowd::State::requireSlot(AgentId id) const {
+std::size_t Crowd3D::State::requireSlot(AgentId id) const {
     const std::optional<std::size_t> slot = findSlot(id);
     if (!slot) {
         throw std::invalid_argument("The crowd has no agent " + std::to_string(id) + ".");
@@ -99,7 +99,7 @@ std::size_t Crowd::State::requireSlot(AgentId id) const {
     return *slot;
 }
 
-void Crowd::State::validate(const AgentOptions& agentOptions) const {
+void Crowd3D::State::validate(const AgentOptions& agentOptions) const {
     const std::array<float, 7> positive{agentOptions.radius, agentOptions.height, agentOptions.maxSpeed, agentOptions.maxAcceleration, agentOptions.climbSpeed, agentOptions.separationWeight + 1.0F, agentOptions.jumpHeight + 1.0F};
     const bool finite = agentOptions.position.isFinite() && std::isfinite(agentOptions.collisionRange) && std::isfinite(agentOptions.pathOptimizationRange) && agentOptions.collisionRange >= 0.0F && agentOptions.pathOptimizationRange >= 0.0F;
     const bool sized = std::ranges::all_of(positive, [](float value) { return std::isfinite(value) && value > 0.0F; });
@@ -114,7 +114,7 @@ void Crowd::State::validate(const AgentOptions& agentOptions) const {
     }
 }
 
-void Crowd::State::rebuildIds() {
+void Crowd3D::State::rebuildIds() {
     ids.clear();
     for (std::size_t slot = 0; slot < options.maxAgents; ++slot) {
         if (agents[slot].active) {
@@ -123,7 +123,7 @@ void Crowd::State::rebuildIds() {
     }
 }
 
-void Crowd::State::requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan) {
+void Crowd3D::State::requestTarget(Agent& agent, dtPolyRef polygon, const std::array<float, 3>& position, bool replan) {
     agent.targetPolygon = polygon;
     agent.targetPosition = position;
     agent.pathRequest = DT_PATHQ_INVALID;
@@ -131,7 +131,7 @@ void Crowd::State::requestTarget(Agent& agent, dtPolyRef polygon, const std::arr
     agent.target = polygon != 0 ? Target::Requesting : Target::Failed;
 }
 
-void Crowd::State::runShare(std::size_t begin, std::size_t end, Phase phase, float deltaSeconds) {
+void Crowd3D::State::runShare(std::size_t begin, std::size_t end, Phase phase, float deltaSeconds) {
     std::size_t index = 0;
     {
         const std::scoped_lock lock(workspaceMutex);
@@ -148,7 +148,7 @@ void Crowd::State::runShare(std::size_t begin, std::size_t end, Phase phase, flo
     freeWorkspaces.push_back(index);
 }
 
-void Crowd::State::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSeconds) {
+void Crowd3D::State::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaSeconds) {
     if (jobs == nullptr) {
         runShare(0, active.size(), phase, deltaSeconds);
         return;
@@ -161,7 +161,7 @@ void Crowd::State::forEachAgent(core::JobSystem* jobs, Phase phase, float deltaS
     // clang-format on
 }
 
-void Crowd::State::checkPath(Agent& agent, Workspace& workspace, float deltaSeconds) {
+void Crowd3D::State::checkPath(Agent& agent, Workspace& workspace, float deltaSeconds) {
     if (agent.state != AgentState::Walking) {
         return;
     }
@@ -221,7 +221,7 @@ void Crowd::State::checkPath(Agent& agent, Workspace& workspace, float deltaSeco
     }
 }
 
-void Crowd::State::updateRequests() {
+void Crowd3D::State::updateRequests() {
     Workspace& workspace = getMainWorkspace();
     dtNavMeshQuery& query = *workspace.query;
     std::array<std::size_t, kQueuedAgents> queue{};
@@ -355,7 +355,7 @@ void Crowd::State::updateRequests() {
     }
 }
 
-void Crowd::State::optimizeTopology(float deltaSeconds) {
+void Crowd3D::State::optimizeTopology(float deltaSeconds) {
     // Once a while, the agent that waited longest looks for a shorter corridor among the polygons it already knows.
     Agent* chosen = nullptr;
     for (const std::size_t slot : active) {
@@ -376,7 +376,7 @@ void Crowd::State::optimizeTopology(float deltaSeconds) {
     }
 }
 
-void Crowd::State::findNeighbors(Agent& agent, Workspace& workspace, float) {
+void Crowd3D::State::findNeighbors(Agent& agent, Workspace& workspace, float) {
     if (agent.state != AgentState::Walking) {
         return;
     }
@@ -420,7 +420,7 @@ void Crowd::State::findNeighbors(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd::State::findCorners(Agent& agent, Workspace& workspace, float) {
+void Crowd3D::State::findCorners(Agent& agent, Workspace& workspace, float) {
     if (agent.state != AgentState::Walking || agent.target == Target::None || agent.target == Target::Velocity) {
         return;
     }
@@ -435,7 +435,7 @@ void Crowd::State::findCorners(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd::State::enterLinks() {
+void Crowd3D::State::enterLinks() {
     linkEntries.clear();
     dtNavMeshQuery& query = *getMainWorkspace().query;
     for (const std::size_t slot : active) {
@@ -461,7 +461,7 @@ void Crowd::State::enterLinks() {
         const dtOffMeshConnection* connection = mesh->mesh->getOffMeshConnectionByRef(link);
         const std::uint32_t linkId = connection != nullptr ? connection->userId : 0;
         const auto found = mesh->links.find(linkId);
-        crossing.kind = found != mesh->links.end() ? found->second.link.kind : Link::Kind::Jump;
+        crossing.kind = found != mesh->links.end() ? found->second.link.kind : NavLink3D::Kind::Jump;
         crossing.active = true;
         crossing.waiting = agent.options.linkTraversal == LinkTraversal::Manual;
         crossing.from = agent.position;
@@ -471,13 +471,13 @@ void Crowd::State::enterLinks() {
 
         const float length = dtVdist(crossing.start.data(), crossing.end.data());
         switch (crossing.kind) {
-        case Link::Kind::Teleport:
+        case NavLink3D::Kind::Teleport:
             crossing.duration = 0.0F;
             break;
-        case Link::Kind::Ladder:
+        case NavLink3D::Kind::Ladder:
             crossing.duration = length / agent.options.climbSpeed;
             break;
-        case Link::Kind::Jump:
+        case NavLink3D::Kind::Jump:
             crossing.duration = dtVdist2D(crossing.start.data(), crossing.end.data()) / agent.options.maxSpeed;
             break;
         }
@@ -489,7 +489,7 @@ void Crowd::State::enterLinks() {
     }
 }
 
-void Crowd::State::steer(Agent& agent, Workspace&, float) {
+void Crowd3D::State::steer(Agent& agent, Workspace&, float) {
     if (agent.state != AgentState::Walking || agent.target == Target::None) {
         return;
     }
@@ -560,7 +560,7 @@ void Crowd::State::steer(Agent& agent, Workspace&, float) {
     agent.desired = desired;
 }
 
-void Crowd::State::plan(Agent& agent, Workspace& workspace, float) {
+void Crowd3D::State::plan(Agent& agent, Workspace& workspace, float) {
     if (agent.state != AgentState::Walking) {
         return;
     }
@@ -586,7 +586,7 @@ void Crowd::State::plan(Agent& agent, Workspace& workspace, float) {
     query.sampleVelocityAdaptive(agent.position.data(), agent.options.radius, agent.desiredSpeed, agent.velocity.data(), agent.desired.data(), agent.planned.data(), &avoidance[static_cast<std::size_t>(agent.options.avoidance)]);
 }
 
-void Crowd::State::integrate(Agent& agent, Workspace&, float deltaSeconds) {
+void Crowd3D::State::integrate(Agent& agent, Workspace&, float deltaSeconds) {
     if (agent.state != AgentState::Walking) {
         return;
     }
@@ -608,7 +608,7 @@ void Crowd::State::integrate(Agent& agent, Workspace&, float deltaSeconds) {
     }
 }
 
-void Crowd::State::separate(Agent& agent, Workspace&, float) {
+void Crowd3D::State::separate(Agent& agent, Workspace&, float) {
     agent.displacement = {};
     if (agent.state != AgentState::Walking) {
         return;
@@ -648,13 +648,13 @@ void Crowd::State::separate(Agent& agent, Workspace&, float) {
     }
 }
 
-void Crowd::State::displace(Agent& agent, Workspace&, float) {
+void Crowd3D::State::displace(Agent& agent, Workspace&, float) {
     if (agent.state == AgentState::Walking) {
         dtVadd(agent.position.data(), agent.position.data(), agent.displacement.data());
     }
 }
 
-void Crowd::State::constrain(Agent& agent, Workspace& workspace, float) {
+void Crowd3D::State::constrain(Agent& agent, Workspace& workspace, float) {
     if (agent.state != AgentState::Walking) {
         return;
     }
@@ -668,7 +668,7 @@ void Crowd::State::constrain(Agent& agent, Workspace& workspace, float) {
     }
 }
 
-void Crowd::State::crossLinks(float deltaSeconds) {
+void Crowd3D::State::crossLinks(float deltaSeconds) {
     for (const std::size_t slot : active) {
         Agent& agent = agents[slot];
         Crossing& crossing = agent.crossing;
@@ -693,7 +693,7 @@ void Crowd::State::crossLinks(float deltaSeconds) {
 
         const float progress = crossing.duration > 0.0F ? std::min(1.0F, (crossing.time - crossing.approach) / crossing.duration) : 1.0F;
         dtVlerp(agent.position.data(), crossing.start.data(), crossing.end.data(), progress);
-        if (crossing.kind == Link::Kind::Jump) {
+        if (crossing.kind == NavLink3D::Kind::Jump) {
             agent.position[1] += 4.0F * agent.options.jumpHeight * progress * (1.0F - progress);
         }
         if (progress >= 1.0F) {

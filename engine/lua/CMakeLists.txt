@@ -33,10 +33,15 @@ set(HAYLEN_LUA_SOURCES
   src/2d/lighting/Lighting2DBinding.cpp
   src/2d/lighting/OccluderBinding.cpp
   src/2d/navigation/AgentBinding.cpp
+  src/2d/navigation/AvoidanceBinding.cpp
+  src/2d/navigation/CrowdBinding.cpp
+  src/2d/navigation/GeometryBinding.cpp
   src/2d/navigation/NavGraphBinding.cpp
   src/2d/navigation/NavGridBinding.cpp
   src/2d/navigation/Navigation2DBinding.cpp
+  src/2d/navigation/NavigationOptions.cpp
   src/2d/navigation/NavMeshBinding.cpp
+  src/2d/navigation/QueryFilterBinding.cpp
   src/2d/nodes/Nodes2DBinding.cpp
   src/2d/particles/Particles2DBinding.cpp
   src/2d/physics/AssemblyBinding.cpp
@@ -104,6 +109,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
   src/3d/graphics/ViewGizmo3DBinding.cpp
+  src/3d/navigation/AgentBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
   src/3d/navigation/Navigation3DBinding.cpp

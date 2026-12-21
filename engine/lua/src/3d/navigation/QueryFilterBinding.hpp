@@ -7,9 +7,9 @@
 #include <vector>
 
 #include "3d/navigation/ScriptedQueryFilter3D.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
+#include "haylen/3d/navigation/NavQueryFilter3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
-#include "haylen/3d/navigation/QueryFilter.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -18,7 +18,7 @@ struct lua_State;
 namespace haylen::lua {
 
 template <> struct Type<lua::navigation3d::ScriptedQueryFilter3D> {
-    static constexpr const char* kName = "haylen.QueryFilter";
+    static constexpr const char* kName = "haylen.NavQueryFilter3D";
     using Storage = lua::navigation3d::ScriptedQueryFilter3D;
 };
 
@@ -26,7 +26,7 @@ template <> struct Type<lua::navigation3d::ScriptedQueryFilter3D> {
 
 namespace haylen::lua::navigation3d {
 
-// Installs the `QueryFilter` class, the costs and exclusions of the areas of one navigation mesh or volume, which `mesh:newFilter` and `volume:newFilter` make from the names of its areas.
+// Installs the `NavQueryFilter3D` class, the costs and exclusions of the areas of one navigation mesh or volume, which `mesh:newFilter` and `volume:newFilter` make from the names of its areas.
 class QueryFilterBinding final {
   public:
     static constexpr std::array<std::string_view, 2> kFields{"costs", "excluded"};
@@ -34,7 +34,7 @@ class QueryFilterBinding final {
     static void install(lua_State* L);
 
     // Makes a filter with `mesh:newFilter({costs = {water = 4}, excluded = {'door'}})` or `volume:newFilter({excluded = {'water'}})`.
-    static void create(lua_State* L, const haylen::navigation3d::NavMesh& mesh, int options);
+    static void create(lua_State* L, const haylen::navigation3d::NavMesh3D& mesh, int options);
     static void create(lua_State* L, const haylen::navigation3d::NavVolume3D& volume, int options);
 
   private:

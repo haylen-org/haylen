@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "3d/navigation/NavMeshFile.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Random.hpp"
 #include "support/DamagedNavMeshes.hpp"
@@ -23,20 +23,20 @@ namespace haylen::navigation3d {
 class NavMesh3DTest : public ::testing::Test {
   protected:
     // A floor of the side around the origin, as two triangles that face up.
-    static void addFloor(SourceGeometry& source, float side, float height = 0.0F, std::string_view area = SourceGeometry::kGround) {
+    static void addFloor(SourceGeometry3D& source, float side, float height = 0.0F, std::string_view area = SourceGeometry3D::kGround) {
         const float half = side * 0.5F;
         const std::vector<math::Vec3> corners{{-half, height, -half}, {-half, height, half}, {half, height, half}, {half, height, -half}};
         const std::vector<std::uint32_t> indices{0, 1, 2, 0, 2, 3};
         source.addMesh(corners, indices, math::Mat4::identity(), area);
     }
 
-    static void addWall(SourceGeometry& source, math::Vec3 center, math::Vec3 halfExtents) {
+    static void addWall(SourceGeometry3D& source, math::Vec3 center, math::Vec3 halfExtents) {
         source.addBox({.center = center, .rotation = math::Quat::identity(), .halfExtents = halfExtents});
     }
 
     // A floor of 30 meters split by a wall across x = 0 with a door of the width around z = 0.
-    [[nodiscard]] static SourceGeometry splitRoom(float door) {
-        SourceGeometry source;
+    [[nodiscard]] static SourceGeometry3D splitRoom(float door) {
+        SourceGeometry3D source;
         addFloor(source, 30.0F);
         const float wing = (30.0F - door) * 0.25F;
         addWall(source, {0.0F, 1.5F, -door * 0.5F - wing}, {0.25F, 1.5F, wing});
@@ -44,8 +44,8 @@ class NavMesh3DTest : public ::testing::Test {
         return source;
     }
 
-    [[nodiscard]] static BuildSettings settings() {
-        BuildSettings value;
+    [[nodiscard]] static NavMeshSettings3D settings() {
+        NavMeshSettings3D value;
         value.tileSize = 9.6F;
         value.agentRadius = 0.4F;
         return value;
@@ -63,47 +63,45 @@ class NavMesh3DTest : public ::testing::Test {
 };
 
 TEST_F(NavMesh3DTest, BakesAFloorIntoTilesAndWalksStraightAcrossIt) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
-    const NavMesh mesh = NavMesh::build(source, settings());
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
 
     EXPECT_GT(mesh.getTileCount(), 4U);
     EXPECT_GT(mesh.getPolygonCount(), 0U);
 
-    const std::optional<NavMesh::Path> path = mesh.findPath({-12.0F, 0.0F, -12.0F}, {12.0F, 0.0F, 12.0F});
-    ASSERT_TRUE(path.has_value());
-    EXPECT_FALSE(path->partial);
-    ASSERT_EQ(path->points.size(), 2U);
-    EXPECT_NEAR(path->length, std::sqrt(2.0F) * 24.0F, 0.2F);
+    const NavMesh3D::Path path = mesh.findPath({-12.0F, 0.0F, -12.0F}, {12.0F, 0.0F, 12.0F});
+    ASSERT_EQ(path.status, NavMesh3D::Path::Status::Complete);
+    ASSERT_EQ(path.points.size(), 2U);
+    EXPECT_NEAR(path.length, std::sqrt(2.0F) * 24.0F, 0.2F);
 }
 
 TEST_F(NavMesh3DTest, WalksStraightAcrossTheCornersOfWideTiles) {
     // A search that weighs steps by the middles of the edges of wide polygons would bend this path to the corners of the tiles beside it.
-    BuildSettings wide = settings();
+    NavMeshSettings3D wide = settings();
     wide.tileSize = 12.0F;
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
-    const NavMesh mesh = NavMesh::build(source, wide);
+    const NavMesh3D mesh = NavMesh3D::build(source, wide);
 
-    const std::optional<NavMesh::Path> path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
-    ASSERT_TRUE(path.has_value());
-    EXPECT_EQ(path->points.size(), 2U);
-    EXPECT_NEAR(path->length, 20.0F, 0.01F);
+    const NavMesh3D::Path path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
+    ASSERT_NE(path.status, NavMesh3D::Path::Status::Outside);
+    EXPECT_EQ(path.points.size(), 2U);
+    EXPECT_NEAR(path.length, 20.0F, 0.01F);
 }
 
 TEST_F(NavMesh3DTest, GoesThroughADoorWideEnoughForTheAgent) {
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
 
-    const std::optional<NavMesh::Path> path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
-    ASSERT_TRUE(path.has_value());
-    EXPECT_FALSE(path->partial);
-    ASSERT_GE(path->points.size(), 3U);
+    const NavMesh3D::Path path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
+    ASSERT_EQ(path.status, NavMesh3D::Path::Status::Complete);
+    ASSERT_GE(path.points.size(), 3U);
 
     // The path turns at the door and never crosses the wall anywhere else.
     bool throughDoor = false;
-    for (std::size_t index = 1; index < path->points.size(); ++index) {
-        const math::Vec3 from = path->points[index - 1];
-        const math::Vec3 to = path->points[index];
+    for (std::size_t index = 1; index < path.points.size(); ++index) {
+        const math::Vec3 from = path.points[index - 1];
+        const math::Vec3 to = path.points[index];
         if ((from.x < 0.0F) != (to.x < 0.0F)) {
             const float crossing = from.z + (to.z - from.z) * (0.0F - from.x) / (to.x - from.x);
             throughDoor = std::fabs(crossing) < 1.0F;
@@ -113,106 +111,99 @@ TEST_F(NavMesh3DTest, GoesThroughADoorWideEnoughForTheAgent) {
 }
 
 TEST_F(NavMesh3DTest, AnswersABlockedPathWhenTheDoorIsNarrowerThanTheAgent) {
-    const NavMesh mesh = NavMesh::build(splitRoom(0.5F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(0.5F), settings());
 
-    const std::optional<NavMesh::Path> path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
-    ASSERT_TRUE(path.has_value());
-    EXPECT_TRUE(path->partial);
-    EXPECT_LT(path->points.back().x, 0.0F);
+    const NavMesh3D::Path path = mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
+    ASSERT_EQ(path.status, NavMesh3D::Path::Status::Partial);
+    EXPECT_LT(path.points.back().x, 0.0F);
 }
 
 TEST_F(NavMesh3DTest, LeavesATileWithoutGroundOutAndGoesAroundIt) {
     // Two floors leave the middle tile of the bottom row without ground, and the tiles around it join past it.
-    SourceGeometry source;
+    SourceGeometry3D source;
     const std::vector<math::Vec3> corners{{-14.4F, 0.0F, -4.8F}, {-14.4F, 0.0F, 14.4F}, {14.4F, 0.0F, 14.4F}, {14.4F, 0.0F, -4.8F}, {-14.4F, 0.0F, -14.4F}, {-14.4F, 0.0F, -4.8F}, {-4.8F, 0.0F, -4.8F}, {-4.8F, 0.0F, -14.4F}, {4.8F, 0.0F, -14.4F}, {4.8F, 0.0F, -4.8F}, {14.4F, 0.0F, -4.8F}, {14.4F, 0.0F, -14.4F}};
     const std::vector<std::uint32_t> indices{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11};
     source.addMesh(corners, indices);
-    const NavMesh mesh = NavMesh::build(source, settings());
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
     EXPECT_EQ(mesh.getTileCount(), 8U);
 
     EXPECT_FALSE(mesh.findNearest({0.0F, 0.0F, -10.0F}, {.searchExtents = {1.0F, 1.0F, 1.0F}}).has_value());
-    EXPECT_FALSE(mesh.findPath({-10.0F, 0.0F, -10.0F}, {0.0F, 0.0F, -10.0F}).has_value());
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, -10.0F}, {0.0F, 0.0F, -10.0F}).status, NavMesh3D::Path::Status::Outside);
 
-    const std::optional<NavMesh::Path> around = mesh.findPath({-10.0F, 0.0F, -10.0F}, {10.0F, 0.0F, -10.0F});
-    ASSERT_TRUE(around.has_value());
-    EXPECT_FALSE(around->partial);
-    EXPECT_GT(around->length, 22.0F);
+    const NavMesh3D::Path around = mesh.findPath({-10.0F, 0.0F, -10.0F}, {10.0F, 0.0F, -10.0F});
+    ASSERT_EQ(around.status, NavMesh3D::Path::Status::Complete);
+    EXPECT_GT(around.length, 22.0F);
 }
 
 TEST_F(NavMesh3DTest, ClimbsStepsUpToItsClimbAndNoHigherLedge) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
     for (int step = 0; step < 4; ++step) {
         const float top = 0.3F * static_cast<float>(step + 1);
         addWall(source, {2.0F + static_cast<float>(step), top * 0.5F, 0.0F}, {0.5F, top * 0.5F, 3.0F});
     }
     addWall(source, {-8.0F, 0.75F, 0.0F}, {2.0F, 0.75F, 3.0F});
-    const NavMesh mesh = NavMesh::build(source, settings());
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
 
-    const std::optional<NavMesh::Location> stairs = mesh.findNearest({5.0F, 1.2F, 0.0F}, {.searchExtents = {0.2F, 0.3F, 0.2F}});
+    const std::optional<NavMesh3D::Location> stairs = mesh.findNearest({5.0F, 1.2F, 0.0F}, {.searchExtents = {0.2F, 0.3F, 0.2F}});
     ASSERT_TRUE(stairs.has_value());
-    const std::optional<NavMesh::Path> up = mesh.findPath({0.0F, 0.0F, 0.0F}, stairs->position);
-    ASSERT_TRUE(up.has_value());
-    EXPECT_FALSE(up->partial);
+    const NavMesh3D::Path up = mesh.findPath({0.0F, 0.0F, 0.0F}, stairs->position);
+    ASSERT_EQ(up.status, NavMesh3D::Path::Status::Complete);
 
-    const std::optional<NavMesh::Location> ledge = mesh.findNearest({-8.0F, 1.5F, 0.0F}, {.searchExtents = {0.2F, 0.3F, 0.2F}});
+    const std::optional<NavMesh3D::Location> ledge = mesh.findNearest({-8.0F, 1.5F, 0.0F}, {.searchExtents = {0.2F, 0.3F, 0.2F}});
     ASSERT_TRUE(ledge.has_value());
-    const std::optional<NavMesh::Path> blocked = mesh.findPath({0.0F, 0.0F, 0.0F}, ledge->position);
-    ASSERT_TRUE(blocked.has_value());
-    EXPECT_TRUE(blocked->partial);
+    const NavMesh3D::Path blocked = mesh.findPath({0.0F, 0.0F, 0.0F}, ledge->position);
+    ASSERT_EQ(blocked.status, NavMesh3D::Path::Status::Partial);
 }
 
 TEST_F(NavMesh3DTest, WeighsAreasByTheCostsOfTheFilterAndSkipsExcludedOnes) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F, 0.0F, "grass");
     source.addVolume({.outline = {{-15.0F, 0.0F, 6.0F}, {-15.0F, 0.0F, 9.0F}, {15.0F, 0.0F, 9.0F}, {15.0F, 0.0F, 6.0F}}, .bottom = -1.0F, .top = 1.0F, .area = "road"});
-    BuildSettings wide = settings();
+    NavMeshSettings3D wide = settings();
     wide.tileSize = 12.0F;
-    const NavMesh mesh = NavMesh::build(source, wide);
+    const NavMesh3D mesh = NavMesh3D::build(source, wide);
     ASSERT_EQ(mesh.getArea("grass"), 2U);
     ASSERT_EQ(mesh.getArea("road"), 3U);
 
-    const std::optional<NavMesh::Path> straight = mesh.findPath({-12.0F, 0.0F, 0.0F}, {12.0F, 0.0F, 0.0F});
-    ASSERT_TRUE(straight.has_value());
-    EXPECT_NEAR(straight->length, 24.0F, 0.2F);
+    const NavMesh3D::Path straight = mesh.findPath({-12.0F, 0.0F, 0.0F}, {12.0F, 0.0F, 0.0F});
+    ASSERT_NE(straight.status, NavMesh3D::Path::Status::Outside);
+    EXPECT_NEAR(straight.length, 24.0F, 0.2F);
 
     // A ray that shortens the path through grass costs more than the road, so the search keeps to the road.
-    QueryFilter slowGrass;
+    NavQueryFilter3D slowGrass;
     slowGrass.setCost(mesh.getArea("grass"), 10.0F);
-    const std::optional<NavMesh::Path> byRoad = mesh.findPath({-12.0F, 0.0F, 0.0F}, {12.0F, 0.0F, 0.0F}, {.filter = &slowGrass});
-    ASSERT_TRUE(byRoad.has_value());
-    EXPECT_GT(byRoad->length, 28.0F);
+    const NavMesh3D::Path byRoad = mesh.findPath({-12.0F, 0.0F, 0.0F}, {12.0F, 0.0F, 0.0F}, {.filter = &slowGrass});
+    ASSERT_NE(byRoad.status, NavMesh3D::Path::Status::Outside);
+    EXPECT_GT(byRoad.length, 28.0F);
 
-    QueryFilter noRoad;
+    NavQueryFilter3D noRoad;
     noRoad.setExcluded(mesh.getArea("road"), true);
     EXPECT_FALSE(mesh.findNearest({0.0F, 0.0F, 7.5F}, {.filter = &noRoad, .searchExtents = {0.5F, 1.0F, 0.5F}}).has_value());
 }
 
 TEST_F(NavMesh3DTest, CastsRaysAlongTheSurfaceToTheWalls) {
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
 
-    const std::optional<NavMesh::RayHit> wall = mesh.raycast({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
+    const std::optional<NavRayHit3D> wall = mesh.raycast({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F});
     ASSERT_TRUE(wall.has_value());
-    EXPECT_TRUE(wall->hit);
     // The wall stands a radius of the agent away from its face, within a voxel.
-    EXPECT_NEAR(wall->position.x, -0.65F, 0.31F);
-    EXPECT_NEAR(wall->normal.x, -1.0F, 0.01F);
+    EXPECT_NEAR(wall->hit.point.x, -0.65F, 0.31F);
+    EXPECT_NEAR(wall->hit.normal.x, -1.0F, 0.01F);
 
-    const std::optional<NavMesh::RayHit> open = mesh.raycast({-10.0F, 0.0F, 8.0F}, {-2.0F, 0.0F, 8.0F});
-    ASSERT_TRUE(open.has_value());
-    EXPECT_FALSE(open->hit);
+    EXPECT_FALSE(mesh.raycast({-10.0F, 0.0F, 8.0F}, {-2.0F, 0.0F, 8.0F}).has_value());
 }
 
 TEST_F(NavMesh3DTest, FindsTheSameRandomPointsForTheSameSeed) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
-    const NavMesh mesh = NavMesh::build(source, settings());
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
 
     math::Random first(7);
     math::Random second(7);
     for (int index = 0; index < 50; ++index) {
-        const std::optional<NavMesh::Location> a = mesh.findRandomPoint(first);
-        const std::optional<NavMesh::Location> b = mesh.findRandomPoint(second);
+        const std::optional<NavMesh3D::Location> a = mesh.findRandomPoint(first);
+        const std::optional<NavMesh3D::Location> b = mesh.findRandomPoint(second);
         ASSERT_TRUE(a.has_value());
         ASSERT_TRUE(b.has_value());
         EXPECT_EQ(a->position, b->position);
@@ -220,42 +211,42 @@ TEST_F(NavMesh3DTest, FindsTheSameRandomPointsForTheSameSeed) {
         EXPECT_LE(std::fabs(a->position.z), 15.0F);
     }
 
-    const std::optional<NavMesh::Location> near = mesh.findRandomPointAround({5.0F, 0.0F, 5.0F}, 2.0F, first);
+    const std::optional<NavMesh3D::Location> near = mesh.findRandomPointAround({5.0F, 0.0F, 5.0F}, 2.0F, first);
     ASSERT_TRUE(near.has_value());
     EXPECT_LE(math::Vec3::distance(near->position, {5.0F, 0.0F, 5.0F}), 2.0F);
 }
 
 TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
-    SourceGeometry source = splitRoom(2.0F);
-    source.addLink({.start = {-5.0F, 0.0F, -5.0F}, .end = {5.0F, 0.0F, -5.0F}, .kind = Link::Kind::Teleport});
-    const NavMesh mesh = NavMesh::build(source, settings());
+    SourceGeometry3D source = splitRoom(2.0F);
+    source.addLink({.start = {-5.0F, 0.0F, -5.0F}, .end = {5.0F, 0.0F, -5.0F}, .kind = NavLink3D::Kind::Teleport});
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
     const std::vector<std::uint8_t> bytes = mesh.encode();
 
-    const NavMesh read = NavMesh::decode(bytes, "levels/room.navmesh");
+    const NavMesh3D read = NavMesh3D::decode(bytes, "levels/room.navmesh");
     EXPECT_EQ(read.encode(), bytes);
     EXPECT_EQ(read.getTileCount(), mesh.getTileCount());
     EXPECT_EQ(read.getPolygonCount(), mesh.getPolygonCount());
     EXPECT_EQ(read.getLinkCount(), 1U);
 
-    BuildSettings carved = settings();
+    NavMeshSettings3D carved = settings();
     carved.obstacles = true;
-    const std::vector<std::uint8_t> layers = NavMesh::build(source, carved).encode();
-    EXPECT_EQ(NavMesh::decode(layers, "levels/room.navmesh").encode(), layers);
+    const std::vector<std::uint8_t> layers = NavMesh3D::build(source, carved).encode();
+    EXPECT_EQ(NavMesh3D::decode(layers, "levels/room.navmesh").encode(), layers);
 }
 
 TEST_F(NavMesh3DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
     const std::vector<std::uint8_t> bytes = mesh.encode();
 
     for (std::size_t size = 0; size < bytes.size(); size += 7) {
         const std::vector<std::uint8_t> cut(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size));
-        EXPECT_EQ(errorOf([&cut] { static_cast<void>(NavMesh::decode(cut, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+        EXPECT_EQ(errorOf([&cut] { static_cast<void>(NavMesh3D::decode(cut, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
     }
 }
 
 TEST_F(NavMesh3DTest, RefusesAPolygonWhoseDetailMarksNoEdgeOfItsOutline) {
     // The closest point of a polygon follows the edges of its outline, so a file whose detail triangles mark none of them would leave that search without an edge.
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
     NavMeshFile::Contents contents = NavMeshFile::decode(mesh.encode(), "levels/room.navmesh");
     ASSERT_FALSE(contents.meshes.empty());
     TileMesh& tile = contents.meshes.front();
@@ -266,24 +257,24 @@ TEST_F(NavMesh3DTest, RefusesAPolygonWhoseDetailMarksNoEdgeOfItsOutline) {
     }
 
     const std::vector<std::uint8_t> bytes = NavMeshFile::encode(contents);
-    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
 }
 
 TEST_F(NavMesh3DTest, RefusesPointsSoFarAwayThatTheirDistancesOverflow) {
     // The square of the distance to a point this far away is past the floats, so a search for the closest edge would find none.
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
     NavMeshFile::Contents contents = NavMeshFile::decode(mesh.encode(), "levels/room.navmesh");
     ASSERT_FALSE(contents.meshes.empty());
     contents.meshes.front().min[0] = -1.0e30F;
     const std::vector<std::uint8_t> bytes = NavMeshFile::encode(contents);
-    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
 
-    SourceGeometry far;
+    SourceGeometry3D far;
     EXPECT_EQ(errorOf([&far] { far.addSphere({.center = {2.0e12F, 0.0F, 0.0F}, .radius = 1.0F}); }), "Every center of a sphere of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.");
 }
 
 TEST_F(NavMesh3DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
-    const NavMesh mesh = NavMesh::build(splitRoom(2.0F), settings());
+    const NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), settings());
     const std::vector<std::uint8_t> bytes = mesh.encode();
 
     math::Random random(11);
@@ -291,7 +282,7 @@ TEST_F(NavMesh3DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
         std::vector<std::uint8_t> damaged = bytes;
         damaged[static_cast<std::size_t>(random.range(0, static_cast<int>(damaged.size()) - 1))] ^= static_cast<std::uint8_t>(1U << static_cast<unsigned>(random.range(0, 7)));
         try {
-            const NavMesh read = NavMesh::decode(damaged, "levels/room.navmesh");
+            const NavMesh3D read = NavMesh3D::decode(damaged, "levels/room.navmesh");
             static_cast<void>(read.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}));
             static_cast<void>(read.getTriangles());
         } catch (const std::runtime_error& error) {
@@ -312,8 +303,8 @@ TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
         SCOPED_TRACE(index);
         const auto& [input, refused] = inputs[index];
         const std::vector<std::uint8_t> bytes = test::DamagedNavMeshes::damage(input);
-        std::optional<NavMesh> read;
-        const std::string error = errorOf([&bytes, &read] { read.emplace(NavMesh::decode(bytes, "levels/room.navmesh")); });
+        std::optional<NavMesh3D> read;
+        const std::string error = errorOf([&bytes, &read] { read.emplace(NavMesh3D::decode(bytes, "levels/room.navmesh")); });
         if (refused) {
             EXPECT_EQ(error, "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
             continue;
@@ -322,7 +313,7 @@ TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
         ASSERT_EQ(error, "");
         ASSERT_TRUE(read.has_value());
         const math::Box3D& bounds = read->getBounds();
-        const NavMesh::Triangles triangles = read->getTriangles();
+        const NavMesh3D::Triangles triangles = read->getTriangles();
         EXPECT_FALSE(triangles.corners.empty());
         for (const math::Vec3& corner : triangles.corners) {
             EXPECT_TRUE(corner.x >= bounds.min.x && corner.x <= bounds.max.x && corner.z >= bounds.min.z && corner.z <= bounds.max.z);
@@ -339,12 +330,12 @@ TEST_F(NavMesh3DTest, RefusesLayersWhoseVoxelsMakePolygonsThatNoPathCrosses) {
 
     for (const std::vector<std::uint8_t>& input : inputs) {
         const std::vector<std::uint8_t> bytes = test::DamagedNavMeshes::damage(input);
-        EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+        EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
     }
 }
 
 TEST_F(NavMesh3DTest, RefusesSettingsOutOfTheirRangeWithTheirName) {
-    BuildSettings wrong = settings();
+    NavMeshSettings3D wrong = settings();
     wrong.agentMaxSlope = 2.0F;
     EXPECT_EQ(errorOf([&wrong] { wrong.validate(); }), "The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.");
 
@@ -353,16 +344,16 @@ TEST_F(NavMesh3DTest, RefusesSettingsOutOfTheirRangeWithTheirName) {
     wrong.tileSize = 90.0F;
     EXPECT_EQ(errorOf([&wrong] { wrong.validate(); }), "The setting \"tileSize\" of a navigation mesh must hold from 8 to 245 voxels of its \"cellSize\" on a side, but it holds 300.");
 
-    EXPECT_EQ(errorOf([] { static_cast<void>(NavMesh::build(SourceGeometry{}, BuildSettings{})); }), "The geometry of a navigation mesh holds no triangles, so there is nothing to bake.");
+    EXPECT_EQ(errorOf([] { static_cast<void>(NavMesh3D::build(SourceGeometry3D{}, NavMeshSettings3D{})); }), "The geometry of a navigation mesh holds no triangles, so there is nothing to bake.");
 }
 
 TEST_F(NavMesh3DTest, BakesTheSameMeshInJobsAsOnOneThread) {
     test::EngineFixture fixture;
-    const auto source = std::make_shared<SourceGeometry>(splitRoom(2.0F));
-    const std::vector<std::uint8_t> serial = NavMesh::build(*source, settings()).encode();
+    const auto source = std::make_shared<SourceGeometry3D>(splitRoom(2.0F));
+    const std::vector<std::uint8_t> serial = NavMesh3D::build(*source, settings()).encode();
 
-    std::optional<core::JobSystem::Result<NavMesh>> result;
-    NavMesh::buildAsync(fixture.engine().getJobs(), source, settings(), [&result](core::JobSystem::Result<NavMesh> value) { result = std::move(value); });
+    std::optional<core::JobSystem::Result<NavMesh3D>> result;
+    NavMesh3D::buildAsync(fixture.engine().getJobs(), source, settings(), [&result](core::JobSystem::Result<NavMesh3D> value) { result = std::move(value); });
     ASSERT_TRUE(fixture.frameUntil([&result] { return result.has_value(); }));
     ASSERT_TRUE(result->isOk()) << result->error;
     EXPECT_EQ(result->value->encode(), serial);
@@ -371,15 +362,15 @@ TEST_F(NavMesh3DTest, BakesTheSameMeshInJobsAsOnOneThread) {
 TEST_F(NavMesh3DTest, BakesInJobsMeshesWhoseOnlyColumnFinishesBeforeTheJobThatPostedIt) {
     // A mesh of one column hands its state over as soon as its one column bakes, often before the job that posted the column returns, which must not read the state again. The floor is 6 meters on a side, so what stays walkable once the bake drops its ledges and the radius of the agent is larger than the smallest region that the bake keeps, and every bake makes its one tile.
     test::EngineFixture fixture;
-    auto source = std::make_shared<SourceGeometry>();
+    auto source = std::make_shared<SourceGeometry3D>();
     addFloor(*source, 6.0F);
-    const std::shared_ptr<const SourceGeometry> floor = source;
+    const std::shared_ptr<const SourceGeometry3D> floor = source;
 
     constexpr std::size_t kBakes = 32;
     std::vector<std::string> outcomes;
     for (std::size_t bake = 0; bake < kBakes; ++bake) {
         // clang-format off
-        NavMesh::buildAsync(fixture.engine().getJobs(), floor, settings(), [&outcomes](core::JobSystem::Result<NavMesh> value) {
+        NavMesh3D::buildAsync(fixture.engine().getJobs(), floor, settings(), [&outcomes](core::JobSystem::Result<NavMesh3D> value) {
             outcomes.push_back(value.isOk() ? std::to_string(value.value->getTileCount()) + " tiles" : value.error);
         });
         // clang-format on
@@ -390,21 +381,21 @@ TEST_F(NavMesh3DTest, BakesInJobsMeshesWhoseOnlyColumnFinishesBeforeTheJobThatPo
 }
 
 TEST_F(NavMesh3DTest, CarvesTheMeshAroundAnObstacleAndOpensItAgainWhenItMoves) {
-    BuildSettings carved = settings();
+    NavMeshSettings3D carved = settings();
     carved.obstacles = true;
-    NavMesh mesh = NavMesh::build(splitRoom(2.0F), carved);
-    ASSERT_FALSE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
+    NavMesh3D mesh = NavMesh3D::build(splitRoom(2.0F), carved);
+    ASSERT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Complete);
 
     // A box in the door blocks the way until it moves aside.
-    const std::uint32_t crate = mesh.addObstacle(Obstacle::box({0.0F, 0.5F, 0.0F}, {0.8F, 0.5F, 1.2F}));
+    const std::uint32_t crate = mesh.addObstacle(NavObstacle3D::box({0.0F, 0.5F, 0.0F}, {0.8F, 0.5F, 1.2F}));
     EXPECT_FALSE(mesh.isUpToDate());
     mesh.update(nullptr);
     EXPECT_TRUE(mesh.isUpToDate());
-    EXPECT_TRUE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Partial);
 
-    mesh.setObstacle(crate, Obstacle::box({-6.0F, 0.5F, 6.0F}, {0.8F, 0.5F, 1.2F}));
+    mesh.setObstacle(crate, NavObstacle3D::box({-6.0F, 0.5F, 6.0F}, {0.8F, 0.5F, 1.2F}));
     mesh.update(nullptr);
-    EXPECT_FALSE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Complete);
     EXPECT_FALSE(mesh.findNearest({-6.0F, 0.0F, 6.0F}, {.searchExtents = {0.2F, 1.0F, 0.2F}}).has_value());
 
     EXPECT_TRUE(mesh.removeObstacle(crate));
@@ -413,14 +404,14 @@ TEST_F(NavMesh3DTest, CarvesTheMeshAroundAnObstacleAndOpensItAgainWhenItMoves) {
 }
 
 TEST_F(NavMesh3DTest, TurnsABoxObstacleByItsYawAroundTheUpAxis) {
-    BuildSettings carved = settings();
+    NavMeshSettings3D carved = settings();
     carved.obstacles = true;
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
-    NavMesh mesh = NavMesh::build(source, carved);
+    NavMesh3D mesh = NavMesh3D::build(source, carved);
 
     // A long box turned a quarter turn lies along z, and turned by a positive yaw its end along x moves toward negative z.
-    mesh.addObstacle(Obstacle::box({0.0F, 0.5F, 0.0F}, {4.0F, 0.5F, 0.3F}, 0.5F));
+    mesh.addObstacle(NavObstacle3D::box({0.0F, 0.5F, 0.0F}, {4.0F, 0.5F, 0.3F}, 0.5F));
     mesh.update(nullptr);
     const math::Vec3 end = math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F).rotate({3.5F, 0.0F, 0.0F});
     EXPECT_LT(end.z, 0.0F);
@@ -430,11 +421,11 @@ TEST_F(NavMesh3DTest, TurnsABoxObstacleByItsYawAroundTheUpAxis) {
 
 TEST_F(NavMesh3DTest, RebuildsTheTilesOfAWallThatFellInJobs) {
     test::EngineFixture fixture;
-    NavMesh mesh = NavMesh::build(splitRoom(0.5F), settings());
-    ASSERT_TRUE(mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F})->partial);
+    NavMesh3D mesh = NavMesh3D::build(splitRoom(0.5F), settings());
+    ASSERT_EQ(mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}).status, NavMesh3D::Path::Status::Partial);
 
     // The wall falls, so the tiles along it bake again from the floor alone.
-    auto open = std::make_shared<SourceGeometry>();
+    auto open = std::make_shared<SourceGeometry3D>();
     addFloor(*open, 30.0F);
     mesh.rebuild(open, {{-1.0F, -1.0F, -15.0F}, {1.0F, 3.0F, 15.0F}});
     bool done = false;
@@ -448,41 +439,39 @@ TEST_F(NavMesh3DTest, RebuildsTheTilesOfAWallThatFellInJobs) {
     mesh.update(&fixture.engine().getJobs());
     ASSERT_TRUE(fixture.frameUntil([&done] { return done; }));
     EXPECT_EQ(failure, "");
-    EXPECT_FALSE(mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F})->partial);
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}).status, NavMesh3D::Path::Status::Complete);
 }
 
 TEST_F(NavMesh3DTest, CrossesAGapByALinkThatGoesOneWay) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
     addWall(source, {0.0F, 1.5F, 0.0F}, {0.25F, 1.5F, 15.0F});
-    source.addLink({.start = {-1.0F, 0.0F, 0.0F}, .end = {1.0F, 0.0F, 0.0F}, .bidirectional = false, .kind = Link::Kind::Jump});
-    const NavMesh mesh = NavMesh::build(source, settings());
+    source.addLink({.start = {-1.0F, 0.0F, 0.0F}, .end = {1.0F, 0.0F, 0.0F}, .bidirectional = false, .kind = NavLink3D::Kind::Jump});
+    const NavMesh3D mesh = NavMesh3D::build(source, settings());
 
-    const std::optional<NavMesh::Path> forward = mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F});
-    ASSERT_TRUE(forward.has_value());
-    EXPECT_FALSE(forward->partial);
-    EXPECT_NE(std::find(forward->links.begin(), forward->links.end(), 1U), forward->links.end());
+    const NavMesh3D::Path forward = mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F});
+    ASSERT_EQ(forward.status, NavMesh3D::Path::Status::Complete);
+    EXPECT_NE(std::find(forward.links.begin(), forward.links.end(), 1U), forward.links.end());
 
-    const std::optional<NavMesh::Path> back = mesh.findPath({10.0F, 0.0F, 0.0F}, {-10.0F, 0.0F, 0.0F});
-    ASSERT_TRUE(back.has_value());
-    EXPECT_TRUE(back->partial);
+    const NavMesh3D::Path back = mesh.findPath({10.0F, 0.0F, 0.0F}, {-10.0F, 0.0F, 0.0F});
+    ASSERT_EQ(back.status, NavMesh3D::Path::Status::Partial);
 }
 
 TEST_F(NavMesh3DTest, AddsAndRemovesLinksAtRunTime) {
-    SourceGeometry source;
+    SourceGeometry3D source;
     addFloor(source, 30.0F);
     addWall(source, {0.0F, 1.5F, 0.0F}, {0.25F, 1.5F, 15.0F});
-    NavMesh mesh = NavMesh::build(source, settings());
-    ASSERT_TRUE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
+    NavMesh3D mesh = NavMesh3D::build(source, settings());
+    ASSERT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Partial);
 
-    const std::uint32_t ladder = mesh.addLink({.start = {-1.0F, 0.0F, 3.0F}, .end = {1.0F, 0.0F, 3.0F}, .kind = Link::Kind::Ladder});
+    const std::uint32_t ladder = mesh.addLink({.start = {-1.0F, 0.0F, 3.0F}, .end = {1.0F, 0.0F, 3.0F}, .kind = NavLink3D::Kind::Ladder});
     mesh.update(nullptr);
-    EXPECT_FALSE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
-    EXPECT_EQ(mesh.getLink(ladder)->kind, Link::Kind::Ladder);
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Complete);
+    EXPECT_EQ(mesh.getLink(ladder)->kind, NavLink3D::Kind::Ladder);
 
     EXPECT_TRUE(mesh.removeLink(ladder));
     mesh.update(nullptr);
-    EXPECT_TRUE(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F})->partial);
+    EXPECT_EQ(mesh.findPath({-10.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}).status, NavMesh3D::Path::Status::Partial);
 }
 
 } // namespace haylen::navigation3d

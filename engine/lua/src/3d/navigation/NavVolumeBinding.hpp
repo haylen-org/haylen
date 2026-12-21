@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 
 #include "3d/navigation/ScriptedNavVolume3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
@@ -38,7 +37,7 @@ class NavVolumeBinding final {
   private:
     [[nodiscard]] static ScriptedNavVolume3D& check(lua_State* L);
     static void settleBuild(haylen::core::Engine& engine, const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D> result);
-    static void settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<std::optional<haylen::navigation3d::NavVolume3D::Path>> result);
+    static void settlePath(const lua::Promise& promise, haylen::core::JobSystem::Result<haylen::navigation3d::NavVolume3D::Path> result);
     static void pushPath(lua_State* L, const haylen::navigation3d::NavVolume3D::Path& path);
     static void pushArea(lua_State* L, const haylen::navigation3d::NavVolume3D& volume, std::uint8_t area);
 

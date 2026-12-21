@@ -12,7 +12,7 @@
 #include "3d/navigation/TileGrid.hpp"
 #include "3d/navigation/TileLayer.hpp"
 #include "3d/navigation/TileMesh.hpp"
-#include "haylen/3d/navigation/BuildSettings.hpp"
+#include "haylen/3d/navigation/NavMeshSettings3D.hpp"
 #include "haylen/math/Box3D.hpp"
 
 namespace haylen::content {
@@ -26,7 +26,7 @@ namespace haylen::navigation3d {
 class NavMeshFile final {
   public:
     struct Contents {
-        BuildSettings settings;
+        NavMeshSettings3D settings;
         math::Box3D bounds;
         std::vector<std::string> areas;
         std::vector<MeshLink> links;
@@ -54,7 +54,7 @@ class NavMeshFile final {
 
     static void writeFloat(content::BinaryWriter& writer, float value);
     static void writeVector(content::BinaryWriter& writer, const std::array<float, 3>& value);
-    static void writeSettings(content::BinaryWriter& writer, const BuildSettings& settings);
+    static void writeSettings(content::BinaryWriter& writer, const NavMeshSettings3D& settings);
     static void writeMesh(content::BinaryWriter& writer, const TileMesh& mesh);
     static void writeLayer(content::BinaryWriter& writer, const TileLayer& layer);
 
@@ -64,7 +64,7 @@ class NavMeshFile final {
     [[nodiscard]] static std::array<float, 3> readVector(content::BinaryReader& reader);
     [[nodiscard]] static bool readFlag(content::BinaryReader& reader);
     [[nodiscard]] static std::size_t readCount(content::BinaryReader& reader, std::size_t itemSize);
-    [[nodiscard]] static BuildSettings readSettings(content::BinaryReader& reader);
+    [[nodiscard]] static NavMeshSettings3D readSettings(content::BinaryReader& reader);
     [[nodiscard]] static std::vector<std::string> readAreas(content::BinaryReader& reader);
     [[nodiscard]] static MeshLink readLink(content::BinaryReader& reader, std::size_t areaCount);
     [[nodiscard]] static TileMesh readMesh(content::BinaryReader& reader, const Contents& contents, const TileGrid& grid);

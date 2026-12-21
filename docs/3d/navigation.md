@@ -1,6 +1,6 @@
 # 🧭 3D navigation
 
-This guide shows how characters find their way through 3D worlds with the module `haylen.navigation3d`. It explains what a navigation mesh is, how a world bakes into one, how areas and filters change the way paths choose, how obstacles and links change the mesh while the app runs, how crowds move many agents at once, how agents that fly or swim find their way through a navigation volume and what each part costs. Read it before you add enemies that chase the player through a level, units that obey clicks, a town full of walkers, birds, drones or fish. The [reference of `haylen.navigation3d`](../lua-api/navigation3d.md) lists every function with its options and errors, and the [coordinates of 3D](coordinates.md) give the meters and axes it measures in.
+This guide shows how characters find their way through 3D worlds with the module `haylen.navigation3d`. It explains what a navigation mesh is, how a world bakes into one, how areas and filters change the way paths choose, how obstacles and links change the mesh while the app runs, how crowds move many agents at once, how agents that fly or swim find their way through a navigation volume, how steering agents move one body smoothly and what each part costs. Read it before you add enemies that chase the player through a level, units that obey clicks, a town full of walkers, birds, drones or fish. The [reference of `haylen.navigation3d`](../lua-api/navigation3d.md) lists every function with its options and errors, and the [coordinates of 3D](coordinates.md) give the meters and axes it measures in.
 
 ## The navigation mesh
 
@@ -12,7 +12,7 @@ The mesh is cut into tiles, squares of the ground of `tileSize` meters. Each til
 
 ## Baking a world
 
-A [`SourceGeometry`](../lua-api/navigation3d.md#sourcegeometry) collects what the mesh bakes from: the triangles of meshes, the shapes that physics uses, such as boxes, spheres, capsules and cylinders, terrain as a grid of heights, volumes that mark areas and links across gaps. The bake turns the triangles into voxels of `cellSize` by `cellHeight` meters, keeps the voxels an agent can stand on, joins them into regions and outlines the regions with polygons. Smaller voxels follow the geometry more closely and bake slower, and a voxel about half the radius of the agent is a good start.
+A [`SourceGeometry3D`](../lua-api/navigation3d.md#sourcegeometry3d) collects what the mesh bakes from: the triangles of meshes, the shapes that physics uses, such as boxes, spheres, capsules and cylinders, terrain as a grid of heights, volumes that mark areas and links across gaps. The bake turns the triangles into voxels of `cellSize` by `cellHeight` meters, keeps the voxels an agent can stand on, joins them into regions and outlines the regions with polygons. Smaller voxels follow the geometry more closely and bake slower, and a voxel about half the radius of the agent is a good start.
 
 Triangles whose corners run counter-clockwise seen from above face up, as every front face of the engine does, so the floors and ramps of a level face up when the level faces out.
 
@@ -20,19 +20,19 @@ Triangles whose corners run counter-clockwise seen from above face up, as every 
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local level = navigation3d.newGeometry()
+local level = navigation3d.newSourceGeometry()
 level:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-30, 0, -30}, spacing = 60})
 for index = 1, 12 do
     local x, z = (index % 4) * 12 - 18, (index // 4) * 14 - 16
     level:addBox(m.obb3d(m.vec3(x, 1, z), nil, m.vec3(2, 1, 1)))
 end
 
-local mesh = navigation3d.build(level, {agentRadius = 0.4, agentHeight = 1.8, agentMaxClimb = 0.5, tileSize = 24})
+local mesh = navigation3d.buildNavMesh(level, {agentRadius = 0.4, agentHeight = 1.8, agentMaxClimb = 0.5, tileSize = 24})
 local path = mesh:findPath({-28, 0, -28}, {28, 0, 28})
 print(#path.points .. ' points, ' .. string.format('%.1f', path.length) .. ' meters')
 ```
 
-The bake of a level of many tiles takes long, so [`navigation3d.buildAsync`](../lua-api/navigation3d.md#navigation3dbuildasyncgeometry-settings) bakes every tile in a job of its own on the task pool and hands the mesh to the frame thread whole. A query never waits for a bake and never sees half of one.
+The bake of a level of many tiles takes long, so [`navigation3d.buildNavMeshAsync`](../lua-api/navigation3d.md#navigation3dbuildnavmeshasyncgeometry-settings) bakes every tile in a job of its own on the task pool and hands the mesh to the frame thread whole. A query never waits for a bake and never sees half of one.
 
 A mesh that a level always uses bakes once. Its bytes, from [`mesh:encode`](../lua-api/navigation3d.md#meshencode), go into a `.navmesh` file of the content of the app, which `assets.load` reads on a worker thread. The reader treats every byte as hostile: it checks every count, index, area and voxel of the file, that each tile sits on its own column, that every polygon is convex and meets its neighbors edge to edge, that every polygon marks the edges of its outline and that no point lies so far away that its distances overflow, before the mesh takes any of it. The polygons that the voxels of an obstacle layer make pass the same checks of shape and neighbors before they reach the mesh. A file that breaks a rule fails with the sentence that it is damaged, so no file makes a query run forever or read past the mesh.
 
@@ -49,15 +49,15 @@ The ground of a tile splits into regions before it becomes polygons, in one of t
 
 ## Areas and filters
 
-Each piece of the geometry names its area, such as `road`, `water` or `door`. The area `ground` is the default, and the area `none` marks ground that is never walked, such as a hole that a volume cuts. A [`QueryFilter`](../lua-api/navigation3d.md#queryfilter) gives each area a cost and skips the areas it excludes. A path through an area costs its length times the cost of the area, so a cost of 4 on water makes an agent walk four meters around before it wades one. A cost is at least 1, since a cheaper area would let the search guess the rest of a path too long and miss the cheapest one.
+Each piece of the geometry names its area, such as `road`, `water` or `door`. The area `ground` is the default, and the area `none` marks ground that is never walked, such as a hole that a volume cuts. A [`NavQueryFilter3D`](../lua-api/navigation3d.md#navqueryfilter3d) gives each area a cost and skips the areas it excludes. A path through an area costs its length times the cost of the area, so a cost of 4 on water makes an agent walk four meters around before it wades one. A cost is at least 1, since a cheaper area would let the search guess the rest of a path too long and miss the cheapest one.
 
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local field = navigation3d.newGeometry()
+local field = navigation3d.newSourceGeometry()
 field:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-15, 0, -15}, spacing = 30, area = 'grass'})
 field:addVolume({{-15, 0, 6}, {-15, 0, 9}, {15, 0, 9}, {15, 0, 6}}, -1, 1, {area = 'road'})
-local mesh = navigation3d.build(field, {tileSize = 12})
+local mesh = navigation3d.buildNavMesh(field, {tileSize = 12})
 
 local walker = mesh:newFilter({costs = {grass = 10}})
 local cart = mesh:newFilter({excluded = {'grass'}})
@@ -71,9 +71,9 @@ A door that closes is an excluded area: name the volume of the doorway `door`, a
 
 A path answers one of three ways, so an app never mistakes a wrong path for a right one:
 
-- A full path reaches the goal, and its `partial` is `false`.
-- A partial path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed door or on a ledge too high to climb. Its `partial` is `true`, so the app can show that the way is blocked.
-- No path, `nil`, when the start or the goal is not within the search extents of the mesh, such as a click on the sky.
+- A complete path reaches the goal, and its `status` is `'complete'`.
+- A partial path ends at the point closest to the goal that the start reaches, because the goal is cut off, such as behind a closed door or on a ledge too high to climb. Its `status` is `'partial'`, so the app can show that the way is blocked.
+- An outside path has no points, and its `status` is `'outside'`, when the start or the goal is not within the search extents of the mesh, such as a click on the sky.
 
 The search steps from polygon to polygon and weighs each step by the middles of their edges, which would bend a path across wide polygons toward their corners. So it also casts rays across the polygons it reaches, and takes the straight way where a ray is clear and costs less than the way through the polygon before, as the patch of the build guide on [shortcuts](../tools/build.md#detour-any-angle-costspatch) explains. Paths across open ground stay straight, and a cheap road still wins over costly grass. Steps are weighed at the edges of polygons, so a path is the cheapest way through the polygons and close to the cheapest line, not always exactly that line.
 
@@ -82,7 +82,7 @@ Every other query works on the same polygons:
 | Query | Answers |
 | --- | --- |
 | [`mesh:findNearest`](../lua-api/navigation3d.md#meshfindnearestpoint-options) | The point of the mesh closest to a point, within the search extents, with its area. Use it to snap a click to the ground. |
-| [`mesh:raycast`](../lua-api/navigation3d.md#meshraycaststart-end-options) | Where a straight walk along the ground stops at a wall. Use it to tell whether an agent sees its goal. |
+| [`mesh:raycast`](../lua-api/navigation3d.md#meshraycaststart-end-options) | Where a straight walk along the ground stops at a wall, or `nil` when it reaches its end. Use it to tell whether an agent sees its goal. |
 | [`mesh:moveAlongSurface`](../lua-api/navigation3d.md#meshmovealongsurfacestart-end-options) | Where a short move slides to along the walls. Use it for a character that the player steers. |
 | [`mesh:findDistanceToWall`](../lua-api/navigation3d.md#meshfinddistancetowallpoint-radius-options) | The closest wall and its normal, such as to keep a camera off walls. |
 | [`mesh:findRandomPoint`](../lua-api/navigation3d.md#meshfindrandompointoptions-and-meshfindrandompointaroundcenter-radius-options) | A point where every square meter is as likely as any other, across the mesh or within a radius that the center reaches, such as for spawns and wandering. |
@@ -99,9 +99,9 @@ A change of an obstacle marks the tiles around it, and the plugin of 3D navigati
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local yard = navigation3d.newGeometry()
+local yard = navigation3d.newSourceGeometry()
 yard:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-40, 0, -40}, spacing = 80})
-local mesh = navigation3d.build(yard, {obstacles = true, tileSize = 16})
+local mesh = navigation3d.buildNavMesh(yard, {obstacles = true, tileSize = 16})
 local truck = mesh:addObstacle({shape = 'box', position = {0, 1, 0}, halfExtents = {1.5, 1, 4}})
 
 scene.push({
@@ -122,13 +122,13 @@ A link joins two places that the mesh does not connect: a jump down a ledge, a l
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local cliff = navigation3d.newGeometry()
+local cliff = navigation3d.newSourceGeometry()
 cliff:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-20, 0, -20}, spacing = 40})
 cliff:addBox(require('haylen.math').obb3d({5, 1.5, 0}, nil, {5, 1.5, 20}))
 cliff:addLink({0.5, 3, 0}, {-1.5, 0, 0}, {kind = 'jump', bidirectional = false})
-local mesh = navigation3d.build(cliff, {agentRadius = 0.4})
+local mesh = navigation3d.buildNavMesh(cliff, {agentRadius = 0.4})
 local path = mesh:findPath({6, 3, 0}, {-10, 0, 0})
-print(path and path.partial) -- false
+print(path.status) -- complete
 ```
 
 ## Crowds
@@ -146,9 +146,9 @@ local collections = require('haylen.collections')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local square = navigation3d.newGeometry()
+local square = navigation3d.newSourceGeometry()
 square:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-60, 0, -60}, spacing = 120})
-local mesh = navigation3d.build(square, {agentRadius = 0.4, tileSize = 30})
+local mesh = navigation3d.buildNavMesh(square, {agentRadius = 0.4, tileSize = 30})
 local crowd = navigation3d.newCrowd(mesh, {maxAgents = 1000, maxAgentRadius = 0.4})
 for index = 0, 999 do
     crowd:addAgent({position = {-50 + index % 32 * 1.3, 0, -20 + index // 32 * 1.3}, radius = 0.4})
@@ -173,7 +173,7 @@ Agents that all want the same spot crowd around it, and an agent that arrived st
 
 ## Flying and swimming
 
-A navigation mesh covers ground, so it cannot guide a bird, a drone or a fish, which move up and down as freely as sideways. A navigation volume covers the open space of a world instead. It bakes the same [`SourceGeometry`](../lua-api/navigation3d.md#sourcegeometry) into voxels of `cellSize` meters and keeps them in a sparse octree: a cube of space that nothing touches stays one large cell, and only the space near the geometry splits down to single voxels. So a sky of a kilometer costs a few thousand cells, and a cave costs what its walls need.
+A navigation mesh covers ground, so it cannot guide a bird, a drone or a fish, which move up and down as freely as sideways. A navigation volume covers the open space of a world instead. It bakes the same [`SourceGeometry3D`](../lua-api/navigation3d.md#sourcegeometry3d) into voxels of `cellSize` meters and keeps them in a sparse octree: a cube of space that nothing touches stays one large cell, and only the space near the geometry splits down to single voxels. So a sky of a kilometer costs a few thousand cells, and a cave costs what its walls need.
 
 A voxel is closed when the geometry comes within `agentRadius` of it, so every open cell keeps an agent of that radius off the walls, by at least its radius and at most one voxel more. The volume fills the `bounds` of its settings, and the bounds of the geometry when it names none. Open sky above the ground holds no triangles, so a world of flying agents names the space they fly in with `bounds`. The inside of a closed shape stays open but cut off, so no path from outside reaches it.
 
@@ -183,13 +183,13 @@ A path searches the cells with A*. Each step enters the next cell at the point o
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local canyon = navigation3d.newGeometry()
+local canyon = navigation3d.newSourceGeometry()
 canyon:addBox(m.obb3d({0, -0.5, 0}, nil, {100, 0.5, 100}))
 canyon:addBox(m.obb3d({0, 15, 0}, nil, {2, 15, 60}))
 
 local sky = navigation3d.buildVolume(canyon, {cellSize = 1, agentRadius = 1, bounds = m.box3d({-100, 0, -100}, {100, 60, 100})})
 local path = sky:findPath({-50, 10, 0}, {50, 10, 0})
-print(#path.points, path.partial) -- the drone climbs over the ridge
+print(#path.points, path.status) -- the drone climbs over the ridge
 ```
 
 The volumes of the geometry name the areas of the space inside them, such as the `water` of a lake from its floor to its surface, and the area `none` closes the space inside, such as a zone that nothing flies into. The rest of the open space is the area `open`. A filter of the volume, from [`volume:newFilter`](../lua-api/navigation3d.md#volumenewfilteroptions), then keeps each kind of agent in its element: a fish excludes `open`, so it stays in the water, and a bird excludes `water`, so it stays in the air. Costs work as on a mesh, so a cost of 3 on `water` makes a duck fly three meters around before it swims one, and a shortcut that skips corners never crosses an area that costs more than the corners it skips.
@@ -198,7 +198,7 @@ The volumes of the geometry name the areas of the space inside them, such as the
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local lake = navigation3d.newGeometry()
+local lake = navigation3d.newSourceGeometry()
 lake:addBox(m.obb3d({0, -0.5, 0}, nil, {40, 0.5, 40}))
 lake:addVolume({m.vec3(-40, 0, -40), m.vec3(-40, 0, 40), m.vec3(40, 0, 40), m.vec3(40, 0, -40)}, 0, 6, {area = 'water'})
 
@@ -209,24 +209,53 @@ print(space:findPath({-20, 3, 0}, {20, 3, 10}, {filter = fish}).length)
 print(space:findPath({-20, 12, 0}, {20, 12, 10}, {filter = bird}).length)
 ```
 
-A volume never changes once baked, so its queries also run on the task pool: [`navigation3d.buildVolumeAsync`](../lua-api/navigation3d.md#navigation3dbuildvolumeasyncgeometry-settings) bakes the parts of the space side by side, and [`volume:findPathAsync`](../lua-api/navigation3d.md#volumefindpathasyncstart-goal-options) searches a long path without holding a frame. A path answers like a path of a mesh: full, partial when the goal is cut off, such as inside a sealed room, or `nil` when the start or the goal is not near open space. [`volume:raycast`](../lua-api/navigation3d.md#volumeraycaststart-end-options) tells whether an agent flies straight to a point, and [`volume:findNearest`](../lua-api/navigation3d.md#volumefindnearestpoint-options) moves a point into open space.
+A volume never changes once baked, so its queries also run on the task pool: [`navigation3d.buildVolumeAsync`](../lua-api/navigation3d.md#navigation3dbuildvolumeasyncgeometry-settings) bakes the parts of the space side by side, and [`volume:findPathAsync`](../lua-api/navigation3d.md#volumefindpathasyncstart-goal-options) searches a long path without holding a frame. A path answers like a path of a mesh: complete, partial when the goal is cut off, such as inside a sealed room, or outside, with no points, when the start or the goal is not near open space. [`volume:raycast`](../lua-api/navigation3d.md#volumeraycaststart-end-options) tells whether an agent flies straight to a point, and [`volume:findNearest`](../lua-api/navigation3d.md#volumefindnearestpoint-options) moves a point into open space.
+
+## Steering
+
+A path is a list of points, and a [`SteeringAgent3D`](../lua-api/navigation3d.md#steeringagent3d) moves along it like a body with momentum, such as a bird, a fish or a drone that follows the points of a volume. Each behavior returns the change of velocity it wants in meters per second, the app adds the behaviors it uses, and `agent:apply` turns the velocity toward the sum, no faster than `maxForce` allows. The behaviors are those of the steering agents of 2D: seek, flee and arrive, separation, alignment and cohesion for flocks and schools, a swerve around spheres and a wander that drifts around a sphere ahead of the agent.
+
+```lua
+local navigation3d = require('haylen.navigation3d')
+local scene = require('haylen.scene')
+
+local school = {}
+for index = 1, 20 do
+    school[index] = navigation3d.newAgent({position = {index % 5, 2 + index // 5, 0}, maxSpeed = 2, seed = index})
+end
+local reef = {20, 3, 0}
+
+scene.push({
+    update = function(self, dt)
+        local positions = {}
+        for index, fish in ipairs(school) do
+            positions[index] = fish.position
+        end
+        for _, fish in ipairs(school) do
+            fish:apply(fish:seek(reef) + fish:separation(positions, 1) * 1.5 + fish:cohesion(positions) * 0.2, dt)
+        end
+    end,
+})
+```
+
+Each behavior is a call from Lua, so steering suits tens or a few hundred agents, and a crowd walks more of them on a mesh.
 
 ## Debug drawing
 
 The debug drawing `navigation3d` shows what the navigation knows over every view of 3D, so a person sees at once why an agent takes a path or stops short. The edges of the polygons of every mesh draw a few centimeters above the surface, faint inside an area and in one color for each area, white along the walls and blue between tiles. Each link draws a circle of its radius at each end and an arc from its start to its end, flat for a ladder, with a head at every end that it leads to. Each obstacle draws its cylinder or its box in red. Each navigation volume draws the box it fills in blue with a label above it of the radius of its agent and its count of cells, and the edges of every open cell, faint in the area `open` and in the color of its area in the space of a marked volume, so the size of the cells shows where the open space comes close to the geometry. Each agent of a crowd draws as a cylinder of its radius and height, green while it walks, orange on a link and red when it is not on the mesh, with a line of its velocity, the corners of its path ahead of it in yellow and a cross at its target, which turns red when the path ends short of it.
 
-The drawing shows the meshes that the app holds, the ones that `navigation3d.build`, `navigation3d.buildAsync`, `navigation3d.decode` and the `navMesh3d` assets make, the volumes of `navigation3d.buildVolume` and `navigation3d.buildVolumeAsync`, and the crowds of `navigation3d.newCrowd`, for as long as the app keeps them. A volume draws twelve lines for each of its cells, so a large volume of small cells can reach the most lines that a view draws in a frame, which the log says once. The key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
+The drawing shows the meshes that the app holds, the ones that `navigation3d.buildNavMesh`, `navigation3d.buildNavMeshAsync`, `navigation3d.decodeNavMesh` and the `navMesh3d` assets make, the volumes of `navigation3d.buildVolume` and `navigation3d.buildVolumeAsync`, and the crowds of `navigation3d.newCrowd`, for as long as the app keeps them. A volume draws twelve lines for each of its cells, so a large volume of small cells can reach the most lines that a view draws in a frame, which the log says once. The key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn it on, as every drawing of the engine.
 
 ```lua
 local debugging = require('haylen.debug')
 local navigation3d = require('haylen.navigation3d')
 
-local mesh = navigation3d.build(level, {agentRadius = 0.4})
+local mesh = navigation3d.buildNavMesh(level, {agentRadius = 0.4})
 local crowd = navigation3d.newCrowd(mesh, {maxAgents = 50})
 debugging.setDrawing('navigation3d', true)
 ```
 
-A C++ app that makes its own meshes, volumes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh::debugDraw`, `NavVolume3D::debugDraw` and `Crowd::debugDraw`.
+A C++ app that makes its own meshes, volumes and crowds hands them to `Navigation3DPlugin::track` to draw them, and draws one into any debug drawing of a view with `NavMesh3D::debugDraw`, `NavVolume3D::debugDraw` and `Crowd3D::debugDraw`.
 
 ## Costs
 
@@ -234,7 +263,7 @@ The command `haylen engine bench --suite algorithms` times the parts of 3D navig
 
 | Work | Time | Grows with | Advice |
 | --- | --- | --- | --- |
-| The bake of the yard on one thread | 116 ms | The voxels of every tile, so the area of the world over the square of `cellSize`. | Bake levels ahead into `.navmesh` files, and bake in the background with `buildAsync`, which bakes the tiles side by side. |
+| The bake of the yard on one thread | 116 ms | The voxels of every tile, so the area of the world over the square of `cellSize`. | Bake levels ahead into `.navmesh` files, and bake in the background with `buildNavMeshAsync`, which bakes the tiles side by side. |
 | A path across the yard | 0.07 ms | The polygons it visits, bounded by `maxNodes`. | Plan once when the goal changes, and walk the path every frame. |
 | A crate that moves, with its tiles rebuilt | 0.65 ms | The voxels of the tiles around it, once for each tile at a time. | Keep tiles small for meshes with many obstacles. |
 | A step of 2000 agents on one thread | 9.3 ms | The agents times their neighbors. | Lower `collisionRange` for dense crowds, and `avoidance = 'low'` for far agents. |
@@ -242,19 +271,19 @@ The command `haylen engine bench --suite algorithms` times the parts of 3D navig
 
 ## C++
 
-The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry`, `BuildSettings`, `NavMesh` with its queries, obstacles, links and rebuilds, `QueryFilter`, `Obstacle`, `Link`, `Crowd`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
+The C++ types live in `haylen/3d/navigation/` in the namespace `haylen::navigation3d`: `SourceGeometry3D`, `NavMeshSettings3D`, `NavMesh3D` with its queries, obstacles, links, rebuilds and files, `NavQueryFilter3D`, `NavObstacle3D`, `NavLink3D`, `NavRayHit3D`, `Crowd3D`, `SteeringAgent3D`, `Wanderer3D`, `NavVolume3D` with its settings and queries, and `VolumeSearch3D`, which keeps its buffers between the searches of a volume, so a search on the frame thread allocates nothing once its buffers grew. The plugin `navigation3d::Navigation3DPlugin` registers the asset type `navMesh3d` and starts the rebuilds of the tiles of the meshes that it follows at the start of every frame. A C++ app that keeps a mesh of its own calls `mesh.update(&engine.getJobs())` once a frame instead.
 
 ```cpp
-#include "haylen/3d/navigation/Crowd.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 
 void walk(haylen::core::JobSystem& jobs) {
-    haylen::navigation3d::SourceGeometry level;
+    haylen::navigation3d::SourceGeometry3D level;
     level.addHeightfield({.origin = {-20.0F, 0.0F, -20.0F}, .columns = 2, .rows = 2, .spacing = 40.0F, .heights = {0.0F, 0.0F, 0.0F, 0.0F}});
-    const haylen::navigation3d::NavMesh mesh = haylen::navigation3d::NavMesh::build(level, {});
+    const haylen::navigation3d::NavMesh3D mesh = haylen::navigation3d::NavMesh3D::build(level, {});
 
-    haylen::navigation3d::Crowd crowd(mesh, {.maxAgents = 100});
-    const haylen::navigation3d::Crowd::AgentId agent = crowd.addAgent({.position = {-10.0F, 0.0F, 0.0F}});
+    haylen::navigation3d::Crowd3D crowd(mesh, {.maxAgents = 100});
+    const haylen::navigation3d::Crowd3D::AgentId agent = crowd.addAgent({.position = {-10.0F, 0.0F, 0.0F}});
     crowd.setTarget(agent, {10.0F, 0.0F, 0.0F});
     crowd.step(1.0F / 60.0F, &jobs);
 }

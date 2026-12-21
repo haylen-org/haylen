@@ -27,7 +27,7 @@ class Navigation3DLuaTest : public ::testing::Test {
             function wall(geometry, center, half)
                 geometry:addBox(m.obb3d(center, nil, half))
             end
-            room = navigation3d.newGeometry()
+            room = navigation3d.newSourceGeometry()
             floor(room, 30)
             wall(room, m.vec3(0, 1.5, -8), m.vec3(0.25, 1.5, 7))
             wall(room, m.vec3(0, 1.5, 8), m.vec3(0.25, 1.5, 7))
@@ -50,42 +50,42 @@ class Navigation3DLuaTest : public ::testing::Test {
 };
 
 TEST_F(Navigation3DLuaTest, BakesAGeometryAndFindsThePathThroughTheDoor) {
-    fixture.runLua("mesh = navigation3d.build(room, settings)");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings)");
 
-    EXPECT_EQ(lua("local path = mesh:findPath({-10, 0, 8}, {10, 0, 8}) return #path.points >= 3 and tostring(path.partial) .. ' ' .. #path.links"), "false " + lua("local path = mesh:findPath({-10, 0, 8}, {10, 0, 8}) return #path.points"));
-    EXPECT_EQ(lua("return tostring(mesh:findPath({-10, 0, 8}, {10, 0, 80}))"), "nil");
+    EXPECT_EQ(lua("local path = mesh:findPath({-10, 0, 8}, {10, 0, 8}) return path.status .. ' ' .. tostring(#path.points >= 3) .. ' ' .. tostring(#path.links == #path.points)"), "complete true true");
+    EXPECT_EQ(lua("local path = mesh:findPath({-10, 0, 8}, {10, 0, 80}) return path.status .. ' ' .. #path.points"), "outside 0");
     EXPECT_EQ(lua("local near = mesh:findNearest({5, 0.5, 5}) return near.area .. ' ' .. tostring(near.polygon > 0)"), "ground true");
-    EXPECT_EQ(lua("local hit = mesh:raycast({-10, 0, 8}, {10, 0, 8}) return tostring(hit.hit) .. ' ' .. tostring(hit.normal.x < -0.99)"), "true true");
+    EXPECT_EQ(lua("local hit = mesh:raycast({-10, 0, 8}, {10, 0, 8}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x < -0.99) .. ' ' .. tostring(hit.polygon > 0) .. ' ' .. tostring(mesh:raycast({-10, 0, 0}, {-5, 0, 0}))"), "true true true nil");
     EXPECT_EQ(lua("return mesh.areas[1] .. ' ' .. mesh.settings.tileSize .. ' ' .. mesh.settings.partition .. ' ' .. tostring(mesh.tileCount > 0) .. ' ' .. tostring(mesh.upToDate)"), "ground 12.0 watershed true true");
     EXPECT_EQ(lua("local wall = mesh:findDistanceToWall({-2, 0, 8}, 5) return tostring(wall.distance < 2)"), "true");
     EXPECT_EQ(lua("return #mesh:triangles() % 9"), "0");
 }
 
 TEST_F(Navigation3DLuaTest, ReadsBackWhatItsGeometryHolds) {
-    fixture.runLua("shape = navigation3d.newGeometry() floor(shape, 4, 'grass') shape:addVolume({{0, 5, 0}, {1, 5, 0}, {0, 5, 1}}, -1, 2, {area = 'none'}) shape:addLink({0, 0, 0}, {1, 1, 0}, {kind = 'ladder'})");
+    fixture.runLua("shape = navigation3d.newSourceGeometry() floor(shape, 4, 'grass') shape:addVolume({{0, 5, 0}, {1, 5, 0}, {0, 5, 1}}, -1, 2, {area = 'none'}) shape:addLink({0, 0, 0}, {1, 1, 0}, {kind = 'ladder'})");
 
     EXPECT_EQ(lua("local volume = shape:volumes()[1] return shape.vertexCount .. ' ' .. #shape:triangles() .. ' ' .. table.concat(shape:triangleAreas(), ',') .. ' ' .. #volume.outline .. ' ' .. volume.outline[2].y .. ' ' .. volume.area .. ' ' .. shape:links()[1].kind"), "4 6 grass,grass 3 -1.0 none ladder");
     EXPECT_NE(lua("shape:readVertices(require('haylen.collections').newFloatBuffer(3))").find("The vertices of the geometry take 12 floats, three for each vertex, and the values hold 3."), std::string::npos);
 }
 
 TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongOptionsAndAreas) {
-    fixture.runLua("mesh = navigation3d.build(room, settings)");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings)");
 
-    EXPECT_NE(lua("navigation3d.build(room, {tileSize = 9.6, agentRadio = 1})").find("Unknown option \"agentRadio\"."), std::string::npos);
-    EXPECT_NE(lua("navigation3d.build(room, {agentMaxSlope = 3})").find("The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians"), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildNavMesh(room, {tileSize = 9.6, agentRadio = 1})").find("Unknown option \"agentRadio\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildNavMesh(room, {agentMaxSlope = 3})").find("The setting \"agentMaxSlope\" of a navigation mesh must be an angle in radians"), std::string::npos);
     EXPECT_NE(lua("mesh:newFilter({costs = {lava = 3}})").find("The navigation mesh has no area \"lava\". Name it in the geometry that the mesh bakes from."), std::string::npos);
     EXPECT_NE(lua("mesh:addObstacle({shape = 'box', position = {0, 0, 0}})").find("This navigation mesh was baked without obstacles."), std::string::npos);
-    EXPECT_NE(lua("navigation3d.build(navigation3d.newGeometry())").find("The geometry of a navigation mesh holds no triangles, so there is nothing to bake."), std::string::npos);
-    EXPECT_NE(lua("navigation3d.decode('HNAV', 'levels/cave.navmesh')").find("The navigation mesh \"levels/cave.navmesh\" is damaged or was not made by this version of Haylen."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildNavMesh(navigation3d.newSourceGeometry())").find("The geometry of a navigation mesh holds no triangles, so there is nothing to bake."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.decodeNavMesh('HNAV', 'levels/cave.navmesh')").find("The navigation mesh \"levels/cave.navmesh\" is damaged or was not made by this version of Haylen."), std::string::npos);
 }
 
 TEST_F(Navigation3DLuaTest, WeighsAndSkipsAreasByTheirNames) {
     // clang-format off
     fixture.runLua(R"(
-        field = navigation3d.newGeometry()
+        field = navigation3d.newSourceGeometry()
         floor(field, 30, 'grass')
         field:addVolume({m.vec3(-15, 0, 6), m.vec3(-15, 0, 9), m.vec3(15, 0, 9), m.vec3(15, 0, 6)}, -1, 1, {area = 'road'})
-        mesh = navigation3d.build(field, settings)
+        mesh = navigation3d.buildNavMesh(field, settings)
         slow = mesh:newFilter({costs = {grass = 10}})
         noRoad = mesh:newFilter({excluded = {'road'}})
     )");
@@ -101,7 +101,7 @@ TEST_F(Navigation3DLuaTest, WeighsAndSkipsAreasByTheirNames) {
 }
 
 TEST_F(Navigation3DLuaTest, PicksRandomPointsFromASeedOrAGenerator) {
-    fixture.runLua("mesh = navigation3d.build(room, settings)");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings)");
 
     EXPECT_EQ(lua("return tostring(mesh:findRandomPoint({seed = 5}).position) == tostring(mesh:findRandomPoint({seed = 5}).position)"), "true");
     EXPECT_EQ(lua("local random = m.random(3) local a = mesh:findRandomPoint({random = random}) local b = mesh:findRandomPoint({random = random}) return tostring(tostring(a.position) ~= tostring(b.position))"), "true");
@@ -111,16 +111,16 @@ TEST_F(Navigation3DLuaTest, PicksRandomPointsFromASeedOrAGenerator) {
 TEST_F(Navigation3DLuaTest, CarvesObstaclesAndAddsLinksThatRebuildTiles) {
     // clang-format off
     fixture.runLua(R"(
-        carved = navigation3d.build(room, {tileSize = 12, agentRadius = 0.4, obstacles = true})
+        carved = navigation3d.buildNavMesh(room, {tileSize = 12, agentRadius = 0.4, obstacles = true})
         crate = carved:addObstacle({shape = 'box', position = {0, 0.5, 0}, halfExtents = {0.8, 0.5, 1.2}})
     )");
     // clang-format on
     await("carved:updatedAsync()");
 
-    EXPECT_EQ(lua("return tostring(carved:findPath({-10, 0, 0}, {10, 0, 0}).partial) .. ' ' .. carved:obstacle(crate).shape .. ' ' .. carved.obstacleCount"), "true box 1");
+    EXPECT_EQ(lua("return carved:findPath({-10, 0, 0}, {10, 0, 0}).status .. ' ' .. carved:obstacle(crate).shape .. ' ' .. carved.obstacleCount"), "partial box 1");
     EXPECT_EQ(lua("return tostring(carved:removeObstacle(crate)) .. ' ' .. tostring(carved:removeObstacle(crate))"), "true false");
     await("carved:updatedAsync()");
-    EXPECT_EQ(lua("return tostring(carved:findPath({-10, 0, 0}, {10, 0, 0}).partial)"), "false");
+    EXPECT_EQ(lua("return carved:findPath({-10, 0, 0}, {10, 0, 0}).status"), "complete");
 
     fixture.runLua("ladder = carved:addLink({-1, 0, -10}, {1, 0, -10}, {kind = 'ladder', bidirectional = false})");
     await("carved:updatedAsync()");
@@ -130,8 +130,8 @@ TEST_F(Navigation3DLuaTest, CarvesObstaclesAndAddsLinksThatRebuildTiles) {
 TEST_F(Navigation3DLuaTest, RebuildsTheTilesOfAChangedGeometryInTheBackground) {
     // clang-format off
     fixture.runLua(R"(
-        mesh = navigation3d.build(room, settings)
-        open = navigation3d.newGeometry()
+        mesh = navigation3d.buildNavMesh(room, settings)
+        open = navigation3d.newSourceGeometry()
         floor(open, 30)
     )");
     // clang-format on
@@ -142,21 +142,21 @@ TEST_F(Navigation3DLuaTest, RebuildsTheTilesOfAChangedGeometryInTheBackground) {
 }
 
 TEST_F(Navigation3DLuaTest, WritesBytesThatDecodeIntoTheSameMesh) {
-    fixture.runLua("mesh = navigation3d.build(room, settings) bytes = mesh:encode() copy = navigation3d.decode(bytes, 'room.navmesh')");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) bytes = mesh:encode() copy = navigation3d.decodeNavMesh(bytes, 'room.navmesh')");
 
     EXPECT_EQ(lua("return tostring(copy:encode() == bytes) .. ' ' .. tostring(copy.polygonCount == mesh.polygonCount)"), "true true");
 }
 
 TEST_F(Navigation3DLuaTest, BakesInTheBackground) {
-    await("navigation3d.buildAsync(room, settings)");
+    await("navigation3d.buildNavMeshAsync(room, settings)");
 
-    EXPECT_EQ(lua("return tostring(done[1].tileCount > 0) .. ' ' .. tostring(done[1]:findPath({-10, 0, 8}, {10, 0, 8}).partial)"), "true false");
+    EXPECT_EQ(lua("return tostring(done[1].tileCount > 0) .. ' ' .. done[1]:findPath({-10, 0, 8}, {10, 0, 8}).status"), "true complete");
 }
 
 TEST_F(Navigation3DLuaTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     // clang-format off
     fixture.runLua(R"(
-        mesh = navigation3d.build(room, settings)
+        mesh = navigation3d.buildNavMesh(room, settings)
         crowd = navigation3d.newCrowd(mesh, {maxAgents = 8})
         for index = 1, 6 do
             crowd:addAgent({position = {-10, 0, -12 + index * 3}, radius = 0.4, maxSpeed = 4})
@@ -179,9 +179,19 @@ TEST_F(Navigation3DLuaTest, StepsACrowdAndReadsEveryAgentInOneCall) {
     EXPECT_NE(lua("crowd:readPositions(collections.newFloatBuffer(3))").find("The positions of 6 agents need 18 numbers, but there is room for 3."), std::string::npos);
 }
 
+// A steering agent of 3D turns toward and away from points in meters and wanders the same way for the same seed.
+TEST_F(Navigation3DLuaTest, SteersAnAgentThroughSpace) {
+    fixture.runLua("agent = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3}) twin = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3})");
+
+    EXPECT_EQ(lua("return agent:seek({0, 0, -20}).z .. ' ' .. agent:flee({0, 0, 5}).z .. ' ' .. agent:arrive({0, 0, -5}, 10).z"), "-10.0 -10.0 -5.0");
+    EXPECT_EQ(lua("local a, b = agent:wander(0.1), twin:wander(0.1) return tostring(a.x == b.x and a.y == b.y and a.z == b.z)"), "true");
+    EXPECT_EQ(lua("agent:apply({0, 4, 0}, 1) return agent.velocity.y .. ' ' .. agent.maxSpeed"), "4.0 10.0");
+    EXPECT_NE(lua("navigation3d.newAgent({speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
+}
+
 // The meshes, volumes and crowds of Lua draw in the views of 3D under the drawing `navigation3d` while they live.
 TEST_F(Navigation3DLuaTest, DrawsItsMeshesVolumesAndCrowdsWhileTheDrawingIsOn) {
-    fixture.runLua("mesh = navigation3d.build(room, settings) crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) crowd:addAgent({position = {-10, 0, 0}}) require('haylen.debug').setDrawing('navigation3d', true)");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) crowd = navigation3d.newCrowd(mesh, {maxAgents = 2}) crowd:addAgent({position = {-10, 0, 0}}) require('haylen.debug').setDrawing('navigation3d', true)");
     fixture.runLua("volume = navigation3d.buildVolume(room, {cellSize = 1, bounds = m.box3d({-20, 0, -20}, {20, 4, 20})})");
     haylen::debug::DebugPlugin& debugging = fixture.engine().getService<haylen::debug::DebugPlugin>();
     haylen::graphics3d::DebugDraw3D draw;
@@ -199,7 +209,7 @@ TEST_F(Navigation3DLuaTest, DrawsItsMeshesVolumesAndCrowdsWhileTheDrawingIsOn) {
 TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
     // clang-format off
     fixture.runLua(R"(
-        tank = navigation3d.newGeometry()
+        tank = navigation3d.newSourceGeometry()
         wall(tank, m.vec3(0, -0.5, 0), m.vec3(20, 0.5, 20))
         wall(tank, m.vec3(0, 6, 0), m.vec3(0.5, 6, 20))
         tank:addVolume({m.vec3(-20, 0, -20), m.vec3(-20, 0, 20), m.vec3(20, 0, 20), m.vec3(20, 0, -20)}, 0, 4, {area = 'water'})
@@ -210,16 +220,16 @@ TEST_F(Navigation3DLuaTest, FliesOverWallsAndSwimsInWaterThroughAVolume) {
     // clang-format on
 
     EXPECT_EQ(lua("return table.concat(volume.areas, ' ') .. ' ' .. volume.settings.cellSize .. ' ' .. tostring(volume.cellCount > 0) .. ' ' .. tostring(volume.bounds.max.y)"), "open water 0.5 true 16.0");
-    EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return tostring(path.partial) .. ' ' .. tostring(top >= 12.5)"), "false true");
-    EXPECT_EQ(lua("local path = volume:findPath({-10, 2, -10}, {-10, 2, 10}, {filter = fish}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return tostring(path.partial) .. ' ' .. #path.points .. ' ' .. tostring(top <= 4)"), "false 2 true");
-    EXPECT_EQ(lua("return tostring(volume:findPath({-10, 2, 0}, {10, 2, 0}, {filter = fish}).partial)"), "true");
+    EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return path.status .. ' ' .. tostring(top >= 12.5)"), "complete true");
+    EXPECT_EQ(lua("local path = volume:findPath({-10, 2, -10}, {-10, 2, 10}, {filter = fish}) local top = 0 for _, point in ipairs(path.points) do top = math.max(top, point.y) end return path.status .. ' ' .. #path.points .. ' ' .. tostring(top <= 4)"), "complete 2 true");
+    EXPECT_EQ(lua("return volume:findPath({-10, 2, 0}, {10, 2, 0}, {filter = fish}).status"), "partial");
     EXPECT_EQ(lua("local near = volume:findNearest({-10, 3, 0}, {filter = bird}) return near.area .. ' ' .. tostring(near.position.y >= 4)"), "open true");
-    EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.hit) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({0, 8, 0}, {1, 8, 0}))"), "true -1.0 nil");
-    EXPECT_EQ(lua("return tostring(volume:findPath({-10, 40, 0}, {10, 8, 0})) .. ' ' .. #volume:cells() % 7 .. ' ' .. volume:area('water')"), "nil 0 2");
+    EXPECT_EQ(lua("local hit = volume:raycast({-10, 8, 0}, {10, 8, 0}) return tostring(hit.distance < 20) .. ' ' .. tostring(hit.normal.x) .. ' ' .. tostring(volume:raycast({0, 8, 0}, {1, 8, 0}))"), "true -1.0 nil");
+    EXPECT_EQ(lua("return volume:findPath({-10, 40, 0}, {10, 8, 0}).status .. ' ' .. #volume:cells() % 7 .. ' ' .. volume:area('water')"), "outside 0 2");
     EXPECT_EQ(lua("local path = volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird, smooth = false}) return tostring(#path.points > 3)"), "true");
 
     await("volume:findPathAsync({-10, 8, 0}, {10, 8, 0}, {filter = bird})");
-    EXPECT_EQ(lua("return tostring(done[1].partial) .. ' ' .. tostring(#done[1].points == #volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}).points)"), "false true");
+    EXPECT_EQ(lua("return done[1].status .. ' ' .. tostring(#done[1].points == #volume:findPath({-10, 8, 0}, {10, 8, 0}, {filter = bird}).points)"), "complete true");
     await("navigation3d.buildVolumeAsync(tank, {cellSize = 0.5, bounds = m.box3d({-20, 0, -20}, {20, 16, 20})})");
     EXPECT_EQ(lua("return tostring(done[1].cellCount == volume.cellCount)"), "true");
 }
@@ -229,7 +239,7 @@ TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongVolumes) {
 
     EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 0.5, agentHeight = 2})").find("Unknown option \"agentHeight\"."), std::string::npos);
     EXPECT_NE(lua("navigation3d.buildVolume(room, {cellSize = 1000})").find("The setting \"cellSize\" of a navigation volume must be a number from 0.01 to 100 meters."), std::string::npos);
-    EXPECT_NE(lua("navigation3d.buildVolume(navigation3d.newGeometry())").find("A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting \"bounds\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildVolume(navigation3d.newSourceGeometry())").find("A navigation volume fills the bounds of its geometry, which holds no triangles, so give it the setting \"bounds\"."), std::string::npos);
     EXPECT_NE(lua("volume:newFilter({costs = {lava = 3}})").find("The navigation volume has no area \"lava\". Name it in a volume of the geometry that it bakes from."), std::string::npos);
     EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {maxNodes = 0})").find("The option \"maxNodes\" of a query of a navigation volume must be at least 1."), std::string::npos);
     EXPECT_NE(lua("volume:findPath({0, 1, 0}, {1, 1, 0}, {smoothing = true})").find("Unknown option \"smoothing\"."), std::string::npos);
@@ -240,8 +250,8 @@ TEST_F(Navigation3DLuaTest, AnswersWithClearSentencesForWrongVolumes) {
 TEST_F(Navigation3DLuaTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCancellationEndsFirst) {
     // clang-format off
     fixture.runLua(R"(
-        mesh = navigation3d.build(room, settings)
-        sky = navigation3d.newGeometry()
+        mesh = navigation3d.buildNavMesh(room, settings)
+        sky = navigation3d.newSourceGeometry()
         wall(sky, m.vec3(0, -0.5, 0), m.vec3(5, 0.5, 5))
         skySettings = {cellSize = 0.5, agentRadius = 0.5, bounds = m.box3d({-5, 0, -5}, {5, 4, 5})}
         volume = navigation3d.buildVolume(sky, skySettings)
@@ -249,8 +259,8 @@ TEST_F(Navigation3DLuaTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCanc
     )");
     test::GiveUpCheck check(fixture);
     fixture.runLua(R"(
-        giveUp('navigation3d.buildAsync', 'owner', navigation3d.buildAsync(room, {tileSize = 12, owner = owner}))
-        giveUp('navigation3d.buildAsync', 'cancel', navigation3d.buildAsync(room, {tileSize = 12, cancel = cancellation}))
+        giveUp('navigation3d.buildNavMeshAsync', 'owner', navigation3d.buildNavMeshAsync(room, {tileSize = 12, owner = owner}))
+        giveUp('navigation3d.buildNavMeshAsync', 'cancel', navigation3d.buildNavMeshAsync(room, {tileSize = 12, cancel = cancellation}))
         giveUp('navigation3d.buildVolumeAsync', 'owner', navigation3d.buildVolumeAsync(sky, {cellSize = 0.5, bounds = skySettings.bounds, owner = owner}))
         giveUp('navigation3d.buildVolumeAsync', 'cancel', navigation3d.buildVolumeAsync(sky, {cellSize = 0.5, bounds = skySettings.bounds, cancel = cancellation}))
         giveUp('mesh:rebuildAsync', 'owner', mesh:rebuildAsync(room, door, {owner = owner}))
@@ -267,7 +277,7 @@ TEST_F(Navigation3DLuaTest, GivesUpBakesRebuildsAndSearchesWhenTheOwnerOrTheCanc
 
     EXPECT_EQ(check.settle(), "");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_NE(lua("navigation3d.buildAsync(room, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.buildNavMeshAsync(room, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
     EXPECT_NE(lua("mesh:updatedAsync({owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
     EXPECT_NE(lua("volume:findPathAsync({-4, 2, -4}, {4, 2, 4}, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }

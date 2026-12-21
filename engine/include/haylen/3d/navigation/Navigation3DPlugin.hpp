@@ -3,8 +3,8 @@
 #include <memory>
 #include <string_view>
 
-#include "haylen/3d/navigation/Crowd.hpp"
-#include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/3d/navigation/Crowd3D.hpp"
+#include "haylen/3d/navigation/NavMesh3D.hpp"
 #include "haylen/3d/navigation/NavVolume3D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LiveObjects.hpp"
@@ -31,9 +31,9 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Follows a mesh, a volume or a crowd for as long as something else holds it.
-    void track(const std::shared_ptr<NavMesh>& mesh);
+    void track(const std::shared_ptr<NavMesh3D>& mesh);
     void track(const std::shared_ptr<const NavVolume3D>& volume);
-    void track(const std::shared_ptr<Crowd>& crowd);
+    void track(const std::shared_ptr<Crowd3D>& crowd);
 
   private:
     // Whether the tiles of a mesh wait for their rebuild.
@@ -42,9 +42,9 @@ class Navigation3DPlugin final : public core::Plugin, public debug::DrawerProvid
     // Meshes, volumes and crowds draw in the views of 3D, whose units are meters.
     void draw(debug::DebugDrawClient target) override;
 
-    core::LiveObjects<NavMesh> meshes;
+    core::LiveObjects<NavMesh3D> meshes;
     core::LiveObjects<const NavVolume3D> volumes;
-    core::LiveObjects<Crowd> crowds;
+    core::LiveObjects<Crowd3D> crowds;
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;
     HaylenHandle drawer = 0;

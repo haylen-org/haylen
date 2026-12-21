@@ -63,7 +63,7 @@ end
 -- Draws the walls, the platform, the ramp and the pillar on the plinth of the stage, whose top is the ground of the yard, and collects the same pieces with the ground into the geometry that the mesh bakes from.
 function MeshPaths:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local box = shapes.box(1)
     local stone = self:material('stone')
     local ground = MeshPaths.floor
@@ -98,7 +98,7 @@ end
 
 -- Bakes the mesh again with the radius and the partition on screen, shows its surface, keeps a hierarchy of its triangles that a tap casts against, and snaps the start and the goal to it.
 function MeshPaths:bake()
-    self.mesh = profiler.profile('bake', navigation3d.build, self.geometry, {agentRadius = self.radius, partition = self.partition, tileSize = 16})
+    self.mesh = profiler.profile('bake', navigation3d.buildNavMesh, self.geometry, {agentRadius = self.radius, partition = self.partition, tileSize = 16})
     self.meshSurface = NavDrawing.surface(self:renderWorld(), self.mesh, self.surfaceMaterial, self.meshSurface)
     if self.meshSurface then
         self.meshSurface.visible = self.surfaceShown
@@ -116,7 +116,8 @@ function MeshPaths:moveEnd(key, point)
 end
 
 function MeshPaths:plan()
-    self.path = self.mesh:findPath(self.start, self.goal, {searchExtents = MeshPaths.searchExtents})
+    local path = self.mesh:findPath(self.start, self.goal, {searchExtents = MeshPaths.searchExtents})
+    self.path = path.status ~= 'outside' and path or nil
     if self.path then
         self.route:show(self.path.points)
     else
@@ -166,10 +167,10 @@ end
 -- The calls with the settings of the bake and the ends of the path on screen.
 function MeshPaths:source()
     local lines = {
-        'local level = navigation3d.newGeometry()',
+        'local level = navigation3d.newSourceGeometry()',
         'level:addBox(m.obb3d({-5, 1, -2.5}, nil, {0.3, 1, 5.5}))',
         'level:addMesh(ramp, {1, 2, 3, 1, 3, 4})',
-        string.format("local mesh = navigation3d.build(level, {agentRadius = %.1f, partition = '%s'})", self.radius, self.partition),
+        string.format("local mesh = navigation3d.buildNavMesh(level, {agentRadius = %.1f, partition = '%s'})", self.radius, self.partition),
         string.format('local path = mesh:findPath(m.vec3(%.1f, %.1f, %.1f), m.vec3(%.1f, %.1f, %.1f))', self.start.x, self.start.y, self.start.z, self.goal.x, self.goal.y, self.goal.z),
         'local spot = mesh:findNearest(point, {searchExtents = {1.5, 3, 1.5}})',
     }
@@ -191,7 +192,7 @@ function MeshPaths:update(dt)
     local path = self.path
     local route = 'No path, since an end is off the mesh'
     if path then
-        route = string.format('Path %d points, %.1f m%s', #path.points, path.length, path.partial and ', partial since the goal is cut off' or '')
+        route = string.format('Path %d points, %.1f m%s', #path.points, path.length, path.status == 'partial' and ', partial since the goal is cut off' or '')
     end
     self:status(string.format('%s. Polygons %d in %d tiles, baked in %.1f ms.', route, self.mesh.polygonCount, self.mesh.tileCount, NavDrawing.timing(self.timings, 'bake')))
 end

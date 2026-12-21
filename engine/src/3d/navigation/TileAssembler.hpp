@@ -13,8 +13,8 @@
 #include "3d/navigation/MeshLink.hpp"
 #include "3d/navigation/TileLayer.hpp"
 #include "3d/navigation/TileMesh.hpp"
-#include "haylen/3d/navigation/BuildSettings.hpp"
-#include "haylen/3d/navigation/Obstacle.hpp"
+#include "haylen/3d/navigation/NavMeshSettings3D.hpp"
+#include "haylen/3d/navigation/NavObstacle3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -32,11 +32,11 @@ class TileAssembler final {
         using std::runtime_error::runtime_error;
     };
 
-    explicit TileAssembler(const BuildSettings& bakeSettings);
+    explicit TileAssembler(const NavMeshSettings3D& bakeSettings);
 
     // Returns a tile without data for a layer that the obstacles cover whole. Throws `std::runtime_error` for a layer whose voxels split into more than one tile holds or when the system runs out of memory, and `DamagedLayer` for voxels that make polygons no walk crosses.
     [[nodiscard]] Tile assemble(const TileMesh& mesh, std::span<const MeshLink> links);
-    [[nodiscard]] Tile assemble(const TileLayer& layer, std::span<const Obstacle> obstacles, std::span<const MeshLink> links);
+    [[nodiscard]] Tile assemble(const TileLayer& layer, std::span<const NavObstacle3D> obstacles, std::span<const MeshLink> links);
 
   private:
     struct ContourDeleter {
@@ -52,9 +52,9 @@ class TileAssembler final {
 
     void gatherLinks(std::span<const MeshLink> links);
     [[nodiscard]] Tile create(dtNavMeshCreateParams& params, int x, int z);
-    void mark(dtTileCacheLayer& voxels, const TileLayer& layer, const Obstacle& obstacle) const;
+    void mark(dtTileCacheLayer& voxels, const TileLayer& layer, const NavObstacle3D& obstacle) const;
 
-    BuildSettings settings;
+    NavMeshSettings3D settings;
     int climbCells = 0;
     std::vector<std::uint16_t> flags;
     std::vector<float> linkPoints;

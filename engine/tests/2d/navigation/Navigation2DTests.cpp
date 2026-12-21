@@ -8,8 +8,8 @@
 
 #include "haylen/2d/navigation/Grid.hpp"
 #include "haylen/2d/navigation/GridSearch.hpp"
-#include "haylen/2d/navigation/SteeringAgent.hpp"
-#include "haylen/2d/navigation/Wanderer.hpp"
+#include "haylen/2d/navigation/SteeringAgent2D.hpp"
+#include "haylen/2d/navigation/Wanderer2D.hpp"
 
 namespace haylen::navigation2d {
 
@@ -150,14 +150,14 @@ TEST_F(GridTest, RejectsInvalidInput) {
 }
 
 TEST(SteeringTest, SeeksFleesArrivesAndSeparates) {
-    const SteeringAgent agent{.position = {0.0F, 0.0F}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
+    const SteeringAgent2D agent{.position = {0.0F, 0.0F}, .velocity = {}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     EXPECT_EQ(agent.seek({10.0F, 0.0F}), haylen::math::Vec2(100.0F, 0.0F));
     EXPECT_EQ(agent.flee({10.0F, 0.0F}), haylen::math::Vec2(-100.0F, 0.0F));
     EXPECT_EQ(agent.arrive({50.0F, 0.0F}, 100.0F), haylen::math::Vec2(50.0F, 0.0F));
     EXPECT_EQ(agent.arrive({500.0F, 0.0F}, 100.0F), haylen::math::Vec2(100.0F, 0.0F));
     EXPECT_EQ(agent.arrive({50.0F, 0.0F}, 0.0F), haylen::math::Vec2(100.0F, 0.0F));
 
-    const SteeringAgent moving{.position = {3.0F, 4.0F}, .velocity = {10.0F, 0.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
+    const SteeringAgent2D moving{.position = {3.0F, 4.0F}, .velocity = {10.0F, 0.0F}, .maxSpeed = 100.0F, .maxForce = 50.0F};
     EXPECT_EQ(moving.arrive({3.0F, 4.0F}, 10.0F), haylen::math::Vec2(-10.0F, 0.0F));
     EXPECT_EQ(moving.seek({3.0F, 4.0F}), haylen::math::Vec2(-10.0F, 0.0F));
 
@@ -167,12 +167,12 @@ TEST(SteeringTest, SeeksFleesArrivesAndSeparates) {
 }
 
 TEST(SteeringTest, AppliesLimitedForcesAndReachesTargets) {
-    SteeringAgent agent{.position = {}, .velocity = {}, .maxSpeed = 10.0F, .maxForce = 20.0F};
+    SteeringAgent2D agent{.position = {}, .velocity = {}, .maxSpeed = 10.0F, .maxForce = 20.0F};
     agent.apply({100.0F, 0.0F}, 0.5F);
     EXPECT_EQ(agent.velocity, haylen::math::Vec2(10.0F, 0.0F));
     EXPECT_EQ(agent.position, haylen::math::Vec2(5.0F, 0.0F));
 
-    SteeringAgent walker{.position = {0.0F, 0.0F}, .velocity = {}, .maxSpeed = 80.0F, .maxForce = 400.0F};
+    SteeringAgent2D walker{.position = {0.0F, 0.0F}, .velocity = {}, .maxSpeed = 80.0F, .maxForce = 400.0F};
     for (int step = 0; step < 600; ++step) {
         walker.apply(walker.arrive({200.0F, -100.0F}, 60.0F), 1.0F / 60.0F);
     }
@@ -183,10 +183,10 @@ TEST(SteeringTest, AppliesLimitedForcesAndReachesTargets) {
 }
 
 TEST(SteeringTest, WandersDeterministicallyPerSeed) {
-    const SteeringAgent agent{.position = {}, .velocity = {20.0F, 0.0F}, .maxSpeed = 50.0F, .maxForce = 100.0F};
-    Wanderer first(7);
-    Wanderer second(7);
-    Wanderer other(8, {.distance = 40.0F, .radius = 20.0F, .jitter = 6.0F});
+    const SteeringAgent2D agent{.position = {}, .velocity = {20.0F, 0.0F}, .maxSpeed = 50.0F, .maxForce = 100.0F};
+    Wanderer2D first(7);
+    Wanderer2D second(7);
+    Wanderer2D other(8, {.distance = 40.0F, .radius = 20.0F, .jitter = 6.0F});
     bool diverged = false;
     for (int step = 0; step < 30; ++step) {
         const haylen::math::Vec2 force = first.steer(agent, 0.1F);

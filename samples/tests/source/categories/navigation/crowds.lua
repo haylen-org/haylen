@@ -69,7 +69,7 @@ end
 -- Draws the pillars and the planters on the plinth of the stage, whose top is the plaza, bakes the plaza, and makes a body for every agent the crowd may hold.
 function Crowds:showLevel()
     local world = self:renderWorld()
-    local geometry = navigation3d.newGeometry()
+    local geometry = navigation3d.newSourceGeometry()
     local box = shapes.box(1)
     local stone = self:material('stone')
     geometry:addBox(m.obb3d(Crowds.floor.center, nil, Crowds.floor.half))
@@ -83,7 +83,7 @@ function Crowds:showLevel()
     for _, planter in ipairs(Crowds.planters) do
         NavDrawing.block(world, box, self:material('good'), planter.center, planter.half, geometry)
     end
-    self.mesh = navigation3d.build(geometry, {agentRadius = Crowds.radius, tileSize = 16})
+    self.mesh = navigation3d.buildNavMesh(geometry, {agentRadius = Crowds.radius, tileSize = 16})
 
     local body = NavDrawing.cylinder(Crowds.radius, 1.6)
     local materials = {self:material(Crowds.groups[1]), self:material(Crowds.groups[2])}

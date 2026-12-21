@@ -16,11 +16,11 @@ local AStar = haylen.class('AStar', AlgorithmTest)
 
 AStar.code = [[
 local grid = navigation2d.newGrid(30, 36)
-grid:setWalkable(4, 7, false)
-grid:setCost(5, 7, 5)  -- Mud that costs 5.
-local path, cost = grid:findPath(2, 2, 27, 33, {heuristic = 'octile', diagonal = true})
-local quick = grid:findPath(2, 2, 27, 33, {weight = 2})  -- Weighted A*.
-local jumped = grid:findPath(2, 2, 27, 33, {jumpPoint = true})  -- Needs grid.uniformCost.]]
+grid:setWalkable({4, 7}, false)
+grid:setCost({5, 7}, 5)  -- Mud that costs 5.
+local path, cost = grid:findPath({2, 2}, {27, 33}, {heuristic = 'octile', diagonal = true})
+local quick = grid:findPath({2, 2}, {27, 33}, {weight = 2})  -- Weighted A*.
+local jumped = grid:findPath({2, 2}, {27, 33}, {jumpPoint = true})  -- Needs grid.uniformCost.]]
 
 local kColumns, kRows, kCell = 30, 36, 16
 local kMudCost = 5
@@ -68,8 +68,8 @@ function AStar:paint(column, row, kind)
         return
     end
     self.cells[row * kColumns + column] = kind
-    self.grid:setWalkable(column, row, kind ~= 'wall')
-    self.grid:setCost(column, row, kind == 'mud' and kMudCost or 1)
+    self.grid:setWalkable({column, row}, kind ~= 'wall')
+    self.grid:setCost({column, row}, kind == 'mud' and kMudCost or 1)
     self.dirty = true
 end
 
@@ -98,14 +98,14 @@ function AStar:search()
     local options = self.options
     local results = {}
     profiler.beginScope('aStar')
-    results[1] = {self.grid:findPath(sx, sy, gx, gy, {heuristic = options.heuristic, diagonal = options.diagonal})}
+    results[1] = {self.grid:findPath({sx, sy}, {gx, gy}, {heuristic = options.heuristic, diagonal = options.diagonal})}
     profiler.endScope()
     profiler.beginScope('weighted')
-    results[2] = {self.grid:findPath(sx, sy, gx, gy, {heuristic = options.heuristic, diagonal = options.diagonal, weight = options.weight})}
+    results[2] = {self.grid:findPath({sx, sy}, {gx, gy}, {heuristic = options.heuristic, diagonal = options.diagonal, weight = options.weight})}
     profiler.endScope()
     if self.grid.uniformCost then
         profiler.beginScope('jumpPoint')
-        results[3] = {self.grid:findPath(sx, sy, gx, gy, {diagonal = options.diagonal, jumpPoint = true})}
+        results[3] = {self.grid:findPath({sx, sy}, {gx, gy}, {diagonal = options.diagonal, jumpPoint = true})}
         profiler.endScope()
     else
         results[3] = {nil, nil, 'Jump point search needs cells that all cost 1, so erase the mud.'}

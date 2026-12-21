@@ -533,7 +533,7 @@ end
 
 #### map:objectOutlines(layer)
 
-Returns the closed world outlines of the objects of the object layer named `layer`, or of every object layer when `layer` is left out, in map order, as a list of lists of `Vec2`. Rectangles give their corners, tile objects the corners of their image where it draws, and polygons their points. Ellipses and capsules give outlines of many sides. Points, text and polylines give nothing. The outlines are ready to become obstacles of a navigation mesh of [`haylen.navigation2d`](navigation2d.md).
+Returns the closed world outlines of the objects of the object layer named `layer`, or of every object layer when `layer` is left out, in map order, as a list of lists of `Vec2`. Rectangles give their corners, tile objects the corners of their image where it draws, and polygons their points. Ellipses and capsules give outlines of many sides. Points, text and polylines give nothing. The outlines are ready to become the holes of the geometry of a navigation mesh of [`haylen.navigation2d`](navigation2d.md#sourcegeometry2d).
 
 A name that is not an object layer raises `The map has no object layer named "<name>".`. A tile object whose tile no tileset holds raises `A tile object uses the tile "<id>", which no tileset of the map holds.`, here, in `map:raycastObjects`, and in the drawing and the collision of the map.
 
@@ -545,12 +545,14 @@ local tiled = require('haylen.tiled')
 local map = tiled.newMap(assets.load('maps/island.tmj'))
 local area = map.pixelBounds
 local right, bottom = area.x + area.width, area.y + area.height
-local mesh = navigation2d.newNavMesh({{area.x, area.y}, {right, area.y}, {right, bottom}, {area.x, bottom}})
+local level = navigation2d.newSourceGeometry()
+level:addPolygon({{area.x, area.y}, {right, area.y}, {right, bottom}, {area.x, bottom}})
 for _, outline in ipairs(map:objectOutlines('collision')) do
-    mesh:addObstacle(outline)
+    level:addPolygon(outline, {area = 'none'})
 end
-local path = mesh:findPath(area.x + 64, area.y + 64, right - 64, bottom - 64, 12)
-print(path and #path)
+local mesh = navigation2d.buildNavMesh(level)
+local path = mesh:findPath({area.x + 64, area.y + 64}, {right - 64, bottom - 64}, {radius = 12})
+print(path.status, #path.points)
 ```
 
 ### Revisions

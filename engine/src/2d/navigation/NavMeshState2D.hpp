@@ -1,0 +1,109 @@
+#pragma once
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "2d/navigation/MeshLink2D.hpp"
+#include "2d/navigation/NavGraph2D.hpp"
+#include "2d/navigation/NavMeshFile2D.hpp"
+#include "2d/navigation/NavMeshQuery2D.hpp"
+#include "2d/navigation/NavTile2D.hpp"
+#include "2d/navigation/TileGrid2D.hpp"
+#include "haylen/2d/navigation/NavMesh2D.hpp"
+
+namespace haylen::navigation2d {
+
+// What a navigation mesh of 2D owns: its settings and grid, the clipped polygons and the triangles of every tile, its links and obstacles, the tiles that wait for a rebuild, the graph that its queries walk, which is made again once a tile or a link changed, and the buffers of the queries of the frame thread.
+struct NavMesh2D::State : std::enable_shared_from_this<NavMesh2D::State> {
+    // A tile: its clipped polygons, the geometry of a build that waits for it with the areas of that geometry in the mesh, and whether it waits for a rebuild or one runs.
+    struct Tile {
+        std::vector<NavTile2D::Polygon> sources;
+        std::shared_ptr<const SourceGeometry2D> source;
+        std::vector<std::uint8_t> sourceAreas;
+        bool dirty = false;
+        bool building = false;
+    };
+
+    // What the rebuild of a tile reads, copied so it runs on a worker while the mesh changes.
+    struct Work {
+        math::Vec2 min;
+        math::Vec2 max;
+        std::shared_ptr<const SourceGeometry2D> source;
+        std::vector<std::uint8_t> sourceAreas;
+        std::vector<NavTile2D::Polygon> sources;
+        std::vector<std::vector<math::Vec2>> obstacles;
+    };
+
+    struct Built {
+        std::vector<NavTile2D::Polygon> sources;
+        NavTile2D::Mesh mesh;
+    };
+
+    // The build that every tile shares, whose last tile to finish makes the mesh.
+    struct Bake {
+        core::JobSystem* jobs = nullptr;
+        std::shared_ptr<const SourceGeometry2D> source;
+        std::unique_ptr<State> state;
+        std::atomic<std::size_t> remaining{0};
+        std::mutex mutex;
+        std::string error;
+        BuildCallback callback;
+    };
+
+    NavMeshSettings2D settings;
+    TileGrid2D grid;
+    std::vector<std::string> areas;
+    std::vector<Tile> tiles;
+    std::vector<NavTile2D::Mesh> meshes;
+    std::map<std::uint32_t, MeshLink2D> links;
+    std::uint32_t nextLink = 1;
+    std::map<std::uint32_t, NavObstacle2D> obstacles;
+    std::uint32_t nextObstacle = 1;
+    std::size_t pending = 0;
+    bool linksChanged = false;
+    bool stale = true;
+    std::vector<std::function<void(std::string)>> waiters;
+    std::vector<std::size_t> dirtyTiles;
+    NavGraph2D graph;
+    NavMeshQuery2D query;
+
+    [[nodiscard]] static std::unique_ptr<State> bake(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    static void bakeAsync(core::JobSystem& jobs, std::shared_ptr<const SourceGeometry2D> source, const NavMeshSettings2D& settings, BuildCallback callback);
+    static void bakeTile(const std::shared_ptr<Bake>& bake, std::size_t index);
+    static void deliverBake(const std::shared_ptr<Bake>& bake);
+    [[nodiscard]] static std::unique_ptr<State> start(const SourceGeometry2D& source, const NavMeshSettings2D& settings);
+    [[nodiscard]] static std::unique_ptr<State> make(const NavMeshFile2D::Contents& contents);
+    [[nodiscard]] static Built buildTile(Work work);
+
+    // The outline that an obstacle carves, where a circle becomes a polygon whose sides touch the circle, and its bounds.
+    [[nodiscard]] static std::vector<math::Vec2> getOutline(const NavObstacle2D& obstacle);
+    static void requireObstacle(const NavObstacle2D& obstacle);
+
+    [[nodiscard]] NavMeshFile2D::Contents getContents() const;
+    [[nodiscard]] std::uint8_t getArea(std::string_view name) const;
+
+    // The area in the mesh of every area of the geometry, by its number in the geometry.
+    [[nodiscard]] std::vector<std::uint8_t> mapAreas(const SourceGeometry2D& source) const;
+    void addSourceLinks(const SourceGeometry2D& source);
+    [[nodiscard]] std::vector<std::vector<math::Vec2>> collectObstacles(std::size_t tile) const;
+
+    // The graph of the tiles in place, made again when a tile or a link changed since the last query.
+    [[nodiscard]] const NavGraph2D& getGraph();
+
+    void place(std::size_t tile, Built built);
+    [[nodiscard]] Work prepare(std::size_t tile);
+    void finish(std::size_t tile, core::JobSystem::Result<Built> result);
+    void notify(const std::string& error);
+    void markTiles(const math::Rect2D& area, const std::shared_ptr<const SourceGeometry2D>& source = {});
+    void markTile(std::size_t tile);
+};
+
+} // namespace haylen::navigation2d

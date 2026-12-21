@@ -2,8 +2,10 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace haylen::navigation2d {
 class Graph;
@@ -19,6 +21,8 @@ class NavGraphBinding final {
     static void addFunctions(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 1> kClosestFields{"includeDisabled"};
+
     [[nodiscard]] static haylen::navigation2d::Graph& check(lua_State* L);
     [[nodiscard]] static std::int64_t readId(lua_State* L, int index);
     static void pushIds(lua_State* L, std::span<const std::int64_t> ids);

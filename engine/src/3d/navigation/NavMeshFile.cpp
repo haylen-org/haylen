@@ -11,7 +11,7 @@
 #include "3d/navigation/PolygonValidator.hpp"
 #include "content/format/BinaryReader.hpp"
 #include "content/format/BinaryWriter.hpp"
-#include "haylen/3d/navigation/SourceGeometry.hpp"
+#include "haylen/3d/navigation/SourceGeometry3D.hpp"
 
 namespace haylen::navigation3d {
 
@@ -25,7 +25,7 @@ void NavMeshFile::writeVector(content::BinaryWriter& writer, const std::array<fl
     }
 }
 
-void NavMeshFile::writeSettings(content::BinaryWriter& writer, const BuildSettings& settings) {
+void NavMeshFile::writeSettings(content::BinaryWriter& writer, const NavMeshSettings3D& settings) {
     for (const float value : {settings.cellSize, settings.cellHeight, settings.agentHeight, settings.agentRadius, settings.agentMaxClimb, settings.agentMaxSlope, settings.regionMinArea, settings.regionMergeArea, settings.edgeMaxLength, settings.edgeMaxError, settings.detailSampleDistance, settings.detailSampleMaxError, settings.tileSize}) {
         writeFloat(writer, value);
     }
@@ -127,7 +127,7 @@ float NavMeshFile::readFinite(content::BinaryReader& reader) {
 
 float NavMeshFile::readCoordinate(content::BinaryReader& reader) {
     const float value = readFinite(reader);
-    if (std::fabs(value) > SourceGeometry::kMaxCoordinate) {
+    if (std::fabs(value) > SourceGeometry3D::kMaxCoordinate) {
         reader.fail();
     }
 
@@ -156,19 +156,19 @@ std::size_t NavMeshFile::readCount(content::BinaryReader& reader, std::size_t it
     return count;
 }
 
-BuildSettings NavMeshFile::readSettings(content::BinaryReader& reader) {
-    BuildSettings settings;
+NavMeshSettings3D NavMeshFile::readSettings(content::BinaryReader& reader) {
+    NavMeshSettings3D settings;
     for (float* value : {&settings.cellSize, &settings.cellHeight, &settings.agentHeight, &settings.agentRadius, &settings.agentMaxClimb, &settings.agentMaxSlope, &settings.regionMinArea, &settings.regionMergeArea, &settings.edgeMaxLength, &settings.edgeMaxError, &settings.detailSampleDistance, &settings.detailSampleMaxError, &settings.tileSize}) {
         *value = readFinite(reader);
     }
 
     settings.polygonMaxVertices = reader.read<std::uint8_t>();
     const auto partition = reader.read<std::uint8_t>();
-    if (partition > static_cast<std::uint8_t>(BuildSettings::Partition::Layers)) {
+    if (partition > static_cast<std::uint8_t>(NavMeshSettings3D::Partition::Layers)) {
         reader.fail();
     }
 
-    settings.partition = static_cast<BuildSettings::Partition>(partition);
+    settings.partition = static_cast<NavMeshSettings3D::Partition>(partition);
     settings.filterLowObstacles = readFlag(reader);
     settings.filterLedges = readFlag(reader);
     settings.filterLowCeilings = readFlag(reader);
@@ -191,7 +191,7 @@ BuildSettings NavMeshFile::readSettings(content::BinaryReader& reader) {
 
 std::vector<std::string> NavMeshFile::readAreas(content::BinaryReader& reader) {
     const std::size_t count = readCount(reader, 2);
-    if (count == 0 || count > SourceGeometry::kMaxAreas) {
+    if (count == 0 || count > SourceGeometry3D::kMaxAreas) {
         reader.fail();
     }
 
@@ -200,7 +200,7 @@ std::vector<std::string> NavMeshFile::readAreas(content::BinaryReader& reader) {
     for (std::size_t index = 0; index < count; ++index) {
         const std::string_view name = reader.readString(kMaxAreaName);
         const bool repeated = std::ranges::find(areas, name) != areas.end();
-        if (name.empty() || name == SourceGeometry::kNone || repeated || (index == 0) != (name == SourceGeometry::kGround)) {
+        if (name.empty() || name == SourceGeometry3D::kNone || repeated || (index == 0) != (name == SourceGeometry3D::kGround)) {
             reader.fail();
         }
 
@@ -221,11 +221,11 @@ MeshLink NavMeshFile::readLink(content::BinaryReader& reader, std::size_t areaCo
     link.link.bidirectional = readFlag(reader);
     const auto kind = reader.read<std::uint8_t>();
     link.area = reader.read<std::uint8_t>();
-    if (link.id == 0 || !(link.link.radius > 0.0F) || kind > static_cast<std::uint8_t>(Link::Kind::Teleport) || link.area > areaCount) {
+    if (link.id == 0 || !(link.link.radius > 0.0F) || kind > static_cast<std::uint8_t>(NavLink3D::Kind::Teleport) || link.area > areaCount) {
         reader.fail();
     }
 
-    link.link.kind = static_cast<Link::Kind>(kind);
+    link.link.kind = static_cast<NavLink3D::Kind>(kind);
     return link;
 }
 

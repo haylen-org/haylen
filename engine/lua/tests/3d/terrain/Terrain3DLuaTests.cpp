@@ -88,7 +88,7 @@ TEST_F(Terrain3DLuaTest, BecomesAPhysicsShapeANavigationSourceAndScatteredInstan
         local world = physics3d.newWorld()
         world:addBody({type = 'static', shape = shape})
         local hit = world:raycast(m.ray3d({8, 30, 8}, {0, -1, 0}))
-        local geometry = navigation3d.newGeometry()
+        local geometry = navigation3d.newSourceGeometry()
         terrain:addTo(geometry, {area = 'grass'})
         terrain:applyBrush({kind = 'density', center = {16, 0, 16}, radius = 40, strength = 1, falloff = 0, layer = 1})
         local instances = terrain:scatter({map = 1, spacing = 4, seed = 3})
