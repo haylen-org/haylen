@@ -743,6 +743,8 @@ What the numbers show:
 
 Keep `buffer[index]` for values that C++ fills, such as the transforms that `world:readTransforms` writes, where Lua reads only a few of them.
 
+Events follow the same rule. After the sprites, the benchmark drops a pile of 4000 boxes twice, once hearing every hit through `world.onHit`, which calls into Lua for each hit, and once reading the hits of each step with one `world:readHits(list)` into tables that the list keeps, and it prints the average milliseconds of a step with its hits in each way. A step with hundreds of events reads them in one call, as the [physics guide](../2d/physics.md#reading-events-in-one-call) shows.
+
 ## Extending the engine from C++
 
 A C++ project can add Lua modules of its own, backed by a plugin of its own, while the app itself stays in Lua. The public binding toolkit in `engine/lua/include/haylen/lua/`, which the target `haylen::lua` gives, is the same one that every built-in module uses, and everything in it lives in the namespace `haylen::lua`. A failed protected call throws `core::AppError` of `haylen/core/AppError.hpp`, with the message, the script position and the frames of the stack.

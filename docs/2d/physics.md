@@ -307,6 +307,29 @@ world.onHit = function(a, b, contact)
 end
 ```
 
+### Reading events in one call
+
+A callback costs one call from the engine into Lua for every event. A pile of thousands of bodies can make thousands of hits in one step, so a game that only counts hits or plays a sound for each one reads them all at once instead. After `world:step()`, the functions `world:readContactBegins(list)`, `world:readContactEnds(list)`, `world:readHits(list)`, `world:readSensorBegins(list)` and `world:readSensorEnds(list)` fill a list that the app keeps with one table for each event of the step and return the count of events. Each table of a contact holds `dataA` and `dataB`, the `data` of the two bodies, and the numbers of the contact, and each table of a sensor holds `sensorData` and `visitorData`. The list keeps its tables from one read to the next, so a step whose events fit the tables that the list already holds allocates nothing. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. Both ways read the same events, and callbacks still suit a handful of events that each start their own code.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hits = {}
+local hardHits = 0
+
+local function step(dt)
+    world:step(dt)
+    for index = 1, world:readHits(hits) do
+        if hits[index].speed > 200 then
+            hardHits = hardHits + 1
+        end
+    end
+end
+```
+
+The C++ API reads the same lists without a copy: `World::getContactBegins`, `getContactEnds`, `getContactHits`, `getSensorBegins` and `getSensorEnds` return the events of the last step in lists that the world reuses from step to step. The Lua benchmark of `haylen engine bench --suite lua` steps a pile of 4000 boxes with hits heard through `onHit` and then read with `readHits`, and prints the time of a step with its events in each way. The test `STR-002` of the test project counts the hits of its toys this way.
+
 ### What a contact tells
 
 Every contact tells what happened in the step that solved it. The tables of `onContactBegin` and `onHit`, and the list of [`body:contacts()`](../lua-api/physics2d.md#bodycontacts), hold these facts, as the [contact tables](../lua-api/physics2d.md#contact-tables) list:

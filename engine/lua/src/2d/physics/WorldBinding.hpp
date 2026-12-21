@@ -54,6 +54,21 @@ class WorldBinding final {
     [[nodiscard]] static std::span<const haylen::physics2d::Body> readBodies(lua_State* L, int index);
     [[nodiscard]] static std::span<float> readTransformValues(lua_State* L, int index);
 
+    // Fills the list at index 2 with one table for each event of the last step, reusing the tables the list holds from earlier reads, and returns the count of events, so a step whose events fit the list allocates nothing.
+    static int readContacts(lua_State* L, const std::vector<haylen::physics2d::ContactEvent>& events);
+    static int readSensors(lua_State* L, const std::vector<haylen::physics2d::SensorEvent>& events);
+
+    // Pushes the table at the place of the list at index 2, which it makes and keeps there the first time.
+    static void pushListEntry(lua_State* L, lua_Integer place);
+
+    // Pushes the `data` of the body of a shape from the data table of the world at index `data`, or `nil` once the shape or its body is gone.
+    static void pushDataOf(lua_State* L, int data, const haylen::physics2d::Shape& shape);
+
+    static int readContactBegins(lua_State* L);
+    static int readContactEnds(lua_State* L);
+    static int readHits(lua_State* L);
+    static int readSensorBegins(lua_State* L);
+    static int readSensorEnds(lua_State* L);
     static int createBody(lua_State* L);
     static int createJoint(lua_State* L);
     static int readTransforms(lua_State* L);

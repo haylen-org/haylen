@@ -29,36 +29,39 @@
 namespace haylen::lua::physics2d {
 
 void Physics2DBinding::setManifold(lua_State* L, const haylen::physics2d::ContactManifold& manifold) {
-    const haylen::math::Vec2 point = manifold.getPoint();
-    // clang-format off
-    const auto setNumber = [L](const char* name, float value) {
-        lua::Stack::push(L, value);
-        lua_setfield(L, -2, name);
-    };
-    // clang-format on
-    setNumber("x", point.x);
-    setNumber("y", point.y);
-    setNumber("normalX", manifold.normal.x);
-    setNumber("normalY", manifold.normal.y);
-    setNumber("speed", manifold.approachSpeed);
-    setNumber("relativeVelocityX", manifold.relativeVelocity.x);
-    setNumber("relativeVelocityY", manifold.relativeVelocity.y);
-    setNumber("force", manifold.force);
+    setManifoldNumbers(L, manifold);
 
     lua_createtable(L, static_cast<int>(manifold.pointCount), 0);
     for (std::size_t index = 0; index < manifold.pointCount; ++index) {
         const haylen::physics2d::ContactPoint& contact = manifold.points[index];
         lua_createtable(L, 0, 6);
-        setNumber("x", contact.point.x);
-        setNumber("y", contact.point.y);
-        setNumber("separation", contact.separation);
-        setNumber("normalImpulse", contact.normalImpulse);
-        setNumber("tangentImpulse", contact.tangentImpulse);
-        setNumber("approachSpeed", contact.approachSpeed);
+        setNumber(L, "x", contact.point.x);
+        setNumber(L, "y", contact.point.y);
+        setNumber(L, "separation", contact.separation);
+        setNumber(L, "normalImpulse", contact.normalImpulse);
+        setNumber(L, "tangentImpulse", contact.tangentImpulse);
+        setNumber(L, "approachSpeed", contact.approachSpeed);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
     lua_setfield(L, -2, "points");
+}
+
+void Physics2DBinding::setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold& manifold) {
+    const haylen::math::Vec2 point = manifold.getPoint();
+    setNumber(L, "x", point.x);
+    setNumber(L, "y", point.y);
+    setNumber(L, "normalX", manifold.normal.x);
+    setNumber(L, "normalY", manifold.normal.y);
+    setNumber(L, "speed", manifold.approachSpeed);
+    setNumber(L, "relativeVelocityX", manifold.relativeVelocity.x);
+    setNumber(L, "relativeVelocityY", manifold.relativeVelocity.y);
+    setNumber(L, "force", manifold.force);
+}
+
+void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
+    lua::Stack::push(L, value);
+    lua_setfield(L, -2, name);
 }
 
 // Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. The debug drawing shows the world until its owner ends.

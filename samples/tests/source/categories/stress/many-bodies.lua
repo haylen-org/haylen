@@ -15,11 +15,11 @@ local ManyBodies = haylen.class('ManyBodies', Test)
 
 ManyBodies.code = [[
 local world = physics2d.newWorld({owner = self, interpolate = true})
-body:addCapsule(-11, 0, 11, 0, 11, {friction = 0.5, contactEvents = false, hitEvents = false, sensorEvents = false})
+body:addCapsule(-11, 0, 11, 0, 11, {friction = 0.5, contactEvents = false, hitEvents = true, sensorEvents = false})
 world:readTransforms(bodies, buffer, 1, true)  -- The interpolated place of every toy in one call.
 batch:writeFields(buffer, {'x', 'y', 'rotation'})  -- The whole pile is one draw call.
 physics2d.explode(world, {x = x, y = y, radius = 560, impulse = 360, falloff = 'linear'})
-print(world.bodyCount, world:stats().awakeBodies, world:stats().stepMilliseconds)]]
+hitCount = hitCount + world:readHits(hits)  -- Every hit of the step in one call, into tables the list keeps.]]
 
 ManyBodies.start = 3000
 ManyBodies.step = 1000
@@ -58,10 +58,12 @@ function ManyBodies:enter()
     self.blasts = {}
     self.sweep = 0
     self.stepTotal, self.steps = 0, 0
+    self.hits, self.hitCount, self.hitSeconds = {}, 0, 0
     self.readout = Readout(self, {
         {id = 'toys', label = 'Toys'},
         {id = 'awake', label = 'Awake bodies'},
         {id = 'contacts', label = 'Contacts'},
+        {id = 'hits', label = 'Hits each second'},
         {id = 'stepTime', label = 'Physics step'},
         {id = 'waiting', label = 'Waiting in the chutes'},
     })
@@ -182,6 +184,7 @@ end
 function ManyBodies:fixedUpdate(step)
     self.bin:spawnRows()
     self.bin:step(step)
+    self.hitCount = self.hitCount + self.bin.world:readHits(self.hits)
     self.stepTotal = self.stepTotal + self.bin.world:stats().stepMilliseconds
     self.steps = self.steps + 1
 end
@@ -208,6 +211,7 @@ function ManyBodies:update(dt)
     end
 
     self.bin:sync()
+    self.hitSeconds = self.hitSeconds + dt
     self.sweep = self.sweep + dt
     if self.sweep >= ManyBodies.sweepInterval then
         self.sweep = 0
@@ -229,9 +233,11 @@ function ManyBodies:update(dt)
         readout:show('toys', Readout.count(self.bin:count()))
         readout:show('awake', Readout.count(stats.awakeBodies))
         readout:show('contacts', Readout.count(stats.contacts))
+        readout:show('hits', Readout.count(self.hitCount / self.hitSeconds))
         readout:show('stepTime', Readout.milliseconds(step))
         readout:show('waiting', Readout.count(self.bin.pending))
         self.stepTotal, self.steps = 0, 0
+        self.hitCount, self.hitSeconds = 0, 0
         self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms, at %.0f frames per second.', Readout.count(self.bin:count()), Readout.count(stats.awakeBodies), step, readout.stats.frame.fps))
     end
 end

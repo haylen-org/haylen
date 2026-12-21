@@ -54,6 +54,9 @@ class Physics2DBinding final {
     // Sets the fields of a contact manifold on the table on top of the stack: `x`, `y`, `normalX`, `normalY`, `speed`, `relativeVelocityX`, `relativeVelocityY`, `force` and `points`, a list of `{x, y, separation, normalImpulse, tangentImpulse, approachSpeed}`.
     static void setManifold(lua_State* L, const haylen::physics2d::ContactManifold& manifold);
 
+    // Sets the numbers of a contact manifold on the table on top of the stack, every field of `setManifold` but `points`, which allocates nothing on a table that held them before.
+    static void setManifoldNumbers(lua_State* L, const haylen::physics2d::ContactManifold& manifold);
+
     template <typename Handle> static void push(lua_State* L, int worldIndex, Handle handle) {
         const int owner = lua_absindex(L, worldIndex);
         lua::Userdata::emplace<ScriptedHandle<Handle>>(L, ScriptedHandle<Handle>{lua::Userdata::checkShared<haylen::physics2d::World>(L, owner), handle});
@@ -76,6 +79,7 @@ class Physics2DBinding final {
     // Worlds step on at most this many threads unless their options ask for more, because the solver gains little from more workers and slow cores hold it back.
     static constexpr int kDefaultThreads = 4;
 
+    static void setNumber(lua_State* L, const char* name, float value);
     static int newWorld(lua_State* L);
     static int open(lua_State* L);
 };

@@ -51,7 +51,7 @@ A world has many methods. This section describes those that step and read the wo
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryRect`](#worldqueryrectrect-filter), [`world:queryCircle`](#worldquerycirclex-y-radius-filter), [`world:queryPoint`](#worldquerypointx-y-filter) and [`world:pick`](#worldpickx-y-filter) |
 | Ray and shape casts | [`world:raycast`](#worldraycastx1-y1-x2-y2-filter), [`world:raycastAll`](#worldraycastallx1-y1-x2-y2-filter), [`world:castCircle`](#worldcastcirclex-y-radius-dx-dy-filter), [`world:castBox`](#worldcastboxx-y-width-height-rotation-dx-dy-filter), [`world:castCapsule`](#worldcastcapsulex1-y1-x2-y2-radius-dx-dy-filter), [`world:castPolygon`](#worldcastpolygonpoints-dx-dy-filter), [`world:bounceRay`](#worldbouncerayx-y-dx-dy-length-bounces-filter), [`world:rayFan`](#worldrayfanx-y-angle-spread-count-length-filter), [`world:lineOfSight`](#worldlineofsightx1-y1-x2-y2-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathx-y-vx-vy-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
-| Events | [`world.onContactBegin`](#worldoncontactbegina-b-contact), [`world.onContactEnd`](#worldoncontactenda-b-contact), [`world.onHit`](#worldonhita-b-contact), [`world.onSensorBegin`](#worldonsensorbeginsensor-visitor-shapes), [`world.onSensorEnd`](#worldonsensorendsensor-visitor-shapes) and [`world.onJointBreak`](#worldonjointbreakjoint-info) |
+| Events | [`world.onContactBegin`](#worldoncontactbegina-b-contact), [`world.onContactEnd`](#worldoncontactenda-b-contact), [`world.onHit`](#worldonhita-b-contact), [`world.onSensorBegin`](#worldonsensorbeginsensor-visitor-shapes), [`world.onSensorEnd`](#worldonsensorendsensor-visitor-shapes) and [`world.onJointBreak`](#worldonjointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
 
 ### physics2d.newWorld(options)
@@ -2131,6 +2131,77 @@ world.onJointBreak = function(joint, info)
     print('A joint broke under', math.abs(info.forceY), 'with', info.bodyB and info.bodyB.data)
 end
 ```
+
+### world:readContactBegins(list)
+
+Fills the table `list` with one table for each contact that began in the last step and returns the count of contacts. It reads the events of `world.onContactBegin` without one call into Lua for each, so it suits a step with many events, such as a pile of thousands of bodies, as the [guide](../2d/physics.md#reading-events-in-one-call) explains. Each table holds these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `dataA`, `dataB` | any | The `data` of the bodies of the two shapes, or `nil` for a body without data or one that is gone. |
+| `x`, `y`, `normalX`, `normalY`, `speed`, `relativeVelocityX`, `relativeVelocityY` and `force` | number | The numbers of the [contact table](#contact-tables), without its `points`. |
+
+The list keeps its tables from one read to the next, and a read writes over them, so a step whose events fit the tables that the list already holds allocates nothing. Copy a value that must outlive the next read. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. A `list` that is no table raises a bad argument error with `table expected`, and a destroyed world raises `The physics world was destroyed.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local begins = {}
+
+local function step(dt)
+    world:step(dt)
+    for index = 1, world:readContactBegins(begins) do
+        local contact = begins[index]
+        if contact.dataA == 'player' or contact.dataB == 'player' then
+            print('The player touched something at', contact.x, contact.y)
+        end
+    end
+end
+```
+
+### world:readContactEnds(list)
+
+Fills `list` with the contacts that ended in the last step, the events of `world.onContactEnd`, as `world:readContactBegins()` does, and returns their count. Their numbers are 0.
+
+### world:readHits(list)
+
+Fills `list` with the hits of the last step, the events of `world.onHit`, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its shapes met.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hits = {}
+
+local function step(dt)
+    world:step(dt)
+    local count = world:readHits(hits)
+    print(count, 'hits in this step')
+end
+```
+
+### world:readSensorBegins(list)
+
+Fills `list` with one table for each visitor that entered a sensor in the last step, the events of `world.onSensorBegin`, and returns their count. Each table holds `sensorData` and `visitorData`, the `data` of the body of the sensor and of the body that entered it, each `nil` for a body without data or one that is gone. The list keeps its tables as the list of `world:readContactBegins()` does.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local entered = {}
+
+local function step(dt)
+    world:step(dt)
+    for index = 1, world:readSensorBegins(entered) do
+        print(entered[index].visitorData, 'entered', entered[index].sensorData)
+    end
+end
+```
+
+### world:readSensorEnds(list)
+
+Fills `list` with the visitors that left a sensor in the last step, the events of `world.onSensorEnd`, as `world:readSensorBegins()` does, and returns their count.
 
 ## Rope
 

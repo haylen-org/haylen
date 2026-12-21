@@ -15,8 +15,8 @@ ToyBin.mouth = 340
 ToyBin.rowSize = 10
 ToyBin.dropSpeed = 1200
 ToyBin.fields = {'x', 'y', 'rotation'}
-ToyBin.material = {friction = 0.5, restitution = 0.15, contactEvents = false, hitEvents = false, sensorEvents = false}
-ToyBin.ballMaterial = {friction = 0.4, restitution = 0.45, rollingResistance = 0.04, contactEvents = false, hitEvents = false, sensorEvents = false}
+ToyBin.material = {friction = 0.5, restitution = 0.15, contactEvents = false, hitEvents = true, sensorEvents = false}
+ToyBin.ballMaterial = {friction = 0.4, restitution = 0.45, rollingResistance = 0.04, contactEvents = false, hitEvents = true, sensorEvents = false}
 ToyBin.blast = {radius = 560, impulse = 360, falloff = 'linear'}
 ToyBin.shakeDuration = 2.2
 ToyBin.shakeAmplitude = 26

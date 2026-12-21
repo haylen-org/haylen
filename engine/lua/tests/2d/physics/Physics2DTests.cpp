@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
+#include <lua.hpp>
 
+#include <cstddef>
 #include <string>
 
+#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TiledMaps.hpp"
 
@@ -100,6 +103,56 @@ TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
     fixture.runLua("world.onHit = nil world.onContactBegin = function() error('contact failed') end local b = world:createBody({x = 0, y = 384}) b:addBox(10, 10)");
     EXPECT_NE(fixture.lua("for i = 1, 60 do world:step(1 / 60) end").find("contact failed"), std::string::npos);
     EXPECT_EQ(fixture.lua("return type(world.onContactBegin)"), "function");
+}
+
+// The events of a step that one call reads into a list match what the callbacks hear, and a read whose events fit the tables that the list kept allocates nothing.
+TEST(Physics2DLuaTest, ReadsTheEventsOfAStepInOneCall) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.newWorld({gravity = {0, 980}})
+        ground = world:createBody({type = 'static', x = 0, y = 400})
+        ground:addBox(1000, 20)
+        ground.data = 'ground'
+        zone = world:createBody({type = 'static', x = 0, y = 200})
+        zone:addBox(200, 40, {sensor = true})
+        zone.data = 'zone'
+        crate = world:createBody({x = 0, y = 0})
+        crate:addBox(32, 32)
+        crate.data = 'crate'
+        heard, read, entered, contacts, hits, sensed = {}, {}, {}, {}, {}, {}
+        world.onContactBegin = function(a, b) heard[#heard + 1] = a.data .. ' ' .. b.data end
+        repeat
+            world:step(1 / 60)
+            for index = 1, world:readContactBegins(contacts) do
+                read[#read + 1] = contacts[index].dataA .. ' ' .. contacts[index].dataB
+            end
+            for index = 1, world:readSensorBegins(sensed) do
+                entered[#entered + 1] = sensed[index].sensorData .. ' ' .. sensed[index].visitorData
+            end
+        until world:readHits(hits) > 0
+        function readHitsAgain() return world:readHits(hits) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(table.concat(read, ',') == table.concat(heard, ',')) .. ' ' .. #read"), "true 1");
+    EXPECT_EQ(fixture.lua("return table.concat(entered, ',')"), "zone crate");
+    EXPECT_EQ(fixture.lua("local a, b = hits[1].dataA, hits[1].dataB return tostring(a .. b == 'groundcrate' or a .. b == 'crateground') .. ' ' .. tostring(hits[1].speed > 0) .. ' ' .. tostring(hits[1].normalY ~= 0)"), "true true true");
+
+    lua_State* L = fixture.lua();
+    lua_getglobal(L, "readHitsAgain");
+    std::size_t allocated = 0;
+    {
+        const test::AllocationTracker allocations;
+        ASSERT_EQ(lua_pcall(L, 0, 1, 0), LUA_OK);
+        allocated = allocations.getTotal();
+    }
+
+    EXPECT_EQ(allocated, 0U);
+    EXPECT_GT(lua_tointeger(L, -1), 0);
+    lua_pop(L, 1);
+    EXPECT_NE(fixture.lua("world:readHits(5)").find("table expected"), std::string::npos);
 }
 
 TEST(Physics2DLuaTest, PushesASleepingBodyOnlyWhenTheForceOrTorqueWakesIt) {
