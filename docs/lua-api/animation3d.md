@@ -392,6 +392,28 @@ Returns the weight of the layer of the name as of the last update. A name of no 
 
 Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
 
+### animator:addScriptNode(name, options, listenerOptions)
+
+Adds a script node of the name, which blends override layers of the animator by the weights that a function returns, and returns its `Connection`. The node ends with its connection, with the owner of `listenerOptions`, `{owner = owner}`, or without one with the default owner, or with the animator handle when there is none, and with the animator. The [3D animation guide](../3d/animation.md#script-nodes) explains how the weights blend and what a node costs.
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `inputs` | list of strings | The names of the layers that the node blends, each an override layer of the animator. |
+| `evaluate` | function | Called as `evaluate(animator, dt)` once in every frame before the animators sample their clips, with the seconds of the frame. It returns a list of one weight for each input, each a number of 0 or more and not all 0, or, for two inputs, one number from 0 to 1, the share of the second input. |
+
+```lua
+local gait = animator:addScriptNode('gait', {
+    inputs = {'walk', 'run'},
+    evaluate = function(animator, dt)
+        return math.min(character.speed / 6, 1)
+    end,
+}, {owner = self})
+```
+
+A name that is empty raises `A script node of an animator needs a name.`, a node without inputs raises `The script node "<name>" needs at least one input, the name of a layer of its animator.`, a missing function raises `The script node "<name>" needs the option "evaluate", a function that returns its weights.`, an input of no layer raises `The script node "<name>" weighs the layer "<layer>", which its animator lacks. Add the layer before the node.`, an additive layer raises `The script node "<name>" blends the layer "<layer>", which adds to the pose. A script node blends only layers that override it.`, an input named twice raises `The script node "<name>" names the layer "<layer>" twice.`, and an unknown option raises `Unknown option "<key>".`.
+
+A result of the wrong shape stops the app with `The script node "<name>" returned no weights. Return a list of <count> numbers, one for each input.`, or for two inputs `The script node "<name>" returned no weight. Return a list of 2 numbers, one for each input, or one number from 0 to 1, the share of the second input.`, and keeps the weights of the frame before. A weight below 0 or not finite stops it with `The script node "<name>" wrote the weight <weight>, which is not a finite number of 0 or more.`, and weights that are all 0 with `The script node "<name>" wrote weights that are all 0. Give at least one input a weight above 0.`.
+
 ### animator:value(target, property)
 
 Returns the value of the track of a property of a target as of the last update, in the type that `track:sample` returns, or nil while no clip plays or for a track that the clip lacks. It reads the tracks that move nothing by themselves, such as the intensity of a light.

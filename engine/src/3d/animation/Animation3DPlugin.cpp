@@ -1,9 +1,11 @@
 #include "haylen/3d/animation/Animation3DPlugin.hpp"
 
 #include <memory>
+#include <utility>
 
 #include "3d/animation/AnimatorComponent3D.hpp"
 #include "3d/animation/BoneAttachmentComponent3D.hpp"
+#include "3d/animation/ScriptNodes3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
@@ -16,10 +18,11 @@ void Animation3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D animation");
     definition.provide(*this);
     definition.hook<&Animation3DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Animation3DPlugin::weighScriptNodes>(core::Stages::kPreUpdate);
     definition.hook<&Animation3DPlugin::update>(core::Stages::kUpdate);
 }
 
-Animation3DPlugin::Animation3DPlugin() = default;
+Animation3DPlugin::Animation3DPlugin() : scriptNodes(std::make_unique<ScriptNodes3D>()) {}
 
 Animation3DPlugin::~Animation3DPlugin() = default;
 
@@ -32,12 +35,21 @@ void Animation3DPlugin::start(core::Engine& engine) {
 }
 
 void Animation3DPlugin::stop(core::Engine&) {
+    scriptNodes->clear();
     players.clear();
     batches.clear();
 }
 
 void Animation3DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
     animator->deliverEvents();
+}
+
+void Animation3DPlugin::weighScriptNodes(core::Engine&, const core::Plugin::StageContext& context) {
+    scriptNodes->weigh(context.delta);
+}
+
+core::Connection Animation3DPlugin::addScriptNode(const Animator3D& target, std::string name, ScriptNode3D node, core::Lifetime owner) {
+    return scriptNodes->add(target, std::move(name), std::move(node), std::move(owner));
 }
 
 void Animation3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

@@ -12,7 +12,10 @@
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/ClipPlayer3DBinding.hpp"
 #include "3d/animation/Skeleton3DBinding.hpp"
+#include "haylen/3d/animation/Animation3DPlugin.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/ScriptNode3D.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -29,7 +32,7 @@ using haylen::animation3d::Animator3D;
 using haylen::animation3d::Clip3D;
 
 void Animator3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
+    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("addScriptNode", &lua::Binding::native<&addScriptNode>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
 }
 
 int Animator3DBinding::create(lua_State* L) {
@@ -227,6 +230,93 @@ int Animator3DBinding::fadeLayer(lua_State* L) {
     const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
     animator.fadeLayer(name, weight, seconds);
     return 0;
+}
+
+// The node belongs to the owner of its options, or to the animator handle without one, so its function never outlives every owner.
+int Animator3DBinding::addScriptNode(lua_State* L) {
+    const Animator3D& animator = check(L);
+    std::string name = lua::Stack::read<std::string>(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua::Table::checkFields(L, 3, {kScriptNodeFields});
+
+    haylen::animation3d::ScriptNode3D node;
+    lua::Table::readField(L, 3, "inputs", node.inputs);
+    lua_getfield(L, 3, "evaluate");
+    const int function = lua_gettop(L);
+    if (!lua_isfunction(L, function)) {
+        throw std::invalid_argument(std::format("The script node \"{}\" needs the option \"evaluate\", a function that returns its weights.", name));
+    }
+
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, function, 4, 1);
+    auto call = std::make_shared<const ScriptCall>(ScriptCall{.name = name, .function = listener.function, .animator = lua::Reference(L, 1), .main = lua::Runtime::getMainThread(L)});
+    node.evaluate = [call](float deltaSeconds, std::span<float> weights) { runNode(*call, deltaSeconds, weights); };
+
+    haylen::animation3d::Animation3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::animation3d::Animation3DPlugin>();
+    haylen::core::Connection connection = plugin.addScriptNode(animator, std::move(name), std::move(node), listener.lifetime);
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+// A failure of the function or of its result reaches the error screen, and the frame goes on with the weights of the frame before.
+void Animator3DBinding::runNode(const ScriptCall& call, float deltaSeconds, std::span<float> weights) {
+    lua::Runtime::runReporting(call.main, [&] { evaluate(call, deltaSeconds, weights); });
+}
+
+// The weights reach the node only once the whole result reads well, so a wrong result keeps the weights of the frame before.
+void Animator3DBinding::evaluate(const ScriptCall& call, float deltaSeconds, std::span<float> weights) {
+    lua_State* L = call.main;
+    const int top = lua_gettop(L);
+    if (!call.function->push(L)) {
+        return;
+    }
+
+    call.animator.push(L);
+    lua::Stack::push(L, deltaSeconds);
+    lua::Runtime::protectedCall(L, 2, 1);
+    const bool read = readWeights(L, top + 1, weights);
+    lua_settop(L, top);
+    if (read) {
+        return;
+    }
+
+    if (weights.size() == 2) {
+        throw std::invalid_argument(std::format("The script node \"{}\" returned no weight. Return a list of 2 numbers, one for each input, or one number from 0 to 1, the share of the second input.", call.name));
+    }
+
+    throw std::invalid_argument(std::format("The script node \"{}\" returned no weights. Return a list of {} numbers, one for each input.", call.name, weights.size()));
+}
+
+bool Animator3DBinding::readWeights(lua_State* L, int index, std::span<float> weights) {
+    if (weights.size() == 2 && lua_type(L, index) == LUA_TNUMBER) {
+        const float share = lua::Stack::read<float>(L, index);
+        if (!(share >= 0.0F && share <= 1.0F)) {
+            return false;
+        }
+
+        weights[0] = 1.0F - share;
+        weights[1] = share;
+        return true;
+    }
+
+    if (!lua_istable(L, index) || lua_rawlen(L, index) != weights.size()) {
+        return false;
+    }
+
+    for (std::size_t item = 0; item < weights.size(); ++item) {
+        const bool number = lua_rawgeti(L, index, static_cast<lua_Integer>(item + 1)) == LUA_TNUMBER;
+        lua_pop(L, 1);
+        if (!number) {
+            return false;
+        }
+    }
+
+    for (std::size_t item = 0; item < weights.size(); ++item) {
+        lua_rawgeti(L, index, static_cast<lua_Integer>(item + 1));
+        weights[item] = lua::Stack::read<float>(L, -1);
+        lua_pop(L, 1);
+    }
+
+    return true;
 }
 
 int Animator3DBinding::value(lua_State* L) {

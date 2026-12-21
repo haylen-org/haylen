@@ -246,6 +246,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/animation/Pose3D.cpp
   src/3d/animation/PoseBatch3D.cpp
   src/3d/animation/PoseSampler3D.cpp
+  src/3d/animation/ScriptNodes3D.cpp
   src/3d/animation/Skeleton3D.cpp
   src/3d/animation/Skin3D.cpp
   src/3d/animation/SkinWeights3D.cpp

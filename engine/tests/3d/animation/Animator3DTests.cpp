@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/ScriptNode3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -289,6 +291,87 @@ TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
     const std::shared_ptr<const Skeleton3D> held = animator.getSkeleton();
     EXPECT_THROW(animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}})), std::invalid_argument);
     EXPECT_EQ(animator.getSkeleton(), held);
+}
+
+TEST_F(Animator3DTest, WeighsItsLayersWithTheWeightsOfItsScriptNodes) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(hold("walk", {1.0F, 0.0F, 0.0F}));
+    animator.addClip(hold("run", {0.0F, 0.0F, 1.0F}));
+    animator.addLayer("walk", {.clip = "walk", .weight = 0.0F});
+    animator.addLayer("run", {.clip = "run", .weight = 0.0F});
+
+    float speed = 1.0F;
+    int calls = 0;
+    // clang-format off
+    core::Connection connection = plugin().addScriptNode(animator, "gait", {.inputs = {"walk", "run"}, .evaluate = [&](float, std::span<float> weights) {
+        ++calls;
+        weights[0] = 3.0F - speed;
+        weights[1] = speed;
+    }});
+    // clang-format on
+    app.frames(1);
+    EXPECT_EQ(calls, 1);
+
+    // The layers override one after another, so the walk covers the pose fully and the run takes its share over the walk.
+    EXPECT_EQ(animator.getLayerWeight("walk"), 1.0F);
+    EXPECT_NEAR(animator.getLayerWeight("run"), 1.0F / 3.0F, 1e-5F);
+    const Pose3D* pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    EXPECT_NEAR(pose->getLocalTransforms()[1].position.x, 2.0F / 3.0F, 1e-5F);
+    EXPECT_NEAR(pose->getLocalTransforms()[1].position.z, 1.0F / 3.0F, 1e-5F);
+
+    // The node runs once in every frame, before the animator samples, so the pose of the frame takes the new weights.
+    speed = 3.0F;
+    app.frames(1);
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(animator.getLayerWeight("walk"), 0.0F);
+    EXPECT_EQ(animator.getLayerWeight("run"), 1.0F);
+    EXPECT_NEAR(pose->getLocalTransforms()[1].position.x, 0.0F, 1e-5F);
+    EXPECT_NEAR(pose->getLocalTransforms()[1].position.z, 1.0F, 1e-5F);
+
+    // A disconnected node runs no more and leaves the layers with their last weights.
+    connection.disconnect();
+    app.frames(2);
+    EXPECT_EQ(calls, 2);
+    EXPECT_EQ(animator.getLayerWeight("run"), 1.0F);
+}
+
+TEST_F(Animator3DTest, RefusesScriptNodesAndWeightsItCannotUse) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.addClip(rise());
+    animator.addLayer("open", {.clip = "open"});
+    animator.addLayer("shut", {.clip = "open"});
+    animator.addLayer("swing", {.clip = "open", .mode = Animator3D::Layer::Mode::Additive});
+    // clang-format off
+    const auto even = [](float, std::span<float> weights) {
+        weights[0] = 1.0F;
+        weights[1] = 1.0F;
+    };
+    // clang-format on
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "", {.inputs = {"open", "shut"}, .evaluate = even}), std::invalid_argument);
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.evaluate = even}), std::invalid_argument);
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "slam"}, .evaluate = even}), std::invalid_argument);
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "open"}, .evaluate = even}), std::invalid_argument);
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "shut"}}), std::invalid_argument);
+    EXPECT_THROW((void)plugin().addScriptNode(animator, "door", {.inputs = {"open", "swing"}, .evaluate = even}), std::invalid_argument);
+
+    // Weights that are all 0 stop the app with the name of the node.
+    // clang-format off
+    const core::Connection connection = plugin().addScriptNode(animator, "door", {.inputs = {"open", "shut"}, .evaluate = [](float, std::span<float> weights) {
+        weights[0] = 0.0F;
+        weights[1] = 0.0F;
+    }});
+    // clang-format on
+    app.frames(1);
+    const core::AppError* error = app.engine().getError();
+    ASSERT_NE(error, nullptr);
+    EXPECT_NE(std::string(error->what()).find("\"door\""), std::string::npos);
+    EXPECT_TRUE(connection.isConnected());
 }
 
 TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {

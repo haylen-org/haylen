@@ -1,6 +1,6 @@
 # 🏃 3D animation
 
-This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses and the additive layers that add one clip over another, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
+This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses and the additive layers that add one clip over another, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the script nodes that blend their layers and the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
 
 ## Tracks
 
@@ -309,6 +309,23 @@ animator:fadeLayer('wave', 1, 0.3)
 ```
 
 A frame that plays the same layers allocates nothing, and a layer binds only the tracks of the bones of its mask, so a layer of an arm costs the tracks of the arm.
+
+## Script nodes
+
+A script node blends override layers of an animator by weights that code works out in every frame, such as a walk and a run by the speed of a character or four directions of a strafe by the direction it moves. `animator:addScriptNode(name, {inputs, evaluate}, {owner})` names its inputs, layers of the animator, and a function that the 3D animation plugin calls once in every frame, before the animators sample their clips, with the animator and the seconds of the frame. The function returns one weight for each input, or for two inputs the share of the second from 0 to 1, and the inputs blend by their shares of the sum over the pose below them. Since the layers override the pose one after another, the node gives each input its weight over the sum of its own and those of the inputs before it, so weights of 1 and 3 show a quarter of the first clip and three quarters of the second. The inputs blend exactly when they share a mask.
+
+```lua
+animator:addLayer('walk', {clip = 'walk', weight = 0})
+animator:addLayer('run', {clip = 'run', weight = 0})
+animator:addScriptNode('gait', {
+    inputs = {'walk', 'run'},
+    evaluate = function(animator, dt)
+        return math.min(self.speed / 6, 1)
+    end,
+}, {owner = self})
+```
+
+A node costs one Lua call in every frame, so a crowd of characters sets the weights of its layers with `animator:fadeLayer` only when what drives them changes, or poses its characters with a [pose batch](#crowds), instead of a script node for each one. C++ adds the same node with `Animation3DPlugin::addScriptNode` and an `animation3d::ScriptNode3D`, whose function writes the weights into a span, without Lua.
 
 ## Nodes that follow a bone
 

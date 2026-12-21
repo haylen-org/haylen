@@ -2,6 +2,9 @@
 
 #include <string>
 
+#include "haylen/core/AppError.hpp"
+#include "haylen/core/Engine.hpp"
+
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::animation3d {
@@ -97,6 +100,52 @@ TEST_F(Animator3DLuaTest, PutsLayersOverItsClip) {
     EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', mode = 'mix'})").find("mix"), std::string::npos);
     EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', mask = {'Hand'}})").find("The mask of a layer is a table of the weights of bones by their names"), std::string::npos);
     EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', volume = 1})").find("Unknown option \"volume\"."), std::string::npos);
+}
+
+// A script node blends layers by the weights that its function returns once in every frame, as a list or as the share of the second of two inputs, until its owner ends.
+TEST_F(Animator3DLuaTest, BlendsLayersByTheWeightsOfScriptNodes) {
+    // clang-format off
+    fixture.runLua(R"(
+        low = animation3d.newClip({name = 'low', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 0, 0, 0, 0, 0}})}})
+        high = animation3d.newClip({name = 'high', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 2, 0, 0, 2, 0}})}})
+        animator.skeleton = arm
+        animator:addClip(low)
+        animator:addClip(high)
+        animator:addLayer('low', {clip = 'low', weight = 0})
+        animator:addLayer('high', {clip = 'high', weight = 0})
+        owner = {}
+        calls = 0
+        result = 0.25
+        animator:addScriptNode('gait', {
+            inputs = {'low', 'high'},
+            evaluate = function(target, dt)
+                calls = calls + 1
+                heard = target == animator and dt > 0
+                return result
+            end,
+        }, {owner = owner})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("return string.format('%d %s %.2f', calls, tostring(heard), animator:modelMatrix('Hand'):translation().y)"), "1 true 0.50");
+    fixture.runLua("result = {1, 3}");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return string.format('%.2f %.2f', animator:layerWeight('high'), animator:modelMatrix('Hand'):translation().y)"), "0.75 1.50");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(2);
+    EXPECT_EQ(lua("return calls"), "2");
+
+    EXPECT_NE(lua("animator:addScriptNode('gait', {inputs = {'low', 'high'}})").find("The script node \"gait\" needs the option \"evaluate\""), std::string::npos);
+    EXPECT_NE(lua("animator:addScriptNode('gait', {inputs = {'low', 'run'}, evaluate = function() return 1 end})").find("weighs the layer \"run\", which its animator lacks."), std::string::npos);
+    EXPECT_NE(lua("animator:addScriptNode('gait', {inputs = {'low'}, speed = 1})").find("Unknown option \"speed\"."), std::string::npos);
+
+    // A result that is no list of a weight for each input stops the app with the name of the node.
+    fixture.runLua("animator:addScriptNode('stride', {inputs = {'low', 'high'}, evaluate = function() return {1, 'fast'} end})");
+    fixture.frames(1);
+    const core::AppError* error = fixture.engine().getError();
+    ASSERT_NE(error, nullptr);
+    EXPECT_NE(std::string(error->what()).find("The script node \"stride\" returned no weight."), std::string::npos);
 }
 
 // A clone of the node holds an animator with the same clips at the same time, and a handle of a removed animator refuses every member but `valid`.
