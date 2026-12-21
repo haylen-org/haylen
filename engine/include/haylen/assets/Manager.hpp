@@ -284,7 +284,12 @@ class Manager final {
             }
         }
 
-        Loader loader{.name = std::move(type.name), .extensions = std::move(type.extensions), .options = std::move(type.options), .normalize = std::move(type.normalize), .streams = std::move(type.streams)};
+        Loader loader;
+        loader.name = std::move(type.name);
+        loader.extensions = std::move(type.extensions);
+        loader.options = std::move(type.options);
+        loader.normalize = std::move(type.normalize);
+        loader.streams = std::move(type.streams);
         // clang-format off
         if (type.decode) {
             loader.decode = [decode = std::move(type.decode)](Request& request) -> std::shared_ptr<void> {
