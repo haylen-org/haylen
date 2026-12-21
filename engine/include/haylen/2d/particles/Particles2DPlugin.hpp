@@ -15,7 +15,7 @@
 
 namespace haylen::particles2d {
 
-class Effect;
+struct Effect;
 class ParticlesComponent2D;
 
 // Registers the `particles2d` asset type for the particle effects of `.particles` files, whose textures load as textures of the cache before the effect is finalized, and the `imageShape2d` asset type that image shapes of emitters load as. It registers the `particles2d` component type of 2D nodes in the nodes plugin. It follows the emitters, systems and trails that the app creates, so an app that redraws on change draws while one of them lives.

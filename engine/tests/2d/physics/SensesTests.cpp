@@ -140,7 +140,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer();
         renderer.beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(renderer, {.layer = 10});
-        sight.debugDraw(drawing);
+        sight.debugDraw(drawing.getClient());
     }));
     // clang-format on
     // The line to the thief adds to what the cone draws.

@@ -654,7 +654,7 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
         engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), {.layer = 10});
-        world.debugDraw(drawing);
+        world.debugDraw(drawing.getClient());
     }));
     // clang-format on
     fixture.frames(1);
