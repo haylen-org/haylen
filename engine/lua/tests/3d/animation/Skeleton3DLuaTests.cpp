@@ -52,8 +52,8 @@ TEST_F(Skeleton3DLuaTest, PosesBendTheSkin) {
     EXPECT_NE(lua("skin:palette(pose, collections.newFloatBuffer(4))").find("The palette of 3 joints takes 36 values"), std::string::npos);
 }
 
-// An additive clip adds its difference over a pose by a weight and a mask of bones, and refuses weights outside 0 to 1 and unknown options.
-TEST_F(Skeleton3DLuaTest, PosesAddAdditiveClips) {
+// An additive clip adds its difference over a pose and a blended clip moves the pose toward it, by a weight and a mask of bones, and both refuse weights outside 0 to 1 and unknown options.
+TEST_F(Skeleton3DLuaTest, PosesTakeLayersOfClips) {
     // clang-format off
     fixture.runLua(R"(
         rig = animation3d.newSkeleton({{name = 'Plane'}, {name = 'Tail', parent = 1}})
@@ -66,7 +66,9 @@ TEST_F(Skeleton3DLuaTest, PosesAddAdditiveClips) {
     // clang-format on
     EXPECT_EQ(lua("rigPose:sample(flight, 0) rigPose:sampleAdditive(lift, 1) return tostring(rigPose:transform('Plane').position)"), "Vec3(4.0, 3.0, 0.0)");
     EXPECT_EQ(lua("rigPose:sample(flight, 0) rigPose:sampleAdditive(lift, 1, {weight = 0.5, mask = {Plane = 1}}) return tostring(rigPose:transform('Plane').position) .. ' ' .. tostring(rigPose:transform('Tail').position)"), "Vec3(2.0, 2.0, 0.0) Vec3(0.0, 1.0, 0.0)");
-    EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {weight = 2})").find("The weight of the additive clip \"flight\" must be from 0 to 1, while it was given 2."), std::string::npos);
+    EXPECT_EQ(lua("rigPose:sample(flight, 0) rigPose:sampleBlend(flight, 1, {weight = 0.5, mask = {Plane = 1}}) return tostring(rigPose:transform('Plane').position) .. ' ' .. tostring(rigPose:transform('Tail').position)"), "Vec3(2.0, 2.0, 0.0) Vec3(0.0, 1.0, 0.0)");
+    EXPECT_NE(lua("rigPose:sampleBlend(flight, 1, {weight = -1})").find("The weight of the layer of the clip \"flight\" must be from 0 to 1, while it was given -1."), std::string::npos);
+    EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {weight = 2})").find("The weight of the layer of the clip \"flight\" must be from 0 to 1, while it was given 2."), std::string::npos);
     EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {mask = {Wing = 1}})").find("The skeleton has no bone \"Wing\"."), std::string::npos);
     EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {blend = 1})").find("Unknown option \"blend\"."), std::string::npos);
 }

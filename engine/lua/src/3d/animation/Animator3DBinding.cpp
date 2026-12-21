@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "3d/animation/Clip3DBinding.hpp"
 #include "3d/animation/ClipPlayer3DBinding.hpp"
@@ -17,6 +18,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -27,7 +29,7 @@ using haylen::animation3d::Animator3D;
 using haylen::animation3d::Clip3D;
 
 void Animator3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
+    lua::ClassBuilder<Animator3D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("clips", &lua::Binding::native<&clips>).function("addClip", &lua::Binding::native<&addClip>).function("removeClip", &lua::Binding::native<&removeClip>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("value", &lua::Binding::native<&value>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator3D>).install();
 }
 
 int Animator3DBinding::create(lua_State* L) {
@@ -148,6 +150,82 @@ int Animator3DBinding::addClip(lua_State* L) {
 
 int Animator3DBinding::removeClip(lua_State* L) {
     check(L).removeClip(lua::Stack::read<std::string_view>(L, 2));
+    return 0;
+}
+
+// Adds a layer with `addLayer(name, {clip, mode, weight, mask, loop, speed})`, whose mask holds the weights of bones by their names.
+int Animator3DBinding::addLayer(lua_State* L) {
+    Animator3D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    animator.addLayer(name, readLayer(L, 3));
+    return 0;
+}
+
+Animator3D::Layer Animator3DBinding::readLayer(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kLayerFields});
+    Animator3D::Layer layer;
+    lua_getfield(L, index, "clip");
+    if (lua_type(L, -1) != LUA_TSTRING) {
+        throw std::invalid_argument("A layer of an animator plays a clip, so its option \"clip\" names a clip of the animator.");
+    }
+    layer.clip = lua::Stack::read<std::string>(L, -1);
+    lua_pop(L, 1);
+
+    lua::Table::readField(L, index, "mode", layer.mode);
+    lua::Table::readField(L, index, "weight", layer.weight);
+    lua::Table::readField(L, index, "loop", layer.loop);
+    lua::Table::readField(L, index, "speed", layer.speed);
+    lua_getfield(L, index, "mask");
+    const int mask = lua_gettop(L);
+    if (!lua_isnil(L, mask)) {
+        if (!lua_istable(L, mask)) {
+            throw std::invalid_argument(kMaskError);
+        }
+
+        lua_pushnil(L);
+        while (lua_next(L, mask) != 0) {
+            if (lua_type(L, -2) != LUA_TSTRING || lua_type(L, -1) != LUA_TNUMBER) {
+                throw std::invalid_argument(kMaskError);
+            }
+
+            layer.mask.emplace(lua::Stack::read<std::string>(L, -2), lua::Stack::read<float>(L, -1));
+            lua_pop(L, 1);
+        }
+    }
+    lua_pop(L, 1);
+
+    return layer;
+}
+
+int Animator3DBinding::removeLayer(lua_State* L) {
+    check(L).removeLayer(lua::Stack::read<std::string_view>(L, 2));
+    return 0;
+}
+
+int Animator3DBinding::layers(lua_State* L) {
+    const std::vector<std::string> names = check(L).getLayers();
+    lua_createtable(L, static_cast<int>(names.size()), 0);
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        lua::Stack::push(L, names[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
+int Animator3DBinding::layerWeight(lua_State* L) {
+    lua::Stack::push(L, check(L).getLayerWeight(lua::Stack::read<std::string_view>(L, 2)));
+    return 1;
+}
+
+// Moves the weight of a layer with `fadeLayer(name, weight[, seconds])`, at once without seconds.
+int Animator3DBinding::fadeLayer(lua_State* L) {
+    Animator3D& animator = check(L);
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    const float weight = lua::Stack::read<float>(L, 3);
+    const float seconds = lua_isnoneornil(L, 4) ? 0.0F : lua::Stack::read<float>(L, 4);
+    animator.fadeLayer(name, weight, seconds);
     return 0;
 }
 

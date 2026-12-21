@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -96,7 +97,7 @@ int Skeleton3DBinding::fromGltf(lua_State* L) {
 }
 
 int Skeleton3DBinding::createPose(lua_State* L) {
-    lua::Userdata::emplace<ScriptedPose3D>(L, std::make_shared<ScriptedPose3D>(ScriptedPose3D{.pose = Pose3D(checkSkeleton(L, 1)), .sampler = nullptr, .cursors = {}, .additiveSampler = nullptr, .additiveCursors = {}, .mask = {}}));
+    lua::Userdata::emplace<ScriptedPose3D>(L, std::make_shared<ScriptedPose3D>(ScriptedPose3D{.pose = Pose3D(checkSkeleton(L, 1)), .bound = {}, .mask = {}}));
     return 1;
 }
 
@@ -152,22 +153,42 @@ int Skeleton3DBinding::setRest(lua_State* L) {
     return 0;
 }
 
-// Writes the bones that a clip moves at a time with `sample(clip, time)`, binding a clip once until another clip comes.
+// A pose binds each clip it samples once, so sampling clips frame after frame allocates nothing.
+ScriptedPose3D::Bound& Skeleton3DBinding::bind(ScriptedPose3D& self, const std::shared_ptr<haylen::animation3d::Clip3D>& clip) {
+    const auto found = std::ranges::find_if(self.bound, [&clip](const ScriptedPose3D::Bound& bound) { return bound.sampler->getClipPointer() == clip; });
+    if (found != self.bound.end()) {
+        return *found;
+    }
+
+    auto sampler = std::make_shared<const PoseSampler3D>(clip, self.pose.getSkeletonPointer());
+    std::vector<std::size_t> cursors(sampler->getBoundTrackCount(), 0);
+    self.bound.push_back({.sampler = std::move(sampler), .cursors = std::move(cursors)});
+    return self.bound.back();
+}
+
+// Writes the bones that a clip moves at a time with `sample(clip, time)`.
 int Skeleton3DBinding::sample(lua_State* L) {
     ScriptedPose3D& self = checkPose(L, 1);
     const std::shared_ptr<haylen::animation3d::Clip3D>& clip = lua::Userdata::checkShared<haylen::animation3d::Clip3D>(L, 2);
     const float time = lua::Stack::read<float>(L, 3);
-    if (!self.sampler || self.sampler->getClipPointer() != clip) {
-        self.sampler = std::make_shared<const PoseSampler3D>(clip, self.pose.getSkeletonPointer());
-        self.cursors.assign(self.sampler->getBoundTrackCount(), 0);
-    }
-
-    self.sampler->sample(time, self.pose.getLocalTransforms(), self.cursors);
+    ScriptedPose3D::Bound& bound = bind(self, clip);
+    bound.sampler->sample(time, self.pose.getLocalTransforms(), bound.cursors);
     return 0;
 }
 
-// Adds an additive clip at a time over the pose with `sampleAdditive(clip, time[, {weight, mask}])`, binding a clip once until another additive clip comes.
+// Puts a clip at a time over the pose with `sampleBlend(clip, time[, {weight, mask}])`, as an override layer.
+int Skeleton3DBinding::sampleBlend(lua_State* L) {
+    sampleLayer(L, false);
+    return 0;
+}
+
+// Adds an additive clip at a time over the pose with `sampleAdditive(clip, time[, {weight, mask}])`.
 int Skeleton3DBinding::sampleAdditive(lua_State* L) {
+    sampleLayer(L, true);
+    return 0;
+}
+
+void Skeleton3DBinding::sampleLayer(lua_State* L, bool additive) {
     ScriptedPose3D& self = checkPose(L, 1);
     const std::shared_ptr<haylen::animation3d::Clip3D>& clip = lua::Userdata::checkShared<haylen::animation3d::Clip3D>(L, 2);
     const float time = lua::Stack::read<float>(L, 3);
@@ -175,7 +196,7 @@ int Skeleton3DBinding::sampleAdditive(lua_State* L) {
     self.mask.clear();
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kAdditiveFields});
+        lua::Table::checkFields(L, 4, {kLayerFields});
         lua::Table::readField(L, 4, "weight", weight);
         lua_getfield(L, 4, "mask");
         if (!lua_isnil(L, -1)) {
@@ -184,19 +205,19 @@ int Skeleton3DBinding::sampleAdditive(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    if (!self.additiveSampler || self.additiveSampler->getClipPointer() != clip) {
-        self.additiveSampler = std::make_shared<const PoseSampler3D>(clip, self.pose.getSkeletonPointer());
-        self.additiveCursors.assign(self.additiveSampler->getBoundTrackCount(), 0);
+    ScriptedPose3D::Bound& bound = bind(self, clip);
+    if (additive) {
+        bound.sampler->sampleAdditive(time, self.pose.getLocalTransforms(), bound.cursors, weight, self.mask);
+        return;
     }
 
-    self.additiveSampler->sampleAdditive(time, self.pose.getLocalTransforms(), self.additiveCursors, weight, self.mask);
-    return 0;
+    bound.sampler->sampleBlend(time, self.pose.getLocalTransforms(), bound.cursors, weight, self.mask);
 }
 
 // Reads a mask that names bones, by their names or their places counted from 1, with a weight each, while every bone it leaves out takes none.
 void Skeleton3DBinding::readMask(lua_State* L, int index, ScriptedPose3D& self) {
     if (!lua_istable(L, index)) {
-        throw std::invalid_argument("The mask of an additive clip is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.");
+        throw std::invalid_argument("The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.");
     }
 
     const Skeleton3D& skeleton = self.pose.getSkeleton();
@@ -205,7 +226,7 @@ void Skeleton3DBinding::readMask(lua_State* L, int index, ScriptedPose3D& self) 
     while (lua_next(L, index) != 0) {
         const std::size_t bone = readBone(L, -2, skeleton);
         if (lua_type(L, -1) != LUA_TNUMBER) {
-            throw std::invalid_argument(std::format("The weight of the bone \"{}\" in the mask of an additive clip must be a number from 0 to 1.", skeleton.getBones()[bone].name));
+            throw std::invalid_argument(std::format("The weight of the bone \"{}\" in the mask of a layer must be a number from 0 to 1.", skeleton.getBones()[bone].name));
         }
 
         self.mask[bone] = lua::Stack::read<float>(L, -1);
@@ -239,7 +260,7 @@ int Skeleton3DBinding::modelMatrix(lua_State* L) {
 
 void Skeleton3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Skeleton3D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("bones", &lua::Binding::native<&bones>).function("findBone", &lua::Binding::native<&findBone>).meta("__eq", &lua::Userdata::equal<Skeleton3D>).install();
-    lua::ClassBuilder<ScriptedPose3D>(L).property("skeleton", &lua::Binding::native<&poseSkeleton>).function("setRest", &lua::Binding::native<&setRest>).function("sample", &lua::Binding::native<&sample>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("computeModelMatrices", &lua::Binding::native<&computeModelMatrices>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).install();
+    lua::ClassBuilder<ScriptedPose3D>(L).property("skeleton", &lua::Binding::native<&poseSkeleton>).function("setRest", &lua::Binding::native<&setRest>).function("sample", &lua::Binding::native<&sample>).function("sampleBlend", &lua::Binding::native<&sampleBlend>).function("sampleAdditive", &lua::Binding::native<&sampleAdditive>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("computeModelMatrices", &lua::Binding::native<&computeModelMatrices>).function("modelMatrix", &lua::Binding::native<&modelMatrix>).install();
 }
 
 } // namespace haylen::lua::animation3d

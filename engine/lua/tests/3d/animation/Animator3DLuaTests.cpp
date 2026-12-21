@@ -74,6 +74,31 @@ TEST_F(Animator3DLuaTest, ReportsEventsToOwnedListeners) {
     EXPECT_NE(lua("animator:on('loop', function() end)").find("Unknown animator event \"loop\". Animators report \"event\" and \"complete\"."), std::string::npos);
 }
 
+// Layers go over the clip of an animator with their weights and masks, and fade between weights over seconds.
+TEST_F(Animator3DLuaTest, PutsLayersOverItsClip) {
+    // clang-format off
+    fixture.runLua(R"(
+        lift = animation3d.newClip({name = 'lift', tracks = {animation3d.newTrack({target = 'Hand', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 1, 0, 0, 1, 0}})}})
+        animator.skeleton = arm
+        animator.loop = 'loop'
+        animator:addClip(walk)
+        animator:addClip(lift)
+        animator:addLayer('lift', {clip = 'lift', weight = 0.5, mask = {Hand = 1}})
+    )");
+    // clang-format on
+    fixture.frames(30);
+    EXPECT_EQ(lua("local place = animator:modelMatrix('Hand'):translation() return string.format('%.2f %.2f %s', place.x, place.y, table.concat(animator.layers, ','))"), "0.75 0.50 lift");
+    fixture.runLua("animator:fadeLayer('lift', 0, 0.5)");
+    fixture.frames(15);
+    EXPECT_EQ(lua("return string.format('%.2f', animator:layerWeight('lift'))"), "0.25");
+    EXPECT_EQ(lua("animator:removeLayer('lift') return #animator.layers"), "0");
+
+    EXPECT_NE(lua("animator:addLayer('wave', {clip = 'wave'})").find("holds no clip named \"wave\" for the layer \"wave\""), std::string::npos);
+    EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', mode = 'mix'})").find("mix"), std::string::npos);
+    EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', mask = {'Hand'}})").find("The mask of a layer is a table of the weights of bones by their names"), std::string::npos);
+    EXPECT_NE(lua("animator:addLayer('lift', {clip = 'lift', volume = 1})").find("Unknown option \"volume\"."), std::string::npos);
+}
+
 // A clone of the node holds an animator with the same clips at the same time, and a handle of a removed animator refuses every member but `valid`.
 TEST_F(Animator3DLuaTest, ClonesAndRefuses) {
     fixture.runLua("animator:addClip(walk)");

@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "3d/animation/PoseBlend3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/ComponentStore3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
@@ -123,30 +125,58 @@ void AnimatorComponent3D::Pool::copy(std::size_t index, const nodes3d::Node3D& n
     animator->skeleton = source.skeleton;
     animator->pose = source.pose;
     animators.push_back(std::move(animator));
-    start(*animators.back());
+    Animator& made = *animators.back();
+    start(made);
+    for (const Layer& layer : source.layers) {
+        made.layers.push_back({.name = layer.name, .settings = layer.settings, .target = layer.target, .rate = layer.rate});
+        Layer& copied = made.layers.back();
+        startLayer(made, copied);
+        if (copied.player && layer.player) {
+            copied.player->setTime(layer.player->getTime());
+        }
+    }
 }
 
 void AnimatorComponent3D::Pool::run(Phase, const Batch& batch) {
     for (std::size_t index = 0; index < batch.nodes.size(); ++index) {
         Animator& animator = *animators[index];
-        if (batch.active[index] == 0 || !animator.player) {
+        const bool layered = std::ranges::any_of(animator.layers, [](const Layer& layer) { return layer.player != nullptr; });
+        if (batch.active[index] == 0 || (!animator.player && !layered)) {
             continue;
         }
 
-        animator.player->update(batch.deltaSeconds);
+        if (animator.player) {
+            animator.player->update(batch.deltaSeconds);
+        }
+
+        advanceLayers(animator, batch.deltaSeconds);
         if (animator.pose) {
             writeBones(animator);
         }
-
-        writeNodes(animator);
+        if (animator.player) {
+            writeNodes(animator);
+        }
     }
 }
 
+// A layer that fades moves the pose while its weight changes, even with its clip at rest.
 bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
     for (std::size_t index = 0; index < animators.size(); ++index) {
         const Animator& animator = *animators[index];
-        if (active[index] != 0 && animator.player && animator.player->isMoving()) {
+        if (active[index] == 0) {
+            continue;
+        }
+        if (animator.player && animator.player->isMoving()) {
             return true;
+        }
+        if (isHeld(animator)) {
+            continue;
+        }
+
+        for (const Layer& layer : animator.layers) {
+            if ((layer.player && layer.player->isMoving()) || layer.settings.weight != layer.target) {
+                return true;
+            }
         }
     }
 
@@ -169,6 +199,10 @@ void AnimatorComponent3D::Pool::setClip(Animator& animator, std::string_view nam
 }
 
 void AnimatorComponent3D::Pool::setSkeleton(Animator& animator, std::shared_ptr<const Skeleton3D> skeleton) {
+    for (const Layer& layer : animator.layers) {
+        checkMask(skeleton.get(), animator, layer.name, layer.settings);
+    }
+
     animator.skeleton = std::move(skeleton);
     animator.pose.reset();
     if (animator.skeleton) {
@@ -178,6 +212,9 @@ void AnimatorComponent3D::Pool::setSkeleton(Animator& animator, std::shared_ptr<
 
     if (animator.player) {
         bind(animator);
+    }
+    for (Layer& layer : animator.layers) {
+        bindLayer(animator, layer);
     }
 }
 
@@ -199,17 +236,134 @@ void AnimatorComponent3D::Pool::start(Animator& animator) {
 
     animator.player = std::make_unique<ClipPlayer3D>(std::move(clip), animator.options);
     animator.options.time.reset();
+    connect(*queue, animator, *animator.player);
+    bind(animator);
+}
 
-    ClipPlayer3D* player = animator.player.get();
+void AnimatorComponent3D::Pool::connect(Queue& events, const Animator& animator, ClipPlayer3D& player) {
     // clang-format off
-    (void)player->eventFired.connect([events = queue.get(), listeners = animator.listeners, player](const Clip3D::Event& event) {
+    (void)player.eventFired.connect([events = &events, listeners = animator.listeners, player = &player](const Clip3D::Event& event) {
         events->pending.push_back({.listeners = listeners, .clip = player->getClipPointer(), .event = &event});
     });
-    (void)player->completed.connect([events = queue.get(), listeners = animator.listeners, player] {
+    (void)player.completed.connect([events = &events, listeners = animator.listeners, player = &player] {
         events->pending.push_back({.listeners = listeners, .clip = player->getClipPointer(), .event = nullptr});
     });
     // clang-format on
-    bind(animator);
+}
+
+void AnimatorComponent3D::Pool::addLayer(Animator& animator, std::string_view name, const Animator3D::Layer& settings) {
+    const std::string& path = animator.node.getPath();
+    if (name.empty()) {
+        throw std::invalid_argument("A layer of the animator of \"" + path + "\" needs a name, which the animator finds it by.");
+    }
+    if (findLayer(animator, name) != nullptr) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" holds a layer named \"{}\" already.", path, name));
+    }
+    if (!findClip(animator, settings.clip)) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" holds no clip named \"{}\" for the layer \"{}\". Add the clip to the animator first.", path, settings.clip, name));
+    }
+    if (!(settings.weight >= 0.0F && settings.weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the layer \"{}\" must be from 0 to 1, while it was given {}.", name, settings.weight));
+    }
+    if (!std::isfinite(settings.speed)) {
+        throw std::invalid_argument(std::format("The speed of the layer \"{}\" must be a finite number.", name));
+    }
+    for (const auto& [bone, weight] : settings.mask) {
+        if (!(weight >= 0.0F && weight <= 1.0F)) {
+            throw std::invalid_argument(std::format("The weight of the bone \"{}\" in the mask of the layer \"{}\" must be from 0 to 1, while it was given {}.", bone, name, weight));
+        }
+    }
+
+    checkMask(animator.skeleton.get(), animator, name, settings);
+    animator.layers.push_back({.name = std::string(name), .settings = settings, .target = settings.weight, .rate = 0.0F});
+    startLayer(animator, animator.layers.back());
+}
+
+void AnimatorComponent3D::Pool::checkMask(const Skeleton3D* skeleton, const Animator& animator, std::string_view layer, const Animator3D::Layer& settings) {
+    if (skeleton == nullptr) {
+        return;
+    }
+
+    for (const auto& [bone, weight] : settings.mask) {
+        if (!skeleton->findBone(bone)) {
+            throw std::invalid_argument(std::format("The skeleton of the animator of \"{}\" has no bone \"{}\", which the mask of the layer \"{}\" names.", animator.node.getPath(), bone, layer));
+        }
+    }
+}
+
+void AnimatorComponent3D::Pool::startLayer(Animator& animator, Layer& layer) {
+    layer.player.reset();
+    layer.boneTracks.clear();
+    std::shared_ptr<const Clip3D> clip = findClip(animator, layer.settings.clip);
+    if (!clip) {
+        return;
+    }
+
+    layer.player = std::make_unique<ClipPlayer3D>(std::move(clip), ClipPlayer3D::Options{.loop = layer.settings.loop, .speed = layer.settings.speed});
+    connect(*queue, animator, *layer.player);
+    bindLayer(animator, layer);
+}
+
+AnimatorComponent3D::Layer* AnimatorComponent3D::Pool::findLayer(Animator& animator, std::string_view name) noexcept {
+    const auto found = std::ranges::find(animator.layers, name, &Layer::name);
+    return found != animator.layers.end() ? &*found : nullptr;
+}
+
+AnimatorComponent3D::Layer& AnimatorComponent3D::Pool::getLayer(Animator& animator, std::string_view name) {
+    Layer* layer = findLayer(animator, name);
+    if (layer == nullptr) {
+        throw std::invalid_argument(std::format("The animator of \"{}\" holds no layer named \"{}\".", animator.node.getPath(), name));
+    }
+
+    return *layer;
+}
+
+// Only the bones that the mask gives a share take a track, so a layer of an arm costs the tracks of the arm.
+void AnimatorComponent3D::Pool::bindLayer(const Animator& animator, Layer& layer) {
+    layer.boneTracks.clear();
+    if (!animator.skeleton || !layer.player) {
+        return;
+    }
+
+    const Clip3D& clip = layer.player->getClip();
+    const std::span<const Track3D> tracks = clip.getTracks();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const Track3D& track = tracks[index];
+        const std::optional<Part> part = partOf(track);
+        const std::optional<std::size_t> bone = part ? animator.skeleton->findBone(track.getTarget()) : std::nullopt;
+        if (!bone) {
+            continue;
+        }
+
+        float share = 1.0F;
+        if (!layer.settings.mask.empty()) {
+            const auto found = layer.settings.mask.find(track.getTarget());
+            share = found != layer.settings.mask.end() ? found->second : 0.0F;
+        }
+        if (share > 0.0F) {
+            layer.boneTracks.push_back({.offset = clip.getValueOffset(index), .bone = *bone, .part = *part, .share = share});
+        }
+    }
+}
+
+bool AnimatorComponent3D::Pool::isHeld(const Animator& animator) noexcept {
+    return animator.player ? animator.player->isPaused() : animator.options.paused;
+}
+
+void AnimatorComponent3D::Pool::advanceLayers(Animator& animator, float deltaSeconds) {
+    const float step = isHeld(animator) ? 0.0F : deltaSeconds;
+    for (Layer& layer : animator.layers) {
+        if (layer.player) {
+            layer.player->update(step);
+        }
+
+        float& weight = layer.settings.weight;
+        if (weight < layer.target) {
+            weight = std::min(layer.target, weight + layer.rate * step);
+        } else if (weight > layer.target) {
+            weight = std::max(layer.target, weight - layer.rate * step);
+        }
+    }
 }
 
 void AnimatorComponent3D::Pool::bind(Animator& animator) {
@@ -358,8 +512,10 @@ std::string AnimatorComponent3D::Pool::unknown(std::string_view property) {
     return "An animator has no property \"" + std::string(property) + "\". It takes \"clip\", \"time\", \"speed\", \"loop\" and \"paused\".";
 }
 
+// The bones start each update from their rest pose, so a bone that no clip moves stands at its rest and an additive layer adds to it once.
 void AnimatorComponent3D::Pool::writeBones(Animator& animator) {
-    const std::span<const float> values = animator.player->getValues();
+    animator.pose->setRest();
+    const std::span<const float> values = animator.player ? animator.player->getValues() : std::span<const float>();
     const std::span<math::Transform3D> local = animator.pose->getLocalTransforms();
     for (const BoneTrack& track : animator.boneTracks) {
         const float* value = values.data() + track.offset;
@@ -377,7 +533,42 @@ void AnimatorComponent3D::Pool::writeBones(Animator& animator) {
         }
     }
 
+    writeLayers(animator);
     animator.pose->computeModelMatrices();
+}
+
+void AnimatorComponent3D::Pool::writeLayers(Animator& animator) {
+    const std::span<math::Transform3D> local = animator.pose->getLocalTransforms();
+    for (const Layer& layer : animator.layers) {
+        if (!layer.player || layer.settings.weight <= 0.0F) {
+            continue;
+        }
+
+        const bool additive = layer.settings.mode == Animator3D::Layer::Mode::Additive;
+        const std::span<const float> values = layer.player->getValues();
+        for (const BoneTrack& track : layer.boneTracks) {
+            const float share = layer.settings.weight * track.share;
+            const float* value = values.data() + track.offset;
+            math::Transform3D& bone = local[track.bone];
+            switch (track.part) {
+            case Part::Position: {
+                const math::Vec3 position{value[0], value[1], value[2]};
+                bone.position = additive ? PoseBlend3D::addPosition(bone.position, position, share) : PoseBlend3D::overrideVector(bone.position, position, share);
+                break;
+            }
+            case Part::Rotation: {
+                const math::Quat rotation{.x = value[0], .y = value[1], .z = value[2], .w = value[3]};
+                bone.rotation = additive ? PoseBlend3D::addRotation(bone.rotation, rotation, share) : PoseBlend3D::overrideRotation(bone.rotation, rotation, share);
+                break;
+            }
+            case Part::Scale: {
+                const math::Vec3 scale{value[0], value[1], value[2]};
+                bone.scale = additive ? PoseBlend3D::addScale(bone.scale, scale, share) : PoseBlend3D::overrideVector(bone.scale, scale, share);
+                break;
+            }
+            }
+        }
+    }
 }
 
 void AnimatorComponent3D::Pool::writeNodes(const Animator& animator) {

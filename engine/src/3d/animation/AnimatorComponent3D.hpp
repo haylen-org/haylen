@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
@@ -42,16 +43,28 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         Scale,
     };
 
+    // A track that moves a bone, with the share of the bone in the mask of its layer.
     struct BoneTrack {
         std::size_t offset = 0;
         std::size_t bone = 0;
         Part part = Part::Position;
+        float share = 1.0F;
     };
 
     struct NodeTrack {
         std::size_t offset = 0;
         nodes3d::Node3D node{};
         Part part = Part::Position;
+    };
+
+    // One layer of an animator: its settings, the weight it fades to at a rate of weight per second, the player of its clip and the tracks of the bones of its mask.
+    struct Layer {
+        std::string name{};
+        Animator3D::Layer settings{};
+        float target = 0.0F;
+        float rate = 0.0F;
+        std::unique_ptr<ClipPlayer3D> player{};
+        std::vector<BoneTrack> boneTracks{};
     };
 
     // One animator: its clips, the clip it plays or waits for, how it plays, its skeleton with the pose, and the tracks bound to bones and to nodes of its subtree.
@@ -65,6 +78,7 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         std::optional<Pose3D> pose{};
         std::vector<BoneTrack> boneTracks{};
         std::vector<NodeTrack> nodeTracks{};
+        std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
     };
 
@@ -125,8 +139,26 @@ class AnimatorComponent3D final : public nodes3d::ComponentType3D {
         // Binds the tracks of the playing clip to the bones of the skeleton by their names, and the others to the nodes of the subtree of the animator by their names.
         static void bind(Animator& animator);
 
+        // Adds a layer and starts its clip, with the errors of `Animator3D::addLayer`.
+        void addLayer(Animator& animator, std::string_view name, const Animator3D::Layer& settings);
+
+        // Starts the clip that the layer names when the animator holds it, binds the tracks of the bones of its mask and connects its events, or stops the layer without that clip.
+        void startLayer(Animator& animator, Layer& layer);
+
+        // The layer of the name, or null.
+        [[nodiscard]] static Layer* findLayer(Animator& animator, std::string_view name) noexcept;
+
+        // The layer of the name. Throws `std::invalid_argument` for a name of no layer.
+        [[nodiscard]] static Layer& getLayer(Animator& animator, std::string_view name);
+
       private:
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
+        static void connect(Queue& events, const Animator& animator, ClipPlayer3D& player);
+        static void bindLayer(const Animator& animator, Layer& layer);
+        static void checkMask(const Skeleton3D* skeleton, const Animator& animator, std::string_view layer, const Animator3D::Layer& settings);
+        [[nodiscard]] static bool isHeld(const Animator& animator) noexcept;
+        static void advanceLayers(Animator& animator, float deltaSeconds);
+        static void writeLayers(Animator& animator);
         [[nodiscard]] static core::Json read(const Animator& animator, std::string_view property);
         static void write(Animator& animator, std::string_view property, const core::Json& value);
         [[nodiscard]] static std::string unknown(std::string_view property);

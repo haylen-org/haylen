@@ -297,7 +297,7 @@ scene.push({
 
 ## Animator3D
 
-An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, and those of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
+An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, over the rest pose of the bones that no clip moves, then its layers go over the pose in order, and the tracks of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -306,11 +306,12 @@ An `Animator3D` is the handle of the `animator` component of a 3D node, which pl
 | `playing` | boolean | read | Whether a clip plays, which needs the clip that `clip` names. |
 | `time` | number | read and write | The time in the clip, as `ClipPlayer3D` has it, or the time the next clip starts at while none plays. |
 | `speed` | number | read and write | How fast it plays, negative to play backward. |
-| `paused` | boolean | read and write | Whether the time stands still. |
+| `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. Another name raises `The animator property "loop" takes "loop", "once" or "pingPong".` when set through the component. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
 | `skeleton` | Skeleton3D or nil | read and write | The skeleton that the tracks of bones move, which many animators share. A new skeleton starts a pose at its rest, and nil takes the pose away. |
 | `clips` | list of Clip3D | read | The clips of the animator, in the order they joined it. |
+| `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
 
 ### animation3d.animator(component)
 
@@ -332,6 +333,43 @@ Adds a clip by its name, and starts it when the animator names it and plays noth
 ### animator:removeClip(name)
 
 Removes the clip of the name, and does nothing without one. The animator stops when it plays that clip, and keeps the name in `clip`, so the clip plays again once a clip of the name joins it.
+
+### animator:addLayer(name, options)
+
+Adds a layer over the clip of the animator and the layers it holds, which plays a clip of the animator of its own from its start and puts it over the bones of the skeleton by its weight, as the [layers](../3d/animation.md#layers-of-an-animator) of the guide explain. Layers move bones alone, while the tracks of nodes follow the clip of the animator. The table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `clip` | string | required | The name of a clip of the animator. |
+| `mode` | string | `'override'` | `'override'` moves each bone toward the clip by the weight, and `'additive'` adds a clip that [`clip:toAdditive`](#cliptoadditivereference-options) made, as a wave over a walk. |
+| `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
+| `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{RightArm = 1, RightHand = 1}`. A bone that the mask leaves out keeps what the layers under it wrote. |
+| `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
+| `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |
+
+An empty name raises `A layer of the animator of "<path>" needs a name, which the animator finds it by.`, a name it holds already raises `The animator of "<path>" holds a layer named "<name>" already.`, a clip it lacks raises `The animator of "<path>" holds no clip named "<clip>" for the layer "<name>". Add the clip to the animator first.`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a mask that is no table of numbers by names raises `The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.`, a weight of the mask outside 0 to 1 raises `The weight of the bone "<bone>" in the mask of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, a bone that the skeleton lacks raises `The skeleton of the animator of "<path>" has no bone "<bone>", which the mask of the layer "<name>" names.`, and a later `skeleton` without that bone raises the same. A removed clip stops the layers that play it until a clip of the name joins the animator again, and a clone of the node keeps the layers. The layers are no properties of the component, so a loaded animator gets them from the app again. A frame that plays the same layers allocates nothing.
+
+```lua
+local walk = animation3d.clipFromGltf(document, document.animations[1])
+local wave = animation3d.clipFromGltf(document, document.animations[2]):toAdditive(walk):renamed('wave')
+animator:addClip(walk)
+animator:addClip(wave)
+animator.clip = walk.name
+animator:addLayer('wave', {clip = 'wave', mode = 'additive', weight = 0, mask = {RightArm = 1, RightHand = 1}})
+animator:fadeLayer('wave', 1, 0.3)
+```
+
+### animator:removeLayer(name)
+
+Removes the layer of the name, and does nothing without one.
+
+### animator:layerWeight(name)
+
+Returns the weight of the layer of the name as of the last update. A name of no layer raises `The animator of "<path>" holds no layer named "<name>".`.
+
+### animator:fadeLayer(name, weight, seconds)
+
+Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
 
 ### animator:value(target, property)
 
@@ -436,6 +474,16 @@ Returns a [`Pose3D`](#pose3d) of a skeleton at its rest pose.
 
 Writes the `position`, `rotation` and `scale` of each bone that the clip moves at a time, and leaves the other bones as they are. A track of a bone of another type raises `The "<property>" track of "<bone>" of the clip "<name>" holds <type> values, while the <property> of a bone takes <type> values.`.
 
+### pose:sampleBlend(clip, time, options)
+
+Moves the `position`, `rotation` and `scale` of each bone that the clip moves toward the clip at a time, as an [override layer](../3d/animation.md#layers-of-an-animator) puts a clip over the layers under it, after `pose:sample` wrote the base. The optional table `options` takes the `weight` and the `mask` of [`pose:sampleAdditive`](#posesampleadditiveclip-time-options): each position and scale moves the share of the way to the clip, and each rotation slerps the share of the way. It raises the errors of `pose:sampleAdditive`, binds a clip to the skeleton once and allocates nothing frame after frame.
+
+```lua
+pose:sample(walk, time)
+pose:sampleBlend(aim, time, {weight = 0.5, mask = {Spine = 1, Neck = 1}})
+pose:computeModelMatrices()
+```
+
 ### pose:sampleAdditive(clip, time, options)
 
 Adds an additive clip, which [`clip:toAdditive`](#cliptoadditivereference-options) makes, at a time over the `position`, `rotation` and `scale` of each bone that the clip moves, as an [additive layer](../3d/animation.md#additive-layers) adds a wave over a walk. The optional table `options` takes:
@@ -445,7 +493,7 @@ Adds an additive clip, which [`clip:toAdditive`](#cliptoadditivereference-option
 | `weight` | number | `1` | How much of the clip shows, from 0 to 1: each position adds the weight times the difference, each rotation turns by the turn of the clip slerped from no turn by the weight, and each scale multiplies by the ratio of the clip raised to the weight, where a mirrored axis flips from half the weight on. |
 | `mask` | table | every bone | The bones that the clip moves, by their names or their places counted from 1, each with a weight from 0 to 1 that multiplies `weight`, such as `{Spine = 1, Neck = 0.5}`. A bone that the mask leaves out keeps its pose. |
 
-An unknown option raises `Unknown option "<key>".`, a weight outside 0 to 1 raises `The weight of the additive clip "<name>" must be from 0 to 1, while it was given <weight>.`, a weight of a mask outside 0 to 1 raises `The weights of the mask of the additive clip "<name>" must be from 0 to 1, while one is <weight>.`, a weight of a mask that is no number raises `The weight of the bone "<bone>" in the mask of an additive clip must be a number from 0 to 1.`, and a bone the skeleton lacks raises the error of a bone above. Adding a clip frame after frame binds it to the skeleton once and allocates nothing, alongside the clip of `pose:sample`.
+An unknown option raises `Unknown option "<key>".`, a weight outside 0 to 1 raises `The weight of the layer of the clip "<name>" must be from 0 to 1, while it was given <weight>.`, a weight of a mask outside 0 to 1 raises `The weights of the mask of the layer of the clip "<name>" must be from 0 to 1, while one is <weight>.`, a weight of a mask that is no number raises `The weight of the bone "<bone>" in the mask of a layer must be a number from 0 to 1.`, and a bone the skeleton lacks raises the error of a bone above. A pose binds each clip it samples to the skeleton once, so sampling clips frame after frame allocates nothing.
 
 ```lua
 local walk = animation3d.clipFromGltf(document, document.animations[1])
@@ -631,6 +679,7 @@ Writes the base positions of a `FloatBuffer`, three floats for each vertex, plus
 | `interpolation` | `'step'`, `'linear'`, `'cubicSpline'`, `'bezier'` |
 | `storage` | `'float'`, `'quantized'` |
 | `loop` | `'loop'`, `'once'`, `'pingPong'` |
+| `mode` of a layer | `'override'`, `'additive'` |
 
 ## Errors
 

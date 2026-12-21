@@ -312,6 +312,48 @@ TEST_F(Skeleton3DTest, AddsAdditiveClipsOverAPoseByWeightAndMask) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// An override layer moves the bones of its mask the share of its weight toward its clip, which the layers of an animator and of a pose that the app samples share.
+TEST_F(Skeleton3DTest, BlendsAClipOverAPoseByWeightAndMask) {
+    const std::shared_ptr<const Skeleton3D> skeleton = twist();
+    const math::Quat quarter = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi / 2.0F);
+    std::vector<Track3D> tracks;
+    for (const std::string& bone : {std::string("Root"), std::string("Wrist")}) {
+        tracks.push_back(Track3D({.target = bone, .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {0.0F, 1.0F, 0.0F, 4.0F, 3.0F, 0.0F}}));
+        tracks.push_back(Track3D({.target = bone, .property = "rotation", .type = Track3D::Type::Quat, .times = {0.0F, 1.0F}, .values = {0.0F, 0.0F, 0.0F, 1.0F, quarter.x, quarter.y, quarter.z, quarter.w}}));
+        tracks.push_back(Track3D({.target = bone, .property = "scale", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {2.0F, 2.0F, 2.0F, 8.0F, 2.0F, 2.0F}}));
+    }
+    const auto flight = std::make_shared<const Clip3D>(Clip3D({.name = "flight", .tracks = std::move(tracks)}));
+    const PoseSampler3D sampler(flight, skeleton);
+    std::vector<std::size_t> baseCursors(sampler.getBoundTrackCount());
+    std::vector<std::size_t> layerCursors(sampler.getBoundTrackCount());
+    Pose3D pose(skeleton);
+
+    const std::array<float, 2> mask{1.0F, 0.0F};
+    sampler.sample(0.0F, pose.getLocalTransforms(), baseCursors);
+    sampler.sampleBlend(1.0F, pose.getLocalTransforms(), layerCursors, 0.5F, mask);
+    const math::Transform3D& root = pose.getLocalTransforms()[0];
+    EXPECT_TRUE(math::Vec3::approximately(root.position, {2.0F, 2.0F, 0.0F}));
+    EXPECT_TRUE(math::Quat::approximately(root.rotation, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi / 4.0F)));
+    EXPECT_TRUE(math::Vec3::approximately(root.scale, {5.0F, 2.0F, 2.0F}));
+    const math::Transform3D& wrist = pose.getLocalTransforms()[1];
+    EXPECT_TRUE(math::Vec3::approximately(wrist.position, {0.0F, 1.0F, 0.0F}));
+    EXPECT_TRUE(math::Vec3::approximately(wrist.scale, {2.0F, 2.0F, 2.0F}));
+
+    // A full weight without a mask is the clip itself.
+    sampler.sampleBlend(1.0F, pose.getLocalTransforms(), layerCursors, 1.0F, {});
+    EXPECT_TRUE(math::Vec3::approximately(wrist.position, {4.0F, 3.0F, 0.0F}));
+    EXPECT_TRUE(math::Quat::approximately(wrist.rotation, quarter));
+
+    EXPECT_THROW(sampler.sampleBlend(1.0F, pose.getLocalTransforms(), layerCursors, -0.5F, {}), std::invalid_argument);
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 10; ++frame) {
+        sampler.sample(0.0F, pose.getLocalTransforms(), baseCursors);
+        sampler.sampleBlend(static_cast<float>(frame) / 10.0F, pose.getLocalTransforms(), layerCursors, 0.75F, mask);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
 // A batch poses every character on the job system the same as one at a time, writes every palette into one buffer and allocates nothing without a job system.
 TEST_F(Skeleton3DTest, PosesCrowdsInOneBuffer) {
     auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(character(), 0));

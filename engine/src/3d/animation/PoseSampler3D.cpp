@@ -1,11 +1,12 @@
 #include "haylen/3d/animation/PoseSampler3D.hpp"
 
 #include <array>
-#include <cmath>
 #include <format>
 #include <optional>
 #include <stdexcept>
 #include <utility>
+
+#include "3d/animation/PoseBlend3D.hpp"
 
 namespace haylen::animation3d {
 
@@ -75,28 +76,25 @@ void PoseSampler3D::sample(float time, std::span<math::Transform3D> local, std::
     }
 }
 
-// A ratio raised to the weight grows a scale evenly, and a mirrored axis, a ratio below zero, flips from half the weight on, since no scale lies between a side and its mirror.
-float PoseSampler3D::scaleRatio(float ratio, float share) noexcept {
-    const float grown = std::pow(std::abs(ratio), share);
-    return ratio < 0.0F && share >= 0.5F ? -grown : grown;
-}
-
-void PoseSampler3D::sampleAdditive(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const {
-    checkSpans(local, cursors);
-
+// A weight and a mask of a layer hold shares from 0 to 1, and the mask one for each bone or none.
+void PoseSampler3D::checkLayer(float weight, std::span<const float> boneWeights) const {
     if (!(weight >= 0.0F && weight <= 1.0F)) {
-        throw std::invalid_argument(std::format("The weight of the additive clip \"{}\" must be from 0 to 1, while it was given {}.", clip->getName(), weight));
+        throw std::invalid_argument(std::format("The weight of the layer of the clip \"{}\" must be from 0 to 1, while it was given {}.", clip->getName(), weight));
     }
     if (!boneWeights.empty() && boneWeights.size() != skeleton->getBoneCount()) {
-        throw std::invalid_argument(std::format("The mask of the additive clip \"{}\" holds one weight for each of the {} bones, while it holds {}.", clip->getName(), skeleton->getBoneCount(), boneWeights.size()));
+        throw std::invalid_argument(std::format("The mask of the layer of the clip \"{}\" holds one weight for each of the {} bones, while it holds {}.", clip->getName(), skeleton->getBoneCount(), boneWeights.size()));
     }
     for (const float boneWeight : boneWeights) {
         if (!(boneWeight >= 0.0F && boneWeight <= 1.0F)) {
-            throw std::invalid_argument(std::format("The weights of the mask of the additive clip \"{}\" must be from 0 to 1, while one is {}.", clip->getName(), boneWeight));
+            throw std::invalid_argument(std::format("The weights of the mask of the layer of the clip \"{}\" must be from 0 to 1, while one is {}.", clip->getName(), boneWeight));
         }
     }
+}
 
-    // Each part composes over the base as the difference of `Clip3D::toAdditive` undoes, scaled by the weight of its bone.
+void PoseSampler3D::sampleLayer(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights, bool additive) const {
+    checkSpans(local, cursors);
+    checkLayer(weight, boneWeights);
+
     const std::span<const Track3D> tracks = clip->getTracks();
     std::array<float, 4> value{};
     for (std::size_t index = 0; index < bindings.size(); ++index) {
@@ -104,22 +102,34 @@ void PoseSampler3D::sampleAdditive(float time, std::span<math::Transform3D> loca
         const float share = boneWeights.empty() ? weight : weight * boneWeights[binding.bone];
         math::Transform3D& transform = local[binding.bone];
         switch (binding.part) {
-        case Part::Position:
+        case Part::Position: {
             tracks[binding.track].sample(time, std::span(value).first(3), cursors[index]);
-            transform.position += math::Vec3{value[0], value[1], value[2]} * share;
+            const math::Vec3 position{value[0], value[1], value[2]};
+            transform.position = additive ? PoseBlend3D::addPosition(transform.position, position, share) : PoseBlend3D::overrideVector(transform.position, position, share);
             break;
+        }
         case Part::Rotation: {
             tracks[binding.track].sample(time, value, cursors[index]);
-            const math::Quat turn = math::Quat::slerp(math::Quat::identity(), math::Quat{value[0], value[1], value[2], value[3]}.getNormalized(), share);
-            transform.rotation = (transform.rotation * turn).getNormalized();
+            const math::Quat rotation{value[0], value[1], value[2], value[3]};
+            transform.rotation = additive ? PoseBlend3D::addRotation(transform.rotation, rotation, share) : PoseBlend3D::overrideRotation(transform.rotation, rotation, share);
             break;
         }
-        case Part::Scale:
+        case Part::Scale: {
             tracks[binding.track].sample(time, std::span(value).first(3), cursors[index]);
-            transform.scale *= math::Vec3{scaleRatio(value[0], share), scaleRatio(value[1], share), scaleRatio(value[2], share)};
+            const math::Vec3 scale{value[0], value[1], value[2]};
+            transform.scale = additive ? PoseBlend3D::addScale(transform.scale, scale, share) : PoseBlend3D::overrideVector(transform.scale, scale, share);
             break;
+        }
         }
     }
+}
+
+void PoseSampler3D::sampleBlend(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const {
+    sampleLayer(time, local, cursors, weight, boneWeights, false);
+}
+
+void PoseSampler3D::sampleAdditive(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const {
+    sampleLayer(time, local, cursors, weight, boneWeights, true);
 }
 
 } // namespace haylen::animation3d

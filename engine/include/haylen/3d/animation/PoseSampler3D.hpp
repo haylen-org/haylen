@@ -36,6 +36,9 @@ class PoseSampler3D final {
     // Writes the bound tracks at a time into the local transforms of a pose of the skeleton, leaving the bones that no track moves as they are. Allocates nothing. Throws `std::invalid_argument` for spans of other sizes than the bones and the bound tracks.
     void sample(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors) const;
 
+    // Moves the bones of a pose toward the bound tracks at a time, as an override layer puts a clip over the layers under it. Each bone takes the weight times its own weight in `boneWeights`, a mask with one weight from 0 to 1 for each bone, or the weight alone for an empty mask: its position and scale move that share of the way to those of the clip, and its rotation slerps that share of the way. Allocates nothing. Throws `std::invalid_argument` for a weight that is not from 0 to 1, a mask of another size than the bones or with such a weight, and for spans of other sizes than the bones and the bound tracks.
+    void sampleBlend(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const;
+
     // Adds the bound tracks of an additive clip, which `Clip3D::toAdditive` makes, at a time over the local transforms of a pose, as an additive layer adds a wave over a walk. Each bone takes the weight times its own weight in `boneWeights`, a mask with one weight from 0 to 1 for each bone, or the weight alone for an empty mask: its position adds the weighted difference, its rotation turns by the turn of the clip slerped from no turn by the weight, and its scale multiplies by the ratio of the clip raised to the weight, where a mirrored axis flips from half the weight on. Allocates nothing. Throws `std::invalid_argument` for a weight that is not from 0 to 1, a mask of another size than the bones or with such a weight, and for spans of other sizes than the bones and the bound tracks.
     void sampleAdditive(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const;
 
@@ -52,8 +55,9 @@ class PoseSampler3D final {
         Part part = Part::Position;
     };
 
-    [[nodiscard]] static float scaleRatio(float ratio, float share) noexcept;
     void checkSpans(std::span<math::Transform3D> local, std::span<std::size_t> cursors) const;
+    void checkLayer(float weight, std::span<const float> boneWeights) const;
+    void sampleLayer(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights, bool additive) const;
 
     std::shared_ptr<const Clip3D> clip;
     std::shared_ptr<const Skeleton3D> skeleton;

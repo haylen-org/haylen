@@ -170,7 +170,7 @@ An additive layer adds the motion of one clip over the pose that another clip ga
 
 `pose:sampleAdditive(clip, time, {weight, mask})` adds an additive clip at a time over the bones that the pose holds, after `pose:sample` wrote the base. The `weight`, from 0 to 1, says how much of the layer shows: each position adds the weight times the difference, each rotation turns by the turn of the clip slerped from no turn by the weight, and each scale multiplies by the ratio of the clip raised to the weight. A `mask` names the bones that the layer moves, each with a weight of its own from 0 to 1, so a wave moves the arm and the shoulder and leaves the legs to the walk, and a bone that the mask leaves out keeps the base. A layer of a weight that rises from 0 to 1 over a few frames blends in without a jump.
 
-The difference of a clip made additive against its own pose at a time, added over that pose at full weight, brings the clip back, and at half the weight it plays half its motion around that pose.
+The difference of a clip made additive against its own pose at a time, added over that pose at full weight, brings the clip back, and at half the weight it plays half its motion around that pose. An override layer is the other kind: `pose:sampleBlend(clip, time, {weight, mask})` moves each bone of its mask the share of its weight toward a plain clip, such as an aim that takes over the spine of a run.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -258,13 +258,14 @@ An animator is a [component](nodes.md#components) of a 3D node, of the type `ani
 
 - The animator holds the clips that the app gives it with `addClip`, and plays one of them by its name, the property `clip`. A name whose clip the animator lacks waits until a clip of that name joins it.
 - The properties `time`, `speed`, `loop` and `paused` work as those of a [player](#players). While no clip plays, they set how the next clip starts.
+- The [layers](#layers-of-an-animator) of the animator go over its clip with their weights and masks.
 - The `position`, `rotation` and `scale` tracks of the playing clip move the nodes of the subtree of the animator, its own node included, found by their names when the clip starts. A node added later moves once a clip starts again.
 - An animator with a `skeleton` keeps a pose of it. The tracks of its bones move the pose instead of nodes, and the pose computes its model matrices after every update, which skins and [bone attachments](#nodes-that-follow-a-bone) read. Many animators share one skeleton.
 - The other tracks of the clip, such as a light intensity or a string of a mood, move nothing by themselves, and `animator:value(target, property)` reads them.
 - An app whose `window.redraw` is `onChange` keeps drawing while an animator plays, and so it does while a clip player or a pose batch that Lua made moves.
 - The events of the clip and the end of a clip that plays once reach the listeners of `animator:on` once the update phase ends, after every animator of the frame moved, so a listener sees the whole scene where the frame left it.
 
-The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets its clips and its skeleton from the app again. Once its clip joins it, it starts at the time it saved.
+The function `animation3d.animator(component)` returns the `Animator3D` handle of a component, with the members above. The component keeps the name of its clip and the way it plays as its properties, so `node:saveComponents()` saves them. The clips, the layers and the skeleton are objects of the app, not properties, and no file names them, so a loaded animator gets them from the app again. Once its clip joins it, it starts at the time it saved.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -286,6 +287,26 @@ scene.push({
     end,
 })
 ```
+
+## Layers of an animator
+
+An animator stacks layers over its clip, so a character walks on its base clip, waves with an additive layer of the arm and aims with an override layer of the spine, each with its own weight. Each layer plays a clip of the animator with its own time, speed and loop mode, and goes over the pose in the order the layers joined the animator, after the clip of the animator wrote its bones over the rest pose.
+
+- An override layer, the mode `'override'`, moves each bone of its mask toward its clip by its weight, so a weight of 1 shows the clip alone on those bones and 0.5 halfway between.
+- An additive layer, the mode `'additive'`, adds a clip that `clip:toAdditive(reference)` made, as [additive layers](#additive-layers) explain.
+- The `mask` names the bones that the layer moves, each with a weight from 0 to 1, and a bone it leaves out keeps what the layers under it wrote. Without a mask the layer moves every bone.
+- `animator:fadeLayer(name, weight, seconds)` moves the weight evenly over the seconds, so a wave comes in and goes out without a jump, and a paused animator holds the fade with the clips.
+- Layers move bones alone. The tracks of nodes follow the clip of the animator.
+
+```lua
+animator:addClip(walk)
+animator:addClip(wave)
+animator.clip = walk.name
+animator:addLayer('wave', {clip = wave.name, mode = 'additive', weight = 0, mask = {RightShoulder = 1, RightArm = 1, RightHand = 1}})
+animator:fadeLayer('wave', 1, 0.3)
+```
+
+A frame that plays the same layers allocates nothing, and a layer binds only the tracks of the bones of its mask, so a layer of an arm costs the tracks of the arm.
 
 ## Nodes that follow a bone
 
@@ -368,7 +389,7 @@ Sampling, posing, palettes, skinning and morphing run in C++, and nothing alloca
 
 ## From C++
 
-The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes3d::Component3D` of an animator, whose type `plugins::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
+The C++ types live in `haylen/3d/animation/`, in the namespace `haylen::animation3d`: `Track3D`, `Clip3D`, `ClipPlayer3D`, `Skeleton3D`, `Pose3D`, `PoseSampler3D`, which binds a clip to a skeleton once for many characters, `Skin3D`, `SkinWeights3D`, `Skinning3D`, `PoseBatch3D`, `MorphTargets3D` and the enum `FaceExpression3D`. The handle `Animator3D` wraps the `nodes3d::Component3D` of an animator, whose type `plugins::Animation3DPlugin::getAnimatorType()` returns, next to `getBoneAttachmentType()`, its `addLayer` takes an `Animator3D::Layer` with its `Mode`, and its `onEvent` and `onComplete` connect slots to its events. A clip is shared data, so players hold it as a `std::shared_ptr<const Clip3D>`, and its sample writes into a span of floats with a cursor for each track. Sampling allocates nothing, and an update of a player allocates nothing once its events of one update fit what earlier updates held. The functions that make clips, skeletons, skins, skin weights and morph targets of a glTF document refuse what the file gives wrong with the `gltf::ReadError` of the reader, whose `Problem` names the kind of mistake, and refuse a wrong call, such as an index that the document lacks or a skeleton of another skin, with `std::out_of_range` or `std::invalid_argument`.
 
 ```cpp
 #include <memory>

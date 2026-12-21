@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <string_view>
+
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -16,7 +19,7 @@ template <> struct Type<haylen::animation3d::Animator3D> {
 
 namespace haylen::lua::animation3d {
 
-// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
+// Installs the `Animator3D` class of `haylen.animation3d`, the handle of the `animator` component of a 3D node: its clips, the clip it plays by name with its time, speed and loop mode, its layers with their weights and fades, its skeleton with the model matrices of its pose, the values of its tracks, and listeners with owners for its events.
 class Animator3DBinding final {
   public:
     static void install(lua_State* L);
@@ -25,6 +28,9 @@ class Animator3DBinding final {
     static int create(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 6> kLayerFields{"clip", "mode", "weight", "mask", "loop", "speed"};
+    static constexpr const char* kMaskError = "The mask of a layer is a table of the weights of bones by their names, such as {Spine = 1, Neck = 0.5}.";
+
     [[nodiscard]] static haylen::animation3d::Animator3D& check(lua_State* L);
 
     static int valid(lua_State* L);
@@ -45,6 +51,12 @@ class Animator3DBinding final {
     static int clips(lua_State* L);
     static int addClip(lua_State* L);
     static int removeClip(lua_State* L);
+    static int addLayer(lua_State* L);
+    static int removeLayer(lua_State* L);
+    static int layers(lua_State* L);
+    static int layerWeight(lua_State* L);
+    static int fadeLayer(lua_State* L);
+    [[nodiscard]] static haylen::animation3d::Animator3D::Layer readLayer(lua_State* L, int index);
     static int value(lua_State* L);
     static int modelMatrix(lua_State* L);
     static int on(lua_State* L);

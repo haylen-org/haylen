@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -12,13 +16,35 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/nodes/Component3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::animation3d {
 
-// Handle to the `animator` component of a 3D node, which `Animation3DPlugin::getAnimatorType` names. The animator holds the clips that the app gives it and plays one of them by name in the update phase of the 3D nodes plugin. It writes the position, rotation and scale tracks of the bones of its skeleton into its pose, and those of the nodes of its subtree, found by their names when a clip starts, into the nodes. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the clips and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its clips from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
+// Handle to the `animator` component of a 3D node, which `Animation3DPlugin::getAnimatorType` names. The animator holds the clips that the app gives it and plays one of them by name in the update phase of the 3D nodes plugin. It writes the position, rotation and scale tracks of the bones of its skeleton into its pose, over the rest pose of the bones that no clip moves, then puts its layers over them in order, and writes the tracks of the nodes of its subtree, found by their names when a clip starts, into the nodes. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the clips, the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its clips and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator3D final {
   public:
+    // A layer over the clip of the animator, which plays a clip of its own and puts it over the bones of the skeleton by its weight, after the clip of the animator and the layers added before it. Layers move bones alone, while the tracks of nodes follow the clip of the animator.
+    struct Layer {
+        // How the layer puts its clip over the layers under it: it moves each bone toward the clip, or adds an additive clip that `Clip3D::toAdditive` made, as a wave over a walk.
+        enum class Mode : std::uint8_t {
+            Override,
+            Additive,
+        };
+
+        // The name of a clip of the animator.
+        std::string clip{};
+        Mode mode = Mode::Override;
+
+        // How much of the layer shows, from 0 to 1.
+        float weight = 1.0F;
+
+        // The bones that the layer moves by their names, each with a weight of its own from 0 to 1, while a bone it leaves out keeps what the layers under it wrote. An empty mask moves every bone.
+        std::map<std::string, float, std::less<>> mask{};
+        ClipPlayer3D::Loop loop = ClipPlayer3D::Loop::Loop;
+        float speed = 1.0F;
+    };
+
     // Throws `std::invalid_argument` for a component of another type.
     explicit Animator3D(nodes3d::Component3D animator);
 
@@ -47,7 +73,7 @@ class Animator3D final {
     [[nodiscard]] bool isPlaying() const;
     [[nodiscard]] std::shared_ptr<const Clip3D> getPlayingClip() const;
 
-    // These work as those of `ClipPlayer3D`, with its errors. While no clip plays, they set how the next clip starts.
+    // These work as those of `ClipPlayer3D`, with its errors. While no clip plays, they set how the next clip starts. A paused animator holds the time and the fades of its layers too.
     [[nodiscard]] float getTime() const;
     void setTime(float value);
     [[nodiscard]] float getSpeed() const;
@@ -68,7 +94,22 @@ class Animator3D final {
     // The pose of the skeleton as of the last update, with its model matrices computed, or null without a skeleton.
     [[nodiscard]] const Pose3D* getPose() const;
 
-    // Calls the slot for each event that the playing clip passes and for the end of a clip that plays once, after the update phase of the frame.
+    // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, a clip that the animator lacks, a weight or a weight of the mask outside 0 to 1, a speed that is not finite and a bone of the mask that the skeleton lacks.
+    void addLayer(std::string_view name, const Layer& layer);
+
+    // Removes the layer of the name, or does nothing without one.
+    void removeLayer(std::string_view name);
+
+    // The names of the layers, from the lowest to the highest.
+    [[nodiscard]] std::vector<std::string> getLayers() const;
+
+    // The weight of the layer of the name as of the last update. Throws `std::invalid_argument` for a name of no layer.
+    [[nodiscard]] float getLayerWeight(std::string_view name) const;
+
+    // Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a layer comes in and goes out without a jump. Throws `std::invalid_argument` for a name of no layer, a weight outside 0 to 1 and seconds that are not finite or below zero.
+    void fadeLayer(std::string_view name, float weight, float seconds = 0.0F);
+
+    // Calls the slot for each event that the playing clip or a clip of a layer passes and for the end of such a clip that plays once, after the update phase of the frame.
     core::Connection onEvent(core::Signal<const Clip3D::Event&>::Slot slot, core::Signal<const Clip3D::Event&>::Options options = {});
     core::Connection onComplete(core::Signal<>::Slot slot, core::Signal<>::Options options = {});
 
@@ -81,3 +122,11 @@ class Animator3D final {
 };
 
 } // namespace haylen::animation3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::animation3d::Animator3D::Layer::Mode> : EnumTable<haylen::animation3d::Animator3D::Layer::Mode> {
+    static constexpr std::array<Entry, 2> kNames{{{"override", Value::Override}, {"additive", Value::Additive}}};
+};
+
+} // namespace haylen::core

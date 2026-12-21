@@ -13,12 +13,15 @@
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/Component3D.hpp"
+#include "haylen/3d/nodes/ComponentStore3D.hpp"
+#include "haylen/3d/nodes/ComponentType3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/Nodes3DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SpinnerComponent3D.hpp"
 
@@ -38,6 +41,15 @@ class Animator3DTest : public ::testing::Test {
         std::vector<Track3D> tracks;
         tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}));
         return std::make_shared<const Clip3D>(Clip3D({.name = "reach", .tracks = std::move(tracks)}));
+    }
+
+    // A clip that holds the root and the hand at one place, for the layers over the reach.
+    static std::shared_ptr<const Clip3D> hold(std::string name, math::Vec3 place) {
+        std::vector<Track3D> tracks;
+        for (const char* bone : {"Root", "Hand"}) {
+            tracks.push_back(Track3D({.target = bone, .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {place.x, place.y, place.z, place.x, place.y, place.z}}));
+        }
+        return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(tracks)}));
     }
 
     static std::shared_ptr<const Skeleton3D> arm() {
@@ -194,6 +206,91 @@ TEST_F(Animator3DTest, CopiesItsClipsTimeAndSkeletonToAClone) {
     app.frames(15, 1.0 / 60.0);
     EXPECT_NEAR(hinge.getPosition().y, 0.5F, 1e-3F);
     EXPECT_NEAR(copy.find("Hinge").getPosition().y, 0.25F, 1e-3F);
+}
+
+// The layers go over the clip in order: an override layer moves the bones of its mask toward its clip by its weight, an additive layer adds its clip, and the bones that no clip moves stand at their rest.
+TEST_F(Animator3DTest, PutsItsLayersOverItsClipByWeightAndMask) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    animator.addClip(hold("lift", {0.0F, 1.0F, 0.0F}));
+    animator.addClip(hold("wave", {0.0F, 0.0F, 1.0F}));
+    animator.setClip("reach");
+    animator.addLayer("lift", {.clip = "lift", .weight = 0.5F, .mask = {{"Hand", 1.0F}}});
+    animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive, .mask = {{"Hand", 0.5F}}});
+    EXPECT_EQ(animator.getLayers(), (std::vector<std::string>{"lift", "wave"}));
+    app.frames(30, 1.0 / 60.0);
+
+    const Pose3D* pose = animator.getPose();
+    ASSERT_NE(pose, nullptr);
+    const math::Vec3 hand = pose->getLocalTransforms()[1].position;
+    EXPECT_NEAR(hand.x, 0.75F, 1e-3F);
+    EXPECT_NEAR(hand.y, 0.5F, 1e-3F);
+    EXPECT_NEAR(hand.z, 0.5F, 1e-3F);
+    EXPECT_NEAR(pose->getLocalTransforms()[0].position.getLength(), 0.0F, 1e-6F);
+
+    // A fade moves the weight evenly over its seconds, and a paused animator holds it.
+    animator.fadeLayer("lift", 0.0F, 0.5F);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getLayerWeight("lift"), 0.25F, 1e-3F);
+    animator.setPaused(true);
+    app.frames(15, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getLayerWeight("lift"), 0.25F, 1e-3F);
+    animator.setPaused(false);
+    app.frames(30, 1.0 / 60.0);
+    EXPECT_EQ(animator.getLayerWeight("lift"), 0.0F);
+
+    // A clone keeps the layers, and a removed layer leaves the clip alone.
+    const nodes3d::Node3D copy = character.clone();
+    EXPECT_EQ(Animator3D(copy.findComponent(plugin().getAnimatorType())).getLayers(), animator.getLayers());
+    animator.removeLayer("wave");
+    app.frames(1, 1.0 / 60.0);
+    EXPECT_NEAR(animator.getPose()->getLocalTransforms()[1].position.z, 0.0F, 1e-6F);
+}
+
+TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    animator.addClip(hold("wave", {0.0F, 0.0F, 1.0F}));
+    animator.setClip("reach");
+    animator.addLayer("wave", {.clip = "wave", .mode = Animator3D::Layer::Mode::Additive});
+    animator.fadeLayer("wave", 0.0F, 1.0F);
+    tree->getComponents().run(nodes3d::ComponentType3D::Phase::Update, 1.0F / 60.0F);
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 10; ++frame) {
+        tree->getComponents().run(nodes3d::ComponentType3D::Phase::Update, 1.0F / 60.0F);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    animator.addLayer("reach", {.clip = "reach", .mask = {{"Hand", 1.0F}}});
+    EXPECT_THROW(animator.addLayer("reach", {.clip = "reach"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("", {.clip = "reach"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("wave", {.clip = "wave"}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("heavy", {.clip = "reach", .weight = 2.0F}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("tail", {.clip = "reach", .mask = {{"Tail", 1.0F}}}), std::invalid_argument);
+    EXPECT_THROW(animator.addLayer("half", {.clip = "reach", .mask = {{"Hand", -1.0F}}}), std::invalid_argument);
+    EXPECT_THROW((void)animator.getLayerWeight("wave"), std::invalid_argument);
+    EXPECT_THROW(animator.fadeLayer("reach", 1.0F, -1.0F), std::invalid_argument);
+    EXPECT_THROW(animator.fadeLayer("reach", 1.5F), std::invalid_argument);
+
+    // A skeleton without a bone of a mask is refused, and the animator keeps the one it had.
+    const std::shared_ptr<const Skeleton3D> held = animator.getSkeleton();
+    EXPECT_THROW(animator.setSkeleton(std::make_shared<const Skeleton3D>(std::vector<Skeleton3D::Bone>{{.name = "Root"}})), std::invalid_argument);
+    EXPECT_EQ(animator.getSkeleton(), held);
 }
 
 TEST_F(Animator3DTest, RefusesWhatItCannotPlay) {

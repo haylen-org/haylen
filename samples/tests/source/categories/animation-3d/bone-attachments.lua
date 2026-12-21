@@ -105,6 +105,15 @@ Attachments.clipTurns = {
     }},
 }
 
+-- The wave of the left hand that an additive layer puts over any clip: the turns of the arm from its rest, which the layer adds to the arm of the clip under it.
+Attachments.hello = {duration = 1.4, turns = {
+    {bone = 'UpperArmL', axis = {0, 0, 1}, angles = {0, 2.5, 2.3, 2.5, 2.3, 2.5, 0}},
+    {bone = 'ForearmL', axis = {0, 0, 1}, angles = {0, 0.3, -0.4, 0.3, -0.4, 0.3, 0}},
+}}
+
+-- How long the layer of the wave takes to come in and go out, in seconds.
+Attachments.helloFade = 0.4
+
 function Attachments:enter()
     self.bone = 'HandR'
     self.lift = 0
@@ -120,6 +129,10 @@ function Attachments:enter()
     for name, turns in pairs(Attachments.clipTurns) do
         self.animator:addClip(Attachments.clipOf(name, turns))
     end
+    local hello = Attachments.clipOf('hello', Attachments.hello)
+    self.animator:addClip(hello:toAdditive(hello, {time = 0}))
+    self.animator:addLayer('hello', {clip = 'hello', mode = 'additive', weight = 0, mask = {UpperArmL = 1, ForearmL = 1}})
+    self.waving = false
 
     local world = self:renderWorld()
     self:ground({size = m.vec2(5.6, 5.6), center = m.vec2(0, 0)})
@@ -148,7 +161,7 @@ function Attachments:enter()
     self:legend({{'#FFB899F2', 'Bones of the animator'}})
 
     self:frame({
-        hint = 'The puppet is a tree of nodes, and each limb follows its bone through a bone attachment, so the animator moves the skeleton and nothing else. Hand the flag to another bone, lift it and turn it by its offset, and drag the puppet: the lilac dots are the bones that the animator reports.',
+        hint = 'The puppet is a tree of nodes, and each limb follows its bone through a bone attachment, so the animator moves the skeleton and nothing else. Hand the flag to another bone, lift it and turn it by its offset, fade in the wave of the left hand, an additive layer over any clip, and drag the puppet: the lilac dots are the bones that the animator reports.',
         act = 'Walk the puppet there',
         code = self:source(),
         controls = {
@@ -156,6 +169,7 @@ function Attachments:enter()
             ui.formField{label = 'Bone of the flag', ui.stepper{id = 'bone', items = Attachments.boneItems, selected = self.bone, wrap = true, onChange = function(event) self:setBone(event.value) end}},
             ui.formField{label = 'Lift of the flag (m)', ui.slider{id = 'lift', min = -0.3, max = 0.3, step = 0.01, value = 0, showValue = true, decimals = 2, onChange = function(event) self:setOffset(event.value, self.turn) end}},
             ui.formField{label = 'Turn of the flag (degrees)', ui.slider{id = 'turn', min = -180, max = 180, step = 5, value = 0, showValue = true, onChange = function(event) self:setOffset(self.lift, event.value) end}},
+            ui.toggle{id = 'hello', text = 'Wave the left hand on a layer', checked = false, onChange = function(event) self:setWaving(event.checked) end},
             ui.toggle{id = 'bones', text = 'Show the bones', checked = true, onChange = function(event) self.showBones = event.checked end},
             ui.toggle{id = 'paused', text = 'Paused', checked = false, onChange = function(event) self.animator.paused = event.checked end},
         },
@@ -216,6 +230,13 @@ function Attachments:limbPlace(limb)
     return parts.rod(m.vec3(0, 0, 0), m.vec3(child.position.x, child.position.y, child.position.z), limb.radius)
 end
 
+-- Fades the additive layer of the wave in or out over the clip that plays.
+function Attachments:setWaving(waving)
+    self.waving = waving
+    self.animator:fadeLayer('hello', waving and 1 or 0, Attachments.helloFade)
+    self:setCode(self:source())
+end
+
 function Attachments:setBone(bone)
     self.bone = bone
     self.holder:set('bone', bone)
@@ -262,6 +283,8 @@ function Attachments:source()
         string.format("holder:set('offsetPosition', grip.position + tilt:rotate(m.vec3(0, %.2f, 0)))", self.lift),
         "holder:set('offsetRotation', tilt)",
         string.format("local hand = puppet.worldMatrix * animator:modelMatrix('%s')", self.bone),
+        "animator:addLayer('hello', {clip = 'hello', mode = 'additive', weight = 0, mask = {UpperArmL = 1, ForearmL = 1}})",
+        string.format("animator:fadeLayer('hello', %d, %.1f)  -- The wave of the left hand.", self.waving and 1 or 0, Attachments.helloFade),
     }
     return table.concat(lines, '\n')
 end
@@ -283,7 +306,7 @@ function Attachments:update(dt)
 
     local bone = (self.puppet.worldMatrix * self.animator:modelMatrix(self.bone)):translation()
     local flag = self.flag.worldPosition
-    self:status(string.format('The animator plays %s at %.2f s. The bone %s stands at (%.2f, %.2f, %.2f) and the flag at (%.2f, %.2f, %.2f), %.2f m from it.', self.animator.clip, self.animator.time, self.bone, bone.x, bone.y, bone.z, flag.x, flag.y, flag.z, (flag - bone):length()))
+    self:status(string.format('The animator plays %s at %.2f s with the wave at %.2f. The bone %s stands at (%.2f, %.2f, %.2f) and the flag at (%.2f, %.2f, %.2f), %.2f m from it.', self.animator.clip, self.animator.time, self.animator:layerWeight('hello'), self.bone, bone.x, bone.y, bone.z, flag.x, flag.y, flag.z, (flag - bone):length()))
 end
 
 -- The flag lands where the bone of the last update stands in the space of the puppet, moved by its offset: the update keeps the place it expects, and the next update compares it with where the attachment put the flag, in the space of the puppet, so a drag of the puppet between the two updates changes nothing.

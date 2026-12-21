@@ -1,10 +1,13 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "3d/animation/AnimatorComponent3D.hpp"
 
@@ -30,9 +33,15 @@ void Animator3D::addClip(std::shared_ptr<const Clip3D> clip) {
     }
 
     const bool named = clip->getName() == target.animator.clip;
+    const std::string name = clip->getName();
     target.animator.clips.push_back(std::move(clip));
     if (named && !target.animator.player) {
         target.pool.start(target.animator);
+    }
+    for (AnimatorComponent3D::Layer& layer : target.animator.layers) {
+        if (!layer.player && layer.settings.clip == name) {
+            target.pool.startLayer(target.animator, layer);
+        }
     }
 }
 
@@ -46,6 +55,11 @@ void Animator3D::removeClip(std::string_view name) {
     target.animator.clips.erase(found);
     if (target.animator.player && target.animator.player->getClip().getName() == name) {
         target.pool.start(target.animator);
+    }
+    for (AnimatorComponent3D::Layer& layer : target.animator.layers) {
+        if (layer.player && layer.player->getClip().getName() == name) {
+            target.pool.startLayer(target.animator, layer);
+        }
     }
 }
 
@@ -125,6 +139,49 @@ void Animator3D::setSkeleton(std::shared_ptr<const Skeleton3D> value) {
 const Pose3D* Animator3D::getPose() const {
     const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
     return animator.pose ? &*animator.pose : nullptr;
+}
+
+void Animator3D::addLayer(std::string_view name, const Layer& layer) {
+    const AnimatorComponent3D::Target target = AnimatorComponent3D::find(component);
+    target.pool.addLayer(target.animator, name, layer);
+}
+
+void Animator3D::removeLayer(std::string_view name) {
+    std::erase_if(AnimatorComponent3D::find(component).animator.layers, [name](const AnimatorComponent3D::Layer& layer) { return layer.name == name; });
+}
+
+std::vector<std::string> Animator3D::getLayers() const {
+    std::vector<std::string> names;
+    for (const AnimatorComponent3D::Layer& layer : AnimatorComponent3D::find(component).animator.layers) {
+        names.push_back(layer.name);
+    }
+
+    return names;
+}
+
+float Animator3D::getLayerWeight(std::string_view name) const {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    return AnimatorComponent3D::Pool::getLayer(animator, name).settings.weight;
+}
+
+void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    AnimatorComponent3D::Layer& layer = AnimatorComponent3D::Pool::getLayer(animator, name);
+    if (!(weight >= 0.0F && weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the layer \"{}\" must be from 0 to 1, while it was given {}.", name, weight));
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument(std::format("The layer \"{}\" fades over a finite number of seconds from zero, while it was given {}.", name, seconds));
+    }
+
+    layer.target = weight;
+    if (seconds == 0.0F) {
+        layer.settings.weight = weight;
+        layer.rate = 0.0F;
+        return;
+    }
+
+    layer.rate = std::abs(weight - layer.settings.weight) / seconds;
 }
 
 core::Connection Animator3D::onEvent(core::Signal<const Clip3D::Event&>::Slot slot, core::Signal<const Clip3D::Event&>::Options options) {
