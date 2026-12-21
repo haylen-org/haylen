@@ -85,9 +85,9 @@ end
 -- Switches the fountain between a steady stream and bursts of sparks every half second.
 function Particles:fire(mode)
     if mode == 'bursts' then
-        self.spray:setOptions({rate = 0, bursts = {{time = 0, count = 80, cycles = 10, interval = 0.5}}})
+        self.spray:setOptions({rate = 0, cycle = 'loop', duration = 0.5, bursts = {{time = 0, count = 80}}})
     else
-        self.spray:setOptions({rate = 160, bursts = {}})
+        self.spray:setOptions({rate = 160, cycle = 'endless', bursts = {}})
     end
     self.spray:restart()
 end

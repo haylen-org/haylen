@@ -28,10 +28,10 @@ using haylen::particles3d::Emitter3D;
 void Emitter3DBinding::readOption(lua_State* L, std::string_view key, Emitter3D::Options& options) {
     if (key == "maxParticles") {
         lua::Table::readValue(L, key, options.maxParticles);
+    } else if (key == "cycle") {
+        lua::Table::readValue(L, key, options.cycle);
     } else if (key == "duration") {
         lua::Table::readValue(L, key, options.duration);
-    } else if (key == "looping") {
-        lua::Table::readValue(L, key, options.looping);
     } else if (key == "rate") {
         lua::Table::readValue(L, key, options.rate);
     } else if (key == "bursts") {

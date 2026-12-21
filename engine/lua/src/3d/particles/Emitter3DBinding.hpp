@@ -25,7 +25,7 @@ class Emitter3DBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 21> kFields{"maxParticles", "duration", "looping", "rate", "bursts", "shape", "radius", "size", "angle", "space", "lifetime", "speed", "gravity", "drag", "inheritVelocity", "startSize", "endSize", "rotation", "spin", "startColor", "endColor"};
+    static constexpr std::array<std::string_view, 21> kFields{"maxParticles", "cycle", "duration", "rate", "bursts", "shape", "radius", "size", "angle", "space", "lifetime", "speed", "gravity", "drag", "inheritVelocity", "startSize", "endSize", "rotation", "spin", "startColor", "endColor"};
     static constexpr std::array<std::string_view, 4> kBurstFields{"time", "count", "cycles", "interval"};
 
     static int open(lua_State* L);

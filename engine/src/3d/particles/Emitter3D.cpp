@@ -62,8 +62,13 @@ void Emitter3D::validate(const Options& value) const {
     }
 
     const bool sizes = value.size.x >= 0.0F && value.size.y >= 0.0F && value.size.z >= 0.0F && value.startSize.min >= 0.0F && value.endSize.min >= 0.0F;
-    if (value.duration <= 0.0F || value.rate < 0.0F || value.radius < 0.0F || value.drag < 0.0F || value.speed.min < 0.0F || value.lifetime.min <= 0.0F || !sizes) {
-        throw std::invalid_argument("An emitter of 3D needs a duration and lifetimes above 0, and a rate, a radius, a size, a drag, speeds and particle sizes of 0 or more.");
+    if (value.duration < 0.0F || value.rate < 0.0F || value.radius < 0.0F || value.drag < 0.0F || value.speed.min < 0.0F || value.lifetime.min <= 0.0F || !sizes) {
+        throw std::invalid_argument("An emitter of 3D needs lifetimes above 0, and a duration, a rate, a radius, a size, a drag, speeds and particle sizes of 0 or more.");
+    }
+
+    const bool cycles = value.cycle != Cycle::Endless;
+    if (cycles && value.duration < kMinimumCycle) {
+        throw std::invalid_argument("An emitter of 3D that plays once or loops needs a duration of at least 0.001 seconds.");
     }
 
     if (value.angle < 0.0F || value.angle > math::Math::kPi / 2.0F) {
@@ -73,6 +78,11 @@ void Emitter3D::validate(const Options& value) const {
     for (const Burst& burst : value.bursts) {
         if (!std::isfinite(burst.time) || !std::isfinite(burst.interval) || burst.time < 0.0F || burst.cycles < 1 || (burst.cycles > 1 && burst.interval <= 0.0F)) {
             throw std::invalid_argument("A burst of an emitter of 3D needs a time of 0 or more, at least 1 cycle and an interval above 0 for more than one cycle.");
+        }
+
+        const float last = burst.time + burst.interval * static_cast<float>(burst.cycles - 1);
+        if (cycles && last > value.duration) {
+            throw std::invalid_argument("The bursts of an emitter of 3D that plays once or loops fire inside its cycle.");
         }
     }
 }
@@ -173,33 +183,42 @@ void Emitter3D::update(float deltaSeconds) {
 
     removeExpired();
 
-    if (emitting && (options.looping || time < options.duration)) {
-        // The cycle wraps within one update as often as the update spans it, so a long update fires every burst it passed.
-        float from = time;
-        float remaining = deltaSeconds;
-        std::size_t count = 0;
-        while (remaining > 0.0F) {
-            const float to = std::min(from + remaining, options.duration);
-            count += takeBursts(from, to);
-            remaining -= to - from;
-            from = to;
-            if (from < options.duration) {
-                break;
-            }
+    if (!emitting || (options.cycle == Cycle::Once && time >= options.duration)) {
+        return;
+    }
 
-            if (!options.looping) {
-                break;
-            }
+    const std::size_t count = advanceCycle(deltaSeconds);
+    rateCarry += options.rate * deltaSeconds;
+    const auto steady = static_cast<std::size_t>(rateCarry);
+    rateCarry -= static_cast<float>(steady);
+    spawn(count + steady, inherited);
+}
 
-            from = 0.0F;
+// Moves the time of the cycle and returns the particles of the bursts it passed. The cycle of a loop wraps within one update as often as the update spans it, so a long update fires every burst it passed.
+std::size_t Emitter3D::advanceCycle(float deltaSeconds) {
+    if (options.cycle == Cycle::Endless) {
+        const std::size_t count = takeBursts(time, time + deltaSeconds);
+        time += deltaSeconds;
+        return count;
+    }
+
+    float from = time;
+    float remaining = deltaSeconds;
+    std::size_t count = 0;
+    while (remaining > 0.0F) {
+        const float to = std::min(from + remaining, options.duration);
+        count += takeBursts(from, to);
+        remaining -= to - from;
+        from = to;
+        if (from < options.duration || options.cycle == Cycle::Once) {
+            break;
         }
 
-        rateCarry += options.rate * deltaSeconds;
-        const auto steady = static_cast<std::size_t>(rateCarry);
-        rateCarry -= static_cast<float>(steady);
-        time = from;
-        spawn(count + steady, inherited);
+        from = 0.0F;
     }
+
+    time = from;
+    return count;
 }
 
 // A particle whose life ended takes the place of the last one, so removing allocates nothing and the order of the others changes only where one ended.
@@ -254,7 +273,7 @@ bool Emitter3D::isAlive() const noexcept {
         return true;
     }
 
-    return emitting && (options.looping || time < options.duration);
+    return emitting && (options.cycle != Cycle::Once || time < options.duration);
 }
 
 void Emitter3D::writeTo(graphics3d::RenderWorld3D& world, graphics3d::MeshInstance3D instance, std::optional<math::Vec3> eye) {

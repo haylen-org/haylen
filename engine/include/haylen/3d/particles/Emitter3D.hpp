@@ -44,6 +44,13 @@ class Emitter3D final {
         Local,
     };
 
+    // How long the emitter emits: an endless emitter emits until it stops emitting and fires each burst once, and an emitter that plays once or loops emits for its duration, firing its bursts at their times, and then stops or starts the cycle again.
+    enum class Cycle : std::uint8_t {
+        Endless,
+        Once,
+        Loop,
+    };
+
     // A burst of `count` particles `time` seconds into the cycle, which repeats `cycles` times every `interval` seconds.
     struct Burst {
         float time = 0.0F;
@@ -52,11 +59,11 @@ class Emitter3D final {
         float interval = 0.0F;
     };
 
-    // How the emitter emits and how its particles move and look. The cycle of the emitter lasts `duration` seconds and starts again when it loops, `rate` particles leave each second while it emits, and its bursts fire in each cycle. Each particle lives for a lifetime picked in its range, leaves at a speed picked in its range, falls by `gravity`, slows by the share `drag` of its speed each second and takes the share `inheritVelocity` of the velocity of the emitter. Its size in meters goes from its start size to its end size and its color in sRGB from the start color to the end color over its life, and it turns from its rotation by its spin in radians per second around the line of sight.
+    // How the emitter emits and how its particles move and look. The cycle of an emitter that plays once or loops lasts `duration` seconds, `rate` particles leave each second while it emits, and its bursts fire in each cycle. Each particle lives for a lifetime picked in its range, leaves at a speed picked in its range, falls by `gravity`, slows by the share `drag` of its speed each second and takes the share `inheritVelocity` of the velocity of the emitter. Its size in meters goes from its start size to its end size and its color in sRGB from the start color to the end color over its life, and it turns from its rotation by its spin in radians per second around the line of sight.
     struct Options {
         std::size_t maxParticles = 1000;
-        float duration = 5.0F;
-        bool looping = true;
+        Cycle cycle = Cycle::Endless;
+        float duration = 1.0F;
         float rate = 10.0F;
         std::vector<Burst> bursts{};
         Shape shape = Shape::Point;
@@ -80,6 +87,9 @@ class Emitter3D final {
     // The most particles of one emitter, which a batch draws in one call.
     static constexpr std::size_t kMaxParticles = 65536;
 
+    // The shortest cycle of an emitter that plays once or loops, in seconds.
+    static constexpr float kMinimumCycle = 0.001F;
+
     // Throws `std::invalid_argument` as `setOptions` does. The seed picks every random choice, so two emitters of one seed and the same updates move the same.
     explicit Emitter3D(Options value, std::uint64_t seed = 0);
 
@@ -87,7 +97,7 @@ class Emitter3D final {
         return options;
     }
 
-    // Throws `std::invalid_argument` for more than `kMaxParticles` or no particles, numbers that are not finite, a duration that is not above 0, a rate, radius, size, angle, drag, speed, lifetime, size or burst time below 0, a lifetime that is not above 0, an angle past a right angle, a range whose minimum lies above its maximum, a burst of fewer than 1 cycle, more than one cycle without an interval above 0 and colors that are not finite. Particles alive keep what they picked.
+    // Throws `std::invalid_argument` for more than `kMaxParticles` or no particles, numbers that are not finite, a duration below 0, a cycle that plays once or loops shorter than `kMinimumCycle` or with a burst past its end, a rate, radius, size, angle, drag, speed, lifetime, size or burst time below 0, a lifetime that is not above 0, an angle past a right angle, a range whose minimum lies above its maximum, a burst of fewer than 1 cycle, more than one cycle without an interval above 0 and colors that are not finite. Particles alive keep what they picked.
     void setOptions(Options value);
 
     // Spawns particles at once, as many as `maxParticles` leaves room for.
@@ -134,6 +144,7 @@ class Emitter3D final {
     [[nodiscard]] std::pair<math::Vec3, math::Vec3> pickSpawn();
     [[nodiscard]] float pick(math::FloatRange range);
     [[nodiscard]] std::size_t takeBursts(float from, float to) const;
+    [[nodiscard]] std::size_t advanceCycle(float deltaSeconds);
     void removeExpired();
 
     Options options;
@@ -167,6 +178,10 @@ template <> struct EnumNames<haylen::particles3d::Emitter3D::Shape> : EnumTable<
 
 template <> struct EnumNames<haylen::particles3d::Emitter3D::Space> : EnumTable<haylen::particles3d::Emitter3D::Space> {
     static constexpr std::array<Entry, 2> kNames{{{"world", Value::World}, {"local", Value::Local}}};
+};
+
+template <> struct EnumNames<haylen::particles3d::Emitter3D::Cycle> : EnumTable<haylen::particles3d::Emitter3D::Cycle> {
+    static constexpr std::array<Entry, 3> kNames{{{"endless", Value::Endless}, {"once", Value::Once}, {"loop", Value::Loop}}};
 };
 
 } // namespace haylen::core

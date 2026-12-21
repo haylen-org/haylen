@@ -27,10 +27,10 @@ Returns a new emitter. The table `options` is optional and takes these keys, whe
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `maxParticles` | integer | `1000` | The most particles alive at once, from 1 to 65536. |
-| `duration` | number | `5` | The seconds of one cycle, above 0. |
-| `looping` | boolean | `true` | Whether the cycle starts again at its end. |
+| `cycle` | string | `'endless'` | How long the emitter emits: `'endless'` until it stops emitting, with each burst fired once, `'once'` for one cycle of `duration`, and `'loop'` in cycles of `duration` that start again at their end. |
+| `duration` | number | `1` | The seconds of one cycle of `'once'` and `'loop'`, at least 0.001 for them. An endless emitter has no cycle. |
 | `rate` | number | `10` | The particles that leave each second while the emitter emits. |
-| `bursts` | list | none | Bursts of the cycle, tables `{time, count, cycles, interval}`: `count` particles, `10` by default, `time` seconds into the cycle, `0` by default, repeated `cycles` times, `1` by default, every `interval` seconds. |
+| `bursts` | list | none | Bursts of the cycle, which fire inside the cycle of `'once'` and `'loop'`, tables `{time, count, cycles, interval}`: `count` particles, `10` by default, `time` seconds into the cycle, `0` by default, repeated `cycles` times, `1` by default, every `interval` seconds. |
 | `shape` | string | `'point'` | Where particles start: `'point'`, `'sphere'`, `'hemisphere'`, `'box'`, `'cone'` or `'ring'`, as the [guide](../3d/particles.md#shapes) shows. |
 | `radius` | number | `0.5` | The radius in meters of a sphere, a hemisphere, the base of a cone or a ring. |
 | `size` | `Vec3` | `{1, 1, 1}` | The size in meters of a box. |
@@ -46,7 +46,7 @@ Returns a new emitter. The table `options` is optional and takes these keys, whe
 | `spin` | range | `0` | The turn of a particle in radians per second. |
 | `startColor`, `endColor` | `Color` | white, and white with alpha 0 | The color in sRGB at the birth and at the end of a particle, which tints its copy. |
 
-The integer `seed`, `0` by default, picks every random choice, so two emitters of one seed and the same updates move the same. An unknown option raises `Unknown option "<key>".`, an unknown shape or space raises an error that names it, and values out of their ranges raise sentences such as `An emitter of 3D holds from 1 to 65536 particles.`, `The options of an emitter of 3D need finite numbers and ranges whose minimum is at most their maximum.`, `An emitter of 3D needs a duration and lifetimes above 0, and a rate, a radius, a size, a drag, speeds and particle sizes of 0 or more.`, `The angle of the cone of an emitter of 3D lies from 0 to a right angle in radians.` and `A burst of an emitter of 3D needs a time of 0 or more, at least 1 cycle and an interval above 0 for more than one cycle.`
+The integer `seed`, `0` by default, picks every random choice, so two emitters of one seed and the same updates move the same. An unknown option raises `Unknown option "<key>".`, an unknown shape or space raises an error that names it, and values out of their ranges raise sentences such as `An emitter of 3D holds from 1 to 65536 particles.`, `The options of an emitter of 3D need finite numbers and ranges whose minimum is at most their maximum.`, `An emitter of 3D needs lifetimes above 0, and a duration, a rate, a radius, a size, a drag, speeds and particle sizes of 0 or more.`, `An emitter of 3D that plays once or loops needs a duration of at least 0.001 seconds.`, `The angle of the cone of an emitter of 3D lies from 0 to a right angle in radians.`, `A burst of an emitter of 3D needs a time of 0 or more, at least 1 cycle and an interval above 0 for more than one cycle.` and `The bursts of an emitter of 3D that plays once or loops fire inside its cycle.`
 
 ```lua
 local m = require('haylen.math')

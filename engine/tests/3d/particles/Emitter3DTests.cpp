@@ -38,7 +38,7 @@ TEST_F(Emitter3DTest, EmitsItsRateOverTimeWhateverTheSteps) {
 
 // Bursts fire at their times in each cycle, every cycle of a burst that repeats, and again when the cycle loops.
 TEST_F(Emitter3DTest, FiresItsBurstsInEveryCycle) {
-    Emitter3D emitter({.duration = 1.0F, .rate = 0.0F, .bursts = {{.time = 0.25F, .count = 4, .cycles = 2, .interval = 0.5F}}, .lifetime = {10.0F, 10.0F}});
+    Emitter3D emitter({.cycle = Emitter3D::Cycle::Loop, .duration = 1.0F, .rate = 0.0F, .bursts = {{.time = 0.25F, .count = 4, .cycles = 2, .interval = 0.5F}}, .lifetime = {10.0F, 10.0F}});
     emitter.update(0.3F);
     EXPECT_EQ(emitter.getCount(), 4U);
     emitter.update(0.5F);
@@ -47,8 +47,8 @@ TEST_F(Emitter3DTest, FiresItsBurstsInEveryCycle) {
     EXPECT_EQ(emitter.getCount(), 12U);
 }
 
-TEST_F(Emitter3DTest, StopsAfterItsDurationWithoutLoopingAndEndsWhenItsParticlesEnd) {
-    Emitter3D emitter({.duration = 0.5F, .looping = false, .rate = 20.0F, .lifetime = {0.25F, 0.25F}});
+TEST_F(Emitter3DTest, StopsAfterItsDurationOnceAndEndsWhenItsParticlesEnd) {
+    Emitter3D emitter({.cycle = Emitter3D::Cycle::Once, .duration = 0.5F, .rate = 20.0F, .lifetime = {0.25F, 0.25F}});
     emitter.update(0.5F);
     EXPECT_TRUE(emitter.isAlive());
     emitter.update(0.5F);
@@ -158,6 +158,8 @@ TEST_F(Emitter3DTest, RefusesOptionsOutOfTheirRanges) {
     EXPECT_THROW(Emitter3D({.speed = {2.0F, 1.0F}}), std::invalid_argument);
     EXPECT_THROW(Emitter3D({.angle = 2.0F}), std::invalid_argument);
     EXPECT_THROW(Emitter3D({.bursts = {{.cycles = 2, .interval = 0.0F}}}), std::invalid_argument);
+    EXPECT_THROW(Emitter3D({.cycle = Emitter3D::Cycle::Loop, .duration = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(Emitter3D({.cycle = Emitter3D::Cycle::Once, .bursts = {{.time = 2.0F}}}), std::invalid_argument);
 
     Emitter3D emitter({});
     EXPECT_THROW(emitter.update(-1.0F), std::invalid_argument);
