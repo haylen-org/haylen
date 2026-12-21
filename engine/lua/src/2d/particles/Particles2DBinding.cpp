@@ -20,6 +20,7 @@
 #include "haylen/2d/particles/Trail.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Snapshots.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -789,8 +790,15 @@ int Particles2DBinding::emitterDraw(lua_State* L) {
     return 0;
 }
 
+// A burst is an effect that a rollback cannot take back, so the steps that the snapshots play again hold it, as the audio holds the sounds that start in them.
 int Particles2DBinding::emitterBurst(lua_State* L) {
-    lua::Userdata::check<haylen::particles2d::Emitter>(L, 1).burst(lua::Stack::read<std::size_t>(L, 2));
+    haylen::particles2d::Emitter& emitter = lua::Userdata::check<haylen::particles2d::Emitter>(L, 1);
+    const std::size_t count = lua::Stack::read<std::size_t>(L, 2);
+    if (lua::Runtime::getEngine(L).getSnapshots().isResimulating()) {
+        return 0;
+    }
+
+    emitter.burst(count);
     return 0;
 }
 

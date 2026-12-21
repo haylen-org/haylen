@@ -81,6 +81,8 @@ The `maxParticles` limit keeps an emitter from growing without end. New particle
 
 A one-shot effect, such as an explosion, bursts once and ends. Its `alive` property turns `false` once it finished and its last particle died. Then remove the effect or call `restart` to play it again.
 
+Particles never roll back. A game that rewinds its simulation through the [snapshots](../lua-api/snapshots.md) keeps its particles out of them, as it keeps its sounds. When the snapshots replay steps after a restore, `emitter:burst` does nothing, because the sparks of that burst are already on screen from the first time the step ran. Emitters move their particles with the frames, never with the steps. A C++ app that bursts an emitter from its simulation checks `Snapshots::isResimulating` through `Engine::getSnapshots` before it calls `Emitter::burst`.
+
 ```lua
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')

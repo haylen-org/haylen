@@ -249,4 +249,23 @@ TEST(Particles2DLuaTest, LoadsEffectFilesForLua) {
     EXPECT_EQ(fixture.lua("return config.gravity.y .. ' ' .. config.shapeSize.x .. ' ' .. config.colors[2]:toHex() .. ' ' .. config.tangentialAcceleration[2] .. ' ' .. config.endSize[1]"), "200.0 6.0 #00FF4000 5.0 0.0");
 }
 
+// The steps that the snapshots play again hold the bursts of emitters, which showed when the steps first ran.
+TEST(Particles2DLuaTest, HoldsBurstsWhileTheSnapshotsPlayStepsAgain) {
+    test::LuaFixture fixture;
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        local particles2d = require('haylen.particles2d')
+        local graphics = require('haylen.graphics')
+        local snapshots = require('haylen.snapshots')
+        local emitter = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 0})
+        snapshots.setResimulating(true)
+        emitter:burst(10)
+        local held = emitter.count
+        snapshots.setResimulating(false)
+        emitter:burst(10)
+        return held .. ' ' .. emitter.count
+    )"), "0 10");
+    // clang-format on
+}
+
 } // namespace haylen::lua::particles2d

@@ -533,7 +533,7 @@ print(puff.width, puff.color.a, puff.age / puff.lifetime)
 
 ### emitter:burst(count)
 
-Spawns `count` particles at once, up to `maxParticles`, so a huge count simply fills the emitter.
+Spawns `count` particles at once, up to `maxParticles`, so a huge count simply fills the emitter. It spawns nothing while [`haylen.snapshots`](snapshots.md) replays steps after a restore, because the burst showed when the step first ran.
 
 ```lua
 local graphics = require('haylen.graphics')
