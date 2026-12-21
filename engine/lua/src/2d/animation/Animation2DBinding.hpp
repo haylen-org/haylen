@@ -2,20 +2,32 @@
 
 #include <array>
 #include <cstddef>
-#include <optional>
+#include <cstdint>
 #include <string_view>
 
 #include "haylen/2d/animation/SpriteFrame.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Vec2.hpp"
 
 struct lua_State;
+
+namespace haylen::lua {
+class ObjectEvents;
+}
 
 namespace haylen::lua::animation2d {
 
 // Installs `haylen.animation2d` with the `Animation`, `Animator` and `SpriteAtlas` classes. Frames count from one in Lua.
 class Animation2DBinding final {
   public:
+    // The events of an animator, which `animator:on(event, listener, options)` hears.
+    enum class AnimatorEvent : std::uint8_t {
+        Frame,
+        Event,
+        Complete,
+    };
+
     static void install(lua_State* L);
 
   private:
@@ -58,10 +70,11 @@ class Animation2DBinding final {
     static int animatorSeek(lua_State* L);
     static int animatorHas(lua_State* L);
     static int animatorAnimation(lua_State* L);
-    static void callCallback(lua_State* L, const char* name, std::string_view animation, std::optional<std::size_t> frame);
-    static void callEvent(lua_State* L, std::string_view animation, std::string_view event, std::size_t frame);
+    static void dispatchFrame(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation, std::size_t frame);
+    static void dispatchEvent(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation, std::string_view event, std::size_t frame);
+    static void dispatchComplete(lua_State* L, haylen::lua::ObjectEvents& events, std::string_view animation);
 
-    // Advances the animator at the index with its Lua callbacks in place.
+    // Advances the animator at index 1 and calls the listeners of the events it reports.
     template <typename Advance> static void advance(lua_State* L, Advance&& body);
     static int animatorUpdate(lua_State* L);
     static int animatorStep(lua_State* L);
@@ -73,14 +86,7 @@ class Animation2DBinding final {
     static int animatorTime(lua_State* L);
     static int animatorPlaying(lua_State* L);
     static int animatorFinished(lua_State* L);
-    static int getCallback(lua_State* L, const char* name);
-    static int setCallback(lua_State* L, const char* name);
-    static int animatorGetOnFrame(lua_State* L);
-    static int animatorSetOnFrame(lua_State* L);
-    static int animatorGetOnComplete(lua_State* L);
-    static int animatorSetOnComplete(lua_State* L);
-    static int animatorGetOnEvent(lua_State* L);
-    static int animatorSetOnEvent(lua_State* L);
+    static int animatorOn(lua_State* L);
 
     static int atlasTexture(lua_State* L);
     static int atlasFrameNames(lua_State* L);
@@ -101,3 +107,15 @@ class Animation2DBinding final {
 };
 
 } // namespace haylen::lua::animation2d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::animation2d::Animation2DBinding::AnimatorEvent> : EnumTable<haylen::lua::animation2d::Animation2DBinding::AnimatorEvent> {
+    static constexpr std::array<Entry, 3> kNames{{
+        {"frame", Value::Frame},
+        {"event", Value::Event},
+        {"complete", Value::Complete},
+    }};
+};
+
+} // namespace haylen::core

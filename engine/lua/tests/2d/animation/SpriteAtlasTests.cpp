@@ -25,8 +25,8 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
         animator:add('run', run)
         animator:add('slash', slash)
         events = {}
-        animator.onFrame = function(name, frame) events[#events + 1] = name .. frame end
-        animator.onComplete = function(name) events[#events + 1] = name .. ' done' animator:play('run') end
+        frameListener = animator:on('frame', function(name, frame) events[#events + 1] = name .. frame end)
+        completeListener = animator:on('complete', function(name) events[#events + 1] = name .. ' done' animator:play('run') end)
     )");
     // clang-format on
 
@@ -35,10 +35,10 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("animator:play('slash') animator:update(0.25) animator:update(0.3) return table.concat(events, ',')"), "slash2,slash done");
     EXPECT_EQ(fixture.lua("return animator.current .. ' ' .. animator.frame .. ' ' .. tostring(animator.playing) .. ' ' .. tostring(animator.finished) .. ' ' .. animator.time"), "run 1 true false 0.0");
     EXPECT_EQ(fixture.lua("local sprite = graphics2d.newSprite(sheet) animator.speed = 2 animator.pivotY = 1 animator:update(0.1) animator:apply(sprite) return sprite.source.x .. ' ' .. sprite.pivotY"), "32.0 1.0");
-    EXPECT_EQ(fixture.lua("return type(animator.onFrame) .. ' ' .. tostring(animator:has('run'))"), "function true");
-    EXPECT_EQ(fixture.lua("animator.onFrame = nil animator:stop() return tostring(animator.onFrame) .. ' ' .. tostring(animator.playing)"), "nil false");
+    EXPECT_EQ(fixture.lua("return tostring(frameListener.connected) .. ' ' .. tostring(animator:has('run'))"), "true true");
+    EXPECT_EQ(fixture.lua("frameListener:disconnect() animator:stop() return tostring(frameListener.connected) .. ' ' .. tostring(animator.playing)"), "false false");
     EXPECT_EQ(fixture.lua("return animation2d.newAnimator().current"), "nil");
-    EXPECT_EQ(fixture.lua("animator.onComplete = nil animator.speed = 1 animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
+    EXPECT_EQ(fixture.lua("completeListener:disconnect() animator.speed = 1 animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
     EXPECT_EQ(fixture.lua("animator:queue('slash') animator:clearQueue() return animator.queuedCount"), "0");
     EXPECT_EQ(fixture.lua("animator:play('slash', true) animator:update(5) animator:queue('slash') return animator.frame .. ' ' .. tostring(animator.finished) .. ' ' .. tostring(animator.playing)"), "1 false true");
     EXPECT_EQ(fixture.lua("local a = animator:animation('slash') return a.frameCount .. ' ' .. a.loop .. ' ' .. string.format('%.2f %.2f', run.cycleDuration, animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, loop = 'pingPong'}).cycleDuration)"), "2 once 0.80 1.40");
@@ -60,10 +60,10 @@ TEST(Animation2DLuaTest, AnimatesSpritesFromLua) {
     EXPECT_NE(fixture.lua("return animation2d.fromFrames(sheet, {})").find("expected at least one frame"), std::string::npos);
     EXPECT_NE(fixture.lua("return run:frame(9)").find("frame index out of range"), std::string::npos);
     EXPECT_NE(fixture.lua("animator:play('fly')").find("The animation \"fly\" does not exist in this animator."), std::string::npos);
-    EXPECT_NE(fixture.lua("animator.onComplete = 3").find("error: "), std::string::npos);
+    EXPECT_NE(fixture.lua("animator:on('finish', function() end)").find("The animator has no event \"finish\". Its events are \"frame\", \"event\" and \"complete\"."), std::string::npos);
     EXPECT_NE(fixture.lua("return atlas:source('nope')").find("The frame \"nope\" does not exist in this atlas."), std::string::npos);
 
-    fixture.runLua("animator:play('slash', true) animator.onComplete = function() error('finish failed') end");
+    fixture.runLua("animator:play('slash', true) animator:on('complete', function() error('finish failed') end)");
     EXPECT_NE(fixture.lua("animator:update(5)").find("finish failed"), std::string::npos);
 }
 
@@ -78,7 +78,7 @@ TEST(Animation2DLuaTest, SeeksTheCurrentAnimationWithoutCallbacks) {
         animator = animation2d.newAnimator()
         animator:add('run', animation2d.fromGrid(sheet, {frameWidth = 16, frameHeight = 16, framesPerSecond = 10}))
         reports = 0
-        animator.onFrame = function() reports = reports + 1 end
+        animator:on('frame', function() reports = reports + 1 end)
     )");
     // clang-format on
 

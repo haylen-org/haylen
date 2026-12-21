@@ -247,7 +247,7 @@ TEST_F(FrameDataTest, ExposesFrameDataToLua) {
         local heard = {}
         local animator = animation2d.newAnimator()
         animator:add('punch', punch)
-        animator.onEvent = function(name, event, frame) heard[#heard + 1] = name .. ':' .. event .. ':' .. frame end
+        animator:on('event', function(name, event, frame) heard[#heard + 1] = name .. ':' .. event .. ':' .. frame end)
         animator:play('punch')
         animator:step(2)
         local sprite = graphics2d.newSprite(sheet, {x = 100, y = 200})

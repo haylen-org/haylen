@@ -21,8 +21,8 @@ Animation.feet = 0.97
 Animation.code = [[
 local grid = {frameWidth = 256, frameHeight = 256, cells = {17, 18, 19, 20, 21, 22}, loop = 'once'}
 animator:add('attack', animation2d.fromGrid(sheet, grid))
-animator.onFrame = function(name, frame) log.info('Frame ' .. frame .. ' of "' .. name .. '".') end
-animator.onComplete = function(name) log.info('The clip "' .. name .. '" finished.') end
+animator:on('frame', function(name, frame) log.info('Frame ' .. frame .. ' of "' .. name .. '".') end)
+animator:on('complete', function(name) log.info('The clip "' .. name .. '" finished.') end)
 animator:play('attack', true)
 animator:queue('run')  -- Starts once the attack ends its pass.]]
 
@@ -43,12 +43,12 @@ function Animation:enter()
     self.hero = {sprite = graphics2d.newSprite(sheet, {scaleX = 1.15, scaleY = 1.15, layer = 2}), animator = animation2d.newAnimator()}
     Animation.clips(self.hero.animator, sheet, 'loop')
     self.hero.animator:play('idle')
-    self.hero.animator.onFrame = function(name, frame)
+    self.hero.animator:on('frame', function(name, frame)
         if name == 'attack' and frame == 3 then
             self:record('Frame 3 of "attack" lands the blow')
         end
-    end
-    self.hero.animator.onComplete = function(name) self:record('The clip "' .. name .. '" finished') end
+    end, {owner = self})
+    self.hero.animator:on('complete', function(name) self:record('The clip "' .. name .. '" finished') end, {owner = self})
 
     self.walkers = {}
     for index, loop in ipairs(Animation.loops) do

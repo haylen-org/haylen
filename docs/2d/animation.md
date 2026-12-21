@@ -86,12 +86,12 @@ local atlas = assets.load('fighters/brawler.json', 'spriteAtlas2d')
 local fighter = graphics2d.newSprite(atlas.texture, {x = 400, y = 500, flipHorizontal = true})
 local animator = animation2d.newAnimator()
 animator:add('punch', atlas:animation('punch'))
-animator.onEvent = function(name, event, frame)
+animator:on('event', function(name, event, frame)
     if event == 'swing' then
         local hitbox = animator:box('hit', fighter)
         print(frame, hitbox and hitbox.width)
     end
-end
+end)
 animator:play('punch')
 
 scene.push({
@@ -113,7 +113,7 @@ The pivot of a frame keeps a character standing on the same spot. Frames without
 - `animator:stop()` pauses it, and `play` with the same name resumes it.
 - `animator.speed` plays faster or slower.
 
-The callbacks `onFrame`, `onEvent` and `onComplete` report each new frame, each event of a frame and the end of a one-shot animation. They run inside `animator:update`, in order, even for the frames that a long update skips over.
+The events `frame`, `event` and `complete` of `animator:on` report each new frame, each event of a frame and the end of a one-shot animation. Their listeners run inside `animator:update`, in order, even for the frames that a long update skips over.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -127,9 +127,9 @@ local hero = graphics2d.newSprite(assets.texture(knight .. 'idle.png'), {x = 400
 local animator = animation2d.newAnimator()
 animator:add('idle', animation2d.fromGrid(assets.texture(knight .. 'idle.png'), {frameWidth = 192, frameHeight = 192}))
 animator:add('attack', animation2d.fromGrid(assets.texture(knight .. 'attack.png'), {frameWidth = 192, frameHeight = 192, framesPerSecond = 12, loop = 'once'}))
-animator.onComplete = function(name)
+animator:on('complete', function(name)
     animator:play('idle')
-end
+end)
 animator:play('idle')
 
 scene.push({

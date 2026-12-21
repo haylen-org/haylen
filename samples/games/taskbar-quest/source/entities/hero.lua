@@ -26,11 +26,11 @@ function hero.new(quest, x)
     self.animator.pivotX, self.animator.pivotY = 0.5, 1
 
     -- The second frame of the swing is the one where the blade reaches forward.
-    self.animator.onFrame = function(name, frame)
+    self.animator:on('frame', function(name, frame)
         if name == 'attack' and frame == 2 then
             quest:heroStrikes()
         end
-    end
+    end, {owner = quest.owner})
     self.animator:play('walk')
     return self
 end

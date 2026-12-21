@@ -26,7 +26,7 @@ FrameData.legend = {{'Body box', '#FF2F86F6'}, {'Hitbox', '#FFF0473E'}, {'Hand',
 FrameData.code = [[
 animator:add('byTime', atlas:animation('punch'))
 animator:add('byTicks', animation2d.fromFrames(atlas.texture, frames))  -- Frames of 4, 4, 6 and 8 ticks.
-animator.onEvent = function(name, event, frame) self:record(name, event, frame) end
+animator:on('event', function(name, event, frame) self:record(name, event, frame) end, {owner = self})
 local hit = animator:box('hit', fighter)  -- The hitbox in the world, or nil.
 local x, y = animator:point('hand', fighter)  -- Follows flips, turns and scale.
 animator:step(1)  -- One tick of the fixed step.]]
@@ -64,7 +64,7 @@ function FrameData:enter()
     byTime:addEvent(1, 'ready')
     self.animator:add('byTime', byTime)
     self.animator:add('byTicks', FrameData.tickPunch(atlas))
-    self.animator.onEvent = function(name, event, frame) self:record(name, event, frame) end
+    self.animator:on('event', function(name, event, frame) self:record(name, event, frame) end, {owner = self})
     self.animator:play('byTime')
 
     self:frame{

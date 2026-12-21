@@ -41,7 +41,7 @@ Every frame of an animation holds these fields, in pixels of its untrimmed frame
 | `pivot` | The point the frame stands on, which `animator:apply` gives the sprite in place of `pivotX` and `pivotY`. |
 | `boxes` | Named rectangles, such as hitboxes and hurtboxes, which [`animator:box`](#animatorboxname-sprite) places in the world. |
 | `points` | Named points, such as a hand or a muzzle, which [`animator:point`](#animatorpointname-sprite) places in the world. |
-| `events` | Names that [`animator.onEvent`](#animatoroneventname-event-frame) receives when the animation enters the frame. |
+| `events` | Names that the `event` event of [`animator:on`](#animatoronevent-listener-options) reports when the animation enters the frame. |
 | `ticks` | The length of the frame in fixed steps, for animations that advance with [`animator:step`](#animatorstepticks). Every frame of an animation counts ticks or none does, which otherwise raises `Every frame of an animation counts ticks, or none does.` |
 
 The function `animation2d.fromFrames` takes frame data as tables, `anim:addEvent` adds events in code, and `anim:frameData`, `atlas:frame` and `animator:box` read it back. Atlases read frame data from their slices, as [atlas files](#atlas-files) describe.
@@ -276,7 +276,7 @@ Returns the frame `index`, counted from 1, as a table with `source`, `offset`, `
 
 ### anim:addEvent(index, name)
 
-Adds the event `name` to the frame `index`, counted from 1, which an animator that plays the animation reports with `onEvent`. An animator keeps the copy it received, so add events before `animator:add`. An index outside the animation raises an argument error that says `frame index out of range`.
+Adds the event `name` to the frame `index`, counted from 1, which an animator that plays the animation reports with its `event` event. An animator keeps the copy it received, so add events before `animator:add`. An index outside the animation raises an argument error that says `frame index out of range`.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -332,9 +332,6 @@ scene.push({
 | `queuedCount` | integer | read | The number of animations waiting in the queue. |
 | `speed` | number | read and write | The playback speed multiplier, `1` by default. |
 | `pivotX`, `pivotY` | number | read and write | The pivot that `apply` gives sprites for frames without a pivot, as a fraction of the untrimmed frame, `0.5` by default. |
-| `onFrame` | function or nil | read and write | Called for every frame the animation enters, as [`animator.onFrame`](#animatoronframename-frame) describes. |
-| `onEvent` | function or nil | read and write | Called for every event of a frame the animation enters, as [`animator.onEvent`](#animatoroneventname-event-frame) describes. |
-| `onComplete` | function or nil | read and write | Called when a one-shot animation ends, as [`animator.onComplete`](#animatoroncompletename) describes. |
 
 ### animator:add(name, anim)
 
@@ -397,7 +394,7 @@ scene.push({
 
 ### animator:seek(time)
 
-Moves the current animation to `time` and shows the frame there. The time is in seconds, or in ticks for an animation that counts ticks. It calls none of `onFrame`, `onEvent` and `onComplete`. Use it when a character switches to another animation and keeps its step, such as when it turns around. Before the first `play`, it does nothing. A `time` that is not a number raises an argument error, and an infinite or undefined time raises `An animator seeks only to a finite time.`
+Moves the current animation to `time` and shows the frame there. The time is in seconds, or in ticks for an animation that counts ticks. It reports none of the events `frame`, `event` and `complete`. Use it when a character switches to another animation and keeps its step, such as when it turns around. Before the first `play`, it does nothing. A `time` that is not a number raises an argument error, and an infinite or undefined time raises `An animator seeks only to a finite time.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -444,11 +441,11 @@ animator:clearQueue()
 
 ### animator:update(dt)
 
-Advances the current animation by `dt` seconds times `speed`. It calls `onFrame` and `onEvent` for every frame it enters, in order, even the frames a long update passes, and `onComplete`, and starts the next queued animation when the current pass ends. The events of the first frame run with the first update after an animation starts. A looping animation that a single update moves more than two cycles reports only the frames of its last two cycles. A callback that plays another animation stops the reports of the old one. Errors raised by the callbacks propagate out of `update`. An animation that counts ticks raises `The animation "<name>" counts ticks, so it advances with "step".`, and an update or a `speed` that takes the time past every finite number raises `An animator advances only to a finite time, so its speed and its steps are finite numbers.`
+Advances the current animation by `dt` seconds times `speed`. It reports the events `frame` and `event` for every frame it enters, in order, even the frames a long update passes, and `complete`, and starts the next queued animation when the current pass ends. The events of the first frame run with the first update after an animation starts. A looping animation that a single update moves more than two cycles reports only the frames of its last two cycles. A listener that plays another animation stops the reports of the old one. Errors raised by the listeners propagate out of `update`. An animation that counts ticks raises `The animation "<name>" counts ticks, so it advances with "step".`, and an update or a `speed` that takes the time past every finite number raises `An animator advances only to a finite time, so its speed and its steps are finite numbers.`
 
 ### animator:step(ticks)
 
-Advances an animation that counts ticks by `ticks` whole steps, 1 by default, times `speed`, with the same callbacks as `update`, so a game on a fixed step plays its frames exactly. A negative count raises an argument error that says `ticks must not be negative`. An animation that counts seconds raises `The animation "<name>" counts seconds, so it cannot step by ticks.`
+Advances an animation that counts ticks by `ticks` whole steps, 1 by default, times `speed`, with the same events as `update`, so a game on a fixed step plays its frames exactly. A negative count raises an argument error that says `ticks must not be negative`. An animation that counts seconds raises `The animation "<name>" counts seconds, so it cannot step by ticks.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -538,17 +535,15 @@ scene.push({
 })
 ```
 
-### animator.onFrame(name, frame)
+### animator:on(event, listener, options)
 
-The callback receives the animation name and the frame number, counted from 1, for every frame the animation enters, in order. It is not called for the first frame when an animation starts. Callbacks run inside `animator:update` and `animator:step`. Assign `nil` to remove one, and anything other than a function or `nil` raises an argument error. A callback that captures its own animator does not keep it alive forever.
+Calls `listener` every time the animator reports `event` and returns a [`Connection`](signal.md#connection) that stops it. The listener ends with the `owner` of `options`, or with the default owner without one. Listeners run inside `animator:update` and `animator:step`, in the order they connected. The animator reports none of its events while nothing listens to them. A name the animator lacks raises `The animator has no event "<name>". Its events are "frame", "event" and "complete".`
 
-### animator.onEvent(name, event, frame)
-
-The callback receives the animation name, the event name and the frame number, counted from 1, for every event of every frame the animation enters, in order. That includes the first frame, on the first update after the animation starts.
-
-### animator.onComplete(name)
-
-The callback receives the animation name once, when a one-shot animation reaches its end. It may call `play` to switch animations.
+| Event | Arguments | Meaning |
+| --- | --- | --- |
+| `frame` | `name, frame` | The animation entered a frame, counted from 1, in order. It is not reported for the first frame when an animation starts. |
+| `event` | `name, event, frame` | The animation entered a frame that holds the event, for every event of every frame in order. That includes the first frame, on the first update after the animation starts. |
+| `complete` | `name` | A one-shot animation reached its end. A listener may call `play` to switch animations. |
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -560,17 +555,17 @@ local animator = animation2d.newAnimator()
 animator:add('idle', animation2d.fromGrid(assets.texture(knight .. 'idle.png'), {frameWidth = 192, frameHeight = 192}))
 animator:add('attack', animation2d.fromGrid(assets.texture(knight .. 'attack.png'), {frameWidth = 192, frameHeight = 192, framesPerSecond = 12, loop = 'once'}))
 
-animator.onFrame = function(name, frame)
+animator:on('frame', function(name, frame)
     if name == 'attack' and frame == 3 then
         log.info('The sword hits on frame 3.')
     end
-end
-animator.onEvent = function(name, event, frame)
+end)
+animator:on('event', function(name, event, frame)
     log.info('The event ' .. event .. ' fired on frame ' .. frame .. '.')
-end
-animator.onComplete = function(name)
+end)
+animator:on('complete', function(name)
     animator:play('idle')
-end
+end)
 animator:play('attack')
 ```
 
