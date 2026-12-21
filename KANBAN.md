@@ -13615,7 +13615,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** Primeiro passo no `main`: o serviço `haylen.platform.NativeViews` do contrato (versão 91), com `create` e a interface `NativeView` (`update` com o quadro em pixels da janela, a transformação, o recorte, a opacidade e as regiões de toque, `setParams`, `focus` e `release`) e os eventos `ready`, `failed`, `preferredSize`, `focused`, `blurred` e `plugin`. As margens e as capas dos plugins ficam na classe `platform::NativeOverlays`. Faltam o tipo de nó `nativeView` com o espaço reservado, os quadros e as regiões de toque, `node:call`, o compositor e o modo de stream, o provedor falso do headless com os testes, o teste PLG-032 e `docs/ui/native-views.md`.
+- **Progress:** Dois passos no `main`: o serviço `haylen.platform.NativeViews` do contrato e o tipo de nó `nativeView` da UI, com o espaço reservado, a vida que atravessa as reconstruções, o compositor que envia o quadro, o recorte, a opacidade e as regiões de toque, a opção `exclusive`, `node:callAsync` e os testes com um provedor falso, e `docs/ui/native-views.md`. As margens e as capas dos plugins ficam na classe `platform::NativeOverlays`. Faltam o modo de stream, as faixas sobrepostas do compositor, o raio do recorte e o teste PLG-032.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-495](#kb-495), [KB-499](#kb-499), [KB-500](#kb-500), Bloco 10 do contrato de plugins
 
