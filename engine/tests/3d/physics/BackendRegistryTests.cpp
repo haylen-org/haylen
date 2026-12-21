@@ -104,6 +104,7 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] BodyOwner getBodyOwner(BodyId) const noexcept override {
                 return BodyOwner::World;
             }
+            void setBodyOwner(BodyId, BodyOwner) override {}
             [[nodiscard]] std::size_t getBodySlot(BodyId) const noexcept override {
                 return 0;
             }

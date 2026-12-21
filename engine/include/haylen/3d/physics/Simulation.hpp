@@ -76,6 +76,7 @@ class Simulation {
         World,
         Character,
         Vehicle,
+        Articulation,
     };
 
     // Which hit of a cast to return: the closest one, or any one, which stops at the first hit it finds.
@@ -163,8 +164,9 @@ class Simulation {
     virtual void destroyBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
-    // The owner of a body: the world, or a character or a vehicle that made it and moves it, which the body goes with.
+    // The owner of a body: the world, or a character, a vehicle or an articulation that made it and moves it, which the body goes with.
     [[nodiscard]] virtual BodyOwner getBodyOwner(BodyId id) const noexcept = 0;
+    virtual void setBodyOwner(BodyId id, BodyOwner owner) = 0;
 
     // The slot of a body below `maxBodies`, which the world keeps per-body data at.
     [[nodiscard]] virtual std::size_t getBodySlot(BodyId id) const noexcept = 0;

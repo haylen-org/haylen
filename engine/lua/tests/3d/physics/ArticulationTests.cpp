@@ -1,0 +1,62 @@
+#include <gtest/gtest.h>
+
+#include <string>
+
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::physics3d {
+
+class Articulation3DLuaTest : public ::testing::Test {
+  protected:
+    test::LuaFixture fixture;
+};
+
+TEST_F(Articulation3DLuaTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        m = require('haylen.math')
+        world = physics3d.newWorld()
+        links = {}
+        for index = 1, 6 do
+            local top = 5 - 0.5 * (index - 1)
+            links[index] = {parent = index > 1 and index - 1 or nil, joint = 'spherical', shape = physics3d.newBox({0.1, 0.5, 0.1}), position = {0, top - 0.25, 0}, mass = 0.5, point = {0, top, 0}}
+        end
+        links[7] = {parent = 6, joint = 'revolute', shape = physics3d.newSphere(0.2), position = {0, 1.8, 0}, mass = 10, point = {0, 2, 0}, axis = {0, 0, 1}, lower = -0.5, upper = 0.5}
+        arm = world:addArticulation({links = links, substeps = 4})
+        arm:setJointRotation(1, m.fromAxisAngle({0, 0, 1}, 0.5))
+        for step = 1, 60 do
+            arm:applyForce(7, {200, 0, 0})
+            world:step(1 / 60)
+        end
+        load = arm:link(7)
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return string.format('%d %s %s %s', arm.linkCount, arm:jointType(1), arm:jointType(7), load.type)"), "7 spherical revolute kinematic");
+    EXPECT_EQ(fixture.lua("return tostring(load.position.x > 0.5)"), "true");
+    EXPECT_EQ(fixture.lua("local angle = arm:jointPosition(7) return tostring(angle >= -0.52 and angle <= 0.52)"), "true");
+    EXPECT_EQ(fixture.lua("arm:setJointPosition(7, 0.25) return string.format('%.2f', arm:jointPosition(7))"), "0.25");
+}
+
+TEST_F(Articulation3DLuaTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld()
+        arm = world:addArticulation({links = {{joint = 'revolute', shape = physics3d.newBox({1, 0.1, 0.1}), position = {0.5, 0, 0}, axis = {0, 0, 1}, stiffness = 20}}})
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(arm.jointRotation, arm, 1) return message:match('Only a spherical.*')"), "Only a spherical joint of a 3D articulation has a rotation and an angular velocity of its own.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {links = {}}) return message:match('A 3D articulation.*')"), "A 3D articulation needs the option \"links\", the links of its tree from the root down.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {links = {{shape = physics3d.newSphere(1), parent = 0}}}) return message:match('The \"parent\".*')"), "The \"parent\" of a link of a 3D articulation is the number of a link listed before it, counting from one.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {bones = {}}) return message:match('Unknown.*')"), "Unknown option \"bones\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(arm.link, arm, 2) return message:match('the link.*')"), "the link is outside the articulation)");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(arm:link(1).destroy, arm:link(1)) return message:match('The link.*')"), "The link of a 3D articulation belongs to the articulation. Change it through the articulation.");
+    EXPECT_EQ(fixture.lua("arm:destroy() local ok, message = pcall(function() return arm.linkCount end) return string.format('%s %s %d', tostring(arm.valid), message:match('The 3D articulation.*'), world.bodyCount)"), "false The 3D articulation was destroyed. 0");
+}
+
+} // namespace haylen::lua::physics3d

@@ -10,7 +10,9 @@
 #include "3d/physics/QueryJobs3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots.hpp"
+#include "haylen/3d/physics/Articulation3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 
@@ -637,8 +639,19 @@ void World::drawDebug(const debug::DebugDrawClient& target) const {
     getSimulation().drawDebug(target);
 }
 
+// The trees of the articulations join the hash of the simulation, so a world without them keeps the hash of its simulation.
 std::uint64_t World::computeStateHash() const {
-    return getSimulation().computeStateHash();
+    const std::uint64_t simulated = getSimulation().computeStateHash();
+    if (articulations.empty()) {
+        return simulated;
+    }
+
+    core::Fnv1a<std::uint64_t> hash(simulated);
+    for (const Articulation3D* articulation : articulations) {
+        articulation->mixState(hash);
+    }
+
+    return hash.getValue();
 }
 
 void World::save(WorldState3D& state) const {
@@ -651,6 +664,11 @@ void World::save(WorldState3D& state) const {
     for (const Character3D* character : characters) {
         state.velocities.push_back(character->velocity);
     }
+
+    state.articulations.clear();
+    for (const Articulation3D* articulation : articulations) {
+        articulation->writeState(state.articulations);
+    }
 }
 
 void World::restore(const WorldState3D& state) {
@@ -659,8 +677,13 @@ void World::restore(const WorldState3D& state) {
         throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"save\" before restoring it.");
     }
 
-    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size()) {
-        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    std::size_t articulated = 0;
+    for (const Articulation3D* articulation : articulations) {
+        articulated += articulation->getStateSize();
+    }
+
+    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size() || state.articulations.size() != articulated) {
+        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles, characters or articulations. Restore it into a world that holds the same ones, made in the same order.");
     }
 
     if (!changeSimulation().restoreState(state.bytes)) {
@@ -669,6 +692,13 @@ void World::restore(const WorldState3D& state) {
 
     for (std::size_t index = 0; index < characters.size(); ++index) {
         characters[index]->velocity = state.velocities[index];
+    }
+
+    std::size_t offset = 0;
+    for (Articulation3D* articulation : articulations) {
+        const std::size_t size = articulation->getStateSize();
+        articulation->readState(std::span<const float>(state.articulations).subspan(offset, size));
+        offset += size;
     }
 
     for (Motion& motion : motions) {

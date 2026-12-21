@@ -125,7 +125,7 @@ local function rollBack(frame, present)
 end
 ```
 
-A state holds every body, soft body, joint and vehicle, the contacts between them and every character with its place, turn and velocity. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The time of a force field and what the step hooks of the app keep, such as the input of a vehicle, belong to the app, which keeps them next to the state.
+A state holds every body, soft body, joint and vehicle, the contacts between them, every character with its place, turn and velocity and every articulation with the coordinates and velocities of its tree. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The time of a force field and what the step hooks of the app keep, such as the input of a vehicle, belong to the app, which keeps them next to the state.
 
 
 ### The portable state
@@ -430,7 +430,39 @@ local weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 
 local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
 ```
 
-Joints that a chain does not hold, such as the parts of a machine, hold better with the masses of joined bodies within about ten times of each other, more `velocitySteps` and `positionSteps` of the joint or a higher `priority`, and fewer, longer links.
+Joints that a chain does not hold, such as the parts of a machine, hold better with the masses of joined bodies within about ten times of each other, more `velocitySteps` and `positionSteps` of the joint or a higher `priority`, and fewer, longer links. Where no joint may ever open, under any load or pull, an [articulation](#articulations) holds the bodies instead.
+
+## Articulations
+
+An articulation is a tree of links in reduced coordinates: its state is the place of its root and the angle, offset or rotation of each joint, and nothing else, so its joints cannot open, stretch or drift whatever the masses and loads. A chain of twelve links of 0.2 kilograms that holds a load of 20 kilograms keeps every joint closed while a hand drags the load aside with four times its weight, which the joints between separate bodies and the tethers of a chain cannot promise. It suits a heavy chain or a crane cable, a ragdoll that must never come apart, a robot arm, a bridge of planks and every machine of joints whose parts differ a lot in mass.
+
+A [`Articulation3D`](../lua-api/physics3d.md#articulation3d), which `world:addArticulation` makes, takes a list of links from the root down. Each link has a solid shape placed in the world, a mass, and a joint to its `parent`, a link listed before it, at a `point` of the world. The root is the first link, and its joint holds it to the world, or lets it move freely with the joint `free`, such as the hips of a ragdoll.
+
+| Joint | How the link moves against its parent | Limits |
+| --- | --- | --- |
+| `free` | Moves and turns as it pleases. Only the root takes it. | None. |
+| `fixed` | Stays welded. | None. |
+| `revolute` | Turns around the `axis`, as a hinge. | `lower` and `upper` in radians. |
+| `prismatic` | Slides along the `axis`, as a piston. | `lower` and `upper` in meters. |
+| `spherical` | Turns every way around the point, as a shoulder. | `swingLimit`, the cone of the `axis` in radians, and `lower` and `upper`, the twist around it. |
+
+```lua
+local links = {}
+for index = 1, 12 do
+    local top = 5.5 - 0.3 * (index - 1)
+    links[index] = {parent = index > 1 and index - 1 or nil, joint = 'spherical', shape = physics3d.newBox({0.06, 0.3, 0.06}), position = {0, top - 0.15, 0}, mass = 0.2, point = {0, top, 0}}
+end
+
+links[13] = {parent = 12, joint = 'spherical', shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20, point = {0, 1.9, 0}}
+local chain = world:addArticulation({links = links})
+chain:applyForce(13, {800, 0, 0})
+```
+
+Each step of the world solves the whole tree at once. It builds the mass matrix of the tree, which tells how every joint moves the links below it, finds what gravity, the velocities and the forces of the app do to each joint, and solves the contacts of the links and the limits of the joints in the space of the joints, in the same order of the same operations on every platform, so the state hash holds it like the rest of the world. The step splits into `substeps`, 4 by default, since light links under a heavy pull swing faster than one step of a frame can follow, and each substep solves its contacts and limits in `iterations`, 8 by default. Each joint has a `damping` that slows it and a spring of `stiffness` that pulls it toward its target, which is where the joint starts until `articulation:setJointTarget` moves it, so a ragdoll holds a pose or follows an animation and a robot arm drives its joints. The springs and the damping act on the velocities of the substep that they produce, so a stiff spring stays steady at any step.
+
+The links are kinematic bodies of the world, which the articulation moves to where its tree puts them at the end of every step. Rays, shape casts, contact events and the nodes of a scene see them as bodies, and dynamic bodies that they meet are pushed by them. The articulation finds the bodies that each link overlaps once in each step, at the deepest point of each pair, and solves those contacts with friction: a static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back by the impulse that it gives the link, so a crate that falls on a ragdoll presses it into the ground. The links of one articulation never collide with each other, and its `category`, `mask` and `group` decide which bodies they meet. A link with a round shape, such as a capsule or a sphere, rests best on a flat ground, since a flat face of a box meets the ground at one deepest point in each step.
+
+An articulation owns its links: the app reads them with `articulation:link`, but moving, retyping, reshaping or destroying one fails with a sentence, since the next step would undo it. The app moves the tree through its joints instead, with `setJointPosition` and `setJointRotation`, which place the links at once, and their velocities, and pushes its links with `applyForce` and `applyTorque` for the next step. An articulation never sleeps, so it costs its step even at rest: the mass matrix grows with the square of its degrees of freedom, three for each spherical joint and one for each revolute or prismatic joint, and its solve with their cube, so a few large trees cost much more than many small ones, and an articulation holds 64 links at most. The state of every articulation joins the saved state of its world and its state hash.
 
 ## Who collides with whom
 
@@ -853,6 +885,7 @@ The engine builds common objects on the step hooks of a world. Each helper runs 
 | [`world:explode`](../lua-api/physics3d.md#worldexplodeoptions) | A blast that pushes bodies away from a point, which bodies behind others can be spared from. |
 | [`world:addGrabber`](../lua-api/physics3d.md#worldaddgrabberoptions) | A hand that drags a body with a mouse, a finger or a controller. |
 | [`world:addChain`](../lua-api/physics3d.md#worldaddchainoptions) | A chain of rigid links whose tethers hold it at its length under a heavy load, as [joints that stretch or shake](#joints-that-stretch-or-shake) explains. |
+| [`world:addArticulation`](../lua-api/physics3d.md#worldaddarticulationoptions) | A tree of links in reduced coordinates whose joints never open, as [Articulations](#articulations) explains. |
 | [`world:addCharacter`](../lua-api/physics3d.md#worldaddcharacteroptions) | A character that walks on slopes and stairs, rides platforms and pushes bodies, as [Characters](#characters) explains. |
 | [`world:addRaycast`](../lua-api/physics3d.md#worldaddraycastoptions) and `world:addShapeCast` | A ray or a shape that checks after every step, such as the ground under a character. |
 
@@ -949,7 +982,7 @@ A pile of bodies that rests should sleep, and `P3D-009` shows a stack that drift
 
 ### Joints that stretch
 
-A chain of light links that holds a heavy weight stretches, since the solver moves the light links much more than the weight, and `P3D-010` shows it next to the same chain that its tethers hold at its length. The section [joints that stretch or shake](#joints-that-stretch-or-shake) explains the remedies: masses within about ten times of each other, more passes for the joint, a higher priority, fewer and longer links, and a distance joint from the start of a rope to its end that keeps it within its length.
+A chain of light links that holds a heavy weight stretches, since the solver moves the light links much more than the weight, and `P3D-010` shows it next to the same chain that its tethers hold at its length. The section [joints that stretch or shake](#joints-that-stretch-or-shake) explains the remedies: masses within about ten times of each other, more passes for the joint, a higher priority, fewer and longer links, a distance joint from the start of a rope to its end that keeps it within its length, and an articulation, whose joints never open.
 
 ```lua
 world:addJoint('distance', anchor, weight, {point = anchor.position, secondPoint = weight.position, lower = 0, upper = ropeLength})

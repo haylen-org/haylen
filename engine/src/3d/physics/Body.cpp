@@ -1,5 +1,6 @@
 #include "haylen/3d/physics/Body.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -174,6 +175,8 @@ void Body::requireOwnBody() const {
         throw std::logic_error("The body of a 3D character belongs to the character. Change it through the character.");
     case Simulation::BodyOwner::Vehicle:
         throw std::logic_error("The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.");
+    case Simulation::BodyOwner::Articulation:
+        throw std::logic_error("The link of a 3D articulation belongs to the articulation. Change it through the articulation.");
     }
 }
 
@@ -462,6 +465,21 @@ void Body::setGravityScale(float value) {
     Simulation& simulation = checkedWorld().changeSimulation();
     requireFinite("gravity scale", value);
     simulation.setBodyValue(id, Value::GravityScale, value);
+}
+
+float Body::combine(CombineRule rule, float first, float second) noexcept {
+    switch (rule) {
+    case CombineRule::Minimum:
+        return std::min(first, second);
+    case CombineRule::Multiply:
+        return first * second;
+    case CombineRule::Maximum:
+        return std::max(first, second);
+    case CombineRule::Average:
+        break;
+    }
+
+    return (first + second) * 0.5F;
 }
 
 Body::CombineRule Body::getFrictionCombine() const {

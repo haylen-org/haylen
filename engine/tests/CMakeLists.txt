@@ -113,6 +113,7 @@ set(HAYLEN_TEST_SOURCES
   3d/navigation/NavigationDrawing3DTests.cpp
   3d/nodes/Component3DTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/physics/ArticulationTests.cpp
   3d/physics/BackendRegistryTests.cpp
   3d/physics/BoatTests.cpp
   3d/physics/BodyComponent3DTests.cpp

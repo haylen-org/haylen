@@ -56,6 +56,7 @@ class Simulation final : public physics3d::Simulation {
     void destroyBody(BodyId id) override;
     [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override;
     [[nodiscard]] BodyOwner getBodyOwner(BodyId id) const noexcept override;
+    void setBodyOwner(BodyId id, BodyOwner owner) override;
     [[nodiscard]] std::size_t getBodySlot(BodyId id) const noexcept override;
     [[nodiscard]] Body::Type getBodyType(BodyId id) const override;
     void setBodyType(BodyId id, Body::Type value) override;
@@ -170,9 +171,6 @@ class Simulation final : public physics3d::Simulation {
     void adoptCharacterBody(const JPH::BodyID& id, std::shared_ptr<const physics3d::CollisionShape3D> shape, std::optional<float> mass);
     void setCharacterBodyShape(BodyId id, std::shared_ptr<const physics3d::CollisionShape3D> shape);
     void releaseCharacterBody(BodyId id);
-
-    // A body that a vehicle drives belongs to the vehicle.
-    void setBodyOwner(BodyId id, BodyOwner owner);
 
     // The virtual characters of the simulation in the order they joined, which its states save after the system.
     void joinCharacter(VirtualCharacter3D& character);

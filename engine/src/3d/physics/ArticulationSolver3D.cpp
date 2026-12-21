@@ -1,0 +1,142 @@
+#include "3d/physics/ArticulationSolver3D.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace haylen::physics3d {
+
+void ArticulationSolver3D::reset(std::size_t count) {
+    degrees = count;
+    matrix.assign(count * count, 0.0);
+    rows.clear();
+    jacobians.clear();
+}
+
+// The Cholesky factor of the lower triangle replaces the matrix in place, row by row.
+void ArticulationSolver3D::factor() {
+    for (std::size_t row = 0; row < degrees; ++row) {
+        for (std::size_t column = 0; column <= row; ++column) {
+            double sum = matrix[row * degrees + column];
+            for (std::size_t inner = 0; inner < column; ++inner) {
+                sum -= matrix[row * degrees + inner] * matrix[column * degrees + inner];
+            }
+
+            if (column < row) {
+                matrix[row * degrees + column] = sum / matrix[column * degrees + column];
+                continue;
+            }
+
+            if (!(sum > 0.0)) {
+                throw std::logic_error("Haylen hit an internal error while it solved a 3D articulation. Please report it.");
+            }
+
+            matrix[row * degrees + row] = std::sqrt(sum);
+        }
+    }
+}
+
+void ArticulationSolver3D::solve(std::span<double> vector) const {
+    for (std::size_t row = 0; row < degrees; ++row) {
+        double sum = vector[row];
+        for (std::size_t inner = 0; inner < row; ++inner) {
+            sum -= matrix[row * degrees + inner] * vector[inner];
+        }
+
+        vector[row] = sum / matrix[row * degrees + row];
+    }
+
+    for (std::size_t row = degrees; row-- > 0;) {
+        double sum = vector[row];
+        for (std::size_t inner = row + 1; inner < degrees; ++inner) {
+            sum -= matrix[inner * degrees + row] * vector[inner];
+        }
+
+        vector[row] = sum / matrix[row * degrees + row];
+    }
+}
+
+std::size_t ArticulationSolver3D::addBody(const BodyState& state) {
+    bodies.push_back(state);
+    return bodies.size() - 1;
+}
+
+std::size_t ArticulationSolver3D::addRow(const Row& row) {
+    rows.push_back(row);
+    jacobians.resize(rows.size() * degrees, 0.0);
+    return rows.size() - 1;
+}
+
+double ArticulationSolver3D::dot(std::span<const double> first, std::span<const double> second) noexcept {
+    double sum = 0.0;
+    for (std::size_t index = 0; index < first.size(); ++index) {
+        sum += first[index] * second[index];
+    }
+
+    return sum;
+}
+
+double ArticulationSolver3D::bodyVelocity(const Row& row) const noexcept {
+    if (!row.body) {
+        return 0.0;
+    }
+
+    const BodyState& state = bodies[row.body->body];
+    return static_cast<double>(math::Vec3::dot(row.body->direction, state.linear)) + static_cast<double>(math::Vec3::dot(row.body->arm, state.angular));
+}
+
+double ArticulationSolver3D::bodyResponse(const Row& row) const noexcept {
+    if (!row.body) {
+        return 0.0;
+    }
+
+    const BodyState& state = bodies[row.body->body];
+    const math::Vec3 turn = state.inverseInertia * row.body->arm;
+    return static_cast<double>(state.inverseMass) + static_cast<double>(math::Vec3::dot(row.body->arm, turn));
+}
+
+// The response of a row is how the velocities of the tree move for a unit impulse along it, and its effective mass turns a missing velocity into the impulse that makes it up.
+void ArticulationSolver3D::prepareRows() {
+    responses.assign(jacobians.begin(), jacobians.end());
+    effectiveMasses.assign(rows.size(), 0.0);
+    impulses.assign(rows.size(), 0.0);
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        const std::span<double> response = std::span<double>(responses).subspan(index * degrees, degrees);
+        solve(response);
+        const double inverse = dot(getJacobian(index), response) + bodyResponse(rows[index]);
+        effectiveMasses[index] = inverse > 0.0 ? 1.0 / inverse : 0.0;
+    }
+}
+
+void ArticulationSolver3D::solveRows(std::span<double> velocities, int iterations) {
+    prepareRows();
+    for (int iteration = 0; iteration < iterations; ++iteration) {
+        for (std::size_t index = 0; index < rows.size(); ++index) {
+            const Row& row = rows[index];
+            const double velocity = dot(getJacobian(index), velocities) - bodyVelocity(row);
+            double lower = row.lower;
+            double upper = row.upper;
+            if (row.normal) {
+                upper = row.friction * impulses[*row.normal];
+                lower = -upper;
+            }
+
+            const double previous = impulses[index];
+            impulses[index] = std::clamp(previous + (row.target - velocity) * effectiveMasses[index], lower, upper);
+            const double change = impulses[index] - previous;
+            const std::span<const double> response = std::span<const double>(responses).subspan(index * degrees, degrees);
+            for (std::size_t degree = 0; degree < degrees; ++degree) {
+                velocities[degree] += response[degree] * change;
+            }
+
+            if (row.body) {
+                BodyState& state = bodies[row.body->body];
+                const auto push = static_cast<float>(change);
+                state.linear -= row.body->direction * (state.inverseMass * push);
+                state.angular -= state.inverseInertia * (row.body->arm * push);
+            }
+        }
+    }
+}
+
+} // namespace haylen::physics3d

@@ -240,6 +240,9 @@ class Body final {
     [[nodiscard]] float getGravityScale() const;
     void setGravityScale(float value);
 
+    // The friction or restitution of two touching bodies of the values by the rule, of which the one that comes later in `CombineRule` wins between the rules of the bodies.
+    [[nodiscard]] static float combine(CombineRule rule, float first, float second) noexcept;
+
     [[nodiscard]] CombineRule getFrictionCombine() const;
     void setFrictionCombine(CombineRule value);
     [[nodiscard]] CombineRule getRestitutionCombine() const;

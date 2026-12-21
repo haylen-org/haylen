@@ -2026,6 +2026,97 @@ Takes the links and joints of the chain out of the world at once. Destroying a d
 | `tethered` | boolean | read and write | Whether the tethers hold the chain at its length. A chain made without tethers, or one that hangs free, raises `This 3D chain was made without tethers, or hangs free, so it has none to turn on or off.` when it is set. |
 | `valid` | boolean | read | Whether the chain and its world live. |
 
+## Articulation3D
+
+An `Articulation3D`, named `haylen.Articulation3D` in messages, is a tree of links in reduced coordinates, such as a heavy chain, a ragdoll that never comes apart or a robot arm: its state is the place of its root and the angle, offset or rotation of each joint, so its joints never open however heavy the loads. Each link is a kinematic [`Body3D`](#body3d) of the world that the articulation moves at the end of every step. The [guide](../3d/physics.md#articulations) explains how it steps, what it collides with and what it costs. Links count from one, from the root. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D articulation was destroyed.` once it is gone, and `The 3D physics world of the articulation was destroyed.` once its world is gone.
+
+### world:addArticulation(options)
+
+Makes an articulation of the links that `links` lists from the root down and returns it. An unknown key of the options or of a link raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `links` | list of tables | required | The links, from 1 to 64. The first one is the root. |
+| `substeps` | integer | `4` | The parts each step splits into, from 1 to 16. More keep light links under a heavy pull steady. |
+| `iterations` | integer | `8` | The passes over the contacts and limits in each substep, from 1 to 64. |
+| `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. The links of one articulation never collide with each other. |
+
+Each link is a table with these keys.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `parent` | integer | none | The link that this one hangs from, listed before it. Only the root has none. |
+| `joint` | string | `'spherical'` | The joint to the parent, or to the world for the root: `'free'`, which only the root takes, `'fixed'`, `'revolute'`, `'prismatic'` or `'spherical'`. |
+| `shape` | CollisionShape3D | required | The shape of the link, a shape with a volume. |
+| `position`, `rotation` | Vec3 and Quat | `{0, 0, 0}`, the identity | Where the link starts, in the world. |
+| `mass` | number | the mass of the shape | The mass in kilograms. |
+| `point` | Vec3 or `{x, y, z}` | `{0, 0, 0}` | The point of the world where the joint holds the link as it starts. |
+| `axis` | Vec3 or `{x, y, z}` | `{0, 1, 0}` | In the world as the link starts, the axis that a revolute joint turns around, a prismatic joint slides along and the twist of a spherical joint turns around. |
+| `lower`, `upper` | number | none | The limits of a revolute joint in radians, of a prismatic joint in meters and of the twist of a spherical joint in radians, within half a turn. |
+| `swingLimit` | number | none | The cone around the `axis` that a spherical joint swings within, in radians, above zero and below half a turn. |
+| `damping` | number | `0` | How much the joint resists its own velocity, in newton meters per radian per second or newtons per meter per second. |
+| `stiffness` | number | `0` | How hard a spring pulls the joint to its target, in newton meters per radian or newtons per meter. |
+| `friction` | number | `0.2` | The friction of the link against the bodies it touches. |
+
+- An empty `links` raises `A 3D articulation needs the option "links", the links of its tree from the root down.`, and more than 64 raise `A 3D articulation holds at most 64 "links", and it has <count>.`.
+- `substeps` or `iterations` out of range raise `The "substeps" of a 3D articulation go from 1 to 16, and its "iterations" from 1 to 64.`.
+- A `parent` below 1 raises `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.`, a root with a parent raises `The first link of a 3D articulation is its root, which has no "parent".`, and another link without one, or with a parent listed after it, raises `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.`.
+- A link that the joint, shape or values of its table do not fit raises a sentence that starts with `Link <number> of a 3D articulation`, such as `Link 3 of a 3D articulation has a "free" joint, which only the root takes.`, and says what the link needs.
+
+```lua
+local links = {{joint = 'revolute', shape = physics3d.newBox({0.2, 1, 0.2}), position = {0, 0.5, 0}, point = {0, 0, 0}, axis = {0, 0, 1}, lower = -1.5, upper = 1.5, damping = 2, stiffness = 200}}
+links[2] = {parent = 1, joint = 'revolute', shape = physics3d.newBox({0.2, 1, 0.2}), position = {0, 1.5, 0}, point = {0, 1, 0}, axis = {0, 0, 1}, lower = -2, upper = 2, damping = 2, stiffness = 120}
+local arm = world:addArticulation({links = links})
+arm:setJointTarget(1, 0.8)
+```
+
+### articulation:link(index)
+
+Returns the [`Body3D`](#body3d) of a link, which the app reads, queries and shows like any body. The articulation owns it, so moving, retyping, reshaping or destroying it raises `The link of a 3D articulation belongs to the articulation. Change it through the articulation.`. An index outside the articulation raises a bad argument error with `the link is outside the articulation`.
+
+### articulation:jointType(index)
+
+Returns the joint of a link, `'free'`, `'fixed'`, `'revolute'`, `'prismatic'` or `'spherical'`.
+
+### articulation:jointPosition(index) and articulation:setJointPosition(index, value)
+
+Read and set the angle of a revolute joint in radians or the offset of a prismatic joint in meters, from where it started. Setting it places the link and every link under it at once. Any other joint raises `Only a revolute or prismatic joint of a 3D articulation has a position and a velocity of its own. Read a spherical joint with its rotation.`.
+
+### articulation:jointVelocity(index) and articulation:setJointVelocity(index, value)
+
+Read and set the velocity of a revolute joint in radians per second or of a prismatic joint in meters per second.
+
+### articulation:jointRotation(index) and articulation:setJointRotation(index, rotation)
+
+Read and set the rotation of a spherical joint from where it started, the identity at the start. Setting it places the link and every link under it at once. Any other joint raises `Only a spherical joint of a 3D articulation has a rotation and an angular velocity of its own.`.
+
+### articulation:jointAngularVelocity(index) and articulation:setJointAngularVelocity(index, velocity)
+
+Read and set the angular velocity of a spherical joint in radians per second, in the axes of its link.
+
+### articulation:setJointTarget(index, target)
+
+Moves the target that the spring of a joint pulls it to: a number of radians or meters for a revolute or prismatic joint and a quaternion for a spherical joint, from where it started. The target is where the joint starts until this call moves it, and the spring pulls only with a `stiffness` above zero.
+
+### articulation:applyForce(index, force, point)
+
+Pushes a link with a force in newtons through the next step, at its center of mass or at a `point` of the world.
+
+### articulation:applyTorque(index, torque)
+
+Turns a link with a torque in newton meters through the next step.
+
+### articulation:destroy()
+
+Takes the articulation and its links out of the world at once. Destroying a destroyed articulation does nothing.
+
+### Articulation3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `linkCount` | integer | read | The links. |
+| `valid` | boolean | read | Whether the articulation and its world live. |
+
 ## GltfPhysics3D
 
 A `GltfPhysics3D`, named `haylen.GltfPhysics3D` in messages, holds the bodies, triggers and joints that a [glTF document](gltf.md) describes with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, added to a world. The [guide](../3d/physics.md#physics-of-gltf-files) explains what each part of the file becomes. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The glTF physics was destroyed.` once it is gone, and `The 3D physics world of the glTF physics was destroyed.` once its world is gone.
@@ -2894,6 +2985,16 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `An end of a 3D chain hangs from a body or is pinned to the world, so give it "startBody" or "pinStart", and "endBody" or "pinEnd", but not both.` | Raised by `world:addChain`, as its section explains. |
 | `The "startBody" and "endBody" of a 3D chain must be live bodies of its world.` | Raised by `world:addChain`, as its section explains. |
 | `This 3D chain was made without tethers, or hangs free, so it has none to turn on or off.` | Raised by [Chain3D properties](#chain3d-properties), as its section explains. |
+| `The 3D articulation was destroyed.` | Raised by [Articulation3D](#articulation3d), as its section explains. |
+| `A 3D articulation needs the option "links", the links of its tree from the root down.` | Raised by `world:addArticulation`, as its section explains. |
+| `A 3D articulation holds at most 64 "links", and it has <count>.` | Raised by `world:addArticulation`, as its section explains. |
+| `The "substeps" of a 3D articulation go from 1 to 16, and its "iterations" from 1 to 64.` | Raised by `world:addArticulation`, as its section explains. |
+| `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.` | Raised by `world:addArticulation`, as its section explains. |
+| `The first link of a 3D articulation is its root, which has no "parent".` | Raised by `world:addArticulation`, as its section explains. |
+| `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.` | Raised by `world:addArticulation`, as its section explains. |
+| `The link of a 3D articulation belongs to the articulation. Change it through the articulation.` | Raised by `articulation:link`, as its section explains. |
+| `Only a revolute or prismatic joint of a 3D articulation has a position and a velocity of its own. Read a spherical joint with its rotation.` | Raised by `articulation:jointPosition`, as its section explains. |
+| `Only a spherical joint of a 3D articulation has a rotation and an angular velocity of its own.` | Raised by `articulation:jointRotation`, as its section explains. |
 | `The glTF physics was destroyed.` | Raised by [GltfPhysics3D](#gltfphysics3d), as its section explains. |
 | `The collision filter <index> of the glTF file "<file>" names the collision system "<name>", which no category of "physics3d.categories" in "haylen.json" has. Add it there.` | Raised by `world:addGltf`, as its section explains. |
 | `The 3D sense was destroyed.` | Raised by [Sight3D](#sight3d), as its section explains. |

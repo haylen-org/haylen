@@ -372,6 +372,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/NodeTree3D.cpp
   src/3d/particles/Emitter3D.cpp
   src/3d/particles/Trail3D.cpp
+  src/3d/physics/Articulation3D.cpp
+  src/3d/physics/ArticulationContacts3D.cpp
+  src/3d/physics/ArticulationDynamics3D.cpp
+  src/3d/physics/ArticulationSolver3D.cpp
   src/3d/physics/Backend.cpp
   src/3d/physics/BackendRegistry.cpp
   src/3d/physics/Boat3D.cpp

@@ -23,7 +23,6 @@ class Materials final {
     static constexpr JPH::uint64 kRuleMask = (JPH::uint64{1} << kRuleBits) - 1;
 
     [[nodiscard]] static JPH::uint64 shiftOf(Body::Material which) noexcept;
-    [[nodiscard]] static float combine(Body::CombineRule rule, float first, float second) noexcept;
     [[nodiscard]] static float combineFriction(const JPH::Body& first, const JPH::SubShapeID& firstPart, const JPH::Body& second, const JPH::SubShapeID& secondPart);
     [[nodiscard]] static float combineRestitution(const JPH::Body& first, const JPH::SubShapeID& firstPart, const JPH::Body& second, const JPH::SubShapeID& secondPart);
 };
