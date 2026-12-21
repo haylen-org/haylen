@@ -14,10 +14,11 @@
 #include <utility>
 #include <vector>
 
+#include "gpu/MappedReadback.hpp"
 #include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/Device.hpp"
 #include "gpu/opengl/OpenGlTest.hpp"
-#include "gpu/opengl/PixelReadback.hpp"
+#include "gpu/opengl/Staging.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ContractRule.hpp"
 
@@ -25,6 +26,18 @@ namespace haylen::gpu::opengl {
 
 class OpenGlDeviceTest : public OpenGlTest {
   protected:
+    // The readback of the pixels of four by four pixels of the framebuffer of the context, which reads them as the device reads a render target.
+    [[nodiscard]] static MappedReadback readFramebuffer(const std::shared_ptr<Context>& opened) {
+        constexpr int kSize = 4;
+        constexpr std::size_t kRowBytes = 4 * kSize;
+        auto staging = std::make_unique<Staging>(opened, Gl::kPixelPackBuffer, kRowBytes * kSize, kRowBytes);
+        opened->state.bindReadFramebuffer(0);
+        opened->gl.readPixels(0, 0, kSize, kSize, Gl::kRgba, Gl::kUnsignedByte, nullptr);
+        opened->state.bindBuffer(Gl::kPixelPackBuffer, 0);
+        staging->fence(*opened);
+        return {std::move(staging), MappedReadback::Pixels{.format = Device::PixelFormat::Rgba8, .layout = Device::ReadbackLayout::Rgba8, .width = kSize, .height = kSize}};
+    }
+
     // A drawable of the context that writes into a log, which the drawables of a test share, when the device makes it current and swaps it.
     class RecordedDrawable final : public GlContext {
       public:
@@ -415,7 +428,7 @@ TEST_P(OpenGlDeviceTest, DrawsThroughAContextThatIsLostWhenTheGpuResets) {
 TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
     const auto opened = std::make_shared<Context>();
     opened->gl.load(*context, GetParam());
-    PixelReadback readback(opened, 0, 4, 4, false, Device::ReadbackLayout::Rgba8);
+    MappedReadback readback = readFramebuffer(opened);
     opened->gl.getBufferSubData = nullptr;
     opened->gl.mapBufferRange = &refuseMap;
     finishCopiesLate(opened->gl);
@@ -430,7 +443,7 @@ TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
         static_cast<void>(readback.poll());
         FAIL() << "The readback handed over pixels that the context never read.";
     } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "The GPU could not hand over the pixels of a render target.");
+        EXPECT_STREQ(error.what(), "The GPU could not hand over the pixels of a render target, as when its device is lost. Read again once the app has its new graphics device.");
     }
 }
 
@@ -438,14 +451,14 @@ TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
 TEST_P(OpenGlDeviceTest, EndsAReadbackOnceTheDeviceFindsTheContextLost) {
     const auto opened = std::make_shared<Context>();
     opened->gl.load(*context, GetParam());
-    PixelReadback readback(opened, 0, 4, 4, false, Device::ReadbackLayout::Rgba8);
+    MappedReadback readback = readFramebuffer(opened);
     opened->lost = true;
 
     try {
         static_cast<void>(readback.poll());
         FAIL() << "The readback went on after the context was lost.";
     } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(), "The OpenGL device was lost before it copied the pixels of a render target.");
+        EXPECT_STREQ(error.what(), "The GPU could not hand over the pixels of a render target, as when its device is lost. Read again once the app has its new graphics device.");
     }
 
     EXPECT_FALSE(readback.poll().has_value());

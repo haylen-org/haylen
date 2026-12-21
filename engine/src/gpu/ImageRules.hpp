@@ -55,7 +55,7 @@ class ImageRules final {
     // Throws `ContractError` of the rule `Bindings` for an image that the texture slot does not take: a transient image, which no draw samples, an image or a view of another type, a multisampled image for a slot of one sample or the reverse, a multisampled image of a format that the device does not read the samples of, a depth image for a slot that reads no depth or the reverse, and an image of a format that the device does not filter for a slot that filters.
     static void checkSampled(const Description& image, const ProgramSlots::Texture& slot, const Device::Capabilities& capabilities);
 
-    // Throws `ContractError` of the rule `Readback` for a read of an image that is no render target of one sample, is a view or is transient, or of a region without a pixel or larger than the image.
+    // Throws `ContractError` of the rule `Readback` for a read of an image that is no color render target of one sample, is a view or is transient, or of a region without a pixel or larger than the image.
     static void checkReadback(const Description& image, int width, int height);
 
     // Whether a draw that samples an image or a view, whose handle and description these are, reads the mip level and the layer of an image that a pass draws or resolves into. A view reads its own range alone, and an image reads every mip level and layer. The layer of a volume is a slice, which every view of the volume reads.

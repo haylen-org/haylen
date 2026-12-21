@@ -1,12 +1,11 @@
 #include "gpu/opengl/Staging.hpp"
 
-#include <cstring>
-#include <format>
+#include <span>
 #include <stdexcept>
 
 namespace haylen::gpu::opengl {
 
-Staging::Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes) : context(owner), target(bufferTarget), size(bytes) {
+Staging::Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes, std::size_t pitch) : context(owner), target(bufferTarget), size(bytes), rowPitch(pitch) {
     owner->gl.genBuffers(1, &buffer);
     owner->state.bindBuffer(target, buffer);
     owner->gl.bufferData(target, static_cast<Gl::SizeiPtr>(size), nullptr, Gl::kStreamRead);
@@ -37,65 +36,71 @@ void Staging::release(Context& owner) noexcept {
     }
 }
 
-void Staging::fence(Context& owner, std::string_view subject) {
+void Staging::fence(Context& owner) {
     sync = owner.gl.fenceSync(Gl::kSyncGpuCommandsComplete, 0);
     owner.gl.flush();
 
     if (sync == nullptr) {
-        throw std::runtime_error(std::format("The OpenGL context could not fence the copy of {}.", subject));
+        throw std::runtime_error("The OpenGL context could not fence the copy of a readback.");
     }
 }
 
-// A lost context may never signal the fence, so a copy ends once its device found the context lost.
-std::optional<std::vector<std::uint8_t>> Staging::poll(std::string_view subject) {
+MappedReadback::Staging::Status Staging::map(MappedReadback::Mapping& mapping) {
     const std::shared_ptr<Context> owner = context.lock();
-    if (owner == nullptr || sync == nullptr) {
-        return std::nullopt;
-    }
-
-    if (owner->isLost()) {
-        release(*owner);
-        throw std::runtime_error(std::format("The OpenGL device was lost before it copied {}.", subject));
+    if (owner == nullptr || sync == nullptr || owner->isLost()) {
+        return Status::Failed;
     }
 
     Gl::Int status = 0;
     owner->gl.getSynciv(sync, Gl::kSyncStatus, 1, nullptr, &status);
     if (static_cast<Gl::Enum>(status) != Gl::kSignaled) {
-        return std::nullopt;
+        return Status::Copying;
     }
 
-    std::optional<std::vector<std::uint8_t>> bytes = copyOut(*owner);
-    release(*owner);
-
-    if (!bytes) {
-        throw std::runtime_error(std::format("The GPU could not hand over {}.", subject));
+    if (!copyOut(*owner, mapping)) {
+        release(*owner);
+        return Status::Failed;
     }
 
-    return bytes;
+    return Status::Mapped;
 }
 
-std::optional<std::vector<std::uint8_t>> Staging::copyOut(Context& owner) const {
+bool Staging::copyOut(Context& owner, MappedReadback::Mapping& mapping) {
     Gl& gl = owner.gl;
-    std::vector<std::uint8_t> bytes(size);
     owner.state.bindBuffer(target, buffer);
 
-    bool copied = true;
     if (gl.getBufferSubData != nullptr) {
-        gl.getBufferSubData(target, 0, static_cast<Gl::SizeiPtr>(size), bytes.data());
-    } else if (const void* mapped = gl.mapBufferRange(target, 0, static_cast<Gl::SizeiPtr>(size), Gl::kMapReadBit)) {
-        std::memcpy(bytes.data(), mapped, size);
-        gl.unmapBuffer(target);
-    } else {
-        copied = false;
+        copied.resize(size);
+        gl.getBufferSubData(target, 0, static_cast<Gl::SizeiPtr>(size), copied.data());
+        owner.state.bindBuffer(target, 0);
+        mapping = {.bytes = copied, .rowPitch = rowPitch};
+        return true;
     }
 
-    owner.state.bindBuffer(target, 0);
-
-    if (!copied) {
-        return std::nullopt;
+    const void* memory = gl.mapBufferRange(target, 0, static_cast<Gl::SizeiPtr>(size), Gl::kMapReadBit);
+    if (memory == nullptr) {
+        owner.state.bindBuffer(target, 0);
+        return false;
     }
 
-    return bytes;
+    mapped = true;
+    mapping = {.bytes = std::span<const std::byte>(static_cast<const std::byte*>(memory), size), .rowPitch = rowPitch};
+    return true;
+}
+
+void Staging::unmap() noexcept {
+    const std::shared_ptr<Context> owner = context.lock();
+    if (owner == nullptr) {
+        return;
+    }
+
+    if (mapped) {
+        owner->gl.unmapBuffer(target);
+        owner->state.bindBuffer(target, 0);
+        mapped = false;
+    }
+
+    release(*owner);
 }
 
 } // namespace haylen::gpu::opengl

@@ -12,8 +12,7 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/d3d12/BufferReadback.hpp"
-#include "gpu/d3d12/ImageReadback.hpp"
+#include "gpu/MappedReadback.hpp"
 #include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/Adapter.hpp"
@@ -1826,7 +1825,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     // The copy runs with the frame that the next commit submits, which signals the next fence value, and the device keeps the buffer until that frame finished, so a readback that goes before it reads leaves the copy its buffer.
     retire(buffer);
-    return std::make_unique<ImageReadback>(Staging(std::move(buffer), fence, fenceValue + 1), pitch, description.format, layout, width, height);
+    auto copy = std::make_unique<Staging>(std::move(buffer), fence, fenceValue + 1, static_cast<std::size_t>(pitch) * static_cast<std::size_t>(height), pitch);
+    return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = description.format, .layout = layout, .width = width, .height = height});
 }
 
 // The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.
@@ -1839,7 +1839,8 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     ID3D12GraphicsCommandList4& list = getTransferList();
     list.CopyBufferRegion(copy.Get(), 0, record.resource.Get(), record.range.offset + offset, size);
     retire(copy);
-    return std::make_unique<BufferReadback>(Staging(std::move(copy), fence, fenceValue + 1), size);
+    auto staging = std::make_unique<Staging>(std::move(copy), fence, fenceValue + 1, size, size);
+    return std::make_unique<MappedReadback>(std::move(staging), size);
 }
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take their sample count, and it makes its swapchain now, so a surface that Direct3D 12 cannot draw into fails at once and gives back the views it took.

@@ -1,12 +1,10 @@
 # The Metal device of macOS, iOS, iPadOS, Mac Catalyst, tvOS and visionOS, in Objective-C++ with automatic reference counting.
 set(haylen_gpu_metal_sources
-  "${CMAKE_CURRENT_LIST_DIR}/BufferReadback.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Device.mm"
   "${CMAKE_CURRENT_LIST_DIR}/EncoderState.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Formats.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Graveyard.mm"
   "${CMAKE_CURRENT_LIST_DIR}/HaylenDisplayLinkDelegate.mm"
-  "${CMAKE_CURRENT_LIST_DIR}/ImageReadback.mm"
   "${CMAKE_CURRENT_LIST_DIR}/LibraryCache.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.mm"

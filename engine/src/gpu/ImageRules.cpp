@@ -120,7 +120,7 @@ void ImageRules::checkSampled(const Description& image, const ProgramSlots::Text
 }
 
 void ImageRules::checkReadback(const Description& image, int width, int height) {
-    if (image.isView() || image.kind != Device::ImageKind::RenderTarget || image.sampleCount != 1 || image.transient) {
+    if (image.isView() || image.kind != Device::ImageKind::RenderTarget || image.sampleCount != 1 || image.transient || ImageInfo::isDepth(image.format)) {
         throw ContractError(ContractError::Rule::Readback);
     }
 

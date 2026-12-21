@@ -15,8 +15,8 @@
 #include "gpu/DriverIssues.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
-#include "gpu/opengl/BufferReadback.hpp"
-#include "gpu/opengl/PixelReadback.hpp"
+#include "gpu/MappedReadback.hpp"
+#include "gpu/opengl/Staging.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
@@ -1596,7 +1596,17 @@ std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int 
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
     const Gl::Uint framebuffer = getSingleFramebuffer(image, 0, 0, "haylen-readback");
-    return std::make_unique<PixelReadback>(context, framebuffer, width, height, record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating, layout);
+
+    // Float targets come back as four floats a pixel and the others as four bytes, the two forms that every version of OpenGL reads, and their rows lie one after the other without padding.
+    const bool floats = record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating;
+    const PixelFormat readFormat = floats ? PixelFormat::Rgba32Float : PixelFormat::Rgba8;
+    const std::size_t rowBytes = ImageInfo::getRowBytes(readFormat, width);
+    auto copy = std::make_unique<Staging>(context, Gl::kPixelPackBuffer, rowBytes * static_cast<std::size_t>(height), rowBytes);
+    context->state.bindReadFramebuffer(framebuffer);
+    gl.readPixels(0, 0, width, height, Gl::kRgba, floats ? Gl::kFloat : Gl::kUnsignedByte, nullptr);
+    context->state.bindBuffer(Gl::kPixelPackBuffer, 0);
+    copy->fence(*context);
+    return std::make_unique<MappedReadback>(std::move(copy), MappedReadback::Pixels{.format = readFormat, .layout = layout, .width = width, .height = height});
 }
 
 // The copy takes its place in the command stream after the frames that the device committed, so it reads what they left in the buffer.
@@ -1609,7 +1619,12 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
         throw std::runtime_error("The OpenGL device stopped working, so it reads back no buffer.");
     }
 
-    return std::make_unique<BufferReadback>(context, record.name, offset, size);
+    // The targets of copies take a buffer of any kind, even a buffer of indices on WebGL2, so the copy reads the source through them.
+    auto copy = std::make_unique<Staging>(context, Gl::kCopyWriteBuffer, size, size);
+    context->state.bindBuffer(Gl::kCopyReadBuffer, record.name);
+    gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(offset), 0, static_cast<Gl::SizeiPtr>(size));
+    copy->fence(*context);
+    return std::make_unique<MappedReadback>(std::move(copy), size);
 }
 
 // The drawable takes the swap interval of its surface while it is current, and the window takes its own back, since some platforms keep the interval with the context rather than with the drawable.

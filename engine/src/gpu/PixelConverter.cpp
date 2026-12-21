@@ -40,6 +40,14 @@ void PixelConverter::convertRow(Device::PixelFormat format, Device::ReadbackLayo
     }
 }
 
+void PixelConverter::convertImage(Device::PixelFormat format, Device::ReadbackLayout layout, int width, int height, std::span<const std::byte> rows, std::size_t rowPitch, std::span<std::uint8_t> pixels) noexcept {
+    const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
+    const std::size_t pixelRow = static_cast<std::size_t>(width) * getPixelBytes(layout);
+    for (std::size_t row = 0; row < static_cast<std::size_t>(height); ++row) {
+        convertRow(format, layout, rows.subspan(row * rowPitch, rowBytes), pixels.subspan(row * pixelRow, pixelRow));
+    }
+}
+
 PixelConverter::Channels PixelConverter::read(Device::PixelFormat format, const std::byte* pixel) noexcept {
     using PixelFormat = Device::PixelFormat;
     const auto byte = [pixel](std::size_t index) { return static_cast<float>(std::to_integer<std::uint8_t>(pixel[index])) / 255.0F; };

@@ -1,25 +1,25 @@
 #include "gpu/d3d12/Staging.hpp"
 
-#include <stdexcept>
-#include <string>
+#include <span>
 #include <utility>
 
 namespace haylen::gpu::d3d12 {
 
-Staging::Staging(Microsoft::WRL::ComPtr<ID3D12Resource> copy, Microsoft::WRL::ComPtr<ID3D12Fence> frames, std::uint64_t frameValue) noexcept : buffer(std::move(copy)), fence(std::move(frames)), value(frameValue) {}
+Staging::Staging(Microsoft::WRL::ComPtr<ID3D12Resource> copy, Microsoft::WRL::ComPtr<ID3D12Fence> frames, std::uint64_t frameValue, std::size_t size, std::size_t pitch) noexcept : buffer(std::move(copy)), fence(std::move(frames)), value(frameValue), bytes(size), rowPitch(pitch) {}
 
-std::optional<std::span<const std::byte>> Staging::map(std::size_t bytes, std::string_view failure) {
+MappedReadback::Staging::Status Staging::map(MappedReadback::Mapping& mapping) {
     if (fence->GetCompletedValue() < value) {
-        return std::nullopt;
+        return Status::Copying;
     }
 
     const D3D12_RANGE range{.Begin = 0, .End = static_cast<SIZE_T>(bytes)};
     void* mapped = nullptr;
     if (FAILED(buffer->Map(0, &range, &mapped))) {
-        throw std::runtime_error(std::string(failure));
+        return Status::Failed;
     }
 
-    return std::span<const std::byte>(static_cast<const std::byte*>(mapped), bytes);
+    mapping = {.bytes = std::span<const std::byte>(static_cast<const std::byte*>(mapped), bytes), .rowPitch = rowPitch};
+    return Status::Mapped;
 }
 
 void Staging::unmap() noexcept {

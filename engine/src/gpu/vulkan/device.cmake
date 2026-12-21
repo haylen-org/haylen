@@ -3,7 +3,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/../renderdoc/renderdoc.cmake")
 target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/Context.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Conversions.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/CopyReadback.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/DescriptorCache.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Device.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ImageLayouts.cpp"
@@ -13,6 +12,7 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/ReadbackQueue.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/ReleaseQueue.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/RenderPassCache.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/UploadRing.cpp"
 )

@@ -268,7 +268,7 @@ The function `graphics.readTargetAsync`, `graphics::Device::readTarget` in C++, 
 
 Each device copies the image through its graphics API:
 
-- Metal blits the texture into a shared buffer, on a command buffer of its own, and marks the copy done in the completion handler.
+- Metal blits the texture into a shared buffer, on a command buffer of its own, whose status tells when the copy finished.
 - Direct3D 12 and Vulkan copy into a buffer that the CPU reads, behind a fence that the next frames test without waiting.
 - Direct3D 11 copies into a staging texture of the dimension of the render target, a volume of one slice for a volume, and maps it with `D3D11_MAP_FLAG_DO_NOT_WAIT`.
 - OpenGL, OpenGL ES 3 and WebGL2 read into a pixel buffer behind a fence, which the next frames test without waiting.
