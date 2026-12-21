@@ -171,6 +171,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Body2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
   src/2d/physics/Box2DConverter.cpp
+  src/2d/physics/Character2D.cpp
   src/2d/physics/Explosion2D.cpp
   src/2d/physics/Fluid2D.cpp
   src/2d/physics/ForceField2D.cpp
@@ -178,7 +179,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Grabber2D.cpp
   src/2d/physics/Hearing2D.cpp
   src/2d/physics/Joint2D.cpp
-  src/2d/physics/Mover.cpp
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
   src/2d/physics/PhysicsDebugDraw2D.cpp

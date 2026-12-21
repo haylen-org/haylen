@@ -1,4 +1,4 @@
-#include "haylen/2d/physics/Mover.hpp"
+#include "haylen/2d/physics/Character2D.hpp"
 
 #include <box2d/box2d.h>
 
@@ -17,10 +17,10 @@
 namespace haylen::physics2d {
 
 // The Box2D side of the mover: its capsule, the shapes it ignores and the callbacks of its queries.
-class Mover::Query final {
+class Character2D::Query final {
   public:
     // The capsule that collides runs from the top of the mover down to the step height above its feet.
-    [[nodiscard]] static b2Capsule capsule(const Mover& mover, math::Vec2 center) noexcept {
+    [[nodiscard]] static b2Capsule capsule(const Character2D& mover, math::Vec2 center) noexcept {
         const auto& options = mover.options;
         const b2Vec2 top = Box2DConverter::toMeters(center + math::Vec2{0.0F, -options.height * 0.5F + options.radius}, mover.scale);
         const b2Vec2 bottom = Box2DConverter::toMeters(center + math::Vec2{0.0F, options.height * 0.5F - options.stepHeight - options.radius}, mover.scale);
@@ -28,12 +28,12 @@ class Mover::Query final {
     }
 
     // The mover passes through sensors and its own body.
-    [[nodiscard]] static bool ignores(const Mover& mover, b2ShapeId shape) noexcept {
+    [[nodiscard]] static bool ignores(const Character2D& mover, b2ShapeId shape) noexcept {
         return b2Shape_IsSensor(shape) || B2_ID_EQUALS(b2Shape_GetBody(shape), b2LoadBodyId(mover.body.getId()));
     }
 
     // A one-way platform holds the mover only on its open side: a surface whose normal leans toward that side, which the mover moves into or touches without being inside the platform. A mover that drops through platforms passes them all.
-    [[nodiscard]] static bool passesOneWay(const Mover& mover, b2ShapeId shape, math::Vec2 normal, bool holding) {
+    [[nodiscard]] static bool passesOneWay(const Character2D& mover, b2ShapeId shape, math::Vec2 normal, bool holding) {
         const std::optional<math::Vec2> local = Shape(&mover.world, b2StoreShapeId(shape)).getOneWay();
         if (!local) {
             return false;
@@ -50,7 +50,7 @@ class Mover::Query final {
     static bool addPlane(b2ShapeId shape, const b2PlaneResult* result, void* context) {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, false, [&]() -> bool {
-            auto& mover = *static_cast<Mover*>(context);
+            auto& mover = *static_cast<Character2D*>(context);
             const math::Vec2 normal{result->plane.normal.x, result->plane.normal.y};
             if (mover.planeCount < kPlaneCapacity && !ignores(mover, shape) && !passesOneWay(mover, shape, normal, result->plane.offset <= World2D::kOneWayDepth)) {
                 mover.planes[mover.planeCount++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
@@ -62,7 +62,7 @@ class Mover::Query final {
     }
 
     struct Search {
-        const Mover* mover = nullptr;
+        const Character2D* mover = nullptr;
         math::Vec2 motion{};
         Probe probe{};
     };
@@ -87,7 +87,7 @@ class Mover::Query final {
     }
 };
 
-Mover::Mover(World2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position), scale(owner.getPixelsPerMeter()) {
+Character2D::Character2D(World2D& owner, const Options& settings) : world(owner), options(settings), position(settings.position), scale(owner.getPixelsPerMeter()) {
     if (!(options.radius / scale > 2.0F * Box2DConverter::kLinearSlop) || !(options.stepHeight >= 0.0F) || !(options.height - options.stepHeight >= options.radius * 2.0F)) {
         throw std::invalid_argument("A mover needs a radius of more than 0.01 meters, a step height of zero or more and a height that leaves twice the radius above the step height.");
     }
@@ -106,15 +106,15 @@ Mover::Mover(World2D& owner, const Options& settings) : world(owner), options(se
     stand(false);
 }
 
-Mover::~Mover() {
+Character2D::~Character2D() {
     destroy();
 }
 
-void Mover::destroy() {
+void Character2D::destroy() {
     body.destroy();
 }
 
-void Mover::setMaxSlope(float value) {
+void Character2D::setMaxSlope(float value) {
     if (!(value >= 0.0F && value < math::Math::kHalfPi)) {
         throw std::invalid_argument("A mover needs a slope limit of zero or more and below half pi radians.");
     }
@@ -122,7 +122,7 @@ void Mover::setMaxSlope(float value) {
     options.maxSlope = value;
 }
 
-void Mover::setSnapDistance(float value) {
+void Character2D::setSnapDistance(float value) {
     if (!std::isfinite(value) || value < 0.0F) {
         throw std::invalid_argument("A mover needs a finite snap distance of zero or more.");
     }
@@ -131,12 +131,12 @@ void Mover::setSnapDistance(float value) {
 }
 
 // Ground faces up, which is negative y on screen, at most the slope limit away from straight up.
-bool Mover::isWalkable(math::Vec2 normal) const noexcept {
+bool Character2D::isWalkable(math::Vec2 normal) const noexcept {
     return -normal.y >= std::cos(options.maxSlope) - 1e-4F;
 }
 
 // Gathers the surfaces the capsule touches. On the ground, surfaces too steep to stand on act as walls, so walking never climbs them.
-void Mover::gatherPlanes(bool flattenSteep) {
+void Character2D::gatherPlanes(bool flattenSteep) {
     planeCount = 0;
     const b2Capsule capsule = Query::capsule(*this, position);
     b2World_CollideMover(b2LoadWorldId(world.getHandle()), b2Pos_zero, &capsule, Box2DConverter::toQueryFilter(options.filter), &Query::addPlane, this);
@@ -152,7 +152,7 @@ void Mover::gatherPlanes(bool flattenSteep) {
     }
 }
 
-Mover::Probe Mover::cast(math::Vec2 from, math::Vec2 translation) const {
+Character2D::Probe Character2D::cast(math::Vec2 from, math::Vec2 translation) const {
     Query::Search search{.mover = this, .motion = translation};
     const b2Capsule capsule = Query::capsule(*this, from);
     const b2ShapeProxy proxy = b2MakeProxy(&capsule.center1, 2, capsule.radius);
@@ -161,7 +161,7 @@ Mover::Probe Mover::cast(math::Vec2 from, math::Vec2 translation) const {
 }
 
 // On a slope the round bottom of the capsule stands farther above the ground under its center, so the ray reaches the steepest walkable ground too.
-Mover::Probe Mover::castGround(float reach) const {
+Character2D::Probe Character2D::castGround(float reach) const {
     Query::Search search{.mover = this, .motion = {0.0F, 1.0F}};
     const math::Vec2 origin = position + math::Vec2{0.0F, options.height * 0.5F - options.stepHeight - options.radius};
     const float length = options.stepHeight + options.radius / std::cos(options.maxSlope) + reach;
@@ -170,7 +170,7 @@ Mover::Probe Mover::castGround(float reach) const {
 }
 
 // Solves the planes for what is left of the delta and sweeps the capsule as far as it goes, a few times.
-math::Vec2 Mover::slide(math::Vec2 delta, bool flattenSteep) {
+math::Vec2 Character2D::slide(math::Vec2 delta, bool flattenSteep) {
     const math::Vec2 start = position;
     const math::Vec2 target = position + delta;
     for (int iteration = 0; iteration < kIterations; ++iteration) {
@@ -194,7 +194,7 @@ math::Vec2 Mover::slide(math::Vec2 delta, bool flattenSteep) {
 }
 
 // The ray finds ground from inside the bottom of the capsule down to the feet, or past them by the snap distance, and the mover stands on what it finds, with its round bottom touching a slope and its feet on flat ground, rising onto steps without going through a ceiling.
-void Mover::stand(bool snap) {
+void Character2D::stand(bool snap) {
     const float reach = (snap ? options.snapDistance : 0.0F) + kSkin * 2.0F * scale;
     const Probe ground = castGround(reach);
     grounded = ground.hit && isWalkable(ground.normal);
@@ -226,7 +226,7 @@ void Mover::stand(bool snap) {
 }
 
 // The point under the feet moves with the ground body, and the mover follows it.
-math::Vec2 Mover::followGround() const {
+math::Vec2 Character2D::followGround() const {
     if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
         return {};
     }
@@ -236,7 +236,7 @@ math::Vec2 Mover::followGround() const {
 }
 
 // Pushes the dynamic bodies the delta runs into toward the speed the mover asks for, with at most the push force.
-void Mover::push(math::Vec2 delta) {
+void Character2D::push(math::Vec2 delta) {
     const float seconds = world.getLastStep();
     if (options.pushForce <= 0.0F || seconds <= 0.0F) {
         return;
@@ -262,7 +262,7 @@ void Mover::push(math::Vec2 delta) {
     }
 }
 
-math::Vec2 Mover::move(math::Vec2 delta) {
+math::Vec2 Character2D::move(math::Vec2 delta) {
     if (!body.isValid()) {
         throw std::logic_error("The mover was destroyed.");
     }
@@ -294,7 +294,7 @@ math::Vec2 Mover::move(math::Vec2 delta) {
     return position - start;
 }
 
-math::Vec2 Mover::clip(math::Vec2 velocity) const {
+math::Vec2 Character2D::clip(math::Vec2 velocity) const {
     for (const Plane& plane : std::span(planes.data(), planeCount)) {
         // Dynamic bodies give way to the pushes of the mover, so the speed toward them stays.
         const b2ShapeId shape = b2LoadShapeId(plane.shape);
@@ -313,18 +313,18 @@ math::Vec2 Mover::clip(math::Vec2 velocity) const {
     return velocity;
 }
 
-void Mover::dropThrough(float seconds) {
+void Character2D::dropThrough(float seconds) {
     body.dropThrough(seconds);
     grounded = false;
 }
 
-void Mover::setPosition(math::Vec2 value) {
+void Character2D::setPosition(math::Vec2 value) {
     position = value;
     body.setTransform(position, 0.0F);
     stand(false);
 }
 
-std::optional<Body2D> Mover::getGroundBody() const {
+std::optional<Body2D> Character2D::getGroundBody() const {
     if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
         return std::nullopt;
     }
@@ -332,7 +332,7 @@ std::optional<Body2D> Mover::getGroundBody() const {
     return Body2D(&world, b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(groundShape))));
 }
 
-math::Vec2 Mover::getGroundVelocity() const {
+math::Vec2 Character2D::getGroundVelocity() const {
     if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
         return {};
     }
@@ -341,7 +341,7 @@ math::Vec2 Mover::getGroundVelocity() const {
 }
 
 // The body follows by velocity over the next step, so what it touches is pushed instead of shoved apart.
-void Mover::moveBody() {
+void Character2D::moveBody() {
     if (world.getLastStep() > 0.0F) {
         body.moveTo(position, 0.0F, world.getLastStep());
         return;

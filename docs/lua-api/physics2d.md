@@ -2711,11 +2711,11 @@ print(car.steering, car.handbrake, car.speed, car.slip, car.drifting)
 
 ## Mover
 
-A `Mover`, named `haylen.Mover` in messages, is a kinematic character. The function `physics2d.newMover` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a mover makes a better character than a dynamic body.
+A `Character2D`, named `haylen.Character2D` in messages, is a kinematic character. The function `physics2d.newMover` makes one. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains why a mover makes a better character than a dynamic body.
 
 ### physics2d.newMover(world, options)
 
-Creates a `Mover`: an upright capsule that moves by the distances the app asks for, and slides along what it hits, without the solver pushing it around. It does all of this:
+Creates a `Character2D`: an upright capsule that moves by the distances the app asks for, and slides along what it hits, without the solver pushing it around. It does all of this:
 
 - It stands still on slopes up to `maxSlope` and keeps its speed along them.
 - It steps onto ledges up to `stepHeight`.

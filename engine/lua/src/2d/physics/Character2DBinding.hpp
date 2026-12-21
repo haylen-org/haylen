@@ -6,12 +6,12 @@
 struct lua_State;
 
 namespace haylen::physics2d {
-class Mover;
+class Character2D;
 }
 
 namespace haylen::lua::physics2d {
-// Installs the `Mover` class of `haylen.physics2d`, a kinematic character that slides, climbs steps and rides platforms, which owns the body that follows it.
-class MoverBinding final {
+// Installs the `Character2D` class of `haylen.physics2d`, a kinematic character that slides, climbs steps and rides platforms, which owns the body that follows it.
+class Character2DBinding final {
   public:
     static void install(lua_State* L);
 
@@ -21,7 +21,7 @@ class MoverBinding final {
   private:
     static constexpr std::array<std::string_view, 11> kMoverFields{"x", "y", "radius", "height", "maxSlope", "stepHeight", "snapDistance", "pushForce", "category", "mask", "group"};
 
-    [[nodiscard]] static haylen::physics2d::Mover& check(lua_State* L);
+    [[nodiscard]] static haylen::physics2d::Character2D& check(lua_State* L);
 
     static int newMover(lua_State* L);
     static int move(lua_State* L);

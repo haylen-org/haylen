@@ -35,15 +35,15 @@ set(HAYLEN_TEST_SOURCES
   2d/nodes/NodeTree2DTests.cpp
   2d/particles/Particles2DTests.cpp
   2d/physics/AssemblyTests.cpp
-  2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyMotionTests.cpp
+  2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyTransferTests.cpp
+  2d/physics/Character2DTests.cpp
   2d/physics/ContactTests.cpp
   2d/physics/DestructionTests.cpp
   2d/physics/FluidTests.cpp
   2d/physics/ForceFieldTests.cpp
   2d/physics/JointRuntimeTests.cpp
-  2d/physics/MoverTests.cpp
   2d/physics/RaycasterTests.cpp
   2d/physics/SensesTests.cpp
   2d/physics/TileCollision2DTests.cpp

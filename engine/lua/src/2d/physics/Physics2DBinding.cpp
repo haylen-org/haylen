@@ -2,12 +2,12 @@
 
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
+#include "2d/physics/Character2DBinding.hpp"
 #include "2d/physics/DestructionBinding.hpp"
 #include "2d/physics/FluidBinding.hpp"
 #include "2d/physics/ForceFieldBinding.hpp"
 #include "2d/physics/GrabberBinding.hpp"
 #include "2d/physics/JointBinding.hpp"
-#include "2d/physics/MoverBinding.hpp"
 #include "2d/physics/Senses2DBinding.hpp"
 #include "2d/physics/ShapeBinding.hpp"
 #include "2d/physics/TileCollision2DBinding.hpp"
@@ -130,7 +130,7 @@ int Physics2DBinding::open(lua_State* L) {
     lua::Binding::newModule(L, functions);
     AssemblyBinding::addFunctions(L);
     VehicleBinding::addFunctions(L);
-    MoverBinding::addFunctions(L);
+    Character2DBinding::addFunctions(L);
     GrabberBinding::addFunctions(L);
     ForceFieldBinding::addFunctions(L);
     DestructionBinding::addFunctions(L);
@@ -147,7 +147,7 @@ void Physics2DBinding::install(lua_State* L) {
     JointBinding::install(L);
     AssemblyBinding::install(L);
     VehicleBinding::install(L);
-    MoverBinding::install(L);
+    Character2DBinding::install(L);
     GrabberBinding::install(L);
     ForceFieldBinding::install(L);
     DestructionBinding::install(L);

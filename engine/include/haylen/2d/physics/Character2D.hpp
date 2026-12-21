@@ -14,7 +14,7 @@ namespace haylen::physics2d {
 class World2D;
 
 // A kinematic character: an upright capsule that moves by the displacements an app asks for and slides along what it hits, without the solver pushing it around. It stands still on slopes up to its slope limit, keeps its speed along them, steps onto ledges up to its step height, stays on the ground over crests and down slopes, rides the bodies it stands on, stops at ceilings and walls, passes one-way platforms from their closed side and pushes dynamic bodies. The capsule that collides covers the mover above its step height, and a ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that capsule follows the mover, so other bodies collide with it too. The mover owns that body and must go before its world.
-class Mover final {
+class Character2D final {
   public:
     // The position is the center of the mover and the height runs from its feet to the top of its head. The slope limit is the steepest ground in radians it stands on and walks up. Snapping keeps it on the ground within `snapDistance` below its feet while it does not move up. The push force, in world units, is the most force it pushes the dynamic bodies it walks into with.
     struct Options {
@@ -29,11 +29,11 @@ class Mover final {
     };
 
     // Throws `std::invalid_argument` for a radius of 0.01 meters or less, a height that leaves less than twice the radius above the step height, a slope limit that is negative or not below half pi radians, or a negative step height, snap distance or push force.
-    Mover(World2D& owner, const Options& settings);
-    ~Mover();
+    Character2D(World2D& owner, const Options& settings);
+    ~Character2D();
 
-    Mover(const Mover&) = delete;
-    Mover& operator=(const Mover&) = delete;
+    Character2D(const Character2D&) = delete;
+    Character2D& operator=(const Character2D&) = delete;
 
     // Moves by `delta` in world units, sliding along what it hits, and returns how far it went. On walkable ground a downward part of the delta, such as gravity, holds it on the ground instead of sliding it down, and the sideways part follows the ground at its full length. The ground it stands on carries it by how far it moved since the last move.
     math::Vec2 move(math::Vec2 delta);
