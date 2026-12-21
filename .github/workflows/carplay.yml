@@ -1,0 +1,16 @@
+name: CarPlay
+
+# The CarPlay UI tests of Haylen Music and Haylen Rides on the Mac of the project. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: CarPlay
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: carplay
+    secrets: inherit

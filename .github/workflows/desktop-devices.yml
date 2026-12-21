@@ -1,0 +1,16 @@
+name: Desktop devices
+
+# The tests of the apps on the desktops: the test project on the headless player and on Metal, the starter apps of Linux, Windows and macOS with their installers and protected releases, and the UI tests of the Mac. The workflow runs only by hand, when a change touches what it covers, and calls the workflow "Devices" with its family.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  devices:
+    name: Desktop devices
+    uses: ./.github/workflows/devices.yml
+    with:
+      family: desktop
+    secrets: inherit

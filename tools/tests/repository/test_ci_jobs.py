@@ -2,30 +2,45 @@ import re
 import textwrap
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from haylen.core.repository import Repository
 
 
 class CiJobsTest:
-    """Every job of CI ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a run of the Linux scope takes no runner of macOS or Windows, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
+    """Every job of CI ends within a bound of its own, so a step that hangs fails its job in minutes instead of holding a runner until the limit of six hours of GitHub, a push to main runs only the code checks and the engine, a run of the engine on one platform takes only the runners of that platform, the apps and devices run only in the workflows of their families, which run only by hand, and every step does one thing, since GitHub refuses to start a workflow with a step that runs nothing or runs two things."""
 
-    WORKFLOW = Repository.ROOT / ".github" / "workflows" / "ci.yml"
+    WORKFLOWS = Repository.ROOT / ".github" / "workflows"
+    WORKFLOW = WORKFLOWS / "ci.yml"
+    DEVICES = WORKFLOWS / "devices.yml"
+    # The workflows that hold jobs with steps, while the workflow of each family only calls the workflow of the devices.
+    RUNNING = ("ci.yml", "code-checks.yml", "devices.yml")
+    # The workflows that a push to main starts.
+    PUSHED = ("ci.yml", "code-checks.yml")
     JOB = re.compile(r"^  (?P<job>[a-z0-9-]+):$")
     FIELD = re.compile(r"^    (?P<field>if|runs-on|timeout-minutes): (?P<value>.+)$")
-    SYSTEMS = re.compile(r"^        system: (?P<value>.+)$")
-    FULL_SCOPE = "github.event_name == 'workflow_dispatch' && inputs.scope == 'full'"
-    # The jobs that only the one runner of the Mac of the project that holds the permissions of the CarPlay UI tests runs, which run only while the repository variable names the Mac of the project.
-    MAC_SCOPE = FULL_SCOPE + " && vars.HAYLEN_MAC_RUNNER != ''"
-    CARPLAY_RUNNER = "haylen-carplay"
+    PLATFORM = re.compile(r"inputs\.platform == '(?P<platform>[a-z]+)'")
+    FAMILY = re.compile(r"inputs\.family == '(?P<family>[a-z-]+)'")
+    CALLED_FAMILY = re.compile(r"^      family: (?P<family>[a-z-]+)$", re.MULTILINE)
+    OPTIONS = re.compile(r"^        options: \[(?P<options>[a-z, ]+)\]$", re.MULTILINE)
+    # The runners of each kind, so a run of one platform takes no runner of another kind, such as the Macs, which every run shares.
     LINUX_RUNNER = "ubuntu-latest"
-    # The automatic run of the test project in the desktop player on Metal, which draws through a real GPU device where the headless player of the "test-project" jobs draws through the null one.
-    METAL_RUN = "--graphics-api metal -- --run-all"
+    WINDOWS_RUNNER = "windows-latest"
+    MAC_RUNNER = "${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}"
+    RUNNERS: ClassVar[dict[str, tuple[str, ...]]] = {"linux": (LINUX_RUNNER,), "windows": (WINDOWS_RUNNER,), "macos": (MAC_RUNNER,), "web": (LINUX_RUNNER,)}
+    # The words of a job that tests an app, a sample or a device rather than the engine.
+    APP_WORDS = (" app test ", " app check ", " app build ", " app package ", "samples/", "./.github/actions/carplay")
+    # The jobs that only the one runner of the Mac of the project that holds the permissions of the CarPlay UI tests runs, which run only while the repository variable names the Mac of the project.
+    MAC_VARIABLE = "vars.HAYLEN_MAC_RUNNER != ''"
+    CARPLAY_RUNNER = "haylen-carplay"
     GITHUB = Repository.ROOT / ".github"
     STEPS = re.compile(r"^(?P<indent> *)steps:$")
     KEY = re.compile(r"^(?:- )?(?P<key>[A-Za-z0-9_-]+):")
     STEP_NAME = re.compile(r"^(?:- )?name: (?P<name>.+)$")
     # The keys of a step that say what it does, of which every step holds exactly one.
     ACTIONS = ("run", "uses")
+    ON = re.compile(r"^on:\n(?P<events>(?: .*\n)+)", re.MULTILINE)
+    TRIGGER = re.compile(r"^  (?P<trigger>[a-z_]+):", re.MULTILINE)
 
     @dataclass
     class Step:
@@ -35,11 +50,11 @@ class CiJobsTest:
         actions: int = 0
 
     @staticmethod
-    def read_jobs() -> dict[str, dict[str, str]]:
+    def read_jobs(path: Path) -> dict[str, dict[str, str]]:
         jobs: dict[str, dict[str, str]] = {}
         inside_jobs = False
         job = None
-        for line in CiJobsTest.WORKFLOW.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line == "jobs:":
                 inside_jobs = True
                 continue
@@ -50,18 +65,17 @@ class CiJobsTest:
                 job = started["job"]
                 jobs[job] = {}
                 continue
-            field = CiJobsTest.FIELD.match(line) or CiJobsTest.SYSTEMS.match(line)
+            field = CiJobsTest.FIELD.match(line)
             if field and job:
-                name = field.groupdict().get("field", "system")
-                jobs[job][name] = field["value"]
+                jobs[job][field["field"]] = field["value"]
         return jobs
 
     @staticmethod
-    def read_job_texts() -> dict[str, str]:
+    def read_job_texts(path: Path) -> dict[str, str]:
         texts: dict[str, list[str]] = {}
         inside_jobs = False
         job = None
-        for line in CiJobsTest.WORKFLOW.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line == "jobs:":
                 inside_jobs = True
                 continue
@@ -75,6 +89,12 @@ class CiJobsTest:
             if job:
                 texts[job].append(line)
         return {job: "\n".join(lines) for job, lines in texts.items()}
+
+    @staticmethod
+    def triggers(path: Path) -> list[str]:
+        section = CiJobsTest.ON.search(path.read_text(encoding="utf-8"))
+        assert section, f"The workflow {path.name} names no events that start it."
+        return CiJobsTest.TRIGGER.findall(section["events"])
 
     @staticmethod
     def steps_without_one_action(path: Path, text: str) -> list[str]:
@@ -126,7 +146,7 @@ class CiJobsTest:
         return wrong
 
     def test_every_step_runs_one_command_or_uses_one_action(self):
-        files = [CiJobsTest.WORKFLOW, *sorted(CiJobsTest.GITHUB.glob("actions/*/action.yml"))]
+        files = [*sorted(CiJobsTest.WORKFLOWS.glob("*.yml")), *sorted(CiJobsTest.GITHUB.glob("actions/*/action.yml"))]
 
         wrong = [step for path in files for step in CiJobsTest.steps_without_one_action(path, path.read_text(encoding="utf-8"))]
         listed = "\n".join(wrong)
@@ -161,47 +181,60 @@ class CiJobsTest:
         ]
 
     def test_every_job_ends_within_a_bound_below_the_limit_of_github(self):
-        jobs = CiJobsTest.read_jobs()
+        jobs = {f"{name}, {job}": fields for name in CiJobsTest.RUNNING for job, fields in CiJobsTest.read_jobs(CiJobsTest.WORKFLOWS / name).items()}
 
-        assert jobs, "The workflow of CI holds no jobs."
+        assert jobs, "The workflows of CI hold no jobs."
         unbounded = [job for job, fields in jobs.items() if "timeout-minutes" not in fields]
-        assert not unbounded, f"These jobs of CI have no timeout-minutes: {', '.join(unbounded)}."
+        assert not unbounded, f"These jobs of CI have no timeout-minutes: {'; '.join(unbounded)}."
         too_long = [job for job, fields in jobs.items() if int(fields.get("timeout-minutes", "0")) >= 360]
-        assert not too_long, f"These jobs of CI have a bound that reaches the limit of six hours of GitHub: {', '.join(too_long)}."
+        assert not too_long, f"These jobs of CI have a bound that reaches the limit of six hours of GitHub: {'; '.join(too_long)}."
 
-    def test_the_linux_scope_runs_every_linux_job_and_no_other(self):
-        jobs = CiJobsTest.read_jobs()
+    def test_a_push_starts_only_the_code_checks_and_the_engine_and_every_workflow_starts_by_hand(self):
+        workflows = sorted(CiJobsTest.WORKFLOWS.glob("*.yml"))
 
-        outside_linux = [job for job, fields in jobs.items() if "system" not in fields and fields["runs-on"] != CiJobsTest.LINUX_RUNNER]
-        unscoped = [job for job in outside_linux if jobs[job].get("if") not in (CiJobsTest.FULL_SCOPE, CiJobsTest.MAC_SCOPE)]
-        assert not unscoped, f"These jobs of CI run on macOS or Windows in a run of the Linux scope: {', '.join(unscoped)}."
+        pushed = [path.name for path in workflows if "push" in CiJobsTest.triggers(path)]
+        assert tuple(pushed) == CiJobsTest.PUSHED, f"A push to main starts these workflows instead of the code checks and the engine: {', '.join(pushed)}."
+        for path in workflows:
+            if path.name in CiJobsTest.PUSHED:
+                assert "    branches: [main]" in path.read_text(encoding="utf-8"), f"A push to a branch other than main starts {path.name}."
+        manual = [path.name for path in workflows if path != CiJobsTest.DEVICES and "workflow_dispatch" not in CiJobsTest.triggers(path)]
+        assert not manual, f"These workflows cannot start by hand: {', '.join(manual)}."
+        scheduled = [path.name for path in workflows if "schedule" in CiJobsTest.triggers(path)]
+        assert not scheduled, f"These workflows run on a schedule: {', '.join(scheduled)}."
+        assert CiJobsTest.triggers(CiJobsTest.DEVICES) == ["workflow_call"], "The workflow of the devices starts only from the workflow of a family."
 
-        linux = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.LINUX_RUNNER]
-        scoped = [job for job in linux if "inputs.scope" in jobs[job].get("if", "")]
-        assert not scoped, f"These Linux jobs of CI leave out the runs of the Linux scope: {', '.join(scoped)}."
+    def test_each_platform_of_the_engine_takes_only_its_own_runners(self):
+        jobs = CiJobsTest.read_jobs(CiJobsTest.WORKFLOW)
+        platforms = CiJobsTest.OPTIONS.findall(CiJobsTest.WORKFLOW.read_text(encoding="utf-8"))[0].split(", ")
 
-        by_system = [fields["system"] for fields in jobs.values() if "system" in fields]
-        assert by_system, "The workflow of CI holds no job that runs on each system."
-        for systems in by_system:
-            assert "inputs.scope == 'linux' && '[\"Linux\"]'" in systems, f"The systems {systems} of a job of CI run more than Linux in a run of the Linux scope."
+        assert platforms == ["all", *CiJobsTest.RUNNERS], f"The platforms of a run of the engine started by hand are {', '.join(platforms)}."
+        for platform, runners in CiJobsTest.RUNNERS.items():
+            chosen = [job for job, fields in jobs.items() if platform in CiJobsTest.PLATFORM.findall(fields["if"])]
+            assert chosen, f'No job of the engine runs for the platform "{platform}".'
+            elsewhere = [job for job in chosen if jobs[job]["runs-on"] not in runners]
+            assert not elsewhere, f'These jobs of the engine take a runner of another platform for the platform "{platform}": {", ".join(elsewhere)}.'
+        unshared = [job for job, fields in jobs.items() if "all" not in CiJobsTest.PLATFORM.findall(fields["if"])]
+        assert not unshared, f"These jobs of the engine leave out a run of every platform: {', '.join(unshared)}."
+
+    def test_the_apps_and_the_devices_run_only_in_the_workflows_of_their_families(self):
+        engine = [job for job, text in CiJobsTest.read_job_texts(CiJobsTest.WORKFLOW).items() if any(word in text for word in CiJobsTest.APP_WORDS)]
+        assert not engine, f"These jobs of the engine test apps, samples or devices: {', '.join(engine)}."
+
+        devices = CiJobsTest.read_jobs(CiJobsTest.DEVICES)
+        named = {family for fields in devices.values() for family in CiJobsTest.FAMILY.findall(fields["if"])}
+        called = {family for path in CiJobsTest.WORKFLOWS.glob("*.yml") for family in CiJobsTest.CALLED_FAMILY.findall(path.read_text(encoding="utf-8"))}
+        assert named == called, f"The families of the jobs of the devices, {', '.join(sorted(named))}, differ from the families that a workflow calls, {', '.join(sorted(called))}."
+        unfamiliar = [job for job, fields in devices.items() if not CiJobsTest.FAMILY.search(fields["if"])]
+        assert not unfamiliar, f"These jobs of the devices belong to no family: {', '.join(unfamiliar)}."
 
     def test_the_carplay_ui_tests_run_only_on_their_runner_while_the_variable_names_the_mac_of_the_project(self):
-        jobs = CiJobsTest.read_jobs()
+        jobs = CiJobsTest.read_jobs(CiJobsTest.DEVICES)
 
         carplay = [job for job, fields in jobs.items() if fields["runs-on"] == CiJobsTest.CARPLAY_RUNNER]
-        assert carplay, f"The workflow of CI holds no job that runs on the runner with the label {CiJobsTest.CARPLAY_RUNNER}."
-        unguarded = [job for job in carplay if jobs[job].get("if") != CiJobsTest.MAC_SCOPE]
+        assert carplay, f"The workflow of the devices holds no job that runs on the runner with the label {CiJobsTest.CARPLAY_RUNNER}."
+        unguarded = [job for job in carplay if not jobs[job]["if"].endswith(f" && {CiJobsTest.MAC_VARIABLE}")]
         assert not unguarded, (
-            f"These jobs of CI run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
+            f"These jobs run on the runner with the label {CiJobsTest.CARPLAY_RUNNER} without the condition that the variable HAYLEN_MAC_RUNNER names the Mac of the project: {', '.join(unguarded)}."
         )
-        guarded = [job for job, fields in jobs.items() if fields.get("if") == CiJobsTest.MAC_SCOPE and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
-        assert not guarded, f"These jobs of CI wait for the Mac of the project but run elsewhere than on the runner with the label {CiJobsTest.CARPLAY_RUNNER}: {', '.join(guarded)}."
-
-    def test_the_full_matrix_plays_the_test_project_on_metal(self):
-        jobs = CiJobsTest.read_jobs()
-        texts = CiJobsTest.read_job_texts()
-
-        players = [job for job, text in texts.items() if CiJobsTest.METAL_RUN in text]
-        assert players, "No job of CI plays the test project on Metal, so a defect that only a real GPU device shows passes the full matrix."
-        unscoped = [job for job in players if jobs[job].get("if") != CiJobsTest.FULL_SCOPE]
-        assert not unscoped, f"These jobs of CI play the test project on Metal outside the full matrix: {', '.join(unscoped)}."
+        guarded = [job for job, fields in jobs.items() if CiJobsTest.MAC_VARIABLE in fields["if"] and fields["runs-on"] != CiJobsTest.CARPLAY_RUNNER]
+        assert not guarded, f"These jobs wait for the Mac of the project but run elsewhere than on the runner with the label {CiJobsTest.CARPLAY_RUNNER}: {', '.join(guarded)}."
