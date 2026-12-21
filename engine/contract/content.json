@@ -1,0 +1,94 @@
+{
+  "context": "content",
+  "documentation": "The protected releases of apps, whose content keys plugins of the process give next to the keys that the bootstrap of a release build compiles in.",
+  "interfaces": [
+    {
+      "name": "KeyProvider",
+      "documentation": "Gives the content keys that decrypt a protected release by their IDs, such as the keys that the service of an online game gives once the player signed in. Every thread asks it, the engine wipes every key once it derived its subkeys, and no key ever reaches Lua. The engine lets the provider go once with `release`, and no call reaches it after that.",
+      "structs": [
+        {
+          "name": "KeyId",
+          "documentation": "The ID of a content key that a listing writes.",
+          "fields": [
+            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."}
+          ]
+        },
+        {
+          "name": "Answer",
+          "documentation": "The answer to a request for a key.",
+          "fields": [
+            {"name": "given", "type": "bool", "documentation": "Whether `getKey` gives the key now."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getKeyIds",
+          "documentation": "Writes the ID of every key that the provider holds.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "ids", "type": "sink<KeyId>", "documentation": "The sink that receives each ID."}
+          ]
+        },
+        {
+          "name": "getKey",
+          "documentation": "Writes the 32 bytes of the key of an ID into the memory of a data view, and answers whether the provider holds the key.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."},
+            {"name": "target", "type": "view", "documentation": "The 32 bytes of memory that receive the key, which the engine wipes once it used the key."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the provider holds the key and wrote it."}
+        },
+        {
+          "name": "requestKey",
+          "documentation": "Asks for a key that the provider does not hold yet, such as the key of later content, and calls the callback once, from any thread, with whether `getKey` gives it now. A provider that holds its keys from the start answers at once that it does not give it.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."},
+            {"name": "done", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the provider go once it was removed and no release asks it anymore.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "KeyProviders",
+      "kind": "registry",
+      "documentation": "The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "provider", "type": "object<KeyProvider>", "documentation": "The provider, which the engine releases once it was removed and no release asks it anymore."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<KeyProvider>", "documentation": "The handle of the provider, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a provider of content keys, so the releases that open from then on no longer ask it.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "provider", "type": "handle<KeyProvider>", "documentation": "The handle of the provider."}
+          ]
+        }
+      ]
+    }
+  ]
+}

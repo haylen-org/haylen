@@ -300,6 +300,7 @@ The kernel provides these services, which no plugin removes:
 
 | Service | What it offers |
 | --- | --- |
+| `haylen.content.KeyProviders` | Adds providers of content keys under an owner, which every protected release of the process asks after the keys of its bootstrap, and removes them by their handles, as [keys that arrive later](../content/content.md#keys-that-arrive-later) describes. |
 | `haylen.core.Kernel` | The kernel of the process itself, for the plugins of C++. |
 | `haylen.core.Lifetimes` | Makes the owners of the registrations of plugins and ends them, with every owner it made under them, and calls a callback of `addEndAction` once when an owner ends, so a registry ends the entries of the owner with it, while `removeEndAction` takes an action out before. |
 | `haylen.core.Log` | Writes records into the log of the engine from any thread, with the plugin that writes them when it chains a `Context`, and hands every line to the sinks of plugins until their owners end. |

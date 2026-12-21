@@ -8,7 +8,7 @@
 
 namespace haylen::content {
 
-// Gives the engine the content keys that decrypt the protected release of an app, by their IDs. The engine takes every key that the provider holds when it opens the release, derives the subkeys it uses and wipes the key, and asks with `requestKey` for a key that content needs later, such as the key of an update. No key ever reaches Lua. Release builds compile in an `EmbeddedKeyProvider`, and a C++ app may give one of its own, such as one that fetches keys from the service of an online game, or a `CompositeKeyProvider` of both.
+// Gives the engine the content keys that decrypt the protected release of an app, by their IDs. The engine takes every key that the provider holds when it opens the release, derives the subkeys it uses and wipes the key, and asks with `requestKey` for a key that content needs later, such as the key of an update. No key ever reaches Lua. Release builds compile in an `EmbeddedKeyProvider`, and plugins of the process add their own through `haylen.content.KeyProviders`, such as one that fetches keys from the service of an online game, which the release asks after the keys of the build.
 class KeyProvider {
   public:
     static constexpr std::size_t kSize = 32;

@@ -20,13 +20,19 @@
 #include "content/LocalStore.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/format/StoreState.hpp"
+#include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/BundledPackage.hpp"
 #include "haylen/content/EmbeddedKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
+#include "haylen/content/KeyProvidersClient.hpp"
 #include "haylen/content/StoreFiles.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Kernel.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "support/PluginKeyProvider.hpp"
 #include "support/ReleaseFixture.hpp"
 #include "support/ServiceKeyProvider.hpp"
 #include "support/TestFiles.hpp"
@@ -133,41 +139,6 @@ class BootstrapTest : public ::testing::Test {
         ASSERT_NE(haylen::content::Bootstrap::find(), nullptr);
         EXPECT_EQ(haylen::content::Bootstrap::find()->identifier, test::ReleaseFixture::kIdentifier);
         EXPECT_EQ(haylen::content::Bootstrap::find()->keys->getKeyIds(), std::vector{getKeyId()});
-    }
-
-    void addAProvider() {
-        EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
-
-        const auto service = std::make_shared<test::ServiceKeyProvider>();
-        const haylen::content::KeyProvider::Key later = test::ReleaseFixture::makeKey(2);
-        service->allow(later);
-        haylen::content::Bootstrap::addKeyProvider(service);
-
-        const haylen::content::Bootstrap* installed = haylen::content::Bootstrap::find();
-        ASSERT_NE(installed, nullptr);
-        ASSERT_NE(installed->keys, nullptr);
-        const haylen::content::KeyProvider& keys = *installed->keys;
-        const haylen::content::KeyProvider::KeyId laterId = test::ServiceKeyProvider::identify(later);
-        // clang-format off
-        const auto request = [&keys](const haylen::content::KeyProvider::KeyId& id) {
-            const auto answer = std::make_shared<std::promise<bool>>();
-            std::future<bool> given = answer->get_future();
-            keys.requestKey(id, [answer](bool value) { answer->set_value(value); });
-            return awaitAnswer(std::move(given));
-        };
-        // clang-format on
-        EXPECT_EQ(keys.getKeyIds(), std::vector{getKeyId()});
-        EXPECT_TRUE(request(laterId));
-        EXPECT_EQ(keys.getKeyIds(), (std::vector{getKeyId(), laterId}));
-        haylen::content::KeyProvider::Key given{};
-        ASSERT_TRUE(keys.getKey(laterId, given));
-        EXPECT_EQ(given, later);
-
-        EXPECT_FALSE(request(haylen::content::KeyProvider::KeyId{}));
-        EXPECT_EQ(service->getRequests(), 2);
-
-        // The bootstrap of the process lets the service go, so the threads of its answers end with the test.
-        EXPECT_TRUE(haylen::content::Bootstrap::install(makeBootstrap()));
     }
 
     // The bootstrap that a release build of the test app compiles in.
@@ -312,9 +283,29 @@ TEST_F(BootstrapTest, InstallsTheBootstrapOfTheRunningApp) {
     checkInOwnProcess([this] { installTheBootstrap(); });
 }
 
-// A C++ app adds the provider of its service after the keys that its release build compiles in, and a key that the release lacks is asked of each provider in turn.
-TEST_F(BootstrapTest, AddsAProviderAfterTheKeysOfTheApp) {
-    checkInOwnProcess([this] { addAProvider(); });
+// A plugin of the process gives keys through `haylen.content.KeyProviders`, which every release asks after the keys of its bootstrap, so the keys of the plugin open the release.
+TEST_F(BootstrapTest, OpensAReleaseWithTheKeysOfAPluginOfTheProcess) {
+    // The plugin keeps its provider until the kernel lets it go, so it outlives the kernel.
+    test::PluginKeyProvider held(std::make_shared<const haylen::content::EmbeddedKeyProvider>(std::vector{haylen::content::EmbeddedKeyProvider::seal(getKeyId(), test::ReleaseFixture::makeKey(1))}));
+    haylen::core::Kernel kernel;
+    const std::optional<HaylenObject> found = kernel.getServices().find(haylen::content::KeyProvidersClient::kName);
+    ASSERT_TRUE(found.has_value());
+    const haylen::content::KeyProvidersClient providers(*found);
+    const HaylenHandle heldProvider = providers.add(held.getClient(), 0);
+
+    // The build compiles in no key of the release, so the key of the plugin opens it.
+    haylen::content::Bootstrap bootstrap = makeBootstrap();
+    bootstrap.keys = std::make_shared<const haylen::content::EmbeddedKeyProvider>(std::vector<haylen::content::EmbeddedKeyProvider::SealedKey>{});
+    {
+        const std::unique_ptr<haylen::content::ReleasePackage> package = haylen::content::ReleasePackage::open(release.getFiles(), bootstrap);
+        EXPECT_EQ(package->readAssetText("data/config.json"), R"({"level": 3})");
+        EXPECT_EQ(held.getReleases(), 0);
+    }
+
+    // A removed provider leaves the releases that open from then on, and the engine lets it go.
+    providers.remove(heldProvider);
+    EXPECT_EQ(held.getReleases(), 1);
+    EXPECT_THROW(providers.remove(heldProvider), haylen::core::ContractError);
 }
 
 // An answer may read the keys of the release, which a lock that the release held while it answered would keep from it for good.

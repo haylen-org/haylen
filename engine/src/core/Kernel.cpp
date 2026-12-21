@@ -7,6 +7,7 @@
 #include <mutex>
 #include <utility>
 
+#include "content/KeyProvidersService.hpp"
 #include "core/kernel/LaunchPhaseNames.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/LogService.hpp"
@@ -15,6 +16,7 @@
 #include "core/kernel/PluginsService.hpp"
 #include "core/kernel/ProcessService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
+#include "haylen/content/KeyProvidersClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EngineHolds.hpp"
@@ -29,7 +31,7 @@
 namespace haylen::core {
 
 struct Kernel::State {
-    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes) {}
+    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes), keyProviders(lifetimes) {}
 
     // A callback of the contract that fails where no caller hears it, such as a sink of the log or the end of an owner, reaches the frame thread of the engine that runs as the failure of a delivery of the process.
     [[nodiscard]] static std::function<void(std::exception_ptr)> toFrame(Kernel& kernel) {
@@ -48,6 +50,9 @@ struct Kernel::State {
     ProcessService process;
     EngineHolds engineHolds;
     std::unique_ptr<PluginScope> scope;
+
+    // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
+    content::KeyProvidersService keyProviders;
     std::array<bool, 3> launched{};
     bool launching = false;
     std::string refusal;
@@ -69,6 +74,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(MemoryClient::kName, state->memory.getObject());
     services.set(PluginsClient::kName, state->plugins.getObject());
     services.set(ProcessClient::kName, state->process.getObject());
+    services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
 }
 
 Kernel::~Kernel() {

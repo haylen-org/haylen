@@ -3,9 +3,13 @@
 #include <monocypher.h>
 
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
+#include "content/ProcessKeyProviders.hpp"
+#include "haylen/content/CompositeKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Path.hpp"
@@ -26,10 +30,12 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
 }
 
 std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::Package> files, const Bootstrap& bootstrap, std::function<std::unique_ptr<StoreFiles>(std::string_view identifier)> openStore, std::string remoteAddress) {
+    // The keys of the bootstrap come first, then those of the providers that plugins of the process add.
+    const auto provider = std::make_shared<const CompositeKeyProvider>(std::vector<std::shared_ptr<const KeyProvider>>{bootstrap.keys, ProcessKeyProviders::getShared()});
     auto keys = std::make_shared<KeyRing>();
-    for (const KeyProvider::KeyId& id : bootstrap.keys->getKeyIds()) {
+    for (const KeyProvider::KeyId& id : provider->getKeyIds()) {
         KeyProvider::Key key{};
-        const bool provided = bootstrap.keys->getKey(id, key);
+        const bool provided = provider->getKey(id, key);
         const Digest added = provided ? keys->add(key) : Digest();
         crypto_wipe(key.data(), key.size());
 
@@ -55,7 +61,7 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
         }
     }
 
-    auto package = std::make_unique<ReleasePackage>(std::move(files), std::move(keys), trusted, compatibility, std::move(store), bootstrap.keys);
+    auto package = std::make_unique<ReleasePackage>(std::move(files), std::move(keys), trusted, compatibility, std::move(store), provider);
     package->remote = std::move(remoteAddress);
     return package;
 }

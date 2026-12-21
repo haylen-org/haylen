@@ -481,6 +481,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/CompositeKeyProvider.cpp
   src/content/ContentManager.cpp
   src/content/ContentPlugin.cpp
+  src/content/ContractKeyProvider.cpp
   src/content/crypto/Aead.cpp
   src/content/crypto/ContentKey.cpp
   src/content/crypto/Digest.cpp
@@ -489,6 +490,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/crypto/VerifyingKey.cpp
   src/content/EmbeddedKeyProvider.cpp
   src/content/KeyProvider.cpp
+  src/content/KeyProvidersService.cpp
   src/content/Error.cpp
   src/content/FolderStoreFiles.cpp
   src/content/format/BinaryReader.cpp
@@ -511,6 +513,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/HttpTransport.cpp
   src/content/HttpTransportPlugin.cpp
   src/content/LocalStore.cpp
+  src/content/ProcessKeyProviders.cpp
   src/content/PublicationLayout.cpp
   src/content/RangePlanner.cpp
   src/content/ReleasePackage.cpp

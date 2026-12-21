@@ -2,7 +2,47 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 68 of the contract.
+The engine follows version 69 of the contract.
+
+## The context content
+
+The protected releases of apps, whose content keys plugins of the process give next to the keys that the bootstrap of a release build compiles in.
+
+### `haylen.content.KeyProvider`
+
+An interface. Gives the content keys that decrypt a protected release by their IDs, such as the keys that the service of an online game gives once the player signed in. Every thread asks it, the engine wipes every key once it derived its subkeys, and no key ever reaches Lua. The engine lets the provider go once with `release`, and no call reaches it after that. The C++ layer calls it through `content::KeyProviderClient` and implements it through `content::KeyProviderProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getKeyIds(ids: sink<KeyId>)` | Nothing | `any` | `failed` | Writes the ID of every key that the provider holds. |
+| `getKey(id: bytes, target: view)` | `bool` | `any` | `failed` | Writes the 32 bytes of the key of an ID into the memory of a data view, and answers whether the provider holds the key. |
+| `requestKey(id: bytes, done: callback<Answer>)` | Nothing | `any` | `failed` | Asks for a key that the provider does not hold yet, such as the key of later content, and calls the callback once, from any thread, with whether `getKey` gives it now. A provider that holds its keys from the start answers at once that it does not give it. |
+| `release()` | Nothing | `any` | None | Lets the provider go once it was removed and no release asks it anymore. |
+
+#### The struct `KeyProvider.KeyId` of content
+
+The ID of a content key that a listing writes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `bytes` | The 32 bytes of the ID of the key. |
+
+#### The struct `KeyProvider.Answer` of content
+
+The answer to a request for a key.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `given` | `bool` | Whether `getKey` gives the key now. |
+
+### `haylen.content.KeyProviders`
+
+A registry service. The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release. The C++ layer calls it through `content::KeyProvidersClient` and implements it through `content::KeyProvidersProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(provider: object<KeyProvider>, owner: owner)` | `handle<KeyProvider>` | `frame` | `invalid`, `stale` | Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it. |
+| `remove(provider: handle<KeyProvider>)` | Nothing | `frame` | `stale` | Removes a provider of content keys, so the releases that open from then on no longer ask it. |
 
 ## The context conversation
 

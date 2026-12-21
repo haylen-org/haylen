@@ -245,7 +245,31 @@ A build with a bootstrap plays only its protected release. A folder without `app
 
 ### Keys that arrive later
 
-Content published later may need a key that the app does not hold, such as an update under a rotated key that the service of an online game hands out only to players who signed in. A C++ app adds a provider of its own after the keys of its bootstrap with `Bootstrap::addKeyProvider` in `main`, before the engine starts. Both then join in a `content::CompositeKeyProvider`: the release opens with the keys of every provider, and a key that it lacks goes to `KeyProvider::requestKey` of each provider in turn until one gives it.
+Content published later may need a key that the app does not hold, such as an update under a rotated key that the service of an online game hands out only to players who signed in. A plugin of the process adds a provider of its own through the service `haylen.content.KeyProviders` of the plugin contract, which the kernel provides, from its start, before the first app opens its release. Its provider implements the interface `haylen.content.KeyProvider`, which lists the IDs of its keys, writes a key into the memory of a data view and answers a request for a key that it does not hold yet. Every release of the process asks the keys of its bootstrap first and then the providers of the plugins in the order they were added: the release opens with the keys of every provider, and a key that it lacks goes to `requestKey` of each provider in turn until one gives it. A provider leaves with `KeyProviders.remove` or with its owner, and the releases that open from then on no longer ask it.
+
+```cpp
+class GameKeysPlugin final : public core::Plugin, public content::KeyProviderProvider {
+  public:
+    void define(core::PluginDefinition& definition) override {
+        definition.setId("game-keys");
+        definition.setScope(core::PluginDefinition::Scope::Process);
+        definition.require(content::KeyProvidersClient::kName, providersObject);
+    }
+
+    void startProcess(core::Kernel&) override {
+        provider = content::KeyProvidersClient(providersObject).add(getClient(), 0);
+    }
+
+  private:
+    void getKeyIds(HaylenSink ids) override;
+    [[nodiscard]] bool getKey(std::span<const std::byte> id, varn_dataview* target) override;
+    void requestKey(std::span<const std::byte> id, HaylenCallback done) override;
+    void release() noexcept override {}
+
+    HaylenObject providersObject{};
+    HaylenHandle provider = 0;
+};
+```
 
 When the manifest of an update names a key that the ring lacks, the updater asks the provider for it once. It then reads the offer again with the new key in the ring, so the update installs as any other. A provider that does not give the key fails the check with `KeyUnavailable`, which names the manifest and the key in `manifestId` and `keyId`, while the app plays the content it holds. The ring that gains a key replaces the one before it, so content that is already open keeps the keys it opened with. A request for a key that the provider is already asked for waits for the same answer, so the provider hears of each key once, and the answer reaches every request after the release lets go of its lock, so an answer may read the keys of the release or ask for another key.
 
