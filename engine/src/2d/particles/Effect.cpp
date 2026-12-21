@@ -9,193 +9,111 @@
 #include <utility>
 
 #include "haylen/2d/particles/ImageShape.hpp"
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::particles2d {
 
-float Effect::readNumber(const core::Json& value, std::string_view key) {
-    if (!value.is_number()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs a number.");
+math::FloatRange Effect::readRange(const core::JsonReader& value) {
+    if (!value.isList()) {
+        const float number = value.readFloat();
+        return {number, number};
     }
 
-    return core::JsonNumber::toFloat(value);
+    if (value.size() != 2) {
+        value.fail("a number or a list of a least and a most number");
+    }
+
+    return {value.item(0).readFloat(), value.item(1).readFloat()};
 }
 
-bool Effect::readBool(const core::Json& value, std::string_view key) {
-    if (!value.is_boolean()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs true or false.");
+math::Rect Effect::readRect(const core::JsonReader& value) {
+    if (!value.isList() || value.size() != 4) {
+        value.fail("a list of the x, the y, the width and the height of a rectangle");
     }
 
-    return value.get<bool>();
+    return {value.item(0).readFloat(), value.item(1).readFloat(), value.item(2).readFloat(), value.item(3).readFloat()};
 }
 
-math::FloatRange Effect::readRange(const core::Json& value, std::string_view key) {
-    if (value.is_number()) {
-        return {core::JsonNumber::toFloat(value), core::JsonNumber::toFloat(value)};
+std::size_t Effect::readCount(const core::JsonReader& value) {
+    const std::int64_t count = value.readInteger();
+    if (count < 0) {
+        value.fail("a whole number of at least 0");
     }
 
-    if (!value.is_array() || value.size() != 2 || !value[0].is_number() || !value[1].is_number()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs a number or a [min, max] pair.");
-    }
-
-    return {core::JsonNumber::toFloat(value[0]), core::JsonNumber::toFloat(value[1])};
+    return static_cast<std::size_t>(count);
 }
 
-math::Vec2 Effect::readVec2(const core::Json& value, std::string_view key) {
-    if (!value.is_array() || value.size() != 2 || !value[0].is_number() || !value[1].is_number()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs an [x, y] pair.");
+// A whole number that a field of the type `int` holds, such as a layer, so no number wraps.
+int Effect::readInt(const core::JsonReader& value) {
+    const std::int64_t number = value.readInteger();
+    if (!std::in_range<int>(number)) {
+        value.fail("a whole number from -2147483648 to 2147483647");
     }
 
-    return {core::JsonNumber::toFloat(value[0]), core::JsonNumber::toFloat(value[1])};
+    return static_cast<int>(number);
 }
 
-math::Rect Effect::readRect(const core::Json& value, std::string_view key) {
-    if (!value.is_array() || value.size() != 4 || !std::all_of(value.begin(), value.end(), [](const core::Json& item) { return item.is_number(); })) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs an [x, y, width, height] rectangle.");
+EmitterConfig::CountRange Effect::readCountRange(const core::JsonReader& value) {
+    if (value.isList()) {
+        if (value.size() != 2) {
+            value.fail("a whole number or a list of a least and a most whole number");
+        }
+
+        return {readCount(value.item(0)), readCount(value.item(1))};
     }
 
-    return {core::JsonNumber::toFloat(value[0]), core::JsonNumber::toFloat(value[1]), core::JsonNumber::toFloat(value[2]), core::JsonNumber::toFloat(value[3])};
-}
-
-std::size_t Effect::readCount(const core::Json& value, std::string_view name) {
-    if (!value.is_number_integer() || value < 0) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(name) + "\" needs an integer of at least 0.");
-    }
-
-    return value.get<std::size_t>();
-}
-
-// A whole number that a field of the type `int` holds, such as a layer, so a fraction never truncates and no number wraps.
-int Effect::readInteger(const core::Json& value, std::string_view key) {
-    const bool fits = value.is_number_unsigned() ? std::in_range<int>(value.get<std::uint64_t>()) : value.is_number_integer() && std::in_range<int>(value.get<std::int64_t>());
-    if (!fits) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs an integer from -2147483648 to 2147483647.");
-    }
-
-    return value.get<int>();
-}
-
-EmitterConfig::CountRange Effect::readCountRange(const core::Json& value, std::string_view key) {
-    if (value.is_array() && value.size() == 2) {
-        return {readCount(value[0], key), readCount(value[1], key)};
-    }
-
-    const std::size_t count = readCount(value, key);
+    const std::size_t count = readCount(value);
     return {count, count};
 }
 
-math::Color Effect::readColor(const core::Json& value) {
-    const std::string text = value.is_string() ? value.get<std::string>() : value.dump();
-    const std::optional<math::Color> color = math::Color::parse(text);
-    if (!color) {
-        throw std::invalid_argument("The particle color \"" + text + "\" is not a \"#RRGGBB\" or \"#AARRGGBB\" color.");
-    }
-
-    return *color;
-}
-
-std::vector<math::Color> Effect::readColors(const core::Json& value, std::string_view key) {
-    if (!value.is_array()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs a list of colors.");
-    }
-
-    std::vector<math::Color> colors;
-    for (const core::Json& color : value) {
-        colors.push_back(readColor(color));
-    }
-
-    return colors;
-}
-
-const core::Json& Effect::requireObject(const core::Json& value, std::string_view key, std::span<const std::string_view> fields) {
-    if (!value.is_object()) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" needs an object.");
-    }
-
-    for (const auto& [name, item] : value.items()) {
-        if (std::find(fields.begin(), fields.end(), name) == fields.end()) {
-            throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" has the unknown option \"" + name + "\".");
-        }
-    }
-
-    return value;
-}
-
-template <typename Enum> Enum Effect::readName(const core::Json& value, std::string_view key) {
-    const std::string text = value.is_string() ? value.get<std::string>() : value.dump();
-    if (const std::optional<Enum> found = core::EnumNames<Enum>::fromName(text)) {
-        return *found;
-    }
-
-    constexpr auto& kNames = core::EnumNames<Enum>::kNames;
-    std::string choices;
-    for (std::size_t index = 0; index < kNames.size(); ++index) {
-        choices += (index == 0 ? "" : index + 1 == kNames.size() ? " or " : ", ") + std::string("\"") + std::string(kNames[index].first) + "\"";
-    }
-
-    throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" must be " + choices + ", not \"" + text + "\".");
+std::vector<math::Color> Effect::readColors(const core::JsonReader& value) {
+    return readList<math::Color>(value, [](const core::JsonReader& item) { return item.readColor(); });
 }
 
 // Curves take the forms the easing of tweens takes, without functions: a name, `{"curve", "overshoot"}`, `{"curve", "amplitude", "period"}`, `{"steps", "position"}`, `{"cubicBezier"}` or `{"points"}`.
-math::EasingCurve Effect::readCurve(const core::Json& value, std::string_view key) {
-    static constexpr std::array<std::string_view, 8> kCurveFields{"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"};
-
-    if (value.is_string()) {
-        const std::optional<math::Easing::Type> type = math::Easing::parse(value.get<std::string>());
-        if (!type) {
-            throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" names the unknown curve \"" + value.get<std::string>() + "\".");
-        }
-
-        return math::EasingCurve(*type);
+math::EasingCurve Effect::readCurve(const core::JsonReader& value) {
+    if (!value.isObject()) {
+        return math::EasingCurve(value.readName<math::Easing::Type>());
     }
 
-    const core::Json& curve = requireObject(value, key, kCurveFields);
-    if (curve.contains("steps")) {
-        const std::optional<math::Easing::StepPosition> position = math::Easing::parseStepPosition(curve.value("position", std::string("end")));
-        if (!position) {
-            throw std::invalid_argument("The step position of the particle effect value \"" + std::string(key) + "\" must be \"start\", \"end\", \"both\" or \"none\".");
-        }
-
-        return math::EasingCurve::steps(readInteger(curve.at("steps"), "steps"), *position);
+    value.requireObject({"curve", "overshoot", "amplitude", "period", "steps", "position", "cubicBezier", "points"});
+    if (const std::optional<core::JsonReader> steps = value.find("steps")) {
+        const math::Easing::StepPosition position = value.find("position") ? value.at("position").readName<math::Easing::StepPosition>() : math::Easing::StepPosition::End;
+        return math::EasingCurve::steps(readInt(*steps), position);
     }
 
-    if (curve.contains("cubicBezier")) {
-        const core::Json& handles = curve.at("cubicBezier");
-        if (!handles.is_array() || handles.size() != 4) {
-            throw std::invalid_argument("A \"cubicBezier\" curve needs the four numbers \"x1\", \"y1\", \"x2\" and \"y2\".");
+    if (const std::optional<core::JsonReader> handles = value.find("cubicBezier")) {
+        if (!handles->isList() || handles->size() != 4) {
+            handles->fail("the four numbers x1, y1, x2 and y2");
         }
 
-        return math::EasingCurve::cubicBezier(readNumber(handles[0], key), readNumber(handles[1], key), readNumber(handles[2], key), readNumber(handles[3], key));
+        return math::EasingCurve::cubicBezier(handles->item(0).readFloat(), handles->item(1).readFloat(), handles->item(2).readFloat(), handles->item(3).readFloat());
     }
 
-    if (curve.contains("points")) {
-        const core::Json& list = curve.at("points");
+    if (const std::optional<core::JsonReader> list = value.find("points")) {
+        list->requireList();
         std::vector<math::Vec2> points;
-        for (std::size_t index = 0; index < list.size(); ++index) {
-            const float x = list.size() > 1 ? static_cast<float>(index) / static_cast<float>(list.size() - 1) : 0.0F;
-            points.push_back(list[index].is_number() ? math::Vec2{x, core::JsonNumber::toFloat(list[index])} : readVec2(list[index], key));
+        for (std::size_t index = 0; index < list->size(); ++index) {
+            const core::JsonReader point = list->item(index);
+            const float x = list->size() > 1 ? static_cast<float>(index) / static_cast<float>(list->size() - 1) : 0.0F;
+            points.push_back(point.isList() ? point.readVec2() : math::Vec2{x, point.readFloat()});
         }
 
         return math::EasingCurve::points(std::move(points));
     }
 
-    const std::optional<math::Easing::Type> type = math::Easing::parse(curve.value("curve", std::string("linear")));
-    if (!type) {
-        throw std::invalid_argument("The particle effect value \"" + std::string(key) + "\" names an unknown curve.");
+    const math::Easing::Type type = value.find("curve") ? value.at("curve").readName<math::Easing::Type>() : math::Easing::Type::Linear;
+    if (value.find("overshoot")) {
+        return math::EasingCurve::back(type, value.at("overshoot").readFloat());
     }
 
-    if (curve.contains("overshoot")) {
-        return math::EasingCurve::back(*type, readNumber(curve.at("overshoot"), "overshoot"));
+    if (value.find("amplitude") || value.find("period")) {
+        return math::EasingCurve::elastic(type, value.readFloat("amplitude", math::Easing::kElasticAmplitude), value.readFloat("period", math::Easing::kElasticPeriod));
     }
 
-    if (curve.contains("amplitude") || curve.contains("period")) {
-        return math::EasingCurve::elastic(*type, readNumber(curve.value("amplitude", core::Json(math::Easing::kElasticAmplitude)), "amplitude"), readNumber(curve.value("period", core::Json(math::Easing::kElasticPeriod)), "period"));
-    }
-
-    return math::EasingCurve(*type);
+    return math::EasingCurve(type);
 }
 
 bool Effect::isEmitterKey(std::string_view key) noexcept {
@@ -205,16 +123,15 @@ bool Effect::isEmitterKey(std::string_view key) noexcept {
     return std::find(kKeys.begin(), kKeys.end(), key) != kKeys.end();
 }
 
-Effect Effect::parse(const core::Json& document, std::string_view path, const Reader& read) {
+Effect Effect::parse(std::string_view text, std::string_view path, const Reader& read) {
     Context context{.read = read, .reading = {std::string(path)}};
     Effect effect;
 
-    if (!document.is_object()) {
-        throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" must be a JSON object.");
-    }
-
-    if (!document.contains("emitters")) {
-        readEmitter(document, path, {}, effect.config, effect.files, context);
+    const core::Json document = core::JsonReader::parse(text, path);
+    const core::JsonReader file(document, path);
+    file.requireObject();
+    if (!file.find("emitters")) {
+        readEmitter(file, path, {}, effect.config, effect.files, context);
 
         if (effect.files.texture.empty()) {
             throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" needs a texture.");
@@ -223,40 +140,33 @@ Effect Effect::parse(const core::Json& document, std::string_view path, const Re
         return effect;
     }
 
-    if (document.size() != 1 || !document.at("emitters").is_array() || document.at("emitters").empty()) {
-        throw std::invalid_argument("The composite particle effect \"" + std::string(path) + "\" holds only a list of emitters, with at least one.");
+    file.requireObject({"emitters"});
+    const core::JsonReader emitters = file.at("emitters").requireList();
+    if (emitters.size() == 0) {
+        emitters.fail("a list of at least one emitter");
     }
 
-    for (const core::Json& entry : document.at("emitters")) {
-        effect.parts.push_back(readPart(entry, path, context));
+    for (std::size_t index = 0; index < emitters.size(); ++index) {
+        effect.parts.push_back(readPart(emitters.item(index), path, context));
     }
 
     return effect;
 }
 
 // A part is another effect file with its overrides, or the emitter options themselves, next to the keys that place it in the system.
-Effect::Part Effect::readPart(const core::Json& entry, std::string_view path, Context& context) {
-    if (!entry.is_object()) {
-        throw std::invalid_argument("Every emitter of the composite particle effect \"" + std::string(path) + "\" must be an object.");
-    }
+Effect::Part Effect::readPart(const core::JsonReader& entry, std::string_view path, Context& context) {
+    entry.requireObject();
 
     Part part;
-    part.name = entry.value("name", std::string());
-    if (entry.contains("offset")) {
-        part.offset = readVec2(entry.at("offset"), "offset");
+    part.name = entry.readText("name", "");
+    if (const std::optional<core::JsonReader> offset = entry.find("offset")) {
+        part.offset = offset->readVec2();
     }
 
-    if (entry.contains("scale")) {
-        part.scale = readNumber(entry.at("scale"), "scale");
-    }
+    part.scale = entry.readFloat("scale", part.scale);
 
-    if (entry.contains("effect")) {
-        for (const auto& [key, value] : entry.items()) {
-            if (std::find(kPartFields.begin(), kPartFields.end(), key) == kPartFields.end()) {
-                throw std::invalid_argument("The emitter \"" + part.name + "\" of the composite particle effect \"" + std::string(path) + "\" names an effect file, so it takes no option \"" + key + "\" outside \"overrides\".");
-            }
-        }
-
+    if (entry.find("effect")) {
+        entry.requireObject(kPartFields);
         readReference(entry, path, part.config, part.files, context);
     } else {
         readEmitter(entry, path, kPartFields, part.config, part.files, context);
@@ -266,12 +176,10 @@ Effect::Part Effect::readPart(const core::Json& entry, std::string_view path, Co
         }
     }
 
-    if (entry.contains("delay")) {
-        part.config.delay += readNumber(entry.at("delay"), "delay");
-    }
+    part.config.delay += entry.readFloat("delay", 0.0F);
 
-    if (entry.contains("layerOffset")) {
-        const std::int64_t layer = std::int64_t{part.config.order.layer} + readInteger(entry.at("layerOffset"), "layerOffset");
+    if (const std::optional<core::JsonReader> offset = entry.find("layerOffset")) {
+        const std::int64_t layer = std::int64_t{part.config.order.layer} + readInt(*offset);
         if (!std::in_range<int>(layer)) {
             throw std::invalid_argument("The emitter \"" + part.name + "\" of the composite particle effect \"" + std::string(path) + "\" lands on a layer outside -2147483648 to 2147483647.");
         }
@@ -282,28 +190,24 @@ Effect::Part Effect::readPart(const core::Json& entry, std::string_view path, Co
     return part;
 }
 
-void Effect::readReference(const core::Json& entry, std::string_view path, EmitterConfig& config, Files& files, Context& context) {
-    const core::Json& reference = entry.at("effect");
-    if (!reference.is_string()) {
-        throw std::invalid_argument("The value \"effect\" of the particle effect \"" + std::string(path) + "\" needs the path of an effect file.");
-    }
-
-    const std::string target = io::Path::join(io::Path::directory(path), reference.get<std::string>());
+void Effect::readReference(const core::JsonReader& entry, std::string_view path, EmitterConfig& config, Files& files, Context& context) {
+    const std::string target = io::Path::join(io::Path::directory(path), entry.at("effect").readText());
     if (std::find(context.reading.begin(), context.reading.end(), target) != context.reading.end()) {
         throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" refers to itself through \"" + target + "\".");
     }
 
     const std::vector<std::uint8_t> bytes = context.read(target);
-    const core::Json document = core::Json::parse(bytes.begin(), bytes.end());
-    if (document.contains("emitters")) {
+    const core::Json document = core::JsonReader::parse(std::string(bytes.begin(), bytes.end()), target);
+    const core::JsonReader file(document, target);
+    if (file.requireObject().find("emitters")) {
         throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" refers to the composite effect \"" + target + "\", where it needs an effect of one emitter.");
     }
 
     context.reading.push_back(target);
-    readEmitter(document, target, {}, config, files, context);
+    readEmitter(file, target, {}, config, files, context);
 
-    if (entry.contains("overrides")) {
-        readEmitter(entry.at("overrides"), path, {}, config, files, context);
+    if (const std::optional<core::JsonReader> overrides = entry.find("overrides")) {
+        readEmitter(*overrides, path, {}, config, files, context);
     }
 
     context.reading.pop_back();
@@ -313,106 +217,75 @@ void Effect::readReference(const core::Json& entry, std::string_view path, Emitt
     }
 }
 
-EmitterConfig::SubEmitter Effect::readSubEmitter(const core::Json& entry, std::string_view path, Files& files, Context& context) {
-    const core::Json& object = requireObject(entry, "subEmitters", kSubEmitterFields);
-    if (!object.contains("effect")) {
-        throw std::invalid_argument("Every sub-emitter of the particle effect \"" + std::string(path) + "\" needs the path of an effect file in \"effect\".");
-    }
+EmitterConfig::SubEmitter Effect::readSubEmitter(const core::JsonReader& entry, std::string_view path, Files& files, Context& context) {
+    entry.requireObject(kSubEmitterFields);
 
     EmitterConfig::SubEmitter sub;
     sub.config = std::make_shared<EmitterConfig>();
-    readReference(object, path, *sub.config, files, context);
+    readReference(entry, path, *sub.config, files, context);
 
-    for (const auto& [key, value] : object.items()) {
-        if (key == "trigger") {
-            sub.trigger = readName<EmitterConfig::SubEmitter::Trigger>(value, key);
-        } else if (key == "count") {
-            sub.count = readCountRange(value, key);
-        } else if (key == "rate") {
-            sub.rate = readNumber(value, key);
-        } else if (key == "probability") {
-            sub.probability = readNumber(value, key);
-        } else if (key == "inheritVelocity") {
-            sub.inheritVelocity = readNumber(value, key);
-        } else if (key == "inheritColor") {
-            sub.inheritColor = readBool(value, key);
-        }
+    if (const std::optional<core::JsonReader> trigger = entry.find("trigger")) {
+        sub.trigger = trigger->readName<EmitterConfig::SubEmitter::Trigger>();
     }
 
+    if (const std::optional<core::JsonReader> count = entry.find("count")) {
+        sub.count = readCountRange(*count);
+    }
+
+    sub.rate = entry.readFloat("rate", sub.rate);
+    sub.probability = entry.readFloat("probability", sub.probability);
+    sub.inheritVelocity = entry.readFloat("inheritVelocity", sub.inheritVelocity);
+    sub.inheritColor = entry.readBool("inheritColor", sub.inheritColor);
     return sub;
 }
 
 // Reads every emitter key of the object onto the configuration, which keeps the values of the keys the object leaves out, so overrides apply on top of an effect.
-void Effect::readEmitter(const core::Json& document, std::string_view path, std::span<const std::string_view> ignored, EmitterConfig& config, Files& files, Context& context) {
-    if (!document.is_object()) {
-        throw std::invalid_argument("The options of the particle effect \"" + std::string(path) + "\" must be a JSON object.");
-    }
-
-    for (const auto& [key, value] : document.items()) {
+void Effect::readEmitter(const core::JsonReader& options, std::string_view path, std::span<const std::string_view> ignored, EmitterConfig& config, Files& files, Context& context) {
+    options.requireObject();
+    for (const auto& [key, value] : options.getValue().items()) {
         if (std::find(ignored.begin(), ignored.end(), key) != ignored.end()) {
             continue;
         }
 
         if (!isEmitterKey(key)) {
-            throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" has the unknown option \"" + key + "\".");
+            options.failUnknownKey(key);
         }
 
-        readKey(key, value, path, config, files, context);
+        readKey(key, options.at(key), path, config, files, context);
     }
 }
 
-void Effect::readKey(const std::string& key, const core::Json& value, std::string_view path, EmitterConfig& config, Files& files, Context& context) {
-    static constexpr std::array<std::string_view, 6> kTrailFields{"length", "lifetime", "widthStart", "widthEnd", "colors", "texture"};
+void Effect::readKey(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig& config, Files& files, Context& context) {
     if (key == "texture") {
-        if (!value.is_string()) {
-            throw std::invalid_argument("The particle effect value \"texture\" needs the path of an image.");
-        }
-
-        files.texture = io::Path::join(io::Path::directory(path), value.get<std::string>());
+        files.texture = io::Path::join(io::Path::directory(path), value.readText());
     } else if (key == "filter") {
-        const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        if (!core::EnumNames<graphics::Texture::Filter>::fromName(name)) {
-            throw std::invalid_argument("The particle effect value \"filter\" must be \"nearest\" or \"linear\", not \"" + name + "\".");
-        }
-
-        files.textureOptions["filter"] = name;
+        files.textureOptions["filter"] = core::EnumNames<graphics::Texture::Filter>::name(value.readName<graphics::Texture::Filter>());
     } else if (key == "wrap") {
-        const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        if (!core::EnumNames<graphics::Texture::Wrap>::fromName(name)) {
-            throw std::invalid_argument("The particle effect value \"wrap\" must be \"clamp\", \"repeat\" or \"mirror\", not \"" + name + "\".");
-        }
-
-        files.textureOptions["wrap"] = name;
+        files.textureOptions["wrap"] = core::EnumNames<graphics::Texture::Wrap>::name(value.readName<graphics::Texture::Wrap>());
     } else if (key == "subEmitters") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"subEmitters\" needs a list.");
-        }
-
+        value.requireList();
         config.subEmitters.clear();
         files.subEmitters.clear();
 
-        for (const core::Json& entry : value) {
+        for (std::size_t index = 0; index < value.size(); ++index) {
             files.subEmitters.emplace_back();
-            config.subEmitters.push_back(readSubEmitter(entry, path, files.subEmitters.back(), context));
+            config.subEmitters.push_back(readSubEmitter(value.item(index), path, files.subEmitters.back(), context));
         }
     } else if (key == "trail") {
-        const core::Json& trail = requireObject(value, key, kTrailFields);
-        for (const auto& [name, item] : trail.items()) {
-            if (name == "length") {
-                config.trail.length = readCount(item, name);
-            } else if (name == "lifetime") {
-                config.trail.lifetime = readNumber(item, name);
-            } else if (name == "widthStart") {
-                config.trail.widthStart = readNumber(item, name);
-            } else if (name == "widthEnd") {
-                config.trail.widthEnd = readNumber(item, name);
-            } else if (name == "colors") {
-                config.trail.colors = readColors(item, name);
-            } else if (item.is_string()) {
-                files.trailTexture = io::Path::join(io::Path::directory(path), item.get<std::string>());
-            } else {
-                throw std::invalid_argument("The particle effect value \"texture\" of a trail needs the path of an image.");
-            }
+        value.requireObject({"length", "lifetime", "widthStart", "widthEnd", "colors", "texture"});
+        if (const std::optional<core::JsonReader> length = value.find("length")) {
+            config.trail.length = readCount(*length);
+        }
+
+        config.trail.lifetime = value.readFloat("lifetime", config.trail.lifetime);
+        config.trail.widthStart = value.readFloat("widthStart", config.trail.widthStart);
+        config.trail.widthEnd = value.readFloat("widthEnd", config.trail.widthEnd);
+        if (const std::optional<core::JsonReader> colors = value.find("colors")) {
+            config.trail.colors = readColors(*colors);
+        }
+
+        if (const std::optional<core::JsonReader> texture = value.find("texture")) {
+            files.trailTexture = io::Path::join(io::Path::directory(path), texture->readText());
         }
     } else if (key.starts_with("shape") || key == "colorFromImage") {
         readShape(key, value, path, config, context);
@@ -423,306 +296,271 @@ void Effect::readKey(const std::string& key, const core::Json& value, std::strin
     }
 }
 
-void Effect::readMotion(const std::string& key, const core::Json& value, EmitterConfig& config) {
-    static constexpr std::array<std::string_view, 5> kBurstFields{"time", "count", "cycles", "interval", "probability"};
-    static constexpr std::array<std::string_view, 3> kTurbulenceFields{"strength", "frequency", "speed"};
-    static constexpr std::array<std::string_view, 6> kAttractorFields{"x", "y", "strength", "radius", "killRadius", "space"};
-    static constexpr std::array<std::string_view, 8> kCollisionFields{"type", "y", "area", "bounce", "friction", "result", "lifeLoss", "sizeScale"};
+void Effect::readMotion(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     if (key == "rate") {
-        config.rate = readNumber(value, key);
+        config.rate = value.readFloat();
     } else if (key == "rateOverDistance") {
-        config.rateOverDistance = readNumber(value, key);
+        config.rateOverDistance = value.readFloat();
     } else if (key == "bursts") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"bursts\" needs a list.");
-        }
-
-        config.bursts.clear();
-
-        for (const core::Json& entry : value) {
-            const core::Json& burst = requireObject(entry, key, kBurstFields);
+        // clang-format off
+        config.bursts = readList<EmitterConfig::Burst>(value, [](const core::JsonReader& burst) {
+            burst.requireObject({"time", "count", "cycles", "interval", "probability"});
             EmitterConfig::Burst planned;
-            planned.time = readNumber(burst.value("time", core::Json(0.0)), "time");
-            planned.count = readCountRange(burst.value("count", core::Json(0)), "count");
-            planned.cycles = static_cast<int>(std::min<std::size_t>(readCount(burst.value("cycles", core::Json(1)), "cycles"), std::numeric_limits<int>::max()));
-            planned.interval = readNumber(burst.value("interval", core::Json(0.0)), "interval");
-            planned.probability = readNumber(burst.value("probability", core::Json(1.0)), "probability");
-            config.bursts.push_back(planned);
-        }
+            planned.time = burst.readFloat("time", 0.0F);
+            planned.count = burst.find("count") ? readCountRange(burst.at("count")) : EmitterConfig::CountRange{};
+            planned.cycles = burst.find("cycles") ? static_cast<int>(std::min<std::size_t>(readCount(burst.at("cycles")), std::numeric_limits<int>::max())) : 1;
+            planned.interval = burst.readFloat("interval", 0.0F);
+            planned.probability = burst.readFloat("probability", 1.0F);
+            return planned;
+        });
+        // clang-format on
     } else if (key == "delay") {
-        config.delay = readNumber(value, key);
+        config.delay = value.readFloat();
     } else if (key == "duration") {
-        config.duration = readNumber(value, key);
+        config.duration = value.readFloat();
     } else if (key == "loop") {
-        config.loop = readBool(value, key);
+        config.loop = value.readBool();
     } else if (key == "prewarm") {
-        config.prewarm = readNumber(value, key);
+        config.prewarm = value.readFloat();
     } else if (key == "maxParticles") {
-        config.maxParticles = readCount(value, key);
+        config.maxParticles = readCount(value);
     } else if (key == "lifetime") {
-        config.lifetime = readRange(value, key);
+        config.lifetime = readRange(value);
     } else if (key == "speed") {
-        config.speed = readRange(value, key);
+        config.speed = readRange(value);
     } else if (key == "speedCurve") {
-        config.speedCurve = readCurve(value, key);
+        config.speedCurve = readCurve(value);
     } else if (key == "direction") {
-        config.direction = readNumber(value, key);
+        config.direction = value.readFloat();
     } else if (key == "directionMode") {
-        config.directionMode = readName<EmitterConfig::DirectionMode>(value, key);
+        config.directionMode = value.readName<EmitterConfig::DirectionMode>();
     } else if (key == "spread") {
-        config.spread = readNumber(value, key);
+        config.spread = value.readFloat();
     } else if (key == "inheritVelocity") {
-        config.inheritVelocity = readNumber(value, key);
+        config.inheritVelocity = value.readFloat();
     } else if (key == "gravity") {
-        config.gravity = readVec2(value, key);
+        config.gravity = value.readVec2();
     } else if (key == "radialAcceleration") {
-        config.radialAcceleration = readRange(value, key);
+        config.radialAcceleration = readRange(value);
     } else if (key == "tangentialAcceleration") {
-        config.tangentialAcceleration = readRange(value, key);
+        config.tangentialAcceleration = readRange(value);
     } else if (key == "damping") {
-        config.damping = readNumber(value, key);
+        config.damping = value.readFloat();
     } else if (key == "turbulence") {
-        const core::Json& turbulence = requireObject(value, key, kTurbulenceFields);
-        config.turbulence.strength = readNumber(turbulence.value("strength", core::Json(0.0)), "strength");
-        config.turbulence.frequency = readNumber(turbulence.value("frequency", core::Json(0.01)), "frequency");
-        config.turbulence.speed = readNumber(turbulence.value("speed", core::Json(0.5)), "speed");
+        value.requireObject({"strength", "frequency", "speed"});
+        config.turbulence.strength = value.readFloat("strength", 0.0F);
+        config.turbulence.frequency = value.readFloat("frequency", 0.01F);
+        config.turbulence.speed = value.readFloat("speed", 0.5F);
     } else if (key == "attractors") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"attractors\" needs a list.");
-        }
-
-        config.attractors.clear();
-
-        for (const core::Json& entry : value) {
-            const core::Json& attractor = requireObject(entry, key, kAttractorFields);
+        // clang-format off
+        config.attractors = readList<EmitterConfig::Attractor>(value, [](const core::JsonReader& attractor) {
+            attractor.requireObject({"x", "y", "strength", "radius", "killRadius", "space"});
             EmitterConfig::Attractor made;
-            made.position = {readNumber(attractor.value("x", core::Json(0.0)), "x"), readNumber(attractor.value("y", core::Json(0.0)), "y")};
-            made.strength = readNumber(attractor.value("strength", core::Json(0.0)), "strength");
-            made.radius = readNumber(attractor.value("radius", core::Json(100.0)), "radius");
-            made.killRadius = readNumber(attractor.value("killRadius", core::Json(0.0)), "killRadius");
-            if (attractor.contains("space")) {
-                made.space = readName<EmitterConfig::Attractor::Space>(attractor.at("space"), "space");
+            made.position = {attractor.readFloat("x", 0.0F), attractor.readFloat("y", 0.0F)};
+            made.strength = attractor.readFloat("strength", 0.0F);
+            made.radius = attractor.readFloat("radius", 100.0F);
+            made.killRadius = attractor.readFloat("killRadius", 0.0F);
+            if (const std::optional<core::JsonReader> space = attractor.find("space")) {
+                made.space = space->readName<EmitterConfig::Attractor::Space>();
             }
 
-            config.attractors.push_back(made);
-        }
+            return made;
+        });
+        // clang-format on
     } else if (key == "collision") {
-        const core::Json& collision = requireObject(value, key, kCollisionFields);
+        value.requireObject({"type", "y", "area", "bounce", "friction", "result", "lifeLoss", "sizeScale"});
         EmitterConfig::Collision& made = config.collision;
-        for (const auto& [name, item] : collision.items()) {
-            if (name == "type") {
-                made.type = readName<EmitterConfig::Collision::Type>(item, name);
-            } else if (name == "y") {
-                made.y = readNumber(item, name);
-            } else if (name == "area") {
-                made.area = readRect(item, name);
-            } else if (name == "bounce") {
-                made.bounce = readNumber(item, name);
-            } else if (name == "friction") {
-                made.friction = readNumber(item, name);
-            } else if (name == "result") {
-                made.result = readName<EmitterConfig::Collision::Result>(item, name);
-            } else if (name == "lifeLoss") {
-                made.lifeLoss = readNumber(item, name);
-            } else {
-                made.sizeScale = readNumber(item, name);
-            }
+        if (const std::optional<core::JsonReader> type = value.find("type")) {
+            made.type = type->readName<EmitterConfig::Collision::Type>();
         }
+
+        if (const std::optional<core::JsonReader> area = value.find("area")) {
+            made.area = readRect(*area);
+        }
+
+        if (const std::optional<core::JsonReader> result = value.find("result")) {
+            made.result = result->readName<EmitterConfig::Collision::Result>();
+        }
+
+        made.y = value.readFloat("y", made.y);
+        made.bounce = value.readFloat("bounce", made.bounce);
+        made.friction = value.readFloat("friction", made.friction);
+        made.lifeLoss = value.readFloat("lifeLoss", made.lifeLoss);
+        made.sizeScale = value.readFloat("sizeScale", made.sizeScale);
     } else if (key == "bounds") {
-        config.bounds = readRect(value, key);
+        config.bounds = readRect(value);
     } else if (key == "boundsMode") {
-        config.boundsMode = readName<EmitterConfig::BoundsMode>(value, key);
+        config.boundsMode = value.readName<EmitterConfig::BoundsMode>();
     } else if (key == "localSpace") {
-        config.localSpace = readBool(value, key);
+        config.localSpace = value.readBool();
     } else if (key == "pixelSnap") {
-        config.pixelSnap = readNumber(value, key);
+        config.pixelSnap = value.readFloat();
     } else if (key == "particleOrder") {
-        config.particleOrder = readName<EmitterConfig::ParticleOrder>(value, key);
+        config.particleOrder = value.readName<EmitterConfig::ParticleOrder>();
     } else {
         readLook(key, value, config);
     }
 }
 
-void Effect::readLook(const std::string& key, const core::Json& value, EmitterConfig& config) {
-    static constexpr std::array<std::string_view, 3> kGridFields{"columns", "rows", "count"};
-    static constexpr std::array<std::string_view, 7> kLightFields{"type", "offset", "radius", "color", "intensity", "flicker", "fade"};
-    static constexpr std::array<std::string_view, 2> kFlickerFields{"speed", "amount"};
-    static constexpr std::array<std::string_view, 3> kParticleLightFields{"radius", "intensity", "max"};
+void Effect::readLook(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     if (key == "frames") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"frames\" needs a list of rectangles.");
-        }
-
-        config.frames.clear();
-
-        for (const core::Json& frame : value) {
-            config.frames.push_back(readRect(frame, key));
-        }
+        config.frames = readList<math::Rect>(value, [](const core::JsonReader& frame) { return readRect(frame); });
     } else if (key == "frameGrid") {
-        const core::Json& grid = requireObject(value, key, kGridFields);
-        config.frameGrid.columns = static_cast<int>(readCount(grid.value("columns", core::Json(1)), "columns"));
-        config.frameGrid.rows = static_cast<int>(readCount(grid.value("rows", core::Json(1)), "rows"));
-        config.frameGrid.count = static_cast<int>(readCount(grid.value("count", core::Json(0)), "count"));
+        value.requireObject({"columns", "rows", "count"});
+        config.frameGrid.columns = value.find("columns") ? static_cast<int>(readCount(value.at("columns"))) : 1;
+        config.frameGrid.rows = value.find("rows") ? static_cast<int>(readCount(value.at("rows"))) : 1;
+        config.frameGrid.count = value.find("count") ? static_cast<int>(readCount(value.at("count"))) : 0;
     } else if (key == "frameMode") {
-        config.frameMode = readName<EmitterConfig::FrameMode>(value, key);
+        config.frameMode = value.readName<EmitterConfig::FrameMode>();
     } else if (key == "frameRate") {
-        config.frameRate = readNumber(value, key);
+        config.frameRate = value.readFloat();
     } else if (key == "startSize") {
-        config.startSize = readRange(value, key);
+        config.startSize = readRange(value);
     } else if (key == "endSize") {
-        config.endSize = readRange(value, key);
+        config.endSize = readRange(value);
     } else if (key == "endSizeScale") {
-        config.endSizeScale = readRange(value, key);
+        config.endSizeScale = readRange(value);
     } else if (key == "sizeCurve") {
-        config.sizeCurve = readCurve(value, key);
+        config.sizeCurve = readCurve(value);
     } else if (key == "aspect") {
-        config.aspect = readRange(value, key);
+        config.aspect = readRange(value);
     } else if (key == "stretch") {
-        config.stretch = readNumber(value, key);
+        config.stretch = value.readFloat();
     } else if (key == "rotation") {
-        config.rotation = readRange(value, key);
+        config.rotation = readRange(value);
     } else if (key == "rotationStep") {
-        config.rotationStep = readNumber(value, key);
+        config.rotationStep = value.readFloat();
     } else if (key == "tilt") {
-        config.tilt = readNumber(value, key);
+        config.tilt = value.readFloat();
     } else if (key == "alignToVelocity") {
-        config.alignToVelocity = readBool(value, key);
+        config.alignToVelocity = value.readBool();
     } else if (key == "spin") {
-        config.spin = readRange(value, key);
+        config.spin = readRange(value);
     } else if (key == "spinCurve") {
-        config.spinCurve = readCurve(value, key);
+        config.spinCurve = readCurve(value);
     } else if (key == "colors") {
-        config.colors = readColors(value, key);
+        config.colors = readColors(value);
     } else if (key == "colorTimes") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"colorTimes\" needs a list of numbers.");
-        }
-
-        config.colorTimes.clear();
-
-        for (const core::Json& item : value) {
-            config.colorTimes.push_back(readNumber(item, key));
-        }
+        config.colorTimes = readList<float>(value, [](const core::JsonReader& time) { return time.readFloat(); });
     } else if (key == "colorBlend") {
-        config.colorBlend = readName<EmitterConfig::ColorBlend>(value, key);
+        config.colorBlend = value.readName<EmitterConfig::ColorBlend>();
     } else if (key == "tints") {
-        config.tints = readColors(value, key);
+        config.tints = readColors(value);
     } else if (key == "tintMode") {
-        config.tintMode = readName<EmitterConfig::TintMode>(value, key);
+        config.tintMode = value.readName<EmitterConfig::TintMode>();
     } else if (key == "light") {
-        const core::Json& light = requireObject(value, key, kLightFields);
+        value.requireObject({"type", "offset", "radius", "color", "intensity", "flicker", "fade"});
         EmitterConfig::Light made;
-        for (const auto& [name, item] : light.items()) {
-            if (name == "type") {
-                const std::optional<lighting2d::Light::Type> type = core::EnumNames<lighting2d::Light::Type>::fromName(item.is_string() ? item.get<std::string>() : std::string());
-                if (!type) {
-                    throw std::invalid_argument("The particle effect value \"type\" of a light must be \"point\", \"spot\" or \"directional\".");
-                }
-
-                made.type = *type;
-            } else if (name == "offset") {
-                made.offset = readVec2(item, name);
-            } else if (name == "radius") {
-                made.radius = readNumber(item, name);
-            } else if (name == "color") {
-                made.color = readColor(item);
-            } else if (name == "intensity") {
-                made.intensity = readNumber(item, name);
-            } else if (name == "flicker") {
-                const core::Json& flicker = requireObject(item, name, kFlickerFields);
-                made.flicker.speed = readNumber(flicker.value("speed", core::Json(0.0)), "speed");
-                made.flicker.amount = readNumber(flicker.value("amount", core::Json(0.0)), "amount");
-            } else {
-                made.fade = readName<EmitterConfig::Light::Fade>(item, name);
-            }
+        if (const std::optional<core::JsonReader> type = value.find("type")) {
+            made.type = type->readName<lighting2d::Light::Type>();
         }
 
+        if (const std::optional<core::JsonReader> offset = value.find("offset")) {
+            made.offset = offset->readVec2();
+        }
+
+        if (const std::optional<core::JsonReader> color = value.find("color")) {
+            made.color = color->readColor();
+        }
+
+        if (const std::optional<core::JsonReader> flicker = value.find("flicker")) {
+            flicker->requireObject({"speed", "amount"});
+            made.flicker.speed = flicker->readFloat("speed", 0.0F);
+            made.flicker.amount = flicker->readFloat("amount", 0.0F);
+        }
+
+        if (const std::optional<core::JsonReader> fade = value.find("fade")) {
+            made.fade = fade->readName<EmitterConfig::Light::Fade>();
+        }
+
+        made.radius = value.readFloat("radius", made.radius);
+        made.intensity = value.readFloat("intensity", made.intensity);
         config.light = made;
     } else if (key == "particleLights") {
-        const core::Json& lights = requireObject(value, key, kParticleLightFields);
+        value.requireObject({"radius", "intensity", "max"});
         EmitterConfig::ParticleLights made;
-        made.radius = readNumber(lights.value("radius", core::Json(made.radius)), "radius");
-        made.intensity = readNumber(lights.value("intensity", core::Json(made.intensity)), "intensity");
-        made.max = readCount(lights.value("max", core::Json(made.max)), "max");
+        made.radius = value.readFloat("radius", made.radius);
+        made.intensity = value.readFloat("intensity", made.intensity);
+        if (const std::optional<core::JsonReader> most = value.find("max")) {
+            made.max = readCount(*most);
+        }
+
         config.particleLights = made;
     }
 }
 
-void Effect::readShape(const std::string& key, const core::Json& value, std::string_view path, EmitterConfig& config, Context& context) {
-    static constexpr std::array<std::string_view, 3> kImageFields{"path", "source", "alphaThreshold"};
+void Effect::readShape(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig& config, Context& context) {
     if (key == "shape") {
-        config.shape = readName<EmitterConfig::Shape>(value, key);
+        config.shape = value.readName<EmitterConfig::Shape>();
     } else if (key == "shapeSize") {
-        config.shapeSize = readVec2(value, key);
+        config.shapeSize = value.readVec2();
     } else if (key == "shapeAngle") {
-        config.shapeAngle = readNumber(value, key);
+        config.shapeAngle = value.readFloat();
     } else if (key == "shapeArc") {
-        config.shapeArc = readRange(value, key);
+        config.shapeArc = readRange(value);
     } else if (key == "shapeThickness") {
-        config.shapeThickness = readNumber(value, key);
+        config.shapeThickness = value.readFloat();
     } else if (key == "shapePoints") {
-        if (!value.is_array()) {
-            throw std::invalid_argument("The particle effect value \"shapePoints\" needs a list of [x, y] points.");
-        }
-
-        config.shapePoints.clear();
-
-        for (const core::Json& point : value) {
-            config.shapePoints.push_back(readVec2(point, key));
-        }
+        config.shapePoints = readList<math::Vec2>(value, [](const core::JsonReader& point) { return point.readVec2(); });
     } else if (key == "colorFromImage") {
-        config.colorFromImage = readBool(value, key);
+        config.colorFromImage = value.readBool();
     } else {
-        // An image shape reads its image once, while the effect loads.
-        const core::Json described = value.is_string() ? core::Json{{"path", value}} : value;
-        const core::Json& image = requireObject(described, key, kImageFields);
-        if (!image.contains("path") || !image.at("path").is_string()) {
-            throw std::invalid_argument("The particle effect value \"shapeImage\" needs the path of an image.");
-        }
-
+        // An image shape reads its image once, while the effect loads, from its path alone or from an object with its options.
         ImageShape::Options options;
-        if (image.contains("source")) {
-            options.source = readRect(image.at("source"), "source");
+        std::string image;
+        if (value.isObject()) {
+            value.requireObject({"path", "source", "alphaThreshold"});
+            image = value.at("path").readText();
+            if (const std::optional<core::JsonReader> source = value.find("source")) {
+                options.source = readRect(*source);
+            }
+
+            options.alphaThreshold = value.readFloat("alphaThreshold", options.alphaThreshold);
+        } else {
+            image = value.readText();
         }
 
-        options.alphaThreshold = readNumber(image.value("alphaThreshold", core::Json(options.alphaThreshold)), "alphaThreshold");
-        const std::string imagePath = io::Path::join(io::Path::directory(path), image.at("path").get<std::string>());
+        const std::string imagePath = io::Path::join(io::Path::directory(path), image);
         const std::vector<std::uint8_t> bytes = context.read(imagePath);
         config.shapeImage = std::make_shared<ImageShape>(graphics::Image::decode(bytes, graphics::Image::kMaxSide, imagePath), options);
     }
 }
 
-void Effect::readOrder(const std::string& key, const core::Json& value, EmitterConfig& config) {
+void Effect::readOrder(const std::string& key, const core::JsonReader& value, EmitterConfig& config) {
     graphics2d::DrawOrder& order = config.order;
     if (key == "layer") {
-        order.layer = readInteger(value, key);
+        order.layer = readInt(value);
     } else if (key == "depth") {
-        order.depth = readNumber(value, key);
+        order.depth = value.readFloat();
     } else if (key == "sortOffset") {
-        order.sortOffset = readNumber(value, key);
+        order.sortOffset = value.readFloat();
     } else if (key == "visibility") {
-        order.visibility = static_cast<std::uint32_t>(readCount(value, key));
+        const std::size_t visibility = readCount(value);
+        if (visibility > std::numeric_limits<std::uint32_t>::max()) {
+            value.fail("a whole number from 0 to 4294967295");
+        }
+
+        order.visibility = static_cast<std::uint32_t>(visibility);
     } else if (key == "emission") {
-        order.emission = readNumber(value, key);
+        order.emission = value.readFloat();
     } else if (key == "unshaded") {
-        order.unshaded = readBool(value, key);
+        order.unshaded = value.readBool();
     } else if (key == "distortion") {
-        order.distortion = readNumber(value, key);
+        order.distortion = value.readFloat();
     } else if (key == "lightMask") {
-        const std::size_t mask = readCount(value, key);
+        const std::size_t mask = readCount(value);
         if (mask > 255) {
-            throw std::invalid_argument("The particle effect value \"lightMask\" needs an integer from 0 to 255.");
+            value.fail("a whole number from 0 to 255");
         }
 
         order.lightMask = static_cast<std::uint8_t>(mask);
     } else {
-        const std::string name = value.is_string() ? value.get<std::string>() : value.dump();
-        const std::optional<graphics::BlendMode::Type> blend = core::EnumNames<graphics::BlendMode::Type>::fromName(name);
-        if (!blend || graphics::BlendMode::readsBackdrop(*blend)) {
-            throw std::invalid_argument("The particle effect value \"blend\" must be \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"" + name + "\".");
+        const graphics::BlendMode::Type blend = value.readName<graphics::BlendMode::Type>();
+        if (graphics::BlendMode::readsBackdrop(blend)) {
+            value.fail("\"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\"");
         }
 
-        order.blend = *blend;
+        order.blend = blend;
     }
 }
 

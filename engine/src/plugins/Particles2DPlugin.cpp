@@ -67,7 +67,8 @@ void Particles2DPlugin::start(core::Engine& engine) {
         .normalize = [](const core::Json& options) { return normalizeEffectOptions(options); },
         .decode = [](assets::Manager::Request& request) {
             const io::Package& package = *request.package;
-            return std::make_shared<particles2d::Effect>(particles2d::Effect::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, [&package](const std::string& path) {
+            const std::string text(request.bytes.begin(), request.bytes.end());
+            return std::make_shared<particles2d::Effect>(particles2d::Effect::parse(text, request.path, [&package](const std::string& path) {
                 return package.readAsset(path);
             }));
         },

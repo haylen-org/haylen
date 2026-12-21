@@ -328,14 +328,13 @@ A file whose only key is `emitters` describes a composite effect: a list of emit
 
 Loading a file can raise these errors, besides the [errors of emitter options](#errors-of-emitter-options):
 
-- `The particle effect "<path>" has the unknown option "<name>".`
-- `The particle effect value "<name>" has the unknown option "<key>".`, for a key of a nested object.
-- `The particle effect value "<name>" needs a number.`, and the same for the other kinds of value.
-- `The particle effect value "<name>" must be "first", "second" or "third", not "<value>".`, for a name that is not in its list.
-- `The particle effect value "<name>" names the unknown curve "<value>".`
-- `The particle color "<text>" is not a "#RRGGBB" or "#AARRGGBB" color.`
-- `The particle effect value "<name>" needs an integer of at least 0.`, for a count.
-- `The particle effect value "<name>" needs an integer from -2147483648 to 2147483647.`, for a `layer`, a `layerOffset` or the `steps` of a curve.
+- `The file "<path>" has the unknown key "<name>".`, and `The key "<key>" of "<path>" has the unknown key "<name>". It takes "<first>", "<second>" or "<third>".` for a key of a nested object, whose path names its items, such as `bursts[0]`.
+- `The key "<key>" of "<path>" needs a number, not <value>.`, and the same for the other kinds of value, such as `true or false`, `a text`, `a list of two numbers` or `a color such as "#RRGGBB" or "#AARRGGBB"`.
+- `The key "<key>" of "<path>" needs "<first>", "<second>" or "<third>", not "<value>".`, for a name that is not in its list, such as a curve, a mode or a blend.
+- `The key "<key>" of "<path>" needs a whole number of at least 0, not <value>.`, for a count.
+- `The key "<key>" of "<path>" needs a whole number from -2147483648 to 2147483647, not <value>.`, for a `layer`, a `layerOffset` or the `steps` of a curve.
+- `The file "<path>" lacks the key "<key>".`, for a key that an object needs, such as the `effect` of a sub-emitter.
+- A mistake of the JSON syntax names the file with the line and the column of the mistake.
 - `The emitter "<name>" of the composite particle effect "<path>" lands on a layer outside -2147483648 to 2147483647.`, for a `layerOffset` that takes the layer of the emitter past that range.
 - `The particle effect "<path>" needs a texture.`
 - `The particle effect "<path>" refers to itself through "<path>".`, for effects that name each other in a loop.

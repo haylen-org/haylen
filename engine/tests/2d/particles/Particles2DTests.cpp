@@ -1061,17 +1061,18 @@ TEST(EffectTest, LoadsEffectFilesAsAssets) {
         return std::string("no error");
     };
     // clang-format on
-    EXPECT_EQ(failure("effects/broken.particles"), "The particle effect \"effects/broken.particles\" has the unknown option \"sped\".");
-    EXPECT_EQ(failure("effects/negative.particles"), "The particle effect value \"count\" needs an integer of at least 0.");
-    EXPECT_EQ(failure("effects/unbounded.particles"), "The particle effect value \"maxParticles\" needs an integer of at least 0.");
-    EXPECT_EQ(failure("effects/high.particles"), "The particle effect value \"layer\" needs an integer from -2147483648 to 2147483647.");
-    EXPECT_EQ(failure("effects/half.particles"), "The particle effect value \"layer\" needs an integer from -2147483648 to 2147483647.");
-    EXPECT_EQ(failure("effects/fast.particles"), "The number 1e+39 lies outside the numbers from -3.4028234663853e+38 to 3.4028234663853e+38 that the engine holds.");
+    EXPECT_EQ(failure("effects/broken.particles"), "The file \"effects/broken.particles\" has the unknown key \"sped\".");
+    EXPECT_EQ(failure("effects/negative.particles"), "The key \"bursts[0].count\" of \"effects/negative.particles\" needs a whole number of at least 0, not -1.");
+    EXPECT_EQ(failure("effects/unbounded.particles"), "The key \"maxParticles\" of \"effects/unbounded.particles\" needs a whole number of at least 0, not -1.");
+    EXPECT_EQ(failure("effects/high.particles"), "The key \"layer\" of \"effects/high.particles\" needs a whole number, not 1e+20.");
+    EXPECT_EQ(failure("effects/half.particles"), "The key \"layer\" of \"effects/half.particles\" needs a whole number, not 2.5.");
+    EXPECT_EQ(failure("effects/fast.particles"), "The key \"speed\" of \"effects/fast.particles\" needs a number of the range of a float, not 1e+39.");
     EXPECT_EQ(failure("effects/stacked.particles"), "The emitter \"top\" of the composite particle effect \"effects/stacked.particles\" lands on a layer outside -2147483648 to 2147483647.");
-    EXPECT_EQ(failure("effects/mode.particles"), "The particle effect value \"boundsMode\" must be \"kill\" or \"wrap\", not \"bounce\".");
-    EXPECT_EQ(failure("effects/overlay.particles"), "The particle effect value \"blend\" must be \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"overlay\".");
-    EXPECT_EQ(failure("effects/curve.particles"), "The particle effect value \"sizeCurve\" names the unknown curve \"wobble\".");
-    EXPECT_EQ(failure("effects/nested-key.particles"), "The particle effect value \"turbulence\" has the unknown option \"strenght\".");
+    EXPECT_EQ(failure("effects/mode.particles"), "The key \"boundsMode\" of \"effects/mode.particles\" needs \"kill\" or \"wrap\", not \"bounce\".");
+    EXPECT_EQ(failure("effects/overlay.particles"), "The key \"blend\" of \"effects/overlay.particles\" needs \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"overlay\".");
+    EXPECT_TRUE(failure("effects/curve.particles").starts_with("The key \"sizeCurve\" of \"effects/curve.particles\" needs \"linear\", \"sineIn\""));
+    EXPECT_TRUE(failure("effects/curve.particles").ends_with(" or \"bounceInOut\", not \"wobble\"."));
+    EXPECT_EQ(failure("effects/nested-key.particles"), "The key \"turbulence\" of \"effects/nested-key.particles\" has the unknown key \"strenght\". It takes \"strength\", \"frequency\" or \"speed\".");
     EXPECT_EQ(failure("effects/textureless.particles"), "The particle effect \"effects/textureless.particles\" needs a texture.");
     EXPECT_EQ(failure("effects/loop.particles"), "The particle effect \"effects/loop.particles\" refers to itself through \"effects/loop.particles\".");
     EXPECT_EQ(failure("effects/nested.particles"), "The particle effect \"effects/nested.particles\" refers to the composite effect \"effects/explosion.particles\", where it needs an effect of one emitter.");

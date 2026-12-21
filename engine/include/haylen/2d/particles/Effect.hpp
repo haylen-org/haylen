@@ -12,6 +12,7 @@
 
 #include "haylen/2d/particles/EmitterConfig.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
@@ -62,7 +63,8 @@ struct Effect {
         return !parts.empty();
     }
 
-    [[nodiscard]] static Effect parse(const core::Json& document, std::string_view path, const Reader& read);
+    // Reads the text of an effect file, whose path names the files it refers to and every mistake of its values.
+    [[nodiscard]] static Effect parse(std::string_view text, std::string_view path, const Reader& read);
 
     // Gives every emitter of the effect and of its sub-emitters the textures of the files they name.
     void applyTextures(const TextureMaker& make);
@@ -80,33 +82,38 @@ struct Effect {
     static constexpr std::array<std::string_view, 7> kPartFields{"name", "effect", "offset", "scale", "delay", "layerOffset", "overrides"};
     static constexpr std::array<std::string_view, 8> kSubEmitterFields{"effect", "trigger", "count", "rate", "probability", "inheritVelocity", "inheritColor", "overrides"};
 
-    static void readEmitter(const core::Json& document, std::string_view path, std::span<const std::string_view> ignored, EmitterConfig& config, Files& files, Context& context);
-    static void readKey(const std::string& key, const core::Json& value, std::string_view path, EmitterConfig& config, Files& files, Context& context);
-    static void readMotion(const std::string& key, const core::Json& value, EmitterConfig& config);
-    static void readLook(const std::string& key, const core::Json& value, EmitterConfig& config);
-    static void readShape(const std::string& key, const core::Json& value, std::string_view path, EmitterConfig& config, Context& context);
-    static void readOrder(const std::string& key, const core::Json& value, EmitterConfig& config);
+    static void readEmitter(const core::JsonReader& options, std::string_view path, std::span<const std::string_view> ignored, EmitterConfig& config, Files& files, Context& context);
+    static void readKey(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig& config, Files& files, Context& context);
+    static void readMotion(const std::string& key, const core::JsonReader& value, EmitterConfig& config);
+    static void readLook(const std::string& key, const core::JsonReader& value, EmitterConfig& config);
+    static void readShape(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig& config, Context& context);
+    static void readOrder(const std::string& key, const core::JsonReader& value, EmitterConfig& config);
     [[nodiscard]] static bool isEmitterKey(std::string_view key) noexcept;
 
     // Reads a referenced effect file, applies the overrides on top of it and checks that the result has a texture.
-    static void readReference(const core::Json& entry, std::string_view path, EmitterConfig& config, Files& files, Context& context);
-    static EmitterConfig::SubEmitter readSubEmitter(const core::Json& entry, std::string_view path, Files& files, Context& context);
-    static Part readPart(const core::Json& entry, std::string_view path, Context& context);
+    static void readReference(const core::JsonReader& entry, std::string_view path, EmitterConfig& config, Files& files, Context& context);
+    static EmitterConfig::SubEmitter readSubEmitter(const core::JsonReader& entry, std::string_view path, Files& files, Context& context);
+    static Part readPart(const core::JsonReader& entry, std::string_view path, Context& context);
 
-    [[nodiscard]] static float readNumber(const core::Json& value, std::string_view key);
-    [[nodiscard]] static bool readBool(const core::Json& value, std::string_view key);
-    [[nodiscard]] static math::FloatRange readRange(const core::Json& value, std::string_view key);
-    [[nodiscard]] static math::Vec2 readVec2(const core::Json& value, std::string_view key);
-    [[nodiscard]] static math::Rect readRect(const core::Json& value, std::string_view key);
-    [[nodiscard]] static std::size_t readCount(const core::Json& value, std::string_view name);
-    [[nodiscard]] static int readInteger(const core::Json& value, std::string_view key);
-    [[nodiscard]] static EmitterConfig::CountRange readCountRange(const core::Json& value, std::string_view key);
-    [[nodiscard]] static math::Color readColor(const core::Json& value);
-    [[nodiscard]] static std::vector<math::Color> readColors(const core::Json& value, std::string_view key);
-    [[nodiscard]] static math::EasingCurve readCurve(const core::Json& value, std::string_view key);
-    [[nodiscard]] static const core::Json& requireObject(const core::Json& value, std::string_view key, std::span<const std::string_view> fields);
+    [[nodiscard]] static math::FloatRange readRange(const core::JsonReader& value);
+    [[nodiscard]] static math::Rect readRect(const core::JsonReader& value);
+    [[nodiscard]] static std::size_t readCount(const core::JsonReader& value);
+    [[nodiscard]] static int readInt(const core::JsonReader& value);
+    [[nodiscard]] static EmitterConfig::CountRange readCountRange(const core::JsonReader& value);
+    [[nodiscard]] static std::vector<math::Color> readColors(const core::JsonReader& value);
+    [[nodiscard]] static math::EasingCurve readCurve(const core::JsonReader& value);
 
-    template <typename Enum> [[nodiscard]] static Enum readName(const core::Json& value, std::string_view key);
+    // Reads every item of a list with the reader of one item.
+    template <typename Item, typename Read> [[nodiscard]] static std::vector<Item> readList(const core::JsonReader& value, Read read) {
+        value.requireList();
+        std::vector<Item> items;
+        items.reserve(value.size());
+        for (std::size_t index = 0; index < value.size(); ++index) {
+            items.push_back(read(value.item(index)));
+        }
+
+        return items;
+    }
 
     static void applyTextures(EmitterConfig& config, const Files& files, const TextureMaker& make);
     static void collectTextures(const Files& files, std::vector<TextureFile>& found);
