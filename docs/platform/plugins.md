@@ -283,6 +283,46 @@ Only the plugins that `haylen.json` lists have modules, so `require` looks for a
 
 A module of the app whose first name part is the id of a plugin could never load, because `require` finds the module of the plugin first. So the app stops on the error screen when it starts, before `source/main.lua` runs, with both files named: `The app module "source/ads/banner.lua" has the name "ads.banner", which "require" resolves to "plugins/ads/source/banner.lua" of the plugin "ads". Rename the module of the app.`
 
+### The plugin file
+
+A plugin that runs Lua of its own as the app starts keeps it in `source/plugin.lua`, which returns the table of the plugin. The engine runs the file of every plugin that has one before the autoloads and `source/main.lua`, each after the plugins that the `dependencies` of its `plugin.json` name, and otherwise in the order of the ids. A C++ app that runs Lua starts them with `ScriptPlugin::startPlugins` before its own scripts. The table takes these keys, and its other keys stay its own, such as its helpers.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `start` | function | Runs as a method once the hooks and services of the plugin are in place. What it registers without an `owner`, such as a listener or a timer, belongs to the plugin. |
+| `stop` | function | Runs as a method when the app stops, the last plugin first, after the autoloads stopped and the services of the plugin left. Then everything that the plugin owns ends. |
+| `hooks` | list of tables | Functions in the stages of the frame, each a table with the name of its `stage`, its function `run`, which receives the seconds of the step as [`stages.add`](../lua-api/stages.md) describes, and its `before` and `after`. They belong to the id of the plugin, so other plugins and scripts order themselves around them by that id. |
+| `provides` | table | Tables or objects that scripts reach with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename), by names that start with the id of the plugin, such as `maps.Geocoder`. |
+
+```lua
+-- plugins/maps/source/plugin.lua
+local Maps = {}
+
+Maps.Geocoder = {}
+
+function Maps.Geocoder.lookup(place)
+    return Maps.places[place]
+end
+
+function Maps:start()
+    self.places = {Lisbon = {38.72, -9.14}}
+end
+
+-- Moves the markers once the scripts of the app updated, every frame.
+Maps.hooks = {
+    {stage = 'haylen.stage.lateUpdate', run = function(seconds) Maps.moveMarkers(seconds) end, after = {'haylen.lua'}},
+}
+
+Maps.provides = {['maps.Geocoder'] = Maps.Geocoder}
+
+function Maps.moveMarkers(seconds)
+end
+
+return Maps
+```
+
+A file that returns no table, a key of the wrong type, a hook without its `stage` or its function `run`, a stage that the frame does not have, a service whose name does not start with the id of the plugin and a dependency that `haylen.json` does not list stop the app on the error screen as it starts, with a sentence that names the plugin. A change of `source/plugin.lua` in development restarts the app, since the plugin started with it.
+
 ### The plugin handle
 
 The function [`bridge.plugin(id)`](../lua-api/bridge.md#nativeplugin) returns the handle of a plugin, which its Lua modules use to reach its native part. The handle has the `id`, the `version`, the `parameters` with the parameter values that the native parts receive too, and `native`, which tells whether the native part runs on this platform. Its methods `callAsync`, `send` and `on` reach the methods and events of the plugin. Its methods `videoStream`, `audioStream` and `openScreenAsync` reach its [streams](#streams) and [screens](#plugin-screens). The function `bridge.plugins()` lists the plugins of the app with their `id`, `version` and `native`.

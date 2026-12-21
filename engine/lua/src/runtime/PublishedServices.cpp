@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <stdexcept>
+#include <utility>
 
 #include "haylen/core/ContractError.hpp"
 
@@ -10,13 +12,13 @@ namespace haylen::lua {
 
 void PublishedServices::start(haylen::core::LifetimesClient lifetimes) {
     entries.emplace(ServicesClient::kName, lifetimes);
-    entries->setLeaving([this](HaylenHandle handle) { forget(handle); });
+    entries->setLeaving([this](HaylenHandle handle) { forget(handle, 0); });
 }
 
 HaylenHandle PublishedServices::add(std::string_view name, ServiceClient service, HaylenOwner owner) {
     checkName(name);
     const HaylenHandle handle = entries->add(service, owner);
-    names[std::string(name)].push_back(handle);
+    names[std::string(name)].push_back({.service = handle, .key = 0, .table = {}});
     return handle;
 }
 
@@ -24,13 +26,34 @@ void PublishedServices::remove(HaylenHandle service) {
     entries->remove(service);
 }
 
-std::optional<ServiceClient> PublishedServices::find(std::string_view name) const {
+std::uint64_t PublishedServices::addTable(std::string_view name, Reference table) {
+    try {
+        checkName(name);
+    } catch (const haylen::core::ContractError& error) {
+        throw std::invalid_argument(error.what());
+    }
+
+    const std::uint64_t key = nextKey++;
+    names[std::string(name)].push_back({.service = 0, .key = key, .table = std::move(table)});
+    return key;
+}
+
+void PublishedServices::removeTable(std::uint64_t key) {
+    forget(0, key);
+}
+
+std::optional<PublishedServices::Published> PublishedServices::find(std::string_view name) const {
     const auto found = names.find(name);
     if (found == names.end()) {
         return std::nullopt;
     }
 
-    return entries->find(found->second.back());
+    const Entry& last = found->second.back();
+    if (last.service == 0) {
+        return Published{.service = std::nullopt, .table = &last.table};
+    }
+
+    return Published{.service = entries->find(last.service), .table = nullptr};
 }
 
 // A name is the id of the plugin with the interface that it offers, such as `maps.Geocoder`, which the engine never takes for itself.
@@ -45,17 +68,18 @@ void PublishedServices::checkName(std::string_view name) {
     }
 }
 
-void PublishedServices::forget(HaylenHandle handle) {
-    for (auto entry = names.begin(); entry != names.end(); ++entry) {
-        std::vector<HaylenHandle>& handles = entry->second;
-        const auto found = std::ranges::find(handles, handle);
-        if (found == handles.end()) {
+// An object leaves by its handle and a table by its key.
+void PublishedServices::forget(HaylenHandle handle, std::uint64_t key) {
+    for (auto name = names.begin(); name != names.end(); ++name) {
+        std::vector<Entry>& published = name->second;
+        const auto found = std::ranges::find_if(published, [handle, key](const Entry& entry) { return handle != 0 ? entry.service == handle : entry.key == key; });
+        if (found == published.end()) {
             continue;
         }
 
-        handles.erase(found);
-        if (handles.empty()) {
-            names.erase(entry);
+        published.erase(found);
+        if (published.empty()) {
+            names.erase(name);
         }
 
         return;

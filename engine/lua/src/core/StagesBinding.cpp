@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/ScriptedStageHook.hpp"
@@ -38,25 +39,29 @@ int StagesBinding::add(lua_State* L) {
 
     Owners::Listener listener = Owners::readOwner(L, fields);
     listener.function = std::make_shared<Owners::Function>(L, 2, listener.owner);
+    haylen::core::Connection connection = addHook(L, stage, {.plugin = kPlugin, .before = before, .after = after}, listener.function);
+    Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
 
+haylen::core::Connection StagesBinding::addHook(lua_State* L, std::string_view stage, const Order& order, std::shared_ptr<Owners::Function> function) {
     std::vector<HaylenString> beforeIds;
-    for (const std::string& id : before) {
+    for (const std::string& id : order.before) {
         beforeIds.push_back(haylen::core::ContractValues::toC(id));
     }
 
     std::vector<HaylenString> afterIds;
-    for (const std::string& id : after) {
+    for (const std::string& id : order.after) {
         afterIds.push_back(haylen::core::ContractValues::toC(id));
     }
 
     haylen::core::Engine& engine = Runtime::getEngine(L);
     const haylen::core::StageHooksClient hooks(engine.findObject(haylen::core::Names::intern(haylen::core::StageHooksClient::kName)));
-    const std::shared_ptr<ScriptedStageHook> hook = std::make_shared<ScriptedStageHook>(L, listener.function, hooks);
-    const haylen::core::StageHooksClient::Placement placement{.plugin = kPlugin, .before = beforeIds, .after = afterIds, .next = nullptr};
+    const std::shared_ptr<ScriptedStageHook> hook = std::make_shared<ScriptedStageHook>(L, std::move(function), hooks);
+    const haylen::core::StageHooksClient::Placement placement{.plugin = order.plugin, .before = beforeIds, .after = afterIds, .next = nullptr};
     hook->attach(hooks.add(stage, placement, hook->getClient(), 0));
     engine.getService<ScriptPlugin>().getModule<modules::StagesModule>().add(hook);
-    Owners::pushConnection(L, listener, haylen::core::Connection(hook));
-    return 1;
+    return haylen::core::Connection(hook);
 }
 
 int StagesBinding::open(lua_State* L) {

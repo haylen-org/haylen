@@ -343,6 +343,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/Jobs.cpp
   src/runtime/ModulesService.cpp
   src/runtime/Owners.cpp
+  src/runtime/PluginScripts.cpp
   src/runtime/PropertySlots.cpp
   src/runtime/PublishedServices.cpp
   src/runtime/Task.cpp

@@ -31,6 +31,7 @@
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/ModulesService.hpp"
+#include "runtime/PluginScripts.hpp"
 #include "runtime/PublishedServices.hpp"
 #include "runtime/Warnings.hpp"
 #include "storage/StorageBinding.hpp"
@@ -56,7 +57,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.hook<&ScriptPlugin::overlay>(haylen::core::Stages::kOverlay, {.before = {"haylen.content", "haylen.platform.return-hold", "haylen.debug"}, .after = {}});
 }
 
-ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
+ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), publishedServices(std::make_unique<PublishedServices>()), pluginScripts(std::make_unique<PluginScripts>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
     lua::modules::BuiltInModules::registerAll(modules);
 }
 
@@ -64,6 +65,7 @@ ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModu
 ScriptPlugin::~ScriptPlugin() {
     jobs.reset();
     autoloads.reset();
+    pluginScripts.reset();
     modules.clear();
     addedModules->detach();
     runtime.reset();
@@ -174,9 +176,10 @@ int ScriptPlugin::refuseHook(lua_State* L) {
     return luaL_error(L, "The function \"debug.sethook\" is not available in development, where the execution budget and the debugger of the engine hold the hooks of Lua.");
 }
 
-// The app stops its autoloads before the plugins stop, and the jobs and the modules let go of their Lua values here, while every plugin of the engine still runs.
+// The app stops its autoloads and then the scripts of its plugins before the plugins of the engine stop, and the jobs and the modules let go of their Lua values here, while every plugin of the engine still runs.
 void ScriptPlugin::stop(haylen::core::Engine& engine) {
     autoloads->stop(engine);
+    pluginScripts->stop(engine);
     jobs->stop();
     for (std::size_t index = installed.size(); index > 0; --index) {
         installed[index - 1]->stop(engine);
@@ -253,6 +256,14 @@ Autoloads& ScriptPlugin::getAutoloads() noexcept {
 
 Jobs& ScriptPlugin::getJobs() noexcept {
     return *jobs;
+}
+
+const PluginScripts& ScriptPlugin::getPluginScripts() const noexcept {
+    return *pluginScripts;
+}
+
+void ScriptPlugin::startPlugins(haylen::core::Engine& engine) {
+    pluginScripts->start(engine, runtime->luaState(), *publishedServices);
 }
 
 const PublishedServices& ScriptPlugin::getPublishedServices() const noexcept {

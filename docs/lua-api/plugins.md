@@ -30,7 +30,7 @@ end
 
 ### plugins.service(name)
 
-Returns the service that a plugin publishes for scripts under the string `name`, such as `'maps.Geocoder'`, or `nil` when no plugin publishes one. The name is the id of the plugin with what it offers. A service is an object of a registered type, whose properties a script reads and writes by their names and whose methods it calls with `:`, as the [Lua guide](../core/lua.md#objects-of-registered-types) describes. Several plugins may publish one name, and the one published last answers, so a plugin replaces what scripts reach under a name. Call the function again after a plugin ends, since the service of a plugin that ended stops being usable.
+Returns the service that a plugin publishes for scripts under the string `name`, such as `'maps.Geocoder'`, or `nil` when no plugin publishes one. The name is the id of the plugin with what it offers. A service is an object of a registered type, whose properties a script reads and writes by their names and whose methods it calls with `:`, as the [Lua guide](../core/lua.md#objects-of-registered-types) describes, or the table that the [plugin file](../platform/plugins.md#the-plugin-file) of a Lua plugin provides. Several plugins may publish one name, and the one published last answers, so a plugin replaces what scripts reach under a name. Call the function again after a plugin ends, since the service of a plugin that ended stops being usable.
 
 ```lua
 local plugins = require('haylen.plugins')

@@ -852,7 +852,7 @@ Autoloads are Lua modules that load before the first scene and live for the whol
 
 How autoloads are added and named:
 
-- The list `autoloads` of the `lua` section of `haylen.json` names the modules, which load in its order before `source/main.lua` runs.
+- The list `autoloads` of the `lua` section of `haylen.json` names the modules, which load in its order before `source/main.lua` runs, after the [plugin files](../platform/plugins.md#the-plugin-file) of the plugins of the app started.
 - The function `haylen.autoload(module)` adds one later, and `haylen.autoload(name, module)` gives it a name of its own.
 - The name defaults to the last part of the module in camel case, so `state.player-data` becomes `playerData`. Then `haylen.autoloads.playerData` holds the table, which `require('state.player-data')` returns too.
 - The `processMode` field of the table sets its process mode. Without one, an autoload counts as `'pausable'`.

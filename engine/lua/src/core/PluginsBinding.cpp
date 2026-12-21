@@ -49,13 +49,18 @@ int PluginsBinding::list(lua_State* L) {
 int PluginsBinding::service(lua_State* L) {
     const std::string_view name = Stack::read<std::string_view>(L, 1);
     haylen::core::Engine& engine = Runtime::getEngine(L);
-    const std::optional<ServiceClient> found = engine.getService<ScriptPlugin>().getPublishedServices().find(name);
+    const std::optional<PublishedServices::Published> found = engine.getService<ScriptPlugin>().getPublishedServices().find(name);
     if (!found) {
         lua_pushnil(L);
         return 1;
     }
 
-    const HaylenInstance instance = found->getInstance();
+    if (found->table != nullptr) {
+        found->table->push(L);
+        return 1;
+    }
+
+    const HaylenInstance instance = found->service->getInstance();
     const haylen::core::TypeRegistry& types = engine.getTypes();
     if (instance.type >= types.size()) {
         throw std::invalid_argument(std::format("The service \"{}\" holds an object of a type that the app never registered.", name));

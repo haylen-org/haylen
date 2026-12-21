@@ -185,7 +185,7 @@ end)
 
 #### bridge.plugins()
 
-Returns a list with one table per plugin that `haylen.json` lists, in the order of their ids. Each table has these fields:
+Returns a list with one table per plugin that `haylen.json` lists, each after the plugins that the `dependencies` of its `plugin.json` name and otherwise in the order of their ids. Each table has these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
