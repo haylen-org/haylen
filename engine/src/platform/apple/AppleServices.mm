@@ -10,7 +10,9 @@
 #endif
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -136,7 +138,13 @@ void AppleServices::provide(RuntimePlugin& runtime) {
 #endif
     runtime.provide(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
-    runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
+    const auto gamepads = std::make_shared<AppleGamepads>();
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{
+        .poll = [gamepads](std::span<input::GamepadState> states) { gamepads->poll(states); },
+        .motion = [gamepads](input::GamepadMotion::Sensors sensors) { gamepads->setMotion(sensors); },
+        .rumble = [gamepads](std::size_t slot, float low, float high, float seconds) { gamepads->rumble(slot, low, high, seconds); }})));
+    // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
     // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
     runtime.provide(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AppleBackgroundTime::begin, .end = &AppleBackgroundTime::end, .post = &AppleServices::postToFrameThread})));

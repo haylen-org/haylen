@@ -31,12 +31,6 @@
 
 namespace haylen::platform {
 
-GamepadSlots AppleGamepads::slots;
-std::vector<const void*> AppleGamepads::connected;
-input::GamepadMotion::Sensors AppleGamepads::motion;
-char AppleGamepads::engineKey = 0;
-char AppleGamepads::playerKey = 0;
-
 #if !TARGET_OS_TV && !TARGET_OS_OSX
 void AppleGamepads::claim(UIView* view) {
     if (@available(iOS 18.0, visionOS 2.0, *)) {
@@ -110,22 +104,22 @@ void AppleGamepads::rumble(std::size_t slot, float low, float high, float second
         return;
     }
 
-    id<HaylenHapticPlayer> previous = objc_getAssociatedObject(controller, &playerKey);
+    id<HaylenHapticPlayer> previous = objc_getAssociatedObject(controller, &kPlayerKey);
     [previous stopAtTime:0 error:nil];
-    objc_setAssociatedObject(controller, &playerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(controller, &kPlayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     const float intensity = std::max(low, high);
     if (intensity <= 0.0F) {
         return;
     }
 
-    id<HaylenHapticEngine> engine = objc_getAssociatedObject(controller, &engineKey);
+    id<HaylenHapticEngine> engine = objc_getAssociatedObject(controller, &kEngineKey);
     if (engine == nil) {
         engine = (id<HaylenHapticEngine>)[controller.haptics createEngineWithLocality:GCHapticsLocalityDefault];
         if (engine == nil) {
             return;
         }
 
-        objc_setAssociatedObject(controller, &engineKey, engine, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, &kEngineKey, engine, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
     NSDictionary* event = @{
@@ -144,7 +138,7 @@ void AppleGamepads::rumble(std::size_t slot, float low, float high, float second
 
     id<HaylenHapticPlayer> player = [engine createPlayerWithPattern:pattern error:nil];
     if ([player startAtTime:0 error:nil]) {
-        objc_setAssociatedObject(controller, &playerKey, player, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, &kPlayerKey, player, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 
@@ -153,7 +147,7 @@ void AppleGamepads::setMotion(input::GamepadMotion::Sensors sensors) {
 }
 
 // GameController measures the pull of gravity in units of gravity on the axes of the controller, while the engine reads the push that holds it up in meters per second squared. A controller whose sensors wait for the app runs them only while the app asks, and the Siri Remote runs its own.
-void AppleGamepads::readMotion(GCController* controller, input::GamepadState& state) {
+void AppleGamepads::readMotion(GCController* controller, input::GamepadState& state) const {
     state.motionSensors.reset();
     state.motion = {};
     GCMotion* sensors = controller.motion;
@@ -173,7 +167,7 @@ void AppleGamepads::readMotion(GCController* controller, input::GamepadState& st
         return;
     }
 
-    const auto take = [&state](input::MotionSensor sensor) { return state.motionSensors.test(static_cast<std::size_t>(sensor)) && motion.test(static_cast<std::size_t>(sensor)); };
+    const auto take = [this, &state](input::MotionSensor sensor) { return state.motionSensors.test(static_cast<std::size_t>(sensor)) && motion.test(static_cast<std::size_t>(sensor)); };
     if (take(input::MotionSensor::Accelerometer)) {
         const GCAcceleration value = sensors.acceleration;
         state.motion.acceleration = {static_cast<float>(-value.x) * math::Math::kStandardGravity, static_cast<float>(-value.y) * math::Math::kStandardGravity, static_cast<float>(-value.z) * math::Math::kStandardGravity};
