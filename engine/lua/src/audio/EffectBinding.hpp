@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "haylen/audio/Analyzer.hpp"
 #include "haylen/audio/Delay.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Limiter.hpp"
@@ -36,16 +37,21 @@ template <> struct Type<haylen::audio::Limiter> {
     using Storage = std::shared_ptr<haylen::audio::Limiter>;
 };
 
+template <> struct Type<haylen::audio::Analyzer> {
+    static constexpr const char* kName = "haylen.Analyzer";
+    using Storage = std::shared_ptr<haylen::audio::Analyzer>;
+};
+
 } // namespace haylen::lua
 
 namespace haylen::lua::audio {
 
-// Installs the `Filter`, `Delay`, `Reverb` and `Limiter` classes of `haylen.audio`. Their parameters are properties that tweens animate natively.
+// Installs the `Filter`, `Delay`, `Reverb`, `Limiter` and `Analyzer` classes of `haylen.audio`. Their parameters are properties that tweens animate natively.
 class EffectBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates an effect with `newEffect(kind, options)`, where the kind names a filter, `'delay'`, `'reverb'` or `'limiter'`.
+    // Creates an effect with `newEffect(kind, options)`, where the kind names a filter, `'delay'`, `'reverb'`, `'limiter'` or `'analyzer'`.
     static int newEffect(lua_State* L);
 
     // Returns the effect of any effect class at the index, or null for another value.
@@ -61,12 +67,16 @@ class EffectBinding final {
     static constexpr std::array<std::string_view, 5> kDelayFields{"time", "maxTime", "feedback", "wet", "dry"};
     static constexpr std::array<std::string_view, 5> kReverbFields{"roomSize", "damping", "width", "wet", "dry"};
     static constexpr std::array<std::string_view, 2> kLimiterFields{"threshold", "release"};
+    static constexpr std::array<std::string_view, 4> kAnalyzerFields{"size", "smoothing", "minDecibels", "maxDecibels"};
 
     static void newFilter(lua_State* L, haylen::audio::Filter::Kind kind);
     static void newDelay(lua_State* L);
     static void newReverb(lua_State* L);
     static void newLimiter(lua_State* L);
+    static void newAnalyzer(lua_State* L);
     static int reduction(lua_State* L);
+    static int frequencies(lua_State* L);
+    static int waveform(lua_State* L);
 
     static int filterKind(lua_State* L);
 

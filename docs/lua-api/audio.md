@@ -435,7 +435,7 @@ end
 
 ### Effects
 
-An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of four types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb) and [`Limiter`](#limiter). Their parameters are properties that change at any time and that tweens animate.
+An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of five types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb), [`Limiter`](#limiter) and [`Analyzer`](#analyzer), which measures the sound and lets it through as it is. Their parameters are properties that change at any time and that tweens animate.
 
 - Effects of one bus or one voice run in the order they were added.
 - An effect processes one bus or one voice at a time.
@@ -453,8 +453,9 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 | `'delay'` | [`Delay`](#delay) | `time`, `maxTime`, `feedback`, `wet` and `dry`. |
 | `'reverb'` | [`Reverb`](#reverb) | `roomSize`, `damping`, `width`, `wet` and `dry`. |
 | `'limiter'` | [`Limiter`](#limiter) | `threshold` and `release`. |
+| `'analyzer'` | [`Analyzer`](#analyzer) | `size`, `smoothing`, `minDecibels` and `maxDecibels`. |
 
-An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb" or "limiter", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
+An unknown kind raises `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "limiter" or "analyzer", not "<kind>".`. An option that the kind does not take raises `Unknown option "<key>".`, so `gain` on a `'lowpass'` raises it too. A value out of range raises the error of the property it sets.
 
 ```lua
 local audio = require('haylen.audio')
@@ -1242,6 +1243,49 @@ audio.addBusEffect('sfx', sfxLimiter)
 print(sfxLimiter.reduction, sfxLimiter.attached, sfxLimiter.tail)
 ```
 
+## Analyzer
+
+An `Analyzer`, named `haylen.Analyzer`, measures the sound of the bus or the voice it joins, for visualizations and effects that react to the sound, and lets the sound through as it is. On the `master` bus it measures what the output plays. The function `audio.newEffect('analyzer')` makes one, and `audio.addBusEffect` or `voice:addEffect` attaches it like any effect, so it hears the sound after the effects added before it. The mixer mixes every channel down to one, keeps the last `size` samples and computes their spectrum every quarter of them, through a Blackman window, a fast Fourier transform and the smoothing. The app reads the newest spectrum and samples at any time without waiting for the mixer, and a read allocates nothing.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | `2048` | The samples of each spectrum, a power of two from `32` to `32768`. The option sets it, and the property is read-only. |
+| `bins` | integer | `1024` | The frequency bins of a spectrum, half of `size`. Read-only. |
+| `sampleRate` | integer | `0` | The sample rate of the mix in hertz, or `0` before the analyzer joins a bus or a voice. Read-only. |
+| `binWidth` | number | `0` | The hertz of each bin, so the bin at position `i` of a buffer holds the frequencies around `(i - 1) * binWidth`. Read-only. |
+| `smoothing` | number | `0.8` | The share of the earlier spectrum that each new one keeps, from `0` to `1`. |
+| `minDecibels` | number | `-100` | The decibels that read as level `0`, below `maxDecibels`. |
+| `maxDecibels` | number | `-30` | The decibels that read as level `1`, above `minDecibels`. |
+| `attached` | boolean | `false` | Whether it measures a bus or a voice now. Read-only. |
+| `tail` | number | `0` | Always `0`, since an analyzer keeps nothing sounding. Read-only. |
+
+The magnitude of each bin is divided by `size`, so a tone at full scale measures about `-13.5` decibels through the window. A size out of range raises `The size of an audio analyzer must be a power of two from 32 to 32768.`. A smoothing out of range raises `The smoothing of an audio analyzer must be from 0 to 1.`. A minimum that is not below the maximum raises `The minimum decibels of an audio analyzer must be below its maximum decibels, and both must be finite.`.
+
+### analyzer:frequencies(buffer)
+
+Writes the level of each frequency bin of the newest spectrum into a float buffer of [`haylen.collections`](collections.md), from the lowest frequency at its first value, as many as fit, and returns how many it wrote. A level runs from `0` at `minDecibels` to `1` at `maxDecibels`, and silence reads `0`.
+
+### analyzer:waveform(buffer)
+
+Writes the newest samples of the sound into a float buffer of [`haylen.collections`](collections.md), mixed down to one channel and the oldest first, as many as fit, and returns how many it wrote. A buffer shorter than `size` takes the newest samples.
+
+```lua
+local audio = require('haylen.audio')
+local collections = require('haylen.collections')
+
+local analyzer = audio.newEffect('analyzer', {size = 1024, smoothing = 0.7})
+audio.addBusEffect('music', analyzer)
+local levels = collections.newFloatBuffer(analyzer.bins)
+local samples = collections.newFloatBuffer(analyzer.size)
+
+-- Each frame reads the newest spectrum and samples, such as for the bars of the lowest 32 bins.
+analyzer:frequencies(levels)
+analyzer:waveform(samples)
+for index = 1, 32 do
+    print(string.format('%.0f Hz %.2f', (index - 1) * analyzer.binWidth, levels[index]))
+end
+```
+
 ## Events
 
 The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments.
@@ -1312,7 +1356,7 @@ end)
 | `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.` | A [`sound3d`](#the-sound3d-component) component named a bus that the mixer does not have. |
 | `The audio rolloff, Doppler factor and air absorption cannot be negative.` | The function `audio.setSpatialization` got a negative `rolloff`, `doppler` or `airAbsorption`. |
 | `The audio pan distance and speed of sound must be positive.` | The function `audio.setSpatialization` got a `panDistance` or `speedOfSound` of `0` or less. |
-| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb" or "limiter", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
+| `The audio effect must be "lowpass", "highpass", "bandpass", "notch", "peak", "lowShelf", "highShelf", "delay", "reverb", "limiter" or "analyzer", not "<kind>".` | The function `audio.newEffect` got an unknown kind. |
 | `The audio effect already processes another bus or voice.` | An effect was added while it is still on a bus or a voice, or still rings out after its voice ended. |
 | `The option "effects" must be a list of audio effects.` | The option `effects` of `audio.play` is not a list of effects. |
 | `A filter cutoff must be a positive frequency.` | A filter got a cutoff of `0` or less. |
@@ -1327,6 +1371,9 @@ end)
 | `A reverb <parameter> must be between 0 and 1.` | A reverb got a parameter out of range. |
 | `A limiter threshold must be above 0 and at most 1.` | A limiter got a threshold out of range. |
 | `A limiter release must be from 0 to 10 seconds.` | A limiter got a release out of range. |
+| `The size of an audio analyzer must be a power of two from 32 to 32768.` | An analyzer got a size that is not a power of two in its range. |
+| `The smoothing of an audio analyzer must be from 0 to 1.` | An analyzer got a smoothing out of range. |
+| `The minimum decibels of an audio analyzer must be below its maximum decibels, and both must be finite.` | An analyzer got a range of decibels that is empty or not finite. |
 | `audio effect expected` | A function that takes an effect got another value. It comes inside a bad argument error. |
 | `expected a non-negative integer` | The seed of `audio.seedVariation` is negative. It comes inside a bad argument error. |
 | `The type "haylen.Sound" has no member "<name>".` | The code read a member that a sound does not have. |

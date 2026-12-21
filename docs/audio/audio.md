@@ -348,6 +348,7 @@ Effects process sound inside the mixer. An effect on a bus processes everything 
 | `'delay'` | Repeats the sound after `time` seconds, each repeat softer than the one before. | Echoes of a canyon, or a short slapback. |
 | `'reverb'` | Places the sound in a space, from a small room to a large hall. | Caves, halls and corridors. |
 | `'limiter'` | Keeps every sample under a level. | A bus that must never clip, as [loudness](#loudness-and-latency) explains. |
+| `'analyzer'` | Measures the spectrum and the waveform of the sound and lets it through as it is. | Visualizers, lights that pulse with the music and effects that react to the sound, as [measuring the sound](#measuring-the-sound) explains. |
 
 The filters are the standard second-order filters of the Audio EQ Cookbook. The parameter `cutoff` is in hertz. The default `q` of `0.7071` gives the flattest response without a bump. The delay keeps up to `maxTime` seconds of sound, at most 10. The reverb follows the Freeverb design: comb filters in parallel and allpass filters in series.
 
@@ -731,6 +732,38 @@ scene.push({
 
 A plugin reaches the same tap from C++ with `Mixer::tapMaster`, as [From C++](#from-c) shows, and reads it on a thread of its own, such as the thread of an encoder.
 
+## Measuring the sound
+
+An analyzer measures the sound of a bus, a voice or the whole output, for visualizers, lights that pulse with the music and effects that react to the sound in 2D and in 3D. It is an effect that lets the sound through as it is, so [`audio.newEffect('analyzer', options)`](../lua-api/audio.md#analyzer) makes one and `audio.addBusEffect` or `voice:addEffect` attaches it like any effect. On the `master` bus it measures what the output plays.
+
+- **What it computes.** The mixer mixes the channels down to one and keeps the last `size` samples, 2048 by default. Every quarter of them, it multiplies them by a Blackman window, turns them into their spectrum with a fast Fourier transform and keeps the share `smoothing` of the earlier spectrum, so bars move smoothly instead of flickering. A spectrum holds `size / 2` bins, and each bin covers `sampleRate / size` hertz, which the property `binWidth` gives.
+- **How the app reads it.** The methods `frequencies` and `waveform` write the newest spectrum and the newest samples into float buffers of [`haylen.collections`](../lua-api/collections.md). The spectrum reads as levels from `0` at `minDecibels` to `1` at `maxDecibels`, which a bar or a light takes as it is.
+- **How the numbers cross.** The mixer publishes each spectrum into one of three slots, and a read takes the newest slot that is ready. Neither side waits for the other, and neither one allocates.
+- **What it costs.** One transform of `size` samples for every quarter of them, on the thread that mixes, and one copy of the values for each read. Pick the smallest size that separates the frequencies the app needs: 256 bins of a size of 512 are enough for bars that react to the music.
+
+```lua
+local audio = require('haylen.audio')
+local collections = require('haylen.collections')
+local scene = require('haylen.scene')
+
+-- A light that pulses with the bass of the music.
+scene.push({
+    enter = function(self)
+        self.analyzer = audio.newEffect('analyzer', {size = 512, smoothing = 0.6})
+        audio.addBusEffect('music', self.analyzer)
+        self.levels = collections.newFloatBuffer(self.analyzer.bins)
+    end,
+    update = function(self, dt)
+        self.analyzer:frequencies(self.levels)
+        local bass = (self.levels[2] + self.levels[3] + self.levels[4]) / 3
+        print(string.format('The light shines at %.2f.', bass))
+    end,
+    exit = function(self)
+        audio.removeBusEffect('music', self.analyzer)
+    end,
+})
+```
+
 ## Without an audio output
 
 An app never stops because it has no audio output. These cases leave the mixer without one:
@@ -831,7 +864,7 @@ C++ code reaches the same audio through these classes:
 
 - The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which the audio of the app owns and `engine.getService<haylen::audio::Audio>().getMixer()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. C++ code names a bus by its `Mixer::BusId`, which `Mixer::createBus` returns for a new bus and `Mixer::findBus` returns for a name, and keeps it, while the constants `Mixer::kMaster`, `kMusic`, `kSfx`, `kUi` and `kAmbience` name the buses that every mixer starts with. Names of buses belong to scripts and files, so the Lua API and the settings take names, and `Mixer::getBusName` gives the name of an id. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The methods `Sound::decode` and `Sound::stream` make it from the `audio::Decoders` of the engine and a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns or an `io::MemoryReader` of bytes in memory, and `Sound::fromSamples` makes it from spans of float or 16-bit samples.
-- The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb` and `audio::Limiter`, made with `std::make_shared` and their settings structures.
+- The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb`, `audio::Limiter` and `audio::Analyzer`, made with `std::make_shared` and their settings structures. The frame thread reads an analyzer with `Analyzer::readFrequencies` and `Analyzer::readWaveform` into spans of floats.
 - The class `audio::Session` is the audio session of `haylen.json`.
 - The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, such as one that renders sound for headphones, while `Mixer::getSpatialMix` returns what it gave a voice.

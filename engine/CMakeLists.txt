@@ -487,6 +487,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/assets/GroupManifest.cpp
   src/assets/LoadError.cpp
   src/assets/Manager.cpp
+  src/audio/Analyzer.cpp
   src/audio/AudioPlugin.cpp
   src/audio/BufferSource.cpp
   src/audio/ChannelLayout.cpp
@@ -498,6 +499,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/EffectChain.cpp
   src/audio/EffectNode.cpp
   src/audio/Emitter.cpp
+  src/audio/Fft.cpp
   src/audio/Filter.cpp
   src/audio/Freeverb.cpp
   src/audio/HostedOutput.cpp
