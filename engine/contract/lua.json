@@ -1,7 +1,10 @@
 {
   "context": "lua",
-  "documentation": "The Lua layer, which the plugin `haylen.lua` provides in an app that runs Lua: the modules that scripts require, from the Lua source of a plugin or from objects of registered types, which the Lua modules of plugins of every language reach through one registry.",
+  "documentation": "The Lua layer, which the plugin `haylen.lua` provides in an app that runs Lua: the modules that scripts require, from the Lua source of a plugin or from objects of registered types, and the services that plugins publish for scripts, which every Lua module of the engine and of plugins reaches through the same registries.",
   "layer": "lua",
+  "luaModules": [
+    "haylen.plugins"
+  ],
   "services": [
     {
       "name": "Modules",
@@ -50,6 +53,58 @@
               "name": "module",
               "type": "handle<Module>",
               "documentation": "The handle of the module."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Services",
+      "kind": "registry",
+      "documentation": "The services that plugins publish for scripts by name, which `haylen.plugins.service` returns: an object of a registered type that a native plugin publishes, or the table that a Lua plugin provides. A name that several plugins publish answers with the one published last, so a plugin replaces what scripts reach under a name.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Publishes a service for scripts under a name, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the service, the id of the plugin with the name of what it offers, such as `maps.Geocoder`."
+            },
+            {
+              "name": "service",
+              "type": "object<Service>",
+              "documentation": "The service."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the service, or 0 for a service that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Service>",
+            "documentation": "The handle of the service, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a service, so its name answers with the one published before it, if any.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "service",
+              "type": "handle<Service>",
+              "documentation": "The handle of the service."
             }
           ]
         }
@@ -118,6 +173,23 @@
           "returns": {
             "type": "struct<Field>",
             "documentation": "The object with its name, which stays valid until the next call."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Service",
+      "documentation": "A service that a plugin publishes for scripts.",
+      "functions": [
+        {
+          "name": "getInstance",
+          "documentation": "Returns the object that scripts reach, of a registered type whose accessors tell when it stops being usable.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "instance",
+            "documentation": "The object."
           }
         }
       ]

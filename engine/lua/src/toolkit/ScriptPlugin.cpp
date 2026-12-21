@@ -23,6 +23,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ModulesClient.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/ServicesClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
@@ -30,6 +31,7 @@
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
 #include "runtime/ModulesService.hpp"
+#include "runtime/PublishedServices.hpp"
 #include "runtime/Warnings.hpp"
 #include "storage/StorageBinding.hpp"
 #include "varn/runtime/Runtime.h"
@@ -41,6 +43,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.setName("Lua");
     definition.provide(*this);
     definition.provide(ModulesClient::kName, addedModules->getObject());
+    definition.provide(ServicesClient::kName, publishedServices->getObject());
     definition.require(haylen::core::PluginsClient::kName, pluginsObject);
     definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
     definition.hook<&ScriptPlugin::requestFrames>(haylen::core::Stages::kPlatform);
@@ -53,7 +56,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.hook<&ScriptPlugin::overlay>(haylen::core::Stages::kOverlay, {.before = {"haylen.content", "haylen.platform.return-hold", "haylen.debug"}, .after = {}});
 }
 
-ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
+ScriptPlugin::ScriptPlugin() : warnings(std::make_unique<Warnings>()), addedModules(std::make_unique<ModulesService>()), publishedServices(std::make_unique<PublishedServices>()), autoloads(std::make_unique<Autoloads>()), jobs(std::make_unique<Jobs>()) {
     lua::modules::BuiltInModules::registerAll(modules);
 }
 
@@ -92,6 +95,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
 
     addedModules->start(haylen::core::LifetimesClient(lifetimesObject));
     addedModules->attach(L);
+    publishedServices->start(haylen::core::LifetimesClient(lifetimesObject));
 
     if (session != nullptr) {
         attachBudget(engine, L);
@@ -249,6 +253,10 @@ Autoloads& ScriptPlugin::getAutoloads() noexcept {
 
 Jobs& ScriptPlugin::getJobs() noexcept {
     return *jobs;
+}
+
+const PublishedServices& ScriptPlugin::getPublishedServices() const noexcept {
+    return *publishedServices;
 }
 
 haylen::core::PluginsClient ScriptPlugin::getPlugins() const noexcept {

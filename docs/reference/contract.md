@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 99 of the contract.
+The engine follows version 100 of the contract.
 
 ## The context content
 
@@ -1222,7 +1222,9 @@ A registry service. The sources of texts that plugins add to the catalog, whose 
 
 ## The context lua
 
-The Lua layer, which the plugin `haylen.lua` provides in an app that runs Lua: the modules that scripts require, from the Lua source of a plugin or from objects of registered types, which the Lua modules of plugins of every language reach through one registry.
+The Lua layer, which the plugin `haylen.lua` provides in an app that runs Lua: the modules that scripts require, from the Lua source of a plugin or from objects of registered types, and the services that plugins publish for scripts, which every Lua module of the engine and of plugins reaches through the same registries.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.plugins`.
 
 ### `haylen.lua.Module`
 
@@ -1243,6 +1245,14 @@ A named object of a module of objects.
 | `name` | `string` | The name of the field of the module, in `camelCase`. |
 | `object` | `instance` | The object, of a registered type whose accessors tell when it stops being usable. |
 
+### `haylen.lua.Service`
+
+An interface. A service that a plugin publishes for scripts. The C++ layer calls it through `lua::ServiceClient` and implements it through `lua::ServiceProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getInstance()` | `instance` | `frame` | None | Returns the object that scripts reach, of a registered type whose accessors tell when it stops being usable. |
+
 ### `haylen.lua.Modules`
 
 A registry service. The Lua modules that scripts require by name besides the modules of the engine, such as `maps` of a plugin: a module of Lua source runs the first time a script requires it, and a module of objects is a table of named objects of registered types, whose properties and methods scripts reach with no binding of their own. The C++ layer calls it through `lua::ModulesClient` and implements it through `lua::ModulesProvider`.
@@ -1251,6 +1261,15 @@ A registry service. The Lua modules that scripts require by name besides the mod
 | --- | --- | --- | --- | --- |
 | `add(name: string, module: object<Module>, owner: owner)` | `handle<Module>` | `frame` | `invalid`, `stale` | Adds a module under its name, which `require` takes, under an owner whose end removes it, so a later `require` of the name fails while a script keeps what it already required. |
 | `remove(module: handle<Module>)` | Nothing | `frame` | `stale` | Removes a module. |
+
+### `haylen.lua.Services`
+
+A registry service. The services that plugins publish for scripts by name, which `haylen.plugins.service` returns: an object of a registered type that a native plugin publishes, or the table that a Lua plugin provides. A name that several plugins publish answers with the one published last, so a plugin replaces what scripts reach under a name. The C++ layer calls it through `lua::ServicesClient` and implements it through `lua::ServicesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, service: object<Service>, owner: owner)` | `handle<Service>` | `frame` | `invalid`, `stale` | Publishes a service for scripts under a name, under an owner whose end removes it. |
+| `remove(service: handle<Service>)` | Nothing | `frame` | `stale` | Removes a service, so its name answers with the one published before it, if any. |
 
 ## The context net
 

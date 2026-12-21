@@ -1089,6 +1089,35 @@ local zoom = maps.view:zoomBy(1.5)
 print(maps.view)
 ```
 
+### Services for scripts
+
+A plugin of any language publishes an object of a registered type for scripts through the registry `haylen.lua.Services` of the plugin contract. The service is an object that implements the interface `Service`, whose `getInstance` returns the object, and `add` takes it with a name and an owner, whose end removes it. The name is the id of the plugin with what it offers, such as `maps.Geocoder`, and the prefix `haylen.` belongs to the engine. Scripts reach it with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename). Several plugins may publish one name, and the one published last answers, so a plugin replaces what scripts reach under a name, while the end of its owner hands the name back to the service published before it.
+
+```cpp
+class GeocoderService final : public haylen::lua::ServiceProvider {
+  public:
+    explicit GeocoderService(HaylenInstance object) : instance(object) {}
+
+    HaylenInstance getInstance() noexcept override {
+        return instance;
+    }
+
+  private:
+    HaylenInstance instance;
+};
+
+services.add("maps.Geocoder", geocoderService.getClient(), owner);
+```
+
+```lua
+local plugins = require('haylen.plugins')
+
+local geocoder = plugins.service('maps.Geocoder')
+if geocoder then
+    print(geocoder:lookup('Lisbon'))
+end
+```
+
 ### Rules for extensions
 
 - Every hook and binding runs on the frame thread. Long work goes to `engine.getJobs()`, as the [architecture guide](architecture.md#threads-and-async) describes.

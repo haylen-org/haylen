@@ -17,11 +17,13 @@
 #include "haylen/lua/ModuleClient.hpp"
 #include "haylen/lua/ModuleProvider.hpp"
 #include "haylen/lua/ModulesClient.hpp"
+#include "haylen/lua/ServiceProvider.hpp"
+#include "haylen/lua/ServicesClient.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua {
 
-// A plugin of any language adds Lua modules through `haylen.lua.Modules`: a module of source that runs once a script requires it, and a module of the objects of a type that it registered through the contract, whose properties and methods scripts reach with no binding of their own.
+// A plugin of any language adds Lua modules through `haylen.lua.Modules`, a module of source that runs once a script requires it and a module of the objects of a type that it registered through the contract, whose properties and methods scripts reach with no binding of their own, and publishes such objects for scripts through `haylen.lua.Services`.
 class PluginModulesTest : public ::testing::Test {
   protected:
     struct MapView {
@@ -71,6 +73,22 @@ class PluginModulesTest : public ::testing::Test {
         std::string_view source;
         std::span<const ModuleClient::Field> fields;
     };
+
+    class PluginService final : public ServiceProvider {
+      public:
+        explicit PluginService(HaylenInstance object) : instance(object) {}
+
+        HaylenInstance getInstance() noexcept override {
+            return instance;
+        }
+
+      private:
+        HaylenInstance instance;
+    };
+
+    [[nodiscard]] static ServicesClient getServices(haylen::core::Engine& engine) {
+        return ServicesClient(engine.findObject(haylen::core::Names::intern(ServicesClient::kName)));
+    }
 
     [[nodiscard]] static ModulesClient getModules(haylen::core::Engine& engine) {
         return ModulesClient(engine.findObject(haylen::core::Names::intern(ModulesClient::kName)));
@@ -123,6 +141,30 @@ TEST_F(PluginModulesTest, AModuleOfSourceRunsOnceAScriptRequiresIt) {
     EXPECT_THROW(static_cast<void>(getModules(engine).add("haylen.greeter", greeter.getClient(), 0)), haylen::core::ContractError);
     EXPECT_THROW(static_cast<void>(getModules(engine).add("dataview", greeter.getClient(), 0)), haylen::core::ContractError);
     getModules(engine).remove(handle);
+}
+
+// The name of a service answers with the one published last, and one that leaves hands the name back to the one before it.
+TEST_F(PluginModulesTest, ScriptsReachTheServicePublishedLastUnderAName) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    MapViewAccessors accessors;
+    const std::uint32_t type = addMapView(engine, accessors);
+    MapView first{.zoom = 1.0, .open = true};
+    MapView second{.zoom = 2.0, .open = true};
+    PluginService firstService({.type = type, .pointer = &first});
+    PluginService secondService({.type = type, .pointer = &second});
+    const HaylenHandle firstHandle = getServices(engine).add("maps.MapView", firstService.getClient(), 0);
+    const HaylenHandle secondHandle = getServices(engine).add("maps.MapView", secondService.getClient(), 0);
+
+    fixture.runLua("plugins = require('haylen.plugins')");
+    EXPECT_EQ(fixture.lua("return plugins.service('maps.MapView').zoom .. ' ' .. tostring(plugins.service('maps.Geocoder'))"), "2.0 nil");
+    getServices(engine).remove(secondHandle);
+    EXPECT_EQ(fixture.lua("return plugins.service('maps.MapView').zoom"), "1.0");
+    getServices(engine).remove(firstHandle);
+    EXPECT_EQ(fixture.lua("return tostring(plugins.service('maps.MapView'))"), "nil");
+
+    EXPECT_THROW(static_cast<void>(getServices(engine).add("maps", firstService.getClient(), 0)), haylen::core::ContractError);
+    EXPECT_THROW(static_cast<void>(getServices(engine).add("haylen.maps.MapView", firstService.getClient(), 0)), haylen::core::ContractError);
 }
 
 } // namespace haylen::lua

@@ -251,7 +251,7 @@ TEST(CoreLuaTest, TheOwnerOrTheCancellationGivesUpTheReadOfAnAppPackage) {
 // The app lists the plugins of its engine, without the ones that `haylen.json` removes.
 TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.video"], "choose": {"haylen.net.Net": "haylen.net"}}})"}});
-    fixture.runLua("haylen = require('haylen')");
+    fixture.runLua("haylen = require('haylen') plugins = require('haylen.plugins')");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.remove[1] .. ' ' .. #haylen.config.engine.remove"), "haylen.video 1");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.choose['haylen.net.Net']"), "haylen.net");
     EXPECT_EQ(fixture.engine().findService<haylen::graphics::VideoPlugin>(), nullptr);
@@ -260,7 +260,7 @@ TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local found = {}
-        for _, plugin in ipairs(haylen.plugins()) do
+        for _, plugin in ipairs(plugins.list()) do
             found[plugin.id] = plugin.scope .. ' ' .. tostring(plugin.started) .. ' ' .. type(plugin.name) .. ' ' .. type(plugin.version)
         end
         return tostring(found['haylen.video']) .. ' | ' .. found['haylen.lua'] .. ' | ' .. found['haylen.net']

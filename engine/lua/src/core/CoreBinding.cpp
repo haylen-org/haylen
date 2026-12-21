@@ -28,7 +28,6 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Names.hpp"
-#include "haylen/core/PluginsClient.hpp"
 #include "haylen/core/Version.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -176,30 +175,6 @@ int CoreBinding::rootLaunched(lua_State* L) {
 
 int CoreBinding::rootLaunchReason(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getLaunchReason());
-    return 1;
-}
-
-// Returns the plugins of the engine of the app with `plugins()`, in the order of the plugin set, each `{id, name, version, scope, started}`.
-int CoreBinding::rootPlugins(lua_State* L) {
-    const haylen::core::PluginsClient plugins = lua::Runtime::getEngine(L).getService<lua::ScriptPlugin>().getPlugins();
-    const std::uint32_t count = plugins.getCount();
-    lua_createtable(L, static_cast<int>(count), 0);
-    for (std::uint32_t index = 0; index < count; ++index) {
-        const haylen::core::PluginsClient::Info info = plugins.describe(index);
-        lua_createtable(L, 0, 5);
-        lua::Stack::push(L, info.id);
-        lua_setfield(L, -2, "id");
-        lua::Stack::push(L, info.name);
-        lua_setfield(L, -2, "name");
-        lua::Stack::push(L, info.version);
-        lua_setfield(L, -2, "version");
-        lua::Stack::push(L, info.scope);
-        lua_setfield(L, -2, "scope");
-        lua::Stack::push(L, info.started);
-        lua_setfield(L, -2, "started");
-        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
-    }
-
     return 1;
 }
 
@@ -395,7 +370,7 @@ int CoreBinding::rootFinishBackgroundTask(lua_State* L) {
 int CoreBinding::openRoot(lua_State* L) {
     haylen::core::Engine& owner = lua::Runtime::getEngine(L);
     const luaL_Reg functions[] = {
-        {"quit", &rootQuit}, {"canQuit", &rootCanQuit}, {"launch", &lua::Binding::native<&rootLaunch>}, {"launched", &rootLaunched}, {"launchArguments", &rootLaunchArguments}, {"launchReason", &rootLaunchReason}, {"packageInfoAsync", &lua::Binding::native<&rootPackageInfo>}, {"requestRestart", &rootRequestRestart}, {"elapsed", &rootElapsed}, {"delta", &rootDelta}, {"unscaledDelta", &rootUnscaledDelta}, {"frameIndex", &rootFrameIndex}, {"timeScale", &rootTimeScale}, {"setTimeScale", &lua::Binding::native<&rootSetTimeScale>}, {"fixedStep", &rootFixedStep}, {"interpolation", &rootInterpolation}, {"reportError", &lua::Binding::native<&rootReportError>}, {"recoverable", &rootRecoverable}, {"setRecoverable", &lua::Binding::native<&rootSetRecoverable>}, {"recover", &rootRecover}, {"paused", &rootPaused}, {"setPaused", &lua::Binding::native<&rootSetPaused>}, {"appState", &rootAppState}, {"appCovered", &rootAppCovered}, {"networkState", &rootNetworkState}, {"halted", &rootHalted}, {"drawing", &rootDrawing}, {"lifecycle", &rootLifecycle}, {"setLifecycle", &lua::Binding::native<&rootSetLifecycle>}, {"autoload", &lua::Binding::native<&rootAutoload>}, {"plugins", &lua::Binding::native<&rootPlugins>}, {"backgroundTasks", &lua::Binding::native<&rootBackgroundTasks>}, {"finishBackgroundTask", &lua::Binding::native<&rootFinishBackgroundTask>}, {"spawn", &lua::Binding::native<&TaskBinding::spawn>}, {"newCancellation", &lua::Binding::native<&CancellationBinding::newCancellation>}, {nullptr, nullptr},
+        {"quit", &rootQuit}, {"canQuit", &rootCanQuit}, {"launch", &lua::Binding::native<&rootLaunch>}, {"launched", &rootLaunched}, {"launchArguments", &rootLaunchArguments}, {"launchReason", &rootLaunchReason}, {"packageInfoAsync", &lua::Binding::native<&rootPackageInfo>}, {"requestRestart", &rootRequestRestart}, {"elapsed", &rootElapsed}, {"delta", &rootDelta}, {"unscaledDelta", &rootUnscaledDelta}, {"frameIndex", &rootFrameIndex}, {"timeScale", &rootTimeScale}, {"setTimeScale", &lua::Binding::native<&rootSetTimeScale>}, {"fixedStep", &rootFixedStep}, {"interpolation", &rootInterpolation}, {"reportError", &lua::Binding::native<&rootReportError>}, {"recoverable", &rootRecoverable}, {"setRecoverable", &lua::Binding::native<&rootSetRecoverable>}, {"recover", &rootRecover}, {"paused", &rootPaused}, {"setPaused", &lua::Binding::native<&rootSetPaused>}, {"appState", &rootAppState}, {"appCovered", &rootAppCovered}, {"networkState", &rootNetworkState}, {"halted", &rootHalted}, {"drawing", &rootDrawing}, {"lifecycle", &rootLifecycle}, {"setLifecycle", &lua::Binding::native<&rootSetLifecycle>}, {"autoload", &lua::Binding::native<&rootAutoload>}, {"backgroundTasks", &lua::Binding::native<&rootBackgroundTasks>}, {"finishBackgroundTask", &lua::Binding::native<&rootFinishBackgroundTask>}, {"spawn", &lua::Binding::native<&TaskBinding::spawn>}, {"newCancellation", &lua::Binding::native<&CancellationBinding::newCancellation>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     ClassBinding::push(L);

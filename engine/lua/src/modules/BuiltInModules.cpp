@@ -40,6 +40,7 @@
 #include "modules/Particles3DModule.hpp"
 #include "modules/Physics2DModule.hpp"
 #include "modules/Physics3DModule.hpp"
+#include "modules/PluginsModule.hpp"
 #include "modules/PreferencesModule.hpp"
 #include "modules/Procedural2DModule.hpp"
 #include "modules/SceneModule.hpp"
@@ -80,6 +81,7 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<TweenModule>());
     modules.add(std::make_unique<AiModule>());
     modules.add(std::make_unique<JobsModule>());
+    modules.add(std::make_unique<PluginsModule>());
     modules.add(std::make_unique<InputModule>());
     modules.add(std::make_unique<GraphicsModule>());
     modules.add(std::make_unique<Graphics2DModule>());

@@ -174,6 +174,7 @@ set(HAYLEN_LUA_SOURCES
   src/core/JobsBinding.cpp
   src/core/LogBinding.cpp
   src/core/LogSinks.cpp
+  src/core/PluginsBinding.cpp
   src/core/SceneBinding.cpp
   src/core/ScriptedLoadingView.cpp
   src/core/ScriptedScene.cpp
@@ -287,6 +288,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Particles3DModule.cpp
   src/modules/Physics2DModule.cpp
   src/modules/Physics3DModule.cpp
+  src/modules/PluginsModule.cpp
   src/modules/PreferencesModule.cpp
   src/modules/Procedural2DModule.cpp
   src/modules/SceneModule.cpp
@@ -338,6 +340,7 @@ set(HAYLEN_LUA_SOURCES
   src/runtime/ModulesService.cpp
   src/runtime/Owners.cpp
   src/runtime/PropertySlots.cpp
+  src/runtime/PublishedServices.cpp
   src/runtime/Task.cpp
   src/runtime/Warnings.cpp
   src/storage/PreferencesBinding.cpp

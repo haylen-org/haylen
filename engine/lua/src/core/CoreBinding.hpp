@@ -75,7 +75,6 @@ class CoreBinding final {
     static int rootLifecycle(lua_State* L);
     static int rootSetLifecycle(lua_State* L);
     static int rootAutoload(lua_State* L);
-    static int rootPlugins(lua_State* L);
     static int rootBackgroundTasks(lua_State* L);
     static int rootFinishBackgroundTask(lua_State* L);
     static int openRoot(lua_State* L);
