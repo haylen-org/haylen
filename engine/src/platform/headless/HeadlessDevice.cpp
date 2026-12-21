@@ -11,6 +11,7 @@
 #include "platform/ContractOutputs.hpp"
 #include "platform/ContractWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemFontReader.hpp"
 
 namespace haylen::platform {
@@ -54,7 +55,7 @@ void HeadlessDevice::provide(RuntimePlugin& runtime) {
     }
 
     // clang-format off
-    runtime.setPhases({.launch = [this] { NativeWindow::install(this); }, .end = [] { NativeWindow::install(nullptr); }});
+    runtime.setPhases({.launch = [this] { Process::getCurrent().setWindow(this); }, .end = [] { Process::getCurrent().setWindow(nullptr); }});
     // clang-format on
 }
 

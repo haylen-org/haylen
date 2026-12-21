@@ -53,11 +53,12 @@ class RuntimePluginTest : public ::testing::Test {
     }
 
     HeadlessCrashReports crashReports;
+    RuntimeCapabilities capabilities;
     core::Kernel kernel;
 };
 
 TEST_F(RuntimePluginTest, ProvidesTheServicesOfTheCapabilitiesOfTheRuntime) {
-    auto runtime = std::make_unique<RuntimePlugin>("tests");
+    auto runtime = std::make_unique<RuntimePlugin>("tests", capabilities);
     runtime->provide(crashReports);
     const Reporter& reporter = launch(std::move(runtime));
 
@@ -69,7 +70,7 @@ TEST_F(RuntimePluginTest, ProvidesTheServicesOfTheCapabilitiesOfTheRuntime) {
 }
 
 TEST_F(RuntimePluginTest, LeavesACapabilityThatTheRuntimeLacksToTheSentenceOfItsDescription) {
-    const Reporter& reporter = launch(std::make_unique<RuntimePlugin>("tests"));
+    const Reporter& reporter = launch(std::make_unique<RuntimePlugin>("tests", capabilities));
     const CrashReportsClient reports = reporter.getReports();
 
     EXPECT_FALSE(kernel.provides("haylen.platform.CrashReports"));

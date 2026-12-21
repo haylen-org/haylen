@@ -29,7 +29,7 @@ class CrashReportsServiceTest : public ::testing::Test {
     }
 
     [[nodiscard]] CrashReportsClient launch() {
-        auto runtime = std::make_unique<RuntimePlugin>("port");
+        auto runtime = std::make_unique<RuntimePlugin>("port", capabilities);
         CrashReportsService::install(*runtime);
         core::PluginSet set(kernel);
         set.addBuiltIn(std::move(runtime));
@@ -38,6 +38,7 @@ class CrashReportsServiceTest : public ::testing::Test {
         return CrashReportsClient(kernel.getServices().find(CrashReportsClient::kName).value_or(HaylenObject{}));
     }
 
+    RuntimeCapabilities capabilities;
     core::Kernel kernel;
 };
 

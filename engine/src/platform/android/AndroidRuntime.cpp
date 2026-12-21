@@ -271,7 +271,7 @@ void AndroidRuntime::run() {
 
     setWindowFrameRate = reinterpret_cast<SetWindowFrameRate>(dlsym(RTLD_DEFAULT, "ANativeWindow_setFrameRate"));
 
-    NativeWindow::install(&window);
+    Process::getCurrent().setWindow(&window);
     window.setRunning(true);
     // Android starts apps without a command line, so a debuggable app takes the development server from the intent that launched it, and every app takes its launch arguments from that intent.
     std::vector<std::string> arguments{"haylen"};
@@ -322,7 +322,7 @@ void AndroidRuntime::run() {
     handleMessages();
     graphics.release();
     window.setRunning(false);
-    NativeWindow::install(nullptr);
+    Process::getCurrent().setWindow(nullptr);
     ALooper_removeFd(looper, messages.getDescriptor());
 }
 

@@ -191,7 +191,7 @@ int Runtime::initialize(int argc, char* argv[]) {
 
     Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
     window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity);
-    platform::NativeWindow::install(&window);
+    platform::Process::getCurrent().setWindow(&window);
     emscripten_set_main_loop_arg(&Runtime::onFrame, this, 0, false);
     return 0;
 }
@@ -285,7 +285,7 @@ void Runtime::quit() noexcept {
 
     // The worker plays on after the entry returned, so the process ends with the runtime that the page disposes of.
     Player::shutdownProcess();
-    platform::NativeWindow::install(nullptr);
+    platform::Process::getCurrent().setWindow(nullptr);
     window.close();
     running = nullptr;
 }

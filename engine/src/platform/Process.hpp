@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -18,6 +19,8 @@
 #include "platform/EventQueueService.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
+#include "platform/NativeWindow.hpp"
+#include "platform/RuntimeCapabilities.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
 #include "platform/native/PluginLibraries.hpp"
@@ -116,6 +119,19 @@ class Process final {
         return nativeReplies;
     }
 
+    // The instances of the capabilities of the runtime, which the calls of the system without a data pointer reach.
+    [[nodiscard]] const RuntimeCapabilities& getCapabilities() const noexcept {
+        return capabilities;
+    }
+
+    // The window of the platform layer, which it installs before the system creates it and removes once it closed, and which services on other threads read.
+    [[nodiscard]] NativeWindow* getWindow() const noexcept {
+        return window.load();
+    }
+    void setWindow(NativeWindow* value) noexcept {
+        window.store(value);
+    }
+
     // The native views of plugins over the app, which the platform services update from any thread, so a reservation or a cover outlives the apps that restart under it.
     [[nodiscard]] NativeViews& getNativeViews() noexcept {
         return nativeViews;
@@ -163,7 +179,8 @@ class Process final {
 
     static void checkRequired(const RuntimePlugin& runtime);
 
-    // The services outlive the kernel, whose plugins provide them until they stop.
+    // The services and the capabilities outlive the kernel, whose plugins provide them until they stop.
+    RuntimeCapabilities capabilities;
     SystemStateService systemState;
     EventQueueService eventQueue;
     EmbeddingService embedding;
@@ -177,6 +194,7 @@ class Process final {
     PluginLibraries pluginLibraries;
     std::vector<core::AppPlugins::Entry> appPlugins;
     std::unique_ptr<Player> player;
+    std::atomic<NativeWindow*> window = nullptr;
     std::mutex postedMutex;
     std::vector<Event> posted;
     int backPresses = 0;

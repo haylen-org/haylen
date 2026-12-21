@@ -4,10 +4,12 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Plugin.hpp"
 #include "haylen/port/Provision.hpp"
+#include "platform/RuntimeCapabilities.hpp"
 #include "platform/SystemObserver.hpp"
 
 namespace haylen::platform {
@@ -21,7 +23,8 @@ class RuntimePlugin final : public core::Plugin {
         std::function<void()> end;
     };
 
-    explicit RuntimePlugin(std::string_view runtime);
+    // Keeps the instances of the capabilities of the runtime in those of its process.
+    RuntimePlugin(std::string_view runtime, RuntimeCapabilities& capabilities);
 
     void define(core::PluginDefinition& definition) override;
     void stopProcess(core::Kernel& kernel) override;
@@ -35,6 +38,11 @@ class RuntimePlugin final : public core::Plugin {
 
     [[nodiscard]] bool provides(std::string_view service) const noexcept;
 
+    // Keeps the instance of a capability for the process, which the calls of the system without a data pointer reach through `Process::getCapabilities`.
+    template <typename T> void addCapability(std::shared_ptr<T> capability) {
+        capabilities.add(std::move(capability));
+    }
+
     void setPhases(Phases value) {
         phases = std::move(value);
     }
@@ -46,6 +54,7 @@ class RuntimePlugin final : public core::Plugin {
     void launchPlatform(core::Kernel& kernel);
 
     std::string id;
+    RuntimeCapabilities& capabilities;
     std::vector<port::Provision> provisions;
     std::vector<std::unique_ptr<SystemObserver>> observers;
     Phases phases;

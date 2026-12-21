@@ -258,7 +258,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     }
 
     // AppKit and UIKit lay out the views of the services over the window as soon as they create it, before the first frame initializes the app.
-    platform::NativeWindow::install(&window);
+    platform::Process::getCurrent().setWindow(&window);
     return start();
 }
 
@@ -457,7 +457,7 @@ void Runtime::quit() noexcept {
         }
     }
 
-    platform::NativeWindow::install(nullptr);
+    platform::Process::getCurrent().setWindow(nullptr);
     outputs.closeAll();
     window.close();
     running = nullptr;

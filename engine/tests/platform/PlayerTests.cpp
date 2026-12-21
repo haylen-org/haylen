@@ -490,7 +490,7 @@ class PlayerTest : public ::testing::Test {
         folder.write("haylen.json", R"({"name": "Banner"})");
         ScaledWindow window;
         window.setScale(2.0F);
-        NativeWindow::install(&window);
+        Process::getCurrent().setWindow(&window);
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
@@ -506,7 +506,7 @@ class PlayerTest : public ::testing::Test {
 
         Process::getCurrent().getNativeViews().releaseInsets("banner");
         Player::cleanup();
-        NativeWindow::install(nullptr);
+        Process::getCurrent().setWindow(nullptr);
         return doubled && tripled ? Outcome::Clean : Outcome::EdgesMisplaced;
     }
 

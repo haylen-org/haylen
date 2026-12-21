@@ -1338,6 +1338,7 @@ add_library(haylen-platform STATIC
   src/platform/ServiceWindow.cpp
   src/platform/Player.cpp
   src/platform/Process.cpp
+  src/platform/NativeWindow.cpp
   src/platform/native/PluginLibraries.cpp
   src/platform/SystemFontReader.cpp
   src/platform/SystemFontsService.cpp

@@ -27,7 +27,7 @@ Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }
 
-    auto plugin = std::make_unique<RuntimePlugin>(value.name);
+    auto plugin = std::make_unique<RuntimePlugin>(value.name, capabilities);
     plugin->provide(systemState);
     plugin->provide(eventQueue);
     plugin->provide(nativeReplies);
