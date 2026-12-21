@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "content/ContentPlugin.hpp"
+#include "content/HttpTransportPlugin.hpp"
 #include "conversation/ConversationPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -26,9 +28,7 @@
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "platform/Host.hpp"
-#include "plugins/ContentPlugin.hpp"
 #include "plugins/GraphicsPlugin.hpp"
-#include "plugins/HttpTransportPlugin.hpp"
 #include "plugins/InputPlugin.hpp"
 #include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/ScenesPlugin.hpp"
@@ -48,8 +48,8 @@ void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
     set.addBuiltIn(std::make_unique<GraphicsPlugin>());
     set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
     set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
-    set.addBuiltIn(std::make_unique<HttpTransportPlugin>());
-    set.addBuiltIn(std::make_unique<ContentPlugin>());
+    set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
+    set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<TextPlugin>());
     set.addBuiltIn(std::make_unique<Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<Particles2DPlugin>());

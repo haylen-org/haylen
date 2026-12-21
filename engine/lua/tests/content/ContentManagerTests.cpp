@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "content/HttpTransport.hpp"
+#include "content/HttpTransportPlugin.hpp"
 #include "content/UpdateScreen.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
@@ -32,7 +33,6 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/platform/Event.hpp"
-#include "plugins/HttpTransportPlugin.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
@@ -118,7 +118,7 @@ TEST_F(ContentManagerTest, DownloadsOverHttpWithoutATransportOfAPlugin) {
     run(shipWithoutContent());
 
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
-    EXPECT_NE(dynamic_cast<haylen::plugins::HttpTransportPlugin*>(engine->findService<haylen::content::Transport>()), nullptr);
+    EXPECT_NE(dynamic_cast<haylen::content::HttpTransportPlugin*>(engine->findService<haylen::content::Transport>()), nullptr);
 }
 
 TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain) {

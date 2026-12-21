@@ -472,6 +472,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/Compatibility.cpp
   src/content/CompositeKeyProvider.cpp
   src/content/ContentManager.cpp
+  src/content/ContentPlugin.cpp
   src/content/crypto/Aead.cpp
   src/content/crypto/ContentKey.cpp
   src/content/crypto/Digest.cpp
@@ -500,6 +501,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/Downloader.cpp
   src/content/HpakPackage.cpp
   src/content/HttpTransport.cpp
+  src/content/HttpTransportPlugin.cpp
   src/content/LocalStore.cpp
   src/content/PublicationLayout.cpp
   src/content/RangePlanner.cpp
@@ -838,7 +840,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Animation3DPlugin.cpp
   src/plugins/AudioPlugin.cpp
   src/plugins/BuiltInPlugins.cpp
-  src/plugins/ContentPlugin.cpp
   src/plugins/DevicesService.cpp
   src/plugins/FiltersService.cpp
   src/plugins/GlyphSetsService.cpp
@@ -848,7 +849,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Graphics3DPlugin.cpp
   src/plugins/GraphicsPlugin.cpp
   src/plugins/HotReloadPlugin.cpp
-  src/plugins/HttpTransportPlugin.cpp
   src/plugins/InputPlugin.cpp
   src/plugins/Navigation3DPlugin.cpp
   src/plugins/Nodes2DPlugin.cpp

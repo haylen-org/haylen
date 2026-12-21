@@ -1,4 +1,4 @@
-#include "plugins/ContentPlugin.hpp"
+#include "content/ContentPlugin.hpp"
 
 #include <memory>
 #include <optional>
@@ -18,13 +18,13 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 
-namespace haylen::plugins {
+namespace haylen::content {
 
 void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.content");
     definition.setName("Content");
     definition.provide(*this);
-    definition.require(content::Transport::kService, transportObject);
+    definition.require(Transport::kService, transportObject);
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&ContentPlugin::update>(core::Stages::kUpdate);
     definition.hook<&ContentPlugin::renderOverlay>(core::Stages::kOverlay);
@@ -36,7 +36,7 @@ ContentPlugin::~ContentPlugin() = default;
 
 // The update screen takes the input of the player and the back button while it shows, so neither leaves the app nor reaches it.
 void ContentPlugin::start(core::Engine& engine) {
-    engine.getContent().start(*static_cast<content::Transport*>(transportObject.self));
+    engine.getContent().start(*static_cast<Transport*>(transportObject.self));
     engine.getAssets().addSource(std::make_shared<AssetSource>(engine.getContent()), getLifetime());
 
     // The plain data files of the content, which reload in place, so every holder of one reads the changed document.
@@ -75,16 +75,16 @@ void ContentPlugin::stop(core::Engine& engine) {
 
 // The update screen shows while the app waits for required content that downloads, or after such a download failed, and never for the moment it takes to find the content on the device. The downloads advance every frame.
 void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
-    content::ContentManager& manager = engine.getContent();
+    ContentManager& manager = engine.getContent();
     manager.update();
-    const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == content::ContentManager::Status::Failed;
+    const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == ContentManager::Status::Failed;
     if (!manager.isHoldingStart() || !waiting) {
         screen.reset();
         return;
     }
 
     if (!screen) {
-        screen = std::make_unique<content::UpdateScreen>(engine);
+        screen = std::make_unique<UpdateScreen>(engine);
     }
 
     screen->update();
@@ -102,11 +102,11 @@ bool ContentPlugin::AssetSource::isLocal(std::string_view path) const {
 
 void ContentPlugin::AssetSource::acquire(std::vector<std::string> paths, Progress progress, Completion done) {
     // clang-format off
-    manager.acquire(paths, [progress = std::move(progress)](const content::ContentManager::Progress& brought) {
+    manager.acquire(paths, [progress = std::move(progress)](const ContentManager::Progress& brought) {
         if (progress) {
             progress(brought.totalBytes == 0 ? 1.0F : static_cast<float>(brought.receivedBytes) / static_cast<float>(brought.totalBytes));
         }
-    }, [done = std::move(done)](std::optional<content::Error> error) {
+    }, [done = std::move(done)](std::optional<Error> error) {
         done(error ? error->what() : std::string());
     });
     // clang-format on
@@ -122,4 +122,4 @@ void ContentPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContex
     }
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::content

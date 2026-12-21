@@ -9,10 +9,10 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
-namespace haylen::plugins {
+namespace haylen::content {
 
 // Provides the transport of the content over HTTP and HTTPS, which the content manager downloads through unless the app removes this plugin or chooses another provider of `haylen.content.Transport`.
-class HttpTransportPlugin final : public core::Plugin, public content::Transport {
+class HttpTransportPlugin final : public core::Plugin, public Transport {
   public:
     void define(core::PluginDefinition& definition) override;
 
@@ -22,7 +22,7 @@ class HttpTransportPlugin final : public core::Plugin, public content::Transport
     std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, core::Lifetime owner) override;
 
   private:
-    std::optional<content::HttpTransport> http;
+    std::optional<HttpTransport> http;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::content

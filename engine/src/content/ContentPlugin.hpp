@@ -15,7 +15,7 @@ class ContentManager;
 class UpdateScreen;
 } // namespace haylen::content
 
-namespace haylen::plugins {
+namespace haylen::content {
 
 // Wires the content manager into the engine: it starts it with the transport that the provider of `haylen.content.Transport` gives, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
 class ContentPlugin final : public core::Plugin {
@@ -39,20 +39,20 @@ class ContentPlugin final : public core::Plugin {
     // Brings the assets whose bytes are not on the device through the content manager.
     class AssetSource final : public assets::Source {
       public:
-        explicit AssetSource(content::ContentManager& contentManager) : manager(contentManager) {}
+        explicit AssetSource(ContentManager& contentManager) : manager(contentManager) {}
 
         [[nodiscard]] bool isLocal(std::string_view path) const override;
         void acquire(std::vector<std::string> paths, Progress progress, Completion done) override;
 
       private:
-        content::ContentManager& manager;
+        ContentManager& manager;
     };
 
     // Whether the update screen shows the progress of the content that the start of the app waits for.
     [[nodiscard]] bool isMoving() const;
 
     HaylenObject transportObject{};
-    std::unique_ptr<content::UpdateScreen> screen;
+    std::unique_ptr<UpdateScreen> screen;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::content
