@@ -5,10 +5,10 @@
 
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
 #include "haylen/3d/animation/PoseBatch3D.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentType.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::animation3d {
 class AnimatorComponent3D;
@@ -47,8 +47,8 @@ class Animation3DPlugin final : public core::Plugin {
 
     std::shared_ptr<AnimatorComponent3D> animator;
     std::shared_ptr<BoneAttachmentComponent3D> boneAttachment;
-    plugins::LiveObjects<ClipPlayer3D> players;
-    plugins::LiveObjects<PoseBatch3D> batches;
+    core::LiveObjects<ClipPlayer3D> players;
+    core::LiveObjects<PoseBatch3D> batches;
 };
 
 } // namespace haylen::animation3d

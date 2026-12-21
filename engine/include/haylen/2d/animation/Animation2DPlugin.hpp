@@ -5,9 +5,9 @@
 #include "haylen/2d/animation/Animator.hpp"
 #include "haylen/2d/animation/BatchAnimator2D.hpp"
 #include "haylen/2d/animation/Skeleton.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::animation2d {
 
@@ -34,9 +34,9 @@ class Animation2DPlugin final : public core::Plugin {
     struct DecodedAtlas;
     struct DecodedSkeleton;
 
-    plugins::LiveObjects<Animator> animators;
-    plugins::LiveObjects<Skeleton> skeletons;
-    plugins::LiveObjects<BatchAnimator2D> batches;
+    core::LiveObjects<Animator> animators;
+    core::LiveObjects<Skeleton> skeletons;
+    core::LiveObjects<BatchAnimator2D> batches;
 };
 
 } // namespace haylen::animation2d

@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 
-namespace haylen::plugins {
+namespace haylen::core {
 
 // The objects of one type that a plugin follows without owning them, such as the emitters that Lua creates, each for as long as something else holds it.
 template <typename T> class LiveObjects final {
@@ -48,4 +48,4 @@ template <typename T> class LiveObjects final {
     std::vector<std::weak_ptr<T>> snapshot;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::core

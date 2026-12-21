@@ -4,11 +4,11 @@
 #include <string_view>
 
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodeTree.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::nodes {
 
@@ -47,7 +47,7 @@ class NodesPlugin final : public core::Plugin {
     // The clock of the engine, whose pause decides which trees run.
     const core::FrameClock* clock = nullptr;
     ComponentTypes types;
-    plugins::LiveObjects<NodeTree> trees;
+    core::LiveObjects<NodeTree> trees;
 };
 
 } // namespace haylen::nodes

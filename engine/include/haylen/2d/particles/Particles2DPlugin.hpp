@@ -7,9 +7,9 @@
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/2d/particles/Trail.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::particles2d {
 
@@ -37,9 +37,9 @@ class Particles2DPlugin final : public core::Plugin {
     [[nodiscard]] static core::Json textureOptions(const core::Json& fileOptions, const core::Json& loadOptions);
     [[nodiscard]] static ImageShape::Options shapeOptionsFromJson(const core::Json& options);
 
-    plugins::LiveObjects<Emitter> emitters;
-    plugins::LiveObjects<System> systems;
-    plugins::LiveObjects<Trail> trails;
+    core::LiveObjects<Emitter> emitters;
+    core::LiveObjects<System> systems;
+    core::LiveObjects<Trail> trails;
 };
 
 } // namespace haylen::particles2d

@@ -3,9 +3,9 @@
 #include <memory>
 
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::plugins {
 
@@ -27,7 +27,7 @@ class Nodes2DPlugin final : public core::Plugin {
     // Whether the particles of a node of a tree live, which the next update of the tree moves.
     [[nodiscard]] bool isMoving() const;
 
-    LiveObjects<nodes2d::NodeTree2D> trees;
+    core::LiveObjects<nodes2d::NodeTree2D> trees;
 };
 
 } // namespace haylen::plugins

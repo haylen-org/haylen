@@ -14,9 +14,9 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::nodes {
 class Component;
@@ -123,7 +123,7 @@ class Physics3DPlugin final : public core::Plugin {
     BackendRegistry backends;
     WorldSettings defaults;
     CollisionCategories categories;
-    plugins::LiveObjects<World> worlds;
+    core::LiveObjects<World> worlds;
     std::shared_ptr<TreeWorlds3D> treeWorlds;
     std::shared_ptr<BodyComponent3D> body;
     std::shared_ptr<VehicleWheelComponent3D> vehicleWheel;

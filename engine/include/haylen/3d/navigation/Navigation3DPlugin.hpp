@@ -3,9 +3,9 @@
 #include <memory>
 
 #include "haylen/3d/navigation/NavMesh.hpp"
+#include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
-#include "haylen/plugins/LiveObjects.hpp"
 
 namespace haylen::navigation3d {
 
@@ -28,7 +28,7 @@ class Navigation3DPlugin final : public core::Plugin {
     // Whether the tiles of a mesh wait for their rebuild.
     [[nodiscard]] bool isMoving() const;
 
-    plugins::LiveObjects<NavMesh> meshes;
+    core::LiveObjects<NavMesh> meshes;
 };
 
 } // namespace haylen::navigation3d
