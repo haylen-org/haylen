@@ -10,33 +10,37 @@ import java.nio.charset.StandardCharsets;
 final class HaylenEngine {
     private static final String LIBRARY_META_DATA = "dev.haylen.library";
 
-    private static volatile Context application;
-    private static HaylenSystemState systemState;
+    // The engine of the process, which `HaylenProcess` keeps: the context of the application once the library loaded, and the state of the system that it follows.
+    static final class State {
+        private volatile Context application;
+        private HaylenSystemState systemState;
+    }
 
     private HaylenEngine() {}
 
     // Loads the library once, from any thread, so the app can start without an activity, such as for a service that a car binds to.
     static synchronized void load(Context context) {
-        if (application != null) {
+        State state = state();
+        if (state.application != null) {
             return;
         }
 
         Context loading = context.getApplicationContext();
         System.loadLibrary(libraryName(loading));
         nativeContext(loading.getAssets(), loading.getFilesDir().getAbsolutePath().getBytes(StandardCharsets.UTF_8));
-        systemState = new HaylenSystemState(loading);
-        systemState.register();
-        application = loading;
+        state.systemState = new HaylenSystemState(loading);
+        state.systemState.register();
+        state.application = loading;
     }
 
     // Reports the displays again once an activity comes or goes or its configuration changes, so the engine knows which display shows the window.
     static synchronized void reportDisplays() {
-        systemState.reportDisplays();
+        state().systemState.reportDisplays();
     }
 
     // The context of the application, which the engine reads what the device and the app are through, with or without an activity, once the library loaded.
     static Context context() {
-        return application;
+        return state().application;
     }
 
     // Keeps the engine of the process running for the reason, also without an activity, until the hold is released.
@@ -47,6 +51,10 @@ final class HaylenEngine {
 
         load(context);
         return new HaylenEngineHold(nativeHold(reason.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static State state() {
+        return HaylenProcess.get().engine();
     }
 
     private static String libraryName(Context application) {

@@ -145,9 +145,11 @@ public final class HaylenRequirements {
     private static final String BUILD_SCRIPT = "build.gradle.kts";
     private static final int PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS | PackageManager.GET_ACTIVITIES | PackageManager.GET_SERVICES | PackageManager.GET_PROVIDERS | PackageManager.GET_META_DATA;
 
-    // The merged manifest stays the same while the process lives, so it is read once. What was logged is kept by owner and requirement, so each one logs once.
-    private static PackageInfo packageInfo;
-    private static final Set<String> logged = Collections.synchronizedSet(new HashSet<>());
+    // The requirements of the process, which `HaylenProcess` keeps: the merged manifest, which stays the same while the process lives, so it is read once, and what was logged, by owner and requirement, so each one logs once.
+    static final class State {
+        private PackageInfo packageInfo;
+        private final Set<String> logged = Collections.synchronizedSet(new HashSet<>());
+    }
 
     private final Context context;
     private final String owner;
@@ -266,7 +268,7 @@ public final class HaylenRequirements {
 
     // Logs once per process what the owner needs, what happens without it and how to add it.
     void report(Requirement requirement, int priority, String consequence) {
-        if (logged.add(owner + "\n" + requirement.kind() + "\n" + requirement.name())) {
+        if (HaylenProcess.get().requirements().logged.add(owner + "\n" + requirement.kind() + "\n" + requirement.name())) {
             Log.println(priority, TAG, owner + " needs " + requirement.description() + ", which the app lacks, so " + consequence + ". " + requirement.instructions());
         }
     }
@@ -294,12 +296,13 @@ public final class HaylenRequirements {
     }
 
     private PackageInfo readPackage() {
-        synchronized (HaylenRequirements.class) {
-            if (packageInfo == null) {
-                packageInfo = queryPackage();
+        State state = HaylenProcess.get().requirements();
+        synchronized (state) {
+            if (state.packageInfo == null) {
+                state.packageInfo = queryPackage();
             }
 
-            return packageInfo;
+            return state.packageInfo;
         }
     }
 

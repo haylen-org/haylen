@@ -45,11 +45,12 @@ final class HaylenScreens {
         @Override
         void open(Object params, HaylenScreen screen) throws Exception {
             I value = input.create(params);
-            opening = screen;
+            State state = state();
+            state.opening = screen;
             try {
                 launcher.launch(value);
             } finally {
-                opening = null;
+                state.opening = null;
             }
         }
 
@@ -91,47 +92,57 @@ final class HaylenScreens {
     private static final String SAVED_STATE_KEY = "haylen.screens";
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
-    private static final Map<String, Registration> registrations = new ConcurrentHashMap<>();
-    // The screen that this process opened, and the one that showed when the earlier process ended, until each ends.
-    private static HaylenScreen showing;
-    private static HaylenScreen restored;
-    // The contract screen whose launcher starts its activity right now. Only the main thread reaches it.
-    private static HaylenScreen opening;
+
+    // The screens of the process, which `HaylenProcess` keeps, with the screens that the plugins register.
+    static final class State {
+        private final Map<String, Registration> registrations = new ConcurrentHashMap<>();
+        // The screen that this process opened, and the one that showed when the earlier process ended, until each ends.
+        private HaylenScreen showing;
+        private HaylenScreen restored;
+        // The contract screen whose launcher starts its activity right now. Only the main thread reaches it.
+        private HaylenScreen opening;
+    }
 
     private HaylenScreens() {}
+
+    private static State state() {
+        return HaylenProcess.get().screens();
+    }
 
     static String key(String plugin, String name) {
         return "haylen." + plugin + "." + name;
     }
 
     static void register(String plugin, String name, Registration registration) {
-        registrations.put(key(plugin, name), registration);
+        state().registrations.put(key(plugin, name), registration);
     }
 
     // Plugin ids have no dots, so the key of a plugin with an empty name starts the keys of every screen of the plugin alone.
     static void unregister(String plugin) {
-        registrations.keySet().removeIf(key -> key.startsWith(key(plugin, "")));
+        state().registrations.keySet().removeIf(key -> key.startsWith(key(plugin, "")));
     }
 
     // Called in `onCreate` of every activity, before it starts. A kept screen that this process still shows is the same screen, which only the activity outlived.
     static void activityCreated(HaylenActivity activity) {
         SavedStateRegistry saved = activity.getSavedStateRegistry();
         Bundle kept = saved.consumeRestoredStateForKey(SAVED_STATE_KEY);
+        State state = state();
         synchronized (HaylenScreens.class) {
-            if (kept != null && kept.containsKey("plugin") && showing == null && restored == null) {
-                restored = new HaylenScreen(kept.getLong("id"), kept.getString("plugin"), kept.getString("screen"), kept.getString("state"), kept.getBoolean("opaque"), true);
+            if (kept != null && kept.containsKey("plugin") && state.showing == null && state.restored == null) {
+                state.restored = new HaylenScreen(kept.getLong("id"), kept.getString("plugin"), kept.getString("screen"), kept.getString("state"), kept.getBoolean("opaque"), true);
             }
         }
 
         saved.registerSavedStateProvider(SAVED_STATE_KEY, HaylenScreens::save);
 
-        for (Map.Entry<String, Registration> entry : registrations.entrySet()) {
+        for (Map.Entry<String, Registration> entry : state.registrations.entrySet()) {
             entry.getValue().attach(activity, entry.getKey());
         }
     }
 
     // The screen of the plugin that showed when the earlier process ended, which the plugin ends when its answer arrives, or `null`.
     static synchronized HaylenScreen restoredScreen(String plugin) {
+        HaylenScreen restored = state().restored;
         return restored != null && restored.plugin().equals(plugin) ? restored : null;
     }
 
@@ -150,7 +161,7 @@ final class HaylenScreens {
     }
 
     private static void show(HaylenScreen screen, byte[] params, byte[][] buffers, List<VarnDataView> views) {
-        Registration registration = registrations.get(screen.key());
+        Registration registration = state().registrations.get(screen.key());
         if (registration == null) {
             screen.fail("No screen \"" + screen.name() + "\" of the plugin \"" + screen.plugin() + "\" is registered on Android.", "noHandler", null);
             return;
@@ -163,7 +174,7 @@ final class HaylenScreens {
         }
 
         synchronized (HaylenScreens.class) {
-            showing = screen;
+            state().showing = screen;
         }
 
         try {
@@ -178,6 +189,7 @@ final class HaylenScreens {
         mainThread.post(() -> {
             HaylenScreen screen;
             synchronized (HaylenScreens.class) {
+                HaylenScreen showing = state().showing;
                 screen = showing != null && showing.id() == id ? showing : null;
             }
 
@@ -203,32 +215,36 @@ final class HaylenScreens {
 
     // Called by the activity on the main thread whenever it starts an activity for a result, which is how the launcher of a contract screen starts the activity of the screen.
     static void activityStarted(int requestCode) {
+        HaylenScreen opening = state().opening;
         if (opening != null) {
             opening.startedActivity(requestCode);
         }
     }
 
     static synchronized void ended(HaylenScreen screen) {
-        if (showing == screen) {
-            showing = null;
+        State state = state();
+        if (state.showing == screen) {
+            state.showing = null;
         }
 
-        if (restored == screen) {
-            restored = null;
+        if (state.restored == screen) {
+            state.restored = null;
         }
     }
 
     private static synchronized HaylenScreen find(String key) {
-        if (showing != null && showing.key().equals(key)) {
-            return showing;
+        State state = state();
+        if (state.showing != null && state.showing.key().equals(key)) {
+            return state.showing;
         }
 
-        return restored != null && restored.key().equals(key) ? restored : null;
+        return state.restored != null && state.restored.key().equals(key) ? state.restored : null;
     }
 
     private static synchronized Bundle save() {
         Bundle bundle = new Bundle();
-        HaylenScreen screen = showing != null ? showing : restored;
+        State state = state();
+        HaylenScreen screen = state.showing != null ? state.showing : state.restored;
         if (screen != null) {
             bundle.putLong("id", screen.id());
             bundle.putString("plugin", screen.plugin());

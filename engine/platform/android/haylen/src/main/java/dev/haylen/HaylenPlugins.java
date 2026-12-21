@@ -31,11 +31,18 @@ final class HaylenPlugins {
     private static final String PLUGINS_FILE = "haylen-plugins.json";
 
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
-    private static List<Loaded> loaded = Collections.emptyList();
-    private static boolean started;
-    private static boolean checked;
+    // The plugins of the process, which `HaylenProcess` keeps: the plugins that loaded, whether the provider loaded them and whether an activity checked that it did.
+    static final class State {
+        private List<Loaded> loaded = Collections.emptyList();
+        private boolean started;
+        private boolean checked;
+    }
 
     private HaylenPlugins() {}
+
+    private static State state() {
+        return HaylenProcess.get().plugins();
+    }
 
     // Creates the class of every plugin of `haylen-plugins.json` and calls `onLoad` in its load order, where every plugin follows the plugins it depends on. A class that cannot be created, or an `onLoad` that fails, is logged and leaves its plugin out, so the app runs without its native part.
     static void load(Application application) {
@@ -67,17 +74,19 @@ final class HaylenPlugins {
             all.add(new Loaded(plugin, context));
         }
 
-        loaded = Collections.unmodifiableList(all);
-        started = true;
+        State state = state();
+        state.loaded = Collections.unmodifiableList(all);
+        state.started = true;
     }
 
     // Called on the main thread when an activity is created. A plugin module that lacks the dependency on `dev.haylen:haylen-plugins` leaves the app without the provider, so the plugins of `haylen-plugins.json` never load, which the log tells once.
     static void checkLoaded(Application application) {
-        if (started || checked) {
+        State state = state();
+        if (state.started || state.checked) {
             return;
         }
 
-        checked = true;
+        state.checked = true;
         List<String> ids = new ArrayList<>();
         for (Map.Entry<String, JSONObject> declared : readDeclared(application).entrySet()) {
             if (!declared.getValue().optString("class").isEmpty()) {
@@ -93,7 +102,7 @@ final class HaylenPlugins {
     // Called from `JNI_OnLoad` of the native library, which reports the plugins to the engine.
     static byte[] ids() {
         JSONArray ids = new JSONArray();
-        for (Loaded entry : loaded) {
+        for (Loaded entry : state().loaded) {
             ids.put(entry.context.id());
         }
 
@@ -126,7 +135,7 @@ final class HaylenPlugins {
     static void activityDestroyed(HaylenActivity activity) {
         notifyPlugins("onActivityDestroyed", plugin -> plugin.onActivityDestroyed(activity));
 
-        for (Loaded entry : loaded) {
+        for (Loaded entry : state().loaded) {
             entry.context.endCovers();
         }
     }
@@ -149,7 +158,7 @@ final class HaylenPlugins {
 
     // Hands an event to every plugin in load order. A plugin that fails is logged, and the plugins after it still hear the event, so a plugin never takes the app down.
     private static void notifyPlugins(String event, Consumer<HaylenPlugin> call) {
-        for (Loaded entry : loaded) {
+        for (Loaded entry : state().loaded) {
             try {
                 call.accept(entry.plugin);
             } catch (RuntimeException error) {

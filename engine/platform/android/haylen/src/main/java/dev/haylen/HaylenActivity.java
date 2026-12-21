@@ -61,11 +61,21 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static final int SYSTEM_GESTURES_DEFERRED = 1;
     private static final int GESTURE_EXCLUSION_HEIGHT_DP = 200;
 
-    // The link that `HaylenLinkActivity` received while no activity ran, which the next activity of the process takes. A launch that brings an existing task to the front keeps the intent that the task started with, even when Android restores its activity after the end of the process, so the link waits here instead of in the intent. Only the main thread reaches it.
-    private static Intent pendingLink;
-
-    // The launch arguments of the intent that started the activity, which the activity reads before the frame thread starts and before a link replaces its intent.
-    private static volatile String[] launchArguments = new String[0];
+    // What outlives the activity, which `HaylenProcess` keeps, so an activity that the system creates again applies it too.
+    static final class State {
+        // The link that `HaylenLinkActivity` received while no activity ran, which the next activity of the process takes. A launch that brings an existing task to the front keeps the intent that the task started with, even when Android restores its activity after the end of the process, so the link waits here instead of in the intent. Only the main thread reaches it.
+        private Intent pendingLink;
+        // The launch arguments of the intent that started the activity, which the activity reads before the frame thread starts and before a link replaces its intent.
+        private volatile String[] launchArguments = new String[0];
+        // Whether the app keeps the screen on.
+        private volatile boolean screenKeptOn;
+        // How the system gestures at the edges answer.
+        private volatile int systemGestures = SYSTEM_GESTURES_SYSTEM;
+        // The status bar that the engine applied.
+        private volatile int statusBar = STATUS_BAR_UNAPPLIED;
+        // Whether the app takes back, which the engine reports only when it changes. Back stays with the app while an app starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
+        private volatile boolean backCaptured = true;
+    }
 
     private final HaylenSplash splash = new HaylenSplash(this);
     private final HaylenAccessibility accessibility = new HaylenAccessibility(this);
@@ -86,14 +96,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private boolean backHeld;
     // The status bar of the meta-data of the activity.
     private int launchedStatusBar;
-    // Whether the app keeps the screen on, which outlives the activity, so an activity that the system creates again keeps the screen on too.
-    private static volatile boolean screenKeptOn;
-    // How the system gestures at the edges answer, which outlives the activity like the screen that stays on.
-    private static volatile int systemGestures = SYSTEM_GESTURES_SYSTEM;
-    // The status bar that the engine applied, which outlives the activity like the screen that stays on.
-    private static volatile int statusBar = STATUS_BAR_UNAPPLIED;
-    // Whether the app takes back, which the engine reports only when it changes, so it outlives the activity like the screen that stays on. Back stays with the app while an app starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
-    private static volatile boolean backCaptured = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,13 +103,13 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         requirements = new HaylenRequirements(this, "The engine");
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
-        launchArguments = arguments == null ? new String[0] : arguments;
+        state().launchArguments = arguments == null ? new String[0] : arguments;
         // The engine of the process loads the native library first, which may run the app already for a hold of a plugin, and the class `GameActivity` attaches the activity to that app here.
         HaylenEngine.load(this);
         super.onCreate(savedInstanceState);
         // A new activity starts with the link as its intent, while a restored one hands it to the plugins as a new intent once they heard of the activity.
-        Intent link = pendingLink;
-        pendingLink = null;
+        Intent link = state().pendingLink;
+        state().pendingLink = null;
 
         if (link != null && savedInstanceState == null) {
             setIntent(link);
@@ -139,7 +141,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
         turnScreen.refresh();
 
-        backCallback = new OnBackPressedCallback(backCaptured) {
+        backCallback = new OnBackPressedCallback(state().backCaptured) {
             @Override
             public void handleOnBackStarted(BackEventCompat event) {
                 pressBack();
@@ -192,7 +194,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     }
 
     private void applyScreenKeptOn() {
-        if (screenKeptOn) {
+        if (state().screenKeptOn) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -214,7 +216,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private void applyStatusBar() {
         Window window = getWindow();
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        int shown = statusBar == STATUS_BAR_UNAPPLIED ? launchedStatusBar : statusBar;
+        int applied = state().statusBar;
+        int shown = applied == STATUS_BAR_UNAPPLIED ? launchedStatusBar : applied;
         if (shown == STATUS_BAR_HIDDEN) {
             controller.hide(WindowInsetsCompat.Type.statusBars());
             return;
@@ -228,7 +231,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private void applySystemGestures() {
         Window window = getWindow();
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (systemGestures == SYSTEM_GESTURES_SYSTEM) {
+        if (state().systemGestures == SYSTEM_GESTURES_SYSTEM) {
             controller.show(WindowInsetsCompat.Type.navigationBars());
         } else {
             controller.hide(WindowInsetsCompat.Type.navigationBars());
@@ -240,7 +243,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     // The band at the bottom of the window covers both side edges and is as tall as Android allows on each edge.
     private void excludeBackGesture() {
         View view = getWindow().getDecorView();
-        if (systemGestures != SYSTEM_GESTURES_DEFERRED) {
+        if (state().systemGestures != SYSTEM_GESTURES_DEFERRED) {
             ViewCompat.setSystemGestureExclusionRects(view, Collections.emptyList());
             return;
         }
@@ -415,7 +418,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine with the value of `Window::StatusBar`, which follows the order of the names in `STATUS_BARS`.
     static void setStatusBar(int value) {
-        statusBar = value;
+        state().statusBar = value;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
             activity.runOnUiThread(activity::applyStatusBar);
@@ -424,7 +427,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine with the value of `Window::SystemGestures`.
     static void setSystemGestures(int value) {
-        systemGestures = value;
+        state().systemGestures = value;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
             activity.runOnUiThread(activity::applySystemGestures);
@@ -433,7 +436,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine when the app keeps the screen on or leaves it to the system.
     static void keepScreenOn(boolean value) {
-        screenKeptOn = value;
+        state().screenKeptOn = value;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
             activity.runOnUiThread(activity::applyScreenKeptOn);
@@ -442,10 +445,10 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine whenever the app starts or stops taking the back button, which it takes while it captures back or edits a text field. The back callback takes back while it is enabled, and otherwise Android leaves the app with its predictive back animation.
     static void captureBack(boolean captured) {
-        backCaptured = captured;
+        state().backCaptured = captured;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
-            activity.runOnUiThread(() -> activity.backCallback.setEnabled(backCaptured));
+            activity.runOnUiThread(() -> activity.backCallback.setEnabled(state().backCaptured));
         }
     }
 
@@ -462,7 +465,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine when an app starts, with the launch arguments of the intent that started the activity, such as those of `adb shell am start --esa dev.haylen.arguments`.
     static byte[][] launchArguments() {
-        String[] arguments = launchArguments;
+        String[] arguments = state().launchArguments;
         byte[][] encoded = new byte[arguments.length][];
         for (int index = 0; index < arguments.length; index++) {
             encoded[index] = arguments[index].getBytes(StandardCharsets.UTF_8);
@@ -478,7 +481,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called by `HaylenLinkActivity` on the main thread while no activity runs.
     static void keepLink(Intent link) {
-        pendingLink = link;
+        state().pendingLink = link;
+    }
+
+    private static State state() {
+        return HaylenProcess.get().activity();
     }
 
     // A link or a notification that reaches the running app, which becomes the intent of the activity before the plugins hear of it.

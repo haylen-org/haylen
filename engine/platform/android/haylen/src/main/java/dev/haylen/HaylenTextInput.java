@@ -12,8 +12,10 @@ import org.json.JSONObject;
 
 // The text input of the activity, which edits the focused text field of the engine through two hidden editors that take turns. A field that starts editing, or that asks for another keyboard or return key, goes to the editor that the input method does not serve, which takes the field whole before it takes the focus, as the focus moves between the fields of a form. So the input method starts once on each field and never reads a field through a connection that a second start already closed. The autofill service of the system sees the fields on the screen through `HaylenAutofill`, on a device that has one, and the floating edit menu of the system shows over a field through `HaylenEditMenu`.
 final class HaylenTextInput {
-    // The text input that edits, which the main thread sets and the frame thread reads.
-    private static volatile HaylenTextInput current;
+    // The text input of the process, which `HaylenProcess` keeps: the text input that edits, which the main thread sets and the frame thread reads.
+    static final class State {
+        private volatile HaylenTextInput current;
+    }
 
     private final HaylenEditText[] editors;
     private final HaylenAutofill autofill;
@@ -37,13 +39,14 @@ final class HaylenTextInput {
     }
 
     static void attach(HaylenTextInput input) {
-        current = input;
+        state().current = input;
     }
 
     // A newer activity may have attached its own text input before an older one goes away.
     static void detach(HaylenTextInput input) {
-        if (current == input) {
-            current = null;
+        State state = state();
+        if (state.current == input) {
+            state.current = null;
         }
     }
 
@@ -114,9 +117,13 @@ final class HaylenTextInput {
         keyboardShown = shown;
     }
 
+    private static State state() {
+        return HaylenProcess.get().textInput();
+    }
+
     private static void onUiThread(Consumer<HaylenTextInput> action) {
         HaylenActivity activity = HaylenBridge.activity();
-        HaylenTextInput input = current;
+        HaylenTextInput input = state().current;
         if (activity != null && input != null) {
             activity.runOnUiThread(() -> action.accept(input));
         }

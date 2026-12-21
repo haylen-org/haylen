@@ -19,10 +19,12 @@ final class HaylenTurnScreen {
     private static final String LANDSCAPE_CAPTION = "Turn your device to landscape.";
     private static final String PORTRAIT_CAPTION = "Turn your device to portrait.";
 
-    // What the engine asks the screen to show, which outlives the activity, so an activity that Android makes again shows it too: whether it shows, 0 for landscape or 1 for portrait, and the colors of the background and the text in light and dark mode.
-    private static volatile boolean shown;
-    private static volatile int orientation;
-    private static volatile int[] colors = new int[4];
+    // What the engine asks the screen to show, which `HaylenProcess` keeps, so an activity that Android makes again shows it too: whether it shows, 0 for landscape or 1 for portrait, and the colors of the background and the text in light and dark mode.
+    static final class State {
+        private volatile boolean shown;
+        private volatile int orientation;
+        private volatile int[] colors = new int[4];
+    }
 
     private final HaylenActivity activity;
     private final FrameLayout content;
@@ -35,16 +37,21 @@ final class HaylenTurnScreen {
 
     // Called from the frame thread with the colors of the background and the text in light mode and in dark mode.
     static void show(int value, int background, int text, int darkBackground, int darkText) {
-        orientation = value;
-        colors = new int[] {background, text, darkBackground, darkText};
-        shown = true;
+        State state = state();
+        state.orientation = value;
+        state.colors = new int[] {background, text, darkBackground, darkText};
+        state.shown = true;
         refreshActivity();
     }
 
     // Called from the frame thread.
     static void hide() {
-        shown = false;
+        state().shown = false;
         refreshActivity();
+    }
+
+    private static State state() {
+        return HaylenProcess.get().turnScreen();
     }
 
     private static void refreshActivity() {
@@ -71,15 +78,16 @@ final class HaylenTurnScreen {
             cover = null;
         }
 
-        if (!shown) {
+        State state = state();
+        if (!state.shown) {
             return;
         }
 
         boolean dark = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int[] palette = colors;
+        int[] palette = state.colors;
         int background = dark ? palette[2] : palette[0];
         int text = dark ? palette[3] : palette[1];
-        boolean landscape = orientation == 0;
+        boolean landscape = state.orientation == 0;
         String caption = landscape ? LANDSCAPE_CAPTION : PORTRAIT_CAPTION;
 
         ImageView symbol = new ImageView(activity);

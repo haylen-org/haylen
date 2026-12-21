@@ -69,30 +69,38 @@ public final class HaylenBridge {
     // Events that Java sends before the native library loads wait here, up to this many of each name, and the engine keeps those that come later while no app runs.
     private static final int KEPT_EVENTS_PER_NAME = 32;
 
-    private static final Map<String, Registration> handlers = new ConcurrentHashMap<>();
-    private static final Map<Long, PendingReply> pending = new ConcurrentHashMap<>();
     private static final Handler mainThread = new Handler(Looper.getMainLooper());
-    private static final ExecutorService background = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "haylen-bridge");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private static final List<KeptEvent> keptEvents = new ArrayList<>();
-    private static boolean nativeAttached;
-    private static volatile HaylenActivity activity;
+
+    // The bridge of the process, which `HaylenProcess` keeps: the handlers that the app and its plugins register before the native library loads, the calls that wait for their replies, the background thread of the handlers, the events that wait for the native library and the running activity.
+    static final class State {
+        private final Map<String, Registration> handlers = new ConcurrentHashMap<>();
+        private final Map<Long, PendingReply> pending = new ConcurrentHashMap<>();
+        private final ExecutorService background = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "haylen-bridge");
+            thread.setDaemon(true);
+            return thread;
+        });
+        private final List<KeptEvent> keptEvents = new ArrayList<>();
+        private boolean nativeAttached;
+        private volatile HaylenActivity activity;
+    }
 
     private HaylenBridge() {}
+
+    private static State state() {
+        return HaylenProcess.get().bridge();
+    }
 
     public static void register(String method, MethodHandler handler) {
         register(method, handler, Threading.MAIN);
     }
 
     public static void register(String method, MethodHandler handler, Threading threading) {
-        handlers.put(method, new Registration(handler, threading));
+        state().handlers.put(method, new Registration(handler, threading));
     }
 
     public static void unregister(String method) {
-        handlers.remove(method);
+        state().handlers.remove(method);
     }
 
     // Sends an event to the app, which receives it through `haylen.platform.on`.
@@ -115,8 +123,9 @@ public final class HaylenBridge {
         }
 
         KeptEvent kept = new KeptEvent(event, utf8(event), encoded, retain, batched);
-        synchronized (keptEvents) {
-            if (nativeAttached) {
+        State state = state();
+        synchronized (state.keptEvents) {
+            if (state.nativeAttached) {
                 kept.send();
                 return;
             }
@@ -124,8 +133,8 @@ public final class HaylenBridge {
             // The oldest event of the name gives way once the name has its limit.
             int oldest = -1;
             int count = 0;
-            for (int index = 0; index < keptEvents.size(); ++index) {
-                if (!keptEvents.get(index).event.equals(event)) {
+            for (int index = 0; index < state.keptEvents.size(); ++index) {
+                if (!state.keptEvents.get(index).event.equals(event)) {
                     continue;
                 }
 
@@ -137,38 +146,40 @@ public final class HaylenBridge {
             }
 
             if (count == KEPT_EVENTS_PER_NAME) {
-                keptEvents.remove(oldest);
+                state.keptEvents.remove(oldest);
             }
 
-            keptEvents.add(kept);
+            state.keptEvents.add(kept);
         }
     }
 
     // The running activity, or `null` while there is none.
     public static HaylenActivity activity() {
-        return activity;
+        return state().activity;
     }
 
     static void attach(HaylenActivity owner) {
-        activity = owner;
+        state().activity = owner;
     }
 
     // A newer activity may have attached itself before an older one goes away.
     static void detach(HaylenActivity owner) {
-        if (activity == owner) {
-            activity = null;
+        State state = state();
+        if (state.activity == owner) {
+            state.activity = null;
         }
     }
 
     // Called by the native library once it loaded, which keeps the events that come while no app runs from then on, so the events kept here reach it first, in order.
     static void attachNative() {
-        synchronized (keptEvents) {
-            nativeAttached = true;
-            for (KeptEvent kept : keptEvents) {
+        State state = state();
+        synchronized (state.keptEvents) {
+            state.nativeAttached = true;
+            for (KeptEvent kept : state.keptEvents) {
                 kept.send();
             }
 
-            keptEvents.clear();
+            state.keptEvents.clear();
         }
     }
 
@@ -176,16 +187,16 @@ public final class HaylenBridge {
     static void dispatch(long call, byte[] methodBytes, byte[] paramsBytes, byte[][] buffers, long[] views) {
         String method = new String(methodBytes, StandardCharsets.UTF_8);
         PendingReply reply = new PendingReply(call, HaylenPayload.share(views));
-        Registration registration = handlers.get(method);
+        Registration registration = state().handlers.get(method);
         if (registration == null) {
             reply.failure("No native handler is registered for \"" + method + "\".", "noHandler", null);
             return;
         }
 
-        pending.put(call, reply);
+        state().pending.put(call, reply);
         Runnable run = () -> handle(method, registration, paramsBytes, buffers, reply);
         if (registration.threading == Threading.BACKGROUND) {
-            background.execute(run);
+            state().background.execute(run);
         } else {
             mainThread.post(run);
         }
@@ -193,7 +204,7 @@ public final class HaylenBridge {
 
     // Called from the native frame thread when the app cancels a call or its timeout passes.
     static void cancel(long call) {
-        PendingReply reply = pending.remove(call);
+        PendingReply reply = state().pending.remove(call);
         if (reply != null) {
             reply.cancel();
         }
@@ -383,7 +394,7 @@ public final class HaylenBridge {
             }
 
             settled = true;
-            pending.remove(call);
+            state().pending.remove(call);
             return true;
         }
     }

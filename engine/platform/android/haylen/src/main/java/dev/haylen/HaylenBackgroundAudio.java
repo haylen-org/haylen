@@ -7,8 +7,10 @@ import android.os.Build;
 final class HaylenBackgroundAudio {
     private static final String MEDIA_PLAYBACK_PERMISSION = "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK";
 
-    // Whether the app plays in the background now, which the frame thread sets when an app starts and whenever the app turns it on or off within its declaration.
-    private static volatile boolean enabled;
+    // The audio in the background of the process, which `HaylenProcess` keeps: whether the app plays in the background now, which the frame thread sets when an app starts and whenever the app turns it on or off within its declaration.
+    static final class State {
+        private volatile boolean enabled;
+    }
 
     private HaylenBackgroundAudio() {}
 
@@ -24,10 +26,14 @@ final class HaylenBackgroundAudio {
 
     // Called from the frame thread when an app starts and whenever it turns the audio in the background on or off.
     static void setEnabled(boolean value) {
-        enabled = value;
+        state().enabled = value;
     }
 
     static boolean isEnabled() {
-        return enabled;
+        return state().enabled;
+    }
+
+    private static State state() {
+        return HaylenProcess.get().backgroundAudio();
     }
 }

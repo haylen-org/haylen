@@ -12,11 +12,13 @@ import android.os.Build;
 public final class HaylenBackgroundHolds extends JobService {
     // The job of the engine, apart from the jobs that the code of the app and its plugins schedule under ids of their own.
     static final int JOB_ID = 0x4861796c;
-    private static final Object lock = new Object();
 
-    private static boolean holding;
-    private static JobParameters running;
-    private static HaylenBackgroundHolds runningService;
+    // The holds of the process, which `HaylenProcess` keeps, since Android makes a new service for every job: whether a hold lasts, and the job that runs with its service.
+    static final class State {
+        private boolean holding;
+        private JobParameters running;
+        private HaylenBackgroundHolds runningService;
+    }
 
     // Called from the frame thread when the first hold begins, and answers whether Android gives the time.
     static boolean begin() {
@@ -28,10 +30,11 @@ public final class HaylenBackgroundHolds extends JobService {
             return true;
         }
 
-        synchronized (lock) {
+        State state = state();
+        synchronized (state) {
             JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, HaylenBackgroundHolds.class)).setExpedited(true).build();
-            holding = context.getSystemService(JobScheduler.class).schedule(job) == JobScheduler.RESULT_SUCCESS;
-            return holding;
+            state.holding = context.getSystemService(JobScheduler.class).schedule(job) == JobScheduler.RESULT_SUCCESS;
+            return state.holding;
         }
     }
 
@@ -45,12 +48,13 @@ public final class HaylenBackgroundHolds extends JobService {
             return;
         }
 
-        synchronized (lock) {
-            holding = false;
-            if (running != null) {
-                runningService.jobFinished(running, false);
-                running = null;
-                runningService = null;
+        State state = state();
+        synchronized (state) {
+            state.holding = false;
+            if (state.running != null) {
+                state.runningService.jobFinished(state.running, false);
+                state.running = null;
+                state.runningService = null;
             } else {
                 context.getSystemService(JobScheduler.class).cancel(JOB_ID);
             }
@@ -60,13 +64,14 @@ public final class HaylenBackgroundHolds extends JobService {
     // A job that starts after the holds ended has nothing to wait for.
     @Override
     public boolean onStartJob(JobParameters params) {
-        synchronized (lock) {
-            if (!holding) {
+        State state = state();
+        synchronized (state) {
+            if (!state.holding) {
                 return false;
             }
 
-            running = params;
-            runningService = this;
+            state.running = params;
+            state.runningService = this;
             return true;
         }
     }
@@ -74,14 +79,19 @@ public final class HaylenBackgroundHolds extends JobService {
     // The engine hears the end of the time outside the lock, since a hold that expires may end the holds from inside its expiry.
     @Override
     public boolean onStopJob(JobParameters params) {
-        synchronized (lock) {
-            holding = false;
-            running = null;
-            runningService = null;
+        State state = state();
+        synchronized (state) {
+            state.holding = false;
+            state.running = null;
+            state.runningService = null;
         }
 
         nativeExpired();
         return false;
+    }
+
+    private static State state() {
+        return HaylenProcess.get().backgroundHolds();
     }
 
     private static native void nativeExpired();

@@ -48,9 +48,12 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int ANNOUNCER = Integer.MAX_VALUE;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static volatile HaylenAccessibilityTree current;
-    // The elements that the engine handed, which it hands again only where they change, so they outlive the activity and the surface of an activity that the system creates again serves them at once.
-    private static final Elements latest = new Elements();
+
+    // The tree of the process, which `HaylenProcess` keeps: the tree of the surface that serves the elements, and the elements that the engine handed, which it hands again only where they change, so they outlive the activity and the surface of an activity that the system creates again serves them at once.
+    static final class State {
+        private volatile HaylenAccessibilityTree current;
+        private final Elements latest = new Elements();
+    }
 
     // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface. An element whose value a reader moves through by character has the start of each character in UTF-16 units of its value, the characters where its words and lines start and its selection, by their places among its characters.
     private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, String role, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd) {
@@ -356,6 +359,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private final View view;
     private final AccessibilityManager manager;
+    // The elements of the process, which every surface serves.
+    private final Elements latest = state().latest;
     private final int[] location = new int[2];
     private NodeProvider provider;
     private long focused;
@@ -372,25 +377,30 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         manager = view.getContext().getSystemService(AccessibilityManager.class);
     }
 
+    private static State state() {
+        return HaylenProcess.get().accessibilityTree();
+    }
+
     // Serves the elements on the surface of the activity from now on, until it detaches, starting with the elements that the engine handed. The activity creates its surface before it loads the native library, so it reports whether it wants the tree once the library is loaded.
     static HaylenAccessibilityTree attach(View view) {
         HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view);
         ViewCompat.setAccessibilityDelegate(view, tree);
         tree.manager.addAccessibilityStateChangeListener(tree);
-        if (!latest.isEmpty()) {
+        if (!tree.latest.isEmpty()) {
             tree.invalidateRoot();
         }
 
-        tree.moveFocus(latest.getFocused());
-        current = tree;
+        tree.moveFocus(tree.latest.getFocused());
+        state().current = tree;
         return tree;
     }
 
     void detach() {
         manager.removeAccessibilityStateChangeListener(this);
 
-        if (current == this) {
-            current = null;
+        State state = state();
+        if (state.current == this) {
+            state.current = null;
             nativeWanted(false);
         }
     }
@@ -408,8 +418,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     static void update(byte[] records) {
         Changes changes = Changes.read(records);
         main.post(() -> {
-            Applied applied = latest.apply(changes);
-            HaylenAccessibilityTree tree = current;
+            State state = state();
+            Applied applied = state.latest.apply(changes);
+            HaylenAccessibilityTree tree = state.current;
             if (tree != null) {
                 tree.show(applied, changes.focused);
             }
@@ -420,7 +431,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     static void announce(byte[] text, boolean interrupt) {
         String said = new String(text, StandardCharsets.UTF_8);
         main.post(() -> {
-            HaylenAccessibilityTree tree = current;
+            HaylenAccessibilityTree tree = state().current;
             if (tree == null) {
                 return;
             }
