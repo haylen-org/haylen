@@ -1,4 +1,4 @@
-#include "plugins/ReturnHoldPlugin.hpp"
+#include "platform/ReturnHoldPlugin.hpp"
 
 #include <algorithm>
 
@@ -16,7 +16,7 @@
 #include "haylen/text/Style.hpp"
 #include "platform/LaunchStack.hpp"
 
-namespace haylen::plugins {
+namespace haylen::platform {
 
 void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform.return-hold");
@@ -85,4 +85,4 @@ void ReturnHoldPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     canvas.drawPanel({.bounds = {track.x, track.y, std::max(track.height, track.width * progress), track.height}, .radius = round, .color = style.progress});
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::platform

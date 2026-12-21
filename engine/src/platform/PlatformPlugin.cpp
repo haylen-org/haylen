@@ -1,4 +1,4 @@
-#include "haylen/plugins/PlatformPlugin.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -11,7 +11,7 @@
 #include "platform/AccessibilityRelay.hpp"
 #include "platform/BridgeRelay.hpp"
 
-namespace haylen::plugins {
+namespace haylen::platform {
 
 void PlatformPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.platform");
@@ -78,4 +78,4 @@ void PlatformPlugin::watch(core::Engine& engine, const std::shared_ptr<platform:
     watched.push_back({.stream = stream, .entry = core::ScopedConnection(std::move(entry))});
 }
 
-} // namespace haylen::plugins
+} // namespace haylen::platform

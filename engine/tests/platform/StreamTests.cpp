@@ -13,9 +13,9 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
-#include "haylen/plugins/PlatformPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -112,7 +112,7 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
 TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
     test::EngineFixture fixture;
     const std::shared_ptr<VideoStream> stream = PluginStreams::openVideo("stream-tests", "camera", VideoStream::Format::Rgba8, 0, 0);
-    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(fixture.engine(), stream);
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), stream);
     const haylen::graphics::ExternalTexture& picture = *stream->getExternalTexture();
     const haylen::graphics::Texture texture = stream->getExternalTexture()->getTexture(fixture.engine().getGraphics());
     EXPECT_EQ(texture.getSize(), haylen::math::Vec2(1.0F, 1.0F)) << "A stream without a size shows one transparent pixel.";
@@ -140,7 +140,7 @@ TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
 
 TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
     test::EngineFixture fixture;
-    fixture.engine().getService<haylen::plugins::PlatformPlugin>().watch(fixture.engine(), PluginStreams::openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), PluginStreams::openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
     fixture.frames(3);
     const test::AllocationTracker tracker;
     fixture.frames(5);

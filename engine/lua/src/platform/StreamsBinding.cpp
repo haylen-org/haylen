@@ -16,9 +16,9 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
-#include "haylen/plugins/PlatformPlugin.hpp"
 
 namespace haylen::lua::platform {
 
@@ -30,7 +30,7 @@ void StreamsBinding::pushVideoStream(lua_State* L, const std::string& plugin, co
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    engine.getService<haylen::plugins::PlatformPlugin>().watch(engine, stream);
+    engine.getService<haylen::platform::PlatformPlugin>().watch(engine, stream);
     lua::Userdata::emplace<haylen::graphics::ExternalTexture>(L, stream->getExternalTexture());
 }
 

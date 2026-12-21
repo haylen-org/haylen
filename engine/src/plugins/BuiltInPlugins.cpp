@@ -12,6 +12,7 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/HotReloadPlugin.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/plugins/Animation2DPlugin.hpp"
 #include "haylen/plugins/Animation3DPlugin.hpp"
 #include "haylen/plugins/GltfPlugin.hpp"
@@ -23,16 +24,15 @@
 #include "haylen/plugins/Particles2DPlugin.hpp"
 #include "haylen/plugins/Physics2DPlugin.hpp"
 #include "haylen/plugins/Physics3DPlugin.hpp"
-#include "haylen/plugins/PlatformPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/plugins/VideoPlugin.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "input/InputPlugin.hpp"
 #include "platform/LaunchStack.hpp"
+#include "platform/ReturnHoldPlugin.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "plugins/GraphicsPlugin.hpp"
-#include "plugins/ReturnHoldPlugin.hpp"
 #include "plugins/TiledPlugin.hpp"
 #include "scenes/ScenesPlugin.hpp"
 #include "timers/TimersPlugin.hpp"
@@ -70,9 +70,9 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<Physics2DPlugin>());
     set.addBuiltIn(std::make_unique<Physics3DPlugin>());
     set.addBuiltIn(std::make_unique<UiPlugin>());
-    set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(setup.launches));
+    set.addBuiltIn(std::make_unique<platform::ReturnHoldPlugin>(setup.launches));
     set.addBuiltIn(std::make_unique<net::NetPlugin>());
-    set.addBuiltIn(std::make_unique<PlatformPlugin>());
+    set.addBuiltIn(std::make_unique<platform::PlatformPlugin>());
     set.addBuiltIn(std::make_unique<scenes::ScenesPlugin>());
 }
 

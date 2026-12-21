@@ -814,6 +814,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/native/NativeSignature.cpp
   src/platform/NativeViews.cpp
   src/platform/ReturnHold.cpp
+  src/platform/ReturnHoldPlugin.cpp
+  src/platform/PlatformPlugin.cpp
   src/platform/PluginManifest.cpp
   src/platform/PluginScenes.cpp
   src/platform/PluginStreams.cpp
@@ -861,8 +863,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Particles2DPlugin.cpp
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
-  src/plugins/PlatformPlugin.cpp
-  src/plugins/ReturnHoldPlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp
   src/plugins/UiPlugin.cpp

@@ -13,10 +13,8 @@
 #include "haylen/storage/JsonSettingsSection.hpp"
 
 namespace haylen::platform {
-class Window;
-}
 
-namespace haylen::plugins {
+class Window;
 
 // Connects the replies and events of native code and the actions of screen readers to the app while it runs, and hands the external textures of the engine the video streams that the app draws. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
 class PlatformPlugin final : public core::Plugin {
@@ -45,4 +43,4 @@ class PlatformPlugin final : public core::Plugin {
     std::optional<storage::JsonSettingsSection> settings;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::platform

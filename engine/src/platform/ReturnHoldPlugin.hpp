@@ -6,10 +6,8 @@
 #include "platform/ReturnHold.hpp"
 
 namespace haylen::platform {
-class LaunchStack;
-}
 
-namespace haylen::plugins {
+class LaunchStack;
 
 // Leaves an app that another app launched once the person holds the way back of the device, as `platform::ReturnHold` describes, and shows the progress of the hold over the app. An app that nothing launched has no way back to take, so the plugin follows nothing there.
 class ReturnHoldPlugin final : public core::Plugin {
@@ -42,4 +40,4 @@ class ReturnHoldPlugin final : public core::Plugin {
     core::ConnectionScope listeners;
 };
 
-} // namespace haylen::plugins
+} // namespace haylen::platform
