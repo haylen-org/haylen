@@ -104,6 +104,16 @@ TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
 }
 
 // The events of a step that one call reads into a list match what the listeners hear, and a read whose events fit the tables that the list kept allocates nothing.
+// A world takes the selected backend or the one that it names, and a name that no backend has is refused with the names there are.
+TEST(Physics2DLuaTest, MakesWorldsWithTheBackendTheyName) {
+    test::LuaFixture fixture;
+    fixture.runLua("physics2d = require('haylen.physics2d') world = physics2d.newWorld() named = physics2d.newWorld({backend = 'box2d'})");
+
+    EXPECT_EQ(fixture.lua("return world.backend .. ' ' .. named.backend .. ' ' .. table.concat(physics2d.backends(), ',')"), "box2d box2d box2d");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.newWorld, {backend = 'acme'}) return message:match('No 2D.*')"), "No 2D physics backend is named \"acme\". The registered backends are \"box2d\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(physics2d.newWorld, {backend = 1}) return tostring(message:find('string expected, got number', 1, true) ~= nil)"), "true");
+}
+
 TEST(Physics2DLuaTest, StartsWorldsFromTheSectionOfHaylenJson) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.app.layers", "physics2d": {"gravity": [0, 500], "categories": ["ground", "player", "ghost"]}})"}});
     // clang-format off

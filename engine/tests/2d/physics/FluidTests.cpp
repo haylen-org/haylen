@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Fluid2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -53,7 +54,8 @@ class FluidTest : public ::testing::Test {
         return top;
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
 };
 
 TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
@@ -93,7 +95,7 @@ TEST_F(FluidTest, SpreadsAndSettlesInsideItsContainer) {
 
 // A particle that rests right on the center of a round solid has no side to leave by, so the pressure of the fluid moves it instead of the solid, and the step goes on.
 TEST_F(FluidTest, StepsAParticleThatRestsOnTheCenterOfARoundSolid) {
-    World2D still({.gravity = {0.0F, 0.0F}});
+    World2D still({.gravity = {0.0F, 0.0F}}, backend);
     (void)still.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {0.0F, -50.0F}});
     Fluid2D fluid(still, {.radius = 4.0F, .smoothingRadius = 16.0F, .maxParticles = 4});
     ASSERT_TRUE(fluid.spawn({0.0F, -50.0F}));
@@ -196,7 +198,7 @@ TEST_F(FluidTest, FloatsVeryLightBodiesCalmly) {
 TEST_F(FluidTest, ThinWallsHoldFastParticlesAtEveryStep) {
     // Particles at the top speed cross a wall thinner than themselves within one step, and the collision along their path stops them at every step length.
     for (const float stepSeconds : {1.0F / 30.0F, 1.0F / 60.0F, 1.0F / 120.0F}) {
-        World2D walled;
+        World2D walled{{}, backend};
         CollisionShape2D::Compound walls;
         walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Box{{2.0F, 400.0F}}), .position = {-200.0F, -200.0F}});
         walls.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Segment{{200.0F, -400.0F}, {200.0F, 0.0F}})});

@@ -14,6 +14,9 @@ class LayerIsolationTest:
     QUIC = re.compile(r"engine/(src|tests)/net/quic/")
     NGTCP2 = re.compile(r"#\s*include\s*<ngtcp2/")
     QUIC_HEADER = re.compile(r'#\s*include\s*"(net/quic/\w+\.hpp)"')
+    BOX2D_BACKEND = re.compile(r"engine/(src|tests)/2d/physics/box2d/")
+    BOX2D = re.compile(r"#\s*include\s*<box2d/|\bb2[A-Z]\w*")
+    BOX2D_BACKEND_HEADER = re.compile(r'#\s*include\s*"(2d/physics/box2d/\w+\.hpp)"')
     ENGINE_SOURCES = re.compile(r"set\(HAYLEN_ENGINE_SOURCES\n(.*?)\n\)|list\(APPEND HAYLEN_ENGINE_SOURCES ([^)]*)\)", re.DOTALL)
     SYSTEM_APIS = ("posix", "windows", "web")
     QUOTED_INCLUDE = re.compile(r'^\s*#\s*(?:include|import)\s*"([^"]+)"', re.MULTILINE)
@@ -121,6 +124,17 @@ class LayerIsolationTest:
         reached = LayerIsolationTest.reach_headers(sources, outside, LayerIsolationTest.BACKEND_HEADER)
         reaching = sorted(name for name in reached if LayerIsolationTest.JOLT.search(sources[name]))
         assert reaching == [], f"These headers of the backend of Jolt, which the rest of the engine includes, include a header of Jolt: {reaching}."
+
+    def test_only_the_box2d_backend_reaches_box2d(self):
+        """Box2D is the built-in backend of 2D physics behind `Backend2D`, so only that backend and its tests include the headers of Box2D or name its types, and the headers of the backend that the rest of the engine includes, such as the one that the plugin of 2D physics adds, reach nothing of Box2D."""
+        sources = EngineSources.read()
+        including = sorted(name for name, text in sources.items() if not LayerIsolationTest.BOX2D_BACKEND.match(name) and LayerIsolationTest.BOX2D.search(text))
+        assert including == [], f"These files outside the backend of Box2D include a header of Box2D or name its types: {including}."
+
+        outside = [text for name, text in sources.items() if not LayerIsolationTest.BOX2D_BACKEND.match(name)]
+        reached = LayerIsolationTest.reach_headers(sources, outside, LayerIsolationTest.BOX2D_BACKEND_HEADER)
+        reaching = sorted(name for name in reached if LayerIsolationTest.BOX2D.search(sources[name]))
+        assert reaching == [], f"These headers of the backend of Box2D, which the rest of the engine includes, include a header of Box2D or name its types: {reaching}."
 
     def test_only_quic_reaches_the_headers_of_ngtcp2(self):
         """The engine builds ngtcp2 only where Varn builds its TLS, so only its QUIC and the tests of QUIC include the headers of ngtcp2, and the headers of QUIC that the rest of the engine includes, such as the codecs of HTTP/3, reach nothing of ngtcp2."""

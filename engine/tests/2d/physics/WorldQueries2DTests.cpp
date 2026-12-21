@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -11,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/DebugDraw2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -37,12 +39,13 @@ class WorldQueries2DTest : public ::testing::Test {
   protected:
     // Three thin posts along x at 100, 200 and 300, whose categories are 1, 2 and 1, and two mirrors of the category 4 at x = -400 and x = 400.
     struct Range {
+        box2d::Backend2D backend;
         World2D world;
         std::vector<Body2D> posts;
         Body2D leftMirror;
         Body2D rightMirror;
 
-        explicit Range(core::JobSystem* jobs = nullptr) : world({.gravity = {}}, jobs) {
+        explicit Range(core::JobSystem* jobs = nullptr) : world({.gravity = {}}, backend, jobs) {
             const std::shared_ptr<const CollisionShape2D> post = CollisionShape2D::make(CollisionShape2D::Box{{10.0F, 100.0F}});
             for (int index = 0; index < 3; ++index) {
                 const CollisionFilter2D filter{.category = index == 1 ? 2U : 1U};
@@ -329,9 +332,49 @@ TEST_F(WorldQueries2DTest, CastsBatchesOnTheJobSystemLikeOneByOne) {
     EXPECT_EQ(refusal<std::length_error>([&] { batch.resize(RayBatch2D::kMaxRays + 1); }), "A ray batch holds at most 1048576 rays.");
 }
 
+TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsFor) {
+    core::JobSystem jobs{[](const std::string& error) { FAIL() << error; }};
+    Range range(&jobs);
+    auto batch = std::make_shared<RayBatch2D>();
+    batch->resize(4000);
+    for (std::size_t index = 0; index < batch->size(); ++index) {
+        batch->setRay(index, kAcross);
+    }
+
+    bool done = false;
+    range.world.raycastBatchAsync(batch, {}, [&done] { done = true; });
+    EXPECT_TRUE(batch->isCasting());
+    EXPECT_EQ(refusal<std::logic_error>([&] { batch->setRay(0, kAcross); }), "A 2D physics world casts the ray batch now, so it takes no change until the cast ends.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(batch->getHit(0)); }), "A 2D physics world casts the ray batch now, so its hits are ready once the cast ends.");
+
+    // The first post goes only once every ray was cast, so every ray still hits it.
+    range.posts[0].destroy();
+    for (int poll = 0; poll < 10000 && !done; ++poll) {
+        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
+    }
+
+    ASSERT_TRUE(done);
+    EXPECT_FALSE(batch->isCasting());
+    for (std::size_t index = 0; index < batch->size(); ++index) {
+        EXPECT_NEAR(test::Physics2DHelper::requireHit(batch->getHit(index)).hit.distance, 95.0F, kTolerance);
+    }
+
+    // An empty batch ends at once, and a world without the job system casts no batch in the background.
+    auto empty = std::make_shared<RayBatch2D>();
+    bool emptyDone = false;
+    range.world.raycastBatchAsync(empty, {}, [&emptyDone] { emptyDone = true; });
+    for (int poll = 0; poll < 10000 && !emptyDone; ++poll) {
+        static_cast<void>(jobs.poll(std::chrono::milliseconds(1)));
+    }
+
+    EXPECT_TRUE(emptyDone);
+    Range lonely;
+    EXPECT_EQ(refusal<std::logic_error>([&] { lonely.world.raycastBatchAsync(batch, {}, [] {}); }), "A 2D physics world casts a ray batch in the background only with the job system of the engine.");
+}
+
 TEST_F(WorldQueries2DTest, RefusesValuesOutOfTheirRange) {
     Range range;
-    World2D other({.gravity = {}});
+    World2D other({.gravity = {}}, range.backend);
     const std::array<Body2D, 1> strangers{other.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Circle{1.0F})})};
     const std::shared_ptr<const CollisionShape2D> ball = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
     std::vector<Body2D> bodies;

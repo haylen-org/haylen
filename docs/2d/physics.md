@@ -4,7 +4,7 @@ This guide explains how 2D physics works in Haylen and how to tune it. It is for
 
 ## What a world holds
 
-Haylen simulates rigid bodies with Box2D, a physics library, behind its own API. Lua uses the module `haylen.physics2d`, and C++ uses the namespace `haylen::physics2d`.
+Haylen simulates rigid bodies behind its own API, through a backend that a plugin can replace, as [Backends](#backends) describes. The built-in backend runs Box2D, a physics library, and the numbers of this guide are those of Box2D. Lua uses the module `haylen.physics2d`, and C++ uses the namespace `haylen::physics2d`.
 
 A world is the space where the simulation runs. Create one with [`physics2d.newWorld`](../lua-api/physics2d.md#physics2dnewworldoptions). A world moves only when the app steps it. It holds three kinds of things:
 
@@ -468,7 +468,7 @@ Queries return bodies, each one once, however many parts of a body the area hold
 
 ### Batches of rays
 
-A `RayBatch2D` holds many rays and the closest hit of each. The method `world:raycastBatch` casts them all at once on the workers of the job system of the world, and the rays and hits move in and out of the batch through float buffers in one call each. So a thousand lidar beams cost one Lua call to write, one to cast and one to read. A batch takes the filter of the queries without `accept`, since the workers cannot call Lua.
+A `RayBatch2D` holds many rays and the closest hit of each. The method `world:raycastBatch` casts them all at once on the workers of the job system of the world, and the rays and hits move in and out of the batch through float buffers in one call each. So a thousand lidar beams cost one Lua call to write, one to cast and one to read. A batch takes the filter of the queries without `accept`, since the workers cannot call Lua. The function `world:raycastBatchAsync` casts the batch while the frames go on and resolves a promise with the batch once every ray is cast. Until then the batch takes no change, and a change to the world, such as the next step, first finishes the casts of the batch, so a batch never sees the world in the middle of a change.
 
 ## Senses of agents
 
@@ -971,15 +971,15 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `World2D` takes its `WorldSettings2D` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with `createWorld(settings)`, starting from `getDefaultSettings()`, which holds the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- A `World2D` takes its `WorldSettings2D`, the `Backend2D` that simulates it and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with the selected backend through `createWorld(settings)`, or with another one of its registry through `createWorld(settings, backend)`, starting from `getDefaultSettings()`, which holds the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
 - `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle`, `Box`, `Capsule`, `Segment`, `Polygon`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
-- The queries live in the world: `World2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `World2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `QueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
+- The queries live in the world: `World2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `Body2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `QueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The method `raycastBatchAsync` takes the batch as a `std::shared_ptr`, casts it on the workers while frames go on and calls its completion on the frame thread once every ray is cast, and it throws `std::logic_error` with `A 2D physics world casts a ray batch in the background only with the job system of the engine.` for a world without one. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
 - A `RaycastHit2D` holds a `math::RayHit2D` with the point, the normal, the distance and the fraction, the body, and the index of the child of the compound it met as `shape`, counted from 0 in C++, as a `ContactEvent2D` and a `SensorEvent2D` do. A `CollisionFilter2D` holds a `category` and a `mask` of 32 bits and a `group`, with `canCollide` for two parts and `canFind` for a query.
 - A query throws `std::invalid_argument` with a sentence that names what to change for a point that is not finite or lies past the hundred kilometers that a world holds, for a ray whose direction is not of length one and for bodies to ignore that are not live bodies of the world.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
-- Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
-- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.
+- Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before the simulation advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
+- `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns a `WorldStats2D` with the counts and times of the last step.
 
 ### Contact listeners
 
@@ -1003,10 +1003,37 @@ class Ghosts final : public haylen::physics2d::ContactListener2D {
 };
 ```
 
+### Backends
+
+A backend is the physics engine that simulates the worlds. The built-in backend is Box2D, named `box2d`. Box2D is a dependency that the engine pins, and the backend lives in `engine/src/2d/physics/box2d/`, the only place of the engine that includes the headers of Box2D or names its types, which a test of the repository checks.
+
+The `physics2d::Physics2DPlugin` keeps the backends in its `physics2d::BackendRegistry2D`, where `box2d` joins as any backend of a plugin does. The registry selects the backend it got first until a plugin selects another, and every new world takes the selected one. A C++ plugin adds its backend in its own `start`, which runs once the plugin of 2D physics started, and selects it there.
+
+```cpp
+void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
+    haylen::physics2d::BackendRegistry2D& backends = engine.getService<haylen::physics2d::Physics2DPlugin>().getBackends();
+    backends.add(std::make_unique<AcmeBackend>());
+    backends.select("acme");
+}
+```
+
+Each world picks its backend when it is made, so one app runs some worlds on one backend and others on another. A world takes the selected backend unless Lua names another with the option `backend` of `physics2d.newWorld`, or C++ hands one of the registry to `Physics2DPlugin::createWorld`. Shapes are values of their own that every backend builds into the parts of its bodies, so the same shape serves the worlds of every backend.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local crowd = physics2d.newWorld({backend = 'acme'})
+print(crowd.backend, table.concat(physics2d.backends(), ', '))
+```
+
+```cpp
+haylen::physics2d::Physics2DPlugin& physics2d = engine.getService<haylen::physics2d::Physics2DPlugin>();
+haylen::physics2d::Backend2D& acme = physics2d.getBackends().get("acme");
+const std::shared_ptr<haylen::physics2d::World2D> crowd = physics2d.createWorld(physics2d.getDefaultSettings(), acme);
+```
+
+A backend implements `physics2d::Backend2D`, which makes a `physics2d::Simulation2D` for each world. The world checks every value before it reaches the simulation, keeps the settings and the handles of bodies and joints, runs the step hooks, routes the contact listeners through the `Simulation2D::ContactHandler` that it hands the simulation and ends the simulation when the world ends, so code that uses a world, its helpers and the Lua module behave the same with every backend. The built-in backend runs the contact listeners through the pre-solve callback of Box2D, which a patch of the engine gives the material of each contact.
+
 ### One-way rules
 
-Code that moves through a world by queries, as the character does, follows the rules of one-way platforms with three members:
-
-- `World2D::kOneWayThreshold` is the least lean toward the open side of a platform at which a contact holds.
-- `World2D::kOneWayDepth` is how deep in meters a body may be inside a platform and still land on it.
-- `World2D::isDroppingThrough(body)` tells whether `Body2D::dropThrough` lets a body pass every platform.
+Code that moves through a world by queries, as the character does, follows the rules of one-way platforms. The method `World2D::isDroppingThrough(body)` tells whether `Body2D::dropThrough` lets a body pass every platform. The built-in backend keeps a contact with a platform only while its normal leans at least half way toward the open side of the platform, and a body starts to stand on a platform only when it is at most 0.02 meters inside it.

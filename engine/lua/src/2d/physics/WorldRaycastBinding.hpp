@@ -42,6 +42,7 @@ class WorldRaycastBinding final {
     static int bounceRay(lua_State* L);
     static int rayFan(lua_State* L);
     static int raycastBatch(lua_State* L);
+    static int raycastBatchAsync(lua_State* L);
     static int predictPath(lua_State* L);
     static int isDebuggingRays(lua_State* L);
     static int setDebuggingRays(lua_State* L);
@@ -76,7 +77,8 @@ class WorldRaycastBinding final {
 
     // Reads the keys of a filter of the options table at `index`, which `fields` checked, and the `accept` function of a cast, which stays on the stack while the cast runs and receives the hit tables of the world at index 1.
     static void readFilterFields(lua_State* L, int index, const lua::Options& fields, Filter& filter, bool casts);
-    [[nodiscard]] static Filter readFilter(lua_State* L, int index, bool casts);
+    // Reads the filter at `index`, which takes `accept` for the casts and the keys of `extra` besides its own.
+    [[nodiscard]] static Filter readFilter(lua_State* L, int index, bool casts, std::span<const std::string_view> extra = {});
     [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
     [[nodiscard]] static std::vector<haylen::physics2d::Body2D> readBodies(lua_State* L, int index);
     static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
@@ -96,6 +98,7 @@ class WorldRaycastBinding final {
     static int newRayBatch(lua_State* L);
     static int batchSize(lua_State* L);
     static int setBatchSize(lua_State* L);
+    static int isBatchCasting(lua_State* L);
     static int batchSetRay(lua_State* L);
     static int batchRay(lua_State* L);
     static int batchHit(lua_State* L);

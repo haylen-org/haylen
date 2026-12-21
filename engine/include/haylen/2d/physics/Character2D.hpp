@@ -1,12 +1,10 @@
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+#include <memory>
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CharacterGround2D.hpp"
+#include "haylen/2d/physics/CharacterMotion2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -39,19 +37,19 @@ class Character2D final {
     // Moves by `delta` in world units, sliding along what it hits, and returns how far it went. On walkable ground a downward part of the delta, such as gravity, holds it on the ground instead of sliding it down, and the sideways part follows the ground at its full length. The ground it stands on carries it by how far it moved since the last move.
     math::Vec2 move(math::Vec2 delta);
 
-    // Removes from a velocity what pushes into the ground, walls and ceilings of the last move, which stops a fall on landing and a jump at a ceiling. The speed toward dynamic bodies stays, because the character pushes them.
+    // Removes from a velocity what pushes into the ground, walls and ceilings of the last move, which stops a fall on landing and a jump at a ceiling. The speed toward dynamic bodies stays, because the character pushes them. A destroyed character keeps the velocity as it is.
     [[nodiscard]] math::Vec2 clip(math::Vec2 velocity) const;
 
     // Lets the character pass through every one-way platform for `seconds`, and through a platform it is still inside after that until it leaves it. Throws `std::invalid_argument` for a negative time.
     void dropThrough(float seconds);
 
-    // Teleports the character and its body.
+    // Teleports the character and its body. Throws `std::logic_error` once the character was destroyed.
     void setPosition(math::Vec2 value);
     [[nodiscard]] math::Vec2 getPosition() const noexcept {
         return position;
     }
 
-    // The ground under the feet, whose velocity a jump from a moving platform keeps.
+    // The ground under the feet, whose velocity a jump from a moving platform keeps. A destroyed character stands in the air.
     [[nodiscard]] CharacterGround2D getGround() const;
     [[nodiscard]] bool isOnGround() const noexcept {
         return grounded;
@@ -79,60 +77,21 @@ class Character2D final {
     void setFloorDistance(float value);
 
   private:
-    class Query;
+    // The capsule of a character has a radius of more than this many meters.
+    static constexpr float kMinRadiusMeters = 0.01F;
 
-    // A surface the capsule touches: its normal toward the character and how deep the character is in it, in meters.
-    struct Plane {
-        math::Vec2 normal{};
-        float offset = 0.0F;
-        std::uint64_t shape = 0;
-    };
-
-    // What a sweep of the capsule or the ground ray hit: how far along it went, the normal there, the point in meters and the shape.
-    struct Probe {
-        bool hit = false;
-        float fraction = 1.0F;
-        math::Vec2 normal{};
-        math::Vec2 point{};
-        std::uint64_t shape = 0;
-    };
-
-    static constexpr std::size_t kPlaneCapacity = 16;
-    static constexpr int kIterations = 5;
-
-    // Moves shorter than this many meters end the sliding, and the character stands this many meters above the ground it finds.
-    static constexpr float kTolerance = 0.01F;
-    static constexpr float kSkin = 0.005F;
-
-    [[nodiscard]] bool isWalkable(math::Vec2 normal) const noexcept;
-    void gatherPlanes(bool flattenSteep);
-    // Slides through the planes toward the delta and returns how far it went.
-    math::Vec2 slide(math::Vec2 delta, bool flattenSteep);
-    [[nodiscard]] Probe cast(math::Vec2 from, math::Vec2 translation) const;
-    // Casts the ground ray from inside the bottom of the capsule down to `reach` world units below the feet.
-    [[nodiscard]] Probe castGround(float reach) const;
-    // Finds the ground under the character and stands on it when it lies within the step height above the feet or, when snapping, the floor distance below them.
-    void stand(bool snap);
-    [[nodiscard]] math::Vec2 followGround() const;
-    void push(math::Vec2 delta);
-    void moveBody();
+    // Returns the motion of a live character after the rays of every batch ended. Throws `std::logic_error` once the character was destroyed.
+    [[nodiscard]] CharacterMotion2D& changeMotion();
+    void applyState(const CharacterMotion2D::State& state) noexcept;
 
     World2D& world;
     Options options;
     Body2D body;
+    std::unique_ptr<CharacterMotion2D> motion;
     math::Vec2 position{};
-    float scale = 64.0F;
-    std::array<Plane, kPlaneCapacity> planes{};
-    std::size_t planeCount = 0;
     bool grounded = false;
-    bool touching = false;
     bool onWall = false;
     bool onCeiling = false;
-    math::Vec2 groundNormal{0.0F, -1.0F};
-    std::uint64_t groundShape = 0;
-    // The point under the feet in meters, in the world and in the space of the ground body.
-    math::Vec2 groundPoint{};
-    math::Vec2 groundAnchor{};
 };
 
 } // namespace haylen::physics2d

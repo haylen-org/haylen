@@ -1,16 +1,16 @@
-#include "2d/physics/BodyParts2D.hpp"
+#include "2d/physics/box2d/BodyParts2D.hpp"
 
 #include <algorithm>
 #include <array>
 #include <stdexcept>
 
-#include "2d/physics/Box2DConverter.hpp"
-#include "haylen/2d/physics/World2D.hpp"
+#include "2d/physics/box2d/Converter2D.hpp"
+#include "2d/physics/box2d/Simulation2D.hpp"
 #include "haylen/math/Math.hpp"
 
-namespace haylen::physics2d {
+namespace haylen::physics2d::box2d {
 
-BodyParts2D::BodyParts2D(World2D& owner, std::uint64_t body) noexcept : world(owner), id(body) {}
+BodyParts2D::BodyParts2D(Simulation2D& owner, std::uint64_t body) noexcept : simulation(owner), id(body) {}
 
 std::vector<b2ShapeId> BodyParts2D::read(std::uint64_t body) {
     const b2BodyId loaded = b2LoadBodyId(body);
@@ -19,10 +19,68 @@ std::vector<b2ShapeId> BodyParts2D::read(std::uint64_t body) {
     return parts;
 }
 
+physics2d::Simulation2D::Part BodyParts2D::readPart(b2ShapeId part, physics2d::Simulation2D::Space space, float scale) {
+    using Part = physics2d::Simulation2D::Part;
+    const b2BodyId body = b2Shape_GetBody(part);
+    const b2Transform transform = space == physics2d::Simulation2D::Space::World ? b2Body_GetTransform(body) : b2Transform_identity;
+    const auto place = [&transform, scale](b2Vec2 point) { return Converter2D::toPixels(b2TransformPoint(transform, point), scale); };
+    Part read{.id = b2StoreShapeId(part), .body = b2StoreBodyId(body), .shape = Converter2D::toChild(part), .filter = Converter2D::toCollisionFilter(b2Shape_GetFilter(part)), .sensor = b2Shape_IsSensor(part), .bounds = Converter2D::toRect(b2Shape_GetBounds(part), scale)};
+    switch (b2Shape_GetType(part)) {
+    case b2_circleShape: {
+        const b2Circle circle = b2Shape_GetCircle(part);
+        read.kind = Part::Kind::Circle;
+        read.points[0] = place(circle.center);
+        read.pointCount = 1;
+        read.radius = circle.radius * scale;
+        break;
+    }
+    case b2_capsuleShape: {
+        const b2Capsule capsule = b2Shape_GetCapsule(part);
+        read.kind = Part::Kind::Capsule;
+        read.points[0] = place(capsule.center1);
+        read.points[1] = place(capsule.center2);
+        read.pointCount = 2;
+        read.radius = capsule.radius * scale;
+        break;
+    }
+    case b2_segmentShape: {
+        const b2Segment segment = b2Shape_GetSegment(part);
+        read.kind = Part::Kind::Segment;
+        read.points[0] = place(segment.point1);
+        read.points[1] = place(segment.point2);
+        read.pointCount = 2;
+        break;
+    }
+    case b2_chainSegmentShape: {
+        const b2Segment segment = b2Shape_GetChainSegment(part).segment;
+        read.kind = Part::Kind::ChainSegment;
+        read.points[0] = place(segment.point1);
+        read.points[1] = place(segment.point2);
+        read.pointCount = 2;
+        break;
+    }
+    default: {
+        const b2Polygon polygon = b2Shape_GetPolygon(part);
+        read.kind = Part::Kind::Polygon;
+        read.pointCount = static_cast<std::size_t>(polygon.count);
+        read.radius = polygon.radius * scale;
+        for (std::size_t index = 0; index < read.pointCount; ++index) {
+            read.points[index] = place(polygon.vertices[index]);
+            const b2Vec2 normal = b2RotateVector(transform.q, polygon.normals[index]);
+            read.normals[index] = {normal.x, normal.y};
+        }
+
+        break;
+    }
+    }
+
+    return read;
+}
+
 void BodyParts2D::build() {
     destroy(std::nullopt);
 
-    const World2D::BodyShape& record = world.bodyShapes.at(id);
+    const physics2d::Simulation2D::BodyShape& record = simulation.bodyShapes.at(id);
     if (record.shape && record.shape->getKind() == CollisionShape2D::Kind::Compound) {
         const std::vector<CollisionShape2D::Child>& children = std::get<CollisionShape2D::Compound>(record.shape->getGeometry()).children;
         for (std::size_t index = 0; index < children.size(); ++index) {
@@ -36,39 +94,35 @@ void BodyParts2D::build() {
 }
 
 void BodyParts2D::buildChild(const CollisionShape2D::Child& child, std::uint32_t index) {
-    const World2D::BodyShape& record = world.bodyShapes.at(id);
+    const physics2d::Simulation2D::BodyShape& record = simulation.bodyShapes.at(id);
     const bool sensor = child.sensor.value_or(record.sensor);
-    if (sensor && child.shape->getKind() == CollisionShape2D::Kind::Chain) {
-        throw std::invalid_argument("A physics chain cannot be a sensor.");
-    }
-
     buildPart(*child.shape, child.position, child.rotation, child.material.value_or(record.material), child.filter.value_or(record.filter), sensor, index);
 }
 
 void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const Material2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child) {
-    const float scale = world.getPixelsPerMeter();
+    const float scale = simulation.getScale();
     const b2BodyId body = b2LoadBodyId(id);
-    b2ShapeDef def = Box2DConverter::toShapeDef(material, filter, sensor, world.bodyShapes.at(id).events, scale);
-    def.userData = Box2DConverter::toUserData(child);
+    b2ShapeDef def = Converter2D::toShapeDef(material, filter, sensor, simulation.bodyShapes.at(id).events, scale);
+    def.userData = Converter2D::toUserData(child);
     def.updateBodyMass = false;
 
     std::vector<b2ShapeId> parts;
     switch (shape.getKind()) {
     case CollisionShape2D::Kind::Circle: {
-        const b2Circle circle{.center = Box2DConverter::toMeters(position, scale), .radius = std::get<CollisionShape2D::Circle>(shape.getGeometry()).radius / scale};
+        const b2Circle circle{.center = Converter2D::toMeters(position, scale), .radius = std::get<CollisionShape2D::Circle>(shape.getGeometry()).radius / scale};
         parts.push_back(b2CreateCircleShape(body, &def, &circle));
         break;
     }
     case CollisionShape2D::Kind::Box: {
         const math::Vec2 size = std::get<CollisionShape2D::Box>(shape.getGeometry()).size;
-        const b2Polygon box = b2MakeOffsetBox(size.x * 0.5F / scale, size.y * 0.5F / scale, Box2DConverter::toMeters(position, scale), b2MakeRot(rotation));
+        const b2Polygon box = b2MakeOffsetBox(size.x * 0.5F / scale, size.y * 0.5F / scale, Converter2D::toMeters(position, scale), b2MakeRot(rotation));
         parts.push_back(b2CreatePolygonShape(body, &def, &box));
         break;
     }
     case CollisionShape2D::Kind::Capsule: {
         const auto& capsule = std::get<CollisionShape2D::Capsule>(shape.getGeometry());
         const std::array<math::Vec2, 2> centers{capsule.first, capsule.second};
-        const std::vector<b2Vec2> points = Box2DConverter::toLocalPoints(centers, position, rotation, scale);
+        const std::vector<b2Vec2> points = Converter2D::toLocalPoints(centers, position, rotation, scale);
         const b2Capsule made{.center1 = points[0], .center2 = points[1], .radius = capsule.radius / scale};
         parts.push_back(b2CreateCapsuleShape(body, &def, &made));
         break;
@@ -76,8 +130,8 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
     case CollisionShape2D::Kind::Segment: {
         const auto& segment = std::get<CollisionShape2D::Segment>(shape.getGeometry());
         const std::array<math::Vec2, 2> ends{segment.first, segment.second};
-        const std::vector<b2Vec2> points = Box2DConverter::toLocalPoints(ends, position, rotation, scale);
-        if (!(b2Distance(points[0], points[1]) > Box2DConverter::kLinearSlop)) {
+        const std::vector<b2Vec2> points = Converter2D::toLocalPoints(ends, position, rotation, scale);
+        if (!(b2Distance(points[0], points[1]) > Converter2D::kLinearSlop)) {
             throw std::invalid_argument("A physics segment needs ends more than 0.005 meters apart.");
         }
 
@@ -97,19 +151,19 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
 
     for (const b2ShapeId part : parts) {
         if (material.oneWay) {
-            world.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
+            simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
         }
 
-        b2Shape_EnablePreSolveEvents(part, world.needsPreSolve(material.oneWay.has_value()));
+        b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
     }
 }
 
 // Pieces thinner than the collision margin of Box2D add nothing to the collision.
 void BodyParts2D::buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts) {
-    const float scale = world.getPixelsPerMeter();
+    const float scale = simulation.getScale();
     const std::size_t first = parts.size();
     for (const std::vector<math::Vec2>& piece : shape.getPieces()) {
-        const std::vector<b2Vec2> corners = Box2DConverter::toLocalPoints(piece, position, rotation, scale);
+        const std::vector<b2Vec2> corners = Converter2D::toLocalPoints(piece, position, rotation, scale);
         const b2Hull hull = b2ComputeHull(corners.data(), static_cast<int>(corners.size()));
         if (hull.count == 0) {
             continue;
@@ -127,13 +181,13 @@ void BodyParts2D::buildPolygon(const CollisionShape2D& shape, math::Vec2 positio
 void BodyParts2D::buildChain(const CollisionShape2D::Chain& chain, math::Vec2 position, float rotation, const b2ShapeDef& shape, std::vector<b2ShapeId>& parts) {
     // Box2D needs every segment of a chain longer than its linear slop, so a point that close to the one before it merges into it, and so does the end of a loop that closes on its start.
     std::vector<b2Vec2> local;
-    for (const b2Vec2 point : Box2DConverter::toLocalPoints(chain.points, position, rotation, world.getPixelsPerMeter())) {
-        if (local.empty() || b2Distance(local.back(), point) > Box2DConverter::kLinearSlop) {
+    for (const b2Vec2 point : Converter2D::toLocalPoints(chain.points, position, rotation, simulation.getScale())) {
+        if (local.empty() || b2Distance(local.back(), point) > Converter2D::kLinearSlop) {
             local.push_back(point);
         }
     }
 
-    while (chain.loop && local.size() > 1 && b2Distance(local.front(), local.back()) <= Box2DConverter::kLinearSlop) {
+    while (chain.loop && local.size() > 1 && b2Distance(local.front(), local.back()) <= Converter2D::kLinearSlop) {
         local.pop_back();
     }
 
@@ -171,11 +225,11 @@ void BodyParts2D::buildChain(const CollisionShape2D::Chain& chain, math::Vec2 po
 void BodyParts2D::destroy(std::optional<std::uint32_t> child) {
     std::vector<b2ChainId> chains;
     for (const b2ShapeId part : read(id)) {
-        if (child && Box2DConverter::toChild(part) != child) {
+        if (child && Converter2D::toChild(part) != child) {
             continue;
         }
 
-        world.oneWayShapes.erase(b2StoreShapeId(part));
+        simulation.oneWayShapes.erase(b2StoreShapeId(part));
         if (b2Shape_GetType(part) != b2_chainSegmentShape) {
             b2DestroyShape(part, false);
             continue;
@@ -193,65 +247,64 @@ void BodyParts2D::destroy(std::optional<std::uint32_t> child) {
 }
 
 void BodyParts2D::update() {
-    const World2D::BodyShape& record = world.bodyShapes.at(id);
-    const float scale = world.getPixelsPerMeter();
+    const physics2d::Simulation2D::BodyShape& record = simulation.bodyShapes.at(id);
+    const float scale = simulation.getScale();
     const std::vector<CollisionShape2D::Child> children = record.shape && record.shape->getKind() == CollisionShape2D::Kind::Compound ? std::get<CollisionShape2D::Compound>(record.shape->getGeometry()).children : std::vector<CollisionShape2D::Child>{};
 
     for (const b2ShapeId part : read(id)) {
-        const std::optional<std::uint32_t> index = Box2DConverter::toChild(part);
+        const std::optional<std::uint32_t> index = Converter2D::toChild(part);
         const CollisionShape2D::Child* child = index ? &children[*index] : nullptr;
         const Material2D material = child != nullptr && child->material ? *child->material : record.material;
         const CollisionFilter2D filter = child != nullptr && child->filter ? *child->filter : record.filter;
         const float rotation = child != nullptr ? child->rotation : 0.0F;
 
-        const b2SurfaceMaterial surface = Box2DConverter::toSurfaceMaterial(material, scale);
+        const b2SurfaceMaterial surface = Converter2D::toSurfaceMaterial(material, scale);
         b2Shape_SetSurfaceMaterial(part, &surface);
         b2Shape_SetDensity(part, material.density, false);
-        b2Shape_SetFilter(part, Box2DConverter::toFilter(filter));
+        b2Shape_SetFilter(part, Converter2D::toFilter(filter));
         b2Shape_EnableContactEvents(part, record.events.contact);
         b2Shape_EnableHitEvents(part, record.events.hit);
         b2Shape_EnableSensorEvents(part, record.events.sensor);
 
         if (material.oneWay) {
-            world.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
+            simulation.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
         } else {
-            world.oneWayShapes.erase(b2StoreShapeId(part));
+            simulation.oneWayShapes.erase(b2StoreShapeId(part));
         }
 
-        b2Shape_EnablePreSolveEvents(part, world.needsPreSolve(material.oneWay.has_value()));
+        b2Shape_EnablePreSolveEvents(part, simulation.needsPreSolve(material.oneWay.has_value()));
     }
 
     b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
 }
 
-std::vector<Body2D::Outline> BodyParts2D::getOutlines() const {
+std::vector<Body2D::Outline> BodyParts2D::getOutlines(std::uint64_t body, float scale) {
+    const b2Transform transform = b2Body_GetTransform(b2LoadBodyId(body));
     std::vector<Body2D::Outline> outlines;
     std::vector<b2ChainId> chains;
-    for (const b2ShapeId part : read(id)) {
+    for (const b2ShapeId part : read(body)) {
         if (b2Shape_GetType(part) != b2_chainSegmentShape) {
-            outlines.push_back(getPartOutline(part));
+            outlines.push_back(getPartOutline(part, transform, scale));
             continue;
         }
 
         const b2ChainId chain = b2Shape_GetParentChain(part);
         if (std::ranges::none_of(chains, [chain](b2ChainId known) { return B2_ID_EQUALS(known, chain); })) {
             chains.push_back(chain);
-            outlines.push_back(getChainOutline(chain));
+            outlines.push_back(getChainOutline(chain, transform, scale));
         }
     }
 
     return outlines;
 }
 
-Body2D::Outline BodyParts2D::getPartOutline(b2ShapeId part) const {
-    const b2Transform transform = b2Body_GetTransform(b2LoadBodyId(id));
-    const float scale = world.getPixelsPerMeter();
+Body2D::Outline BodyParts2D::getPartOutline(b2ShapeId part, const b2Transform& transform, float scale) {
     Body2D::Outline outline;
     switch (b2Shape_GetType(part)) {
     case b2_polygonShape: {
         const b2Polygon polygon = b2Shape_GetPolygon(part);
         for (int index = 0; index < polygon.count; ++index) {
-            outline.points.push_back(Box2DConverter::toPixels(b2TransformPoint(transform, polygon.vertices[index]), scale));
+            outline.points.push_back(Converter2D::toPixels(b2TransformPoint(transform, polygon.vertices[index]), scale));
         }
 
         outline.closed = true;
@@ -259,12 +312,12 @@ Body2D::Outline BodyParts2D::getPartOutline(b2ShapeId part) const {
     }
     case b2_segmentShape: {
         const b2Segment segment = b2Shape_GetSegment(part);
-        outline.points = {Box2DConverter::toPixels(b2TransformPoint(transform, segment.point1), scale), Box2DConverter::toPixels(b2TransformPoint(transform, segment.point2), scale)};
+        outline.points = {Converter2D::toPixels(b2TransformPoint(transform, segment.point1), scale), Converter2D::toPixels(b2TransformPoint(transform, segment.point2), scale)};
         return outline;
     }
     case b2_circleShape: {
         const b2Circle circle = b2Shape_GetCircle(part);
-        const math::Vec2 center = Box2DConverter::toPixels(b2TransformPoint(transform, circle.center), scale);
+        const math::Vec2 center = Converter2D::toPixels(b2TransformPoint(transform, circle.center), scale);
         const float radius = circle.radius * scale;
         const int steps = std::clamp(static_cast<int>(radius * 0.5F), kMinimumTurnSteps, kMaximumTurnSteps);
         for (int step = 0; step < steps; ++step) {
@@ -275,15 +328,14 @@ Body2D::Outline BodyParts2D::getPartOutline(b2ShapeId part) const {
         return outline;
     }
     default:
-        return getCapsuleOutline(b2Shape_GetCapsule(part), transform);
+        return getCapsuleOutline(b2Shape_GetCapsule(part), transform, scale);
     }
 }
 
 // A capsule runs around its far end and back around its near end, and the closing of the outline draws its straight sides.
-Body2D::Outline BodyParts2D::getCapsuleOutline(const b2Capsule& capsule, const b2Transform& transform) const {
-    const float scale = world.getPixelsPerMeter();
-    const math::Vec2 first = Box2DConverter::toPixels(b2TransformPoint(transform, capsule.center1), scale);
-    const math::Vec2 second = Box2DConverter::toPixels(b2TransformPoint(transform, capsule.center2), scale);
+Body2D::Outline BodyParts2D::getCapsuleOutline(const b2Capsule& capsule, const b2Transform& transform, float scale) {
+    const math::Vec2 first = Converter2D::toPixels(b2TransformPoint(transform, capsule.center1), scale);
+    const math::Vec2 second = Converter2D::toPixels(b2TransformPoint(transform, capsule.center2), scale);
     const float radius = capsule.radius * scale;
     const int halfSteps = std::clamp(static_cast<int>(radius * 0.5F), kMinimumTurnSteps, kMaximumTurnSteps) / 2;
     const float axis = (second - first).getAngle();
@@ -299,9 +351,7 @@ Body2D::Outline BodyParts2D::getCapsuleOutline(const b2Capsule& capsule, const b
 }
 
 // The segments of a chain follow each other, and those of a loop end where the first one starts.
-Body2D::Outline BodyParts2D::getChainOutline(b2ChainId chain) const {
-    const b2Transform transform = b2Body_GetTransform(b2LoadBodyId(id));
-    const float scale = world.getPixelsPerMeter();
+Body2D::Outline BodyParts2D::getChainOutline(b2ChainId chain, const b2Transform& transform, float scale) {
     std::vector<b2ShapeId> segments(static_cast<std::size_t>(b2Chain_GetSegmentCount(chain)));
     b2Chain_GetSegments(chain, segments.data(), static_cast<int>(segments.size()));
 
@@ -309,10 +359,10 @@ Body2D::Outline BodyParts2D::getChainOutline(b2ChainId chain) const {
     for (const b2ShapeId segment : segments) {
         const b2Segment ends = b2Shape_GetChainSegment(segment).segment;
         if (outline.points.empty()) {
-            outline.points.push_back(Box2DConverter::toPixels(b2TransformPoint(transform, ends.point1), scale));
+            outline.points.push_back(Converter2D::toPixels(b2TransformPoint(transform, ends.point1), scale));
         }
 
-        outline.points.push_back(Box2DConverter::toPixels(b2TransformPoint(transform, ends.point2), scale));
+        outline.points.push_back(Converter2D::toPixels(b2TransformPoint(transform, ends.point2), scale));
     }
 
     if (outline.points.size() > 2 && outline.points.front() == outline.points.back()) {
@@ -325,11 +375,11 @@ Body2D::Outline BodyParts2D::getChainOutline(b2ChainId chain) const {
 
 void BodyParts2D::renumber(std::uint32_t removed) {
     for (const b2ShapeId part : read(id)) {
-        const std::optional<std::uint32_t> child = Box2DConverter::toChild(part);
+        const std::optional<std::uint32_t> child = Converter2D::toChild(part);
         if (child && *child > removed) {
-            b2Shape_SetUserData(part, Box2DConverter::toUserData(*child - 1U));
+            b2Shape_SetUserData(part, Converter2D::toUserData(*child - 1U));
         }
     }
 }
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics2d::box2d

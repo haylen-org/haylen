@@ -35,6 +35,7 @@ set(HAYLEN_TEST_SOURCES
   2d/nodes/NodeTree2DTests.cpp
   2d/particles/Particles2DTests.cpp
   2d/physics/AssemblyTests.cpp
+  2d/physics/BackendRegistry2DTests.cpp
   2d/physics/BodyMotionTests.cpp
   2d/physics/BodyOccluders2DTests.cpp
   2d/physics/BodyTransferTests.cpp
@@ -52,6 +53,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/WorldQueries2DTests.cpp
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
+  2d/physics/box2d/SimulationTests.cpp
   2d/procedural/PlacementTests.cpp
   2d/procedural/Procedural2DTests.cpp
   2d/procedural/TilingTests.cpp
@@ -572,6 +574,8 @@ if(HAYLEN_QUIC)
   target_sources(haylen-tests PRIVATE net/quic/QuicAddressTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
 endif()
+# The tests of the backend of Box2D read the limits of its simulation, whose header includes Box2D.
+target_link_libraries(haylen-tests PRIVATE box2d::box2d)
 # The queue of the compilations of Direct3D holds plain threads, so its tests run on every desktop, with its source from the GPU library on Windows and compiled into the tests elsewhere.
 if(NOT WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/direct3d/CompileQueue.cpp")

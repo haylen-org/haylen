@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
 #include "haylen/2d/physics/Fracture2D.hpp"
@@ -29,7 +30,8 @@ class DestructionTest : public ::testing::Test {
         return world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{size, size}}), .position = position});
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
 };
 
 TEST_F(DestructionTest, TerrainBuildsChainsFromFilledShapes) {
@@ -241,7 +243,7 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
     EXPECT_TRUE(round.isValid());
     EXPECT_THROW((void)Fracture2D::shatter(box, {}), std::logic_error);
 
-    // Pieces of a sliver are thinner than the tolerance of Box2D, so the fracture gives none and leaves the sliver whole.
+    // Pieces of a sliver are thinner than the simulation of the world holds, so the fracture gives none and leaves the sliver whole.
     Body2D sliver = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 0.5F}}), .position = {0.0F, 300.0F}});
     const std::size_t bodies = world.getBodyCount();
     EXPECT_TRUE(Fracture2D::shatter(sliver, {.pieces = 4}).empty());
@@ -250,7 +252,7 @@ TEST_F(DestructionTest, ShatteringReplacesABodyWithMovingPieces) {
 }
 
 TEST_F(DestructionTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
-    // Thirty cells gathered around the impact meet in slivers thinner than the tolerance of Box2D, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
+    // Thirty cells gathered around the impact meet in slivers thinner than the simulation of the world holds, which the fracture leaves out instead of failing, and the pieces keep nearly all the mass, short of slivers and of dust below the minimum area.
     const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{80.0F, 80.0F}});
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
         Body2D crate = world.addBody({.shape = box, .position = {0.0F, 0.0F}});

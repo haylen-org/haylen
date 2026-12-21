@@ -45,7 +45,7 @@ void QueryValidator2D::checkRect(const math::Rect2D& rect, float scale) {
     }
 }
 
-void QueryValidator2D::checkTransform(const World2D::Transform& transform, float scale) {
+void QueryValidator2D::checkTransform(const Body2D::Transform& transform, float scale) {
     checkPoint("position", transform.position, scale);
     if (!std::isfinite(transform.rotation)) {
         throw std::invalid_argument("The rotation of a 2D physics query must be a finite number of radians.");

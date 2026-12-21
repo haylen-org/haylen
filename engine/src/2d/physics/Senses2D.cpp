@@ -1,15 +1,12 @@
 #include "haylen/2d/physics/Senses2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-#include "2d/physics/Box2DConverter.hpp"
-#include "2d/physics/SenseQueries2D.hpp"
 #include "haylen/2d/physics/Hearing2D.hpp"
 #include "haylen/2d/physics/Sight2D.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 
@@ -95,7 +92,7 @@ void Senses2D::step(float deltaSeconds) {
     }
 }
 
-// The eyes stand where their bodies stand after the step, and the broad phase and the rays of line of sight of every sight go out side by side, since Box2D does not change while the hooks of a step run.
+// The eyes stand where their bodies stand after the step, and the broad phase and the rays of line of sight of every sight go out side by side, since the simulation does not change while the hooks of a step run.
 void Senses2D::look() {
     looking.clear();
     for (Sight2D* sight : sights) {
@@ -112,14 +109,16 @@ void Senses2D::look() {
         looking.push_back(sight);
     }
 
-    const float scale = world.getPixelsPerMeter();
-    const b2WorldId worldId = b2LoadWorldId(world.getHandle());
+    const Simulation2D& simulation = world.getSimulation();
     // clang-format off
-    const auto see = [this, scale, worldId](std::size_t begin, std::size_t end) {
+    const auto see = [this, &simulation](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Sight2D& sight = *looking[index];
             const std::uint64_t self = sight.options.body.getId();
-            SenseQueries2D::findBodies(worldId, scale, sight.eyePoint, sight.getReach(), sight.options.mask, self, sight.candidates);
+            simulation.findBodies(sight.eyePoint, sight.getReach(), sight.options.mask, self, sight.nearby);
+            for (const Simulation2D::Nearby& found : sight.nearby) {
+                sight.candidates.push_back({.id = found.body, .point = found.point, .team = found.category, .visible = false});
+            }
 
             const float halfCosine = std::cos(sight.options.angle * 0.5F);
             for (Sight2D::Candidate& candidate : sight.candidates) {
@@ -137,7 +136,7 @@ void Senses2D::look() {
                     continue;
                 }
 
-                const std::optional<std::uint64_t> blocker = SenseQueries2D::castRay(worldId, scale, sight.eyePoint, candidate.point, sight.options.occluders, self, self);
+                const std::optional<std::uint64_t> blocker = simulation.castLine(sight.eyePoint, candidate.point, sight.options.occluders, self, self);
                 candidate.visible = !blocker || *blocker == candidate.id;
             }
         }
@@ -167,13 +166,13 @@ void Senses2D::look() {
     }
 }
 
-// Each hearing measures every noise of the step at its ear, side by side when walls muffle noises, since the rays of occlusion read Box2D alone.
+// Each hearing measures every noise of the step at its ear, side by side when walls muffle noises, since the rays of occlusion only read the simulation.
 void Senses2D::listen() {
     heard.clear();
     for (const Noise& noise : noises) {
         const bool sourced = noise.source && noise.source->isValid();
         const std::optional<std::uint64_t> source = sourced ? std::optional(noise.source->getId()) : std::nullopt;
-        const std::uint32_t team = noise.team.value_or(source ? SenseQueries2D::getCategory(*source) : ~std::uint32_t{0});
+        const std::uint32_t team = noise.team.value_or(source ? world.getSimulation().getBodyCategory(*source) : ~std::uint32_t{0});
         heard.push_back({.position = noise.position, .range = noise.range, .loudness = noise.loudness, .team = team, .source = source});
     }
     noises.clear();
@@ -187,10 +186,9 @@ void Senses2D::listen() {
         return;
     }
 
-    const float scale = world.getPixelsPerMeter();
-    const b2WorldId worldId = b2LoadWorldId(world.getHandle());
+    const Simulation2D& simulation = world.getSimulation();
     // clang-format off
-    const auto measure = [this, scale, worldId](std::size_t begin, std::size_t end) {
+    const auto measure = [this, &simulation](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
             Hearing2D& hearing = *hearings[index];
             if (!hearing.options.enabled || !hearing.options.body.isValid()) {
@@ -207,7 +205,7 @@ void Senses2D::listen() {
 
                 float strength = sound.loudness * (1.0F - distance / sound.range);
                 if (hearing.options.occlusion > 0.0F && distance > kTouching) {
-                    const bool muffled = SenseQueries2D::castRay(worldId, scale, sound.position, hearing.earPoint, hearing.options.occluders, self, sound.source.value_or(self)).has_value();
+                    const bool muffled = simulation.castLine(sound.position, hearing.earPoint, hearing.options.occluders, self, sound.source.value_or(self)).has_value();
                     strength = muffled ? strength * (1.0F - hearing.options.occlusion) : strength;
                 }
                 hearing.strengths[noise] = strength;

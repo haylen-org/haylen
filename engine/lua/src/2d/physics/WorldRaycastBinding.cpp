@@ -1,6 +1,8 @@
 #include "2d/physics/WorldRaycastBinding.hpp"
 
 #include <cmath>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -23,6 +25,8 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Promise.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -39,7 +43,7 @@ namespace haylen::lua {
 
 template <> struct Type<haylen::physics2d::RayBatch2D> {
     static constexpr const char* kName = "haylen.RayBatch2D";
-    using Storage = haylen::physics2d::RayBatch2D;
+    using Storage = std::shared_ptr<haylen::physics2d::RayBatch2D>;
 };
 
 template <> struct Type<haylen::physics2d::RayDebugDraw2D> {
@@ -117,7 +121,7 @@ void WorldRaycastBinding::readFilterFields(lua_State* L, int index, const lua::O
     // clang-format on
 }
 
-WorldRaycastBinding::Filter WorldRaycastBinding::readFilter(lua_State* L, int index, bool casts) {
+WorldRaycastBinding::Filter WorldRaycastBinding::readFilter(lua_State* L, int index, bool casts, std::span<const std::string_view> extra) {
     Filter filter;
     if (lua_isnoneornil(L, index)) {
         return filter;
@@ -125,7 +129,7 @@ WorldRaycastBinding::Filter WorldRaycastBinding::readFilter(lua_State* L, int in
 
     luaL_checktype(L, index, LUA_TTABLE);
     const std::span<const std::string_view> accept = casts ? std::span<const std::string_view>(kAcceptFields) : std::span<const std::string_view>();
-    const lua::Options fields(L, index, {kFilterFields, accept});
+    const lua::Options fields(L, index, {kFilterFields, accept, extra});
     readFilterFields(L, index, fields, filter, casts);
     return filter;
 }
@@ -259,7 +263,7 @@ int WorldRaycastBinding::castShapeOnce(lua_State* L, bool any) {
     const auto position = lua::Stack::read<haylen::math::Vec2>(L, 3);
     const auto motion = lua::Stack::read<haylen::math::Vec2>(L, 4);
     const ShapeOptions options = readShapeOptions(L, 5);
-    const World2D::Transform start{.position = position, .rotation = options.rotation};
+    const Body2D::Transform start{.position = position, .rotation = options.rotation};
     const std::optional<RaycastHit2D> hit = any ? world.castShapeAny(*shape, start, motion, options.filter.get()) : world.castShape(*shape, start, motion, options.filter.get());
     record(L, position, position + motion, hit);
     pushResult(L, hit);
@@ -454,6 +458,34 @@ int WorldRaycastBinding::raycastBatch(lua_State* L) {
     return 0;
 }
 
+// Casts a batch on the workers with `raycastBatchAsync(batch[, filter])`, whose filter also takes `owner` and `cancel`, and returns a promise that resolves with the batch once every ray is cast. A world destroyed before the casts reach the frame thread rejects the promise with the code `cancelled`, since the hits name bodies of a world that is gone.
+int WorldRaycastBinding::raycastBatchAsync(lua_State* L) {
+    World2D& world = WorldBinding::check(L);
+    const std::weak_ptr<World2D> held = lua::Userdata::checkShared<World2D>(L, 1);
+    const std::shared_ptr<RayBatch2D>& batch = lua::Userdata::checkShared<RayBatch2D>(L, 2);
+    const Filter filter = readFilter(L, 3, false, lua::Promise::kTieOptions);
+    const lua::Promise promise(lua::Runtime::getEngine(L));
+    const auto owner = std::make_shared<lua::Reference>(L, 2);
+    const std::function<void(lua_State*)> pushBatch = [owner](lua_State* state) { owner->push(state); };
+    const lua::Promise::Failure destroyed{.code = "cancelled", .message = "The call \"world:raycastBatchAsync\" was cancelled because its world was destroyed."};
+    // clang-format off
+    world.raycastBatchAsync(batch, filter.get(), [promise, pushBatch, destroyed, held] {
+        const std::shared_ptr<World2D> cast = held.lock();
+        if (cast == nullptr || cast->isDestroyed()) {
+            promise.rejectHandled(destroyed);
+            return;
+        }
+
+        promise.resolveWith(pushBatch);
+    });
+    // clang-format on
+    lua_pushvalue(L, 1);
+    lua_setiuservalue(L, 2, 1);
+    promise.tie(L, 3, "world:raycastBatchAsync");
+    promise.push(L);
+    return 1;
+}
+
 // Predicts a throw with `predictPath(position, velocity[, options])` and returns the list of points and the hit or `nil`, whose options take `steps`, `step`, `radius`, `gravityScale` and `linearDamping` with the `mask`, `sensors` and `ignore` of a filter.
 int WorldRaycastBinding::predictPath(lua_State* L) {
     World2D& world = WorldBinding::check(L);
@@ -533,7 +565,9 @@ std::size_t WorldRaycastBinding::readBatchIndex(lua_State* L, int index) {
 // Makes a batch of rays of length zero with `newRayBatch([count])`.
 int WorldRaycastBinding::newRayBatch(lua_State* L) {
     const std::size_t count = lua_isnoneornil(L, 1) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 1);
-    lua::Userdata::emplace<RayBatch2D>(L).resize(count);
+    auto batch = std::make_shared<RayBatch2D>();
+    batch->resize(count);
+    lua::Userdata::emplace<RayBatch2D>(L, std::move(batch));
     return 1;
 }
 
@@ -545,6 +579,11 @@ int WorldRaycastBinding::batchSize(lua_State* L) {
 int WorldRaycastBinding::setBatchSize(lua_State* L) {
     lua::Userdata::check<RayBatch2D>(L, 1).resize(lua::Stack::read<std::size_t>(L, 3));
     return 0;
+}
+
+int WorldRaycastBinding::isBatchCasting(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<RayBatch2D>(L, 1).isCasting());
+    return 1;
 }
 
 // Sets a ray of the batch to a `Ray2D` with `setRay(index, ray)`, counting from 1.
@@ -631,7 +670,7 @@ void WorldRaycastBinding::addFunctions(lua_State* L) {
 }
 
 void WorldRaycastBinding::install(lua_State* L) {
-    lua::ClassBuilder<RayBatch2D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
+    lua::ClassBuilder<RayBatch2D>(L).property("size", &lua::Binding::native<&batchSize>, &lua::Binding::native<&setBatchSize>).property("casting", &isBatchCasting).function("setRay", &lua::Binding::native<&batchSetRay>).function("ray", &lua::Binding::native<&batchRay>).function("hit", &lua::Binding::native<&batchHit>).function("body", &lua::Binding::native<&batchBody>).function("writeRays", &lua::Binding::native<&batchWriteRays>).function("readHits", &lua::Binding::native<&batchReadHits>).install();
     lua::ClassBuilder<haylen::physics2d::RayDebugDraw2D>(L).install();
 }
 

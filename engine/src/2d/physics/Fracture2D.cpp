@@ -1,15 +1,12 @@
 #include "haylen/2d/physics/Fracture2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 
-#include "2d/physics/BodyParts2D.hpp"
-#include "2d/physics/Box2DConverter.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -79,21 +76,18 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
 }
 
 std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
+    const math::Vec2 position = body.getPosition();
+    const float rotation = body.getRotation();
     World2D& world = *body.getWorld();
-    const float scale = world.getPixelsPerMeter();
-    const b2BodyId source = b2LoadBodyId(body.getId());
+    const Simulation2D& simulation = world.getSimulation();
 
     // The polygons of the body, in its local frame, whose pieces take the material and filter of the body.
+    std::vector<Simulation2D::Part> polygons;
+    simulation.readParts(body.getId(), Simulation2D::Space::Body, polygons);
     std::vector<std::vector<math::Vec2>> outlines;
-    for (const b2ShapeId part : BodyParts2D::read(body.getId())) {
-        if (b2Shape_GetType(part) != b2_polygonShape) {
-            continue;
-        }
-
-        const b2Polygon polygon = b2Shape_GetPolygon(part);
-        std::vector<math::Vec2>& outline = outlines.emplace_back();
-        for (int vertex = 0; vertex < polygon.count; ++vertex) {
-            outline.push_back(Box2DConverter::toPixels(polygon.vertices[vertex], scale));
+    for (const Simulation2D::Part& part : polygons) {
+        if (part.kind == Simulation2D::Part::Kind::Polygon) {
+            outlines.emplace_back(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
         }
     }
 
@@ -101,8 +95,6 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
         return {};
     }
 
-    const math::Vec2 position = body.getPosition();
-    const float rotation = body.getRotation();
     Options local = options;
     if (options.impact) {
         local.impact = (*options.impact - position).rotated(-rotation);
@@ -111,15 +103,15 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     // Every piece moves like the point of the original body where it sits, spinning at the same rate.
     const math::Vec2 velocity = body.getVelocity();
     const float spin = body.getAngularVelocity();
-    const math::Vec2 center = Box2DConverter::toPixels(b2Body_GetWorldCenter(source), scale);
+    const math::Vec2 center = body.getWorldCenter();
     const Body2D::Options settings{.type = body.getType(), .material = body.getMaterial(), .filter = body.getFilter(), .position = position, .rotation = rotation, .angularVelocity = spin, .linearDamping = body.getLinearDamping(), .angularDamping = body.getAngularDamping(), .gravityScale = body.getGravityScale(), .bullet = body.isBullet()};
 
-    // Cells that meet near the impact point leave slivers thinner than the tolerance of Box2D, which add nothing to the collision and are left out. A failure halfway, such as a triangulation that fails, leaves the body whole.
+    // Cells that meet near the impact point leave slivers thinner than the simulation of the world holds, which add nothing to the collision and are left out. A failure halfway, such as a triangulation that fails, leaves the body whole.
     std::vector<Body2D> fragments;
     try {
         for (const std::vector<std::vector<math::Vec2>>& piece : split(outlines, local)) {
-            std::vector<std::vector<math::Vec2>> parts = math::Polygon2D::decompose(piece, B2_MAX_POLYGON_VERTICES);
-            std::erase_if(parts, [scale](const std::vector<math::Vec2>& part) { return !isSolid(part, scale); });
+            std::vector<std::vector<math::Vec2>> parts = math::Polygon2D::decompose(piece, Simulation2D::kMaxPolygonPoints);
+            std::erase_if(parts, [&simulation](const std::vector<math::Vec2>& part) { return !simulation.isSolidPolygon(part); });
 
             if (parts.empty()) {
                 continue;
@@ -149,15 +141,6 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     }
 
     return fragments;
-}
-
-bool Fracture2D::isSolid(std::span<const math::Vec2> part, float scale) {
-    std::array<b2Vec2, B2_MAX_POLYGON_VERTICES> points{};
-    for (std::size_t index = 0; index < part.size(); ++index) {
-        points[index] = Box2DConverter::toMeters(part[index], scale);
-    }
-
-    return b2ComputeHull(points.data(), static_cast<int>(part.size())).count > 0;
 }
 
 } // namespace haylen::physics2d

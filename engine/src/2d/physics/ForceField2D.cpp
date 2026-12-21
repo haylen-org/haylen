@@ -1,37 +1,15 @@
 #include "haylen/2d/physics/ForceField2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-#include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
-
-// The dynamic shapes that the overlap query of the area finds, which Box2D hands to the field through the callback of the query.
-class ForceField2D::Overlap final {
-  public:
-    static bool add(b2ShapeId shape, void* context) {
-        // clang-format off
-        return platform::BoundaryGuard::run(__func__, false, [&] {
-            auto& field = *static_cast<ForceField2D*>(context);
-            const b2BodyId body = b2Shape_GetBody(shape);
-            if (!b2Shape_IsSensor(shape) && b2Body_GetType(body) == b2_dynamicBody && field.options.filter.canCollide(Box2DConverter::toCollisionFilter(b2Shape_GetFilter(shape)))) {
-                field.targets.push_back({b2StoreBodyId(body), b2StoreShapeId(shape)});
-            }
-
-            return true;
-        });
-        // clang-format on
-    }
-};
 
 ForceField2D::ForceField2D(World2D& owner, const Options& settings) : world(owner), options(settings) {
     if (options.radius <= 0.0F && options.size.x > 0.0F && options.size.y > 0.0F) {
@@ -175,19 +153,21 @@ float ForceField2D::fade(float distance) const noexcept {
 }
 
 void ForceField2D::gather() {
-    targets.clear();
-    const float scale = world.getPixelsPerMeter();
-    const math::Rect2D bounds = getBounds();
-    const b2AABB box{Box2DConverter::toMeters(bounds.getMin(), scale), Box2DConverter::toMeters(bounds.getMax(), scale)};
-    b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), &Overlap::add, this);
-    std::ranges::sort(targets, [](const Target& lhs, const Target& rhs) { return lhs.body < rhs.body || (lhs.body == rhs.body && lhs.shape < rhs.shape); });
+    const Simulation2D& simulation = world.getSimulation();
+    simulation.overlapParts(getBounds(), Simulation2D::Space::World, targets);
+    // clang-format off
+    std::erase_if(targets, [&](const Simulation2D::Part& part) {
+        return part.sensor || simulation.getBodyType(part.body) != Body2D::Type::Dynamic || !options.filter.canCollide(part.filter);
+    });
+    // clang-format on
+    std::ranges::sort(targets, [](const Simulation2D::Part& lhs, const Simulation2D::Part& rhs) { return lhs.body < rhs.body || (lhs.body == rhs.body && lhs.id < rhs.id); });
 }
 
 void ForceField2D::wake() {
     gather();
 
-    for (const Target& target : targets) {
-        b2Body_SetAwake(b2LoadBodyId(target.body), true);
+    for (const Simulation2D::Part& target : targets) {
+        Body2D(&world, target.body).setAwake(true);
     }
 }
 
@@ -203,9 +183,9 @@ void ForceField2D::update(float) {
     for (std::size_t index = 0; index < targets.size(); ++index) {
         const Body2D body(&world, targets[index].body);
         if (options.kind == Kind::Buoyancy) {
-            floatShape(body, targets[index].shape);
+            floatShape(body, targets[index]);
         } else if (options.kind == Kind::Wind) {
-            blowShape(targets[index].shape);
+            blowShape(targets[index]);
         } else if (index == 0 || targets[index - 1].body != targets[index].body) {
             push(body);
         }
@@ -217,7 +197,7 @@ void ForceField2D::update(float) {
 }
 
 // Pushes a body whose center of mass lies in the area.
-void ForceField2D::push(const Body2D& body) {
+void ForceField2D::push(Body2D body) {
     const math::Vec2 center = body.getWorldCenter();
     if (!contains(center)) {
         return;
@@ -244,18 +224,16 @@ void ForceField2D::push(const Body2D& body) {
     const float mass = body.getMass();
     math::Vec2 force = options.acceleration ? pull * mass : pull;
     force -= (body.getVelocity() - options.flow) * (options.linearDrag * mass);
-    const float scale = world.getPixelsPerMeter();
-    const b2BodyId id = b2LoadBodyId(body.getId());
-    b2Body_ApplyForceToCenter(id, Box2DConverter::toMeters(force, scale), false);
+    body.applyForce(force, std::nullopt, false);
 
     if (options.angularDrag > 0.0F) {
-        b2Body_ApplyTorque(id, -options.angularDrag * b2Body_GetRotationalInertia(id) * b2Body_GetAngularVelocity(id), false);
+        body.applyTorque(-options.angularDrag * body.getInertia() * body.getAngularVelocity(), false);
     }
 }
 
 // Lifts a shape by the weight of the water it displaces, at the centroid of its part under the surface, and drags that part toward the flow.
-void ForceField2D::floatShape(const Body2D& body, std::uint64_t shape) {
-    const std::vector<math::Vec2> outline = outlineOf(shape);
+void ForceField2D::floatShape(Body2D body, const Simulation2D::Part& part) {
+    const std::vector<math::Vec2> outline = outlineOf(part);
     if (outline.size() < 3) {
         return;
     }
@@ -271,66 +249,54 @@ void ForceField2D::floatShape(const Body2D& body, std::uint64_t shape) {
     const math::Vec2 centroid = math::Geometry2D::centroid(submerged);
     math::Vec2 force = world.getGravity() * -displaced;
     force -= (body.getVelocityAt(centroid) - options.flow) * (options.linearDrag * displaced);
-    const b2BodyId id = b2LoadBodyId(body.getId());
-    b2Body_ApplyForce(id, Box2DConverter::toMeters(force, scale), Box2DConverter::toMeters(centroid, scale), false);
+    body.applyForce(force, centroid, false);
 
     if (options.angularDrag > 0.0F) {
         const float share = wet / std::abs(math::Geometry2D::signedArea(outline));
-        b2Body_ApplyTorque(id, -options.angularDrag * share * b2Body_GetRotationalInertia(id) * b2Body_GetAngularVelocity(id), false);
+        body.applyTorque(-options.angularDrag * share * body.getInertia() * body.getAngularVelocity(), false);
     }
 }
 
-// Blows on a shape whose middle lies in the area. Box2D pushes it with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind. Box2D blows only on circles, capsules and polygons.
-void ForceField2D::blowShape(std::uint64_t shape) {
-    const b2ShapeId id = b2LoadShapeId(shape);
-    const float scale = world.getPixelsPerMeter();
-    const math::Vec2 middle = Box2DConverter::toPixels(b2AABB_Center(b2Shape_GetBounds(id)), scale);
+// Blows on a part whose middle lies in the area. The simulation pushes it with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind.
+void ForceField2D::blowShape(const Simulation2D::Part& part) {
+    const math::Vec2 middle = part.bounds.getCenter();
     if (!contains(middle)) {
         return;
     }
 
     const math::Vec2 wind = options.direction.getNormalized() * (options.strength * fade((middle - options.position).getLength()));
-    b2Shape_ApplyWind(id, Box2DConverter::toMeters(wind, scale), options.airDrag, options.lift, false);
+    world.changeSimulation().applyWind(part.id, wind, options.airDrag, options.lift, false);
 }
 
-std::vector<math::Vec2> ForceField2D::outlineOf(std::uint64_t shape) const {
-    const b2ShapeId id = b2LoadShapeId(shape);
-    const b2Transform transform = b2Body_GetTransform(b2Shape_GetBody(id));
-    const float scale = world.getPixelsPerMeter();
+// The part lies in the world, so a round part takes the points of its arcs around its centers there.
+std::vector<math::Vec2> ForceField2D::outlineOf(const Simulation2D::Part& part) {
     std::vector<math::Vec2> points;
     // clang-format off
-    const auto addArc = [&](b2Vec2 center, float radius, float start) {
+    const auto addArc = [&](math::Vec2 center, float start) {
         for (int step = 0; step <= kRoundSteps; ++step) {
             const float angle = start + math::Math::kPi * static_cast<float>(step) / static_cast<float>(kRoundSteps);
-            points.push_back(Box2DConverter::toPixels(b2TransformPoint(transform, {center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius}), scale));
+            points.push_back(center + math::Vec2{std::cos(angle), std::sin(angle)} * part.radius);
         }
     };
     // clang-format on
-    switch (b2Shape_GetType(id)) {
-    case b2_circleShape: {
-        const b2Circle circle = b2Shape_GetCircle(id);
-        addArc(circle.center, circle.radius, 0.0F);
+    switch (part.kind) {
+    case Simulation2D::Part::Kind::Circle:
+        addArc(part.points[0], 0.0F);
         points.pop_back();
-        addArc(circle.center, circle.radius, math::Math::kPi);
+        addArc(part.points[0], math::Math::kPi);
         points.pop_back();
         break;
-    }
-    case b2_capsuleShape: {
-        const b2Capsule capsule = b2Shape_GetCapsule(id);
-        const float axis = std::atan2(capsule.center2.y - capsule.center1.y, capsule.center2.x - capsule.center1.x);
-        addArc(capsule.center2, capsule.radius, axis - math::Math::kHalfPi);
-        addArc(capsule.center1, capsule.radius, axis + math::Math::kHalfPi);
+    case Simulation2D::Part::Kind::Capsule: {
+        const float axis = (part.points[1] - part.points[0]).getAngle();
+        addArc(part.points[1], axis - math::Math::kHalfPi);
+        addArc(part.points[0], axis + math::Math::kHalfPi);
         break;
     }
-    case b2_polygonShape: {
-        const b2Polygon polygon = b2Shape_GetPolygon(id);
-        for (int index = 0; index < polygon.count; ++index) {
-            points.push_back(Box2DConverter::toPixels(b2TransformPoint(transform, polygon.vertices[index]), scale));
-        }
-
+    case Simulation2D::Part::Kind::Polygon:
+        points.assign(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
         break;
-    }
-    default:
+    case Simulation2D::Part::Kind::Segment:
+    case Simulation2D::Part::Kind::ChainSegment:
         break;
     }
 

@@ -1,6 +1,6 @@
 # 📖 `haylen.physics2d`
 
-The module `haylen.physics2d` simulates 2D rigid bodies with Box2D. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, characters, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
+The module `haylen.physics2d` simulates 2D rigid bodies through the backend of each world, which is Box2D unless a plugin selects another one. Use it for anything that must collide, bounce, stack, hang from joints or be found with ray casts and queries, from falling crates to platformer characters and trigger zones. It also builds ropes, ragdolls, vehicles, characters, grabbers, force fields, explosions, destructible terrain, fractures and fluids. The [physics guide](../2d/physics.md) explains worlds, units, stepping, threads and sleeping, and the solutions to the problems that physics games meet most often.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -36,6 +36,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newFluid(world, options)`](#physics2dnewfluidworld-options) | A fluid | [Fluid](#fluid) |
 | [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
 | [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
+| [`physics2d.backends()`](#physics2dbackends) | The names of the registered backends | [Backends](#backends) |
 | [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
 | [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
 
@@ -43,7 +44,23 @@ A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or 
 
 ### Units
 
-Positions, sizes, distances and velocities are in world units, the units of the camera and of sprites, with y pointing down. Angles are in radians. Masses are in kilograms, and forces, impulses, torques and inertias combine kilograms with world units. Each world converts world units to meters for Box2D with its `pixelsPerMeter` scale, so the same numbers give the same motion at every scale. The [units table](../2d/physics.md#units-and-scale) of the guide lists every quantity with an example.
+Positions, sizes, distances and velocities are in world units, the units of the camera and of sprites, with y pointing down. Angles are in radians. Masses are in kilograms, and forces, impulses, torques and inertias combine kilograms with world units. Each world converts world units to meters for its backend with its `pixelsPerMeter` scale, so the same numbers give the same motion at every scale. The [units table](../2d/physics.md#units-and-scale) of the guide lists every quantity with an example.
+
+### Backends
+
+A backend is the physics engine that simulates a world. The built-in backend is `box2d`, and a C++ plugin may register and select another one, as the [guide](../2d/physics.md#backends) explains.
+
+#### physics2d.backends()
+
+Returns the names of the registered backends in alphabetical order, such as `{'box2d'}`. A world takes the selected backend unless the option `backend` of [`physics2d.newWorld`](#physics2dnewworldoptions) names another, so one app simulates some worlds with one backend and others with another. Shapes serve the worlds of every backend.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+print(table.concat(physics2d.backends(), ', ')) -- acme, box2d
+local world = physics2d.newWorld({backend = 'acme'})
+world:addBody({shape = physics2d.newBox({32, 32})})
+```
 
 ### Categories
 
@@ -821,7 +838,7 @@ print(terrain.columns, terrain.rows, terrain.cellSize, terrain.bounds.width, ter
 
 Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
 
-Cells that meet near the impact point can leave slivers thinner than the tolerance of Box2D, about 0.02 meters. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Cells that meet near the impact point can leave slivers thinner than the simulation of the world holds, about 0.02 meters with the backend `box2d`. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -869,7 +886,7 @@ A `Fluid2D`, named `haylen.Fluid2D` in messages, is a liquid of particles. The f
 
 Creates a `Fluid`. Its particles keep the density of particles half a smoothing radius apart, with the position based density constraints of particle fluids, so the liquid barely compresses under its own weight. They collide with the shapes of the world, and they push the dynamic bodies they hit, so crates float on the liquid or sink by their density.
 
-The particles are not bodies. The fluid keeps them in flat arrays and moves them inside every `world:step()`, after Box2D advances the bodies, with its passes spread over the job system. Some rules follow from this:
+The particles are not bodies. The fluid keeps them in flat arrays and moves them inside every `world:step()`, after the simulation advances the bodies, with its passes spread over the job system. Some rules follow from this:
 
 - The particles collide with the solid shapes that pass their filter, and with chains from the side the chains collide on.
 - Sensors, ray casts and queries never see the particles.
@@ -1095,7 +1112,7 @@ A world has many methods. This section describes those that step and read the wo
 | Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryPoint`](#worldquerypointpoint-filter-results), [`world:queryCircle`](#worldquerycirclecircle-filter-results), [`world:queryRect`](#worldqueryrectrect-filter-results), [`world:overlapShape`](#worldoverlapshapeshape-position-options-results) and [`world:pick`](#worldpickpoint-options-results) |
-| Ray and shape casts | [`world:raycast`](#worldraycastray-filter), [`world:raycastAny`](#worldraycastanyray-filter), [`world:raycastAll`](#worldraycastallray-filter-results), [`world:castShape`](#worldcastshapeshape-position-motion-options), [`world:castShapeAny`](#worldcastshapeanyshape-position-motion-options), [`world:castShapeAll`](#worldcastshapeallshape-position-motion-options-results), [`world:bounceRay`](#worldbouncerayray-bounces-filter), [`world:rayFan`](#worldrayfanorigin-angle-spread-count-length-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:predictPath`](#worldpredictpathposition-velocity-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
+| Ray and shape casts | [`world:raycast`](#worldraycastray-filter), [`world:raycastAny`](#worldraycastanyray-filter), [`world:raycastAll`](#worldraycastallray-filter-results), [`world:castShape`](#worldcastshapeshape-position-motion-options), [`world:castShapeAny`](#worldcastshapeanyshape-position-motion-options), [`world:castShapeAll`](#worldcastshapeallshape-position-motion-options-results), [`world:bounceRay`](#worldbouncerayray-bounces-filter), [`world:rayFan`](#worldrayfanorigin-angle-spread-count-length-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:raycastBatchAsync`](#worldraycastbatchasyncbatch-filter), [`world:predictPath`](#worldpredictpathposition-velocity-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
 | Events | [`world:on`](#worldonevent-listener-options) with the events [`contactBegin`](#contactbeginfirst-second-contact), [`contactEnd`](#contactendfirst-second-contact), [`hit`](#hitfirst-second-contact), [`sensorBegin`](#sensorbeginsensor-visitor-shapes), [`sensorEnd`](#sensorendsensor-visitor-shapes) and [`jointBreak`](#jointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
 
@@ -1106,7 +1123,8 @@ Creates an empty world and returns it. The table `options` is optional, and an u
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `gravity` | Vec2 or `{x, y}` | `{0, 980}` | Gravity in world units per second squared. |
-| `pixelsPerMeter` | number | `64` | World units in one Box2D meter. It must be positive. |
+| `backend` | string | The selected backend | The name of the [backend](#backends) that simulates the world. A name that no backend has raises `No 2D physics backend is named "<name>". The registered backends are "<names>".`. |
+| `pixelsPerMeter` | number | `64` | World units in one meter of the simulation. It must be positive. |
 | `subSteps` | integer | `4` | Solver sub-steps per step, from 1 to 64. More sub-steps make stacks and joints stiffer and cost more. |
 | `threads` | integer | The workers of the job system, at most `4` | Threads that step the world, at least 1, of which the world uses at most 32. The [guide](../2d/physics.md#threads) explains when a world uses them. |
 | `continuous` | boolean | `true` | Sweeps fast dynamic bodies against static shapes, so they never pass through thin walls and floors. The body option `bullet` extends the sweep to dynamic and kinematic shapes. |
@@ -1120,9 +1138,9 @@ Creates an empty world and returns it. The table `options` is optional, and an u
 | `hitThreshold` | number | `pixelsPerMeter` | Impacts slower than this, in world units per second, raise no `hit` event. |
 | `owner` | table or userdata | the default owner | The owner of the world, such as the scene that simulates it. The world ends with its owner, as [`world:destroy()`](#worlddestroy) ends it, and the [physics drawing](debug.md#drawings) shows it until then. |
 
-The scale, the threads and `interpolate` stay as the world was created. Every other option is also a [world property](#world-properties) that changes while the world runs. The speeds you leave out keep the values Box2D is tuned for in meters. That is a speed limit of 400 meters per second, overlaps pushed apart at up to 3 meters per second, and bounces and hits from 1 meter per second.
+The backend, the scale, the threads and `interpolate` stay as the world was created. Every other option is also a [world property](#world-properties) that changes while the world runs. The speeds you leave out keep the values the backend is tuned for, which for `box2d` are in meters. That is a speed limit of 400 meters per second, overlaps pushed apart at up to 3 meters per second, and bounces and hits from 1 meter per second.
 
-A scale that is not positive, a sub-step count outside 1 to 64 or fewer than one thread raise `A physics world needs positive pixels per meter, from 1 to 64 sub-steps and at least one thread.`. Box2D holds a limited number of worlds at once, 128 by default. A world beyond them raises `Too many physics worlds exist at once to create another one.`.
+A scale that is not positive, a sub-step count outside 1 to 64 or fewer than one thread raise `A physics world needs positive pixels per meter, from 1 to 64 sub-steps and at least one thread.`. The backend `box2d` holds a limited number of worlds at once, 128 by default, as Box2D does. A world beyond them raises `Too many physics worlds exist at once to create another one.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1301,15 +1319,15 @@ Returns a table with the counts of the world and the times, in milliseconds, of 
 | `bodies` | Bodies in the world. |
 | `awakeBodies` | Bodies that are awake. |
 | `shapes` | Parts of the shapes of every body, one for each circle, box, capsule, segment, convex piece of a polygon and segment of a chain. |
-| `contacts` | Contacts that Box2D tracks between shapes whose bounds overlap, touching or not. |
+| `contacts` | Contacts that the simulation tracks between shapes whose bounds overlap, touching or not. |
 | `joints` | Joints in the world. |
 | `islands` | Islands, the groups of bodies joined by contacts and joints that sleep and wake together. |
-| `stepMilliseconds` | Time of the whole Box2D step. |
+| `stepMilliseconds` | Time of the whole step of the simulation. |
 | `collideMilliseconds` | Time spent finding and updating contacts. |
 | `solveMilliseconds` | Time spent solving contacts and joints and moving the bodies. |
 | `continuousMilliseconds` | Part of the solve spent sweeping bullets. |
 | `sleepMilliseconds` | Part of the solve spent putting islands to sleep. |
-| `hookMilliseconds` | Time that the vehicles, force fields and fluids of the world took in the step, outside the Box2D step. |
+| `hookMilliseconds` | Time that the vehicles, force fields and fluids of the world took in the step, outside the step of the simulation. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1384,6 +1402,7 @@ scene.push({
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `gravity` | Vec2 | read and write | Gravity in world units per second squared. Writing takes a `Vec2` or a table `{x, y}` and wakes every body. |
+| `backend` | string | read | The name of the [backend](#backends) that simulates the world. |
 | `destroyed` | boolean | read | Whether [`world:destroy()`](#worlddestroy) ended the world. |
 | `bodyCount` | integer | read | Number of bodies in the world. |
 | `awakeBodyCount` | integer | read | Number of bodies that are awake. |
@@ -1477,7 +1496,7 @@ Every query and cast takes an optional filter table, or an options table that ho
 | `mask` | integer or list | every category | The categories the query finds. A part of a body is found when its category shares a bit with the mask, whatever the mask of the part. The value is the name of a [category](#categories), a whole number of 32 bits, from `0` to `0xFFFFFFFF`, or a list of both, which the query joins into one mask. Another value raises `The option "mask" of a 2D physics query takes the names of categories or whole numbers of 32 bits.`. |
 | `sensors` | boolean | `false` | Finds sensors too. Without it, queries and casts pass through sensor bodies and the sensor children of compounds, so a trigger zone never blocks a shot. |
 | `ignore` | Body2D or list | none | A body, or a list of bodies, that the query never finds, such as the character that casts the ray. Each one must be a live body of the world, or the query raises `The bodies that a 2D physics query ignores must be live bodies of its world.`. Another value raises `The option "ignore" of "<function>" is invalid: table expected, got <type>.`. |
-| `accept` | function | none | Casts only. The cast calls it with each [hit table](#hit-tables) that passes the other keys, in order from the start of the cast. A `true` result takes the hit, and another result skips it and keeps looking, such as a shot that passes through glass. It runs after the cast left Box2D, so it may run any code, even code that changes the world. An error raised by it propagates out of the cast. A value that is not a function raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. The queries, `world:pick`, `world:overlapShape`, `world:raycastBatch` and `world:predictPath` do not take it. |
+| `accept` | function | none | Casts only. The cast calls it with each [hit table](#hit-tables) that passes the other keys, in order from the start of the cast. A `true` result takes the hit, and another result skips it and keeps looking, such as a shot that passes through glass. It runs after the cast left the simulation, so it may run any code, even code that changes the world. An error raised by it propagates out of the cast. A value that is not a function raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. The queries, `world:pick`, `world:overlapShape`, `world:raycastBatch` and `world:predictPath` do not take it. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1568,7 +1587,7 @@ end
 
 #### world:queryRect(rect, filter, results)
 
-Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Only the bounding boxes of Box2D answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
+Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Only the bounding boxes of the parts answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1797,6 +1816,35 @@ world:raycastBatch(batch)
 batch:readHits(hits)
 
 print(hits[1], hits[2], batch:body(1).type)
+```
+
+#### world:raycastBatchAsync(batch, filter)
+
+Casts a [`RayBatch2D`](#raybatch2d) on the workers of the job system while the frames go on and returns a promise that resolves with the batch once every ray is cast. Until then the batch takes no change and holds no hits. A call that changes the world, such as a step, first finishes the casts, so the batch always sees the world as it was when the call began. The filter is the one of [`world:raycastBatch`](#worldraycastbatchbatch-filter), and it also takes two keys of the call:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A world destroyed before the casts reach the frame thread rejects the promise with the code `cancelled` and `The call "world:raycastBatchAsync" was cancelled because its world was destroyed.`, since the hits name bodies of a world that is gone.
+
+```lua
+local async = require('async')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 400})})
+local lidar = physics2d.newRayBatch(90)
+for index = 1, lidar.size do
+    local angle = math.rad(index * 2 - 90)
+    lidar:setRay(index, require('haylen.math').ray2d({0, 0}, {math.cos(angle), math.sin(angle)}, 1000))
+end
+
+async.spawn(function()
+    local cast = world:raycastBatchAsync(lidar):await()
+    print(cast:hit(45).distance)
+end)
 ```
 
 #### world:predictPath(position, velocity, options)
@@ -2986,7 +3034,7 @@ Connects the bodies `a` and `b` of this world with a joint of the given `type` a
 
 Mouse joints have their own values for the settings left at 0. Their `hertz` is 4 and their `dampingRatio` is 1. Their `maxMotorForce` is a pull that accelerates `b` at up to `1000 * pixelsPerMeter` units per second squared. They also keep `b` from spinning around the point they hold, with a torque of a hundredth of their pull at the radius of gyration of `b`, the distance from its center of mass at which its whole mass would turn the same way. Motor joints drive both their offset and their angle with a `hertz` of 10 and a `dampingRatio` of 1 when those are left at 0, which closes most of the gap within a frame. Their spring pulls with at most `maxMotorForce` and turns with at most `maxMotorTorque`, so a motor joint without them does nothing. Filter joints ignore every option. Every setting also changes while the joint runs, as [Joint2D properties](#joint2d-properties) lists.
 
-Box2D checks limits even while `enableLimit` is `false`. So the joint is not created when its limits are out of range:
+The world checks limits even while `enableLimit` is `false`. So the joint is not created when its limits are out of range:
 
 - A distance joint shorter than 0.005 meters raises `A distance joint needs a length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter. The default options put both anchors at `0, 0`, which is too short, so give a distance joint its anchors or a `length`.
 - Revolute limits must lie within 0.99 pi radians of zero, with `lower` not above `upper`. Otherwise the call raises `A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.`.
@@ -3170,7 +3218,7 @@ print(fan.motorSpeed) -- -4.0
 
 ### Breaking joints
 
-A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units. Box2D checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after Box2D advances the bodies. It then raises [`jointBreak`](#jointbreakjoint-info) with it, in the order of the joints. Without a listener the joint breaks all the same.
+A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after the simulation advances the bodies. It then raises [`jointBreak`](#jointbreakjoint-info) with it, in the order of the joints. Without a listener the joint breaks all the same.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3195,7 +3243,7 @@ scene.push({
 
 ## RayBatch2D
 
-A `RayBatch2D`, named `haylen.RayBatch2D` in messages, holds rays that [`world:raycastBatch()`](#worldraycastbatchbatch-filter) casts together, with the closest hit of each ray from the last cast. The function `physics2d.newRayBatch` makes one. Rays count from 1. An index outside the batch raises a bad argument error with `the ray index is outside the batch`. The batch keeps its buffers, so casting the same number of rays again reuses them. The rays and the hits also move through a [`FloatBuffer`](collections.md#float-buffers) of [`haylen.collections`](collections.md) in one call each, so thousands of rays need no call and no table for each one.
+A `RayBatch2D`, named `haylen.RayBatch2D` in messages, holds rays that [`world:raycastBatch()`](#worldraycastbatchbatch-filter) and [`world:raycastBatchAsync()`](#worldraycastbatchasyncbatch-filter) cast together, with the closest hit of each ray from the last cast. The function `physics2d.newRayBatch` makes one. Rays count from 1. An index outside the batch raises a bad argument error with `the ray index is outside the batch`. The batch keeps its buffers, so casting the same number of rays again reuses them. The rays and the hits also move through a [`FloatBuffer`](collections.md#float-buffers) of [`haylen.collections`](collections.md) in one call each, so thousands of rays need no call and no table for each one. A change to a batch that a world casts in the background raises `A 2D physics world casts the ray batch now, so it takes no change until the cast ends.`, and reading its hits then raises `A 2D physics world casts the ray batch now, so its hits are ready once the cast ends.`, since the threads of the cast write them.
 
 ### batch:setRay(index, ray)
 
@@ -3311,6 +3359,7 @@ print(hits[1], hits[7]) -- 1.0 0.0
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `size` | integer | read and write | Number of rays. Growing the batch adds rays of length zero and keeps the rays it holds. A size past 1048576 raises `A ray batch holds at most 1048576 rays.`. |
+| `casting` | boolean | read | Whether a world casts the batch in the background now. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3636,7 +3685,7 @@ A `ForceField2D`, named `haylen.ForceField2D` in messages, is an area of the wor
 
 ### physics2d.newForceField(world, options)
 
-Creates a `ForceField2D`. It pushes the bodies inside it every step, before Box2D advances them, in C++ without a call per body.
+Creates a `ForceField2D`. It pushes the bodies inside it every step, before the simulation advances them, in C++ without a call per body.
 
 - A `'radial'` field pulls toward its center, like a magnet, an attractor or the gravity of a planet. A negative strength pushes away.
 - A `'directional'` field pushes one way, like wind or a jet of air.
@@ -3999,7 +4048,8 @@ Invalid input raises Lua errors with these messages.
 | `The type "haylen.Body2D" has no member "<name>".` | A member of a body, shape, joint, world or helper does not exist. The type name changes with the userdata. |
 | `The type "haylen.Body2D" has no writable property "<name>".` | A read-only property was written. The type name changes with the userdata. |
 | `A physics world needs positive pixels per meter, from 1 to 64 sub-steps and at least one thread.` | The function `physics2d.newWorld()` got a bad scale, sub-step count or thread count. |
-| `Too many physics worlds exist at once to create another one.` | The function `physics2d.newWorld()` ran while Box2D holds as many worlds as it can. |
+| `No 2D physics backend is named "<name>". The registered backends are "<names>".` | The option `backend` of `physics2d.newWorld()` names no registered backend. |
+| `Too many physics worlds exist at once to create another one.` | The function `physics2d.newWorld()` ran while the backend `box2d` holds as many worlds as it can. |
 | `A physics world takes from 1 to 64 sub-steps.` | The property `world.subSteps` got a count outside 1 to 64. |
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |
 | `A physics world needs a positive contact stiffness.` | The property `world.contactHertz` got a value that is not positive. |
@@ -4026,6 +4076,9 @@ Invalid input raises Lua errors with these messages.
 | `A fan casts at most 65536 rays.` | The method `world:rayFan()` got more than 65536 rays. |
 | `A ray batch holds at most 1048576 rays.` | The function `physics2d.newRayBatch()` or the property `batch.size` got more than 1048576 rays. |
 | `the ray index is outside the batch` | A method of a ray batch got an index outside the batch. It comes inside a bad argument error. |
+| `A 2D physics world casts the ray batch now, so it takes no change until the cast ends.` | A method of a ray batch changed a batch that `world:raycastBatchAsync()` casts. |
+| `A 2D physics world casts the ray batch now, so its hits are ready once the cast ends.` | A method of a ray batch read the hits of a batch that `world:raycastBatchAsync()` casts. |
+| `A 2D physics world casts a ray batch in the background only with the job system of the engine.` | The method `world:raycastBatchAsync()` ran on a world without the job system of the engine, which only a world of C++ lacks. |
 | `The rays of a ray batch take five floats for each ray: the origin, the direction and the length.` | The buffer of `batch:writeRays()` holds too few values. |
 | `The hits of a ray batch take six floats for each ray: whether it hit, the distance, the point and the normal.` | The buffer of `batch:readHits()` holds too few values. |
 | `the first position is outside the buffer` | The `first` of `batch:writeRays()` or `batch:readHits()` lies outside the buffer. It comes inside a bad argument error. |

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
@@ -23,7 +24,8 @@ class BodyMotionTest : public ::testing::Test {
         return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{4000.0F, 20.0F}}), .position = {0.0F, y}});
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
 };
 
 TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
@@ -53,7 +55,7 @@ TEST_F(BodyMotionTest, KinematicPlatformsMovedToTargetsCarryBodies) {
 }
 
 TEST_F(BodyMotionTest, ReportsTheVelocityOfWorldPoints) {
-    World2D space({.gravity = {}});
+    World2D space({.gravity = {}}, backend);
     const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{50.0F}), .position = {0.0F, 0.0F}, .velocity = {10.0F, 0.0F}, .angularVelocity = 2.0F});
     const math::Vec2 rim = wheel.getVelocityAt({0.0F, 50.0F});
     EXPECT_NEAR(rim.x, 10.0F - 100.0F, 0.01F);
@@ -92,7 +94,7 @@ TEST_F(BodyMotionTest, RollingResistanceStopsBalls) {
 }
 
 TEST_F(BodyMotionTest, FastRotationLetsWheelsSpinPastAnEighthOfATurnPerStep) {
-    World2D space({.gravity = {}});
+    World2D space({.gravity = {}}, backend);
     const std::shared_ptr<const CollisionShape2D> wheel = CollisionShape2D::make(CollisionShape2D::Circle{10.0F});
     const Body2D slow = space.addBody({.shape = wheel, .angularVelocity = 100.0F});
     const Body2D fast = space.addBody({.shape = wheel, .angularVelocity = 100.0F, .fastRotation = true});
@@ -148,8 +150,8 @@ TEST_F(BodyMotionTest, ListsItsContactsAndTheBodiesInsideSensors) {
 }
 
 TEST_F(BodyMotionTest, OpenChainsCollideAlongEveryListedSegment) {
-    // A ball thrown at the last segment of an open chain, which Box2D would leave without collision, bounces back.
-    World2D space({.gravity = {}});
+    // A ball thrown at the last segment of an open chain, which a chain whose end segments only guide their neighbors would leave without collision, bounces back.
+    World2D space({.gravity = {}}, backend);
     Body2D walls = space.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = {{300.0F, 100.0F}, {100.0F, 100.0F}, {100.0F, -100.0F}}})});
     const Body2D ball = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .material = {.restitution = 1.0F}, .velocity = {400.0F, 0.0F}});
 

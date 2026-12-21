@@ -1,4 +1,4 @@
-#include "2d/physics/StepTasks2D.hpp"
+#include "2d/physics/box2d/StepTasks2D.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -6,7 +6,7 @@
 #include "haylen/core/JobSystem.hpp"
 #include "platform/BoundaryGuard.hpp"
 
-namespace haylen::physics2d {
+namespace haylen::physics2d::box2d {
 
 StepTasks2D::StepTasks2D(core::JobSystem& jobSystem) noexcept : jobs(jobSystem) {}
 
@@ -56,4 +56,4 @@ void StepTasks2D::finish(void* userTask, void* userContext) {
     // clang-format on
 }
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics2d::box2d

@@ -7,7 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/MarchingSquares.hpp"

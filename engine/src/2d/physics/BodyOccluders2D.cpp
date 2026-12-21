@@ -1,70 +1,57 @@
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
 
-#include <box2d/box2d.h>
-
+#include <cstddef>
 #include <utility>
 
-#include "2d/physics/BodyParts2D.hpp"
-#include "2d/physics/Box2DConverter.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
 std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World2D& world, const Body2D& body) {
-    const float scale = world.getPixelsPerMeter();
-    const auto pixels = [scale](b2Vec2 value) { return Box2DConverter::toPixels(value, scale); };
     const lighting2d::Occluder placed{.position = body.getPosition(), .rotation = body.getRotation()};
+    std::vector<Simulation2D::Part> parts;
+    world.getSimulation().readParts(body.getId(), Simulation2D::Space::Body, parts);
 
     std::vector<lighting2d::Occluder> occluders;
-    for (const b2ShapeId id : BodyParts2D::read(body.getId())) {
+    for (const Simulation2D::Part& part : parts) {
         lighting2d::Occluder occluder = placed;
-        switch (b2Shape_GetType(id)) {
-        case b2_polygonShape: {
-            const b2Polygon polygon = b2Shape_GetPolygon(id);
-            for (int index = 0; index < polygon.count; ++index) {
-                occluder.points.push_back(pixels(polygon.vertices[index]));
-            }
-
+        switch (part.kind) {
+        case Simulation2D::Part::Kind::Polygon:
+            occluder.points.assign(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
             break;
-        }
-        case b2_circleShape: {
-            const b2Circle circle = b2Shape_GetCircle(id);
+        case Simulation2D::Part::Kind::Circle:
             for (int index = 0; index < kCurveSegments; ++index) {
-                occluder.points.push_back(pixels(circle.center) + math::Vec2::fromAngle(math::Math::kTau * static_cast<float>(index) / static_cast<float>(kCurveSegments), circle.radius * scale));
+                occluder.points.push_back(part.points[0] + math::Vec2::fromAngle(math::Math::kTau * static_cast<float>(index) / static_cast<float>(kCurveSegments), part.radius));
             }
 
             break;
-        }
-        case b2_capsuleShape: {
+        case Simulation2D::Part::Kind::Capsule: {
             // Each cap is half a circle around its center, turned away from the other center.
-            const b2Capsule capsule = b2Shape_GetCapsule(id);
-            const math::Vec2 first = pixels(capsule.center1);
-            const math::Vec2 second = pixels(capsule.center2);
+            const math::Vec2 first = part.points[0];
+            const math::Vec2 second = part.points[1];
             const float facing = (second - first).getAngle();
             const int half = kCurveSegments / 2;
             for (int index = 0; index <= half; ++index) {
-                occluder.points.push_back(second + math::Vec2::fromAngle(facing - math::Math::kHalfPi + math::Math::kPi * static_cast<float>(index) / static_cast<float>(half), capsule.radius * scale));
+                occluder.points.push_back(second + math::Vec2::fromAngle(facing - math::Math::kHalfPi + math::Math::kPi * static_cast<float>(index) / static_cast<float>(half), part.radius));
             }
 
             for (int index = 0; index <= half; ++index) {
-                occluder.points.push_back(first + math::Vec2::fromAngle(facing + math::Math::kHalfPi + math::Math::kPi * static_cast<float>(index) / static_cast<float>(half), capsule.radius * scale));
+                occluder.points.push_back(first + math::Vec2::fromAngle(facing + math::Math::kHalfPi + math::Math::kPi * static_cast<float>(index) / static_cast<float>(half), part.radius));
             }
 
             break;
         }
-        case b2_segmentShape: {
-            const b2Segment segment = b2Shape_GetSegment(id);
-            occluder.points = {pixels(segment.point1), pixels(segment.point2)};
+        case Simulation2D::Part::Kind::Segment:
+            occluder.points = {part.points[0], part.points[1]};
             occluder.closed = false;
             break;
-        }
-        case b2_chainSegmentShape: {
+        case Simulation2D::Part::Kind::ChainSegment: {
             // The segments of a chain come one after another, so each one extends the chain the previous one started.
-            const b2Segment segment = b2Shape_GetChainSegment(id).segment;
-            const math::Vec2 from = pixels(segment.point1);
-            const math::Vec2 to = pixels(segment.point2);
+            const math::Vec2 from = part.points[0];
+            const math::Vec2 to = part.points[1];
             if (!occluders.empty() && !occluders.back().closed && occluders.back().points.back() == from) {
                 occluders.back().points.push_back(to);
                 continue;
@@ -79,8 +66,6 @@ std::vector<lighting2d::Occluder> BodyOccluders2D::build(const World2D& world, c
             occluder.closed = false;
             break;
         }
-        default:
-            continue;
         }
 
         occluders.push_back(std::move(occluder));

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "2d/physics/TileLayerCollision2D.hpp"
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -45,14 +46,15 @@ class TileLayerCollision2DTest : public ::testing::Test {
         }
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
     Body2D floor = world.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D collision{floor, 1, {}, {kCell, kCell}};
 };
 
 TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
     // A box sliding over a floor of one box per tile catches on the first joint, and over the merged floor it keeps its speed.
-    World2D separate;
+    World2D separate{{}, backend};
     const std::shared_ptr<const CollisionShape2D> tile = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}});
     CollisionShape2D::Compound tiles;
     for (int column = -5; column < 100; ++column) {
@@ -97,7 +99,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     }
 
     // The loop around the hole holds a ball thrown inside it.
-    World2D space({.gravity = {}});
+    World2D space({.gravity = {}}, backend);
     Body2D ground = space.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D ring(ground, 1, {}, {kCell, kCell});
     for (int row = 0; row < 3; ++row) {

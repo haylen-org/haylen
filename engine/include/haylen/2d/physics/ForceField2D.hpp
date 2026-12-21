@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -92,13 +93,6 @@ class ForceField2D final {
     }
 
   private:
-    class Overlap;
-
-    struct Target {
-        std::uint64_t body = 0;
-        std::uint64_t shape = 0;
-    };
-
     // Circles and capsules become polygons with this many points on each half turn when they are clipped against water.
     static constexpr int kRoundSteps = 8;
 
@@ -109,17 +103,18 @@ class ForceField2D final {
     void gather();
     void wake();
     void update(float deltaSeconds);
-    void push(const Body2D& body);
-    void floatShape(const Body2D& body, std::uint64_t shape);
-    void blowShape(std::uint64_t shape);
-    [[nodiscard]] std::vector<math::Vec2> outlineOf(std::uint64_t shape) const;
+    void push(Body2D body);
+    void floatShape(Body2D body, const Simulation2D::Part& part);
+    void blowShape(const Simulation2D::Part& part);
+    [[nodiscard]] static std::vector<math::Vec2> outlineOf(const Simulation2D::Part& part);
     // Clips a polygon against the convex area of the field.
     [[nodiscard]] std::vector<math::Vec2> clip(std::vector<math::Vec2> polygon) const;
 
     World2D& world;
     Options options;
     std::vector<math::Vec2> area;
-    std::vector<Target> targets;
+    // The dynamic parts in the bounds of the area, in the world, sorted by their bodies.
+    std::vector<Simulation2D::Part> targets;
     std::size_t bodyCount = 0;
     std::uint64_t hook = 0;
 };

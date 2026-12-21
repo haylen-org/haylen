@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/physics/BackendRegistry2D.hpp"
 #include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -24,7 +25,7 @@ class World2D;
 
 namespace haylen::physics2d {
 
-// Makes the Box2D worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world, and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+// Holds the backends of 2D physics, with the built-in `box2d` registered as the selected one, and makes the worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
@@ -57,6 +58,10 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
+    [[nodiscard]] BackendRegistry2D& getBackends() noexcept {
+        return backends;
+    }
+
     // The settings of `haylen.json` that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`, unless the section names them.
     [[nodiscard]] const WorldSettings2D& getDefaultSettings() const noexcept {
         return defaults;
@@ -67,8 +72,9 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
         return categories;
     }
 
-    // Makes a world on the job system of the engine, which the debug drawing shows and whose awake bodies ask for the frames of an app that redraws on change while it lives and is not destroyed. Throws as `World2D` does.
+    // Makes a world with the selected backend, or with a backend of `getBackends`, on the job system of the engine, which the debug drawing shows and whose awake bodies ask for the frames of an app that redraws on change while it lives and is not destroyed. Throws as `World2D` does.
     [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings);
+    [[nodiscard]] std::shared_ptr<World2D> createWorld(const WorldSettings2D& settings, Backend2D& backend);
 
   private:
     // Whether a world that its owner does not hold has awake bodies, which move at its next step.
@@ -81,6 +87,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     void pruneWorlds();
 
     core::JobSystem* jobs = nullptr;
+    BackendRegistry2D backends;
     WorldSettings2D defaults;
     CollisionCategories2D categories;
     std::vector<std::weak_ptr<World2D>> worlds;

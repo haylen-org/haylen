@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.physics2d`, the worlds of Box2D with their bodies, joints and helpers.
+// Installs `haylen.physics2d`, the worlds of 2D physics with their bodies, joints and helpers.
 class Physics2DModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

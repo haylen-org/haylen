@@ -92,7 +92,7 @@ class CollisionShape2D final {
     }
 
   private:
-    // Box2D holds at most this many points in one convex polygon.
+    // A convex piece of a polygon holds at most this many points, as many as `Simulation2D::kMaxPolygonPoints`, so every backend builds a piece as one part.
     static constexpr std::size_t kMaxPieceVertices = 8;
 
     static void requirePositive(const char* message, float value);

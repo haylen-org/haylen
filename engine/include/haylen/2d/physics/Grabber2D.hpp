@@ -64,7 +64,7 @@ class Grabber2D final {
     Body2D held;
     Joint2D joint;
     math::Vec2 target{};
-    // The held point in the space of the body, in meters.
+    // The held point in the space of the body.
     math::Vec2 handle{};
     std::vector<Body2D> picked;
 };

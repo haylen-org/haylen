@@ -1,12 +1,11 @@
 #include "haylen/2d/physics/Vehicle2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
 
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 
@@ -102,28 +101,21 @@ void Vehicle2D::applyControls() {
     }
 }
 
-// Box2D lists only the contacts that touch, so one is enough.
 bool Vehicle2D::isGrounded() const {
-    // clang-format off
-    return std::ranges::any_of(wheels, [](const Body2D& wheel) {
-        b2ContactData contact{};
-        return wheel.isValid() && b2Body_GetContactData(b2LoadBodyId(wheel.getId()), &contact, 1) > 0;
-    });
-    // clang-format on
+    const Simulation2D& simulation = world.getSimulation();
+    return std::ranges::any_of(wheels, [&simulation](const Body2D& wheel) { return wheel.isValid() && simulation.isTouching(wheel.getId()); });
 }
 
 float Vehicle2D::getSpeed() const {
     return math::Vec2::dot(chassis.getVelocity(), math::Vec2::fromAngle(chassis.getRotation()));
 }
 
-// The compression of a wheel is how far it rose along the suspension axis from where it started.
+// The compression of a wheel is how far it rose along the suspension axis from where it started, in world units.
 float Vehicle2D::getCompression(std::size_t wheel) const {
-    const b2BodyId body = b2LoadBodyId(chassis.getId());
-    const float scale = world.getPixelsPerMeter();
-    const b2Vec2 anchor = b2Body_GetWorldPoint(body, {axles[wheel].x / scale, axles[wheel].y / scale});
-    const b2Vec2 axis = b2Body_GetWorldVector(body, {0.0F, 1.0F});
-    const b2Vec2 offset = b2Sub(b2Body_GetPosition(b2LoadBodyId(wheels[wheel].getId())), anchor);
-    return -b2Dot(offset, axis);
+    const Simulation2D& simulation = world.getSimulation();
+    const math::Vec2 anchor = simulation.toWorldPoint(chassis.getId(), axles[wheel]);
+    const math::Vec2 axis = simulation.toWorldVector(chassis.getId(), {0.0F, 1.0F});
+    return -math::Vec2::dot(wheels[wheel].getPosition() - anchor, axis);
 }
 
 void Vehicle2D::update(float) {
@@ -131,11 +123,10 @@ void Vehicle2D::update(float) {
         return;
     }
 
-    const b2BodyId body = b2LoadBodyId(chassis.getId());
     if (!isGrounded()) {
         if (throttle != 0.0F) {
             // The throttle lifts the nose in the air, which turns the chassis counter-clockwise on screen.
-            b2Body_ApplyTorque(body, -throttle * options.airControl * b2Body_GetRotationalInertia(body), true);
+            chassis.applyTorque(-throttle * options.airControl * chassis.getInertia(), true);
         }
 
         return;
@@ -147,16 +138,16 @@ void Vehicle2D::update(float) {
 
     // The coupling pushes the more compressed axle up and the other one down, like a bar between the springs, which resists pitching and leaves bumps that lift both wheels alone.
     const float omega = math::Math::kTau * options.suspensionHertz;
-    const float stiffness = options.antiRoll * b2Body_GetMass(body) * 0.5F * omega * omega;
+    const float stiffness = options.antiRoll * chassis.getMass() * 0.5F * omega * omega;
     const float force = stiffness * (getCompression(1) - getCompression(0));
-    const b2Vec2 axis = b2Body_GetWorldVector(body, {0.0F, 1.0F});
-    const float scale = world.getPixelsPerMeter();
+    const Simulation2D& simulation = world.getSimulation();
+    const math::Vec2 axis = simulation.toWorldVector(chassis.getId(), {0.0F, 1.0F});
     for (std::size_t index = 0; index < wheels.size(); ++index) {
         const float sign = index == 1 ? 1.0F : -1.0F;
-        const b2Vec2 push = b2MulSV(sign * force, axis);
-        const b2Vec2 anchor = b2Body_GetWorldPoint(body, {axles[index].x / scale, axles[index].y / scale});
-        b2Body_ApplyForce(body, b2Neg(push), anchor, true);
-        b2Body_ApplyForceToCenter(b2LoadBodyId(wheels[index].getId()), push, true);
+        const math::Vec2 push = axis * (sign * force);
+        const math::Vec2 anchor = simulation.toWorldPoint(chassis.getId(), axles[index]);
+        chassis.applyForce(-push, anchor, true);
+        wheels[index].applyForce(push, std::nullopt, true);
     }
 }
 

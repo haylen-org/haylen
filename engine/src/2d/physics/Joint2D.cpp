@@ -1,22 +1,21 @@
 #include "haylen/2d/physics/Joint2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
-#include "2d/physics/Box2DConverter.hpp"
+#include "2d/physics/ValueValidator2D.hpp"
+#include "2d/physics/WorldSlots2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
 
-Joint2D::Joint2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldHandle(owner != nullptr ? owner->handle : 0), id(handle) {}
+Joint2D::Joint2D(World2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
 
-std::uint64_t Joint2D::checkedId() const {
-    if (world != nullptr && !b2World_IsValid(b2LoadWorldId(worldHandle))) {
+World2D& Joint2D::checkedWorld() const {
+    if (world != nullptr && !WorldSlots2D::isLive(worldKey)) {
         throw std::logic_error("The physics world of the joint was destroyed.");
     }
 
@@ -24,615 +23,293 @@ std::uint64_t Joint2D::checkedId() const {
         throw std::logic_error("The physics joint was destroyed.");
     }
 
-    return id;
+    return *world;
 }
 
-std::uint64_t Joint2D::checkedId(std::initializer_list<Type> types, const char* message) const {
-    const std::uint64_t checked = checkedId();
-
+World2D& Joint2D::checkedWorld(std::initializer_list<Type> types, const char* message) const {
+    World2D& owner = checkedWorld();
     if (std::ranges::find(types, getType()) == types.end()) {
         throw std::logic_error(message);
     }
 
-    return checked;
-}
-
-float Joint2D::getScale() const noexcept {
-    return world->getPixelsPerMeter();
+    return owner;
 }
 
 bool Joint2D::isValid() const noexcept {
-    return world != nullptr && b2World_IsValid(b2LoadWorldId(worldHandle)) && b2Joint_IsValid(b2LoadJointId(id));
+    return world != nullptr && WorldSlots2D::isLive(worldKey) && world->simulation->isJointValid(id);
 }
 
 void Joint2D::destroy() {
     if (isValid()) {
-        b2DestroyJoint(b2LoadJointId(id));
+        world->changeSimulation().destroyJoint(id);
     }
 }
 
 Joint2D::Type Joint2D::getType() const {
-    switch (b2Joint_GetType(b2LoadJointId(checkedId()))) {
-    case b2_distanceJoint:
-        return Type::Distance;
-    case b2_revoluteJoint:
-        return Type::Revolute;
-    case b2_prismaticJoint:
-        return Type::Prismatic;
-    case b2_weldJoint:
-        return Type::Weld;
-    case b2_wheelJoint:
-        return Type::Wheel;
-    case b2_motorJoint:
-        return world->mouseJoints.contains(id) ? Type::Mouse : Type::Motor;
-    default:
-        return Type::Filter;
-    }
+    return checkedWorld().getSimulation().getJointType(id);
 }
 
 Body2D Joint2D::getBodyA() const {
-    return {world, b2StoreBodyId(b2Joint_GetBodyA(b2LoadJointId(checkedId())))};
+    World2D& owner = checkedWorld();
+    return {&owner, owner.getSimulation().getJointBodies(id).first};
 }
 
 Body2D Joint2D::getBodyB() const {
-    return {world, b2StoreBodyId(b2Joint_GetBodyB(b2LoadJointId(checkedId())))};
+    World2D& owner = checkedWorld();
+    return {&owner, owner.getSimulation().getJointBodies(id).second};
 }
 
 math::Vec2 Joint2D::getAnchorA() const {
-    const b2JointId joint = b2LoadJointId(checkedId());
-    return Box2DConverter::toPixels(b2Body_GetWorldPoint(b2Joint_GetBodyA(joint), b2Joint_GetLocalFrameA(joint).p), world->getPixelsPerMeter());
+    return checkedWorld().getSimulation().getJointVector(id, Simulation2D::JointVector::AnchorA);
 }
 
 math::Vec2 Joint2D::getAnchorB() const {
-    const b2JointId joint = b2LoadJointId(checkedId());
-    return Box2DConverter::toPixels(b2Body_GetWorldPoint(b2Joint_GetBodyB(joint), b2Joint_GetLocalFrameB(joint).p), world->getPixelsPerMeter());
+    return checkedWorld().getSimulation().getJointVector(id, Simulation2D::JointVector::AnchorB);
 }
 
 math::Vec2 Joint2D::getConstraintForce() const {
-    return Box2DConverter::toPixels(b2Joint_GetConstraintForce(b2LoadJointId(checkedId())), getScale());
+    return checkedWorld().getSimulation().getJointVector(id, Simulation2D::JointVector::ConstraintForce);
 }
 
 float Joint2D::getConstraintTorque() const {
-    return b2Joint_GetConstraintTorque(b2LoadJointId(checkedId())) * getScale() * getScale();
+    return checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::ConstraintTorque);
 }
 
 float Joint2D::getLinearSeparation() const {
-    return b2Joint_GetLinearSeparation(b2LoadJointId(checkedId())) * getScale();
+    return checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::LinearSeparation);
 }
 
 float Joint2D::getAngularSeparation() const {
-    return b2Joint_GetAngularSeparation(b2LoadJointId(checkedId()));
+    return checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::AngularSeparation);
 }
 
 float Joint2D::getConstraintHertz() const {
-    float hertz = 0.0F;
-    float dampingRatio = 0.0F;
-    b2Joint_GetConstraintTuning(b2LoadJointId(checkedId()), &hertz, &dampingRatio);
-    return hertz;
+    return checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::ConstraintHertz);
 }
 
 void Joint2D::setConstraintHertz(float value) {
-    b2Joint_SetConstraintTuning(b2LoadJointId(checkedId()), Box2DConverter::toPositive(value, "A joint needs a positive constraint stiffness."), getConstraintDampingRatio());
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setJointValue(id, Simulation2D::JointValue::ConstraintHertz, ValueValidator2D::checkPositive(value, "A joint needs a positive constraint stiffness."));
 }
 
 float Joint2D::getConstraintDampingRatio() const {
-    float hertz = 0.0F;
-    float dampingRatio = 0.0F;
-    b2Joint_GetConstraintTuning(b2LoadJointId(checkedId()), &hertz, &dampingRatio);
-    return dampingRatio;
+    return checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::ConstraintDampingRatio);
 }
 
 void Joint2D::setConstraintDampingRatio(float value) {
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument("A joint needs a finite constraint damping ratio of zero or more.");
-    }
-
-    b2Joint_SetConstraintTuning(b2LoadJointId(checkedId()), getConstraintHertz(), value);
+    Simulation2D& simulation = checkedWorld().changeSimulation();
+    simulation.setJointValue(id, Simulation2D::JointValue::ConstraintDampingRatio, ValueValidator2D::checkNotNegative(value, "A joint needs a finite constraint damping ratio of zero or more."));
 }
 
-// Box2D reports an awake joint whose load reaches its threshold, so a new limit wakes the joint, and a joint without a limit has the largest float as its threshold.
+// A joint without a break limit holds an infinite one in the simulation.
 std::optional<float> Joint2D::getBreakForce() const {
-    const float threshold = b2Joint_GetForceThreshold(b2LoadJointId(checkedId()));
-    return threshold < FLT_MAX ? std::optional(threshold * getScale()) : std::nullopt;
+    const float limit = checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::BreakForce);
+    return std::isinf(limit) ? std::nullopt : std::optional(limit);
 }
 
 void Joint2D::setBreakForce(std::optional<float> value) {
-    const b2JointId joint = b2LoadJointId(checkedId());
-
+    Simulation2D& simulation = checkedWorld().changeSimulation();
     if (value && !(*value >= 0.0F)) {
         throw std::invalid_argument("A joint needs a break force and a break torque of zero or more.");
     }
 
-    b2Joint_SetForceThreshold(joint, value ? *value / getScale() : FLT_MAX);
-    b2Joint_WakeBodies(joint);
+    simulation.setJointValue(id, Simulation2D::JointValue::BreakForce, value.value_or(std::numeric_limits<float>::infinity()));
 }
 
 std::optional<float> Joint2D::getBreakTorque() const {
-    const float threshold = b2Joint_GetTorqueThreshold(b2LoadJointId(checkedId()));
-    return threshold < FLT_MAX ? std::optional(threshold * getScale() * getScale()) : std::nullopt;
+    const float limit = checkedWorld().getSimulation().getJointValue(id, Simulation2D::JointValue::BreakTorque);
+    return std::isinf(limit) ? std::nullopt : std::optional(limit);
 }
 
 void Joint2D::setBreakTorque(std::optional<float> value) {
-    const b2JointId joint = b2LoadJointId(checkedId());
-
+    Simulation2D& simulation = checkedWorld().changeSimulation();
     if (value && !(*value >= 0.0F)) {
         throw std::invalid_argument("A joint needs a break force and a break torque of zero or more.");
     }
 
-    b2Joint_SetTorqueThreshold(joint, value ? *value / (getScale() * getScale()) : FLT_MAX);
-    b2Joint_WakeBodies(joint);
+    simulation.setJointValue(id, Simulation2D::JointValue::BreakTorque, value.value_or(std::numeric_limits<float>::infinity()));
 }
 
-// The target of a mouse joint is the frame of the joint on the first body.
 math::Vec2 Joint2D::getTarget() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Mouse}, "Only mouse joints have a target."));
-    return Box2DConverter::toPixels(b2Body_GetWorldPoint(b2Joint_GetBodyA(joint), b2Joint_GetLocalFrameA(joint).p), getScale());
+    return checkedWorld({Type::Mouse}, "Only mouse joints have a target.").getSimulation().getJointVector(id, Simulation2D::JointVector::Target);
 }
 
 void Joint2D::setTarget(math::Vec2 value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Mouse}, "Only mouse joints have a target."));
-    b2Joint_SetLocalFrameA(joint, {.p = b2Body_GetLocalPoint(b2Joint_GetBodyA(joint), Box2DConverter::toMeters(value, getScale())), .q = b2Rot_identity});
-    b2Joint_WakeBodies(joint);
+    checkedWorld({Type::Mouse}, "Only mouse joints have a target.").changeSimulation().setJointVector(id, Simulation2D::JointVector::Target, value);
 }
 
 float Joint2D::getAngle() const {
-    return b2RevoluteJoint_GetCurrentAngle(b2LoadJointId(checkedId({Type::Revolute}, "Only revolute joints have an angle.")));
+    return checkedWorld({Type::Revolute}, "Only revolute joints have an angle.").getSimulation().getJointValue(id, Simulation2D::JointValue::Angle);
 }
 
 float Joint2D::getTranslation() const {
-    return b2PrismaticJoint_GetCurrentTranslation(b2LoadJointId(checkedId({Type::Prismatic}, "Only prismatic joints have a translation."))) * getScale();
+    return checkedWorld({Type::Prismatic}, "Only prismatic joints have a translation.").getSimulation().getJointValue(id, Simulation2D::JointValue::Translation);
 }
 
 float Joint2D::getCurrentLength() const {
-    return b2DistanceJoint_GetCurrentLength(b2LoadJointId(checkedId({Type::Distance}, "Only distance joints have a current length."))) * getScale();
+    return checkedWorld({Type::Distance}, "Only distance joints have a current length.").getSimulation().getJointValue(id, Simulation2D::JointValue::CurrentLength);
 }
 
 bool Joint2D::isLimitEnabled() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits."));
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_IsLimitEnabled(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_IsLimitEnabled(joint);
-    case Type::Wheel:
-        return b2WheelJoint_IsLimitEnabled(joint);
-    default:
-        return b2DistanceJoint_IsLimitEnabled(joint);
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits.");
+    return owner.getSimulation().getJointFlag(id, Simulation2D::JointFlag::Limit);
 }
 
 void Joint2D::setLimitEnabled(bool value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits."));
-    switch (getType()) {
-    case Type::Revolute:
-        b2RevoluteJoint_EnableLimit(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_EnableLimit(joint, value);
-        break;
-    case Type::Wheel:
-        b2WheelJoint_EnableLimit(joint, value);
-        break;
-    default:
-        b2DistanceJoint_EnableLimit(joint, value);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits.");
+    owner.changeSimulation().setJointFlag(id, Simulation2D::JointFlag::Limit, value);
 }
 
 float Joint2D::getLower() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits."));
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_GetLowerLimit(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetLowerLimit(joint) * getScale();
-    case Type::Wheel:
-        return b2WheelJoint_GetLowerLimit(joint) * getScale();
-    default:
-        return b2DistanceJoint_GetLowerLimit(joint) * getScale();
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::Lower);
 }
 
 float Joint2D::getUpper() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits."));
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_GetUpperLimit(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetUpperLimit(joint) * getScale();
-    case Type::Wheel:
-        return b2WheelJoint_GetUpperLimit(joint) * getScale();
-    default:
-        return b2DistanceJoint_GetUpperLimit(joint) * getScale();
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::Upper);
 }
 
 void Joint2D::setLimits(float lower, float upper) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits."));
-
+    World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have limits.");
     if (!(lower <= upper)) {
         throw std::invalid_argument("A joint needs a lower limit that is not above the upper one.");
     }
 
-    switch (getType()) {
-    case Type::Revolute:
-        if (lower < -World2D::kRevoluteLimit || upper > World2D::kRevoluteLimit) {
-            throw std::invalid_argument("A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.");
-        }
-
-        b2RevoluteJoint_SetLimits(joint, lower, upper);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_SetLimits(joint, lower / getScale(), upper / getScale());
-        break;
-    case Type::Wheel:
-        b2WheelJoint_SetLimits(joint, lower / getScale(), upper / getScale());
-        break;
-    default:
-        b2DistanceJoint_SetLimits(joint, std::max(lower / getScale(), Box2DConverter::kLinearSlop), std::max(upper / getScale(), Box2DConverter::kLinearSlop));
-        break;
+    if (getType() == Type::Revolute && (lower < -World2D::kRevoluteLimit || upper > World2D::kRevoluteLimit)) {
+        throw std::invalid_argument("A revolute joint needs a lower limit that is not above the upper one, both within 0.99 pi radians of zero.");
     }
 
-    b2Joint_WakeBodies(joint);
+    owner.changeSimulation().setJointLimits(id, lower, upper);
 }
 
 bool Joint2D::isMotorEnabled() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor."));
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_IsMotorEnabled(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_IsMotorEnabled(joint);
-    case Type::Wheel:
-        return b2WheelJoint_IsMotorEnabled(joint);
-    default:
-        return b2DistanceJoint_IsMotorEnabled(joint);
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor.");
+    return owner.getSimulation().getJointFlag(id, Simulation2D::JointFlag::Motor);
 }
 
 void Joint2D::setMotorEnabled(bool value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor."));
-    switch (getType()) {
-    case Type::Revolute:
-        b2RevoluteJoint_EnableMotor(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_EnableMotor(joint, value);
-        break;
-    case Type::Wheel:
-        b2WheelJoint_EnableMotor(joint, value);
-        break;
-    default:
-        b2DistanceJoint_EnableMotor(joint, value);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor.");
+    owner.changeSimulation().setJointFlag(id, Simulation2D::JointFlag::Motor, value);
 }
 
 float Joint2D::getMotorSpeed() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor speed."));
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_GetTargetMotorSpeed(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetTargetMotorSpeed(joint) * getScale();
-    case Type::Wheel:
-        return b2WheelJoint_GetTargetMotorSpeed(joint);
-    default:
-        return b2DistanceJoint_GetTargetMotorSpeed(joint) * getScale();
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor speed.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MotorSpeed);
 }
 
 void Joint2D::setMotorSpeed(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor speed."));
-    switch (getType()) {
-    case Type::Revolute:
-        b2RevoluteJoint_SetTargetMotorSpeed(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_SetTargetMotorSpeed(joint, value / getScale());
-        break;
-    case Type::Wheel:
-        b2WheelJoint_SetTargetMotorSpeed(joint, value);
-        break;
-    default:
-        b2DistanceJoint_SetTargetMotorSpeed(joint, value / getScale());
-        break;
-    }
-
-    // Box2D does not wake sleeping bodies when only a motor target changes.
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Revolute, Type::Prismatic, Type::Wheel, Type::Distance}, "Only revolute, prismatic, wheel and distance joints have a motor speed.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::MotorSpeed, value);
 }
 
 float Joint2D::getMaxMotorForce() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Prismatic, Type::Distance, Type::Mouse, Type::Motor}, "Only prismatic, distance, mouse and motor joints have a maximum motor force."));
-    switch (getType()) {
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetMaxMotorForce(joint) * getScale();
-    case Type::Distance:
-        return b2DistanceJoint_GetMaxMotorForce(joint) * getScale();
-    default:
-        return b2MotorJoint_GetMaxSpringForce(joint) * getScale();
-    }
+    const World2D& owner = checkedWorld({Type::Prismatic, Type::Distance, Type::Mouse, Type::Motor}, "Only prismatic, distance, mouse and motor joints have a maximum motor force.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MaxMotorForce);
 }
 
 void Joint2D::setMaxMotorForce(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Prismatic, Type::Distance, Type::Mouse, Type::Motor}, "Only prismatic, distance, mouse and motor joints have a maximum motor force."));
-
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument("A joint needs a finite maximum motor force of zero or more.");
-    }
-
-    const float force = value / getScale();
-    switch (getType()) {
-    case Type::Prismatic:
-        b2PrismaticJoint_SetMaxMotorForce(joint, force);
-        break;
-    case Type::Distance:
-        b2DistanceJoint_SetMaxMotorForce(joint, force);
-        break;
-    case Type::Mouse:
-        b2MotorJoint_SetMaxSpringForce(joint, force);
-        b2MotorJoint_SetMaxVelocityTorque(joint, World2D::getMouseTurnFriction(b2StoreBodyId(b2Joint_GetBodyB(joint)), force));
-        break;
-    default:
-        b2MotorJoint_SetMaxSpringForce(joint, force);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Prismatic, Type::Distance, Type::Mouse, Type::Motor}, "Only prismatic, distance, mouse and motor joints have a maximum motor force.");
+    const float force = ValueValidator2D::checkNotNegative(value, "A joint needs a finite maximum motor force of zero or more.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::MaxMotorForce, force);
 }
 
 float Joint2D::getMaxMotorTorque() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Wheel, Type::Motor}, "Only revolute, wheel and motor joints have a maximum motor torque."));
-    const float scale = getScale() * getScale();
-    switch (getType()) {
-    case Type::Revolute:
-        return b2RevoluteJoint_GetMaxMotorTorque(joint) * scale;
-    case Type::Wheel:
-        return b2WheelJoint_GetMaxMotorTorque(joint) * scale;
-    default:
-        return b2MotorJoint_GetMaxSpringTorque(joint) * scale;
-    }
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Wheel, Type::Motor}, "Only revolute, wheel and motor joints have a maximum motor torque.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MaxMotorTorque);
 }
 
 void Joint2D::setMaxMotorTorque(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Wheel, Type::Motor}, "Only revolute, wheel and motor joints have a maximum motor torque."));
-
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument("A joint needs a finite maximum motor torque of zero or more.");
-    }
-
-    const float torque = value / (getScale() * getScale());
-    switch (getType()) {
-    case Type::Revolute:
-        b2RevoluteJoint_SetMaxMotorTorque(joint, torque);
-        break;
-    case Type::Wheel:
-        b2WheelJoint_SetMaxMotorTorque(joint, torque);
-        break;
-    default:
-        b2MotorJoint_SetMaxSpringTorque(joint, torque);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Revolute, Type::Wheel, Type::Motor}, "Only revolute, wheel and motor joints have a maximum motor torque.");
+    const float torque = ValueValidator2D::checkNotNegative(value, "A joint needs a finite maximum motor torque of zero or more.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::MaxMotorTorque, torque);
 }
 
 float Joint2D::getMotorForce() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Prismatic, Type::Distance}, "Only prismatic and distance joints report a motor force."));
-    return (getType() == Type::Prismatic ? b2PrismaticJoint_GetCurrentMotorForce(joint) : b2DistanceJoint_GetCurrentMotorForce(joint)) * getScale();
+    const World2D& owner = checkedWorld({Type::Prismatic, Type::Distance}, "Only prismatic and distance joints report a motor force.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MotorForce);
 }
 
 float Joint2D::getMotorTorque() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute, Type::Wheel}, "Only revolute and wheel joints report a motor torque."));
-    return (getType() == Type::Revolute ? b2RevoluteJoint_GetCurrentMotorTorque(joint) : b2WheelJoint_GetCurrentMotorTorque(joint)) * getScale() * getScale();
+    const World2D& owner = checkedWorld({Type::Revolute, Type::Wheel}, "Only revolute and wheel joints report a motor torque.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::MotorTorque);
 }
 
 bool Joint2D::isSpringEnabled() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring."));
-    switch (getType()) {
-    case Type::Distance:
-        return b2DistanceJoint_IsSpringEnabled(joint);
-    case Type::Revolute:
-        return b2RevoluteJoint_IsSpringEnabled(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_IsSpringEnabled(joint);
-    case Type::Wheel:
-        return b2WheelJoint_IsSpringEnabled(joint);
-    default:
-        return true;
-    }
+    const World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.");
+    return owner.getSimulation().getJointFlag(id, Simulation2D::JointFlag::Spring);
 }
 
 void Joint2D::setSpringEnabled(bool value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel}, "Only distance, revolute, prismatic and wheel joints switch their spring."));
-    switch (getType()) {
-    case Type::Distance:
-        b2DistanceJoint_EnableSpring(joint, value);
-        break;
-    case Type::Revolute:
-        b2RevoluteJoint_EnableSpring(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_EnableSpring(joint, value);
-        break;
-    default:
-        b2WheelJoint_EnableSpring(joint, value);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel}, "Only distance, revolute, prismatic and wheel joints switch their spring.");
+    owner.changeSimulation().setJointFlag(id, Simulation2D::JointFlag::Spring, value);
 }
 
 float Joint2D::getHertz() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring."));
-    switch (getType()) {
-    case Type::Distance:
-        return b2DistanceJoint_GetSpringHertz(joint);
-    case Type::Revolute:
-        return b2RevoluteJoint_GetSpringHertz(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetSpringHertz(joint);
-    case Type::Wheel:
-        return b2WheelJoint_GetSpringHertz(joint);
-    case Type::Mouse:
-    case Type::Motor:
-        return b2MotorJoint_GetLinearHertz(joint);
-    default:
-        return b2WeldJoint_GetLinearHertz(joint);
-    }
+    const World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::Hertz);
 }
 
 void Joint2D::setHertz(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring."));
-
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument("A joint spring needs a finite stiffness and damping ratio of zero or more.");
-    }
-
-    switch (getType()) {
-    case Type::Distance:
-        b2DistanceJoint_SetSpringHertz(joint, value);
-        break;
-    case Type::Revolute:
-        b2RevoluteJoint_SetSpringHertz(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_SetSpringHertz(joint, value);
-        break;
-    case Type::Wheel:
-        b2WheelJoint_SetSpringHertz(joint, value);
-        break;
-    case Type::Mouse:
-        b2MotorJoint_SetLinearHertz(joint, value);
-        break;
-    case Type::Motor:
-        b2MotorJoint_SetLinearHertz(joint, value);
-        b2MotorJoint_SetAngularHertz(joint, value);
-        break;
-    default:
-        b2WeldJoint_SetLinearHertz(joint, value);
-        b2WeldJoint_SetAngularHertz(joint, value);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.");
+    const float hertz = ValueValidator2D::checkNotNegative(value, "A joint spring needs a finite stiffness and damping ratio of zero or more.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::Hertz, hertz);
 }
 
 float Joint2D::getDampingRatio() const {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring."));
-    switch (getType()) {
-    case Type::Distance:
-        return b2DistanceJoint_GetSpringDampingRatio(joint);
-    case Type::Revolute:
-        return b2RevoluteJoint_GetSpringDampingRatio(joint);
-    case Type::Prismatic:
-        return b2PrismaticJoint_GetSpringDampingRatio(joint);
-    case Type::Wheel:
-        return b2WheelJoint_GetSpringDampingRatio(joint);
-    case Type::Mouse:
-    case Type::Motor:
-        return b2MotorJoint_GetLinearDampingRatio(joint);
-    default:
-        return b2WeldJoint_GetLinearDampingRatio(joint);
-    }
+    const World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.");
+    return owner.getSimulation().getJointValue(id, Simulation2D::JointValue::DampingRatio);
 }
 
 void Joint2D::setDampingRatio(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring."));
-
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument("A joint spring needs a finite stiffness and damping ratio of zero or more.");
-    }
-
-    switch (getType()) {
-    case Type::Distance:
-        b2DistanceJoint_SetSpringDampingRatio(joint, value);
-        break;
-    case Type::Revolute:
-        b2RevoluteJoint_SetSpringDampingRatio(joint, value);
-        break;
-    case Type::Prismatic:
-        b2PrismaticJoint_SetSpringDampingRatio(joint, value);
-        break;
-    case Type::Wheel:
-        b2WheelJoint_SetSpringDampingRatio(joint, value);
-        break;
-    case Type::Mouse:
-        b2MotorJoint_SetLinearDampingRatio(joint, value);
-        break;
-    case Type::Motor:
-        b2MotorJoint_SetLinearDampingRatio(joint, value);
-        b2MotorJoint_SetAngularDampingRatio(joint, value);
-        break;
-    default:
-        b2WeldJoint_SetLinearDampingRatio(joint, value);
-        b2WeldJoint_SetAngularDampingRatio(joint, value);
-        break;
-    }
-
-    b2Joint_WakeBodies(joint);
+    World2D& owner = checkedWorld({Type::Distance, Type::Revolute, Type::Prismatic, Type::Wheel, Type::Mouse, Type::Motor, Type::Weld}, "Only distance, revolute, prismatic, wheel, mouse, motor and weld joints have a spring.");
+    const float ratio = ValueValidator2D::checkNotNegative(value, "A joint spring needs a finite stiffness and damping ratio of zero or more.");
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::DampingRatio, ratio);
 }
 
 float Joint2D::getLength() const {
-    return b2DistanceJoint_GetRestLength(b2LoadJointId(checkedId({Type::Distance}, "Only distance joints have a length."))) * getScale();
+    return checkedWorld({Type::Distance}, "Only distance joints have a length.").getSimulation().getJointValue(id, Simulation2D::JointValue::Length);
 }
 
 void Joint2D::setLength(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Distance}, "Only distance joints have a length."));
-
-    if (!(value / getScale() >= Box2DConverter::kLinearSlop)) {
+    World2D& owner = checkedWorld({Type::Distance}, "Only distance joints have a length.");
+    if (!(value / owner.getPixelsPerMeter() >= World2D::kMinJointLength)) {
         throw std::invalid_argument("A distance joint needs a length of at least 0.005 meters.");
     }
 
-    b2DistanceJoint_SetRestLength(joint, value / getScale());
-    b2Joint_WakeBodies(joint);
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::Length, value);
 }
 
 float Joint2D::getTargetAngle() const {
-    return b2RevoluteJoint_GetTargetAngle(b2LoadJointId(checkedId({Type::Revolute}, "Only revolute joints have a target angle.")));
+    return checkedWorld({Type::Revolute}, "Only revolute joints have a target angle.").getSimulation().getJointValue(id, Simulation2D::JointValue::TargetAngle);
 }
 
 void Joint2D::setTargetAngle(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Revolute}, "Only revolute joints have a target angle."));
-    b2RevoluteJoint_SetTargetAngle(joint, value);
-    b2Joint_WakeBodies(joint);
+    checkedWorld({Type::Revolute}, "Only revolute joints have a target angle.").changeSimulation().setJointValue(id, Simulation2D::JointValue::TargetAngle, value);
 }
 
 float Joint2D::getTargetTranslation() const {
-    return b2PrismaticJoint_GetTargetTranslation(b2LoadJointId(checkedId({Type::Prismatic}, "Only prismatic joints have a target translation."))) * getScale();
+    return checkedWorld({Type::Prismatic}, "Only prismatic joints have a target translation.").getSimulation().getJointValue(id, Simulation2D::JointValue::TargetTranslation);
 }
 
 void Joint2D::setTargetTranslation(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Prismatic}, "Only prismatic joints have a target translation."));
-    b2PrismaticJoint_SetTargetTranslation(joint, value / getScale());
-    b2Joint_WakeBodies(joint);
+    checkedWorld({Type::Prismatic}, "Only prismatic joints have a target translation.").changeSimulation().setJointValue(id, Simulation2D::JointValue::TargetTranslation, value);
 }
 
-// The offsets of a motor joint are the frame of the joint on the first body, which the spring pulls the origin of the second body toward.
 math::Vec2 Joint2D::getLinearOffset() const {
-    return Box2DConverter::toPixels(b2Joint_GetLocalFrameA(b2LoadJointId(checkedId({Type::Motor}, "Only motor joints have offsets."))).p, getScale());
+    return checkedWorld({Type::Motor}, "Only motor joints have offsets.").getSimulation().getJointVector(id, Simulation2D::JointVector::LinearOffset);
 }
 
 void Joint2D::setLinearOffset(math::Vec2 value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Motor}, "Only motor joints have offsets."));
-    b2Joint_SetLocalFrameA(joint, {.p = Box2DConverter::toMeters(value, getScale()), .q = b2Joint_GetLocalFrameA(joint).q});
-    b2Joint_WakeBodies(joint);
+    checkedWorld({Type::Motor}, "Only motor joints have offsets.").changeSimulation().setJointVector(id, Simulation2D::JointVector::LinearOffset, value);
 }
 
 float Joint2D::getAngularOffset() const {
-    const b2Rot rotation = b2Joint_GetLocalFrameA(b2LoadJointId(checkedId({Type::Motor}, "Only motor joints have offsets."))).q;
-    return std::atan2(rotation.s, rotation.c);
+    return checkedWorld({Type::Motor}, "Only motor joints have offsets.").getSimulation().getJointValue(id, Simulation2D::JointValue::AngularOffset);
 }
 
 void Joint2D::setAngularOffset(float value) {
-    const b2JointId joint = b2LoadJointId(checkedId({Type::Motor}, "Only motor joints have offsets."));
-    b2Joint_SetLocalFrameA(joint, {.p = b2Joint_GetLocalFrameA(joint).p, .q = {.c = std::cos(value), .s = std::sin(value)}});
-    b2Joint_WakeBodies(joint);
+    checkedWorld({Type::Motor}, "Only motor joints have offsets.").changeSimulation().setJointValue(id, Simulation2D::JointValue::AngularOffset, value);
 }
 
 } // namespace haylen::physics2d

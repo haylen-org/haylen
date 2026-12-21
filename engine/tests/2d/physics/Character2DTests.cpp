@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/Character2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
@@ -27,7 +28,8 @@ class Character2DTest : public ::testing::Test {
         return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{size}), .position = center, .rotation = rotation});
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
     math::Vec2 velocity{};
 };
 

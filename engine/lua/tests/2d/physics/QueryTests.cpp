@@ -4,6 +4,7 @@
 
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "support/GiveUpCheck.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics2d {
@@ -134,6 +135,60 @@ TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysThroughFloatBuffers) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return string.format('%.0f %.0f %.1f %.0f', hits[1], hits[2], hits[5], hits[7])"), "1 95 -1.0 0");
+}
+
+TEST_F(PhysicsQuery2DLuaTest, CastsABatchOfRaysInTheBackground) {
+    test::LuaFixture fixture;
+    addScene(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        async = require('async')
+        batch = physics2d.newRayBatch(200)
+        for index = 1, 200 do batch:setRay(index, across) end
+        async.spawn(function()
+            local cast = world:raycastBatchAsync(batch, {mask = 2}):await()
+            done = tostring(cast == batch) .. ' ' .. cast:body(51).data.name .. string.format(' %.1f', cast:hit(200).distance)
+        end)
+        casting = batch.casting
+        local ok, message = pcall(batch.hit, batch, 51)
+        refused = message:match('A 2D.*')
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return tostring(casting)"), "true");
+    EXPECT_EQ(fixture.lua("return refused"), "A 2D physics world casts the ray batch now, so its hits are ready once the cast ends.");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return done .. ' ' .. tostring(batch.casting)"), "true post2 195.0 false");
+}
+
+// A batch cast in the background gives its call up when the owner ends or the cancellation is cancelled first, and rejects when its world is destroyed before the casts reach the frame thread, so its promise always settles and the app goes on.
+TEST_F(PhysicsQuery2DLuaTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWorldGoes) {
+    test::LuaFixture fixture;
+    addScene(fixture);
+    test::GiveUpCheck check(fixture);
+    // clang-format off
+    fixture.runLua(R"(
+        function aimed()
+            local batch = physics2d.newRayBatch(4)
+            batch:setRay(1, across)
+            return batch
+        end
+        doomed = physics2d.newWorld()
+        giveUp('world:raycastBatchAsync', 'owner', world:raycastBatchAsync(aimed(), {owner = owner}))
+        giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
+        giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))
+        expected['world:raycastBatchAsync destroyed'] = 'The call "world:raycastBatchAsync" was cancelled because its world was destroyed. cancelled'
+        doomed:destroy()
+        owner = nil
+        collectgarbage()
+        cancellation:cancel()
+    )");
+    // clang-format on
+
+    EXPECT_EQ(check.settle(), "");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(fixture.lua("world:raycastBatchAsync(aimed(), {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
 TEST_F(PhysicsQuery2DLuaTest, RefusesQueriesWithSentencesThatSayWhatToChange) {

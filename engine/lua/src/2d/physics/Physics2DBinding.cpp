@@ -1,6 +1,7 @@
 #include "2d/physics/Physics2DBinding.hpp"
 
 #include <optional>
+#include <string>
 
 #include "2d/physics/AssemblyBinding.hpp"
 #include "2d/physics/BodyBinding.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "runtime/Owners.hpp"
 
@@ -79,7 +81,7 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
     lua_setfield(L, -2, name);
 }
 
-// Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, owner, ...})`, stepped on the job system of the engine. Its owner ends it, as `world:destroy()` does.
+// Creates a world with `newWorld({gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, backend, owner, ...})`, stepped on the job system of the engine, whose backend is the selected one unless `backend` names another. Its owner ends it, as `world:destroy()` does.
 int Physics2DBinding::newWorld(lua_State* L) {
     haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();
     haylen::physics2d::WorldSettings2D settings = physics.getDefaultSettings();
@@ -100,8 +102,9 @@ int Physics2DBinding::newWorld(lua_State* L) {
         fields->read("hitThreshold", settings.hitThreshold);
     }
 
+    haylen::physics2d::Backend2D& backend = readBackend(L, 1);
     const int owner = lua::Owners::pushOwner(L, fields);
-    const std::shared_ptr<haylen::physics2d::World2D> world = physics.createWorld(settings);
+    const std::shared_ptr<haylen::physics2d::World2D> world = physics.createWorld(settings, backend);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::physics2d::Physics2DPlugin::OwnedWorld>(world));
         lua_remove(L, owner);
@@ -109,6 +112,29 @@ int Physics2DBinding::newWorld(lua_State* L) {
 
     lua::Userdata::emplace<haylen::physics2d::World2D>(L, world);
     WorldBinding::resetState(L, -1);
+    return 1;
+}
+
+haylen::physics2d::Backend2D& Physics2DBinding::readBackend(lua_State* L, int options) {
+    haylen::physics2d::BackendRegistry2D& backends = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getBackends();
+    if (!lua_istable(L, options)) {
+        return backends.getSelected();
+    }
+
+    if (lua_getfield(L, options, "backend") == LUA_TNIL) {
+        lua_pop(L, 1);
+        return backends.getSelected();
+    }
+
+    lua::Table::requireType(L, "backend", LUA_TSTRING);
+    const std::string name = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    return backends.get(name);
+}
+
+// Returns the names of the registered backends with `backends()`, in the order of their names.
+int Physics2DBinding::getBackends(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getBackends().getNames());
     return 1;
 }
 
@@ -127,10 +153,7 @@ int Physics2DBinding::getCategories(lua_State* L) {
 
 int Physics2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newWorld", &lua::Binding::native<&newWorld>},
-        {"category", &lua::Binding::native<&getCategory>},
-        {"categories", &lua::Binding::native<&getCategories>},
-        {nullptr, nullptr},
+        {"newWorld", &lua::Binding::native<&newWorld>}, {"backends", &lua::Binding::native<&getBackends>}, {"category", &lua::Binding::native<&getCategory>}, {"categories", &lua::Binding::native<&getCategories>}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     AssemblyBinding::addFunctions(L);

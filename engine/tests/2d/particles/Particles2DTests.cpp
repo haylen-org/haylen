@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Effect.hpp"
@@ -59,6 +60,7 @@ class ParticlesTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture;
+    physics2d::box2d::Backend2D backend;
 };
 
 TEST_F(ParticlesTest, EmitsMovesAndExpiresParticles) {
@@ -472,7 +474,7 @@ TEST_F(ParticlesTest, ParticlesCollideWithFloorsBoundsAndWorlds) {
     EXPECT_EQ(dying.getCount(), 0U);
 
     // World collision casts each move through the shapes of a physics world.
-    auto world = std::make_shared<physics2d::World2D>();
+    auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
     (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
     Emitter hitting({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .spread = 0.0F, .collision = {.type = Collision::Type::World, .bounce = 1.0F}});
     hitting.setCollisionWorld(world);
@@ -518,7 +520,7 @@ TEST_F(ParticlesTest, ParticlesTouchSurfacesAtTheShareOfTheirSize) {
     EXPECT_FLOAT_EQ(rest({.type = Collision::Type::Floor, .y = 50.0F, .result = Collision::Result::Stick, .sizeScale = 0.0F}, down, nullptr).y, 50.0F);
     EXPECT_FLOAT_EQ(rest({.type = Collision::Type::Bounds, .area = {-50.0F, -50.0F, 100.0F, 100.0F}, .result = Collision::Result::Stick}, 0.0F, nullptr).x, 40.0F);
 
-    auto world = std::make_shared<physics2d::World2D>();
+    auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
     (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
     EXPECT_NEAR(rest({.type = Collision::Type::World, .result = Collision::Result::Stick}, 0.0F, world).x, 80.0F, 0.05F);
 }

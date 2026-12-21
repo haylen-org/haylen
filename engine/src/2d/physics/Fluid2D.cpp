@@ -1,7 +1,5 @@
 #include "haylen/2d/physics/Fluid2D.hpp"
 
-#include <box2d/box2d.h>
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -14,11 +12,10 @@
 #include <string>
 #include <utility>
 
-#include "2d/physics/Box2DConverter.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
@@ -26,7 +23,7 @@ namespace haylen::physics2d {
 class Fluid2D::Collider final {
   public:
     // A particle moves at most its top speed over the step and less than a smoothing radius by the density passes, so shapes reach that far beyond their bounds, which finds the shapes a particle crossed within the step.
-    Collider(const Fluid2D& owner, std::span<const math::Vec2> points, float deltaSeconds) : fluid(owner), scale(owner.world.getPixelsPerMeter()), travel(owner.options.radius + owner.options.smoothingRadius + owner.options.maxSpeed * deltaSeconds), stepSeconds(deltaSeconds) {
+    Collider(const Fluid2D& owner, std::span<const math::Vec2> points, float deltaSeconds) : fluid(owner), simulation(owner.world.changeSimulation()), scale(owner.world.getPixelsPerMeter()), travel(owner.options.radius + owner.options.smoothingRadius + owner.options.maxSpeed * deltaSeconds), stepSeconds(deltaSeconds) {
         math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         math::Vec2 high = -low;
         for (const math::Vec2 point : points) {
@@ -103,11 +100,10 @@ class Fluid2D::Collider final {
                 continue;
             }
 
-            const b2BodyId id = b2LoadBodyId(body.id);
             const math::Vec2 impulse = body.impulse * body.share;
             const bool wakes = impulse.getLength() / body.mass > kWakeSpeed * scale;
-            b2Body_ApplyLinearImpulseToCenter(id, Box2DConverter::toMeters(impulse, scale), wakes);
-            b2Body_ApplyAngularImpulse(id, body.angularImpulse * body.share / (scale * scale), wakes);
+            simulation.pushBody(body.id, Simulation2D::Push::Impulse, impulse, std::nullopt, wakes);
+            simulation.turnBody(body.id, Simulation2D::Push::Impulse, body.angularImpulse * body.share, wakes);
         }
     }
 
@@ -127,8 +123,8 @@ class Fluid2D::Collider final {
     // A shape in world units, with the bounds a particle must be in to touch it.
     struct Solid {
         Kind kind = Kind::Circle;
-        std::array<math::Vec2, B2_MAX_POLYGON_VERTICES> points{};
-        std::array<math::Vec2, B2_MAX_POLYGON_VERTICES> normals{};
+        std::array<math::Vec2, Simulation2D::kMaxPolygonPoints> points{};
+        std::array<math::Vec2, Simulation2D::kMaxPolygonPoints> normals{};
         int count = 0;
         float radius = 0.0F;
         math::Rect2D bounds{};
@@ -436,107 +432,72 @@ class Fluid2D::Collider final {
         return true;
     }
 
-    [[nodiscard]] std::uint32_t addBody(b2BodyId id) {
-        const std::uint64_t key = b2StoreBodyId(id);
+    [[nodiscard]] std::uint32_t addBody(Simulation2D::BodyId id) {
         for (std::size_t index = 0; index < bodies.size(); ++index) {
-            if (bodies[index].id == key) {
+            if (bodies[index].id == id) {
                 return static_cast<std::uint32_t>(index);
             }
         }
 
-        const b2Vec2 velocity = b2Body_GetLinearVelocity(id);
-        const float inertia = b2Body_GetRotationalInertia(id) * scale * scale;
+        const physics2d::Body2D body(&fluid.world, id);
+        const float inertia = body.getInertia();
         bodies.push_back({
-            .id = key,
-            .dynamic = b2Body_GetType(id) == b2_dynamicBody,
-            .mass = std::max(b2Body_GetMass(id), kLeastMass),
+            .id = id,
+            .dynamic = body.getType() == physics2d::Body2D::Type::Dynamic,
+            .mass = std::max(body.getMass(), kLeastMass),
             .inverseInertia = inertia > 0.0F ? 1.0F / inertia : 0.0F,
-            .fall = fluid.world.getGravity() * (b2Body_GetGravityScale(id) * stepSeconds),
-            .center = Box2DConverter::toPixels(b2Body_GetWorldCenter(id), scale),
-            .velocity = {velocity.x * scale, velocity.y * scale},
-            .angularVelocity = b2Body_GetAngularVelocity(id),
+            .fall = fluid.world.getGravity() * (body.getGravityScale() * stepSeconds),
+            .center = body.getWorldCenter(),
+            .velocity = body.getVelocity(),
+            .angularVelocity = body.getAngularVelocity(),
         });
         return static_cast<std::uint32_t>(bodies.size() - 1);
     }
 
-    void add(b2ShapeId shape) {
-        const b2BodyId owner = b2Shape_GetBody(shape);
-        const b2Transform transform = b2Body_GetTransform(owner);
-        const auto place = [&](b2Vec2 point) { return Box2DConverter::toPixels(b2TransformPoint(transform, point), scale); };
+    void add(const Simulation2D::Part& part) {
         Solid solid;
-        switch (b2Shape_GetType(shape)) {
-        case b2_circleShape: {
-            const b2Circle circle = b2Shape_GetCircle(shape);
+        solid.radius = part.radius;
+        switch (part.kind) {
+        case Simulation2D::Part::Kind::Circle:
             solid.kind = Kind::Circle;
-            solid.points[0] = place(circle.center);
-            solid.radius = circle.radius * scale;
+            solid.points[0] = part.points[0];
             break;
-        }
-        case b2_capsuleShape: {
-            const b2Capsule capsule = b2Shape_GetCapsule(shape);
+        case Simulation2D::Part::Kind::Capsule:
             solid.kind = Kind::Capsule;
-            solid.points = {place(capsule.center1), place(capsule.center2)};
-            solid.radius = capsule.radius * scale;
+            solid.points = {part.points[0], part.points[1]};
             break;
-        }
-        case b2_segmentShape: {
-            const b2Segment segment = b2Shape_GetSegment(shape);
+        case Simulation2D::Part::Kind::Segment:
             solid.kind = Kind::Segment;
-            solid.points = {place(segment.point1), place(segment.point2)};
+            solid.points = {part.points[0], part.points[1]};
             break;
-        }
-        case b2_chainSegmentShape: {
-            const b2Segment segment = b2Shape_GetChainSegment(shape).segment;
+        case Simulation2D::Part::Kind::ChainSegment: {
             solid.kind = Kind::OneSided;
-            solid.points = {place(segment.point1), place(segment.point2)};
+            solid.points = {part.points[0], part.points[1]};
             const math::Vec2 span = solid.points[1] - solid.points[0];
             solid.normals[0] = math::Vec2{span.y, -span.x}.getNormalized();
             break;
         }
-        case b2_polygonShape: {
-            const b2Polygon polygon = b2Shape_GetPolygon(shape);
+        case Simulation2D::Part::Kind::Polygon:
             solid.kind = Kind::Polygon;
-            solid.count = polygon.count;
-            solid.radius = polygon.radius * scale;
-            for (int index = 0; index < polygon.count; ++index) {
-                const auto slot = static_cast<std::size_t>(index);
-                solid.points[slot] = place(polygon.vertices[index]);
-                const b2Vec2 normal = b2RotateVector(transform.q, polygon.normals[index]);
-                solid.normals[slot] = {normal.x, normal.y};
-            }
-
+            solid.count = static_cast<int>(part.pointCount);
+            solid.points = part.points;
+            solid.normals = part.normals;
             break;
         }
-        default:
-            return;
-        }
 
-        const b2AABB box = b2Shape_GetBounds(shape);
-        solid.bounds = math::Rect2D::fromMinMax(Box2DConverter::toPixels(box.lowerBound, scale) - math::Vec2{travel, travel}, Box2DConverter::toPixels(box.upperBound, scale) + math::Vec2{travel, travel});
-        solid.body = addBody(owner);
+        solid.bounds = math::Rect2D::fromMinMax(part.bounds.getMin() - math::Vec2{travel, travel}, part.bounds.getMax() + math::Vec2{travel, travel});
+        solid.body = addBody(part.body);
         solids.push_back(solid);
     }
 
-    // Keeps a shape that the overlap query of the area finds and that the filter of the fluid collides with.
-    static bool addSolid(b2ShapeId shape, void* context) {
-        // clang-format off
-        return platform::BoundaryGuard::run(__func__, false, [&] {
-            auto& [filter, shapes] = *static_cast<std::pair<const CollisionFilter2D*, std::vector<b2ShapeId>>*>(context);
-            if (!b2Shape_IsSensor(shape) && filter->canCollide(Box2DConverter::toCollisionFilter(b2Shape_GetFilter(shape)))) {
-                shapes.push_back(shape);
-            }
-
-            return true;
-        });
-        // clang-format on
-    }
-
+    // Keeps the parts whose bounds overlap the area and that the filter of the fluid collides with.
     void gather(math::Vec2 extent) {
-        const b2AABB box{Box2DConverter::toMeters(origin, scale), Box2DConverter::toMeters(origin + extent, scale)};
-        std::pair<const CollisionFilter2D*, std::vector<b2ShapeId>> found{&fluid.options.filter, {}};
-        b2World_OverlapAABB(b2LoadWorldId(fluid.world.getHandle()), b2Pos_zero, box, b2DefaultQueryFilter(), &addSolid, &found);
-        for (const b2ShapeId shape : found.second) {
-            add(shape);
+        std::vector<Simulation2D::Part> parts;
+        simulation.overlapParts(math::Rect2D::fromMinMax(origin, origin + extent), Simulation2D::Space::World, parts);
+        for (const Simulation2D::Part& part : parts) {
+            if (!part.sensor && fluid.options.filter.canCollide(part.filter)) {
+                add(part);
+            }
         }
     }
 
@@ -578,6 +539,7 @@ class Fluid2D::Collider final {
     }
 
     const Fluid2D& fluid;
+    Simulation2D& simulation;
     float scale;
     float travel;
     float stepSeconds;

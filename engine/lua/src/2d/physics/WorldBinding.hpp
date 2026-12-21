@@ -96,6 +96,7 @@ class WorldBinding final {
     static int debugDraw(lua_State* L);
     static int getGravity(lua_State* L);
     static int setGravity(lua_State* L);
+    static int getBackend(lua_State* L);
     static int getBodyCount(lua_State* L);
     static int getAwakeBodyCount(lua_State* L);
     static int getPixelsPerMeter(lua_State* L);

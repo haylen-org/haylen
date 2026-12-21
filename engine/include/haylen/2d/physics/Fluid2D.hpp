@@ -13,7 +13,7 @@ namespace haylen::physics2d {
 
 class World2D;
 
-// A liquid of particles kept in flat arrays outside Box2D and simulated after every step of its world. The particles keep the density of particles half a smoothing radius apart with the position based density constraints of particle fluids over a spatial hash, so the liquid barely compresses under its own weight, collide with the shapes of the world through queries along the path of each step, and push the dynamic bodies they hit, so crates float and sink by their density. The passes run in parallel on the job system of the world when it has one. The fluid must go before its world.
+// A liquid of particles kept in flat arrays outside the simulation of its world and simulated after every step of its world. The particles keep the density of particles half a smoothing radius apart with the position based density constraints of particle fluids over a spatial hash, so the liquid barely compresses under its own weight, collide with the shapes of the world through queries along the path of each step, and push the dynamic bodies they hit, so crates float and sink by their density. The passes run in parallel on the job system of the world when it has one. The fluid must go before its world.
 class Fluid2D final {
   public:
     // The most particles and solver iterations of one fluid.
@@ -75,7 +75,7 @@ class Fluid2D final {
     static constexpr std::size_t kGrain = 256;
     // Every particle takes its pushes from all its neighbors at once, which overshoots where many push the same way, so a pass moves the particles by this share of their pushes.
     static constexpr float kRelaxation = 0.5F;
-    // The density passes move a particle at most this many meters per second, like the push of Box2D contacts, so an impact squeezes the liquid for a moment instead of throwing its particles apart.
+    // The density passes move a particle at most this many meters per second, like the push of the contacts of a world, so an impact squeezes the liquid for a moment instead of throwing its particles apart.
     static constexpr float kPushSpeed = 3.0F;
     // A push that grows as two particles come closer than `kClumpDistance` smoothing radii keeps them from collapsing onto one point, such as in the corners of a container.
     static constexpr float kClumpStrength = 0.1F;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/physics/Body2D.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/ai/Perception.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/math/Color.hpp"
@@ -73,7 +74,6 @@ class Sight2D final {
 
   private:
     friend class Senses2D;
-    friend class SenseQueries2D;
 
     // A body that the broad phase found near the eye, with the middle of its bounds and the category of its shape.
     struct Candidate {
@@ -100,6 +100,7 @@ class Sight2D final {
     // What the sight reads in a step: its eye and the direction it looks in the world, the bodies near the eye and the handles of the bodies in view, sorted, which the step reuses.
     math::Vec2 eyePoint;
     math::Vec2 lookDirection;
+    std::vector<Simulation2D::Nearby> nearby;
     std::vector<Candidate> candidates;
     std::vector<std::uint64_t> visibleIds;
 };

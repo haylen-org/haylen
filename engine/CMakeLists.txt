@@ -168,10 +168,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/particles/Ribbon.cpp
   src/2d/particles/System.cpp
   src/2d/particles/Trail.cpp
+  src/2d/physics/BackendRegistry2D.cpp
   src/2d/physics/Body2D.cpp
   src/2d/physics/BodyOccluders2D.cpp
-  src/2d/physics/BodyParts2D.cpp
-  src/2d/physics/Box2DConverter.cpp
   src/2d/physics/Character2D.cpp
   src/2d/physics/CollisionCategories2D.cpp
   src/2d/physics/CollisionShape2D.cpp
@@ -186,24 +185,34 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Material2D.cpp
   src/2d/physics/PathPredictor2D.cpp
   src/2d/physics/Physics2DPlugin.cpp
-  src/2d/physics/PhysicsDebugDraw2D.cpp
+  src/2d/physics/QueryJobs2D.cpp
   src/2d/physics/QueryValidator2D.cpp
   src/2d/physics/Ragdoll2D.cpp
   src/2d/physics/RayBatch2D.cpp
   src/2d/physics/RayDebugDraw2D.cpp
   src/2d/physics/Rope2D.cpp
-  src/2d/physics/SenseQueries2D.cpp
   src/2d/physics/Senses2D.cpp
   src/2d/physics/Sight2D.cpp
-  src/2d/physics/StepTasks2D.cpp
   src/2d/physics/Terrain2D.cpp
   src/2d/physics/TileCollision2D.cpp
   src/2d/physics/TileLayerCollision2D.cpp
   src/2d/physics/TopDownVehicle2D.cpp
+  src/2d/physics/ValueValidator2D.cpp
   src/2d/physics/Vehicle2D.cpp
   src/2d/physics/World2D.cpp
   src/2d/physics/WorldQueries2D.cpp
   src/2d/physics/WorldSettings2D.cpp
+  src/2d/physics/WorldSlots2D.cpp
+  src/2d/physics/box2d/Backend2D.cpp
+  src/2d/physics/box2d/BodyParts2D.cpp
+  src/2d/physics/box2d/CharacterMotion2D.cpp
+  src/2d/physics/box2d/ContactFilter2D.cpp
+  src/2d/physics/box2d/Converter2D.cpp
+  src/2d/physics/box2d/DebugDraw2D.cpp
+  src/2d/physics/box2d/Joints2D.cpp
+  src/2d/physics/box2d/Queries2D.cpp
+  src/2d/physics/box2d/Simulation2D.cpp
+  src/2d/physics/box2d/StepTasks2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp

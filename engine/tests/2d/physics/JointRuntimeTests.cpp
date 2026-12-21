@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
@@ -20,12 +21,13 @@ class JointRuntimeTest : public ::testing::Test {
         return world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.density = density}, .position = position});
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
     Body2D anchor = world.addBody({.type = Body2D::Type::Static});
 };
 
 TEST_F(JointRuntimeTest, RevoluteJointsReportTheirAngleAndChangeWhileRunning) {
-    World2D space({.gravity = {}});
+    World2D space({.gravity = {}}, backend);
     const Body2D pin = space.addBody({.type = Body2D::Type::Static});
     Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 10.0F}}), .position = {50.0F, 0.0F}});
     Joint2D hinge = space.addJoint(Joint2D::Type::Revolute, pin, lever, {.enableSpring = true, .hertz = 4.0F, .dampingRatio = 0.7F});

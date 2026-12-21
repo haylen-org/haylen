@@ -44,6 +44,12 @@ class Body2D final {
         [[nodiscard]] friend bool operator==(const Events&, const Events&) noexcept = default;
     };
 
+    // Where a body is in the world and its angle in radians.
+    struct Transform {
+        math::Vec2 position{};
+        float rotation = 0.0F;
+    };
+
     // A closed outline joins its last point back to the first one, and an open outline is a line through its points.
     struct Outline {
         std::vector<math::Vec2> points{};
@@ -81,7 +87,7 @@ class Body2D final {
     };
 
     Body2D() = default;
-    // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
+    // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
     Body2D(World2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
@@ -189,16 +195,17 @@ class Body2D final {
         return world;
     }
     [[nodiscard]] bool operator==(const Body2D& other) const noexcept {
-        return worldHandle == other.worldHandle && id == other.id;
+        return worldKey == other.worldKey && id == other.id;
     }
 
   private:
-    [[nodiscard]] std::uint64_t checkedId() const;
+    // Returns the world of a live body. Throws `std::logic_error` once the world or the body was destroyed.
+    [[nodiscard]] World2D& checkedWorld() const;
     // Returns the children of the compound of the body, which a body without a shape has none of. Throws `std::logic_error` for a shape of another kind.
     [[nodiscard]] CollisionShape2D::Compound readCompound() const;
 
     World2D* world = nullptr;
-    std::uint32_t worldHandle = 0;
+    std::uint64_t worldKey = 0;
     std::uint64_t id = 0;
 };
 

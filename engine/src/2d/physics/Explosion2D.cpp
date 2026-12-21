@@ -2,12 +2,10 @@
 
 #include <algorithm>
 #include <array>
-#include <box2d/box2d.h>
 #include <optional>
 #include <stdexcept>
 
-#include "2d/physics/BodyParts2D.hpp"
-#include "2d/physics/Box2DConverter.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Ray2D.hpp"
@@ -34,8 +32,7 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
     }
 
     // Every dynamic body keeps the point of its solid parts closest to the center.
-    const float scale = world.getPixelsPerMeter();
-    const b2Vec2 center = Box2DConverter::toMeters(options.center, scale);
+    const Simulation2D& simulation = world.getSimulation();
     std::vector<Hit> hits;
     std::vector<float> distances;
     std::vector<Body2D> bodies;
@@ -45,20 +42,10 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
             continue;
         }
 
-        std::optional<float> nearest;
-        math::Vec2 point;
-        for (const b2ShapeId part : BodyParts2D::read(body.getId())) {
-            const math::Vec2 closest = Box2DConverter::toPixels(b2Shape_GetClosestPoint(part, center), scale);
-            const float distance = math::Vec2::distance(closest, options.center);
-            if (!b2Shape_IsSensor(part) && (!nearest || distance < *nearest)) {
-                nearest = distance;
-                point = closest;
-            }
-        }
-
-        if (nearest) {
-            hits.push_back({body, point, {}});
-            distances.push_back(*nearest);
+        const std::optional<math::Vec2> point = simulation.getClosestPoint(body.getId(), options.center);
+        if (point) {
+            hits.push_back({body, *point, {}});
+            distances.push_back(math::Vec2::distance(*point, options.center));
         }
     }
 
@@ -76,7 +63,7 @@ std::vector<Explosion2D::Hit> Explosion2D::apply(World2D& world, const Options& 
         // A center inside the body pushes from its center of mass, and a center right on it pushes up.
         math::Vec2 direction = hit.point - options.center;
         if (direction.isZero()) {
-            direction = Box2DConverter::toPixels(b2Body_GetWorldCenter(b2LoadBodyId(hit.body.getId())), scale) - options.center;
+            direction = hit.body.getWorldCenter() - options.center;
         }
 
         if (direction.isZero()) {

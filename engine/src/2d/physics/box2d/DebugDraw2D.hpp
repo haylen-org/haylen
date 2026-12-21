@@ -9,12 +9,12 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec3.hpp"
 
-namespace haylen::physics2d {
+namespace haylen::physics2d::box2d {
 
 // Draws the shapes, joints and contacts of a Box2D world into a debug drawing, in world units, with lines of the same width on the screen at any zoom.
-class PhysicsDebugDraw2D final {
+class DebugDraw2D final {
   public:
-    PhysicsDebugDraw2D(debug::DebugDrawClient destination, float pixelsPerMeter) noexcept : target(destination), scale(pixelsPerMeter) {}
+    DebugDraw2D(debug::DebugDrawClient destination, float pixelsPerMeter) noexcept : target(destination), scale(pixelsPerMeter) {}
 
     void draw(b2WorldId world);
 
@@ -41,4 +41,4 @@ class PhysicsDebugDraw2D final {
     std::vector<HaylenVec3> points;
 };
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics2d::box2d

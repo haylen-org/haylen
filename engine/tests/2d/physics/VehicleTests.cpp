@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/TopDownVehicle2D.hpp"
 #include "haylen/2d/physics/Vehicle2D.hpp"
@@ -19,7 +20,8 @@ class VehicleTest : public ::testing::Test {
         }
     }
 
-    World2D world;
+    box2d::Backend2D backend;
+    World2D world{{}, backend};
 };
 
 TEST_F(VehicleTest, DrivesOnItsMotorsAndBrakes) {
@@ -96,7 +98,7 @@ TEST_F(VehicleTest, StopsAtTheWallsOfAnOpenRoad) {
 
 TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
     // Without ground under the wheels the throttle lifts the nose, which turns the chassis counter-clockwise on screen.
-    World2D space({.gravity = {}});
+    World2D space({.gravity = {}}, backend);
     Vehicle2D car(space, {.position = {0.0F, 0.0F}, .airControl = 6.0F});
     car.setThrottle(1.0F);
 
@@ -109,7 +111,7 @@ TEST_F(VehicleTest, TurnsItsNoseInTheAir) {
 }
 
 TEST_F(VehicleTest, TopDownCarsSteerGripAndDrift) {
-    World2D flat({.gravity = {}});
+    World2D flat({.gravity = {}}, backend);
     TopDownVehicle2D car(flat, {.position = {0.0F, 0.0F}});
     car.setThrottle(1.0F);
 

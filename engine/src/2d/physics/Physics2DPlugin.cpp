@@ -4,6 +4,7 @@
 #include <memory>
 #include <utility>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
@@ -27,6 +28,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 
 void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
+    backends.add(std::make_unique<box2d::Backend2D>());
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
@@ -51,8 +53,12 @@ void Physics2DPlugin::stop(core::Engine&) {
 }
 
 std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& settings) {
+    return createWorld(settings, backends.getSelected());
+}
+
+std::shared_ptr<World2D> Physics2DPlugin::createWorld(const WorldSettings2D& settings, Backend2D& backend) {
     pruneWorlds();
-    std::shared_ptr<World2D> world = std::make_shared<World2D>(settings, jobs);
+    std::shared_ptr<World2D> world = std::make_shared<World2D>(settings, backend, jobs);
     worlds.emplace_back(world);
     return world;
 }

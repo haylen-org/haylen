@@ -1,86 +1,27 @@
 #include "2d/physics/WorldQueries2D.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <stdexcept>
-#include <variant>
+#include <utility>
 
-#include "2d/physics/Box2DConverter.hpp"
+#include "2d/physics/QueryJobs2D.hpp"
 #include "2d/physics/QueryValidator2D.hpp"
 #include "haylen/core/JobSystem.hpp"
-#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::physics2d {
 
-WorldQueries2D::Depth::Depth(WorldQueries2D& owner) : queries(owner), hits(owner.depth < owner.found.size() ? owner.found[owner.depth] : owner.found.emplace_back()) {
+WorldQueries2D::Depth::Depth(WorldQueries2D& owner) : queries(owner), level(owner.depth < owner.levels.size() ? owner.levels[owner.depth] : owner.levels.emplace_back()) {
     ++queries.depth;
-    hits.clear();
+    level.found.clear();
+    level.hits.clear();
 }
 
 WorldQueries2D::Depth::~Depth() {
     --queries.depth;
 }
 
-bool WorldQueries2D::Gather::sees(b2ShapeId shape) const {
-    if (!sensors && b2Shape_IsSensor(shape)) {
-        return false;
-    }
-
-    const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
-    return std::ranges::find(*ignored, body) == ignored->end();
-}
-
-RaycastHit2D WorldQueries2D::Gather::makeHit(b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float fraction) const {
-    const float distance = fraction * reach;
-    const float share = length > 0.0F && std::isfinite(length) ? distance / length : 0.0F;
-    const math::RayHit2D hit{.point = Box2DConverter::toPixels(point, scale), .normal = {normal.x, normal.y}, .distance = distance, .fraction = share};
-    return {.hit = hit, .body = Body2D(world, b2StoreBodyId(b2Shape_GetBody(shape))), .shape = Box2DConverter::toChild(shape)};
-}
-
-// Box2D clips the cast at the fraction that the callback answers, so the closest hit clips it at its own fraction, the first hit ends it at 0, and a cast that keeps every hit goes on to the end.
-float WorldQueries2D::report(b2ShapeId shape, b2Vec2 point, b2Vec2 normal, float fraction, void* context) {
-    // clang-format off
-    return platform::BoundaryGuard::run(__func__, 0.0F, [&]() -> float {
-        Gather& gather = *static_cast<Gather*>(context);
-        if ((gather.skipStart && fraction == 0.0F) || !gather.sees(shape)) {
-            return -1.0F;
-        }
-
-        const RaycastHit2D hit = gather.makeHit(shape, point, normal, fraction);
-        if (gather.found != nullptr) {
-            gather.found->push_back(hit);
-            return 1.0F;
-        }
-
-        if (!gather.best || hit.hit.distance < gather.best->hit.distance) {
-            gather.best = hit;
-        }
-
-        return gather.collect == Collect::Any ? 0.0F : fraction;
-    });
-    // clang-format on
-}
-
-bool WorldQueries2D::overlap(b2ShapeId shape, void* context) {
-    // clang-format off
-    return platform::BoundaryGuard::run(__func__, false, [&] {
-        const Overlap& found = *static_cast<Overlap*>(context);
-        if (!found.sensors && b2Shape_IsSensor(shape)) {
-            return true;
-        }
-
-        const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
-        if (std::ranges::find(*found.ignored, body) == found.ignored->end()) {
-            found.parts->push_back(b2StoreShapeId(shape));
-        }
-
-        return true;
-    });
-    // clang-format on
-}
-
-// Hits at the same distance keep the order of their bodies and of the children of each body, so the order never depends on the tree of Box2D.
+// Hits at the same distance keep the order of their bodies and of the children of each body, so the order never depends on how the simulation keeps its parts.
 bool WorldQueries2D::isBefore(const RaycastHit2D& lhs, const RaycastHit2D& rhs) noexcept {
     if (lhs.hit.distance != rhs.hit.distance) {
         return lhs.hit.distance < rhs.hit.distance;
@@ -93,7 +34,11 @@ bool WorldQueries2D::isBefore(const RaycastHit2D& lhs, const RaycastHit2D& rhs) 
     return lhs.shape.value_or(0) < rhs.shape.value_or(0);
 }
 
-void WorldQueries2D::resolveIgnored(const QueryFilter2D& filter) {
+Simulation2D::Collect WorldQueries2D::toCollect(Collect collect) noexcept {
+    return collect == Collect::Any ? Simulation2D::Collect::Any : Simulation2D::Collect::Closest;
+}
+
+Simulation2D::QueryFilter WorldQueries2D::resolveFilter(const QueryFilter2D& filter) {
     ignored.clear();
     for (const Body2D& body : filter.ignore) {
         if (body.getWorld() != &world || !body.isValid()) {
@@ -102,26 +47,32 @@ void WorldQueries2D::resolveIgnored(const QueryFilter2D& filter) {
 
         ignored.push_back(body.getId());
     }
+
+    return {.mask = filter.mask, .sensors = filter.sensors, .ignored = ignored};
 }
 
-WorldQueries2D::Gather WorldQueries2D::makeGather(Collect collect, const QueryFilter2D& filter) const {
-    return {.world = &world, .scale = world.getPixelsPerMeter(), .mask = filter.mask, .sensors = filter.sensors, .ignored = &ignored, .collect = collect};
+std::optional<math::Ray2D> WorldQueries2D::reachOf(const math::Ray2D& ray) const noexcept {
+    const float reach = std::min(ray.length, kMaxReachMeters * world.getPixelsPerMeter());
+    if (!(reach > 0.0F)) {
+        return std::nullopt;
+    }
+
+    return math::Ray2D{.origin = ray.origin, .direction = ray.direction, .length = reach};
 }
 
-void WorldQueries2D::castRayInto(const math::Ray2D& ray, Gather& gather) const {
-    const b2Vec2 origin = Box2DConverter::toMeters(ray.origin, gather.scale);
-    const b2Vec2 translation = Box2DConverter::toMeters(ray.direction * gather.reach, gather.scale);
-    static_cast<void>(b2World_CastRay(b2LoadWorldId(world.getHandle()), origin, translation, Box2DConverter::toQueryFilter(gather.mask), &report, &gather));
+RaycastHit2D WorldQueries2D::toHit(const Simulation2D::Hit& hit, float length) const noexcept {
+    const float share = length > 0.0F && std::isfinite(length) ? hit.distance / length : 0.0F;
+    const math::RayHit2D reached{.point = hit.point, .normal = hit.normal, .distance = hit.distance, .fraction = share};
+    return {.hit = reached, .body = Body2D(&world, hit.body), .shape = hit.shape};
 }
 
-std::optional<RaycastHit2D> WorldQueries2D::finish(Gather& gather, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
-    std::vector<RaycastHit2D>& candidates = *gather.found;
+// The `accept` function runs once the simulation finished, in order from the start of the cast, so it may run any code.
+std::optional<RaycastHit2D> WorldQueries2D::finish(std::vector<RaycastHit2D>& candidates, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
     std::ranges::sort(candidates, &isBefore);
     if (hits != nullptr) {
         hits->clear();
     }
 
-    // The `accept` function runs once Box2D finished, in order from the start of the cast, so it may run any code.
     for (const RaycastHit2D& hit : candidates) {
         if (filter.accept && !filter.accept(hit)) {
             continue;
@@ -138,15 +89,11 @@ std::optional<RaycastHit2D> WorldQueries2D::finish(Gather& gather, const QueryFi
 }
 
 std::optional<RaycastHit2D> WorldQueries2D::castRay(const math::Ray2D& ray, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
-    const float scale = world.getPixelsPerMeter();
-    QueryValidator2D::checkRay(ray, scale);
-    resolveIgnored(filter);
-
-    Gather gather = makeGather(collect, filter);
-    gather.skipStart = true;
-    gather.length = ray.length;
-    gather.reach = std::min(ray.length, kMaxReachMeters * scale);
-    if (gather.reach <= 0.0F) {
+    const Simulation2D& simulation = world.getSimulation();
+    QueryValidator2D::checkRay(ray, world.getPixelsPerMeter());
+    const Simulation2D::QueryFilter resolved = resolveFilter(filter);
+    const std::optional<math::Ray2D> reached = reachOf(ray);
+    if (!reached) {
         if (hits != nullptr) {
             hits->clear();
         }
@@ -155,233 +102,182 @@ std::optional<RaycastHit2D> WorldQueries2D::castRay(const math::Ray2D& ray, Coll
     }
 
     if (collect != Collect::All && !filter.accept) {
-        castRayInto(ray, gather);
-        return gather.best;
+        const std::optional<Simulation2D::Hit> hit = simulation.castRay(*reached, toCollect(collect), resolved);
+        return hit ? std::optional<RaycastHit2D>(toHit(*hit, ray.length)) : std::nullopt;
     }
 
     Depth scope(*this);
-    gather.found = &scope.getHits();
-    castRayInto(ray, gather);
-    return finish(gather, filter, hits);
-}
-
-b2ShapeProxy WorldQueries2D::makeProxy(std::span<const math::Vec2> points, float radius, math::Vec2 position, float rotation) const {
-    const float scale = world.getPixelsPerMeter();
-    std::array<b2Vec2, B2_MAX_POLYGON_VERTICES> corners{};
-    for (std::size_t index = 0; index < points.size(); ++index) {
-        corners[index] = Box2DConverter::toMeters(points[index], scale);
+    Level& level = scope.getLevel();
+    simulation.castRayAll(*reached, resolved, level.found);
+    for (const Simulation2D::Hit& hit : level.found) {
+        level.hits.push_back(toHit(hit, ray.length));
     }
 
-    return b2MakeOffsetProxy(corners.data(), static_cast<int>(points.size()), radius / scale, Box2DConverter::toMeters(position, scale), b2MakeRot(rotation));
+    return finish(level.hits, filter, hits);
 }
 
-// A compound places each child in its own space, and a chain sweeps each of its segments.
-void WorldQueries2D::makeProxies(const CollisionShape2D& shape, math::Vec2 position, float rotation, std::vector<b2ShapeProxy>& convex) const {
-    const CollisionShape2D::Geometry& geometry = shape.getGeometry();
-    if (const auto* circle = std::get_if<CollisionShape2D::Circle>(&geometry)) {
-        const std::array<math::Vec2, 1> center{};
-        convex.push_back(makeProxy(center, circle->radius, position, rotation));
-    } else if (const auto* box = std::get_if<CollisionShape2D::Box>(&geometry)) {
-        const math::Vec2 half = box->size * 0.5F;
-        const std::array<math::Vec2, 4> corners{math::Vec2{-half.x, -half.y}, math::Vec2{half.x, -half.y}, half, math::Vec2{-half.x, half.y}};
-        convex.push_back(makeProxy(corners, 0.0F, position, rotation));
-    } else if (const auto* capsule = std::get_if<CollisionShape2D::Capsule>(&geometry)) {
-        const std::array<math::Vec2, 2> ends{capsule->first, capsule->second};
-        convex.push_back(makeProxy(ends, capsule->radius, position, rotation));
-    } else if (const auto* segment = std::get_if<CollisionShape2D::Segment>(&geometry)) {
-        const std::array<math::Vec2, 2> ends{segment->first, segment->second};
-        convex.push_back(makeProxy(ends, 0.0F, position, rotation));
-    } else if (std::holds_alternative<CollisionShape2D::Polygon>(geometry)) {
-        for (const std::vector<math::Vec2>& piece : shape.getPieces()) {
-            convex.push_back(makeProxy(piece, 0.0F, position, rotation));
-        }
-    } else if (const auto* chain = std::get_if<CollisionShape2D::Chain>(&geometry)) {
-        const std::size_t count = chain->points.size();
-        const std::size_t segments = chain->loop ? count : count - 1;
-        for (std::size_t index = 0; index < segments; ++index) {
-            const std::array<math::Vec2, 2> ends{chain->points[index], chain->points[(index + 1) % count]};
-            convex.push_back(makeProxy(ends, 0.0F, position, rotation));
-        }
-    } else if (const auto* compound = std::get_if<CollisionShape2D::Compound>(&geometry)) {
-        for (const CollisionShape2D::Child& child : compound->children) {
-            makeProxies(*child.shape, position + child.position.rotated(rotation), rotation + child.rotation, convex);
-        }
-    }
-}
-
-std::optional<RaycastHit2D> WorldQueries2D::castShape(const CollisionShape2D& shape, const World2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
+std::optional<RaycastHit2D> WorldQueries2D::castShape(const CollisionShape2D& shape, const Body2D::Transform& start, math::Vec2 motion, Collect collect, const QueryFilter2D& filter, std::vector<RaycastHit2D>* hits) {
+    const Simulation2D& simulation = world.getSimulation();
     const float scale = world.getPixelsPerMeter();
     QueryValidator2D::checkTransform(start, scale);
     QueryValidator2D::checkMotion(motion, scale);
-    resolveIgnored(filter);
+    const Simulation2D::QueryFilter resolved = resolveFilter(filter);
     if (hits != nullptr) {
         hits->clear();
     }
 
-    Gather gather = makeGather(collect, filter);
-    gather.reach = motion.getLength();
-    gather.length = gather.reach;
-    if (gather.reach <= 0.0F) {
+    const float length = motion.getLength();
+    if (length <= 0.0F) {
         return std::nullopt;
     }
 
-    proxies.clear();
-    makeProxies(shape, start.position, start.rotation, proxies);
-    const b2WorldId id = b2LoadWorldId(world.getHandle());
-    const b2Vec2 translation = Box2DConverter::toMeters(motion, scale);
-    const bool gathers = collect == Collect::All || filter.accept;
-    std::optional<Depth> scope;
-    if (gathers) {
-        scope.emplace(*this);
-        gather.found = &scope->getHits();
+    if (collect != Collect::All && !filter.accept) {
+        const std::optional<Simulation2D::Hit> hit = simulation.castShape(shape, start, motion, toCollect(collect), resolved);
+        return hit ? std::optional<RaycastHit2D>(toHit(*hit, length)) : std::nullopt;
     }
 
-    for (const b2ShapeProxy& proxy : proxies) {
-        static_cast<void>(b2World_CastShape(id, b2Pos_zero, &proxy, translation, Box2DConverter::toQueryFilter(gather.mask), &report, &gather));
-        if (!gathers && collect == Collect::Any && gather.best) {
-            break;
-        }
-    }
-
-    if (!gathers) {
-        return gather.best;
+    Depth scope(*this);
+    Level& level = scope.getLevel();
+    simulation.castShapeAll(shape, start, motion, resolved, level.found);
+    for (const Simulation2D::Hit& hit : level.found) {
+        level.hits.push_back(toHit(hit, length));
     }
 
     // A shape of several parts may hit one part of a body more than once, so each part keeps its closest hit.
-    std::vector<RaycastHit2D>& candidates = *gather.found;
-    std::ranges::sort(candidates, &isBefore);
-    const auto repeated = std::ranges::unique(candidates, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.body == rhs.body && lhs.shape == rhs.shape; });
-    candidates.erase(repeated.begin(), repeated.end());
-    return finish(gather, filter, hits);
+    std::ranges::sort(level.hits, &isBefore);
+    const auto repeated = std::ranges::unique(level.hits, [](const RaycastHit2D& lhs, const RaycastHit2D& rhs) { return lhs.body == rhs.body && lhs.shape == rhs.shape; });
+    level.hits.erase(repeated.begin(), repeated.end());
+    return finish(level.hits, filter, hits);
 }
 
 void WorldQueries2D::toBodies(std::vector<Body2D>& bodies) const {
     bodies.clear();
-    for (const std::uint64_t part : parts) {
-        const Body2D body(&world, b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(part))));
-        if (std::ranges::find(bodies, body) == bodies.end()) {
-            bodies.push_back(body);
-        }
+    for (const Simulation2D::BodyId id : found) {
+        bodies.emplace_back(&world, id);
     }
 }
 
-void WorldQueries2D::overlapProxy(const b2ShapeProxy& proxy, const QueryFilter2D& filter) {
-    Overlap gathered{.sensors = filter.sensors, .ignored = &ignored, .parts = &parts};
-    static_cast<void>(b2World_OverlapShape(b2LoadWorldId(world.getHandle()), b2Pos_zero, &proxy, Box2DConverter::toQueryFilter(filter.mask), &overlap, &gathered));
-}
-
-void WorldQueries2D::overlapShape(const CollisionShape2D& shape, const World2D::Transform& transform, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+void WorldQueries2D::overlapShape(const CollisionShape2D& shape, const Body2D::Transform& transform, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+    const Simulation2D& simulation = world.getSimulation();
     QueryValidator2D::checkTransform(transform, world.getPixelsPerMeter());
-    resolveIgnored(filter);
-    proxies.clear();
-    makeProxies(shape, transform.position, transform.rotation, proxies);
-
-    parts.clear();
-    for (const b2ShapeProxy& proxy : proxies) {
-        overlapProxy(proxy, filter);
-    }
-
-    toBodies(bodies);
-}
-
-void WorldQueries2D::queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
-    QueryValidator2D::checkCircle(circle, world.getPixelsPerMeter());
-    resolveIgnored(filter);
-    const std::array<math::Vec2, 1> center{};
-    parts.clear();
-    overlapProxy(makeProxy(center, circle.radius, circle.center, 0.0F), filter);
-    toBodies(bodies);
-}
-
-void WorldQueries2D::queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
-    const float scale = world.getPixelsPerMeter();
-    QueryValidator2D::checkRect(rect, scale);
-    resolveIgnored(filter);
-
-    parts.clear();
-    Overlap gathered{.sensors = filter.sensors, .ignored = &ignored, .parts = &parts};
-    const b2AABB box{Box2DConverter::toMeters(rect.getMin(), scale), Box2DConverter::toMeters(rect.getMax(), scale)};
-    static_cast<void>(b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, box, Box2DConverter::toQueryFilter(filter.mask), &overlap, &gathered));
+    simulation.overlapShape(shape, transform, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
 void WorldQueries2D::queryPoint(math::Vec2 point, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
-    const float scale = world.getPixelsPerMeter();
-    QueryValidator2D::checkPoint("point", point, scale);
-    resolveIgnored(filter);
+    const Simulation2D& simulation = world.getSimulation();
+    QueryValidator2D::checkPoint("point", point, world.getPixelsPerMeter());
+    simulation.queryPoint(point, resolveFilter(filter), found);
+    toBodies(bodies);
+}
 
-    parts.clear();
-    Overlap gathered{.sensors = filter.sensors, .ignored = &ignored, .parts = &parts};
-    const b2Vec2 location = Box2DConverter::toMeters(point, scale);
-    static_cast<void>(b2World_OverlapAABB(b2LoadWorldId(world.getHandle()), b2Pos_zero, b2AABB{location, location}, Box2DConverter::toQueryFilter(filter.mask), &overlap, &gathered));
-    std::erase_if(parts, [location](std::uint64_t part) { return !b2Shape_TestPoint(b2LoadShapeId(part), location); });
+void WorldQueries2D::queryCircle(const math::Circle2D& circle, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+    const Simulation2D& simulation = world.getSimulation();
+    QueryValidator2D::checkCircle(circle, world.getPixelsPerMeter());
+    simulation.queryCircle(circle, resolveFilter(filter), found);
+    toBodies(bodies);
+}
+
+void WorldQueries2D::queryRect(const math::Rect2D& rect, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+    const Simulation2D& simulation = world.getSimulation();
+    QueryValidator2D::checkRect(rect, world.getPixelsPerMeter());
+    simulation.queryRect(rect, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
 void WorldQueries2D::pick(math::Vec2 point, float radius, std::vector<Body2D>& bodies, const QueryFilter2D& filter) {
+    const Simulation2D& simulation = world.getSimulation();
     const float scale = world.getPixelsPerMeter();
     QueryValidator2D::checkPoint("point", point, scale);
     QueryValidator2D::checkRadius(radius, scale);
-    resolveIgnored(filter);
-
-    const std::array<math::Vec2, 1> center{};
-    parts.clear();
-    overlapProxy(makeProxy(center, radius, point, 0.0F), filter);
-
-    const b2Vec2 location = Box2DConverter::toMeters(point, scale);
-    nearest.clear();
-    for (const std::uint64_t part : parts) {
-        const b2ShapeId id = b2LoadShapeId(part);
-        const float distance = b2Shape_TestPoint(id, location) ? 0.0F : b2Distance(b2Shape_GetClosestPoint(id, location), location);
-        nearest.emplace_back(distance, part);
-    }
-
-    std::ranges::stable_sort(nearest, {}, &std::pair<float, std::uint64_t>::first);
-    for (std::size_t index = 0; index < nearest.size(); ++index) {
-        parts[index] = nearest[index].second;
-    }
-
+    simulation.pick(point, radius, resolveFilter(filter), found);
     toBodies(bodies);
 }
 
-void WorldQueries2D::castBatchRays(RayBatch2D& batch, std::size_t begin, std::size_t end, const QueryFilter2D& filter) const {
-    const float scale = world.getPixelsPerMeter();
-    for (std::size_t index = begin; index < end; ++index) {
-        const math::Ray2D& ray = batch.rays[index];
-        Gather gather = makeGather(Collect::Closest, filter);
-        gather.skipStart = true;
-        gather.reach = std::min(ray.length, kMaxReachMeters * scale);
-        gather.length = ray.length;
-        if (gather.reach > 0.0F) {
-            castRayInto(ray, gather);
-        }
-
-        batch.hits[index] = gather.best;
-    }
-}
-
-void WorldQueries2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter) {
+void WorldQueries2D::prepareBatch(const RayBatch2D& batch, const QueryFilter2D& filter) const {
     if (filter.accept) {
         throw std::invalid_argument("A ray batch of a 2D world takes no \"accept\" function, since its rays run on the threads of the job system.");
     }
 
+    batch.requireIdle();
     const float scale = world.getPixelsPerMeter();
     for (const math::Ray2D& ray : batch.rays) {
         QueryValidator2D::checkRay(ray, scale);
     }
+}
 
-    resolveIgnored(filter);
+// The rays run on the workers while nothing changes the world, which keeps its simulation for as long as they run.
+void WorldQueries2D::castBatchRays(RayBatch2D& batch, std::size_t begin, std::size_t end, const Simulation2D::QueryFilter& filter) const {
+    const Simulation2D& simulation = *world.simulation;
+    for (std::size_t index = begin; index < end; ++index) {
+        const math::Ray2D& ray = batch.rays[index];
+        std::optional<RaycastHit2D>& result = batch.hits[index];
+        result.reset();
+        const std::optional<math::Ray2D> reached = reachOf(ray);
+        if (!reached) {
+            continue;
+        }
+
+        const std::optional<Simulation2D::Hit> hit = simulation.castRay(*reached, Simulation2D::Collect::Closest, filter);
+        if (hit) {
+            result = toHit(*hit, ray.length);
+        }
+    }
+}
+
+void WorldQueries2D::raycastBatch(RayBatch2D& batch, const QueryFilter2D& filter) {
+    prepareBatch(batch, filter);
+    const Simulation2D::QueryFilter resolved = resolveFilter(filter);
     core::JobSystem* jobs = world.getJobs();
     if (jobs == nullptr || batch.size() <= kBatchChunk) {
-        castBatchRays(batch, 0, batch.size(), filter);
+        castBatchRays(batch, 0, batch.size(), resolved);
         return;
     }
 
     // clang-format off
-    jobs->parallelFor(0, batch.size(), kBatchChunk, [this, &batch, &filter](std::size_t begin, std::size_t end) {
-        castBatchRays(batch, begin, end, filter);
+    jobs->parallelFor(0, batch.size(), kBatchChunk, [this, &batch, &resolved](std::size_t begin, std::size_t end) {
+        castBatchRays(batch, begin, end, resolved);
     });
     // clang-format on
+}
+
+// The batch keeps its own copy of the bodies it ignores, since the filter of the call ends before the batch.
+void WorldQueries2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D>& batch, const QueryFilter2D& filter, std::function<void()> completion) {
+    core::JobSystem* jobs = world.getJobs();
+    if (jobs == nullptr) {
+        throw std::logic_error("A 2D physics world casts a ray batch in the background only with the job system of the engine.");
+    }
+
+    prepareBatch(*batch, filter);
+    const Simulation2D::QueryFilter resolved = resolveFilter(filter);
+    std::erase_if(world.pendingReads, [](const std::shared_ptr<QueryJobs2D>& reads) { return reads->isDone(); });
+    auto ignoredIds = std::make_shared<const std::vector<Simulation2D::BodyId>>(resolved.ignored.begin(), resolved.ignored.end());
+    batch->casting = true;
+
+    // clang-format off
+    std::function<void()> deliver = [batch, completion = std::move(completion)] {
+        batch->casting = false;
+        completion();
+    };
+    // clang-format on
+    QueryJobs2D::End end = [system = jobs, deliver] { system->postToFrame(deliver); };
+    if (batch->size() == 0) {
+        end();
+        return;
+    }
+
+    const Simulation2D::QueryFilter owned{.mask = resolved.mask, .sensors = resolved.sensors, .ignored = *ignoredIds};
+    // clang-format off
+    QueryJobs2D::Chunk chunk = [this, batch, ignoredIds, owned](std::size_t begin, std::size_t chunkEnd) {
+        castBatchRays(*batch, begin, chunkEnd, owned);
+    };
+    // clang-format on
+    auto reads = std::make_shared<QueryJobs2D>(batch->size(), kBatchChunk, std::move(chunk), std::move(end));
+    world.pendingReads.push_back(reads);
+    const std::size_t workers = std::min(jobs->getWorkerCount(), (batch->size() + kBatchChunk - 1) / kBatchChunk);
+    for (std::size_t worker = 0; worker < workers; ++worker) {
+        jobs->schedule([reads] { reads->run(); });
+    }
 }
 
 } // namespace haylen::physics2d

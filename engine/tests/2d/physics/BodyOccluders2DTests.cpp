@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/BodyOccluders2D.hpp"
@@ -13,8 +14,9 @@
 namespace haylen::physics2d {
 
 TEST(BodyOccluders2DTest, BuildsOneOccluderPerPartAndJoinsChains) {
+    box2d::Backend2D backend;
     // A body gives one occluder per part of its shape in its own space, and the segments of a chain join into one outline, closed for loops.
-    World2D world({.gravity = {}});
+    World2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound parts{{
         {.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 10.0F}})},
         {.shape = CollisionShape2D::make(CollisionShape2D::Circle{8.0F}), .position = {30.0F, 0.0F}},

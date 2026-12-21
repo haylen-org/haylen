@@ -413,7 +413,7 @@ int BodyBinding::contacts(lua_State* L) {
 // Returns the `x`, `y` and `rotation` to draw the body at in this frame: blended between the last two steps by the interpolation of the frame clock when its world interpolates, and where the body is otherwise.
 int BodyBinding::renderTransform(lua_State* L) {
     const haylen::physics2d::Body2D& body = check(L);
-    haylen::physics2d::World2D::Transform transform{body.getPosition(), body.getRotation()};
+    haylen::physics2d::Body2D::Transform transform{body.getPosition(), body.getRotation()};
     if (body.getWorld()->isInterpolating()) {
         transform = body.getWorld()->getInterpolatedTransform(body, static_cast<float>(lua::Runtime::getEngine(L).getClock().getInterpolation()));
     }

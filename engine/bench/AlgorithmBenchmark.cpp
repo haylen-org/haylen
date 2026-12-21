@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/navigation/Crowd.hpp"
 #include "haylen/2d/navigation/FlowField.hpp"
 #include "haylen/2d/navigation/Grid.hpp"
@@ -496,8 +497,9 @@ class AlgorithmBenchmark final {
     }
 
     static void measureRaycasts(core::JobSystem& jobs) {
-        physics2d::World2D alone({.gravity = {}});
-        physics2d::World2D shared({.gravity = {}}, &jobs);
+        physics2d::box2d::Backend2D backend;
+        physics2d::World2D alone({.gravity = {}}, backend);
+        physics2d::World2D shared({.gravity = {}}, backend, &jobs);
         math::Random random(15);
         for (int box = 0; box < 2000; ++box) {
             const math::Vec2 position{random.range(0.0F, 4000.0F), random.range(0.0F, 4000.0F)};

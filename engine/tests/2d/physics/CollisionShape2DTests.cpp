@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
@@ -52,6 +53,8 @@ class CollisionShape2DTest : public ::testing::Test {
     [[nodiscard]] static std::optional<std::uint32_t> childOf(const ContactEvent2D& contact, const Body2D& owner) {
         return contact.first == owner ? contact.firstShape : contact.secondShape;
     }
+
+    box2d::Backend2D backend;
 };
 
 TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {
@@ -101,14 +104,14 @@ TEST_F(CollisionShape2DTest, SplitsConcavePolygonsIntoConvexPieces) {
         EXPECT_LE(piece.size(), 8U);
     }
 
-    World2D world;
+    World2D world{{}, backend};
     const Body2D body = world.addBody({.type = Body2D::Type::Static, .shape = notch});
     EXPECT_EQ(body.getOutlines().size(), notch->getPieces().size());
 }
 
 // Children that leave a setting unset take the one of the body, and those that set it keep their own when the body changes.
 TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnMaterial) {
-    World2D world({.gravity = {}});
+    World2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound even{{{.shape = box({10.0F, 10.0F}), .position = {-5.0F, 0.0F}}, {.shape = box({10.0F, 10.0F}), .position = {5.0F, 0.0F}}}};
     const CollisionShape2D::Compound weighted{{{.shape = box({10.0F, 10.0F}), .position = {-5.0F, 0.0F}}, {.shape = box({10.0F, 10.0F}), .position = {5.0F, 0.0F}, .material = Material2D{.density = 3.0F}}}};
     Body2D plain = world.addBody({.shape = CollisionShape2D::make(even)});
@@ -128,7 +131,7 @@ TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnMaterial) {
 
 // One static body holds a floor, a sensor band above it and a shelf whose own filter lets balls of the second category through, and every report names the child it met.
 TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnFilterAndSensorFlag) {
-    World2D world({.gravity = {0.0F, 980.0F}});
+    World2D world({.gravity = {0.0F, 980.0F}}, backend);
     const CollisionShape2D::Compound parts{{
         {.shape = box({400.0F, 20.0F}), .position = {0.0F, 200.0F}},
         {.shape = box({400.0F, 40.0F}), .position = {0.0F, 100.0F}, .sensor = true},
@@ -174,7 +177,7 @@ TEST_F(CollisionShape2DTest, GivesChildrenTheirOwnFilterAndSensorFlag) {
 
 // Removing a child moves every later child down by one index, so the contacts that go on and the rays that come after report the new numbers.
 TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
-    World2D world({.gravity = {0.0F, 980.0F}});
+    World2D world({.gravity = {0.0F, 980.0F}}, backend);
     Body2D ground = world.addBody({.type = Body2D::Type::Static});
 
     for (const float x : {-200.0F, 0.0F, 200.0F}) {
@@ -209,7 +212,7 @@ TEST_F(CollisionShape2DTest, RenumbersTheChildrenThatContactsAndHitsReport) {
 
 // A new shape replaces every part, with the mass and bounds of the new one, and only a compound or no shape takes children.
 TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
-    World2D world({.gravity = {}});
+    World2D world({.gravity = {}}, backend);
     Body2D body = world.addBody({.shape = box({20.0F, 20.0F})});
     const float mass = body.getMass();
     EXPECT_NEAR(body.getBounds().width, 20.0F, 2.0F);
@@ -244,7 +247,7 @@ TEST_F(CollisionShape2DTest, ReplacesEveryPartWithANewShape) {
 
 // Queries, picks and the overlaps of sensors report a body once, however many of its parts they find.
 TEST_F(CollisionShape2DTest, ReportsEachBodyOnce) {
-    World2D world({.gravity = {}});
+    World2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound crossed{{{.shape = box({60.0F, 10.0F})}, {.shape = box({10.0F, 60.0F})}, {.shape = circle(8.0F), .position = {20.0F, 0.0F}}}};
     const Body2D cross = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(crossed), .sensor = true});
     const Body2D coin = world.addBody({.shape = circle(3.0F), .position = {50.0F, 0.0F}});

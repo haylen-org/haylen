@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "2d/physics/ScriptedHandle.hpp"
+#include "haylen/2d/physics/Backend2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
@@ -84,10 +85,13 @@ class Physics2DBinding final {
     }
 
   private:
-    static constexpr std::array<std::string_view, 14> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxSpeed", "restitutionThreshold", "hitThreshold", "owner"};
+    static constexpr std::array<std::string_view, 15> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxSpeed", "restitutionThreshold", "hitThreshold", "backend", "owner"};
 
     static void setNumber(lua_State* L, const char* name, float value);
     static int newWorld(lua_State* L);
+    // Returns the backend that the option `backend` of the table at `options` names, or the selected backend without one. Throws as `BackendRegistry2D::get` does for a name that no backend has.
+    [[nodiscard]] static haylen::physics2d::Backend2D& readBackend(lua_State* L, int options);
+    static int getBackends(lua_State* L);
     static int getCategory(lua_State* L);
     static int getCategories(lua_State* L);
     static int open(lua_State* L);

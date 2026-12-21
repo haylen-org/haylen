@@ -8,16 +8,22 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/Simulation2D.hpp"
 
-namespace haylen::physics2d {
+namespace haylen::physics2d::box2d {
 
-// The Box2D parts of a live body, which its shape and the settings that the world keeps for the body make: one part for each circle, box, capsule, segment and convex piece of a polygon, and one for each segment of a chain. Each part keeps the index of its child of a compound.
+class Simulation2D;
+
+// The Box2D parts of a live body, which its shape and the settings that the simulation keeps for the body make: one part for each circle, box, capsule, segment and convex piece of a polygon, and one for each segment of a chain. Each part keeps the index of its child of a compound.
 class BodyParts2D final {
   public:
-    BodyParts2D(World2D& owner, std::uint64_t body) noexcept;
+    BodyParts2D(Simulation2D& owner, std::uint64_t body) noexcept;
 
     // Returns the parts of a live body.
     [[nodiscard]] static std::vector<b2ShapeId> read(std::uint64_t body);
+
+    // Returns a part in the space of its body or in the world, in world units.
+    [[nodiscard]] static physics2d::Simulation2D::Part readPart(b2ShapeId part, physics2d::Simulation2D::Space space, float scale);
 
     // Destroys every part and builds the parts of the shape of the body again, which give the body the mass of their density and area.
     void build();
@@ -32,7 +38,7 @@ class BodyParts2D final {
     // Applies the material, filter and events of the body to every part that takes no value of its own child.
     void update();
 
-    [[nodiscard]] std::vector<Body2D::Outline> getOutlines() const;
+    [[nodiscard]] static std::vector<Body2D::Outline> getOutlines(std::uint64_t body, float scale);
 
   private:
     // Round outlines take one step for every two world units of radius, within these bounds for a whole turn.
@@ -42,12 +48,12 @@ class BodyParts2D final {
     void buildPart(const CollisionShape2D& shape, math::Vec2 position, float rotation, const Material2D& material, const CollisionFilter2D& filter, bool sensor, std::optional<std::uint32_t> child);
     void buildPolygon(const CollisionShape2D& shape, math::Vec2 position, float rotation, const b2ShapeDef& def, std::vector<b2ShapeId>& parts);
     void buildChain(const CollisionShape2D::Chain& chain, math::Vec2 position, float rotation, const b2ShapeDef& shape, std::vector<b2ShapeId>& parts);
-    [[nodiscard]] Body2D::Outline getPartOutline(b2ShapeId part) const;
-    [[nodiscard]] Body2D::Outline getCapsuleOutline(const b2Capsule& capsule, const b2Transform& transform) const;
-    [[nodiscard]] Body2D::Outline getChainOutline(b2ChainId chain) const;
+    [[nodiscard]] static Body2D::Outline getPartOutline(b2ShapeId part, const b2Transform& transform, float scale);
+    [[nodiscard]] static Body2D::Outline getCapsuleOutline(const b2Capsule& capsule, const b2Transform& transform, float scale);
+    [[nodiscard]] static Body2D::Outline getChainOutline(b2ChainId chain, const b2Transform& transform, float scale);
 
-    World2D& world;
+    Simulation2D& simulation;
     std::uint64_t id;
 };
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics2d::box2d

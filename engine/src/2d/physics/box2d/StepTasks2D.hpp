@@ -11,7 +11,7 @@ namespace haylen::core {
 class JobSystem;
 }
 
-namespace haylen::physics2d {
+namespace haylen::physics2d::box2d {
 
 // Runs the tasks of a Box2D step on the job system. Box2D splits its work into one task per worker itself, so each task goes to the pool whole, and the stepping thread finishes a task by waiting for its handle, which runs it there when no worker took it yet, so a step never waits behind other work queued on the pool. Waking workers costs more than a small step saves, so the tasks of a step of a small world never go to the pool, and the stepping thread runs them when it finishes them. They never run inside the call that enqueues them, because the solver tasks of the workers wait for the one the stepping thread runs.
 class StepTasks2D final {
@@ -47,4 +47,4 @@ class StepTasks2D final {
     std::vector<std::unique_ptr<Task>> idle;
 };
 
-} // namespace haylen::physics2d
+} // namespace haylen::physics2d::box2d

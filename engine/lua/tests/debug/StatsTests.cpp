@@ -19,6 +19,7 @@
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/graphics/StaticSpriteBatch.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
@@ -157,9 +158,9 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
     // Bodies and contacts follow the world, and particles follow their emitter.
     const std::uint64_t bodies = counted("PhysicsBody2D").alive;
     {
-        haylen::physics2d::World2D world;
-        haylen::physics2d::Body2D body = world.addBody();
-        world.addBody();
+        const std::shared_ptr<haylen::physics2d::World2D> world = fixture.engine().getService<haylen::physics2d::Physics2DPlugin>().createWorld({});
+        haylen::physics2d::Body2D body = world->addBody();
+        world->addBody();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 2);
         body.destroy();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 1);

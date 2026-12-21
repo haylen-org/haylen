@@ -54,7 +54,7 @@ class Joint2D final {
     };
 
     Joint2D() = default;
-    // A handle remembers the generation of its world, so it turns invalid once that world is destroyed, even after a new world reuses its slot.
+    // A handle remembers the key of its world, so it turns invalid once that world is destroyed, even after a new world takes its slot.
     Joint2D(World2D* owner, std::uint64_t handle) noexcept;
 
     [[nodiscard]] bool isValid() const noexcept;
@@ -150,17 +150,17 @@ class Joint2D final {
         return world;
     }
     [[nodiscard]] bool operator==(const Joint2D& other) const noexcept {
-        return worldHandle == other.worldHandle && id == other.id;
+        return worldKey == other.worldKey && id == other.id;
     }
 
   private:
-    [[nodiscard]] std::uint64_t checkedId() const;
-    // Returns the id when the joint is one of the types, and throws `std::logic_error` with the message otherwise.
-    [[nodiscard]] std::uint64_t checkedId(std::initializer_list<Type> types, const char* message) const;
-    [[nodiscard]] float getScale() const noexcept;
+    // Returns the world of a live joint. Throws `std::logic_error` once the world or the joint was destroyed.
+    [[nodiscard]] World2D& checkedWorld() const;
+    // Returns the world when the joint is one of the types, and throws `std::logic_error` with the message otherwise.
+    [[nodiscard]] World2D& checkedWorld(std::initializer_list<Type> types, const char* message) const;
 
     World2D* world = nullptr;
-    std::uint32_t worldHandle = 0;
+    std::uint64_t worldKey = 0;
     std::uint64_t id = 0;
 };
 

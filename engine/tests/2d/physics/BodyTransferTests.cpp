@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
@@ -18,15 +19,16 @@ class BodyTransferTest : public ::testing::Test {
         }
     }
 
-    World2D ground{{.gravity = {0.0F, 980.0F}}};
-    World2D space{{.gravity = {0.0F, 0.0F}}};
+    box2d::Backend2D backend;
+    World2D ground{{.gravity = {0.0F, 980.0F}}, backend};
+    World2D space{{.gravity = {0.0F, 0.0F}}, backend};
 };
 
 TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     const std::shared_ptr<const CollisionShape2D> circle = CollisionShape2D::make(CollisionShape2D::Circle{20.0F});
     Body2D ball = ground.addBody({.shape = circle, .material = {.density = 2.0F, .friction = 0.3F, .restitution = 0.8F}, .position = {100.0F, -50.0F}, .rotation = 0.5F, .velocity = {300.0F, -120.0F}, .angularVelocity = 2.0F, .linearDamping = 0.25F, .angularDamping = 0.5F, .gravityScale = 1.5F, .bullet = true, .sleepThreshold = 3.0F});
     const float mass = ball.getMass();
-    // Box2D holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with.
+    // The built-in backend holds a rotation as an approximate cosine and sine, so the moved body matches the rotation the body had, not the angle it was made with, within the error of that approximation.
     const float rotation = ball.getRotation();
 
     Body2D moved = ball.moveToWorld(space);
@@ -36,7 +38,7 @@ TEST_F(BodyTransferTest, AMovedBodyKeepsItsStateAndObeysTheWorldItLandsIn) {
     EXPECT_EQ(ground.getStats().bodies, 0);
     EXPECT_NEAR(moved.getPosition().x, 100.0F, 1e-3F);
     EXPECT_NEAR(moved.getPosition().y, -50.0F, 1e-3F);
-    EXPECT_FLOAT_EQ(moved.getRotation(), rotation);
+    EXPECT_NEAR(moved.getRotation(), rotation, 2e-3F);
     EXPECT_NEAR(moved.getVelocity().x, 300.0F, 1e-2F);
     EXPECT_NEAR(moved.getVelocity().y, -120.0F, 1e-2F);
     EXPECT_NEAR(moved.getAngularVelocity(), 2.0F, 1e-4F);
@@ -96,7 +98,7 @@ TEST_F(BodyTransferTest, EveryKindOfShapeGoesAcrossWithItsMaterialFilterAndBehav
 }
 
 TEST_F(BodyTransferTest, KeepsSizeSpeedAndHandSetMassInAWorldOfAnotherScale) {
-    World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F});
+    World2D fine({.gravity = {}, .pixelsPerMeter = 16.0F}, backend);
     Body2D block = ground.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 32.0F}}), .velocity = {200.0F, 0.0F}});
     block.setMassData({.mass = 5.0F, .center = {10.0F, 0.0F}, .inertia = 9000.0F});
 
