@@ -114,75 +114,57 @@ void AabbTree::removeLeaf(std::int32_t leaf) {
 
 void AabbTree::refit(std::int32_t node) {
     for (std::int32_t index = node; index >= 0; index = at(index).parent) {
-        index = balance(index);
         Node& current = at(index);
-        current.height = 1 + std::max(at(current.left).height, at(current.right).height);
         current.box = at(current.left).box.merged(at(current.right).box);
+        current.height = 1 + std::max(at(current.left).height, at(current.right).height);
+        rotate(index);
     }
 }
 
-std::int32_t AabbTree::balance(std::int32_t a) {
-    if (at(a).isLeaf() || at(a).height < 2) {
-        return a;
-    }
-
+// A node A with children B and C tries the four swaps of a child with a grandchild on the other side: B with F or G, the children of C, and C with D or E, the children of B. Each swap changes only the box of the child that takes the grandchild, so its cost is the area of that new box against the area of the box it replaces, and the swap that shrinks a box the most is made.
+void AabbTree::rotate(std::int32_t a) {
     const std::int32_t b = at(a).left;
     const std::int32_t c = at(a).right;
-    const int difference = at(c).height - at(b).height;
-
-    // The right child C rises into the place of A, keeps its taller child and hands its shorter child to A.
-    if (difference > 1) {
-        const std::int32_t f = at(c).left;
-        const std::int32_t g = at(c).right;
-        at(c).left = a;
-        at(c).parent = at(a).parent;
-        at(a).parent = c;
-        if (at(c).parent < 0) {
-            root = c;
-        } else {
-            replaceChild(at(c).parent, a, c);
-        }
-
-        const bool keepF = at(f).height > at(g).height;
-        const std::int32_t kept = keepF ? f : g;
-        const std::int32_t given = keepF ? g : f;
-        at(c).right = kept;
-        at(a).right = given;
-        at(given).parent = a;
-        at(a).box = at(b).box.merged(at(given).box);
-        at(c).box = at(a).box.merged(at(kept).box);
-        at(a).height = 1 + std::max(at(b).height, at(given).height);
-        at(c).height = 1 + std::max(at(a).height, at(kept).height);
-        return c;
+    if (at(b).isLeaf() && at(c).isLeaf()) {
+        return;
     }
 
-    // The left child B rises the same way when the left side is too tall.
-    if (difference < -1) {
-        const std::int32_t d = at(b).left;
-        const std::int32_t e = at(b).right;
-        at(b).left = a;
-        at(b).parent = at(a).parent;
-        at(a).parent = b;
-        if (at(b).parent < 0) {
-            root = b;
-        } else {
-            replaceChild(at(b).parent, a, b);
-        }
-
-        const bool keepD = at(d).height > at(e).height;
-        const std::int32_t kept = keepD ? d : e;
-        const std::int32_t given = keepD ? e : d;
-        at(b).right = kept;
-        at(a).left = given;
-        at(given).parent = a;
-        at(a).box = at(c).box.merged(at(given).box);
-        at(b).box = at(a).box.merged(at(kept).box);
-        at(a).height = 1 + std::max(at(c).height, at(given).height);
-        at(b).height = 1 + std::max(at(a).height, at(kept).height);
-        return b;
+    Rotation best;
+    if (!at(c).isLeaf()) {
+        const float area = halfSurface(at(c).box);
+        consider(best, b, at(c).left, at(c).right, c, area);
+        consider(best, b, at(c).right, at(c).left, c, area);
     }
 
-    return a;
+    if (!at(b).isLeaf()) {
+        const float area = halfSurface(at(b).box);
+        consider(best, c, at(b).left, at(b).right, b, area);
+        consider(best, c, at(b).right, at(b).left, b, area);
+    }
+
+    if (best.gain <= 0.0F) {
+        return;
+    }
+
+    // The child of A trades places with the grandchild, whose old parent keeps the other grandchild and takes the child of A.
+    const std::int32_t parent = best.parent;
+    replaceChild(a, best.child, best.grandChild);
+    replaceChild(parent, best.grandChild, best.child);
+    at(best.grandChild).parent = a;
+    at(best.child).parent = parent;
+
+    Node& changed = at(parent);
+    changed.box = at(changed.left).box.merged(at(changed.right).box);
+    changed.height = 1 + std::max(at(changed.left).height, at(changed.right).height);
+    Node& top = at(a);
+    top.height = 1 + std::max(at(top.left).height, at(top.right).height);
+}
+
+void AabbTree::consider(Rotation& best, std::int32_t child, std::int32_t grandChild, std::int32_t kept, std::int32_t parent, float area) const noexcept {
+    const float gain = area - halfSurface(at(child).box.merged(at(kept).box));
+    if (gain > best.gain) {
+        best = {.child = child, .grandChild = grandChild, .parent = parent, .gain = gain};
+    }
 }
 
 void AabbTree::set(std::uint64_t id, const math::Box3D& bounds) {

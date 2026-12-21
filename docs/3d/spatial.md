@@ -164,6 +164,8 @@ Every structure keeps the cost of a query close to the part of space it asks abo
 | `Bvh` | A build in n log n, a refit in n. | About the logarithm of the size, plus the entries found, with the fewest nodes of all. |
 | `KdTree3D` | A rebuild in n log n. | About the logarithm of the size for nearest queries. |
 
+An `AabbTree3D` puts each box it takes next to the node that adds the least box area to the tree, and on the way back to the root every node swaps one of its children with a grandchild on its other side wherever the swap shrinks the box of that side the most. So a tree that takes its boxes one at a time, in any order, keeps small boxes that queries skip, close to a tree built from every box at once.
+
 The command `haylen engine bench --suite algorithms` times every structure against a search through every object, for the same scene and the same queries: 100000 boxes of one to four meters spread over a kilometer, and a mesh of 200000 triangles. These are the times of one query on one core of an x86-64 cloud machine in a Release build:
 
 | Structure | Fill | Box query | Frustum query | First hit of a ray | 8 nearest |

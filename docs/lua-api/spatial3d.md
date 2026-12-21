@@ -306,7 +306,7 @@ print(level.region.max) -- Vec3(200.0, 80.0, 200.0)
 
 ## AabbTree3D
 
-An `AabbTree3D` is a dynamic tree of boxes that [`spatial3d.newAabbTree`](#spatial3dnewaabbtreemargin) returns. It suits many moving entries of any size over space without limits, and many ray casts. It has every [structure method](#structure-methods), the property `tree.margin`, and the property `tree.height`, the number of levels below its root, which balancing keeps near the logarithm of its size.
+An `AabbTree3D` is a dynamic tree of boxes that [`spatial3d.newAabbTree`](#spatial3dnewaabbtreemargin) returns. It suits many moving entries of any size over space without limits, and many ray casts. It has every [structure method](#structure-methods), the property `tree.margin`, and the property `tree.height`, the number of levels below its root, which the tree keeps near the logarithm of its size.
 
 ```lua
 local m = require('haylen.math')

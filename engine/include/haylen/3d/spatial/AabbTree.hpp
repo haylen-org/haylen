@@ -17,7 +17,7 @@
 
 namespace haylen::spatial3d {
 
-// Keeps boxes in a balanced binary tree of enlarged boxes, like the broad phase of a physics engine. Moves that stay inside the enlarged box of an entry cost nothing, and queries skip whole branches. It suits many moving entries of any size over unbounded space. Queries follow the rules of `HashGrid`.
+// Keeps boxes in a binary tree of enlarged boxes, like the broad phase of a physics engine. Each box goes next to the node that adds the least box area, and the nodes above it swap a child with a grandchild wherever that shrinks their boxes, so a tree filled one box at a time stays close in quality to one built all at once. Moves that stay inside the enlarged box of an entry cost nothing, and queries skip whole branches. It suits many moving entries of any size over unbounded space. Queries follow the rules of `HashGrid`.
 class AabbTree final {
   public:
     // The margin enlarges the box the tree keeps for each entry on every side, in meters.
@@ -40,7 +40,7 @@ class AabbTree final {
         return margin;
     }
 
-    // Returns the number of levels below the root, which balancing keeps near the logarithm of the entry count.
+    // Returns the number of levels below the root, which the swaps of the nodes keep near the logarithm of the entry count.
     [[nodiscard]] int getHeight() const noexcept;
 
     void query(const math::Box3D& area, std::vector<std::uint64_t>& ids) const;
@@ -83,11 +83,18 @@ class AabbTree final {
     void insertLeaf(std::int32_t leaf);
     void removeLeaf(std::int32_t leaf);
 
-    // Fixes the boxes and heights from a node up to the root, rotating every unbalanced node on the way.
-    void refit(std::int32_t node);
+    // A swap of a child of a node with a grandchild on its other side, and how much box area it saves.
+    struct Rotation {
+        std::int32_t child = -1;
+        std::int32_t grandChild = -1;
+        std::int32_t parent = -1;
+        float gain = 0.0F;
+    };
 
-    // Rotates a child up when one side of the node is more than one level taller, and returns the node now at its place.
-    [[nodiscard]] std::int32_t balance(std::int32_t node);
+    // Fixes the boxes and heights from a node up to the root, rotating every node on the way where a rotation shrinks the boxes.
+    void refit(std::int32_t node);
+    void rotate(std::int32_t a);
+    void consider(Rotation& best, std::int32_t child, std::int32_t grandChild, std::int32_t kept, std::int32_t parent, float area) const noexcept;
     void replaceChild(std::int32_t parent, std::int32_t from, std::int32_t to) noexcept;
 
     // Visits the leaves under the nodes that `reaches(box)` accepts and keeps the ids whose bounds `accepts(bounds)` takes.
