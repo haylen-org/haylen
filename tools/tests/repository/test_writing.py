@@ -12,8 +12,8 @@ class WritingTest:
     # The markers of tools, which are no sentences.
     TOOL_MARKERS = ("clang-format", "NOLINT", "MARK:", "noqa", "type:", "pragma", "shellcheck", "#")
     ENDINGS = '.:!?)`"]'
-    # The comments that clang-format writes after the brace that closes a namespace.
-    NAMESPACE_END = re.compile(r"^\s*namespace [\w:]+\s*$")
+    # The comments that clang-format writes after the brace that closes a namespace, whose name may be a token of the plugin template.
+    NAMESPACE_END = re.compile(r"^\s*namespace (?:[\w:]+|\{\{[A-Z_]+\}\})\s*$")
 
     @staticmethod
     def wrong_line(text: str) -> bool:

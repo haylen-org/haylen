@@ -1,6 +1,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
@@ -8,9 +9,12 @@
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -23,9 +27,13 @@
 
 namespace app {
 
-// The starter C++ app. Its scene shows the logo and the name of the app, calls `app.greet` through the platform bridge and shows the answer of the native code of the platform with the count of the `app.greeted` events that it sends.
+// The starter C++ app. Its scene shows the logo and the name of the app, calls `app.greet` through the platform bridge and shows the answer of the native code of the platform with the count of the `app.greeted` events that it sends, and how long the app runs, which a plugin of the app counts.
 class App final : public haylen::core::Application {
   public:
+    void configurePlugins(haylen::core::PluginSet& set) override {
+        set.add(std::make_unique<Uptime>());
+    }
+
     void start(haylen::core::Engine& engine) override {
         registerDesktopHandlers(engine);
         engine.getService<haylen::core::SceneManager>().push(std::make_shared<HomeScene>());
@@ -33,6 +41,31 @@ class App final : public haylen::core::Application {
 
   private:
     using Bridge = haylen::platform::Bridge;
+
+    // A plugin of the app, which joins the engine through the same contract as the plugins of the engine. It hooks the update stage of the frame to count how long the app runs, and offers that time to the scene as its service.
+    class Uptime final : public haylen::core::Plugin {
+      public:
+        static constexpr std::string_view kService = "app.uptime.Uptime";
+
+        void define(haylen::core::PluginDefinition& definition) override {
+            definition.setId("app.uptime");
+            definition.setName("Uptime");
+            definition.setVersion("1.0.0");
+            definition.provide(*this);
+            definition.hook<&Uptime::update>(haylen::core::Stages::kUpdate);
+        }
+
+        [[nodiscard]] double getSeconds() const noexcept {
+            return seconds;
+        }
+
+      private:
+        void update(haylen::core::Engine&, const StageContext& context) {
+            seconds += context.delta;
+        }
+
+        double seconds = 0.0;
+    };
 
     class HomeScene final : public haylen::core::Scene {
       public:
@@ -63,9 +96,20 @@ class App final : public haylen::core::Application {
             renderer.draw({.texture = logo, .position = center + haylen::math::Vec2{0.0F, -180.0F}, .size = {256.0F, 256.0F}});
             renderer.drawText(font, engine.getConfig().name, center + haylen::math::Vec2{0.0F, 20.0F}, {.size = 64.0F, .anchor = {0.5F, 0.0F}});
             renderer.drawText(font, greeting->text, center + haylen::math::Vec2{0.0F, 140.0F}, {.size = 32.0F, .color = kMuted, .anchor = {0.5F, 0.0F}});
+            renderer.drawText(font, describeUptime(engine.getService<Uptime>()), center + haylen::math::Vec2{0.0F, 200.0F}, {.size = 32.0F, .color = kMuted, .anchor = {0.5F, 0.0F}});
         }
 
       private:
+        // Writes the text of the time again only when a whole second passed, so the frames between draw the same text without allocating.
+        const std::string& describeUptime(const Uptime& uptime) {
+            const auto whole = static_cast<long long>(uptime.getSeconds());
+            if (whole != shownSeconds) {
+                shownSeconds = whole;
+                uptimeText = std::format("Running for {} {}.", whole, whole == 1 ? "second" : "seconds");
+            }
+            return uptimeText;
+        }
+
         struct Greeting {
             std::string answer = "Asking the native code of the platform.";
             int greetings = 0;
@@ -80,6 +124,8 @@ class App final : public haylen::core::Application {
 
         haylen::graphics::Texture logo;
         std::shared_ptr<Greeting> greeting = std::make_shared<Greeting>();
+        long long shownSeconds = -1;
+        std::string uptimeText;
     };
 
     // Windows and Linux have no handler table in the language of the platform, so the app answers `app.greet` there in C++. A handler of the engine answers before the native code, so the other platforms leave the method to their native handlers.

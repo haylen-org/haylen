@@ -16,14 +16,15 @@ class PluginScaffold:
 
     @staticmethod
     def tokens(identifier: str) -> dict[str, str]:
+        """The tokens of the template, one for each meaning: the id, the id with underscores, which C, C++ and the C++ namespace of the plugin take, the class name, the Kotlin package, the name and the version of the contract."""
         words = identifier.split("-")
         return {
             "{{ID}}": identifier,
-            "{{NAME}}": "".join(word.capitalize() for word in words),
-            "{{TITLE}}": " ".join(word.capitalize() for word in words),
-            "{{PACKAGE}}": "".join(words),
             "{{SYMBOL}}": "_".join(words),
-            "{{MACRO}}": "_".join(words).upper(),
+            "{{NAME}}": "".join(word.capitalize() for word in words),
+            "{{KOTLIN_PACKAGE}}": "com.haylen.plugins." + "".join(words),
+            # The name of the plugin for people, which no identifier spells.
+            "{{TITLE}}": " ".join(word.capitalize() for word in words),
             # The template quotes the version of the contract, so it stays a JSON document, and the plugin takes it as a number.
             '"{{CONTRACT}}"': str(ContractDescription.recorded_version(Repository.ENGINE / "contract")),
         }

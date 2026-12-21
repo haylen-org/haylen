@@ -42,9 +42,10 @@ The command `plugin new` copies `templates/plugin/` into a folder named after th
 
 - `plugin.json`, a README and `source/init.lua` with the Lua API.
 - `apple/<Name>Plugin.swift`, the Apple part.
-- The Android module with `<Name>Plugin.kt`, which the Android part names.
+- The Android module with `<Name>Plugin.kt` in the Kotlin package `com.haylen.plugins.<id without dashes>`, which the Android part names.
 - `web/<id>.js`, the web module.
-- The CMake project of `native/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load, which the `native` of `plugin.json` declares. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function takes the id with underscores for its dashes.
+- The CMake project of `engine/` with the class `<Name>Engine` in C++20, the [engine part](#engine-parts) of the plugin, which every app links in and which hooks the update stage of the frame.
+- The CMake project of `native/` with the class `<Name>Plugin` in C++20 and `<Name>.cpp`, its init function. This is the C++ library that the desktop player and the Windows and Linux apps load, which the `native` of `plugin.json` declares. It finds the installed SDK with `find_package(haylen CONFIG REQUIRED)`, compiles against `haylen::native`, which gives it `HaylenNative.h` and nlohmann/json, and reads and writes its JSON with nlohmann/json, while the C interface of `HaylenNativeApi` stays in the init function and the handlers it registers, which forward to the class. The library takes the id as its name, and its init function and the C++ namespace of the classes of `native/` and `engine/` take the id with underscores for its dashes.
 - The files that the repository of a plugin keeps at its root. The file `.gitignore` keeps out the build folders of the Android module and of the CMake project in `native/`, the caches of Gradle and Kotlin, and the files of Finder and the editors. The file `.editorconfig` sets the style of text files, and `.clang-format` sets the C, C++ and Objective-C style of the engine.
 
 Each native part answers the method `<id>.echo` and sends the event `<id>.echoed`, so a new plugin works on every platform from its first build. The Lua API wraps both with the plugin handle, and it loads the library of `native/` on the desktops:
@@ -1642,20 +1643,18 @@ set_target_properties(my-plugin PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRE
 // plugins/my-plugin/native/MyPlugin.cpp
 #include "MyPluginPlugin.hpp"
 
-#if defined(_WIN32)
-#define MY_PLUGIN_EXPORT __declspec(dllexport)
-#else
-#define MY_PLUGIN_EXPORT __attribute__((visibility("default")))
-#endif
+#include "haylen/contract/HaylenContract.h"
 
-extern "C" MY_PLUGIN_EXPORT int my_plugin_haylen_init(const HaylenNativeApi* api) {
-    return MyPluginPlugin::initialize(api);
+extern "C" HAYLEN_PLUGIN_EXPORT int my_plugin_haylen_init(const HaylenNativeApi* api) {
+    return my_plugin::MyPluginPlugin::initialize(api);
 }
 ```
 
 ```cpp
 // plugins/my-plugin/native/MyPluginPlugin.cpp
 #include "MyPluginPlugin.hpp"
+
+namespace my_plugin {
 
 int MyPluginPlugin::initialize(const HaylenNativeApi* api) {
     if (api->version != HAYLEN_NATIVE_API_VERSION) {
@@ -1687,6 +1686,8 @@ void MyPluginPlugin::echo(std::uint64_t call, const nlohmann::json& params) cons
     api.emit("my-plugin.echoed", text.c_str(), nullptr, 0, 0);
     api.resolve(call, 1, text.c_str(), nullptr, 0);
 }
+
+} // namespace my_plugin
 ```
 
 The plugin object lives as long as the process, since the engine may call its handlers until the process ends.
@@ -1707,6 +1708,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_my_plugin(const HaylenKernel* ke
     return HAYLEN_RESULT_OK;
 }
 ```
+
+The engine part that `plugin new` writes is the class `<Name>Engine` in the C++ namespace of the plugin, the id with underscores. It requires the service `haylen.core.Log` and hooks the stage `haylen.stage.update`, where it writes a line to the log once the first frame of each engine updated, so a new plugin shows its engine part working from its first run.
 
 ### Prebuilt engine parts
 

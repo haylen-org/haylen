@@ -11,7 +11,7 @@ from haylen.toolchains.emscripten import Emscripten
 
 
 class WebPrebuild:
-    """Builds the engine part of a plugin for the web as a static archive of WebAssembly objects, which the runtime of a page links. No tool makes a symbol of a WebAssembly object local, so every global symbol that the archive defines besides the entry lies in the C++ namespace of the plugin, its id without dashes, which the build checks with the `llvm-nm` of Emscripten."""
+    """Builds the engine part of a plugin for the web as a static archive of WebAssembly objects, which the runtime of a page links. No tool makes a symbol of a WebAssembly object local, so every global symbol that the archive defines besides the entry lies in the C++ namespace of the plugin, its id with underscores, which the build checks with the `llvm-nm` of Emscripten."""
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

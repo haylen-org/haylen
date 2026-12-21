@@ -51,7 +51,7 @@ class AppScaffold:
             target = folder / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if relative.endswith(".kt"):
-                target.write_text(source.read_text(encoding="utf-8").replace("{{PACKAGE}}", package), encoding="utf-8")
+                target.write_text(source.read_text(encoding="utf-8").replace("{{KOTLIN_PACKAGE}}", package), encoding="utf-8")
             else:
                 shutil.copy2(source, target)
 
