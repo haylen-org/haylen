@@ -86,9 +86,10 @@ jobs:
         with:
           platform: macos
 
-  # The headless player runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames.
+  # The headless player of the Linux SDK runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames, with the native libraries and the engine parts of its plugins that the target "player" builds against the SDK.
   test-project:
     name: Test Project
+    needs: linux-sdk
     strategy:
       fail-fast: false
       matrix:
@@ -101,14 +102,20 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/build-environment
         with:
-          dependencies: test-project
           engine-packages: "true"
-      - name: Build the headless player
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --config Debug --cmake-target haylen-headless --cmake-target haylen-native-test
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Build the test project for the player
+        run: uv run --locked haylen --json --jobs ${{ env.JOBS }} app build samples/tests --target player > build/test-project.json
       - name: Run the test project
         env:
           HAYLEN_TESTS_SHARD: ${{ matrix.shard }}
-        run: build/engine/linux-debug/bin/haylen-headless samples/tests --frames 60000
+        run: |
+          product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
+          read -r player native plugins package <<< "$product"
+          "$(dirname "$player")/haylen-headless" --native "$native" --plugins "$plugins" "$package" --frames 60000
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -211,8 +218,8 @@ jobs:
       - name: Run the test project on Metal
         run: |
           product=$(uv run --locked python -c 'import json, sys; product = json.load(sys.stdin)["result"]["product"]; print(*product["auxiliary"], product["path"])' < build/test-project.json)
-          read -r player native package <<< "$product"
-          "$player" --native "$native" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
+          read -r player native plugins package <<< "$product"
+          "$player" --native "$native" --plugins "$plugins" "$package" --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d --section gameplay-3d --section 2d-and-3d
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
