@@ -76,6 +76,814 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newRadialBlur(options)`](#graphics3dnewradialbluroptions) | A new radial blur | [RadialBlur3D](#radialblur3d) |
 | [`graphics3d.newPostMaterial(shader, options)`](#graphics3dnewpostmaterialshader-options) | A new post material | [PostMaterial3D](#postmaterial3d) |
 
+### Mirrors, refractors and portals
+
+The functions of this section make the camera of the view that a flat surface shows, which draws into a render target that the material of the surface reads, as the [cameras guide](../3d/cameras.md#mirrors-refractors-and-portals) explains. A surface is a table of its three corners in meters, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each function returns a new `Camera3D` with the `'screen'` projection through the surface and an `obliquePlane` at the surface, which keeps the settings of `camera` but its `effects`, its `logarithmicDepth`, its jitter, its `viewport` and its `scissor`, or `nil` when `camera` does not stand in front of the surface.
+
+A surface without one of its corners raises `A surface needs the three corners "lowerLeft", "lowerRight" and "upperLeft".`, another key raises `Unknown option "<key>".`, and corners that form no rectangle raise the sentence of the `screen` of a camera. An `orthographic` camera raises `A camera that looks into a mirror, a refractor or a portal must have a perspective, since the view through the surface starts from its eye.`, and a camera with `stereo` raises `A camera with two eyes cannot look into a mirror, a refractor or a portal. Give each eye a camera of its own at the position of that eye.`
+
+#### graphics3d.reflect(camera, mirror)
+
+Returns the camera that sees what the `mirror` shows to `camera`, whose image a mirror mesh reads with `u` from 1 at its left edge to 0 at its right one.
+
+```lua
+local m = require('haylen.math')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+
+local mirror = {lowerLeft = m.vec3(-1, 0, -3), lowerRight = m.vec3(1, 0, -3), upperLeft = m.vec3(-1, 2, -3)}
+local reflection = graphics.newRenderTarget(512, 512, {filter = 'linear'})
+
+function scene:render()
+    local mirrored = graphics3d.reflect(camera, mirror)
+    if mirrored then
+        graphics.beginCapture(reflection)
+        graphics3d.render(world, mirrored)
+        graphics.endCapture()
+    end
+
+    graphics3d.render(world, camera)
+end
+```
+
+#### graphics3d.refract(camera, surface, indexOfRefraction)
+
+Returns the camera that sees what lies behind the `surface`, such as the face of water or a block of glass, whose `indexOfRefraction` is the ratio of the speed of light in front of the surface to the speed behind it, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface. The image maps onto the surface with `u` from 0 at its left edge. An index that is not a finite number above 0 raises `The index of refraction of a surface must be a finite number above 0.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local pool = {lowerLeft = m.vec3(-2, 0, 2), lowerRight = m.vec3(2, 0, 2), upperLeft = m.vec3(-2, 0, -2)}
+local underwater = graphics3d.refract(camera, pool, 1.33)
+```
+
+#### graphics3d.throughPortal(camera, entrance, exit)
+
+Returns the camera that looks out of the `exit` of a portal as `camera` looks into its `entrance`, so the entrance shows what lies in front of the exit, scaled by the width of the exit over the width of the entrance. The image maps onto the entrance with `u` from 0 at its left edge. An exit whose proportions differ from those of the entrance raises `The exit of a portal must have the proportions of its entrance, so the view out of it keeps its shape.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local door = {lowerLeft = m.vec3(-1, 0, 0), lowerRight = m.vec3(1, 0, 0), upperLeft = m.vec3(-1, 2.5, 0)}
+local far = {lowerLeft = m.vec3(40, 0, 1), lowerRight = m.vec3(40, 0, -1), upperLeft = m.vec3(40, 2.5, 1)}
+local beyond = graphics3d.throughPortal(camera, door, far)
+```
+
+### Camera controls
+
+A camera control moves a [`Camera3D`](#camera3d) from the input of each frame, which it reads the same way from the mouse, touch, the keyboard, gamepads and TV remotes, as the [cameras guide](../3d/cameras.md#camera-controls) explains. The orbit, fly, follow and rail controls are [`CameraControl3D`](#cameracontrol3d) values. A [`CameraShake3D`](#camerashake3d) and a [`CameraTransition3D`](#cameratransition3d) act on the camera after its control placed it in the frame.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), target = m.vec3(0, 1, 0)})
+local orbit = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 1, 0)})
+
+scene.push({
+    update = function(self, dt)
+        orbit:update(dt)
+    end,
+    render = function()
+        graphics3d.render(world, camera)
+    end,
+})
+```
+
+#### graphics3d.framing(camera, box, aspect, options)
+
+Returns where the `camera` stands to frame the `Box3D` in a part of a view of the `aspect`, the width over the height, with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | `{x = 0, y = 0, width = 1, height = 1}` | The part of the view the box fills, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. |
+| `padding` | number | `0.05` | The share of the width and the height of the area kept clear on each side, from 0 up to below 0.5. |
+
+The table it returns holds `position`, the place of the camera, `target`, the point on the direction the camera looks along at the depth of the middle of the box, `distance`, the meters from the target to the position, and `edges`, the angles `left`, `right`, `bottom` and `top` of a frustum projection whose middle is the middle of the area. An unknown option raises `Unknown option "<key>".`, a box without a size raises `Framing needs a box with a size, whose corners are finite numbers.`, an area outside the view raises `The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.`, and a padding outside its range raises `The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.`
+
+```lua
+local framed = graphics3d.framing(camera, m.box3d({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 0.3, y = 0, width = 0.7, height = 1}})
+camera.projection = 'frustum'
+camera.edges = framed.edges
+orbit.target = framed.target
+orbit.distance = framed.distance
+```
+
+#### graphics3d.framingDistance(camera, sphere, aspect, padding)
+
+Returns the distance in meters from the center of the `Sphere3D` at which the perspective `camera` sees all of the sphere in a view of the `aspect`, the width over the height, with `padding` around it as a share of the radius, `0.1` by default, such as the distance of an orbit control that frames what a person picked. An aspect or a radius that is not above 0 raises `Framing needs an aspect and a radius that are finite numbers above 0.`, and a padding below 0 raises `The padding of framing must be a finite number of 0 or more.`
+
+```lua
+local hit = world:raycast(camera:ray(x, y))
+if hit then
+    orbit.target = hit.instance.bounds.center
+    orbit.distance = graphics3d.framingDistance(camera, hit.instance.bounds, 16 / 9)
+end
+```
+
+### Primitives
+
+The table `graphics3d.primitives` holds the generators of meshes, which each return a new [`MeshData3D`](#meshdata3d) in meters around the origin, with positions, normals, texture coordinates and tangents, and front faces that run counter-clockwise seen from outside, as the [meshes guide](../3d/meshes.md#primitives) explains. A primitive stands along `y`, and a flat one lies on the ground facing `+y`, except the quad, which faces `+z`. The texture coordinates of a primitive run from 0 to 1 over each of its faces or around it, with `v` down the image, and those of `shape`, `extrude` and `sweep` are meters, so a texture repeats once in each meter. Every generator also takes the option `tangents`, `true` by default, which computes the tangents in the MikkTSpace convention, and its table of options is optional. An unknown option raises `Unknown option "<key>".`
+
+| Function | What it makes | Options and their defaults |
+| --- | --- | --- |
+| `primitives.box(options)` | A box split into segments on each axis, whose faces look out, or into the box with `inward`, as the walls of a room seen from inside. | `size`, `(1, 1, 1)`, `widthSegments`, `heightSegments` and `depthSegments`, `1`, and `inward`, `false`. |
+| `primitives.roundedBox(options)` | A box whose edges and corners round with the radius, at most half of its smallest side, through the segments of each rounded edge. | `size`, `(1, 1, 1)`, `radius`, `0.1`, and `segments`, `4`. |
+| `primitives.sphere(options)` | A sphere of rings of latitude and segments of longitude, whose texture wraps once around it. | `radius`, `0.5`, `widthSegments`, `32`, and `heightSegments`, `16`. |
+| `primitives.icosphere(options)` | A sphere of triangles of nearly one size, an icosahedron whose edges split into one more segment than `subdivisions` says, so `subdivisions` of 1 gives 80 triangles and 3 gives 320. | `radius`, `0.5`, and `subdivisions`, `3`. |
+| `primitives.capsule(options)` | A cylinder with half spheres at its ends, whose height runs from the bottom of one end to the top of the other. | `radius`, `0.5`, `height`, `2`, `radialSegments`, `32`, `capSegments`, `8`, and `heightSegments`, `1`. |
+| `primitives.cylinder(options)` | A cylinder, a cone with a top radius of 0 or a truncated cone, closed at its ends unless `capped` is `false`. | `topRadius` and `bottomRadius`, `0.5`, `height`, `1`, `radialSegments`, `32`, `heightSegments`, `1`, and `capped`, `true`. |
+| `primitives.prism(options)` | A prism with flat sides around `y`, its corners on the circle of the radius. | `sides`, `6`, `radius`, `0.5`, and `height`, `1`. |
+| `primitives.plane(options)` | A flat rectangle on the ground facing `+y`, split into a grid. | `size`, a `Vec2` of `(1, 1)`, and `widthSegments` and `depthSegments`, `1`. |
+| `primitives.quad(options)` | A rectangle facing `+z`. | `size`, a `Vec2` of `(1, 1)`. |
+| `primitives.ring(options)` | A ring on the ground facing `+y` between two radii, a disc with an inner radius of 0, over the arc from `thetaStart` that runs `thetaLength` radians around `+y`. | `innerRadius`, `0.25`, `outerRadius`, `0.5`, `thetaSegments`, `32`, `radialSegments`, `1`, `thetaStart`, `0`, and `thetaLength`, `2 * math.pi`. |
+| `primitives.torus(options)` | A tube of the radius `tube` around the circle of `radius` on the ground, over `arc` radians. | `radius`, `0.5`, `tube`, `0.2`, `radialSegments`, `16`, `tubularSegments`, `48`, and `arc`, `2 * math.pi`. |
+| `primitives.torusKnot(options)` | A tube along the knot that winds `p` times around `y` and `q` times through the hole of a torus of the radius. | `radius`, `0.5`, `tube`, `0.15`, `tubularSegments`, `128`, `radialSegments`, `16`, `p`, `2`, and `q`, `3`. |
+| `primitives.tetrahedron(options)`, `primitives.octahedron(options)`, `primitives.dodecahedron(options)` and `primitives.icosahedron(options)` | The regular solids besides the cube, with corners on the sphere of the radius and flat faces, or faces that split onto the sphere and shade smooth with `subdivisions`. | `radius`, `0.5`, and `subdivisions`, `0`. |
+| `primitives.teapot(options)` | The classic teapot of shading tests, `size` tall from its base to the top of its lid, its patches split into `segments` on each side. | `size`, `1`, and `segments`, `8`. |
+| `primitives.polyhedron(vertices, faces, options)` | A solid from the list of `Vec3` `vertices` and the list `faces`, each a list of three or more vertices counted from 1 that runs counter-clockwise seen from outside, scaled so its farthest corner lies on `radius` when it is above 0, and projected onto the sphere with `subdivisions`. | `radius`, `0`, and `subdivisions`, `0`. |
+| `primitives.surface(points, options)` | A surface through a grid of `Vec3` points, `columns + 1` points along `u` in each of `rows + 1` rows along `v`, whose normals point where `u` crossed with `v` points, smooth across the edges below `smoothingAngle`. | `columns` and `rows`, `1`, and `smoothingAngle`, `math.pi`. |
+| `primitives.parametric(fn, options)` | The surface through the points that the function `fn` places. It runs once with two [`FloatBuffer`](collections.md#floatbuffer) values: the `u` and `v` of every point of the grid, from 0 to 1, row after row, and three numbers for each point, which it fills with the position of the point. | The options of `surface`. |
+| `primitives.shape(outlines, options)` | A flat shape on the ground facing `+y` from a list of outlines, each a list of `Vec2` points whose `x` and `y` lie along `x` and `-z`, filled by the nonzero rule, so an outline wound against the outline around it cuts a hole. | Only `tangents`. |
+| `primitives.extrude(outlines, options)` | The shape of outlines on the plane of `x` and `y` pushed along `+z` over `depth` in `steps`, with a bevel of `bevelThickness` along `z` and `bevelSize` into the shape at both ends, rounded through `bevelSegments`, and closed at its ends unless `capped` is `false`. | `depth`, `1`, `steps`, `1`, `bevelThickness` and `bevelSize`, `0`, `bevelSegments`, `3`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.lathe(points, options)` | A solid of revolution: the outline of `Vec2` points on the plane of `x` and `y`, each with an `x` of 0 or more, in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends away from the axis when `capped` is `true`. | `segments`, `32`, `phiStart`, `0`, `phiLength`, `2 * math.pi`, `capped`, `false`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.tube(curve, options)` | A tube of the radius along a [`Spline3D`](math.md#spline3d), whose frames follow the curve without twisting. | `tubularSegments`, `64`, `radius`, `0.1`, `radialSegments`, `12`, and `capped`, `false`. |
+| `primitives.sweep(profile, curve, options)` | A closed profile of `Vec2` points on the plane of the normal and the binormal of each frame, carried along a `Spline3D`, which closes its ends when `capped` is `true`. | `segments`, `64`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.loft(profiles, options)` | A skin through a list of closed profiles of `Vec3` points, of one count each, each running counter-clockwise seen from the end of the loft, whose first and last profiles close its ends when `capped` is `true`. | `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.nurbs(surface, options)` | The tessellation of a [`NurbsSurface`](math.md#nurbssurface). | `segmentsU` and `segmentsV`, `32`. |
+
+A value that a check refuses raises its sentence:
+
+- `The <size> of a primitive must be a finite number above 0.`
+- `A primitive needs <least> or more <segments>, but it has <count>.`
+- `A <primitive> of <count> vertices passes the most of 16777216 that a primitive makes. Ask for fewer segments.`
+- `The radius of a rounded box must be above 0 and at most <radius>, half of its smallest side.`
+- `The height of a capsule must be at least twice its radius, since it holds both of its ends.`
+- `The radii of a cylinder must be finite numbers of 0 or more, and one of them above 0.`
+- `The inner radius of a ring must be a finite number of 0 or more below its outer radius.`
+- `The start of the arc of a ring must be a finite number.`
+- `The faces of a polyhedron name its vertices counting from 1.`
+- `Face <face> of a polyhedron names corner <corner>, past the last of its <count> corners.`
+- `A polyhedron needs 4 corners or more, but it has <count>.`
+- `A corner of a polyhedron is not finite.`
+- `Face <face> of a polyhedron needs 3 corners or more, but it has <count>.`
+- `The corners of a polyhedron all lie at the origin.`
+- `A surface of <columns> columns and <rows> rows takes <count> points, but it has <count>.`
+- `A point of a surface is not finite.`
+- `A parametric surface needs 1 or more columns and rows, and at most 16777216 points.`
+- `A <shape> needs one outline or more.`
+- `Each outline of a <shape> needs 3 points or more, but one has <count>.`
+- `An outline of a <shape> holds a point that is not finite.`
+- `The outlines of a shape enclose no area.`
+- `The bevel of an extrusion takes a thickness and a size that are finite numbers of 0 or more.`
+- `A lathe needs 2 points or more in its outline, but it has <count>.`
+- `A point of the outline of a lathe must be finite, at a distance of 0 or more from the axis.`
+- `A loft needs 2 profiles or more, but it has <count>.`
+- `Every profile of a loft needs the same count of 3 points or more, but one has <count> against <count>.`
+- `A point of a profile of a loft is not finite.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local primitives = graphics3d.primitives
+
+local crate = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 0.6, 1), radius = 0.05}))
+local track = m.spline3d({{0, 0, 0}, {4, 1, -4}, {8, 0, 0}})
+local rail = graphics3d.newMesh(primitives.tube(track, {radius = 0.04, tubularSegments = 128}))
+local vase = graphics3d.newMesh(primitives.lathe({m.vec2(0, 0), m.vec2(0.3, 0.05), m.vec2(0.2, 0.5), m.vec2(0.25, 0.8)}, {capped = true}))
+local wave = graphics3d.newMesh(primitives.parametric(function(uvs, positions)
+    for point = 0, #uvs // 2 - 1 do
+        local u, v = uvs[point * 2 + 1], uvs[point * 2 + 2]
+        positions[point * 3 + 1] = u * 4
+        positions[point * 3 + 2] = math.sin(u * 2 * math.pi) * 0.2
+        positions[point * 3 + 3] = -v * 4
+    end
+end, {columns = 64, rows = 64}))
+```
+
+#### graphics3d.primitives.edges(data, thresholdAngle)
+
+Returns the edges of the [`MeshData3D`](#meshdata3d) between faces that turn by more than `thresholdAngle` radians, `math.rad(1)` by default, and the edges that only one face holds, as a list of `Vec3` with the two ends of each edge one after another, which lines draw. Faces meet where their corners share a position. An angle outside 0 to pi raises `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local outline = graphics3d.primitives.edges(graphics3d.primitives.box(), math.rad(30))
+print(#outline // 2 .. ' edges')
+```
+
+#### graphics3d.primitives.wireframe(data)
+
+Returns every edge of the triangles of the [`MeshData3D`](#meshdata3d) once, as a list of `Vec3` with the two ends of each edge one after another.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local lines = graphics3d.primitives.wireframe(graphics3d.primitives.icosphere({subdivisions = 1}))
+```
+
+### Mesh tools
+
+The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU, as the [meshes guide](../3d/meshes.md#mesh-tools) explains. Each tool reads the [`MeshData3D`](#meshdata3d) values it takes and returns new data, and only `sculpt` and `undo` change the data they take. Every tool checks its meshes as [`graphics3d.newMeshData`](#graphics3dnewmeshdataoptions) does, and a table of options is optional. An unknown option raises `Unknown option "<key>".`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `meshTools.merge(meshes, transforms)` | `MeshData3D` | Joins the list `meshes`, each placed by the `Mat4` at its place in the optional list `transforms`, or as it is past the list. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it. The levels of detail and the morph targets stay behind. |
+| `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. |
+| `meshTools.deindex(data)` | `MeshData3D` | Gives every corner of the triangles a vertex of its own. |
+| `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
+| `meshTools.splitSubmeshes(data)` | list of `MeshData3D` | A mesh of each submesh, with the vertices it names and its material slot. |
+| `meshTools.stripToList(indices)` | list of integers | Turns the indices of a strip of triangles, counted from 1, into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. |
+| `meshTools.interleave(data, attributes)` | table | The values of the list of attribute names, such as `{'position', 'normal', 'uv0'}`, interleaved in their order: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset of each attribute, as the key `vertices` of `graphics3d.newMesh` takes them. |
+| `meshTools.simplify(data, options)` | `MeshData3D` and a number | Takes out triangles down to the share `ratio` of them, `0.5`, unless that moves the surface farther than `maxError`, `0.01`, a share of the size of the mesh, or meters with `absoluteError`, `false`, and keeps the edges that only one triangle holds in place with `lockBorder`, `false`. The number is the error it reached. |
+| `meshTools.generateLods(data, options)` | `MeshData3D` | The mesh with `levels` levels of detail, `3`, from 1 to 8, over its own indices, each with the share `ratio`, `0.5`, of the triangles of the level before within `maxError`, `0.05`, the first drawing below the share `screenSize`, `0.5`, of the narrower side of the view and each next one below half the share of the one before, with `lockBorder`, `false`. It stops at the first level that cannot get simpler, so a mesh whose triangles keep corners of their own, such as an icosphere, joins them with `weld` first. |
+| `meshTools.optimize(data)` | `MeshData3D` | Orders the triangles of each submesh for the cache of vertices of the GPU and against overdraw, and the vertices in the order the triangles first name them. |
+| `meshTools.buildMeshlets(data, options)` | table | The triangles split into meshlets, as [its section](#graphics3dmeshtoolsbuildmeshletsdata-options) describes. |
+| `meshTools.subdivide(data, options)` | `MeshData3D` | Smooths the mesh `iterations` times, `1`, from 1 to 6, by the `scheme` `'loop'`, the default, which splits each triangle into four, or `'catmullClark'`, which splits each triangle into three quads of two triangles. The edges that only one triangle holds stay on their curve, a seam of vertices at one position stays closed, and the normals and tangents come again from the smooth positions. |
+| `meshTools.tessellate(data, maxEdgeLength)` | `MeshData3D` | Splits the edges longer than `maxEdgeLength` meters at their middles until none is longer, and the triangles around them with them, so no crack opens. |
+| `meshTools.samplePoints(data, options)` | list of tables | Places `count` points, `100`, on the surface, the same points for the same `seed`, `1`, each on a triangle by the share of its area, times the mean of the `weights` of its corners when the list of one weight for each vertex is there. Each point is a table of its `position`, `normal`, `uv` and `triangle`, counted from 1. |
+| `meshTools.convexHull(points)` | `MeshData3D` | The smallest convex solid around a list of `Vec3` points, with flat faces that face out. |
+| `meshTools.bend(data, curve, options)` | `MeshData3D` | Lays the length of the mesh along `-z` onto the [`Spline3D`](math.md#spline3d) `curve` from `offset` meters along it, `0`, with `x` along the binormal and `y` along the normal of the frames of the curve, or over the whole curve with `stretch`, `false`. |
+| `meshTools.sculpt(data, stroke)` | `SculptUndo3D` | Moves the vertices under a brush, as [its section](#graphics3dmeshtoolssculptdata-stroke) describes. |
+| `meshTools.undo(data, undo)` | nothing | Puts back what the `SculptUndo3D` `undo` of the data changed. |
+| `meshTools.pose(data, morphWeights, palette)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. |
+| `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
+| `meshTools.byteSize(data)` | table | `cpu`, the bytes that the data holds on the CPU, and `gpu`, the bytes that its buffers take on the GPU, with indices of 16 bits where every vertex fits in them. |
+
+The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone. Their options also take two keys of the call, which the tools without `Async` do not take. The tools `mergeAsync`, `optimizeAsync`, `tessellateAsync` and `convexHullAsync` take them in a table of options after their other arguments, such as `meshTools.optimizeAsync(data, {owner = level})`. The two keys are:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A value that a check refuses raises its sentence:
+
+- `The <tool> would make <count> vertices, past the most of 16777216 that a mesh tool makes.`
+- `The submeshes of a mesh overlap, so its triangles cannot be reordered. Give each submesh and level of detail a range of indices of its own.`
+- `Merging needs one mesh or more.`
+- `Merging takes at most one transform for each mesh, but it has <count> transforms for <count> meshes.`
+- `Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.`
+- `The tolerance of a weld must be a finite number of 0 or more.`
+- `The attribute tolerance of a weld must be a finite number of 0 or more.`
+- `The indices of a strip count the vertices from 1.`
+- `A strip of triangles needs 3 indices or more, but it has <count>.`
+- `Interleaving needs one attribute or more.`
+- `The mesh has no attribute "<name>" to interleave.`
+- `The attribute "<name>" is named twice to interleave.`
+- `The ratio of a simplification must be from 0 to 1.`
+- `The error of a simplification must be a finite number of 0 or more.`
+- `The simplification left no triangles. Ask for a larger ratio.`
+- `A mesh takes 1 to 8 levels of detail, but <count> were asked for.`
+- `The ratio of the levels of detail must lie between 0 and 1.`
+- `The screen size of the first level of detail must lie between 0 and 1.`
+- `The error of the levels of detail must be a finite number of 0 or more.`
+- `Subdivision takes 1 to 6 iterations, but <count> were asked for.`
+- `The longest edge of a tessellation must be a finite number above 0.`
+- `Sampling takes at most 16777216 points, but <count> were asked for.`
+- `Sampling takes one weight for each of the <count> vertices, but it has <count>.`
+- `The weights of sampling must be finite numbers of 0 or more.`
+- `Sampling needs a surface with area and weight to place points on.`
+- `A convex hull needs 4 points or more that do not lie on one plane, but it has <count>.`
+- `The points of a convex hull must be finite.`
+- `The points of a convex hull lie on one plane, so they wrap no solid.`
+- `The offset of a bend must be finite.`
+- `Posing takes one weight for each of the <count> morph targets, but it has <count>.`
+- `Posing takes a palette only for a mesh with joints and weights.`
+- `Vertex <vertex> of the mesh names a joint past the <count> matrices of the palette.`
+- `The resolution of a lightmap must be from 64 to 8192, but it is <resolution>.`
+- `The padding of a lightmap must be from 0 to 64, but it is <padding>.`
+- `The mesh cannot be unwrapped, since its triangles or indices are damaged.`
+- `The charts of the mesh do not fit one lightmap of <resolution> texels. Ask for a larger resolution or less padding.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local rock = tools.subdivide(graphics3d.primitives.icosphere({subdivisions = 1}), {iterations = 2})
+local simpler, reached = tools.simplify(rock, {ratio = 0.25})
+
+async.spawn(function()
+    local detailed = tools.generateLodsAsync(rock, {levels = 3}):await()
+    local mesh = graphics3d.newMesh(detailed)
+end)
+```
+
+#### graphics3d.meshTools.buildMeshlets(data, options)
+
+Splits the triangles of the [`MeshData3D`](#meshdata3d) into meshlets, small clusters that mesh shaders and the culling of clusters take, and returns a table of `meshlets`, `vertices` and `triangles`. The offsets and the vertices count from 0, so the bytes reach buffers of the GPU as they are.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxVertices` | integer | `64` | The most vertices of a meshlet, from 4 to 256. |
+| `maxTriangles` | integer | `124` | The most triangles of a meshlet, from 1 to 512. |
+| `coneWeight` | number | `0.25` | How much the split favors meshlets whose triangles face one way, which culls them better, from 0 to 1. |
+
+The list `meshlets` holds a table for each meshlet with `vertexOffset` and `vertexCount`, its range of `vertices`, `triangleOffset` and `triangleCount`, its range of `triangles`, `bounds`, the `Sphere3D` around it, `coneAxis`, the `Vec3` that its triangles face around, and `coneCutoff`, the cosine of the angle past which a view along the axis sees none of them. The string `vertices` holds the vertices of the mesh that each meshlet names, as integers of 32 bits, and the string `triangles` holds three bytes for each triangle, each the place of a corner among the vertices of its meshlet. Counts out of range raise `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.`, and a cone weight out of range raises `The cone weight of meshlets must be from 0 to 1.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local clusters = graphics3d.meshTools.buildMeshlets(graphics3d.primitives.teapot(), {maxVertices = 64, maxTriangles = 124})
+print(#clusters.meshlets, #clusters.triangles // 3)
+```
+
+#### graphics3d.meshTools.sculpt(data, stroke)
+
+Moves the vertices of the [`MeshData3D`](#meshdata3d) under the brush of the table `stroke` and the normals around them, and returns a `SculptUndo3D`, whose property `vertexCount` reads the count of the vertices the stroke moved, and which `meshTools.undo` takes to put them back. An unknown key raises `Unknown option "<key>".`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `brush` | string | `'pull'` | `'pull'` pulls the vertices along the direction, `'smooth'` smooths them toward their neighbors, `'flatten'` flattens them onto the plane under the brush, `'inflate'` swells them along their normals and `'pinch'` pinches them toward the center. |
+| `center` | `Vec3` | `(0, 0, 0)` | The center of the brush, in meters. |
+| `radius` | number | `0.5` | The radius of the brush in meters. |
+| `strength` | number | `0.1` | The meters that a vertex at the center travels. |
+| `direction` | `Vec3` or `nil` | `nil` | The direction of a pull, or the mean normal under the brush without one. |
+
+A center that is not finite raises `The center of a stroke must be finite.`, a radius or a strength that is not above 0 raises `The radius and the strength of a stroke must be finite numbers above 0.`, a direction without length raises `The direction of a stroke must be finite and longer than 0.`, and the undo of another mesh raises `The undo of a stroke belongs to another mesh, so it cannot put that mesh back.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local clay = graphics3d.primitives.icosphere({subdivisions = 5})
+local undo = tools.sculpt(clay, {brush = 'pull', center = m.vec3(0, 0.5, 0), radius = 0.3, strength = 0.1, direction = m.vec3(0, 1, 0)})
+print(undo.vertexCount)
+tools.undo(clay, undo)
+```
+
+### The mesh component
+
+The `mesh` component of a [3D node](nodes.md#component) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
+
+```lua
+local world = graphics3d.newRenderWorld()
+local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.1}))
+local glow = graphics3d.newMaterial({emissiveColor = {r = 1, g = 0.9, b = 0.6, a = 1}, emissiveStrength = 4})
+local tree = nodes3d.newTree()
+graphics3d.attachTree(tree, world)
+local lamp = tree:add({position = m.vec3(0, 2, 0)})
+graphics3d.setMesh(lamp:addComponent('mesh', {castsShadows = false}), bulb, {glow})
+```
+
+#### graphics3d.attachTree(tree, world)
+
+Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`RenderWorld3D`](#renderworld3d) `world`, in place of the world it had, so the meshes of the tree show in that world from the next frame. The attachment ends with the tree, with the world or with `graphics3d.detachTree`.
+
+#### graphics3d.detachTree(tree)
+
+Ends the attachment of `tree`, whose instances leave the world at the next frame.
+
+#### graphics3d.setMesh(component, mesh, materials)
+
+Gives a [`Component`](nodes.md#component) of the type `mesh` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
+
+#### Mesh component properties
+
+The properties of the `mesh` component, which `node:addComponent('mesh', options)` takes and `component:set` changes, with the meanings of the options of [`world:add`](#worldaddoptions).
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `tint` | Color | white | The color that multiplies the materials, which tweens animate. |
+| `layers` | integer | every layer | The layers of the instance, which cameras pick by. |
+| `castsShadows` | boolean | `true` | Whether the instance casts shadows. |
+| `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
+| `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
+
+### Surface shaders
+
+A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
+
+#### graphics3d.getShader(name)
+
+Returns the surface shader of the engine of the name: `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+#### graphics3d.setWaterExclusions(material, boxes)
+
+Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
+
+```lua
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
+
+function scene:update(dt)
+    graphics3d.setWaves(sea, field.waves, field.time)
+    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
+end
+```
+
+#### graphics3d.setWaves(material, waves, time)
+
+Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
+
+```lua
+local m = require('haylen.math')
+
+local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
+function scene:update(dt)
+    graphics3d.setWaves(sea, waves, field.time)
+end
+```
+
+#### graphics3d.setWind(material, wind)
+
+Writes a wind into a material of the foliage surface. The table `wind` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `direction` | `Vec3` | `{1, 0, 0}` | The direction the wind blows along the ground, whose height the wind ignores. |
+| `strength` | number | `0.1` | How many meters the wind moves a vertex at the bend height. |
+| `frequency` | number | `0.5` | The gusts that pass a point each second. |
+| `gustLength` | number | `12` | The meters between two gusts across the world. |
+| `flutter` | number | `0.3` | The share of the sway that the leaves flutter, from 0 to 1. |
+| `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
+| `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
+
+A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
+
+```lua
+local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
+graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
+```
+
+#### graphics3d.newImpostorMesh()
+
+Returns the quad of the impostor surface, a [`Mesh3D`](#mesh3d) from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, facing `+z`, with normals and texture coordinates. The matrix of each copy of a batch gives its width with its `x` axis and its height with its `y` axis, and the material takes the atlas of the views of the model as `impostor_atlas` and the count of its frames in the first number of `impostor_frames`.
+
+```lua
+local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('impostor'), alphaMode = 'mask'})}})
+forest.materials[1]:set('impostor_atlas', assets.texture('textures/tree-views.png'))
+forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
+```
+
+### Views
+
+A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen. The shader packages of 3D start reading when a script first requires the module, and views draw nothing until they are read, in frames that keep the splash screen, as the [guide](../3d/rendering.md) says.
+
+#### graphics3d.render(world, camera, options)
+
+Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. A viewport that reaches past the destination keeps the projection of its whole part and draws only what lies inside the destination, and a view wholly outside it draws nothing. A stereo camera draws a view for each eye and lays them out by the `layout` of its `stereo`, as the [guide](../3d/cameras.md#stereo) shows. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
+
+A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera with effects on a device that samples no depth image of the format of the views raises `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
+world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
+world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
+local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
+
+scene.push({
+    render = function()
+        graphics3d.render(world, camera)
+        graphics2d.beginScreen({order = 1})
+        graphics2d.drawText(nil, 'Score 10', 16, 16)
+    end,
+})
+```
+
+#### graphics3d.renderGroup(world, group, subcameras, options)
+
+Draws the `RenderWorld3D` through a group camera, a `Camera3D` that sees the world once for every subcamera of the list `subcameras`, from 1 to 16 cameras, each of which draws a view of its own into its `viewport` of the destination, as the [cameras guide](../3d/cameras.md#group-cameras) explains. The frustum, the levels of detail, the layers, the lights, the shadows and the order of the draws come from the sight of the group camera, the shadows draw once for the group, and each subcamera draws from its own position, projection and viewport. The group camera sees everything that its subcameras see. It takes the options of [`graphics3d.render`](#graphics3drenderworld-camera-options) and raises its sentences for a camera that cannot draw.
+
+A list without subcameras or with more than 16 raises `A group camera draws from 1 to 16 subcameras.`, an entry that is no camera raises `Every subcamera of a group camera must be a camera.`, a group camera with `stereo` raises `A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.`, and a subcamera with `stereo` raises `A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local group = graphics3d.newCamera({position = m.vec3(0, 1.6, 0), fieldOfView = 2.2})
+local left = graphics3d.newCamera({position = group.position, viewport = {x = 0, y = 0, width = 0.5, height = 1}})
+local right = graphics3d.newCamera({position = group.position, viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
+left.rotation = m.fromAxisAngle(m.up(), 0.4)
+right.rotation = m.fromAxisAngle(m.up(), -0.4)
+
+function scene:render()
+    graphics3d.renderGroup(world, group, {left, right})
+end
+```
+
+#### graphics3d.colorFormat()
+
+Returns the format that the views of cameras without a `colorFormat` draw their light into on this device: `'rgba16Float'` where the device draws, blends and filters half floats, and `'rgba8Srgb'` elsewhere, where a view keeps its light compressed in 8 bits, as the [rendering guide](../3d/rendering.md#color-formats) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.colorFormat() == 'rgba8Srgb' then
+    print('This device draws no light above white.')
+end
+```
+
+#### graphics3d.depthFormat()
+
+Returns the format of the depth images that the views draw on this device: `'depth32Float'` where the device draws floats of depth, and `'depth24Stencil8'` elsewhere.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.depthFormat())
+```
+
+#### graphics3d.depthConvention()
+
+Returns a new table with the range and direction of depth that the views draw with on this device: `depthRange`, `'zeroToOne'` or `'negativeOneToOne'`, the range of depth in clip space, and `reversed`, `true` where depth runs from the far plane to the near plane, which keeps far surfaces apart. A shader of the app that reads the depth of a view, or a projection that an app builds for one, follows it, as the [coordinates guide](../3d/coordinates.md) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local convention = graphics3d.depthConvention()
+print(convention.depthRange, convention.reversed)
+```
+
+#### graphics3d.defaultSamples()
+
+Returns the samples of each pixel of the views of cameras that name no `samples`: 4 where the device draws 4 samples of the formats of the views, and otherwise the most it draws below 4.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.defaultSamples())
+```
+
+#### graphics3d.capturing()
+
+Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) or [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.capturing() then
+    print('A capture runs.')
+end
+```
+
+#### graphics3d.settling()
+
+Returns `true` when a view of the last frame still adapts its exposure or runs an effect whose images change while the view holds still, such as a temporal antialiasing, so the picture keeps changing for a few frames after the scene stopped.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if not graphics3d.settling() then
+    print('The picture is still.')
+end
+```
+
+#### graphics3d.features()
+
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local features = graphics3d.features()
+if features then
+    print('This app draws 3D with ' .. table.concat(features, ', ') .. '.')
+end
+```
+
+#### graphics3d.captureAsync(world, camera, options)
+
+Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.captureAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | integer | | The width of the image in pixels, from 1 to 16384. |
+| `height` | integer | | The height of the image in pixels, from 1 to 16384. |
+| `tileSize` | integer | `0` | The most pixels on a side of each tile, a multiple of 64, or `0` for the largest tile the device draws up to 2048. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A capture draws one view, so it takes a camera without stereo.`
+- `A capture of a 3D view must be from 1 to 16384 pixels on a side.`
+- `The tile size of a capture must be a multiple of 64 from 64 to <size>, the largest tile that this device draws with its guard band at the resolution scale <scale>.`
+- `This device holds images of <size> pixels on a side, too few for a tile of a capture with its guard band at the resolution scale <scale>. Lower the resolution scale of the camera.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local shot = graphics3d.captureAsync(world, camera, {width = 7680, height = 4320}):await()
+    for _, change in ipairs(shot.changes) do
+        print(change)
+    end
+    storage.writeTextAsync('screenshots/poster.png', shot.image:encodePngAsync():await()):await()
+end)
+```
+
+#### graphics3d.capturePanoramaAsync(world, camera, options)
+
+Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.capturePanoramaAsync" was cancelled.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layout` | string | `'equirectangular'` | `'equirectangular'`, an image twice as wide as it is high whose middle column looks where the camera looks, or `'cube'`, the six faces of a cube side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera. |
+| `size` | integer | `1024` | The height of the image of one eye in pixels, from 1 to 8192 for `'equirectangular'` and to 2730 for `'cube'`. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A panorama of a 3D view needs a render world to draw.`
+- `The size of a panorama must be from 1 to <most> pixels, so its image stays within 16384 pixels on a side.`
+- `A panorama looks in every direction, so its camera takes no oblique plane.`
+- `A panorama looks in every direction, so its camera clears to a color instead of a background image, which fits one view.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
+    storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
+end)
+```
+
+### Effects
+
+The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. The renderer offers the built-in ones as `'ambientOcclusion'`, `'contactShadows'`, `'screenReflections'` and `'screenGlobalIllumination'`, each with its default options. Every effect has the method `effect:support()`, which returns how it runs on this device: a table whose `state` is `'supported'`, `'fallback'` where it runs another way, or `'unsupported'` where views leave it out, and whose `reason` says why for the last two.
+
+#### graphics3d.tier()
+
+Returns the tier of the 3D renderer on this device: `'modern'` where buffers serve as storage that shaders read and write, and `'portable'` on WebGL2 and OpenGL ES 3.0, as the [rendering guide](../3d/rendering.md#tiers) explains.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+if graphics3d.tier() == 'portable' then
+    print(graphics3d.newScreenGlobalIllumination():support().reason)
+end
+```
+
+#### graphics3d.addEffect(name, effect, options)
+
+Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D` or `ScreenGlobalIllumination3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the effect ends with. |
+
+An empty name raises `An effect of 3D views needs a name.`, a name that a connected effect holds raises `Another effect of 3D views already has the name "<name>". Give the effect another name.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local soft = graphics3d.newAmbientOcclusion({radius = 1.5, intensity = 0.6})
+local connection = graphics3d.addEffect('softOcclusion', soft, {owner = self})
+camera.effects = {'softOcclusion'}
+```
+
+### Passes
+
+A pass draws the mesh instances whose `layers` share a bit with its layers once more with its material, at its point of the frame, as the [rendering guide](../3d/rendering.md#passes) explains.
+
+#### graphics3d.addPass(name, pass, options)
+
+Adds the pass to every 3D view under the name and returns the `Connection` that removes it, while a blocked connection keeps the views from drawing it. The pass leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Field of the pass | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `material` | `Material3D` | required | The material that each submesh of the instances draws with. |
+| `point` | string | `'surfaces'` | Where the pass draws: `'surfaces'`, among the surfaces of the view in the queue that the alpha mode of its material picks, or `'overlay'`, over every surface of the view without a test of depth. |
+| `layers` | integer | required | The layers of the instances that the pass draws, as bits. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the pass ends with. |
+
+An empty name raises `A pass of 3D views needs a name.`, a `material` that is not a material raises `The option "material" of the pass "<name>" is not a material. Make materials with "graphics3d.newMaterial".`, no layer raises `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.`, a name that a connected pass holds raises `Another pass of 3D views already has the name "<name>". Give the pass another name.`, and an unknown field or option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local shell = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(1, 0.8, 0.2, 0.5), alphaMode = 'blend'})
+local connection = graphics3d.addPass('selection', {material = shell, layers = 8}, {owner = self})
+crate.layers = 1 | 8
+```
+
+### Debug drawings
+
+A debug drawing shows lines, boxes, spheres, arrows and labels in meters over every 3D view while its drawing is on, such as the navigation mesh of `navigation3d` and the bodies of `physics3d`, as the [rendering guide](../3d/rendering.md#debug-drawings) explains. The drawings of 3D join the drawings of [`haylen.debug`](debug.md#drawings), so `debug.setDrawing`, the key of the drawings and the console turn them on and off by name.
+
+#### graphics3d.addDebugDrawer(name, fn, options)
+
+Adds the function as a drawer of the drawing of the name and returns the `Connection` that removes it, while a blocked connection keeps it from drawing. While the drawing is on, the renderer calls `fn(draw)` once for each 3D view of the frame with the `DebugDraw3D` of that view. The drawer leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the drawer ends with. |
+
+An empty name raises `A debug drawing of 3D views needs a name, such as "navigation3d".`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local debugging = require('haylen.debug')
+local m = require('haylen.math')
+
+graphics3d.addDebugDrawer('targets', function(draw)
+    for _, target in ipairs(targets) do
+        draw:sphere(target.position, target.radius, m.color(1, 0.8, 0.2, 1))
+        draw:arrow(target.position, target.position + target.velocity, m.color(0.2, 0.8, 1, 1), {depthTest = false})
+        draw:text(target.position + m.vec3(0, target.radius, 0), target.name, m.color(1, 1, 1, 1))
+    end
+end, {owner = self})
+debugging.setDrawing('targets', true)
+```
+
+### Tone mappings
+
+A tone mapping takes the light of a view to the colors of the screen in the output color space of its camera, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. The renderer offers `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` and `'none'`, and an app or a plugin adds its own from a shader source that includes `haylen/output3d.glsl`.
+
+#### graphics3d.addToneMapping(name, shader, options)
+
+Offers the tone mapping of the `Shader`, which `haylen app shaders` compiled from a source that includes `haylen/output3d.glsl`, to the cameras of 3D views under the name, and returns the `Connection` that removes it. The tone mapping leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
+
+An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the eight variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
+camera.post = {toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)}
+```
+
+### Antialiasing
+
+An antialiasing smooths the edges of a view after its samples resolve, before its light reaches its destination, as the [rendering guide](../3d/rendering.md#antialiasing) explains. The renderer offers `'temporal'`, which gathers samples over frames, `'fxaa'`, which smooths the edges of one frame, and `'smaa'`, which turns the stairs of one frame back into lines, each with its default options. Every antialiasing has the method `antialiasing:support()`, which returns how it runs on this device as `effect:support()` does.
+
+#### graphics3d.addAntialiasing(name, antialiasing, options)
+
+Offers the antialiasing, a `TemporalAntialiasing3D`, an `Fxaa3D` or a `Smaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the antialiasing ends with. |
+
+An empty name raises `An antialiasing of 3D views needs a name.`, a name that a connected antialiasing holds, such as `'temporal'`, raises `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local steady = graphics3d.newTemporalAntialiasing({feedback = 0.95})
+graphics3d.addAntialiasing('steady', steady, {owner = self})
+camera.antialiasing = 'steady'
+```
+
+### Effects of the lens
+
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The [post materials](#postmaterial3d) of the app run at the stage that each names, those of the display and the output after the tone mapping. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+
+#### graphics3d.addPostEffect(name, effect, options)
+
+Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the effect ends with. |
+
+An empty name raises `An effect of the lens of 3D views needs a name.`, a name that a connected effect of the lens holds, such as `'bloom'`, raises `Another effect of the lens of 3D views already has the name "<name>". Give the effect of the lens another name.`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local soft = graphics3d.newBloom({intensity = 0.08})
+graphics3d.addPostEffect('softGlow', soft, {owner = self})
+camera.post = {effects = {'softGlow'}}
+```
+
 ## Camera3D
 
 A point of view in the world, which looks along its negative `z` axis with `y` up. Its properties read and write:
@@ -381,114 +1189,6 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {convergence = 3}})
 local projection = camera:eyeProjectionMatrix('left', 960, 1080)
-```
-
-## Mirrors, refractors and portals
-
-The functions of this section make the camera of the view that a flat surface shows, which draws into a render target that the material of the surface reads, as the [cameras guide](../3d/cameras.md#mirrors-refractors-and-portals) explains. A surface is a table of its three corners in meters, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each function returns a new `Camera3D` with the `'screen'` projection through the surface and an `obliquePlane` at the surface, which keeps the settings of `camera` but its `effects`, its `logarithmicDepth`, its jitter, its `viewport` and its `scissor`, or `nil` when `camera` does not stand in front of the surface.
-
-A surface without one of its corners raises `A surface needs the three corners "lowerLeft", "lowerRight" and "upperLeft".`, another key raises `Unknown option "<key>".`, and corners that form no rectangle raise the sentence of the `screen` of a camera. An `orthographic` camera raises `A camera that looks into a mirror, a refractor or a portal must have a perspective, since the view through the surface starts from its eye.`, and a camera with `stereo` raises `A camera with two eyes cannot look into a mirror, a refractor or a portal. Give each eye a camera of its own at the position of that eye.`
-
-### graphics3d.reflect(camera, mirror)
-
-Returns the camera that sees what the `mirror` shows to `camera`, whose image a mirror mesh reads with `u` from 1 at its left edge to 0 at its right one.
-
-```lua
-local m = require('haylen.math')
-local graphics = require('haylen.graphics')
-local graphics3d = require('haylen.graphics3d')
-
-local mirror = {lowerLeft = m.vec3(-1, 0, -3), lowerRight = m.vec3(1, 0, -3), upperLeft = m.vec3(-1, 2, -3)}
-local reflection = graphics.newRenderTarget(512, 512, {filter = 'linear'})
-
-function scene:render()
-    local mirrored = graphics3d.reflect(camera, mirror)
-    if mirrored then
-        graphics.beginCapture(reflection)
-        graphics3d.render(world, mirrored)
-        graphics.endCapture()
-    end
-
-    graphics3d.render(world, camera)
-end
-```
-
-### graphics3d.refract(camera, surface, indexOfRefraction)
-
-Returns the camera that sees what lies behind the `surface`, such as the face of water or a block of glass, whose `indexOfRefraction` is the ratio of the speed of light in front of the surface to the speed behind it, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface. The image maps onto the surface with `u` from 0 at its left edge. An index that is not a finite number above 0 raises `The index of refraction of a surface must be a finite number above 0.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-
-local pool = {lowerLeft = m.vec3(-2, 0, 2), lowerRight = m.vec3(2, 0, 2), upperLeft = m.vec3(-2, 0, -2)}
-local underwater = graphics3d.refract(camera, pool, 1.33)
-```
-
-### graphics3d.throughPortal(camera, entrance, exit)
-
-Returns the camera that looks out of the `exit` of a portal as `camera` looks into its `entrance`, so the entrance shows what lies in front of the exit, scaled by the width of the exit over the width of the entrance. The image maps onto the entrance with `u` from 0 at its left edge. An exit whose proportions differ from those of the entrance raises `The exit of a portal must have the proportions of its entrance, so the view out of it keeps its shape.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-
-local door = {lowerLeft = m.vec3(-1, 0, 0), lowerRight = m.vec3(1, 0, 0), upperLeft = m.vec3(-1, 2.5, 0)}
-local far = {lowerLeft = m.vec3(40, 0, 1), lowerRight = m.vec3(40, 0, -1), upperLeft = m.vec3(40, 2.5, 1)}
-local beyond = graphics3d.throughPortal(camera, door, far)
-```
-
-## Camera controls
-
-A camera control moves a [`Camera3D`](#camera3d) from the input of each frame, which it reads the same way from the mouse, touch, the keyboard, gamepads and TV remotes, as the [cameras guide](../3d/cameras.md#camera-controls) explains. The orbit, fly, follow and rail controls are [`CameraControl3D`](#cameracontrol3d) values. A [`CameraShake3D`](#camerashake3d) and a [`CameraTransition3D`](#cameratransition3d) act on the camera after its control placed it in the frame.
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-local scene = require('haylen.scene')
-
-local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), target = m.vec3(0, 1, 0)})
-local orbit = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 1, 0)})
-
-scene.push({
-    update = function(self, dt)
-        orbit:update(dt)
-    end,
-    render = function()
-        graphics3d.render(world, camera)
-    end,
-})
-```
-
-### graphics3d.framing(camera, box, aspect, options)
-
-Returns where the `camera` stands to frame the `Box3D` in a part of a view of the `aspect`, the width over the height, with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `area` | Rect | `{x = 0, y = 0, width = 1, height = 1}` | The part of the view the box fills, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. |
-| `padding` | number | `0.05` | The share of the width and the height of the area kept clear on each side, from 0 up to below 0.5. |
-
-The table it returns holds `position`, the place of the camera, `target`, the point on the direction the camera looks along at the depth of the middle of the box, `distance`, the meters from the target to the position, and `edges`, the angles `left`, `right`, `bottom` and `top` of a frustum projection whose middle is the middle of the area. An unknown option raises `Unknown option "<key>".`, a box without a size raises `Framing needs a box with a size, whose corners are finite numbers.`, an area outside the view raises `The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.`, and a padding outside its range raises `The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.`
-
-```lua
-local framed = graphics3d.framing(camera, m.box3d({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 0.3, y = 0, width = 0.7, height = 1}})
-camera.projection = 'frustum'
-camera.edges = framed.edges
-orbit.target = framed.target
-orbit.distance = framed.distance
-```
-
-### graphics3d.framingDistance(camera, sphere, aspect, padding)
-
-Returns the distance in meters from the center of the `Sphere3D` at which the perspective `camera` sees all of the sphere in a view of the `aspect`, the width over the height, with `padding` around it as a share of the radius, `0.1` by default, such as the distance of an orbit control that frames what a person picked. An aspect or a radius that is not above 0 raises `Framing needs an aspect and a radius that are finite numbers above 0.`, and a padding below 0 raises `The padding of framing must be a finite number of 0 or more.`
-
-```lua
-local hit = world:raycast(camera:ray(x, y))
-if hit then
-    orbit.target = hit.instance.bounds.center
-    orbit.distance = graphics3d.framingDistance(camera, hit.instance.bounds, 16 / 9)
-end
 ```
 
 ## CameraControl3D
@@ -1035,239 +1735,6 @@ graphics3d.meshTools.sculpt(terrain, {brush = 'inflate', center = m.vec3(0, 0, 0
 terrain:recomputeBounds()
 ```
 
-## Primitives
-
-The table `graphics3d.primitives` holds the generators of meshes, which each return a new [`MeshData3D`](#meshdata3d) in meters around the origin, with positions, normals, texture coordinates and tangents, and front faces that run counter-clockwise seen from outside, as the [meshes guide](../3d/meshes.md#primitives) explains. A primitive stands along `y`, and a flat one lies on the ground facing `+y`, except the quad, which faces `+z`. The texture coordinates of a primitive run from 0 to 1 over each of its faces or around it, with `v` down the image, and those of `shape`, `extrude` and `sweep` are meters, so a texture repeats once in each meter. Every generator also takes the option `tangents`, `true` by default, which computes the tangents in the MikkTSpace convention, and its table of options is optional. An unknown option raises `Unknown option "<key>".`
-
-| Function | What it makes | Options and their defaults |
-| --- | --- | --- |
-| `primitives.box(options)` | A box split into segments on each axis, whose faces look out, or into the box with `inward`, as the walls of a room seen from inside. | `size`, `(1, 1, 1)`, `widthSegments`, `heightSegments` and `depthSegments`, `1`, and `inward`, `false`. |
-| `primitives.roundedBox(options)` | A box whose edges and corners round with the radius, at most half of its smallest side, through the segments of each rounded edge. | `size`, `(1, 1, 1)`, `radius`, `0.1`, and `segments`, `4`. |
-| `primitives.sphere(options)` | A sphere of rings of latitude and segments of longitude, whose texture wraps once around it. | `radius`, `0.5`, `widthSegments`, `32`, and `heightSegments`, `16`. |
-| `primitives.icosphere(options)` | A sphere of triangles of nearly one size, an icosahedron whose edges split into one more segment than `subdivisions` says, so `subdivisions` of 1 gives 80 triangles and 3 gives 320. | `radius`, `0.5`, and `subdivisions`, `3`. |
-| `primitives.capsule(options)` | A cylinder with half spheres at its ends, whose height runs from the bottom of one end to the top of the other. | `radius`, `0.5`, `height`, `2`, `radialSegments`, `32`, `capSegments`, `8`, and `heightSegments`, `1`. |
-| `primitives.cylinder(options)` | A cylinder, a cone with a top radius of 0 or a truncated cone, closed at its ends unless `capped` is `false`. | `topRadius` and `bottomRadius`, `0.5`, `height`, `1`, `radialSegments`, `32`, `heightSegments`, `1`, and `capped`, `true`. |
-| `primitives.prism(options)` | A prism with flat sides around `y`, its corners on the circle of the radius. | `sides`, `6`, `radius`, `0.5`, and `height`, `1`. |
-| `primitives.plane(options)` | A flat rectangle on the ground facing `+y`, split into a grid. | `size`, a `Vec2` of `(1, 1)`, and `widthSegments` and `depthSegments`, `1`. |
-| `primitives.quad(options)` | A rectangle facing `+z`. | `size`, a `Vec2` of `(1, 1)`. |
-| `primitives.ring(options)` | A ring on the ground facing `+y` between two radii, a disc with an inner radius of 0, over the arc from `thetaStart` that runs `thetaLength` radians around `+y`. | `innerRadius`, `0.25`, `outerRadius`, `0.5`, `thetaSegments`, `32`, `radialSegments`, `1`, `thetaStart`, `0`, and `thetaLength`, `2 * math.pi`. |
-| `primitives.torus(options)` | A tube of the radius `tube` around the circle of `radius` on the ground, over `arc` radians. | `radius`, `0.5`, `tube`, `0.2`, `radialSegments`, `16`, `tubularSegments`, `48`, and `arc`, `2 * math.pi`. |
-| `primitives.torusKnot(options)` | A tube along the knot that winds `p` times around `y` and `q` times through the hole of a torus of the radius. | `radius`, `0.5`, `tube`, `0.15`, `tubularSegments`, `128`, `radialSegments`, `16`, `p`, `2`, and `q`, `3`. |
-| `primitives.tetrahedron(options)`, `primitives.octahedron(options)`, `primitives.dodecahedron(options)` and `primitives.icosahedron(options)` | The regular solids besides the cube, with corners on the sphere of the radius and flat faces, or faces that split onto the sphere and shade smooth with `subdivisions`. | `radius`, `0.5`, and `subdivisions`, `0`. |
-| `primitives.teapot(options)` | The classic teapot of shading tests, `size` tall from its base to the top of its lid, its patches split into `segments` on each side. | `size`, `1`, and `segments`, `8`. |
-| `primitives.polyhedron(vertices, faces, options)` | A solid from the list of `Vec3` `vertices` and the list `faces`, each a list of three or more vertices counted from 1 that runs counter-clockwise seen from outside, scaled so its farthest corner lies on `radius` when it is above 0, and projected onto the sphere with `subdivisions`. | `radius`, `0`, and `subdivisions`, `0`. |
-| `primitives.surface(points, options)` | A surface through a grid of `Vec3` points, `columns + 1` points along `u` in each of `rows + 1` rows along `v`, whose normals point where `u` crossed with `v` points, smooth across the edges below `smoothingAngle`. | `columns` and `rows`, `1`, and `smoothingAngle`, `math.pi`. |
-| `primitives.parametric(fn, options)` | The surface through the points that the function `fn` places. It runs once with two [`FloatBuffer`](collections.md#floatbuffer) values: the `u` and `v` of every point of the grid, from 0 to 1, row after row, and three numbers for each point, which it fills with the position of the point. | The options of `surface`. |
-| `primitives.shape(outlines, options)` | A flat shape on the ground facing `+y` from a list of outlines, each a list of `Vec2` points whose `x` and `y` lie along `x` and `-z`, filled by the nonzero rule, so an outline wound against the outline around it cuts a hole. | Only `tangents`. |
-| `primitives.extrude(outlines, options)` | The shape of outlines on the plane of `x` and `y` pushed along `+z` over `depth` in `steps`, with a bevel of `bevelThickness` along `z` and `bevelSize` into the shape at both ends, rounded through `bevelSegments`, and closed at its ends unless `capped` is `false`. | `depth`, `1`, `steps`, `1`, `bevelThickness` and `bevelSize`, `0`, `bevelSegments`, `3`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
-| `primitives.lathe(points, options)` | A solid of revolution: the outline of `Vec2` points on the plane of `x` and `y`, each with an `x` of 0 or more, in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends away from the axis when `capped` is `true`. | `segments`, `32`, `phiStart`, `0`, `phiLength`, `2 * math.pi`, `capped`, `false`, and `smoothingAngle`, `math.pi / 6`. |
-| `primitives.tube(curve, options)` | A tube of the radius along a [`Spline3D`](math.md#spline3d), whose frames follow the curve without twisting. | `tubularSegments`, `64`, `radius`, `0.1`, `radialSegments`, `12`, and `capped`, `false`. |
-| `primitives.sweep(profile, curve, options)` | A closed profile of `Vec2` points on the plane of the normal and the binormal of each frame, carried along a `Spline3D`, which closes its ends when `capped` is `true`. | `segments`, `64`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
-| `primitives.loft(profiles, options)` | A skin through a list of closed profiles of `Vec3` points, of one count each, each running counter-clockwise seen from the end of the loft, whose first and last profiles close its ends when `capped` is `true`. | `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
-| `primitives.nurbs(surface, options)` | The tessellation of a [`NurbsSurface`](math.md#nurbssurface). | `segmentsU` and `segmentsV`, `32`. |
-
-A value that a check refuses raises its sentence:
-
-- `The <size> of a primitive must be a finite number above 0.`
-- `A primitive needs <least> or more <segments>, but it has <count>.`
-- `A <primitive> of <count> vertices passes the most of 16777216 that a primitive makes. Ask for fewer segments.`
-- `The radius of a rounded box must be above 0 and at most <radius>, half of its smallest side.`
-- `The height of a capsule must be at least twice its radius, since it holds both of its ends.`
-- `The radii of a cylinder must be finite numbers of 0 or more, and one of them above 0.`
-- `The inner radius of a ring must be a finite number of 0 or more below its outer radius.`
-- `The start of the arc of a ring must be a finite number.`
-- `The faces of a polyhedron name its vertices counting from 1.`
-- `Face <face> of a polyhedron names corner <corner>, past the last of its <count> corners.`
-- `A polyhedron needs 4 corners or more, but it has <count>.`
-- `A corner of a polyhedron is not finite.`
-- `Face <face> of a polyhedron needs 3 corners or more, but it has <count>.`
-- `The corners of a polyhedron all lie at the origin.`
-- `A surface of <columns> columns and <rows> rows takes <count> points, but it has <count>.`
-- `A point of a surface is not finite.`
-- `A parametric surface needs 1 or more columns and rows, and at most 16777216 points.`
-- `A <shape> needs one outline or more.`
-- `Each outline of a <shape> needs 3 points or more, but one has <count>.`
-- `An outline of a <shape> holds a point that is not finite.`
-- `The outlines of a shape enclose no area.`
-- `The bevel of an extrusion takes a thickness and a size that are finite numbers of 0 or more.`
-- `A lathe needs 2 points or more in its outline, but it has <count>.`
-- `A point of the outline of a lathe must be finite, at a distance of 0 or more from the axis.`
-- `A loft needs 2 profiles or more, but it has <count>.`
-- `Every profile of a loft needs the same count of 3 points or more, but one has <count> against <count>.`
-- `A point of a profile of a loft is not finite.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-local primitives = graphics3d.primitives
-
-local crate = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 0.6, 1), radius = 0.05}))
-local track = m.spline3d({{0, 0, 0}, {4, 1, -4}, {8, 0, 0}})
-local rail = graphics3d.newMesh(primitives.tube(track, {radius = 0.04, tubularSegments = 128}))
-local vase = graphics3d.newMesh(primitives.lathe({m.vec2(0, 0), m.vec2(0.3, 0.05), m.vec2(0.2, 0.5), m.vec2(0.25, 0.8)}, {capped = true}))
-local wave = graphics3d.newMesh(primitives.parametric(function(uvs, positions)
-    for point = 0, #uvs // 2 - 1 do
-        local u, v = uvs[point * 2 + 1], uvs[point * 2 + 2]
-        positions[point * 3 + 1] = u * 4
-        positions[point * 3 + 2] = math.sin(u * 2 * math.pi) * 0.2
-        positions[point * 3 + 3] = -v * 4
-    end
-end, {columns = 64, rows = 64}))
-```
-
-### graphics3d.primitives.edges(data, thresholdAngle)
-
-Returns the edges of the [`MeshData3D`](#meshdata3d) between faces that turn by more than `thresholdAngle` radians, `math.rad(1)` by default, and the edges that only one face holds, as a list of `Vec3` with the two ends of each edge one after another, which lines draw. Faces meet where their corners share a position. An angle outside 0 to pi raises `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local outline = graphics3d.primitives.edges(graphics3d.primitives.box(), math.rad(30))
-print(#outline // 2 .. ' edges')
-```
-
-### graphics3d.primitives.wireframe(data)
-
-Returns every edge of the triangles of the [`MeshData3D`](#meshdata3d) once, as a list of `Vec3` with the two ends of each edge one after another.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local lines = graphics3d.primitives.wireframe(graphics3d.primitives.icosphere({subdivisions = 1}))
-```
-
-## Mesh tools
-
-The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU, as the [meshes guide](../3d/meshes.md#mesh-tools) explains. Each tool reads the [`MeshData3D`](#meshdata3d) values it takes and returns new data, and only `sculpt` and `undo` change the data they take. Every tool checks its meshes as [`graphics3d.newMeshData`](#graphics3dnewmeshdataoptions) does, and a table of options is optional. An unknown option raises `Unknown option "<key>".`
-
-| Function | Returns | Meaning |
-| --- | --- | --- |
-| `meshTools.merge(meshes, transforms)` | `MeshData3D` | Joins the list `meshes`, each placed by the `Mat4` at its place in the optional list `transforms`, or as it is past the list. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it. The levels of detail and the morph targets stay behind. |
-| `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. |
-| `meshTools.deindex(data)` | `MeshData3D` | Gives every corner of the triangles a vertex of its own. |
-| `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
-| `meshTools.splitSubmeshes(data)` | list of `MeshData3D` | A mesh of each submesh, with the vertices it names and its material slot. |
-| `meshTools.stripToList(indices)` | list of integers | Turns the indices of a strip of triangles, counted from 1, into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. |
-| `meshTools.interleave(data, attributes)` | table | The values of the list of attribute names, such as `{'position', 'normal', 'uv0'}`, interleaved in their order: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset of each attribute, as the key `vertices` of `graphics3d.newMesh` takes them. |
-| `meshTools.simplify(data, options)` | `MeshData3D` and a number | Takes out triangles down to the share `ratio` of them, `0.5`, unless that moves the surface farther than `maxError`, `0.01`, a share of the size of the mesh, or meters with `absoluteError`, `false`, and keeps the edges that only one triangle holds in place with `lockBorder`, `false`. The number is the error it reached. |
-| `meshTools.generateLods(data, options)` | `MeshData3D` | The mesh with `levels` levels of detail, `3`, from 1 to 8, over its own indices, each with the share `ratio`, `0.5`, of the triangles of the level before within `maxError`, `0.05`, the first drawing below the share `screenSize`, `0.5`, of the narrower side of the view and each next one below half the share of the one before, with `lockBorder`, `false`. It stops at the first level that cannot get simpler, so a mesh whose triangles keep corners of their own, such as an icosphere, joins them with `weld` first. |
-| `meshTools.optimize(data)` | `MeshData3D` | Orders the triangles of each submesh for the cache of vertices of the GPU and against overdraw, and the vertices in the order the triangles first name them. |
-| `meshTools.buildMeshlets(data, options)` | table | The triangles split into meshlets, as [its section](#graphics3dmeshtoolsbuildmeshletsdata-options) describes. |
-| `meshTools.subdivide(data, options)` | `MeshData3D` | Smooths the mesh `iterations` times, `1`, from 1 to 6, by the `scheme` `'loop'`, the default, which splits each triangle into four, or `'catmullClark'`, which splits each triangle into three quads of two triangles. The edges that only one triangle holds stay on their curve, a seam of vertices at one position stays closed, and the normals and tangents come again from the smooth positions. |
-| `meshTools.tessellate(data, maxEdgeLength)` | `MeshData3D` | Splits the edges longer than `maxEdgeLength` meters at their middles until none is longer, and the triangles around them with them, so no crack opens. |
-| `meshTools.samplePoints(data, options)` | list of tables | Places `count` points, `100`, on the surface, the same points for the same `seed`, `1`, each on a triangle by the share of its area, times the mean of the `weights` of its corners when the list of one weight for each vertex is there. Each point is a table of its `position`, `normal`, `uv` and `triangle`, counted from 1. |
-| `meshTools.convexHull(points)` | `MeshData3D` | The smallest convex solid around a list of `Vec3` points, with flat faces that face out. |
-| `meshTools.bend(data, curve, options)` | `MeshData3D` | Lays the length of the mesh along `-z` onto the [`Spline3D`](math.md#spline3d) `curve` from `offset` meters along it, `0`, with `x` along the binormal and `y` along the normal of the frames of the curve, or over the whole curve with `stretch`, `false`. |
-| `meshTools.sculpt(data, stroke)` | `SculptUndo3D` | Moves the vertices under a brush, as [its section](#graphics3dmeshtoolssculptdata-stroke) describes. |
-| `meshTools.undo(data, undo)` | nothing | Puts back what the `SculptUndo3D` `undo` of the data changed. |
-| `meshTools.pose(data, morphWeights, palette)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. |
-| `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
-| `meshTools.byteSize(data)` | table | `cpu`, the bytes that the data holds on the CPU, and `gpu`, the bytes that its buffers take on the GPU, with indices of 16 bits where every vertex fits in them. |
-
-The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone. Their options also take two keys of the call, which the tools without `Async` do not take. The tools `mergeAsync`, `optimizeAsync`, `tessellateAsync` and `convexHullAsync` take them in a table of options after their other arguments, such as `meshTools.optimizeAsync(data, {owner = level})`. The two keys are:
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-A value that a check refuses raises its sentence:
-
-- `The <tool> would make <count> vertices, past the most of 16777216 that a mesh tool makes.`
-- `The submeshes of a mesh overlap, so its triangles cannot be reordered. Give each submesh and level of detail a range of indices of its own.`
-- `Merging needs one mesh or more.`
-- `Merging takes at most one transform for each mesh, but it has <count> transforms for <count> meshes.`
-- `Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.`
-- `The tolerance of a weld must be a finite number of 0 or more.`
-- `The attribute tolerance of a weld must be a finite number of 0 or more.`
-- `The indices of a strip count the vertices from 1.`
-- `A strip of triangles needs 3 indices or more, but it has <count>.`
-- `Interleaving needs one attribute or more.`
-- `The mesh has no attribute "<name>" to interleave.`
-- `The attribute "<name>" is named twice to interleave.`
-- `The ratio of a simplification must be from 0 to 1.`
-- `The error of a simplification must be a finite number of 0 or more.`
-- `The simplification left no triangles. Ask for a larger ratio.`
-- `A mesh takes 1 to 8 levels of detail, but <count> were asked for.`
-- `The ratio of the levels of detail must lie between 0 and 1.`
-- `The screen size of the first level of detail must lie between 0 and 1.`
-- `The error of the levels of detail must be a finite number of 0 or more.`
-- `Subdivision takes 1 to 6 iterations, but <count> were asked for.`
-- `The longest edge of a tessellation must be a finite number above 0.`
-- `Sampling takes at most 16777216 points, but <count> were asked for.`
-- `Sampling takes one weight for each of the <count> vertices, but it has <count>.`
-- `The weights of sampling must be finite numbers of 0 or more.`
-- `Sampling needs a surface with area and weight to place points on.`
-- `A convex hull needs 4 points or more that do not lie on one plane, but it has <count>.`
-- `The points of a convex hull must be finite.`
-- `The points of a convex hull lie on one plane, so they wrap no solid.`
-- `The offset of a bend must be finite.`
-- `Posing takes one weight for each of the <count> morph targets, but it has <count>.`
-- `Posing takes a palette only for a mesh with joints and weights.`
-- `Vertex <vertex> of the mesh names a joint past the <count> matrices of the palette.`
-- `The resolution of a lightmap must be from 64 to 8192, but it is <resolution>.`
-- `The padding of a lightmap must be from 0 to 64, but it is <padding>.`
-- `The mesh cannot be unwrapped, since its triangles or indices are damaged.`
-- `The charts of the mesh do not fit one lightmap of <resolution> texels. Ask for a larger resolution or less padding.`
-
-```lua
-local async = require('async')
-local graphics3d = require('haylen.graphics3d')
-local tools = graphics3d.meshTools
-
-local rock = tools.subdivide(graphics3d.primitives.icosphere({subdivisions = 1}), {iterations = 2})
-local simpler, reached = tools.simplify(rock, {ratio = 0.25})
-
-async.spawn(function()
-    local detailed = tools.generateLodsAsync(rock, {levels = 3}):await()
-    local mesh = graphics3d.newMesh(detailed)
-end)
-```
-
-### graphics3d.meshTools.buildMeshlets(data, options)
-
-Splits the triangles of the [`MeshData3D`](#meshdata3d) into meshlets, small clusters that mesh shaders and the culling of clusters take, and returns a table of `meshlets`, `vertices` and `triangles`. The offsets and the vertices count from 0, so the bytes reach buffers of the GPU as they are.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `maxVertices` | integer | `64` | The most vertices of a meshlet, from 4 to 256. |
-| `maxTriangles` | integer | `124` | The most triangles of a meshlet, from 1 to 512. |
-| `coneWeight` | number | `0.25` | How much the split favors meshlets whose triangles face one way, which culls them better, from 0 to 1. |
-
-The list `meshlets` holds a table for each meshlet with `vertexOffset` and `vertexCount`, its range of `vertices`, `triangleOffset` and `triangleCount`, its range of `triangles`, `bounds`, the `Sphere3D` around it, `coneAxis`, the `Vec3` that its triangles face around, and `coneCutoff`, the cosine of the angle past which a view along the axis sees none of them. The string `vertices` holds the vertices of the mesh that each meshlet names, as integers of 32 bits, and the string `triangles` holds three bytes for each triangle, each the place of a corner among the vertices of its meshlet. Counts out of range raise `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.`, and a cone weight out of range raises `The cone weight of meshlets must be from 0 to 1.`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local clusters = graphics3d.meshTools.buildMeshlets(graphics3d.primitives.teapot(), {maxVertices = 64, maxTriangles = 124})
-print(#clusters.meshlets, #clusters.triangles // 3)
-```
-
-### graphics3d.meshTools.sculpt(data, stroke)
-
-Moves the vertices of the [`MeshData3D`](#meshdata3d) under the brush of the table `stroke` and the normals around them, and returns a `SculptUndo3D`, whose property `vertexCount` reads the count of the vertices the stroke moved, and which `meshTools.undo` takes to put them back. An unknown key raises `Unknown option "<key>".`
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `brush` | string | `'pull'` | `'pull'` pulls the vertices along the direction, `'smooth'` smooths them toward their neighbors, `'flatten'` flattens them onto the plane under the brush, `'inflate'` swells them along their normals and `'pinch'` pinches them toward the center. |
-| `center` | `Vec3` | `(0, 0, 0)` | The center of the brush, in meters. |
-| `radius` | number | `0.5` | The radius of the brush in meters. |
-| `strength` | number | `0.1` | The meters that a vertex at the center travels. |
-| `direction` | `Vec3` or `nil` | `nil` | The direction of a pull, or the mean normal under the brush without one. |
-
-A center that is not finite raises `The center of a stroke must be finite.`, a radius or a strength that is not above 0 raises `The radius and the strength of a stroke must be finite numbers above 0.`, a direction without length raises `The direction of a stroke must be finite and longer than 0.`, and the undo of another mesh raises `The undo of a stroke belongs to another mesh, so it cannot put that mesh back.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-local tools = graphics3d.meshTools
-
-local clay = graphics3d.primitives.icosphere({subdivisions = 5})
-local undo = tools.sculpt(clay, {brush = 'pull', center = m.vec3(0, 0.5, 0), radius = 0.3, strength = 0.1, direction = m.vec3(0, 1, 0)})
-print(undo.vertexCount)
-tools.undo(clay, undo)
-```
-
 ## SculptUndo3D
 
 What a stroke of `meshTools.sculpt` changed in one [`MeshData3D`](#meshdata3d), which `meshTools.undo` takes to put the vertices back. Its read-only property `vertexCount` reads the count of the vertices the stroke moved.
@@ -1604,44 +2071,6 @@ Returns whether the occluder is in this world.
 print(world:containsOccluder(wall))
 ```
 
-## The mesh component
-
-The `mesh` component of a [3D node](nodes.md#component) shows a mesh at the world transform of its node in the render world that its tree is attached to. Before each frame draws, the engine places only the instances of the nodes that moved or changed their visibility, as the [render worlds guide](../3d/render-worlds.md#meshes-of-nodes) explains. Its instance shows while the component is `visible` and its node is visible in the hierarchy, and a clone of its node shows the same mesh.
-
-```lua
-local world = graphics3d.newRenderWorld()
-local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.1}))
-local glow = graphics3d.newMaterial({emissiveColor = {r = 1, g = 0.9, b = 0.6, a = 1}, emissiveStrength = 4})
-local tree = nodes3d.newTree()
-graphics3d.attachTree(tree, world)
-local lamp = tree:add({position = m.vec3(0, 2, 0)})
-graphics3d.setMesh(lamp:addComponent('mesh', {castsShadows = false}), bulb, {glow})
-```
-
-### graphics3d.attachTree(tree, world)
-
-Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`RenderWorld3D`](#renderworld3d) `world`, in place of the world it had, so the meshes of the tree show in that world from the next frame. The attachment ends with the tree, with the world or with `graphics3d.detachTree`.
-
-### graphics3d.detachTree(tree)
-
-Ends the attachment of `tree`, whose instances leave the world at the next frame.
-
-### graphics3d.setMesh(component, mesh, materials)
-
-Gives a [`Component`](nodes.md#component) of the type `mesh` the [`Mesh3D`](#mesh3d) `mesh` and the list of [`Material3D`](#material3d) `materials`, one for each material slot, which it shows from the next frame. A component of another type raises `A mesh of a node needs a component of the type "mesh".`, and an empty list raises `A mesh component needs at least one material, and every material must be valid.`.
-
-### Mesh component properties
-
-The properties of the `mesh` component, which `node:addComponent('mesh', options)` takes and `component:set` changes, with the meanings of the options of [`world:add`](#worldaddoptions).
-
-| Property | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `tint` | Color | white | The color that multiplies the materials, which tweens animate. |
-| `layers` | integer | every layer | The layers of the instance, which cameras pick by. |
-| `castsShadows` | boolean | `true` | Whether the instance casts shadows. |
-| `visible` | boolean | `true` | Whether the instance shows while its node is visible. |
-| `lodBias` | number | `1` | How early the instance takes its finer levels of detail. |
-
 ## InstanceList3D
 
 An `InstanceList3D`, named `haylen.InstanceList3D` in messages, is an ordered list of mesh instances of one render world, which [`world:newInstanceList`](#worldnewinstancelistinstances) makes. The engine reads it in place, so `world:setTransforms` and `world:writeTransforms` walk no Lua table and a frame that places thousands of instances runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
@@ -1798,276 +2227,6 @@ local m = require('haylen.math')
 
 wall.size = m.vec2(12, 4)
 wall.transform = m.compose({0, 2, -14})
-```
-
-## Surface shaders
-
-A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
-
-### graphics3d.getShader(name)
-
-Returns the surface shader of the engine of the name: `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
-sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
-```
-
-### graphics3d.setWaterExclusions(material, boxes)
-
-Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
-
-```lua
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
-
-function scene:update(dt)
-    graphics3d.setWaves(sea, field.waves, field.time)
-    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
-end
-```
-
-### graphics3d.setWaves(material, waves, time)
-
-Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
-
-```lua
-local m = require('haylen.math')
-
-local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
-function scene:update(dt)
-    graphics3d.setWaves(sea, waves, field.time)
-end
-```
-
-### graphics3d.setWind(material, wind)
-
-Writes a wind into a material of the foliage surface. The table `wind` takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `direction` | `Vec3` | `{1, 0, 0}` | The direction the wind blows along the ground, whose height the wind ignores. |
-| `strength` | number | `0.1` | How many meters the wind moves a vertex at the bend height. |
-| `frequency` | number | `0.5` | The gusts that pass a point each second. |
-| `gustLength` | number | `12` | The meters between two gusts across the world. |
-| `flutter` | number | `0.3` | The share of the sway that the leaves flutter, from 0 to 1. |
-| `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
-| `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
-
-A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
-
-```lua
-local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
-graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
-```
-
-### graphics3d.newImpostorMesh()
-
-Returns the quad of the impostor surface, a [`Mesh3D`](#mesh3d) from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, facing `+z`, with normals and texture coordinates. The matrix of each copy of a batch gives its width with its `x` axis and its height with its `y` axis, and the material takes the atlas of the views of the model as `impostor_atlas` and the count of its frames in the first number of `impostor_frames`.
-
-```lua
-local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('impostor'), alphaMode = 'mask'})}})
-forest.materials[1]:set('impostor_atlas', assets.texture('textures/tree-views.png'))
-forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
-```
-
-## Views
-
-A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen. The shader packages of 3D start reading when a script first requires the module, and views draw nothing until they are read, in frames that keep the splash screen, as the [guide](../3d/rendering.md) says.
-
-### graphics3d.render(world, camera, options)
-
-Draws the `RenderWorld3D` through the `Camera3D` into a view of the screen, or of the capture that `graphics.beginCapture` opened, covering the `viewport` of the camera. A viewport that reaches past the destination keeps the projection of its whole part and draws only what lies inside the destination, and a view wholly outside it draws nothing. A stereo camera draws a view for each eye and lays them out by the `layout` of its `stereo`, as the [guide](../3d/cameras.md#stereo) shows. Call it in the `render` hook of a scene. The view draws the world as it is when the frame ends, so a change later in the same frame shows in this frame too.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `order` | integer | `0` | Views and 2D canvases reach the screen by order, lowest first, and those with the same order in the order they began. |
-
-A call outside the drawing of a frame raises `A 3D view draws only while the frame draws, such as in the render hook of a scene.`, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence of the field, such as `The field of view of a camera must be an angle above 0 and below pi radians.` A camera with effects on a device that samples no depth image of the format of the views raises `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` A camera that names a tone mapping that nobody added raises `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.`, and one whose connection is blocked raises `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = graphics3d.newRenderWorld()
-local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
-world:add({mesh = mesh, materials = {graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.6, b = 0.2, a = 1}})}})
-world:addLight({intensity = 3, direction = m.vec3(0, -1, -1)})
-local camera = graphics3d.newCamera({position = m.vec3(0, 0.5, 3), clearColor = {r = 0.1, g = 0.12, b = 0.16, a = 1}})
-
-scene.push({
-    render = function()
-        graphics3d.render(world, camera)
-        graphics2d.beginScreen({order = 1})
-        graphics2d.drawText(nil, 'Score 10', 16, 16)
-    end,
-})
-```
-
-### graphics3d.renderGroup(world, group, subcameras, options)
-
-Draws the `RenderWorld3D` through a group camera, a `Camera3D` that sees the world once for every subcamera of the list `subcameras`, from 1 to 16 cameras, each of which draws a view of its own into its `viewport` of the destination, as the [cameras guide](../3d/cameras.md#group-cameras) explains. The frustum, the levels of detail, the layers, the lights, the shadows and the order of the draws come from the sight of the group camera, the shadows draw once for the group, and each subcamera draws from its own position, projection and viewport. The group camera sees everything that its subcameras see. It takes the options of [`graphics3d.render`](#graphics3drenderworld-camera-options) and raises its sentences for a camera that cannot draw.
-
-A list without subcameras or with more than 16 raises `A group camera draws from 1 to 16 subcameras.`, an entry that is no camera raises `Every subcamera of a group camera must be a camera.`, a group camera with `stereo` raises `A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.`, and a subcamera with `stereo` raises `A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.`
-
-```lua
-local m = require('haylen.math')
-local graphics3d = require('haylen.graphics3d')
-
-local group = graphics3d.newCamera({position = m.vec3(0, 1.6, 0), fieldOfView = 2.2})
-local left = graphics3d.newCamera({position = group.position, viewport = {x = 0, y = 0, width = 0.5, height = 1}})
-local right = graphics3d.newCamera({position = group.position, viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
-left.rotation = m.fromAxisAngle(m.up(), 0.4)
-right.rotation = m.fromAxisAngle(m.up(), -0.4)
-
-function scene:render()
-    graphics3d.renderGroup(world, group, {left, right})
-end
-```
-
-### graphics3d.colorFormat()
-
-Returns the format that the views of cameras without a `colorFormat` draw their light into on this device: `'rgba16Float'` where the device draws, blends and filters half floats, and `'rgba8Srgb'` elsewhere, where a view keeps its light compressed in 8 bits, as the [rendering guide](../3d/rendering.md#color-formats) explains.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-if graphics3d.colorFormat() == 'rgba8Srgb' then
-    print('This device draws no light above white.')
-end
-```
-
-### graphics3d.depthFormat()
-
-Returns the format of the depth images that the views draw on this device: `'depth32Float'` where the device draws floats of depth, and `'depth24Stencil8'` elsewhere.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-print(graphics3d.depthFormat())
-```
-
-### graphics3d.depthConvention()
-
-Returns a new table with the range and direction of depth that the views draw with on this device: `depthRange`, `'zeroToOne'` or `'negativeOneToOne'`, the range of depth in clip space, and `reversed`, `true` where depth runs from the far plane to the near plane, which keeps far surfaces apart. A shader of the app that reads the depth of a view, or a projection that an app builds for one, follows it, as the [coordinates guide](../3d/coordinates.md) explains.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local convention = graphics3d.depthConvention()
-print(convention.depthRange, convention.reversed)
-```
-
-### graphics3d.defaultSamples()
-
-Returns the samples of each pixel of the views of cameras that name no `samples`: 4 where the device draws 4 samples of the formats of the views, and otherwise the most it draws below 4.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-print(graphics3d.defaultSamples())
-```
-
-### graphics3d.capturing()
-
-Returns `true` while a capture of [`graphics3d.captureAsync`](#graphics3dcaptureasyncworld-camera-options) or [`graphics3d.capturePanoramaAsync`](#graphics3dcapturepanoramaasyncworld-camera-options) waits or runs, which keeps an app whose `window.redraw` is `onChange` drawing.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-if graphics3d.capturing() then
-    print('A capture runs.')
-end
-```
-
-### graphics3d.settling()
-
-Returns `true` when a view of the last frame still adapts its exposure or runs an effect whose images change while the view holds still, such as a temporal antialiasing, so the picture keeps changing for a few frames after the scene stopped.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-if not graphics3d.settling() then
-    print('The picture is still.')
-end
-```
-
-### graphics3d.features()
-
-Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local features = graphics3d.features()
-if features then
-    print('This app draws 3D with ' .. table.concat(features, ', ') .. '.')
-end
-```
-
-### graphics3d.captureAsync(world, camera, options)
-
-Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles that drew it as `tiles` and the sentences that say what the capture draws differently from the screen as `changes`. The image may be larger than the largest image the device holds, since the capture draws it in tiles, each with a guard band of 384 pixels around it, as the [rendering guide](../3d/rendering.md#captures) explains. The capture draws the world and the camera as they are when the call is made, the whole view of the camera without its `viewport` and its `scissor`, and one capture after another. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.captureAsync" was cancelled.`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `width` | integer | | The width of the image in pixels, from 1 to 16384. |
-| `height` | integer | | The height of the image in pixels, from 1 to 16384. |
-| `tileSize` | integer | `0` | The most pixels on a side of each tile, a multiple of 64, or `0` for the largest tile the device draws up to 2048. |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
-
-- `A capture draws one view, so it takes a camera without stereo.`
-- `A capture of a 3D view must be from 1 to 16384 pixels on a side.`
-- `The tile size of a capture must be a multiple of 64 from 64 to <size>, the largest tile that this device draws with its guard band at the resolution scale <scale>.`
-- `This device holds images of <size> pixels on a side, too few for a tile of a capture with its guard band at the resolution scale <scale>. Lower the resolution scale of the camera.`
-
-```lua
-local async = require('async')
-local graphics3d = require('haylen.graphics3d')
-local storage = require('haylen.storage')
-
-async.spawn(function()
-    local shot = graphics3d.captureAsync(world, camera, {width = 7680, height = 4320}):await()
-    for _, change in ipairs(shot.changes) do
-        print(change)
-    end
-    storage.writeTextAsync('screenshots/poster.png', shot.image:encodePngAsync():await()):await()
-end)
-```
-
-### graphics3d.capturePanoramaAsync(world, camera, options)
-
-Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. Its owner or its cancellation stops it when they end first, and its promise then rejects with the code `cancelled` and the message `The call "graphics3d.capturePanoramaAsync" was cancelled.`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `layout` | string | `'equirectangular'` | `'equirectangular'`, an image twice as wide as it is high whose middle column looks where the camera looks, or `'cube'`, the six faces of a cube side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera. |
-| `size` | integer | `1024` | The height of the image of one eye in pixels, from 1 to 8192 for `'equirectangular'` and to 2730 for `'cube'`. |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
-
-- `A panorama of a 3D view needs a render world to draw.`
-- `The size of a panorama must be from 1 to <most> pixels, so its image stays within 16384 pixels on a side.`
-- `A panorama looks in every direction, so its camera takes no oblique plane.`
-- `A panorama looks in every direction, so its camera clears to a color instead of a background image, which fits one view.`
-
-```lua
-local async = require('async')
-local graphics3d = require('haylen.graphics3d')
-local storage = require('haylen.storage')
-
-async.spawn(function()
-    local photo = graphics3d.capturePanoramaAsync(world, camera, {size = 2048}):await()
-    storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
-end)
 ```
 
 ## Anchor3D
@@ -2425,98 +2584,6 @@ if side then
 end
 ```
 
-## Effects
-
-The effects of the screen run on the surfaces of a view before they light themselves, in the order that the `effects` of its camera name them, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. The renderer offers the built-in ones as `'ambientOcclusion'`, `'contactShadows'`, `'screenReflections'` and `'screenGlobalIllumination'`, each with its default options. Every effect has the method `effect:support()`, which returns how it runs on this device: a table whose `state` is `'supported'`, `'fallback'` where it runs another way, or `'unsupported'` where views leave it out, and whose `reason` says why for the last two.
-
-### graphics3d.tier()
-
-Returns the tier of the 3D renderer on this device: `'modern'` where buffers serve as storage that shaders read and write, and `'portable'` on WebGL2 and OpenGL ES 3.0, as the [rendering guide](../3d/rendering.md#tiers) explains.
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-if graphics3d.tier() == 'portable' then
-    print(graphics3d.newScreenGlobalIllumination():support().reason)
-end
-```
-
-### graphics3d.addEffect(name, effect, options)
-
-Offers the effect, an `AmbientOcclusion3D`, `ContactShadows3D`, `ScreenReflections3D` or `ScreenGlobalIllumination3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the effect ends with. |
-
-An empty name raises `An effect of 3D views needs a name.`, a name that a connected effect holds raises `Another effect of 3D views already has the name "<name>". Give the effect another name.`, and an unknown option raises `Unknown option "<key>".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local soft = graphics3d.newAmbientOcclusion({radius = 1.5, intensity = 0.6})
-local connection = graphics3d.addEffect('softOcclusion', soft, {owner = self})
-camera.effects = {'softOcclusion'}
-```
-
-## Passes
-
-A pass draws the mesh instances whose `layers` share a bit with its layers once more with its material, at its point of the frame, as the [rendering guide](../3d/rendering.md#passes) explains.
-
-### graphics3d.addPass(name, pass, options)
-
-Adds the pass to every 3D view under the name and returns the `Connection` that removes it, while a blocked connection keeps the views from drawing it. The pass leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Field of the pass | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `material` | `Material3D` | required | The material that each submesh of the instances draws with. |
-| `point` | string | `'surfaces'` | Where the pass draws: `'surfaces'`, among the surfaces of the view in the queue that the alpha mode of its material picks, or `'overlay'`, over every surface of the view without a test of depth. |
-| `layers` | integer | required | The layers of the instances that the pass draws, as bits. |
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the pass ends with. |
-
-An empty name raises `A pass of 3D views needs a name.`, a `material` that is not a material raises `The option "material" of the pass "<name>" is not a material. Make materials with "graphics3d.newMaterial".`, no layer raises `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.`, a name that a connected pass holds raises `Another pass of 3D views already has the name "<name>". Give the pass another name.`, and an unknown field or option raises `Unknown option "<key>".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local m = require('haylen.math')
-
-local shell = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(1, 0.8, 0.2, 0.5), alphaMode = 'blend'})
-local connection = graphics3d.addPass('selection', {material = shell, layers = 8}, {owner = self})
-crate.layers = 1 | 8
-```
-
-## Debug drawings
-
-A debug drawing shows lines, boxes, spheres, arrows and labels in meters over every 3D view while its drawing is on, such as the navigation mesh of `navigation3d` and the bodies of `physics3d`, as the [rendering guide](../3d/rendering.md#debug-drawings) explains. The drawings of 3D join the drawings of [`haylen.debug`](debug.md#drawings), so `debug.setDrawing`, the key of the drawings and the console turn them on and off by name.
-
-### graphics3d.addDebugDrawer(name, fn, options)
-
-Adds the function as a drawer of the drawing of the name and returns the `Connection` that removes it, while a blocked connection keeps it from drawing. While the drawing is on, the renderer calls `fn(draw)` once for each 3D view of the frame with the `DebugDraw3D` of that view. The drawer leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the drawer ends with. |
-
-An empty name raises `A debug drawing of 3D views needs a name, such as "navigation3d".`, and an unknown option raises `Unknown option "<key>".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-local debugging = require('haylen.debug')
-local m = require('haylen.math')
-
-graphics3d.addDebugDrawer('targets', function(draw)
-    for _, target in ipairs(targets) do
-        draw:sphere(target.position, target.radius, m.color(1, 0.8, 0.2, 1))
-        draw:arrow(target.position, target.position + target.velocity, m.color(0.2, 0.8, 1, 1), {depthTest = false})
-        draw:text(target.position + m.vec3(0, target.radius, 0), target.name, m.color(1, 1, 1, 1))
-    end
-end, {owner = self})
-debugging.setDrawing('targets', true)
-```
-
 ## DebugDraw3D
 
 The drawing of one 3D view, which a drawer receives and which draws only during the call of its drawer. Every position is in meters in the world, and every shape draws as lines that keep their thickness in points of the screen at every distance. A drawing outside the call of its drawer raises `A debug drawing of 3D draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls.`
@@ -2544,51 +2611,6 @@ A thickness that is not above 0 raises `The option "thickness" of a debug drawin
 A label shows only in a view on the screen, where the renderer projects its point through the camera of the view, and a label behind the camera or outside the view shows nothing. Labels always draw over every surface, so a drawer that labels only what the camera sees tests it itself, such as with `world:raycast`. A size that is not above 0 raises `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.`
 
 A view draws at most a million lines and a million bytes of labels in a frame, leaves the rest out and says so once in the log. A line with an end that is not a finite number draws nothing.
-
-## Tone mappings
-
-A tone mapping takes the light of a view to the colors of the screen in the output color space of its camera, as the [rendering guide](../3d/rendering.md#tone-mappings-of-an-app) explains. The renderer offers `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` and `'none'`, and an app or a plugin adds its own from a shader source that includes `haylen/output3d.glsl`.
-
-### graphics3d.addToneMapping(name, shader, options)
-
-Offers the tone mapping of the `Shader`, which `haylen app shaders` compiled from a source that includes `haylen/output3d.glsl`, to the cameras of 3D views under the name, and returns the `Connection` that removes it. The tone mapping leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
-
-An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the eight variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
-
-```lua
-local assets = require('haylen.assets')
-local graphics3d = require('haylen.graphics3d')
-local m = require('haylen.math')
-
-local connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
-camera.post = {toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)}
-```
-
-## Antialiasing
-
-An antialiasing smooths the edges of a view after its samples resolve, before its light reaches its destination, as the [rendering guide](../3d/rendering.md#antialiasing) explains. The renderer offers `'temporal'`, which gathers samples over frames, `'fxaa'`, which smooths the edges of one frame, and `'smaa'`, which turns the stairs of one frame back into lines, each with its default options. Every antialiasing has the method `antialiasing:support()`, which returns how it runs on this device as `effect:support()` does.
-
-### graphics3d.addAntialiasing(name, antialiasing, options)
-
-Offers the antialiasing, a `TemporalAntialiasing3D`, an `Fxaa3D` or a `Smaa3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an antialiasing of 3D views. The antialiasing leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the antialiasing ends with. |
-
-An empty name raises `An antialiasing of 3D views needs a name.`, a name that a connected antialiasing holds, such as `'temporal'`, raises `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.`, and an unknown option raises `Unknown option "<key>".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local steady = graphics3d.newTemporalAntialiasing({feedback = 0.95})
-graphics3d.addAntialiasing('steady', steady, {owner = self})
-camera.antialiasing = 'steady'
-```
 
 ## TemporalAntialiasing3D
 
@@ -2672,28 +2694,6 @@ local graphics3d = require('haylen.graphics3d')
 local sharp = graphics3d.newSmaa({threshold = 0.05, cornerRounding = 0})
 graphics3d.addAntialiasing('sharp', sharp)
 camera.antialiasing = 'sharp'
-```
-
-## Effects of the lens
-
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The [post materials](#postmaterial3d) of the app run at the stage that each names, those of the display and the output after the tone mapping. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
-
-### graphics3d.addPostEffect(name, effect, options)
-
-Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the default owner | The owner that the effect ends with. |
-
-An empty name raises `An effect of the lens of 3D views needs a name.`, a name that a connected effect of the lens holds, such as `'bloom'`, raises `Another effect of the lens of 3D views already has the name "<name>". Give the effect of the lens another name.`, and an unknown option raises `Unknown option "<key>".`
-
-```lua
-local graphics3d = require('haylen.graphics3d')
-
-local soft = graphics3d.newBloom({intensity = 0.08})
-graphics3d.addPostEffect('softGlow', soft, {owner = self})
-camera.post = {effects = {'softGlow'}}
 ```
 
 ## Bloom3D
@@ -3114,3 +3114,238 @@ local bounce = graphics3d.newScreenGlobalIllumination({distance = 4})
 graphics3d.addEffect('wideBounce', bounce)
 camera.effects = {'ambientOcclusion', 'wideBounce'}
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `A camera with logarithmic depth needs a near plane above 0 meters and a finite far plane past it, where its view ends.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `A camera with logarithmic depth cannot take an oblique plane, since logarithmic depth replaces the depth that the oblique plane clips with.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `A camera that clears to an image needs a background image. Set the image of its background, or clear to a color.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The background image of a camera must be a flat texture, not one of the kind "<kind>".` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The intensity of the background of a camera must be a finite number of at least 0.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `No antialiasing of 3D views has the name "<name>". Add the antialiasing with "addAntialiasing" before a camera names it.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The samples of a camera must be 1, 2, 4 or 8.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `This device draws no <count> samples in the formats of this 3D view. Leave the samples of the camera unset for the count the device draws, <count>.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The resolution scale of a camera must be a number from 0.25 to 4.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `A 3D view of <width> by <height> pixels at the resolution scale <scale> draws <width> by <height> pixels, more than this device holds in an image, <size> pixels on a side. Lower the resolution scale of the camera.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `A camera draws its light into "rgba16Float", "rg11B10Float" or "rgba8Srgb", not into "<format>".` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `This device draws no 3D views into "<format>". Leave the color format of the camera unset for the format the device draws, "<format>".` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` | Raised by [Camera3D](#camera3d), as its section explains. |
+| `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `Unknown option "<key>".` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `The settings of the effect "<name>" in "post" are refused.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `The effect "<name>" has the name of a key of "post". Add the effect with "addPostEffect" under another name.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `The settings "<name>" of "post" are for an effect that "effects" does not name. Name the effect in "effects" to give it settings.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera gives it settings.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `The effect of the lens "<name>" takes no settings from Lua, since its plugin gives them no Lua table.` | Raised by [The post chain](#the-post-chain), as its section explains. |
+| `The mask of the effect "<name>" in "post" must be a table with "layers", "stencil" and "invert".` | Raised by [Masks of the post chain](#masks-of-the-post-chain), as its section explains. |
+| `A camera cannot look at its own position, so the point it looks at must lie apart from it.` | Raised by `camera:lookAt`, as its section explains. |
+| `The camera has no stereo. Give it the eye separation and the convergence of its "stereo" first.` | Raised by `camera:eyePosition`, as its section explains. |
+| `A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes.` | Raised by `camera:eyePosition`, as its section explains. |
+| `A surface needs the three corners "lowerLeft", "lowerRight" and "upperLeft".` | Raised by [Mirrors, refractors and portals](#mirrors-refractors-and-portals), as its section explains. |
+| `A camera that looks into a mirror, a refractor or a portal must have a perspective, since the view through the surface starts from its eye.` | Raised by [Mirrors, refractors and portals](#mirrors-refractors-and-portals), as its section explains. |
+| `A camera with two eyes cannot look into a mirror, a refractor or a portal. Give each eye a camera of its own at the position of that eye.` | Raised by [Mirrors, refractors and portals](#mirrors-refractors-and-portals), as its section explains. |
+| `The index of refraction of a surface must be a finite number above 0.` | Raised by `graphics3d.refract`, as its section explains. |
+| `The exit of a portal must have the proportions of its entrance, so the view out of it keeps its shape.` | Raised by `graphics3d.throughPortal`, as its section explains. |
+| `Framing needs a box with a size, whose corners are finite numbers.` | Raised by `graphics3d.framing`, as its section explains. |
+| `The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.` | Raised by `graphics3d.framing`, as its section explains. |
+| `The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.` | Raised by `graphics3d.framing`, as its section explains. |
+| `Framing needs an aspect and a radius that are finite numbers above 0.` | Raised by `graphics3d.framingDistance`, as its section explains. |
+| `The padding of framing must be a finite number of 0 or more.` | Raised by `graphics3d.framingDistance`, as its section explains. |
+| `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `A fly control follows nothing. Use an orbit, follow or rail control to follow an object.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only orbit controls have "targetBounds".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only orbit and rail controls have a "distance". A follow control has "armLength".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only follow controls have an "armLength".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `Only fly controls have a "speed".` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `The distance of an orbit control must be finite.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `The distance along the rail of a rail control must be finite.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `The option "gamepad" of a camera control counts the gamepads from 1.` | Raised by [CameraControl3D](#cameracontrol3d), as its section explains. |
+| `The direction that an orbit control looks from must be finite with a length above 0.` | Raised by `control:lookFrom`, as its section explains. |
+| `Only an orbit control looks from a side of its target. Use "graphics3d.newOrbitControl" to turn a camera to an axis.` | Raised by `control:lookFrom`, as its section explains. |
+| `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
+| `The <name> of a camera control must be a finite number of 0 or more.` | Raised by `graphics3d.newFlyControl`, as its section explains. |
+| `The rail of a rail control needs a length above 0.` | Raised by `graphics3d.newRailControl`, as its section explains. |
+| `The target of a rail control must be finite.` | Raised by `graphics3d.newRailControl`, as its section explains. |
+| `The trauma of a camera shake must be finite.` | Raised by [CameraShake3D](#camerashake3d), as its section explains. |
+| `The limits of a camera shake must be finite numbers of 0 or more.` | Raised by `graphics3d.newCameraShake`, as its section explains. |
+| `The decay and the frequency of a camera shake must be finite numbers of 0 or more.` | Raised by `graphics3d.newCameraShake`, as its section explains. |
+| `The trauma that a camera shake takes must be finite.` | Raised by `shake:addTrauma`, as its section explains. |
+| `The duration of a camera transition must be a finite number above 0.` | Raised by `graphics3d.newCameraTransition`, as its section explains. |
+| `The draw range of a mesh must take whole triangles within its <count> indices.` | Raised by [Mesh3D](#mesh3d), as its section explains. |
+| `A list of the indices of a mesh counts its vertices from 1.` | Raised by `graphics3d.newMesh`, as its section explains. |
+| `Only a dynamic mesh takes new vertices. Make the mesh with "dynamic" set to true.` | Raised by `mesh:updateVertices`, as its section explains. |
+| `An update of <count> vertices from the vertex <first> reaches past the <count> vertices of the mesh.` | Raised by `mesh:updateVertices`, as its section explains. |
+| `The index at place <place> of an update of a mesh names a vertex past the last of its <count> vertices.` | Raised by `mesh:updateIndices`, as its section explains. |
+| `The bounds of a mesh must be a finite box whose largest corner lies on no axis below its smallest corner.` | Raised by `mesh:setBounds`, as its section explains. |
+| `The mesh is not pickable. Make it with the option "pickable" to cast rays against it.` | Raised by `mesh:raycast`, as its section explains. |
+| `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.` | Raised by `graphics3d.primitives.edges`, as its section explains. |
+| `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.` | Raised by `graphics3d.meshTools.buildMeshlets`, as its section explains. |
+| `The cone weight of meshlets must be from 0 to 1.` | Raised by `graphics3d.meshTools.buildMeshlets`, as its section explains. |
+| `The center of a stroke must be finite.` | Raised by `graphics3d.meshTools.sculpt`, as its section explains. |
+| `The radius and the strength of a stroke must be finite numbers above 0.` | Raised by `graphics3d.meshTools.sculpt`, as its section explains. |
+| `The direction of a stroke must be finite and longer than 0.` | Raised by `graphics3d.meshTools.sculpt`, as its section explains. |
+| `The undo of a stroke belongs to another mesh, so it cannot put that mesh back.` | Raised by `graphics3d.meshTools.sculpt`, as its section explains. |
+| `The base color texture of a material must be a flat texture, not one of the kind "<kind>".` | Raised by [Material3D](#material3d), as its section explains. |
+| `The base color texture of a material must hold colors, not the depth of a render target.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The metallic share of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The roughness of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The metallic and roughness texture of a material holds values, not colors, so it takes a texture of the color space "linear", such as one loaded with the option colorSpace = "linear", not one of "<space>".` | Raised by [Material3D](#material3d), as its section explains. |
+| `The normal scale of a material must be a finite number.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The occlusion strength of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The emissive color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The emissive strength of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The alpha cutoff of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The transmission of a material must lie from 0 to 1.` | Raised by [Material3D](#material3d), as its section explains. |
+| `An unlit material lets no light through, so its transmission must be 0. Make it lit, or set its transmission to 0.` | Raised by [Material3D](#material3d), as its section explains. |
+| `A material with transmission takes the alpha mode "opaque" or "blend", since light passes through all of it.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The index of refraction of a material must be a finite number of 1 or more.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The thickness of a material must be a finite number of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The attenuation color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The attenuation distance of a material must be above 0, or infinite for light that keeps its color.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own, or that includes "haylen/raw3d.glsl" and declares the program "raw3d".` | Raised by [Material3D](#material3d), as its section explains. |
+| `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".` | Raised by [Material3D](#material3d), as its section explains. |
+| `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The soft distance of a material must be a finite number of meters of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
+| `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The base color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
+| `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".` | Raised by `material:set`, as its section explains. |
+| `The shader "<shader>" has no uniform named "<name>".` | Raised by `material:set`, as its section explains. |
+| `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.` | Raised by `material:set`, as its section explains. |
+| `The uniform "<name>" takes finite numbers.` | Raised by `material:set`, as its section explains. |
+| `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".` | Raised by `material:set`, as its section explains. |
+| `The time of a render world must be a finite number of seconds.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
+| `The time scale of a render world must be a finite number of 0 or more.` | Raised by [RenderWorld3D](#renderworld3d), as its section explains. |
+| `A mesh instance needs a mesh.` | Raised by `world:add`, as its section explains. |
+| `A mesh instance needs at least one material.` | Raised by `world:add`, as its section explains. |
+| `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".` | Raised by `world:add`, as its section explains. |
+| `The transform of a mesh instance must hold finite numbers.` | Raised by `world:add`, as its section explains. |
+| `The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.` | Raised by `world:add`, as its section explains. |
+| `The bias of the levels of detail of a mesh instance must be a finite number above 0.` | Raised by `world:add`, as its section explains. |
+| `The color of the outline of a mesh instance must have channels from 0 to 1.` | Raised by `world:add`, as its section explains. |
+| `The width of the outline of a mesh instance must be a number of points above 0 and at most 32.` | Raised by `world:add`, as its section explains. |
+| `The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.` | Raised by `world:add`, as its section explains. |
+| `A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.` | Raised by `world:add`, as its section explains. |
+| `The mesh instance is not in this render world, since it was removed or belongs to another world.` | Raised by `world:remove`, as its section explains. |
+| `This mesh instance belongs to another render world.` | Raised by `world:remove`, as its section explains. |
+| `This list of mesh instances belongs to another render world.` | Raised by `world:setTransforms`, as its section explains. |
+| `Placing the mesh instances needs 16 floats for each one, <count> in all, and the buffer holds <count> from the first position.` | Raised by `world:setTransforms`, as its section explains. |
+| `Placing the mesh instances needs 7 floats for each one, <count> in all, and the buffer holds <count> from the first position.` | Raised by `world:writeTransforms`, as its section explains. |
+| `Placing mesh instances takes finite positions and rotations that are not zero.` | Raised by `world:writeTransforms`, as its section explains. |
+| `A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.` | Raised by `world:writeTransforms`, as its section explains. |
+| `The scale of placed mesh instances must be a finite number above 0.` | Raised by `world:writeTransforms`, as its section explains. |
+| `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.` | Raised by `world:setBatch`, as its section explains. |
+| `A batch holds at most 65536 copies, not <count>.` | Raised by `world:setBatch`, as its section explains. |
+| `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.` | Raised by `world:setBatch`, as its section explains. |
+| `The matrices and tints of a batch must hold finite numbers.` | Raised by `world:setBatch`, as its section explains. |
+| `The light is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeLight`, as its section explains. |
+| `This light belongs to another render world.` | Raised by `world:removeLight`, as its section explains. |
+| `The occluder is not in this render world, since it was removed or belongs to another world.` | Raised by `world:removeOccluder`, as its section explains. |
+| `This occluder belongs to another render world.` | Raised by `world:removeOccluder`, as its section explains. |
+| `A mesh of a node needs a component of the type "mesh".` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `A mesh component needs at least one material, and every material must be valid.` | Raised by `graphics3d.setMesh`, as its section explains. |
+| `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
+| `nil` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
+| `A list holds no nil. Take a value out with "remove".` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
+| `The list holds <count> values, so it has no position <index> to remove.` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
+| `The list is empty, so it has nothing to remove.` | Raised by [InstanceList3D](#instancelist3d), as its section explains. |
+| `The mesh of the instance has no skin, so it takes no palette.` | Raised by `instance:setPose`, as its section explains. |
+| `The rows of the palette of the mesh instance take <count> values, while the buffer holds <count> from its first one.` | Raised by `instance:setPalette`, as its section explains. |
+| `The palette of a mesh instance must hold finite numbers.` | Raised by `instance:setPalette`, as its section explains. |
+| `The mesh of the instance has no morph targets, so it takes no morph weights.` | Raised by `instance:writeMorphWeights`, as its section explains. |
+| `The intensity of a light must be a finite number of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The position of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The direction of a light must be a finite vector longer than 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The range of a light must be a finite number of meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `A rectangle light casts no shadows, so it cannot ask to cast them.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The outer angle of a spot light that casts shadows must stay below a right angle, pi / 2 radians, since one shadow map covers its cone.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The shadows of a light take from 1 to 4 cascades.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The shadow distance of a light must be a finite number of meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The shadow biases of a light must be finite numbers of texels of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The source radius of a light must be a finite number of meters of 0 or more.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The source angle of a light must run from 0 to 0.5 radians.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The shadow blur of a light must run from 0 to 8 texels.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The cone of a light must run from an inner angle of 0 or more to a larger outer angle of at most a right angle, pi / 2 radians.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The size of a light must be a finite width and height in meters above 0.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The width axis of a rectangle light must be a finite vector that does not lie along its direction.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
+| `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
+| `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.getShader`, as its section explains. |
+| `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
+| `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
+| `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
+| `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `A 3D view draws only while the frame draws, such as in the render hook of a scene.` | Raised by `graphics3d.render`, as its section explains. |
+| `This device samples no depth image of the format of 3D views, so a camera on it cannot take effects, which read the depth of its surfaces.` | Raised by `graphics3d.render`, as its section explains. |
+| `No tone mapping of 3D views has the name "<name>". Add the tone mapping with "addToneMapping" before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |
+| `The tone mapping of 3D views "<name>" is blocked. Unblock its connection before a camera names it.` | Raised by `graphics3d.render`, as its section explains. |
+| `A group camera draws from 1 to 16 subcameras.` | Raised by `graphics3d.renderGroup`, as its section explains. |
+| `Every subcamera of a group camera must be a camera.` | Raised by `graphics3d.renderGroup`, as its section explains. |
+| `A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.` | Raised by `graphics3d.renderGroup`, as its section explains. |
+| `A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.` | Raised by `graphics3d.renderGroup`, as its section explains. |
+| `The point that a 3D anchor follows must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The width of the leader of a 3D anchor must be a finite number above 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The offset and the pivot of a 3D anchor must be finite.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The scale distance of a 3D anchor must be a finite number of meters of at least 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The minimum and maximum scales of a 3D anchor must be finite numbers above 0, the minimum no larger than the maximum.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The fade time and the occlusion radius of a 3D anchor must be finite numbers of at least 0.` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `bad argument #2 to 'newAnchor' (Vec3, Node3D or MeshInstance3D expected, got <type>)` | Raised by [Anchor3D](#anchor3d), as its section explains. |
+| `The transform of a gizmo needs finite numbers.` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `The scale of the transform of a gizmo cannot be 0 on an axis.` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `A gizmo needs at least one of the modes "move", "rotate" and "scale".` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `A gizmo shows only a mode that it offers.` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `The size, the reach of the handles and the speed of steering of a gizmo must be finite numbers above 0.` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `The steps of the snapping of a gizmo must be finite numbers of 0 or more.` | Raised by [Gizmo3D](#gizmo3d), as its section explains. |
+| `The option "gamepad" of a gizmo counts the gamepads from 1.` | Raised by `gizmo:readInput`, as its section explains. |
+| `A point handle of a gizmo needs a name.` | Raised by `gizmo:addPointHandle`, as its section explains. |
+| `Another handle of the gizmo takes the name "<name>". Give each handle a name of its own.` | Raised by `gizmo:addPointHandle`, as its section explains. |
+| `The direction of a point handle of a gizmo cannot have a length of 0.` | Raised by `gizmo:addPointHandle`, as its section explains. |
+| `The radius of a point handle of a gizmo must be a finite number above 0.` | Raised by `gizmo:addPointHandle`, as its section explains. |
+| `A gizmo handler needs a "name" that no other handle of the gizmo takes.` | Raised by `gizmo:addHandle`, as its section explains. |
+| `The "distance" of the gizmo handle "<name>" must return a number of 0 or more, or nil.` | Raised by `gizmo:addHandle`, as its section explains. |
+| `The "opacity" of the gizmo handle "<name>" must return a number from 0 to 1.` | Raised by `gizmo:addHandle`, as its section explains. |
+| `The gizmo handler "<name>" needs the functions "distance", "drag" and "draw".` | Raised by `gizmo:addHandle`, as its section explains. |
+| `The point of a point handle of a gizmo must be finite numbers.` | Raised by [GizmoPointHandle](#gizmopointhandle), as its section explains. |
+| `The anchor of a point handle of a gizmo must be finite numbers.` | Raised by [GizmoPointHandle](#gizmopointhandle), as its section explains. |
+| `A gizmo context works only while the call of its handler runs. Read what the handler needs during that call.` | Raised by [GizmoContext](#gizmocontext), as its section explains. |
+| `The gizmo handed this call of the handler no view.` | Raised by [GizmoContext](#gizmocontext), as its section explains. |
+| `The size of a view gizmo must be a finite number above 0.` | Raised by [ViewGizmo3D](#viewgizmo3d), as its section explains. |
+| `The margin and the reach of a finger of a view gizmo must be finite numbers of 0 or more.` | Raised by [ViewGizmo3D](#viewgizmo3d), as its section explains. |
+| `An effect of 3D views needs a name.` | Raised by `graphics3d.addEffect`, as its section explains. |
+| `Another effect of 3D views already has the name "<name>". Give the effect another name.` | Raised by `graphics3d.addEffect`, as its section explains. |
+| `A pass of 3D views needs a name.` | Raised by `graphics3d.addPass`, as its section explains. |
+| `The option "material" of the pass "<name>" is not a material. Make materials with "graphics3d.newMaterial".` | Raised by `graphics3d.addPass`, as its section explains. |
+| `The pass of 3D views "<name>" needs at least one layer of the mesh instances it draws.` | Raised by `graphics3d.addPass`, as its section explains. |
+| `Another pass of 3D views already has the name "<name>". Give the pass another name.` | Raised by `graphics3d.addPass`, as its section explains. |
+| `A debug drawing of 3D views needs a name, such as "navigation3d".` | Raised by `graphics3d.addDebugDrawer`, as its section explains. |
+| `A debug drawing of 3D draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `The option "thickness" of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `The option "size" of a label of a debug drawing of 3D must be a number of points above 0.` | Raised by [DebugDraw3D](#debugdraw3d), as its section explains. |
+| `A tone mapping of 3D views needs a name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
+| `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
+| `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the eight variants of a tone mapping.` | Raised by `graphics3d.addToneMapping`, as its section explains. |
+| `An antialiasing of 3D views needs a name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
+| `Another antialiasing of 3D views already has the name "<name>". Give the antialiasing another name.` | Raised by `graphics3d.addAntialiasing`, as its section explains. |
+| `An effect of the lens of 3D views needs a name.` | Raised by `graphics3d.addPostEffect`, as its section explains. |
+| `Another effect of the lens of 3D views already has the name "<name>". Give the effect of the lens another name.` | Raised by `graphics3d.addPostEffect`, as its section explains. |
+| `The intensity of light shafts must be a finite number of at least 0.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
+| `The radius of light shafts must be a finite share of the height of the view above 0.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
+| `The length of light shafts must be a share of the way to the light above 0 and of at most 1.` | Raised by [LightShafts3D](#lightshafts3d), as its section explains. |
+| `The shader "<name>" holds no single program, which a post material runs. Compile it with "haylen app shaders" from a source that includes "haylen/post3d.glsl" and declares one "@program".` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" declares its texture "<texture>" at binding <binding>, which the library of post materials keeps for the images of the view. Declare the textures of the material from binding 5.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The shader "<name>" holds no variant of its program "<program>" with the features "<feature>", which pass <number> of the post material draws. Declare the features with "@feature" and the variant with "@variants" in its source.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The scale of a pass of a post material divides the size of the view and must be a whole number from 1 to 16.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |
+| `The last pass of a post material draws the image of the view, so its scale must be 1.` | Raised by `graphics3d.newPostMaterial`, as its section explains. |

@@ -18,11 +18,13 @@ local text = require('haylen.text')
 | [`text.lineBreaks(text, options)`](#textlinebreakstext-options) | The places where a line may start | [Segmentation](#segmentation) |
 | [`text.scripts(text)`](#textscriptstext) | The runs of the scripts | [Segmentation](#segmentation) |
 
-## Layouts
+## Functions
+
+### Layouts
 
 A layout is a text shaped and placed once with a font and a style: its glyphs, its lines and its size. [`graphics2d.drawText(layout, x, y, style)`](graphics2d.md#graphics2ddrawtextlayout-x-y-style) draws it every frame without shaping it again, in any color. The [text guide](../graphics/text.md) explains fonts, shaping and layout.
 
-### text.layout(font, text, style)
+#### text.layout(font, text, style)
 
 Lays the UTF-8 `text` out with `font`, a `Font` or a `FontFamily` of [`haylen.graphics`](graphics.md), or with the default font of the engine when `font` is `nil`, and returns a `TextLayout`. The table `style` is optional and takes the [text style](graphics2d.md#text-style), whose size, wrap, alignment, direction and other keys of layout shape the text. The layout keeps its font alive for as long as Lua holds it. A key that no text style has raises `Unknown option "<key>".`.
 
@@ -31,6 +33,86 @@ local text = require('haylen.text')
 
 local message = text.layout(nil, 'A long message that wraps inside its panel.', {size = 32, maxWidth = 400})
 print(message.lineCount, message.width, message.height)
+```
+
+### Documents
+
+#### text.newDocument(text)
+
+Returns a `TextDocument` of the UTF-8 `text`, or of no text when `text` is `nil`. Text that is not valid UTF-8 raises `The text of a document must be valid UTF-8.`.
+
+```lua
+local text = require('haylen.text')
+
+local document = text.newDocument('first line\nsecond line')
+print(document.lineCount, document:line(2))
+```
+
+### Selections
+
+A selection is a table `{ranges = {{anchor, head, goalColumn}, ...}, main}`. Each range runs from its `anchor`, where it started, to its `head`, where the caret stands, and an empty range is a caret. The optional `goalColumn` is the column that moves up and down aim for. The number `main` counts from 1 and names the main range. Ranges that overlap merge into one. Where a selection is set, a number places one caret at that offset.
+
+### Buffers
+
+#### text.newBuffer(text, options)
+
+Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table `options` is optional and takes `pause`, the seconds within which typing joins one step of undo, `0.5` by default, and `limit`, the most steps that undo keeps, `200` by default.
+
+### Highlighters
+
+#### text.newHighlighter(rules, buffer)
+
+Returns a `Highlighter` that colors the text of the `TextBuffer` `buffer` by `rules`: the name of built-in rules, `'lua'`, `'json'` or `'shader'` for the Haylen shader language, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). The highlighter follows every change of the buffer and keeps it alive. Rules with a mistake raise an error that names the key, such as `Unknown key "colors" in the table of highlight rules.`.
+
+### Range sets
+
+#### text.newRangeSet()
+
+Returns an empty `RangeSet`.
+
+### Line heights
+
+#### text.newLineHeights(estimate, count)
+
+Returns `LineHeights` for `count` lines, `0` by default, each of the `estimate` height until the view measures it.
+
+### Segmentation
+
+These functions split a text by the rules of Unicode, the same way the layouts of the engine split it, so an editor, a custom text view or a tool moves, cuts and wraps text where people expect. Each one reads the text as UTF-8, where a sequence that is not UTF-8 reads as the replacement character `U+FFFD`, and answers byte offsets from 0.
+
+#### text.graphemes(text)
+
+Returns the offsets where the grapheme clusters of the text start. A grapheme cluster is what a person sees as one character, such as a letter with its accents or a whole emoji sequence, so a caret that moves from one start to the next and a cut at a start never split one.
+
+```lua
+local text = require('haylen.text')
+
+local starts = text.graphemes('e\u{301}a')
+print(#starts, starts[2])
+```
+
+#### text.lineBreaks(text, options)
+
+Returns the places where a line of the text may start, as a list of `{offset, kind}` tables in order, where `offset` is the byte right after the character that ends the line before. The `kind` is `'allowed'` for a place such as after a space, `'mandatory'` after a line break and `'overflow'` for a joint inside a name, such as after the slash of a path or a hyphen inside an identifier, where a line breaks only when the whole name is wider than the line. The table `options` takes `language`, a language tag such as `'ja'`, whose rules of its own tailor the places, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local text = require('haylen.text')
+
+for _, place in ipairs(text.lineBreaks('Read docs/guide.md now', {language = 'en'})) do
+    print(place.offset, place.kind)
+end
+```
+
+#### text.scripts(text)
+
+Returns the runs of the scripts of the text, as a list of `{from, to, script}` tables in order, where the run takes the bytes from `from` up to `to` and `script` is the ISO 15924 tag of its script, such as `'Latn'`, `'Arab'` or `'Hani'`. Spaces, punctuation, digits and marks take the script of the run around them, so a sentence of one script is one run.
+
+```lua
+local text = require('haylen.text')
+
+for _, run in ipairs(text.scripts('Haylen \u{645}\u{631}\u{62D}\u{628}\u{627}')) do
+    print(run.script, run.from, run.to)
+end
 ```
 
 ## TextLayout
@@ -61,19 +143,6 @@ scene.push({
         graphics2d.drawText(title, 960 - title.width / 2, 80, {color = '#FFFFD166'})
     end,
 })
-```
-
-## Documents
-
-### text.newDocument(text)
-
-Returns a `TextDocument` of the UTF-8 `text`, or of no text when `text` is `nil`. Text that is not valid UTF-8 raises `The text of a document must be valid UTF-8.`.
-
-```lua
-local text = require('haylen.text')
-
-local document = text.newDocument('first line\nsecond line')
-print(document.lineCount, document:line(2))
 ```
 
 ## TextDocument
@@ -141,16 +210,6 @@ Returns the column of an offset, counted from 1, where a tab reaches the next st
 ### document:rectangle(anchorLine, anchorColumn, headLine, headColumn, options)
 
 Returns a [selection](#selections) with one range on each line from `anchorLine` to `headLine`, between the columns of both, counted from 1. A line shorter than the columns takes a caret at its end, and the main range is on the line of the head. The table `options` is optional and takes `tabSize`, `4` by default.
-
-## Selections
-
-A selection is a table `{ranges = {{anchor, head, goalColumn}, ...}, main}`. Each range runs from its `anchor`, where it started, to its `head`, where the caret stands, and an empty range is a caret. The optional `goalColumn` is the column that moves up and down aim for. The number `main` counts from 1 and names the main range. Ranges that overlap merge into one. Where a selection is set, a number places one caret at that offset.
-
-## Buffers
-
-### text.newBuffer(text, options)
-
-Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table `options` is optional and takes `pause`, the seconds within which typing joins one step of undo, `0.5` by default, and `limit`, the most steps that undo keeps, `200` by default.
 
 ## TextBuffer
 
@@ -220,12 +279,6 @@ buffer:replace(5, 5, ' world')
 buffer:undo()
 ```
 
-## Highlighters
-
-### text.newHighlighter(rules, buffer)
-
-Returns a `Highlighter` that colors the text of the `TextBuffer` `buffer` by `rules`: the name of built-in rules, `'lua'`, `'json'` or `'shader'` for the Haylen shader language, or a table of rules in the [format of rule files](../graphics/text.md#highlight-rules). The highlighter follows every change of the buffer and keeps it alive. Rules with a mistake raise an error that names the key, such as `Unknown key "colors" in the table of highlight rules.`.
-
 ## Highlighter
 
 A `Highlighter` keeps the tokens of every line and the state at the end of each line, such as an open comment. After an edit it highlights from the first line that changed until a line ends in the state it ended in before.
@@ -261,12 +314,6 @@ scene.push({
     end,
 })
 ```
-
-## Range sets
-
-### text.newRangeSet()
-
-Returns an empty `RangeSet`.
 
 ## RangeSet
 
@@ -312,12 +359,6 @@ buffer:replace(0, 0, '-- ')
 print(errors:find(0, buffer.size)[1].from)
 ```
 
-## Line heights
-
-### text.newLineHeights(estimate, count)
-
-Returns `LineHeights` for `count` lines, `0` by default, each of the `estimate` height until the view measures it.
-
 ## LineHeights
 
 `LineHeights` keep the height of every line of a view, measured for the lines that were laid out and estimated for the others, so a view of a long text finds the line at a height and the top of a line at once, without laying out every line.
@@ -361,41 +402,11 @@ local first = heights:lineAt(1200)
 print(first, heights:top(first), heights.total)
 ```
 
-## Segmentation
+## Errors
 
-These functions split a text by the rules of Unicode, the same way the layouts of the engine split it, so an editor, a custom text view or a tool moves, cuts and wraps text where people expect. Each one reads the text as UTF-8, where a sequence that is not UTF-8 reads as the replacement character `U+FFFD`, and answers byte offsets from 0.
-
-### text.graphemes(text)
-
-Returns the offsets where the grapheme clusters of the text start. A grapheme cluster is what a person sees as one character, such as a letter with its accents or a whole emoji sequence, so a caret that moves from one start to the next and a cut at a start never split one.
-
-```lua
-local text = require('haylen.text')
-
-local starts = text.graphemes('e\u{301}a')
-print(#starts, starts[2])
-```
-
-### text.lineBreaks(text, options)
-
-Returns the places where a line of the text may start, as a list of `{offset, kind}` tables in order, where `offset` is the byte right after the character that ends the line before. The `kind` is `'allowed'` for a place such as after a space, `'mandatory'` after a line break and `'overflow'` for a joint inside a name, such as after the slash of a path or a hyphen inside an identifier, where a line breaks only when the whole name is wider than the line. The table `options` takes `language`, a language tag such as `'ja'`, whose rules of its own tailor the places, and an unknown option raises `Unknown option "<key>".`.
-
-```lua
-local text = require('haylen.text')
-
-for _, place in ipairs(text.lineBreaks('Read docs/guide.md now', {language = 'en'})) do
-    print(place.offset, place.kind)
-end
-```
-
-### text.scripts(text)
-
-Returns the runs of the scripts of the text, as a list of `{from, to, script}` tables in order, where the run takes the bytes from `from` up to `to` and `script` is the ISO 15924 tag of its script, such as `'Latn'`, `'Arab'` or `'Hani'`. Spaces, punctuation, digits and marks take the script of the run around them, so a sentence of one script is one run.
-
-```lua
-local text = require('haylen.text')
-
-for _, run in ipairs(text.scripts('Haylen \u{645}\u{631}\u{62D}\u{628}\u{627}')) do
-    print(run.script, run.from, run.to)
-end
-```
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `text.layout`, as its section explains. |
+| `The text of a document must be valid UTF-8.` | Raised by `text.newDocument`, as its section explains. |
+| `The "endGroup" call has no matching "beginGroup".` | Raised by `buffer:endGroup`, as its section explains. |
+| `The text buffer has no event "<event>". Its only event is "change".` | Raised by `buffer:on`, as its section explains. |

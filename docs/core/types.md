@@ -131,7 +131,47 @@ engine.getEvents().on<Scored>([](const Scored& score, haylen::core::EventBus::Ev
 engine.getEvents().emit(Scored{.points = 3});
 ```
 
-A field of an event that holds a collection, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+A field of an event that holds a collection, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself.
+
+### The bus from C++
+
+C++ code publishes and listens on the same bus through `Engine::getEvents()`. C++ listens by that type and reads the value as it is, without converting anything. Besides `Engine::AppBackground`, the engine publishes events such as `SceneManager::SceneEntered`, `platform::System::BatteryChanged` and `assets::Manager::AssetLoaded`. Scripts hear an event of C++ by the name of its type with a lowercase first letter, as one table of the fields that its type registered. A `core::ConnectionScope` ends the listeners it holds when its owner is destroyed.
+
+```cpp
+#include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/TypeBuilder.hpp"
+
+// The event of the app, which scripts hear as "levelFinished" with the table {level = 3} for the third level.
+struct LevelFinished {
+    int level = 0;
+
+    static void describe(haylen::core::TypeBuilder<LevelFinished>& type) {
+        type.name("LevelFinished").category(haylen::core::TypeDescriptor::Category::Event).field<&LevelFinished::level>("level");
+    }
+};
+
+// The listener ends with the tracker, since the scope disconnects it.
+class LevelTracker final {
+  public:
+    explicit LevelTracker(haylen::core::Engine& engine) : events(engine.getEvents()) {
+        engine.getTypes().add<LevelFinished>();
+        listeners.add(events.on<haylen::core::Engine::AppBackground>([this](const haylen::core::Engine::AppBackground&, haylen::core::EventBus::Event&) { ++backgroundVisits; }));
+    }
+
+    void finish(int level) {
+        events.emit(LevelFinished{.level = level});
+    }
+
+  private:
+    haylen::core::EventBus& events;
+    haylen::core::ConnectionScope listeners;
+    int backgroundVisits = 0;
+};
+```
+
+The type registers before anything listens to it or publishes it, usually in the `start` of the plugin that owns it, and before scripts run, since a script that listens to a name that no type has declares an event of scripts under that name. Emitting an event to C++ listeners allocates nothing. The function `EventBus::post` queues an event from any thread with a copy of its value, and a scripting layer listens and publishes through the descriptor of an event with `on(type, handler)` and `emit(type, value)`. A plugin of any language registers its event types through the service `haylen.core.Types` of the [plugin contract](../core/plugins.md#services), with the id of the plugin in front of the name, and scripts hear them by their event names, such as `events.on('maps.regionChanged', function(change) print(change.region) end)`.
 
 ## Lists and maps
 

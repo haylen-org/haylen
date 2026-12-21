@@ -6,40 +6,6 @@ The module `haylen.timer` calls a Lua function once after a delay, or again and 
 local timer = require('haylen.timer')
 ```
 
-## How timers run
-
-- Timers advance once per frame, after the fixed steps and before tweens and the scene update.
-- A timer fires on the first frame where at least its time has passed. Its callback receives no arguments.
-- By default a timer counts scaled time. So [`haylen.setTimeScale`](haylen.md) slows it down, and a time scale of `0` freezes it. With `unscaled = true` it counts real time instead.
-- By default a timer stops while the game is paused. Its `processMode` option changes that.
-- When several timers are due in the same frame, they fire in the order their time ran out. On a tie, the timer created first fires first. So a callback can still cancel another timer that is due later in the same frame.
-- A timer created inside a timer callback starts counting on the next frame.
-- An error raised inside a callback stops the app and shows the error screen with the message and its stack trace, as [errors](../core/lua.md#errors-and-stack-traces) describes.
-- When the app stops or restarts, every timer is dropped.
-
-## Options
-
-The functions `timer.after`, `timer.every` and `timer.waitAsync` take an optional `options` table.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | none | An object, such as a scene, whose end cancels the timer, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The owner holds the callback, so the callback may refer to the owner without keeping it alive. |
-| `processMode` | string | `'inherit'` | When the timer counts while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
-| `unscaled` | boolean | `false` | Counts real time and ignores the time scale. |
-| `count` | integer | `-1` | Only for `timer.every`. The timer stops after this many calls. A negative count repeats until the timer is cancelled. |
-| `cancel` | `Cancellation` | none | Only for `timer.waitAsync`. Gives the wait up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
-
-Without an `owner`, a timer that a module creates at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module cancels it.
-
-An unknown key raises `Unknown option "<key>".`, so `count` raises it for `timer.after` and `timer.waitAsync`, and `cancel` for `timer.after` and `timer.every`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`, such as `The option "processMode" of "after" is invalid: unknown value 'paused'.`. An `owner` that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
-
-```lua
-local timer = require('haylen.timer')
-
--- A hint for the pause menu counts real seconds, even while the game is paused or in slow motion.
-timer.after(2, function() print('Press start to continue.') end, {processMode = 'always', unscaled = true})
-```
-
 ## Functions
 
 ### timer.after(seconds, callback, options)
@@ -80,7 +46,6 @@ timer.every(0.5, function() level.enemies = level.enemies + 1 end, {owner = leve
 scene.push(level)
 ```
 
-
 ### timer.waitAsync(seconds, options)
 
 Returns a Varn promise that resolves with `true` on the first frame where at least `seconds` have passed. The wait counts on the clock of the timers, so it stops while the game is paused and follows the time scale, as a timer does, and its `processMode` and `unscaled` options change that. The table `options` is optional and takes the keys of [Options](#options) except `count`.
@@ -98,6 +63,40 @@ async.spawn(function()
     timer.waitAsync(1):await()
     print('One.')
 end)
+```
+
+### How timers run
+
+- Timers advance once per frame, after the fixed steps and before tweens and the scene update.
+- A timer fires on the first frame where at least its time has passed. Its callback receives no arguments.
+- By default a timer counts scaled time. So [`haylen.setTimeScale`](haylen.md) slows it down, and a time scale of `0` freezes it. With `unscaled = true` it counts real time instead.
+- By default a timer stops while the game is paused. Its `processMode` option changes that.
+- When several timers are due in the same frame, they fire in the order their time ran out. On a tie, the timer created first fires first. So a callback can still cancel another timer that is due later in the same frame.
+- A timer created inside a timer callback starts counting on the next frame.
+- An error raised inside a callback stops the app and shows the error screen with the message and its stack trace, as [errors](../core/lua.md#errors-and-stack-traces) describes.
+- When the app stops or restarts, every timer is dropped.
+
+### Options
+
+The functions `timer.after`, `timer.every` and `timer.waitAsync` take an optional `options` table.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | none | An object, such as a scene, whose end cancels the timer, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The owner holds the callback, so the callback may refer to the owner without keeping it alive. |
+| `processMode` | string | `'inherit'` | When the timer counts while the game is paused: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The default `'inherit'` follows the mode of the owner every frame, and without an owner it counts as `'pausable'`. The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains each mode. |
+| `unscaled` | boolean | `false` | Counts real time and ignores the time scale. |
+| `count` | integer | `-1` | Only for `timer.every`. The timer stops after this many calls. A negative count repeats until the timer is cancelled. |
+| `cancel` | `Cancellation` | none | Only for `timer.waitAsync`. Gives the wait up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first. |
+
+Without an `owner`, a timer that a module creates at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module cancels it.
+
+An unknown key raises `Unknown option "<key>".`, so `count` raises it for `timer.after` and `timer.waitAsync`, and `cancel` for `timer.after` and `timer.every`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`, such as `The option "processMode" of "after" is invalid: unknown value 'paused'.`. An `owner` that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
+
+```lua
+local timer = require('haylen.timer')
+
+-- A hint for the pause menu counts real seconds, even while the game is paused or in slow motion.
+timer.after(2, function() print('Press start to continue.') end, {processMode = 'always', unscaled = true})
 ```
 
 ## Timer

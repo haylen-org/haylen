@@ -221,6 +221,42 @@ local net = require('haylen.net')
 local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
 ```
 
+### Reconnection
+
+A socket opened with the option `reconnect` connects again on its own when the connection drops or an attempt fails, until the app closes it. It waits before every attempt. The first attempt waits `initialDelay`, and every further attempt waits `multiplier` times longer, up to `maxDelay`. Then `jitter` shortens each wait at random by up to that fraction, so many players who lost the same server do not all retry at the same moment. A connection that opens starts the count over. After `maxAttempts` failed attempts in a row the socket gives up and reports `close` with the code of the last failure, and `0` never gives up. Reconnection works the same way on native builds and in the browser.
+
+| Reconnect key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `initialDelay` | number | `0.5` | Seconds before the first attempt, from `0` up. |
+| `maxDelay` | number | `30` | The longest wait in seconds, at least `initialDelay`. |
+| `multiplier` | number | `2` | How much longer each wait is than the one before, at least `1`. |
+| `jitter` | number | `0.5` | A fraction from `0` to `1` that shortens each wait at random. |
+| `maxAttempts` | integer | `0` | Failed attempts in a row before the socket closes, where `0` never gives up. |
+
+While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `connected` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `open`.
+
+```lua
+local net = require('haylen.net')
+
+local socket = net.connectWebSocket('wss://game.example.com/lobby', {reconnect = {initialDelay = 1, maxDelay = 20, maxAttempts = 10}})
+
+socket:on('connected', function()
+    socket:send('{"type": "hello"}')
+end)
+
+socket:on('disconnected', function(code, reason)
+    print('Connection lost with code ' .. code .. '.')
+end)
+
+socket:on('reconnecting', function(attempt, delay)
+    print(string.format('Attempt %d in %.1f seconds.', attempt, delay))
+end)
+
+socket:on('closed', function(code)
+    print('Gave up with code ' .. code .. '.')
+end)
+```
+
 ## WebSocket
 
 A `WebSocket`, named `haylen.WebSocket` in messages, is the socket that [`net.connectWebSocket`](#netconnectwebsocketurl-options) returns. It reports what happens through the [events](#events) that `socket:on` listens to. The engine keeps it alive until it closes, so an app may keep only its listeners. After its `close` event it drops its listeners and reports nothing more. The [networking guide](../network/networking.md#how-a-socket-lives) explains its threads and what happens when the app restarts. Reading a member that it does not have raises `The type "haylen.WebSocket" has no member "<name>".`.
@@ -343,7 +379,9 @@ function scene:update(dt)
 end
 ```
 
-### socket.state
+### Properties
+
+#### socket.state
 
 Read-only string with the [state](#states) of the socket.
 
@@ -363,7 +401,7 @@ scene.push({
 })
 ```
 
-### socket.url
+#### socket.url
 
 Read-only string with the address that the socket was opened with.
 
@@ -376,7 +414,7 @@ socket:on('error', function(message)
 end)
 ```
 
-### socket.attempt
+#### socket.attempt
 
 Read-only integer with the attempts made since the connection was last open. It is `0` while the connection is open and before the first reconnection.
 
@@ -389,7 +427,7 @@ socket:on('reconnecting', function()
 end)
 ```
 
-### socket.bufferedAmount
+#### socket.bufferedAmount
 
 Read-only integer with the bytes of the messages sent on the current connection that still wait to go out to the network. Each `send` and `sendBinary` adds the size of its message at once, and the bytes that went out leave the count only at the start of a frame, when the socket delivers its events. So the value never changes on its own while the code of a frame runs, as in browsers. An app that sends a lot, such as a stream of positions or a large upload in pieces, sends the next piece only while this stays low. So it never sends faster than the connection carries and never piles up memory. It is `0` without a connection, and in the browser it is the `bufferedAmount` of the WebSocket of the page.
 
@@ -411,7 +449,7 @@ scene.push({
 })
 ```
 
-### socket.roundTrip
+#### socket.roundTrip
 
 Read-only number with the seconds between the last [`socket:ping`](#socketpingpayload) and the pong that answered its payload, or `nil` before a pong answered a ping. A pong that the server sends on its own changes nothing, and the browser build, which cannot ping, always reads `nil`.
 
@@ -427,7 +465,7 @@ socket:on('connected', function()
 end)
 ```
 
-### socket.protocol
+#### socket.protocol
 
 Read-only string with the subprotocol that the server picked from `protocols`. It is empty until the socket opens, and when the server picked none.
 
@@ -469,66 +507,6 @@ The `closed` and `disconnected` events report the code of the closing handshake.
 
 Other codes that a server sends, such as `1008` or `1011`, reach the events as they are.
 
-## Reconnection
-
-A socket opened with the option `reconnect` connects again on its own when the connection drops or an attempt fails, until the app closes it. It waits before every attempt. The first attempt waits `initialDelay`, and every further attempt waits `multiplier` times longer, up to `maxDelay`. Then `jitter` shortens each wait at random by up to that fraction, so many players who lost the same server do not all retry at the same moment. A connection that opens starts the count over. After `maxAttempts` failed attempts in a row the socket gives up and reports `close` with the code of the last failure, and `0` never gives up. Reconnection works the same way on native builds and in the browser.
-
-| Reconnect key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `initialDelay` | number | `0.5` | Seconds before the first attempt, from `0` up. |
-| `maxDelay` | number | `30` | The longest wait in seconds, at least `initialDelay`. |
-| `multiplier` | number | `2` | How much longer each wait is than the one before, at least `1`. |
-| `jitter` | number | `0.5` | A fraction from `0` to `1` that shortens each wait at random. |
-| `maxAttempts` | integer | `0` | Failed attempts in a row before the socket closes, where `0` never gives up. |
-
-While it reconnects, the socket keeps its listeners. Each lost connection reports `disconnected`, each planned attempt reports `reconnecting` with the attempt number and the wait, and each connection that opens reports `connected` again. Sending while the socket is not open raises an error, so an app keeps what it wants to send until the next `open`.
-
-```lua
-local net = require('haylen.net')
-
-local socket = net.connectWebSocket('wss://game.example.com/lobby', {reconnect = {initialDelay = 1, maxDelay = 20, maxAttempts = 10}})
-
-socket:on('connected', function()
-    socket:send('{"type": "hello"}')
-end)
-
-socket:on('disconnected', function(code, reason)
-    print('Connection lost with code ' .. code .. '.')
-end)
-
-socket:on('reconnecting', function(attempt, delay)
-    print(string.format('Attempt %d in %.1f seconds.', attempt, delay))
-end)
-
-socket:on('closed', function(code)
-    print('Gave up with code ' .. code .. '.')
-end)
-```
-
-## Events
-
-The method [`socket:on`](#socketonevent-listener-options) listens to these events. The engine delivers them at the start of each frame, in the order they arrived, before the app updates.
-
-| Event | Listener arguments | Meaning |
-| --- | --- | --- |
-| `'connected'` | none | The connection is up, the first time or after reconnecting. The property `socket.protocol` holds the subprotocol that the server picked. |
-| `'message'` | `data` (string), `binary` (boolean) | A whole message arrived. A text message arrives as a UTF-8 string with `binary` set to `false`, and a binary message arrives as a string of raw bytes with `binary` set to `true`. |
-| `'pong'` | `payload` (string) | A pong frame arrived: the answer of the server to [`socket:ping`](#socketpingpayload), or one that it sent to keep the connection alive. Browsers never report pongs to the page, so the browser build never fires it. |
-| `'error'` | `message` (string) | The connection failed, with a message that [errors](#errors) lists. A `closed` event follows, with code `1006` on native builds, unless the socket reconnects. |
-| `'disconnected'` | `code` (integer), `reason` (string) | An open connection ended, before the socket reconnects or closes. The property `socket.state` already reads `'reconnecting'` or `'closed'`, so sending from the listener raises an error, and `close()` there ends a reconnecting socket instead of its next attempt. |
-| `'reconnecting'` | `attempt` (integer), `delay` (number) | The socket planned its next attempt, counted from `1`, after a wait of `delay` seconds. |
-| `'closed'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
-
-The event bus of [`haylen.events`](events.md#engine-events) hears the same moments of every socket as `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting`.
-
-```lua
-local events = require('haylen.events')
-
-events.on('webSocketDisconnected', function(socket)
-    print('Lost ' .. socket.url .. ' with code ' .. socket.code .. '.')
-end)
-```
-
 ## LocalNetwork
 
 A `LocalNetwork`, named `haylen.LocalNetwork` in messages, is the network that [`net.newLocalNetwork`](#netnewlocalnetworkoptions) makes. Its peers keep it alive.
@@ -561,7 +539,9 @@ end
 return scene
 ```
 
-### network.time
+### Properties
+
+#### network.time
 
 Read-only number with the seconds that the network advanced since it was made.
 
@@ -647,7 +627,9 @@ Leaves the session, and every peer that this one reached hears it leave. Closing
 client:close()
 ```
 
-### peer.localPlayer
+### Properties
+
+#### peer.localPlayer
 
 Read-only integer with the ID of the player of this peer, which is above `0` and unique in its session.
 
@@ -655,7 +637,7 @@ Read-only integer with the ID of the player of this peer, which is above `0` and
 print(client.localPlayer) -- 2
 ```
 
-### peer.role
+#### peer.role
 
 Read-only string with the place of the peer in its session: `'server'`, `'client'` or `'member'`.
 
@@ -686,7 +668,9 @@ function scene:update(dt)
 end
 ```
 
-### server.port
+### Properties
+
+#### server.port
 
 Read-only integer with the port that the server listens on while it holds its peer, which the system picks when the option `port` is `0`, and `0` otherwise.
 
@@ -774,6 +758,30 @@ Returns the list of what the session tells the app since the last call, in order
 for _, item in ipairs(session:receive()) do
     print(item.kind .. ': ' .. item.text)
 end
+```
+
+## Events
+
+The method [`socket:on`](#socketonevent-listener-options) listens to these events. The engine delivers them at the start of each frame, in the order they arrived, before the app updates.
+
+| Event | Listener arguments | Meaning |
+| --- | --- | --- |
+| `'connected'` | none | The connection is up, the first time or after reconnecting. The property `socket.protocol` holds the subprotocol that the server picked. |
+| `'message'` | `data` (string), `binary` (boolean) | A whole message arrived. A text message arrives as a UTF-8 string with `binary` set to `false`, and a binary message arrives as a string of raw bytes with `binary` set to `true`. |
+| `'pong'` | `payload` (string) | A pong frame arrived: the answer of the server to [`socket:ping`](#socketpingpayload), or one that it sent to keep the connection alive. Browsers never report pongs to the page, so the browser build never fires it. |
+| `'error'` | `message` (string) | The connection failed, with a message that [errors](#errors) lists. A `closed` event follows, with code `1006` on native builds, unless the socket reconnects. |
+| `'disconnected'` | `code` (integer), `reason` (string) | An open connection ended, before the socket reconnects or closes. The property `socket.state` already reads `'reconnecting'` or `'closed'`, so sending from the listener raises an error, and `close()` there ends a reconnecting socket instead of its next attempt. |
+| `'reconnecting'` | `attempt` (integer), `delay` (number) | The socket planned its next attempt, counted from `1`, after a wait of `delay` seconds. |
+| `'closed'` | `code` (integer), `reason` (string) | The socket is done: the app closed it, reconnection is off or it gave up. It is the last event of the socket. |
+
+The event bus of [`haylen.events`](events.md#engine-events) hears the same moments of every socket as `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting`.
+
+```lua
+local events = require('haylen.events')
+
+events.on('webSocketDisconnected', function(socket)
+    print('Lost ' .. socket.url .. ' with code ' .. socket.code .. '.')
+end)
 ```
 
 ## Errors

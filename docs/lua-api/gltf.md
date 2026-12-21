@@ -68,6 +68,22 @@ async.spawn(function()
 end)
 ```
 
+### Enum names
+
+| Field | Names |
+| --- | --- |
+| `componentType`, `indicesComponentType` | `'byte'`, `'unsignedByte'`, `'short'`, `'unsignedShort'`, `'unsignedInt'`, `'float'` |
+| `type` of an accessor | `'scalar'`, `'vec2'`, `'vec3'`, `'vec4'`, `'mat2'`, `'mat3'`, `'mat4'` |
+| `mode` | `'points'`, `'lines'`, `'lineLoop'`, `'lineStrip'`, `'triangles'`, `'triangleStrip'`, `'triangleFan'` |
+| `magFilter`, `minFilter` | `'nearest'`, `'linear'`, `'nearestMipmapNearest'`, `'linearMipmapNearest'`, `'nearestMipmapLinear'`, `'linearMipmapLinear'` |
+| `wrapS`, `wrapT` | `'clampToEdge'`, `'mirroredRepeat'`, `'repeat'` |
+| `alphaMode` | `'opaque'`, `'mask'`, `'blend'` |
+| `type` of a camera | `'perspective'`, `'orthographic'` |
+| `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'` |
+| `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
+| `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
+| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'` |
+
 ## Document
 
 A read-only glTF document. Its properties are Lua tables that form one graph: a reference between objects is the table of the object itself, so `document.nodes[1].mesh.primitives[1].material` is a material table of `document.materials`. The graph builds once, the first time a property is read, and every read returns the same tables. Every object table holds `index`, its place in its list of the file counted from zero, as the file and the messages of the reader count it, so `document.nodes[1].index` is `0`. Objects keep the `name`, the `extras` and the `extensions` that the file gives them, as Lua values, and a field the file leaves out is nil. Enums are the names that the [enum names](#enum-names) list.
@@ -178,22 +194,6 @@ async.spawn(function()
     print(image.width)
 end)
 ```
-
-## Enum names
-
-| Field | Names |
-| --- | --- |
-| `componentType`, `indicesComponentType` | `'byte'`, `'unsignedByte'`, `'short'`, `'unsignedShort'`, `'unsignedInt'`, `'float'` |
-| `type` of an accessor | `'scalar'`, `'vec2'`, `'vec3'`, `'vec4'`, `'mat2'`, `'mat3'`, `'mat4'` |
-| `mode` | `'points'`, `'lines'`, `'lineLoop'`, `'lineStrip'`, `'triangles'`, `'triangleStrip'`, `'triangleFan'` |
-| `magFilter`, `minFilter` | `'nearest'`, `'linear'`, `'nearestMipmapNearest'`, `'linearMipmapNearest'`, `'nearestMipmapLinear'`, `'linearMipmapLinear'` |
-| `wrapS`, `wrapT` | `'clampToEdge'`, `'mirroredRepeat'`, `'repeat'` |
-| `alphaMode` | `'opaque'`, `'mask'`, `'blend'` |
-| `type` of a camera | `'perspective'`, `'orthographic'` |
-| `path` | `'translation'`, `'rotation'`, `'scale'`, `'weights'` |
-| `interpolation` | `'step'`, `'linear'`, `'cubicSpline'` |
-| `target` | `'arrayBuffer'`, `'elementArrayBuffer'` |
-| `storage` | `'glb'`, `'file'`, `'dataUri'`, `'bufferView'` |
 
 ## Errors
 

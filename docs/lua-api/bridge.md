@@ -6,7 +6,9 @@ The module `haylen.bridge` connects Lua to native code. Use it to call a method 
 local bridge = require('haylen.bridge')
 ```
 
-## Values that cross the bridge
+## Functions
+
+### Values that cross the bridge
 
 Parameters, results and event payloads cross the bridge as JSON. Lua values become JSON by these rules:
 
@@ -22,9 +24,9 @@ A string crosses as text, so it must hold UTF-8 to reach native code. Binary dat
 
 Results and events reach Lua on the frame thread, at the start of a frame, before the app updates. The [platform bridge guide](../platform/platform-bridge.md#how-a-call-travels) shows the whole road.
 
-## Calls
+### Calls
 
-### bridge.callAsync(method, payload, options)
+#### bridge.callAsync(method, payload, options)
 
 Calls the method named `method` and returns a promise at once. The table `payload` holds the parameters, and it defaults to an empty object. Inside a coroutine, such as one that `async.spawn` or [`haylen.spawn`](haylen.md#haylenspawnfn-options) starts, `promise:await()` returns the result, or `nil`, the message and the [failure](#failures) of the call. Pass the promise to the combinators of `async`, such as `async.all` and `async.race`.
 
@@ -80,7 +82,7 @@ function Shop:stopDownloads()
 end
 ```
 
-### bridge.send(method, payload)
+#### bridge.send(method, payload)
 
 Calls the method named `method` when nothing needs its answer, such as an analytics event. The table `payload` defaults to an empty object. The call goes to the same handler as `bridge.callAsync`. It returns nothing, makes no promise, never counts as pending and drops the answer. A failure of a send reaches the log as an error that names the method and the message of the failure. An empty method name raises `A platform call needs a method name.`.
 
@@ -90,7 +92,7 @@ local bridge = require('haylen.bridge')
 bridge.send('analytics.logEvent', {name = 'levelStart', level = 3})
 ```
 
-## Failures
+### Failures
 
 The failure of a call is a table with three fields, which `promise:await()` returns after `nil` and the message:
 
@@ -132,42 +134,9 @@ async.spawn(function()
 end)
 ```
 
-## Events
+### Byte buffers
 
-### bridge.on(event, listener, options)
-
-Calls `listener(payload)` every time native code sends the event named `event`. The payload is the JSON of the event as a Lua value, with its bytes as strings. The function returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener, and its property `connected` is `true` until then. The listener stays connected when Lua drops the connection object.
-
-The table `options` may hold an `owner`, such as a scene, and the listener ends with it, like the listeners of [`haylen.events`](events.md#owners). A listener without an owner, which a module adds at its top level in development, belongs to that module. So a [hot reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<key>".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
-
-Only native code sends the events of the bridge, and events that no listener waits for are dropped, unless they are retained or batched as below. The engine sends no events of its own, so the names of events are a contract between the app and its native code. Plugins name their events after their id, such as `ads.closed`. The events that Lua sends to Lua go through [`haylen.events`](events.md).
-
-- **Retained events.** Native code retains an event that may come before the app listens, such as the deep link or the notification that opened the app. A retained event that nothing listens to waits, up to 32 per name, and the oldest is dropped first. The first listener of the name receives the waiting events in order at the start of the next frame, before any newer event of that name. Events wait in the running app, so an app that restarts starts with none.
-- **Batched events.** Native code marks an event batched when it sends many per frame, such as the readings of a sensor. The listener then runs once per frame with a list of the payloads of that frame, in order. A retained batch waits as the list of its frame.
-
-The [platform bridge guide](../platform/platform-bridge.md#retained-events) shows how each platform sends retained and batched events.
-
-```lua
-local bridge = require('haylen.bridge')
-
-local links = bridge.on('app.link', function(payload)
-    print('Opened from ' .. payload.url .. '.')
-end)
-
-local function leaveMenu()
-    links:disconnect()
-end
-
--- A sensor sends its readings batched, so the listener runs once per frame with every reading of the frame.
-bridge.on('motion.reading', function(readings)
-    local last = readings[#readings]
-    print(#readings .. ' readings, the last at ' .. last.x .. ', ' .. last.y .. '.')
-end)
-```
-
-## Byte buffers
-
-### bridge.bytes(data)
+#### bridge.bytes(data)
 
 Returns a [`Bytes`](#bytes) value that marks the string `data` to cross the bridge as a byte buffer. Use it in the payload of a call or of a send. Plain strings cross as text, which must be UTF-8, so marking keeps binary data exact. A value that is not a string raises a bad argument error.
 
@@ -189,7 +158,7 @@ async.spawn(function()
 end)
 ```
 
-## Data views
+### Data views
 
 A view of the Varn module [`dataview`](https://github.com/varn-org/varn/blob/main/docs/lua-api/dataview.md) crosses the bridge as a token that names its memory, so its bytes never move. Put one anywhere in the payload of a call or of a send, and every view that native code sends arrives as a `dataview` value in its place. The functions `texture:update(view)`, `graphics.newTexture(view)`, `graphics.newTexture(width, height, {pixels = view})` and `audio.newSound(view)` read a view in place. A view that was released raises `A data view that was released cannot cross the platform bridge.`. The [platform bridge guide](../platform/platform-bridge.md#data-views) explains who owns a view and how long it lives.
 
@@ -212,9 +181,9 @@ async.spawn(function()
 end)
 ```
 
-## Plugins
+### Plugins
 
-### bridge.plugins()
+#### bridge.plugins()
 
 Returns a list with one table per plugin that `haylen.json` lists, in the order of their ids. Each table has these fields:
 
@@ -234,7 +203,7 @@ for _, plugin in ipairs(bridge.plugins()) do
 end
 ```
 
-### bridge.plugin(id)
+#### bridge.plugin(id)
 
 Returns the [`AppPlugin`](#appplugin) handle of the plugin `id` that `haylen.json` lists. The Lua modules of a plugin use it to reach its native part. An id that `haylen.json` does not list raises `The plugin "<id>" is not among the plugins of "haylen.json".`.
 
@@ -245,7 +214,7 @@ local ads = bridge.plugin('ads')
 print(ads.id, ads.version, ads.native, ads.parameters.testMode)
 ```
 
-### bridge.screenShowing()
+#### bridge.screenShowing()
 
 Returns `true` while the [screen](#screens) of a plugin shows over the app, whichever app of the process opened it. It is `true` from the moment the app asked for the screen. A screen that waits for the app to be `'active'` does not show yet, so it does not count. An app that restarted under a screen starts covered, and this function tells it why. The end of that screen arrives as `screenRestored`.
 
@@ -257,6 +226,69 @@ if bridge.screenShowing() then
     print('A screen of a plugin still shows. Covered: ' .. tostring(haylen.appCovered()) .. '.')
 end
 ```
+
+### Screens
+
+A screen is native UI of a plugin that takes over the app until it ends with one result, such as a paywall, a sign-in flow or a payment page. The [plugin guide](../platform/plugins.md#plugin-screens) explains how a screen covers the app, waits for it to be active and survives a restart. This section lists the API.
+
+The method `handle:openScreenAsync(name, input, options)` opens the screen `name` with `input`. The input defaults to an empty object and crosses like the payload of a call, bytes included. The method returns a promise at once. Its `await` returns the result of the screen, or `nil`, the message and the [failure](#failures).
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `state` | any JSON value without bytes | none | A value that the platform keeps with the screen, where it survives the end of the process. The platform hands it back with a restored end. |
+| `opaque` | boolean | `true` | Whether the screen hides the app completely. The engine draws nothing under an opaque screen and keeps the last frame on screen. Under a screen that lets the app show through, such as a sheet, it draws the halted app once and keeps that frame. On Apple platforms a controller with the automatic presentation style presents full screen for an opaque screen and as a sheet otherwise. |
+| `owner` | owner | the default owner | The owner of the screen, which gives the screen up when it ends. |
+| `cancel` | [`Cancellation`](haylen.md#cancellation) | none | The cancellation that gives the screen up, and the platform dismisses it. |
+| `timeout` | number | none | Seconds of real time after which the screen fails with the code `timeout`, and the platform dismisses it. Without it a screen has no time limit. |
+
+A screen fails with the codes of [failures](#failures) and with these:
+
+| Code | When |
+| --- | --- |
+| `busy` | Another screen shows or waits to show. An earlier app of the process may have opened it. |
+| `notActive` | The app is in the background, went there while the screen waited, or the platform cannot present the screen at that moment. |
+| `cancelled` | The owner of the screen ended, its cancellation was cancelled, or the person closed the screen. |
+| `noHandler` | No screen of that name is registered. That means no page screen on the web, no screen of a plugin class on Apple platforms and Android, and no screen of a native library on Windows and Linux. |
+| `unsupported` | The device cannot show the screen the way the plugin asks, such as a window of its own on an iPhone. |
+| `popupBlocked` | The browser blocked the popup of a web screen. This happens when the tap that asked for it is too long ago. |
+
+When the app restarts under a screen, or the process ends while it shows, the end of the screen reaches the next app as the retained event `screenRestored` of the plugin. Listen to it with `handle:on('screenRestored', listener)`. The payload has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `screen` | The name of the screen. |
+| `state` | The value of `options.state`. |
+| `result` | The result of the screen, when it ended well. |
+| `error` | A table with `message`, `code` and `data`, when the screen failed. |
+
+An empty name raises `A screen of the plugin "<id>" needs a name.`. A timeout that is not a positive number raises `The timeout of a screen is a positive number of seconds.`. A state with bytes raises `The state of a screen is JSON without bytes.`, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local async = require('async')
+local bridge = require('haylen.bridge')
+
+local paywall = bridge.plugin('paywall')
+
+-- The app restarted while the paywall showed, so the end arrives with the state that the earlier app gave.
+paywall:on('screenRestored', function(ending)
+    if ending.result then
+        print('Bought ' .. ending.result.product .. ' on level ' .. ending.state.level .. '.')
+    end
+end)
+
+async.spawn(function()
+    local purchase, message, failure = paywall:openScreenAsync('offer', {offering = 'gold'}, {state = {level = 12}, timeout = 300}):await()
+    if purchase then
+        print('Bought ' .. purchase.product .. '.')
+    elseif failure.code == 'cancelled' then
+        print('The player closed the paywall.')
+    else
+        print('The paywall failed: ' .. message)
+    end
+end)
+```
+
+A screen may open right in the answer of other native UI, such as a message box that a plugin shows. That answer arrives while the app is still `'inactive'` on some platforms, so the screen then waits until the app is `'active'`.
 
 ## AppPlugin
 
@@ -320,69 +352,6 @@ Returns the [`AudioStream`](#audiostream) `name` that the native part of the plu
 ### handle:openScreenAsync(name, input, options)
 
 Opens the screen `name` of the plugin, which covers the app until it ends, and returns a promise that the result of the screen settles. The [screens](#screens) section lists its options and codes.
-
-## Screens
-
-A screen is native UI of a plugin that takes over the app until it ends with one result, such as a paywall, a sign-in flow or a payment page. The [plugin guide](../platform/plugins.md#plugin-screens) explains how a screen covers the app, waits for it to be active and survives a restart. This section lists the API.
-
-The method `handle:openScreenAsync(name, input, options)` opens the screen `name` with `input`. The input defaults to an empty object and crosses like the payload of a call, bytes included. The method returns a promise at once. Its `await` returns the result of the screen, or `nil`, the message and the [failure](#failures).
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `state` | any JSON value without bytes | none | A value that the platform keeps with the screen, where it survives the end of the process. The platform hands it back with a restored end. |
-| `opaque` | boolean | `true` | Whether the screen hides the app completely. The engine draws nothing under an opaque screen and keeps the last frame on screen. Under a screen that lets the app show through, such as a sheet, it draws the halted app once and keeps that frame. On Apple platforms a controller with the automatic presentation style presents full screen for an opaque screen and as a sheet otherwise. |
-| `owner` | owner | the default owner | The owner of the screen, which gives the screen up when it ends. |
-| `cancel` | [`Cancellation`](haylen.md#cancellation) | none | The cancellation that gives the screen up, and the platform dismisses it. |
-| `timeout` | number | none | Seconds of real time after which the screen fails with the code `timeout`, and the platform dismisses it. Without it a screen has no time limit. |
-
-A screen fails with the codes of [failures](#failures) and with these:
-
-| Code | When |
-| --- | --- |
-| `busy` | Another screen shows or waits to show. An earlier app of the process may have opened it. |
-| `notActive` | The app is in the background, went there while the screen waited, or the platform cannot present the screen at that moment. |
-| `cancelled` | The owner of the screen ended, its cancellation was cancelled, or the person closed the screen. |
-| `noHandler` | No screen of that name is registered. That means no page screen on the web, no screen of a plugin class on Apple platforms and Android, and no screen of a native library on Windows and Linux. |
-| `unsupported` | The device cannot show the screen the way the plugin asks, such as a window of its own on an iPhone. |
-| `popupBlocked` | The browser blocked the popup of a web screen. This happens when the tap that asked for it is too long ago. |
-
-When the app restarts under a screen, or the process ends while it shows, the end of the screen reaches the next app as the retained event `screenRestored` of the plugin. Listen to it with `handle:on('screenRestored', listener)`. The payload has these fields:
-
-| Field | Meaning |
-| --- | --- |
-| `screen` | The name of the screen. |
-| `state` | The value of `options.state`. |
-| `result` | The result of the screen, when it ended well. |
-| `error` | A table with `message`, `code` and `data`, when the screen failed. |
-
-An empty name raises `A screen of the plugin "<id>" needs a name.`. A timeout that is not a positive number raises `The timeout of a screen is a positive number of seconds.`. A state with bytes raises `The state of a screen is JSON without bytes.`, and an unknown option raises `Unknown option "<key>".`.
-
-```lua
-local async = require('async')
-local bridge = require('haylen.bridge')
-
-local paywall = bridge.plugin('paywall')
-
--- The app restarted while the paywall showed, so the end arrives with the state that the earlier app gave.
-paywall:on('screenRestored', function(ending)
-    if ending.result then
-        print('Bought ' .. ending.result.product .. ' on level ' .. ending.state.level .. '.')
-    end
-end)
-
-async.spawn(function()
-    local purchase, message, failure = paywall:openScreenAsync('offer', {offering = 'gold'}, {state = {level = 12}, timeout = 300}):await()
-    if purchase then
-        print('Bought ' .. purchase.product .. '.')
-    elseif failure.code == 'cancelled' then
-        print('The player closed the paywall.')
-    else
-        print('The paywall failed: ' .. message)
-    end
-end)
-```
-
-A screen may open right in the answer of other native UI, such as a message box that a plugin shows. That answer arrives while the app is still `'inactive'` on some platforms, so the screen then waits until the app is `'active'`.
 
 ## AudioStream
 
@@ -458,6 +427,39 @@ local bridge = require('haylen.bridge')
 
 local marked = bridge.bytes('\0\1\2\3')
 print(marked.size) -- 4
+```
+
+## Events
+
+### bridge.on(event, listener, options)
+
+Calls `listener(payload)` every time native code sends the event named `event`. The payload is the JSON of the event as a Lua value, with its bytes as strings. The function returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener, and its property `connected` is `true` until then. The listener stays connected when Lua drops the connection object.
+
+The table `options` may hold an `owner`, such as a scene, and the listener ends with it, like the listeners of [`haylen.events`](events.md#owners). A listener without an owner, which a module adds at its top level in development, belongs to that module. So a [hot reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<key>".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
+
+Only native code sends the events of the bridge, and events that no listener waits for are dropped, unless they are retained or batched as below. The engine sends no events of its own, so the names of events are a contract between the app and its native code. Plugins name their events after their id, such as `ads.closed`. The events that Lua sends to Lua go through [`haylen.events`](events.md).
+
+- **Retained events.** Native code retains an event that may come before the app listens, such as the deep link or the notification that opened the app. A retained event that nothing listens to waits, up to 32 per name, and the oldest is dropped first. The first listener of the name receives the waiting events in order at the start of the next frame, before any newer event of that name. Events wait in the running app, so an app that restarts starts with none.
+- **Batched events.** Native code marks an event batched when it sends many per frame, such as the readings of a sensor. The listener then runs once per frame with a list of the payloads of that frame, in order. A retained batch waits as the list of its frame.
+
+The [platform bridge guide](../platform/platform-bridge.md#retained-events) shows how each platform sends retained and batched events.
+
+```lua
+local bridge = require('haylen.bridge')
+
+local links = bridge.on('app.link', function(payload)
+    print('Opened from ' .. payload.url .. '.')
+end)
+
+local function leaveMenu()
+    links:disconnect()
+end
+
+-- A sensor sends its readings batched, so the listener runs once per frame with every reading of the frame.
+bridge.on('motion.reading', function(readings)
+    local last = readings[#readings]
+    print(#readings .. ' readings, the last at ' .. last.x .. ', ' .. last.y .. '.')
+end)
 ```
 
 ## Errors

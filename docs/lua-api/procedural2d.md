@@ -6,24 +6,6 @@ The module `haylen.procedural2d` builds 2D content from rules and a seed. It sca
 local procedural2d = require('haylen.procedural2d')
 ```
 
-## Seeds, maps and promises
-
-Every generator draws its random numbers from a generator. Give it a `Random` of [`haylen.math`](math.md#random) in the `random` field, and it advances as the generator draws. Or give a `seed` field, an integer, and the function makes a new generator from it. The seed is `0` when the options have neither.
-
-The maps that generators return are `CellGrid` values of [`haylen.spatial2d`](spatial2d.md#cellgrid). A `CellGrid` holds one integer per cell, and cells count from 0. Generators write `1` for a wall and `0` for a floor.
-
-Functions whose names end in `Async` take the same options and return a promise at once. The work runs on the worker threads of the engine, and the promise resolves on a later frame. Wait for it with `:await()` inside a coroutine that `async.spawn` of Varn starts. An unknown option or a value of the wrong type raises at once, in the call. A failure of the generator itself, such as a map that is too small, rejects the promise with the same message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance.
-
-```lua
-local async = require('async')
-local procedural2d = require('haylen.procedural2d')
-
-async.spawn(function()
-    local cave = procedural2d.cellularAutomatonAsync({width = 256, height = 256, seed = 7}):await()
-    print(cave.width, cave:get(0, 0)) -- 256 1
-end)
-```
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes or does.
@@ -62,7 +44,25 @@ The module has these functions. Each one is described in the section of what it 
 
 The fields `procedural2d.north`, `procedural2d.east`, `procedural2d.south` and `procedural2d.west` are the [sides of a maze cell](#procedural2dnorth-procedural2deast-procedural2dsouth-procedural2dwest).
 
-## Regions
+### Seeds, maps and promises
+
+Every generator draws its random numbers from a generator. Give it a `Random` of [`haylen.math`](math.md#random) in the `random` field, and it advances as the generator draws. Or give a `seed` field, an integer, and the function makes a new generator from it. The seed is `0` when the options have neither.
+
+The maps that generators return are `CellGrid` values of [`haylen.spatial2d`](spatial2d.md#cellgrid). A `CellGrid` holds one integer per cell, and cells count from 0. Generators write `1` for a wall and `0` for a floor.
+
+Functions whose names end in `Async` take the same options and return a promise at once. The work runs on the worker threads of the engine, and the promise resolves on a later frame. Wait for it with `:await()` inside a coroutine that `async.spawn` of Varn starts. An unknown option or a value of the wrong type raises at once, in the call. A failure of the generator itself, such as a map that is too small, rejects the promise with the same message that the other version raises. An asynchronous generator works on a copy of the `random` field, so the generator that the app passed does not advance.
+
+```lua
+local async = require('async')
+local procedural2d = require('haylen.procedural2d')
+
+async.spawn(function()
+    local cave = procedural2d.cellularAutomatonAsync({width = 256, height = 256, seed = 7}):await()
+    print(cave.width, cave:get(0, 0)) -- 256 1
+end)
+```
+
+### Regions
 
 A region is an area to place things in. Every function that takes a region accepts any of these descriptions, or a `Region` value.
 
@@ -76,58 +76,9 @@ A region is an area to place things in. Every function that takes a region accep
 
 A circle or ring table accepts only `center`, `radius` and `innerRadius`, and another key raises `Unknown option "<key>".`. An inner radius below 0 or above the radius raises `A ring needs an inner radius between zero and its outer radius.`. A polygon without area raises `A polygon region needs an outline with an area.`. A Tiled object of another shape, such as a point or a polyline, raises `Only rectangle, ellipse and polygon objects have an area.`, and an unknown shape name raises `Unknown Tiled object shape "<shape>".`.
 
-## Region
+### Scattering
 
-A `Region` is an area that [`procedural2d.region`](#procedural2dregiondescription) returns.
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `kind` | string | read | The shape: `'rect'`, `'circle'`, `'ring'` or `'polygon'`. A ring with an inner radius of `0` is a `'circle'`. |
-| `area` | number | read | The size of the area in square units. |
-| `bounds` | Rect | read | The smallest rectangle around the area. |
-
-### procedural2d.region(description)
-
-Returns a `Region` made from a description. Make one when the same area serves many calls, so the area is read once. The polygon of a region is split into triangles when the region is made.
-
-```lua
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local meadow = procedural2d.region({polygon = {{0, 0}, {400, 0}, {300, 200}, {0, 250}}})
-print(meadow.kind, meadow.area, meadow.bounds)
-print(meadow:contains({50, 50}), meadow:randomPoint(m.random(3)))
-```
-
-### region:contains(point)
-
-Returns `true` when `point` lies inside the area. The point is a `Vec2` or a table such as `{x, y}`.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-
-local camp = procedural2d.region({center = {500, 500}, radius = 200, innerRadius = 120})
-print(camp:contains({500, 500}), camp:contains({650, 500})) -- false true
-```
-
-### region:randomPoint(random)
-
-Returns a random point inside the area as a `Vec2`. Every part of the area has the same chance. The argument `random` is a `Random` of [`haylen.math`](math.md#random), which advances.
-
-```lua
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local camp = procedural2d.region({center = {500, 500}, radius = 200, innerRadius = 120})
-local rng = m.random(9)
-for i = 1, 5 do
-    print(camp:randomPoint(rng))
-end
-```
-
-## Scattering
-
-### procedural2d.scatter(options)
+#### procedural2d.scatter(options)
 
 Places points over a region and gives each one a type. It keeps the points out of the regions of `exclude`. It returns a list of `{x, y, type}` tables, with types counted from 1.
 
@@ -177,7 +128,7 @@ These errors come from wrong options:
 - Layers without a `biome` raise `Scatter layers need a biome function.`
 - A region that would take more than 16777216 points raises `Scattering over this region would need more than 16777216 points, so the density must be lower or the spacing larger.`. A Poisson scatter whose sampling grid would need more cells than that raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
 
-### procedural2d.scatterAsync(options)
+#### procedural2d.scatterAsync(options)
 
 Scatters like [`procedural2d.scatter`](#procedural2dscatteroptions) on a worker thread and resolves with the list of points. Its maps must be noise tables, because Lua never runs on a worker thread. A function raises `Asynchronous scattering takes a noise table for "densityMap" instead of a function.`, or the same message that names `biome`.
 
@@ -198,9 +149,9 @@ async.spawn(function()
 end)
 ```
 
-## Placement
+### Placement
 
-### procedural2d.place(options)
+#### procedural2d.place(options)
 
 Places a count of entities of several kinds on a map, such as trees, rocks and houses. Each entity occupies the shape of its kind, a circle, a rectangle or a polygon, instead of the size of its image. It keeps a gap from every other entity and a margin from the forbidden areas. Positions are random within the area, so the same seed always gives the same map. When the area has no room for everything, it places what fits and counts what it left out of each kind. The [placement recipe](../2d/procedural.md#recipe-trees-rocks-and-houses-that-never-overlap) explains when to use it instead of a scatter.
 
@@ -264,7 +215,7 @@ These errors come from wrong options:
 - A negative or infinite `spacing` or `margin` raises `A placement kind needs a finite spacing and margin of zero or more.`
 - Counts that add up to more than 1048576 raise `A placement places at most 1048576 entities.`
 
-### procedural2d.placeAsync(options)
+#### procedural2d.placeAsync(options)
 
 Places like [`procedural2d.place`](#procedural2dplaceoptions) on a worker thread and resolves with the same result, for maps with many entities.
 
@@ -285,9 +236,9 @@ async.spawn(function()
 end)
 ```
 
-## Caves
+### Caves
 
-### procedural2d.cellularAutomaton(options)
+#### procedural2d.cellularAutomaton(options)
 
 Grows a cave map and returns it as a `CellGrid`. It fills the map with random walls, then smooths it a few times. Each smoothing step counts the walls among the eight neighbors of every cell. A floor turns into a wall when it has at least `birthLimit` wall neighbors. A wall stays a wall when it has at least `survivalLimit`. The table `options` is optional.
 
@@ -310,7 +261,7 @@ local labels, regions = spatial2d.components(cave, {background = 1})
 print(cave:get(40, 25), regions, labels.width)
 ```
 
-### procedural2d.cellularAutomatonAsync(options)
+#### procedural2d.cellularAutomatonAsync(options)
 
 Grows a cave like [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions) on a worker thread and resolves with the `CellGrid`.
 
@@ -331,7 +282,7 @@ async.spawn(function()
 end)
 ```
 
-### procedural2d.cellularAutomatonStep(grid, options)
+#### procedural2d.cellularAutomatonStep(grid, options)
 
 Runs one smoothing step of the cave rule over any `CellGrid` of walls (`1`) and floors (`0`), such as a painted map or a noise map cut at a threshold. It returns a new smoothed grid and leaves `grid` as it was. The table `options` is optional and takes `birthLimit`, `survivalLimit` and `solidBorder`, with the defaults and meaning of [`procedural2d.cellularAutomaton`](#procedural2dcellularautomatonoptions).
 
@@ -345,7 +296,7 @@ local smooth = procedural2d.cellularAutomatonStep(painted, {solidBorder = false}
 print(smooth:get(2, 2), procedural2d.cellularAutomatonStep(painted):get(0, 0)) -- 0 1
 ```
 
-### procedural2d.drunkardWalk(options)
+#### procedural2d.drunkardWalk(options)
 
 Carves winding tunnels and returns the `CellGrid`. Random walkers start at the center of a map of walls. They take turns to step in a random direction and dig a floor where they stand. They stop once `coverage` of the cells inside the border is floor, or after `maxSteps` steps in total. The outermost cells stay walls. The table `options` is optional.
 
@@ -366,7 +317,7 @@ local tunnels = procedural2d.drunkardWalk({width = 60, height = 40, coverage = 0
 print(tunnels:get(30, 20)) -- 0
 ```
 
-### procedural2d.drunkardWalkAsync(options)
+#### procedural2d.drunkardWalkAsync(options)
 
 Carves tunnels like [`procedural2d.drunkardWalk`](#procedural2ddrunkardwalkoptions) on a worker thread and resolves with the `CellGrid`.
 
@@ -387,9 +338,9 @@ async.spawn(function()
 end)
 ```
 
-## Dungeons
+### Dungeons
 
-### procedural2d.dungeon(options)
+#### procedural2d.dungeon(options)
 
 Lays out rooms and joins them with corridors, so every room can reach every other one. It returns a table with three fields:
 
@@ -421,7 +372,7 @@ print(#dungeon.rooms, #dungeon.connections, start.x, start.y)
 print(dungeon.grid:get(start.x, start.y)) -- 0
 ```
 
-### procedural2d.dungeonAsync(options)
+#### procedural2d.dungeonAsync(options)
 
 Lays out a dungeon like [`procedural2d.dungeon`](#procedural2ddungeonoptions) on a worker thread and resolves with the same table.
 
@@ -442,9 +393,9 @@ async.spawn(function()
 end)
 ```
 
-## Mazes
+### Mazes
 
-### procedural2d.maze(options)
+#### procedural2d.maze(options)
 
 Carves a perfect maze, where exactly one path joins any two cells, and returns a [`Maze`](#maze). The table `options` is required.
 
@@ -463,7 +414,7 @@ local maze = procedural2d.maze({width = 20, height = 12, algorithm = 'prim', see
 print(maze.width, maze.height, maze.passageCount) -- 20 12 239
 ```
 
-### procedural2d.mazeAsync(options)
+#### procedural2d.mazeAsync(options)
 
 Carves a maze like [`procedural2d.maze`](#procedural2dmazeoptions) on a worker thread and resolves with the `Maze`.
 
@@ -484,7 +435,7 @@ async.spawn(function()
 end)
 ```
 
-### procedural2d.north, procedural2d.east, procedural2d.south, procedural2d.west
+#### procedural2d.north, procedural2d.east, procedural2d.south, procedural2d.west
 
 The sides of a maze cell as bits of a mask: `procedural2d.north` is `1`, `procedural2d.east` is `2`, `procedural2d.south` is `4` and `procedural2d.west` is `8`. Test a side with the `&` operator of Lua.
 
@@ -494,6 +445,319 @@ local procedural2d = require('haylen.procedural2d')
 local maze = procedural2d.maze({width = 8, height = 8, seed = 1})
 local exits = maze:openings(0, 0)
 print(exits & procedural2d.east ~= 0, exits & procedural2d.south ~= 0, exits & procedural2d.north ~= 0)
+```
+
+### Wave Function Collapse
+
+Wave Function Collapse fills a map with tiles so that every pair of neighbors follows adjacency rules. A rule says that one tile may sit on one side of another. This is the simple tiled model of the algorithm.
+
+#### procedural2d.waveFunctionCollapse(options)
+
+Fills a map and returns a `CellGrid` of tile numbers, counted from 0. It returns `nil` when every attempt ran into a contradiction, a cell with no tile left. It settles the cell with the fewest choices left, picks one of its tiles by weight, and spreads what that choice rules out to the other cells. It starts over when a cell runs out of tiles. The table `options` is required.
+
+The rules come from a sample or from a list:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sample` | CellGrid | none | A small map of tile numbers from 0. The rules and the weights of the tiles come from its pairs of neighbors and how often each tile appears. |
+| `periodicSample` | boolean | `false` | Also pairs the cells of the sample across its opposite edges. |
+| `tiles` | integer | none | The number of tiles when there is no sample. |
+| `allow` | list | `{}` | Without a sample, a list of `{first, second, side}` rules. Each rule lets tile `second` sit on `side` of tile `first`, where `side` is `'right'`, `'down'`, `'left'` or `'up'`. The opposite also holds, so `{0, 1, 'right'}` also lets tile 0 sit left of tile 1. |
+| `weights` | list of numbers | `1` per tile, or the counts of the sample | The weight of each tile, from tile 0 on. A weight of 0 keeps a tile out. |
+
+The output takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width`, `height` | integer | `32` | The size of the output in cells. |
+| `periodic` | boolean | `false` | Also matches the tiles across opposite edges of the output, so it repeats without a seam. |
+| `attempts` | integer | `10` | How many times to start over after a contradiction, from 1 to 1000. |
+| `fixed` | CellGrid | none | A grid of the size of the output with the tile that each cell must take, or `-1` to leave the cell free. |
+| `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+local spatial2d = require('haylen.spatial2d')
+
+-- Water (0), sand (1) and grass (2), where water never touches grass.
+local rules = {}
+for _, pair in ipairs({{0, 0}, {1, 1}, {2, 2}, {0, 1}, {1, 0}, {1, 2}, {2, 1}}) do
+    rules[#rules + 1] = {pair[1], pair[2], 'right'}
+    rules[#rules + 1] = {pair[1], pair[2], 'down'}
+end
+local fixed = spatial2d.newCellGrid(48, 32, -1)
+fixed:set(24, 16, 2)
+local island = procedural2d.waveFunctionCollapse({tiles = 3, allow = rules, weights = {3, 1, 2}, width = 48, height = 32, fixed = fixed, seed = 9})
+print(island and island:get(24, 16)) -- 2
+```
+
+These errors come from wrong rules or output keys:
+
+- No sample and no `tiles`, or a `tiles` outside 1 to 4096, raise `Wave function collapse needs from 1 to 4096 tiles.`
+- A rule or a weight for a tile beyond the tile count raises `The rules have no tile <tile>.`
+- A negative weight raises `Tile weights cannot be negative.`
+- A sample with a cell outside 0 to 4095 raises `Every cell of a sample must hold a tile number from 0 to 4095.`
+- A side of the output below 1 raises `Wave function collapse needs at least one cell on each side.`
+- An output whose cells times tiles pass 4194304 raises `Wave function collapse tracks at most 4194304 cells times tiles, so the output or the tile set is too large.`
+- An `attempts` outside 1 to 1000 raises `Wave function collapse takes from 1 to 1000 attempts.`
+- A `fixed` grid of another size raises `The fixed cells must match the size of the output.`
+
+#### procedural2d.waveFunctionCollapseAsync(options)
+
+Fills a map like [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions) on a worker thread. It resolves with the `CellGrid`, or with `nil` after a contradiction in every attempt.
+
+The options also take two keys of the call, which `procedural2d.waveFunctionCollapse` does not take:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local procedural2d = require('haylen.procedural2d')
+local spatial2d = require('haylen.spatial2d')
+
+local sample = spatial2d.newCellGrid(6, 6)
+for x = 0, 5 do
+    sample:set(x, 5, 1)
+end
+
+async.spawn(function()
+    local tiles = procedural2d.waveFunctionCollapseAsync({sample = sample, width = 128, height = 64, seed = 4}):await()
+    print(tiles and tiles.width or 'Every attempt failed.')
+end)
+```
+
+### Triangulation and Voronoi
+
+#### procedural2d.voronoi(points, bounds)
+
+Returns the Voronoi cell of every point inside the rectangle `bounds`, in the order of the points. Cell `i` holds every position that is closer to point `i` than to any other point. Each cell is a convex outline, a list of `Vec2` with a positive area. A duplicate point gets an empty cell. To find the cell that holds a position, use [`mesh:findNearest`](#meshfindnearestposition-start) on the triangulation of the same points. A point that is not finite raises `A Delaunay triangulation needs finite points.`, and bounds that are not finite raise `A Voronoi diagram needs a finite area.`
+
+```lua
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local rng = m.random(6)
+local sites = {}
+for i = 1, 30 do
+    sites[i] = {rng:range(0, 800), rng:range(0, 600)}
+end
+local provinces = procedural2d.voronoi(sites, {0, 0, 800, 600})
+print(#provinces, m.polygonSignedArea(provinces[1]))
+```
+
+#### procedural2d.voronoiAsync(points, bounds, options)
+
+Builds the cells like [`procedural2d.voronoi`](#procedural2dvoronoipoints-bounds) on a worker thread and resolves with the list of cells. It reports wrong points and bounds by rejecting its promise.
+
+The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local rng = m.random(1)
+local sites = {}
+for i = 1, 5000 do
+    sites[i] = {rng:range(0, 4096), rng:range(0, 4096)}
+end
+
+async.spawn(function()
+    local cells = procedural2d.voronoiAsync(sites, {0, 0, 4096, 4096}):await()
+    print(#cells)
+end)
+```
+
+#### procedural2d.relax(points, bounds, iterations)
+
+Moves every point to the center of its Voronoi cell inside `bounds`, `iterations` times, `1` by default, and returns the new points. A count outside 0 to 1000 raises `A relaxation takes from 0 to 1000 iterations.`. This is Lloyd relaxation. It evens out the spacing of random points while they still look random.
+
+```lua
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local rng = m.random(2)
+local towns = {}
+for i = 1, 20 do
+    towns[i] = {rng:range(0, 1000), rng:range(0, 1000)}
+end
+towns = procedural2d.relax(towns, {0, 0, 1000, 1000}, 3)
+print(towns[1])
+```
+
+#### procedural2d.relaxAsync(points, bounds, iterations, options)
+
+Relaxes the points like [`procedural2d.relax`](#procedural2drelaxpoints-bounds-iterations) on a worker thread and resolves with the new points.
+
+The optional table `options` takes:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+local async = require('async')
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local rng = m.random(4)
+local seeds = {}
+for i = 1, 2000 do
+    seeds[i] = {rng:range(0, 2048), rng:range(0, 2048)}
+end
+
+async.spawn(function()
+    local even = procedural2d.relaxAsync(seeds, {0, 0, 2048, 2048}, 4):await()
+    print(#even)
+end)
+```
+
+### Autotiling
+
+Autotiling picks the tile of each cell from its neighbors, so painted or generated maps get borders and corners without placing them by hand.
+
+#### procedural2d.mask4(grid, x, y, edgesMatch)
+
+Returns the sides of a cell whose neighbor holds the same value, as a mask: north `1`, east `2`, south `4` and west `8`. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask4' (the cell is outside the grid)`.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+local spatial2d = require('haylen.spatial2d')
+
+local water = spatial2d.newCellGrid(3, 3, 1)
+water:set(1, 0, 0)
+print(procedural2d.mask4(water, 1, 1), procedural2d.mask4(water, 0, 0, false)) -- 14 4
+```
+
+#### procedural2d.mask8(grid, x, y, edgesMatch)
+
+Returns the neighbors of a cell that hold the same value, clockwise from north: north `1`, north-east `2`, east `4`, south-east `8`, south `16`, south-west `32`, west `64` and north-west `128`. A corner counts only when both sides next to it match too. That leaves the 47 masks of a blob tile set. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask8' (the cell is outside the grid)`.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+local spatial2d = require('haylen.spatial2d')
+
+local water = spatial2d.newCellGrid(3, 3, 1)
+water:set(0, 0, 0)
+print(procedural2d.mask4(water, 1, 1), procedural2d.mask8(water, 1, 1)) -- 15 127
+```
+
+#### procedural2d.blobIndex(mask)
+
+Numbers the 47 masks of [`procedural2d.mask8`](#procedural2dmask8grid-x-y-edgesmatch) from 0, in increasing order of the mask. It returns `-1` for a mask that `mask8` never returns. Lay a blob tile set out in this order to find a tile by its index.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+
+print(procedural2d.blobIndex(0), procedural2d.blobIndex(255), procedural2d.blobIndex(2)) -- 0 46 -1
+```
+
+#### procedural2d.autotile4(grid, value, edgesMatch)
+
+Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-edgesmatch), and every other cell gets `-1`.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+
+local maze = procedural2d.maze({width = 10, height = 10, seed = 6}):toGrid()
+local walls = procedural2d.autotile4(maze, 1)
+print(walls:get(0, 0), walls:get(1, 1)) -- 15 -1
+```
+
+#### procedural2d.autotile8(grid, value, edgesMatch)
+
+Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+
+local cave = procedural2d.cellularAutomaton({width = 32, height = 32, seed = 4})
+local walls = procedural2d.autotile8(cave, 1)
+print(walls:get(0, 0))
+```
+
+#### procedural2d.autotileWang(colors, wangSet, seed)
+
+Picks the tiles of a Wang set of Tiled and returns a `CellGrid` of the tile ids of the tileset, or `-1` where no tile matches. A Wang set gives each tile a color on its corners, its edges or both, and the tiles of a map match where their colors meet.
+
+- The argument `colors` is a `CellGrid` of the Wang color numbers of Tiled, from 1, with 0 for no color.
+- The argument `wangSet` is one of the `wangSets` of a tileset of [`haylen.tiled`](tiled.md#maptilesets), or a table like it: `{kind = 'corner', tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}}`. A Wang id lists 8 colors, clockwise from the top edge.
+- The integer `seed`, `0` by default, picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
+
+A `'corner'` or `'mixed'` set reads the colors at the corners of the cells from `colors`, which is one cell wider and taller than the result. Cell `(x, y)` has its corners at `(x, y)`, `(x + 1, y)`, `(x + 1, y + 1)` and `(x, y + 1)`. A mixed set colors an edge when both of its corners agree, and accepts any color on it otherwise. An `'edge'` set reads one color per cell and colors each side whose neighbor shares that color, which suits paths and fences. Another kind raises `Wang sets must be of the "corner", "edge" or "mixed" kind.`
+
+```lua
+local assets = require('haylen.assets')
+local procedural2d = require('haylen.procedural2d')
+local spatial2d = require('haylen.spatial2d')
+local tiled = require('haylen.tiled')
+
+local map = tiled.newMap(assets.load('maps/island.tmj'))
+local terrain = map:tilesets()[1].wangSets[1]
+local corners = spatial2d.newCellGrid(33, 33, 1)
+for i = 10, 20 do
+    corners:set(i, i, 2)
+end
+local tiles = procedural2d.autotileWang(corners, terrain, 7)
+print(tiles.width, tiles:get(10, 10))
+```
+
+## Region
+
+A `Region` is an area that [`procedural2d.region`](#procedural2dregiondescription) returns.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | read | The shape: `'rect'`, `'circle'`, `'ring'` or `'polygon'`. A ring with an inner radius of `0` is a `'circle'`. |
+| `area` | number | read | The size of the area in square units. |
+| `bounds` | Rect | read | The smallest rectangle around the area. |
+
+### procedural2d.region(description)
+
+Returns a `Region` made from a description. Make one when the same area serves many calls, so the area is read once. The polygon of a region is split into triangles when the region is made.
+
+```lua
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local meadow = procedural2d.region({polygon = {{0, 0}, {400, 0}, {300, 200}, {0, 250}}})
+print(meadow.kind, meadow.area, meadow.bounds)
+print(meadow:contains({50, 50}), meadow:randomPoint(m.random(3)))
+```
+
+### region:contains(point)
+
+Returns `true` when `point` lies inside the area. The point is a `Vec2` or a table such as `{x, y}`.
+
+```lua
+local procedural2d = require('haylen.procedural2d')
+
+local camp = procedural2d.region({center = {500, 500}, radius = 200, innerRadius = 120})
+print(camp:contains({500, 500}), camp:contains({650, 500})) -- false true
+```
+
+### region:randomPoint(random)
+
+Returns a random point inside the area as a `Vec2`. Every part of the area has the same chance. The argument `random` is a `Random` of [`haylen.math`](math.md#random), which advances.
+
+```lua
+local m = require('haylen.math')
+local procedural2d = require('haylen.procedural2d')
+
+local camp = procedural2d.region({center = {500, 500}, radius = 200, innerRadius = 120})
+local rng = m.random(9)
+for i = 1, 5 do
+    print(camp:randomPoint(rng))
+end
 ```
 
 ## Maze
@@ -558,88 +822,6 @@ local procedural2d = require('haylen.procedural2d')
 local maze = procedural2d.maze({width = 8, height = 8, seed = 1})
 local tiles = maze:toGrid()
 print(tiles.width, tiles:get(1, 1), tiles:get(0, 0)) -- 17 0 1
-```
-
-## Wave Function Collapse
-
-Wave Function Collapse fills a map with tiles so that every pair of neighbors follows adjacency rules. A rule says that one tile may sit on one side of another. This is the simple tiled model of the algorithm.
-
-### procedural2d.waveFunctionCollapse(options)
-
-Fills a map and returns a `CellGrid` of tile numbers, counted from 0. It returns `nil` when every attempt ran into a contradiction, a cell with no tile left. It settles the cell with the fewest choices left, picks one of its tiles by weight, and spreads what that choice rules out to the other cells. It starts over when a cell runs out of tiles. The table `options` is required.
-
-The rules come from a sample or from a list:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `sample` | CellGrid | none | A small map of tile numbers from 0. The rules and the weights of the tiles come from its pairs of neighbors and how often each tile appears. |
-| `periodicSample` | boolean | `false` | Also pairs the cells of the sample across its opposite edges. |
-| `tiles` | integer | none | The number of tiles when there is no sample. |
-| `allow` | list | `{}` | Without a sample, a list of `{first, second, side}` rules. Each rule lets tile `second` sit on `side` of tile `first`, where `side` is `'right'`, `'down'`, `'left'` or `'up'`. The opposite also holds, so `{0, 1, 'right'}` also lets tile 0 sit left of tile 1. |
-| `weights` | list of numbers | `1` per tile, or the counts of the sample | The weight of each tile, from tile 0 on. A weight of 0 keeps a tile out. |
-
-The output takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `width`, `height` | integer | `32` | The size of the output in cells. |
-| `periodic` | boolean | `false` | Also matches the tiles across opposite edges of the output, so it repeats without a seam. |
-| `attempts` | integer | `10` | How many times to start over after a contradiction, from 1 to 1000. |
-| `fixed` | CellGrid | none | A grid of the size of the output with the tile that each cell must take, or `-1` to leave the cell free. |
-| `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-local spatial2d = require('haylen.spatial2d')
-
--- Water (0), sand (1) and grass (2), where water never touches grass.
-local rules = {}
-for _, pair in ipairs({{0, 0}, {1, 1}, {2, 2}, {0, 1}, {1, 0}, {1, 2}, {2, 1}}) do
-    rules[#rules + 1] = {pair[1], pair[2], 'right'}
-    rules[#rules + 1] = {pair[1], pair[2], 'down'}
-end
-local fixed = spatial2d.newCellGrid(48, 32, -1)
-fixed:set(24, 16, 2)
-local island = procedural2d.waveFunctionCollapse({tiles = 3, allow = rules, weights = {3, 1, 2}, width = 48, height = 32, fixed = fixed, seed = 9})
-print(island and island:get(24, 16)) -- 2
-```
-
-These errors come from wrong rules or output keys:
-
-- No sample and no `tiles`, or a `tiles` outside 1 to 4096, raise `Wave function collapse needs from 1 to 4096 tiles.`
-- A rule or a weight for a tile beyond the tile count raises `The rules have no tile <tile>.`
-- A negative weight raises `Tile weights cannot be negative.`
-- A sample with a cell outside 0 to 4095 raises `Every cell of a sample must hold a tile number from 0 to 4095.`
-- A side of the output below 1 raises `Wave function collapse needs at least one cell on each side.`
-- An output whose cells times tiles pass 4194304 raises `Wave function collapse tracks at most 4194304 cells times tiles, so the output or the tile set is too large.`
-- An `attempts` outside 1 to 1000 raises `Wave function collapse takes from 1 to 1000 attempts.`
-- A `fixed` grid of another size raises `The fixed cells must match the size of the output.`
-
-### procedural2d.waveFunctionCollapseAsync(options)
-
-Fills a map like [`procedural2d.waveFunctionCollapse`](#procedural2dwavefunctioncollapseoptions) on a worker thread. It resolves with the `CellGrid`, or with `nil` after a contradiction in every attempt.
-
-The options also take two keys of the call, which `procedural2d.waveFunctionCollapse` does not take:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-```lua
-local async = require('async')
-local procedural2d = require('haylen.procedural2d')
-local spatial2d = require('haylen.spatial2d')
-
-local sample = spatial2d.newCellGrid(6, 6)
-for x = 0, 5 do
-    sample:set(x, 5, 1)
-end
-
-async.spawn(function()
-    local tiles = procedural2d.waveFunctionCollapseAsync({sample = sample, width = 128, height = 64, seed = 4}):await()
-    print(tiles and tiles.width or 'Every attempt failed.')
-end)
 ```
 
 ## WaveFunctionCollapseRules
@@ -710,98 +892,6 @@ end
 print(rules:valid(painted), rules:valid(sample, true)) -- true true
 ```
 
-## Triangulation and Voronoi
-
-### procedural2d.voronoi(points, bounds)
-
-Returns the Voronoi cell of every point inside the rectangle `bounds`, in the order of the points. Cell `i` holds every position that is closer to point `i` than to any other point. Each cell is a convex outline, a list of `Vec2` with a positive area. A duplicate point gets an empty cell. To find the cell that holds a position, use [`mesh:findNearest`](#meshfindnearestposition-start) on the triangulation of the same points. A point that is not finite raises `A Delaunay triangulation needs finite points.`, and bounds that are not finite raise `A Voronoi diagram needs a finite area.`
-
-```lua
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local rng = m.random(6)
-local sites = {}
-for i = 1, 30 do
-    sites[i] = {rng:range(0, 800), rng:range(0, 600)}
-end
-local provinces = procedural2d.voronoi(sites, {0, 0, 800, 600})
-print(#provinces, m.polygonSignedArea(provinces[1]))
-```
-
-### procedural2d.voronoiAsync(points, bounds, options)
-
-Builds the cells like [`procedural2d.voronoi`](#procedural2dvoronoipoints-bounds) on a worker thread and resolves with the list of cells. It reports wrong points and bounds by rejecting its promise.
-
-The optional table `options` takes:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-```lua
-local async = require('async')
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local rng = m.random(1)
-local sites = {}
-for i = 1, 5000 do
-    sites[i] = {rng:range(0, 4096), rng:range(0, 4096)}
-end
-
-async.spawn(function()
-    local cells = procedural2d.voronoiAsync(sites, {0, 0, 4096, 4096}):await()
-    print(#cells)
-end)
-```
-
-### procedural2d.relax(points, bounds, iterations)
-
-Moves every point to the center of its Voronoi cell inside `bounds`, `iterations` times, `1` by default, and returns the new points. A count outside 0 to 1000 raises `A relaxation takes from 0 to 1000 iterations.`. This is Lloyd relaxation. It evens out the spacing of random points while they still look random.
-
-```lua
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local rng = m.random(2)
-local towns = {}
-for i = 1, 20 do
-    towns[i] = {rng:range(0, 1000), rng:range(0, 1000)}
-end
-towns = procedural2d.relax(towns, {0, 0, 1000, 1000}, 3)
-print(towns[1])
-```
-
-### procedural2d.relaxAsync(points, bounds, iterations, options)
-
-Relaxes the points like [`procedural2d.relax`](#procedural2drelaxpoints-bounds-iterations) on a worker thread and resolves with the new points.
-
-The optional table `options` takes:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-```lua
-local async = require('async')
-local m = require('haylen.math')
-local procedural2d = require('haylen.procedural2d')
-
-local rng = m.random(4)
-local seeds = {}
-for i = 1, 2000 do
-    seeds[i] = {rng:range(0, 2048), rng:range(0, 2048)}
-end
-
-async.spawn(function()
-    local even = procedural2d.relaxAsync(seeds, {0, 0, 2048, 2048}, 4):await()
-    print(#even)
-end)
-```
-
 ## Delaunay2D
 
 A `Delaunay2D` is a triangulation that [`procedural2d.delaunay`](#procedural2ddelaunaypoints) returns. Its lists count points, triangles and edges from 1. Each list is built the first time it is read, and later reads return the same table, so a loop may read them freely. Do not change these tables.
@@ -862,96 +952,6 @@ local towns = {{100, 100}, {400, 120}, {250, 380}, {600, 300}}
 local mesh = procedural2d.delaunay(towns)
 local region = mesh:findNearest({380, 150})
 print(region, mesh:findNearest({590, 310}, region)) -- 2 4
-```
-
-## Autotiling
-
-Autotiling picks the tile of each cell from its neighbors, so painted or generated maps get borders and corners without placing them by hand.
-
-### procedural2d.mask4(grid, x, y, edgesMatch)
-
-Returns the sides of a cell whose neighbor holds the same value, as a mask: north `1`, east `2`, south `4` and west `8`. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask4' (the cell is outside the grid)`.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-local spatial2d = require('haylen.spatial2d')
-
-local water = spatial2d.newCellGrid(3, 3, 1)
-water:set(1, 0, 0)
-print(procedural2d.mask4(water, 1, 1), procedural2d.mask4(water, 0, 0, false)) -- 14 4
-```
-
-### procedural2d.mask8(grid, x, y, edgesMatch)
-
-Returns the neighbors of a cell that hold the same value, clockwise from north: north `1`, north-east `2`, east `4`, south-east `8`, south `16`, south-west `32`, west `64` and north-west `128`. A corner counts only when both sides next to it match too. That leaves the 47 masks of a blob tile set. Cells beyond the grid match, unless `edgesMatch` is `false`. A cell outside the grid raises `bad argument #2 to 'mask8' (the cell is outside the grid)`.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-local spatial2d = require('haylen.spatial2d')
-
-local water = spatial2d.newCellGrid(3, 3, 1)
-water:set(0, 0, 0)
-print(procedural2d.mask4(water, 1, 1), procedural2d.mask8(water, 1, 1)) -- 15 127
-```
-
-### procedural2d.blobIndex(mask)
-
-Numbers the 47 masks of [`procedural2d.mask8`](#procedural2dmask8grid-x-y-edgesmatch) from 0, in increasing order of the mask. It returns `-1` for a mask that `mask8` never returns. Lay a blob tile set out in this order to find a tile by its index.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-
-print(procedural2d.blobIndex(0), procedural2d.blobIndex(255), procedural2d.blobIndex(2)) -- 0 46 -1
-```
-
-### procedural2d.autotile4(grid, value, edgesMatch)
-
-Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets its [`procedural2d.mask4`](#procedural2dmask4grid-x-y-edgesmatch), and every other cell gets `-1`.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-
-local maze = procedural2d.maze({width = 10, height = 10, seed = 6}):toGrid()
-local walls = procedural2d.autotile4(maze, 1)
-print(walls:get(0, 0), walls:get(1, 1)) -- 15 -1
-```
-
-### procedural2d.autotile8(grid, value, edgesMatch)
-
-Returns a new `CellGrid` of the size of `grid`. Each cell that holds `value` gets the [`procedural2d.blobIndex`](#procedural2dblobindexmask) of its mask, and every other cell gets `-1`.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-
-local cave = procedural2d.cellularAutomaton({width = 32, height = 32, seed = 4})
-local walls = procedural2d.autotile8(cave, 1)
-print(walls:get(0, 0))
-```
-
-### procedural2d.autotileWang(colors, wangSet, seed)
-
-Picks the tiles of a Wang set of Tiled and returns a `CellGrid` of the tile ids of the tileset, or `-1` where no tile matches. A Wang set gives each tile a color on its corners, its edges or both, and the tiles of a map match where their colors meet.
-
-- The argument `colors` is a `CellGrid` of the Wang color numbers of Tiled, from 1, with 0 for no color.
-- The argument `wangSet` is one of the `wangSets` of a tileset of [`haylen.tiled`](tiled.md#maptilesets), or a table like it: `{kind = 'corner', tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}}`. A Wang id lists 8 colors, clockwise from the top edge.
-- The integer `seed`, `0` by default, picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
-
-A `'corner'` or `'mixed'` set reads the colors at the corners of the cells from `colors`, which is one cell wider and taller than the result. Cell `(x, y)` has its corners at `(x, y)`, `(x + 1, y)`, `(x + 1, y + 1)` and `(x, y + 1)`. A mixed set colors an edge when both of its corners agree, and accepts any color on it otherwise. An `'edge'` set reads one color per cell and colors each side whose neighbor shares that color, which suits paths and fences. Another kind raises `Wang sets must be of the "corner", "edge" or "mixed" kind.`
-
-```lua
-local assets = require('haylen.assets')
-local procedural2d = require('haylen.procedural2d')
-local spatial2d = require('haylen.spatial2d')
-local tiled = require('haylen.tiled')
-
-local map = tiled.newMap(assets.load('maps/island.tmj'))
-local terrain = map:tilesets()[1].wangSets[1]
-local corners = spatial2d.newCellGrid(33, 33, 1)
-for i = 10, 20 do
-    corners:set(i, i, 2)
-end
-local tiles = procedural2d.autotileWang(corners, terrain, 7)
-print(tiles.width, tiles:get(10, 10))
 ```
 
 ## Errors

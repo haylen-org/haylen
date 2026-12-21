@@ -14,7 +14,7 @@ The module has these functions. Each one is described in the section of what it 
 | --- | --- | --- |
 | [`nodes2d.newTree()`](#nodes2dnewtree) | An empty tree of nodes | [NodeTree2D](#nodetree2d) |
 
-## Descriptions of 2D nodes
+### Descriptions of 2D nodes
 
 A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at its root, and its nodes take these keys of their local state, besides the keys that every description takes:
 
@@ -41,11 +41,11 @@ A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at 
 }
 ```
 
-## Components of 2D nodes
+### Components of 2D nodes
 
 The engine registers these [component types](nodes.md#component) for 2D nodes. The first four belong to the group `drawable2d` of what a node shows, so a node holds at most one of them. A texture, a font and an effect load by their package paths, and the functions of [`haylen.graphics2d`](graphics2d.md#components-of-nodes) and [`haylen.particles2d`](particles2d.md#particles-of-nodes) hand a component what code made.
 
-### sprite2d
+#### sprite2d
 
 A sprite placed at its node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose world layer adds to its own.
 
@@ -63,7 +63,7 @@ A sprite placed at its node, whose world transform turns, scales and moves it, w
 | `flipHorizontal`, `flipVertical` | boolean | `false` | Whether the sprite mirrors. |
 | `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
 
-### text2d
+#### text2d
 
 A block of text in a font at its node, whose world color multiplies the colors of the text, its outline and its shadow. The properties have the meanings of the [text style](graphics2d.md#graphics2ddrawtextfont-text-x-y-style).
 
@@ -84,7 +84,7 @@ A block of text in a font at its node, whose world color multiplies the colors o
 | `anchor` | Vec2 | `(0, 0)` | The point of the block at the node, from `0` to `1`. |
 | `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
 
-### frame2d
+#### frame2d
 
 A nine-slice frame of a size around its pivot, whose pieces turn and scale with its node. A size below `0` or a border scale that is not positive raises `A frame component needs a size of at least 0 and a positive border scale.`, borders that do not fit the source raise the error of [`graphics2d.newNineSlice`](graphics2d.md#nineslice), and pieces that are not nine raise `The pieces of a frame component are nine rectangles, row by row from the top-left corner.`.
 
@@ -102,7 +102,7 @@ A nine-slice frame of a size around its pivot, whose pieces turn and scale with 
 | `borderScale` | number | `1` | The scale of the borders. |
 | `layer` | integer | `0` | The layer, which the world layer of the node adds to. |
 
-### particles2d
+#### particles2d
 
 The particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The draw never leaves them out. A clone of the node plays particles of its own.
 
@@ -110,7 +110,7 @@ The particles of an effect or of one emitter, born at the place of their node, t
 | --- | --- | --- | --- |
 | `effect` | string | `''` | The package path of the `.particles` effect file, empty for particles that code gave. |
 
-### listener2d
+#### listener2d
 
 Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.
 
@@ -485,3 +485,19 @@ scene.push({
     end,
 })
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `A frame component needs a size of at least 0 and a positive border scale.` | Raised by [frame2d](#frame2d), as its section explains. |
+| `The pieces of a frame component are nine rectangles, row by row from the top-left corner.` | Raised by [frame2d](#frame2d), as its section explains. |
+| `Unknown option "<key>".` | Raised by `tree:add`, as its section explains. |
+| `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
+| `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
+| `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `The node belongs to another tree.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `The transforms of 2D nodes take three floats for each node: x, y and rotation.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `This "add" builds nodes of 2D, so it needs a tree or a node of that dimension.` | Raised by `node:add`, as its section explains. |
+| `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |
+| `The transform has no inverse, because it squashes the plane flat and its determinant is zero.` | Raised by `node:toLocal`, as its section explains. |

@@ -19,6 +19,66 @@ The module has these functions. Each one is described in the section of what it 
 | [`lighting2d.falloff(distance)`](#lighting2dfalloffdistance) | The radial falloff of a light | [Light queries](#light-queries) |
 | [`lighting2d.flicker(time, options)`](#lighting2dflickertime-options) | An intensity multiplier that wavers like a flame | [Light queries](#light-queries) |
 
+### Light queries
+
+These functions measure and shape light for gameplay the way the light pass draws it.
+
+#### lighting2d.illuminate(ambient, lights, x, y, options)
+
+Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps or shadows. The list `lights` holds `Light` objects or tables with their properties. Combine it with `light:shadowedAt` to tell how lit a character really is. The table `options` is optional:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `lightMask` | integer | `1` | The light mask of the draw at the point. |
+| `layer` | integer | `0` | The layer of the draw at the point. |
+
+```lua
+local lighting2d = require('haylen.lighting2d')
+
+local torches = {lighting2d.newLight({x = 0, y = 0, radius = 200}), {x = 150, y = 0, radius = 120, color = '#FFFF8040'}}
+local seen = lighting2d.illuminate('#FF101020', torches, 60, 0, {layer = 2})
+print(seen.r > 0.5 and 'visible' or 'hidden')
+```
+
+#### lighting2d.falloff(distance)
+
+Returns the radial falloff of lights without a texture, the curve of `graphics2d.lightTexture()`. The `distance` is a fraction of the radius. The result is 1 at the center and fades smoothly to 0 at the radius and beyond. Gameplay code uses it to weigh light the way the light pass does.
+
+```lua
+local lighting2d = require('haylen.lighting2d')
+
+local lamp = lighting2d.newLight({x = 0, y = 0, radius = 200})
+local distance = 80
+print(lighting2d.falloff(distance / lamp.radius), lamp:strengthAt(distance, 0))
+```
+
+#### lighting2d.flicker(time, options)
+
+Returns an intensity multiplier that wavers like a flame, between `1 - amount` and 1, from smooth noise. The same time, options and seed always give the same value. Unknown keys raise `Unknown option "<key>".` The table `options` is optional:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `speed` | number | `8` | How fast the value changes. |
+| `amount` | number | `0.15` | How far the value can dim below 1. With 0 it always returns 1. |
+| `seed` | integer | `0` | The seed of the noise. Give each light its own seed so they do not flicker in step. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local lighting2d = require('haylen.lighting2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF101830'})
+        local wave = lighting2d.flicker(haylen.elapsed(), {speed = 6, amount = 0.2, seed = 4})
+        graphics2d.drawLight({x = 0, y = 0, radius = 140 * wave, color = '#FFFF9040', intensity = 0.8 * wave})
+    end,
+})
+```
+
 ## Light
 
 A `Light` holds every setting of one light. Create it once with `lighting2d.newLight` and draw it in every frame with [`graphics2d.drawLight`](graphics2d.md), which also takes a table with the same keys. Its properties read and write straight into the light.
@@ -236,62 +296,11 @@ for _, point in ipairs(door:worldPoints()) do
 end
 ```
 
-## Light queries
+## Errors
 
-These functions measure and shape light for gameplay the way the light pass draws it.
-
-### lighting2d.illuminate(ambient, lights, x, y, options)
-
-Returns the `Color` of the light map at a point, after the ambient color and a list of lights, in order and with their blend modes. It works as the light pass does, without normal maps or shadows. The list `lights` holds `Light` objects or tables with their properties. Combine it with `light:shadowedAt` to tell how lit a character really is. The table `options` is optional:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `lightMask` | integer | `1` | The light mask of the draw at the point. |
-| `layer` | integer | `0` | The layer of the draw at the point. |
-
-```lua
-local lighting2d = require('haylen.lighting2d')
-
-local torches = {lighting2d.newLight({x = 0, y = 0, radius = 200}), {x = 150, y = 0, radius = 120, color = '#FFFF8040'}}
-local seen = lighting2d.illuminate('#FF101020', torches, 60, 0, {layer = 2})
-print(seen.r > 0.5 and 'visible' or 'hidden')
-```
-
-### lighting2d.falloff(distance)
-
-Returns the radial falloff of lights without a texture, the curve of `graphics2d.lightTexture()`. The `distance` is a fraction of the radius. The result is 1 at the center and fades smoothly to 0 at the radius and beyond. Gameplay code uses it to weigh light the way the light pass does.
-
-```lua
-local lighting2d = require('haylen.lighting2d')
-
-local lamp = lighting2d.newLight({x = 0, y = 0, radius = 200})
-local distance = 80
-print(lighting2d.falloff(distance / lamp.radius), lamp:strengthAt(distance, 0))
-```
-
-### lighting2d.flicker(time, options)
-
-Returns an intensity multiplier that wavers like a flame, between `1 - amount` and 1, from smooth noise. The same time, options and seed always give the same value. Unknown keys raise `Unknown option "<key>".` The table `options` is optional:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `speed` | number | `8` | How fast the value changes. |
-| `amount` | number | `0.15` | How far the value can dim below 1. With 0 it always returns 1. |
-| `seed` | integer | `0` | The seed of the noise. Give each light its own seed so they do not flicker in step. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local lighting2d = require('haylen.lighting2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera, {ambientLight = '#FF101830'})
-        local wave = lighting2d.flicker(haylen.elapsed(), {speed = 6, amount = 0.2, seed = 4})
-        graphics2d.drawLight({x = 0, y = 0, radius = 140 * wave, color = '#FFFF9040', intensity = 0.8 * wave})
-    end,
-})
-```
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `lighting2d.newLight`, as its section explains. |
+| `An occluder needs at least 2 points, and 3 when it is closed.` | Raised by `light:shadowedAt`, as its section explains. |
+| `A flat list of points needs two numbers per point.` | Raised by `lighting2d.newOccluder`, as its section explains. |
+| `The map has no object layer named "<name>".` | Raised by `lighting2d.occludersFromMap`, as its section explains. |

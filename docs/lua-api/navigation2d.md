@@ -6,16 +6,6 @@ The module `haylen.navigation2d` moves characters through the world. Navigation 
 local navigation2d = require('haylen.navigation2d')
 ```
 
-## Cells
-
-Grid cells are addressed by column and row, counting from 0 like the cells of Tiled. So the `column, row` that [`map:worldToCell`](tiled.md#mapworldtocellx-y) of `haylen.tiled` returns is a cell that a grid accepts. Hexagonal and staggered grids use the same offset coordinates as Tiled. Paths come back as lists of cell tables `{x = column, y = row}`. Functions that take cells in a list also accept a cell written as `{column, row}`.
-
-## Background work
-
-Functions whose names end in `Async` copy what they need, run on a worker thread and return a promise of the `async` module of Varn. Call `:await()` on it inside a coroutine that `async.spawn` starts. It returns the result on success, and `nil` and the error message on failure. Wrong arguments still raise at once, in the call. Every coroutine that waits for the same promise gets its own copy of the result.
-
-A grid keeps one copy of its cells for background work, and it shares that copy between calls until one of its cells changes. So many background searches on a grid that does not change copy it once.
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes.
@@ -28,6 +18,16 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation2d.buildNavMeshAsync(boundary, obstacles, options)`](#navigation2dbuildnavmeshasyncboundary-obstacles-options) | A promise of a built navigation mesh | [NavMesh2D](#navmesh2d) |
 | [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent](#steeringagent) |
 | [`navigation2d.newCrowd(flocking)`](#navigation2dnewcrowdflocking) | A crowd of agents | [Crowd2D](#crowd2d) |
+
+### Cells
+
+Grid cells are addressed by column and row, counting from 0 like the cells of Tiled. So the `column, row` that [`map:worldToCell`](tiled.md#mapworldtocellx-y) of `haylen.tiled` returns is a cell that a grid accepts. Hexagonal and staggered grids use the same offset coordinates as Tiled. Paths come back as lists of cell tables `{x = column, y = row}`. Functions that take cells in a list also accept a cell written as `{column, row}`.
+
+### Background work
+
+Functions whose names end in `Async` copy what they need, run on a worker thread and return a promise of the `async` module of Varn. Call `:await()` on it inside a coroutine that `async.spawn` starts. It returns the result on success, and `nil` and the error message on failure. Wrong arguments still raise at once, in the call. Every coroutine that waits for the same promise gets its own copy of the result.
+
+A grid keeps one copy of its cells for background work, and it shares that copy between calls until one of its cells changes. So many background searches on a grid that does not change copy it once.
 
 ## NavGrid
 

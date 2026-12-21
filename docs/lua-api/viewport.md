@@ -8,7 +8,9 @@ local viewport = require('haylen.viewport')
 
 The engine works the mapping out again at the start of every frame, so after a resize or a rotation the functions report the new values from the next frame on. Positions in input events and in [`haylen.input`](input.md) already arrive in design units.
 
-## Scaling policies
+## Functions
+
+### Scaling policies
 
 The scaling policy decides how the design area fits the framebuffer. The `design` section of `haylen.json` picks it at start, and `viewport.setScaling` changes it.
 
@@ -30,9 +32,9 @@ if viewport.scaling() == 'expand' then
 end
 ```
 
-## Design size and scaling
+### Design size and scaling
 
-### viewport.designSize()
+#### viewport.designSize()
 
 Returns the width and height of the design area in design units, as two numbers. They are 1920 and 1080 unless the `design` section of `haylen.json` or `viewport.setDesignSize` gives others. An app whose `orientation` is `any` turns the design with the screen, so a design of 440 by 956 returns 956 and 440 while the screen is wider than tall, as the [rendering guide](../2d/graphics.md#design-units-and-the-viewport) explains.
 
@@ -44,7 +46,7 @@ local center = {x = width / 2, y = height / 2}
 print('Design center', center.x, center.y)
 ```
 
-### viewport.setDesignSize(width, height)
+#### viewport.setDesignSize(width, height)
 
 Changes the design size while the app runs, in design units. The viewport, the UI, cameras and pointer input follow it the way they follow [`viewport.setScaling`](#viewportsetscalingpolicy). A width or height that is not positive raises `The design size needs a positive width and height.`.
 
@@ -57,7 +59,7 @@ viewport.setScaling('pixelPerfect')
 print(viewport.designSize())
 ```
 
-### viewport.scaling()
+#### viewport.scaling()
 
 Returns the name of the [scaling policy](#scaling-policies) in use: `'fit'`, `'fill'`, `'stretch'`, `'expand'`, `'pixelPerfect'`, `'fitWidth'` or `'none'`. It is `'expand'` unless the `design` section of `haylen.json` or `viewport.setScaling` picks another, and `'fit'` while a tablet gives an app of one orientation a window of the other shape, as [orientation on iPads](../platform/orientation.md#tablets-turn-and-resize-every-window) describes.
 
@@ -67,7 +69,7 @@ local viewport = require('haylen.viewport')
 print('This app scales with ' .. viewport.scaling())
 ```
 
-### viewport.setScaling(policy)
+#### viewport.setScaling(policy)
 
 Changes the [scaling policy](#scaling-policies) while the app runs, such as from a video settings screen. The viewport follows at once, so the functions of this module report the new mapping right away. The UI, the default view of cameras and the canvases lay out and draw with it from the next frame on. The pointer and the fingers keep their places on the screen, so `input.mousePosition()` reports where the pointer lies under the new policy. A name that is not a policy raises a `bad argument` error that contains `unknown value '<name>'`.
 
@@ -84,9 +86,9 @@ ui.mount(ui.segmentedControl{
 })
 ```
 
-## Areas of the screen
+### Areas of the screen
 
-### viewport.visibleRect()
+#### viewport.visibleRect()
 
 Returns the region of design space that the screen shows, as a `Rect2D` from `haylen.math`. With `expand` it grows past the design area on screens of another shape, and with `fill` it is the cropped part of the design area. On a screen of the shape of the design area, every policy shows exactly the design area, from 0, 0. Screen canvases draw in this space.
 
@@ -104,7 +106,7 @@ scene.push({
 })
 ```
 
-### viewport.safeRect()
+#### viewport.safeRect()
 
 Returns, as a `Rect2D`, the visible design region that no notch, rounded corner, system bar or native view of a plugin covers, such as a banner ad. Each edge of the safe area of the device grows to the largest reservation on it, which [`viewport.reservedInsets`](#viewportreservedinsets) reports. Place buttons and important HUD text inside it, and UI anchored to the safe area follows it on its own. The event `windowSafeAreaChanged` of [`haylen.events`](events.md#engine-events) announces every change with the new rectangle.
 
@@ -133,7 +135,7 @@ scene.push({
 })
 ```
 
-### viewport.reservedInsets()
+#### viewport.reservedInsets()
 
 Returns the edges of the screen that native views of plugins reserve, as a table with `left`, `top`, `right` and `bottom` in design units, the largest reservation on each edge. A plugin that shows a native view reserves the edge the view sits on, such as the bottom for a banner, and releases it when the view goes away. The engine reads the reservations at the start of every frame, and [`viewport.safeRect`](#viewportsaferect) already leaves them out.
 
@@ -149,7 +151,7 @@ events.on('windowSafeAreaChanged', function()
 end)
 ```
 
-### viewport.cutouts()
+#### viewport.cutouts()
 
 Returns the cutouts of the screen over the window, as a list of `Rect2D` in design units. A cutout is a part of the screen that shows no pixels of the app, such as the notch or the dynamic island of an iPhone, the hole of a camera on Android or the housing of the camera of a notched Mac. The safe area already leaves the edge of each cutout out, so the cutouts serve an app that draws around them, such as a HUD that fills the room on both sides of a dynamic island. The list is empty where nothing cuts into the window. The event `windowCutoutsChanged` of [`haylen.events`](events.md#engine-events) announces every change, such as after a rotation.
 
@@ -184,7 +186,7 @@ scene.push({
 })
 ```
 
-### viewport.pixelRect()
+#### viewport.pixelRect()
 
 Returns the framebuffer region, in pixels, that shows the visible design rectangle, as a `Rect2D`. It covers the whole framebuffer for `fill`, `stretch`, `expand`, `fitWidth` and `none`, and it leaves the letterbox bars outside for `fit` and `pixelPerfect`. Its edges lie on whole pixels, where the GPU places the viewport. So a centered area never starts half a pixel in, and `viewport.toDesign` maps every point to what the screen shows there.
 
@@ -197,9 +199,9 @@ local width, height = window.framebufferSize()
 print('Letterbox bars', pixels.x, width - pixels:right(), pixels.y, height - pixels:bottom())
 ```
 
-## Conversions
+### Conversions
 
-### viewport.pixelsPerUnit()
+#### viewport.pixelsPerUnit()
 
 Returns how many framebuffer pixels one design unit covers across and down, as two numbers. Both values are equal for every policy except `stretch`.
 
@@ -212,7 +214,7 @@ local hairline = 1 / scaleX
 print('Hairline width', hairline, scaleY)
 ```
 
-### viewport.toDesign(x, y)
+#### viewport.toDesign(x, y)
 
 Converts a framebuffer position in pixels to design units and returns the two coordinates.
 
@@ -225,7 +227,7 @@ local x, y = viewport.toDesign(width, height)
 print('Bottom right corner in design units', x, y)
 ```
 
-### viewport.toFramebuffer(x, y)
+#### viewport.toFramebuffer(x, y)
 
 Converts a design position to framebuffer pixels and returns the two coordinates.
 
@@ -236,9 +238,9 @@ local x, y = viewport.toFramebuffer(960, 540)
 print('The design center lands on the pixel', x, y)
 ```
 
-## Safe area simulation
+### Safe area simulation
 
-### viewport.safeAreaSimulation()
+#### viewport.safeAreaSimulation()
 
 Returns the simulated safe area, as its device name or as its insets from the top clockwise, or `nil` while the device reports its own safe area.
 
@@ -248,7 +250,7 @@ local viewport = require('haylen.viewport')
 print(viewport.safeAreaSimulation())
 ```
 
-### viewport.setSafeAreaSimulation(value)
+#### viewport.setSafeAreaSimulation(value)
 
 Replaces the safe area that the device reports, to test a layout for other screens on a desktop. The argument `value` is one of these:
 

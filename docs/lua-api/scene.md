@@ -5,7 +5,9 @@ The module `haylen.scene` manages the stack of scenes of an app. A scene is one 
 ```lua
 ```
 
-## Scene tables
+## Functions
+
+### Scene tables
 
 A scene is any Lua table. It may define hooks, which are functions that the engine calls at moments of its life, and a few fields that the engine reads. Every hook and every field is optional. The engine looks a hook up by name each time it calls it, and it passes the table as `self`. So methods that the table inherits through a metatable or a [class](../core/lua.md#classes) work too.
 
@@ -72,13 +74,13 @@ end
 scene.push(Level.new('Forest'), {parameters = {difficulty = 'hard'}})
 ```
 
-## Changes
+### Changes
 
 The functions `scene.push`, `scene.replace`, `scene.pop`, `scene.popTo` and `scene.popToRoot` ask for a change of the stack. A change starts in the next update of the scenes, not inside the call. A change asked for while another one runs waits for it, and the changes run in the order they were asked for.
 
 These functions are commands that return nothing. The [scene events](#scene-events) tell how a change goes: `sceneEnterTransitionFinished` once it ended on the scene left on top, `sceneLoadFailed` when its next scene failed to load, and `sceneExited` for each scene that left. A listener that consumes `sceneLoadFailed` takes the failure, as [errors](#errors) describes.
 
-### Options
+#### Options
 
 Every change takes an optional table of options. The functions `pop`, `popTo` and `popToRoot` load nothing, so they take only the transition keys, from `duration` to `blockInput`.
 
@@ -119,7 +121,7 @@ scene.replace(game, {
 })
 ```
 
-### Parameters
+#### Parameters
 
 The `parameters` of a change are data: `nil`, a boolean, a number, a string, a vector, a rotation, a color, or a table of them, either a list with the keys `1` to its length or a map with string keys, nested up to 64 levels. The engine keeps them as a value of the [type registry](../core/types.md#lists-and-maps), so a scene of C++ reads the same parameters as a `core::Variant`, and a change from C++ hands a Lua scene its tables. A function, a userdata or a table that mixes list and map keys raises an error at the call, such as `A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a function.`. A scene keeps what is no data, such as a callback or the board of a game, on its own table before the change.
 
@@ -136,7 +138,7 @@ shop.onBuy = function(item) print('Bought ' .. item .. '.') end
 scene.push(shop, {parameters = {coins = 120, items = {'sword', 'shield'}}})
 ```
 
-### scene.push(scene, options)
+#### scene.push(scene, options)
 
 Puts `scene` on top of the stack once it loaded. The scene that was on top receives `pause`, and the new scene receives `enter`. The [options](#options) are optional.
 
@@ -178,7 +180,7 @@ local level = {
 scene.push(level)
 ```
 
-### scene.replace(scene, options)
+#### scene.replace(scene, options)
 
 Takes the top scene off the stack and puts `scene` in its place once it loaded. The old scene receives `exit` and `unload`. With an effect that covers the screen, that happens at full cover, before the new scene loads. With `unloadBeforeLoad` set to `false`, it happens once the new scene loaded, right before it enters. With an effect that shows both scenes, it happens at the exit point of the effect, and without a transition at the switch. On an empty stack, `replace` works like `push`.
 
@@ -196,7 +198,7 @@ events.on('sceneEnterTransitionFinished', function(event)
 end, {once = true})
 ```
 
-### scene.pop(options)
+#### scene.pop(options)
 
 Takes the top scene off the stack. The removed scene receives `exit` and `unload`, and the scene below, if any, receives `resume`. Popping an empty stack changes nothing.
 
@@ -211,7 +213,7 @@ scene.push(shop)
 scene.pop({duration = 0.3, color = '#FFFFFFFF'})
 ```
 
-### scene.popTo(level, options)
+#### scene.popTo(level, options)
 
 Takes scenes off the top until `level` scenes remain. The scenes leave from the top down, and each one receives `exit` and `unload`. The scene left on top receives `resume`. The value `0` takes every scene off. A stack with `level` scenes or fewer stays as it is, and the change ends as soon as it starts. A negative `level` raises `bad argument #1 to 'popTo' (expected a non-negative integer)`.
 
@@ -227,7 +229,7 @@ scene.push({name = 'inventory'})
 scene.popTo(2, {duration = 0.4})
 ```
 
-### scene.popToRoot(options)
+#### scene.popToRoot(options)
 
 Takes every scene off the stack except the bottom one. It is the same as `scene.popTo(1, options)`.
 
@@ -242,7 +244,7 @@ scene.push({name = 'game over'})
 scene.popToRoot({duration = 0.5})
 ```
 
-### scene.clear()
+#### scene.clear()
 
 Removes every scene at once, inside the call and without a transition. It runs these steps in order.
 
@@ -267,19 +269,19 @@ end
 backToTitle()
 ```
 
-## Transitions
+### Transitions
 
 A transition is an effect that plays while the stack changes. A change has one when its `duration` is above `0`. Effects come in two kinds, and each kind runs a change on its own timeline, which the [lifecycle guide](../core/lifecycle.md#scene-lifecycle) draws with every hook and event. A change without a transition loads the next scene first, while the current scenes stay on the screen, and then switches within one update.
 
-### Effects that cover the screen
+#### Effects that cover the screen
 
 An effect of this kind shows one scene at a time, such as `'fade'` or `'iris'`. Its out phase hides the current scenes until the screen is fully covered. There the stack changes, and the effect holds the covered frame while the next scene loads, with the loading view over it. Its in phase shows the next scene. So a change without a loading view uses the covered frame, such as the color of a fade, as its loading screen. The guide shows [the timeline of these effects](../core/lifecycle.md#effects-that-cover-the-screen).
 
-### Effects that show both scenes
+#### Effects that show both scenes
 
 An effect of this kind shows both scenes at once, such as `'crossFade'` or `'slideIn'`. The next scene loads first, while the current scenes stay on the screen and keep running. Then the stack changes, and the effect plays with both scenes alive, each one rendered into its own image every frame. The scenes that leave exit at the exit point of the effect, which is its end for the built-in effects. The guide shows [the timeline of these effects](../core/lifecycle.md#effects-that-show-both-scenes).
 
-### Built-in effects
+#### Built-in effects
 
 The option `effect` names one of these effects, which the 2D renderer offers to the scene manager by their names, or one of the [effects of 3D](#effects-of-3d). The third column tells which values of the option `direction` an effect uses. The effects that cover the screen do it halfway through, at a progress of `0.5`. Every effect follows the eased progress, so `ease` shapes the motion of the effects that move.
 
@@ -332,7 +334,7 @@ scene.pop({effect = 'iris', color = '#FF000000', duration = 0.6})
 scene.replace(level('Boss', '#FF5E1B1B'), {effect = 'fadeTiles', direction = 'upRight', duration = 0.7})
 ```
 
-### Effects of 3D
+#### Effects of 3D
 
 The 3D renderer offers three more effects, which read how far the surfaces of the scenes lie from their cameras as well as their colors. A change through one of them makes its images with a depth texture in the format of 3D views, which the 3D views of both scenes fill as they draw. So the incoming scene takes the screen surface by surface by its distance, from the nearest surfaces to the farthest, and the sky and a scene without a 3D view come last. Each one shows both scenes and takes no `direction`. The [3D rendering guide](../3d/rendering.md#scene-transitions-of-3d) explains how they measure the distance.
 
@@ -360,7 +362,7 @@ scene.push(place(market, marketCamera), {effect = 'depthDissolve', duration = 0.
 
 A device that samples no depth image of the format of 3D views cannot measure the distances, so a change through one of these effects raises `The scene transitions of 3D read how far the surfaces of the scenes lie, and this device samples no depth image of the format of 3D views. Use a transition of 2D, such as "crossFade", on this device.` there. Every device of the supported platforms samples it.
 
-### Custom effects
+#### Custom effects
 
 The option `effect` also takes a table that draws the effect itself, which may be an instance of a class. A custom effect takes no `color` and no `direction`. The engine reads its fields `switchProgress` and `exitProgress` once, when the change is asked for.
 
@@ -396,7 +398,7 @@ scene.push({name = 'map'})
 scene.replace({name = 'battle', enter = function() print('The battle begins.') end}, {duration = 0.8, ease = 'quadInOut', effect = door})
 ```
 
-### scene.addEffect(name, factory, options)
+#### scene.addEffect(name, factory, options)
 
 Names an effect of a script, so every change asks for it by `name` in the option `effect`, like a built-in effect, and takes its `direction` and its `color`. It returns a [`Connection`](signal.md), and the name stays taken until the connection or the `owner` of the options ends. The function `factory(options)` runs for every change that names the effect, with the `direction` and the `color` of the change in `options`, `'left'` and black by default, and returns the table of the effect, which takes the fields and the `render` method of a [custom effect](#custom-effects).
 
@@ -433,11 +435,11 @@ scene.replace({name = 'level'}, {duration = 0.6, effect = 'blinds', direction = 
 
 Another effect that already has the name raises `Another transition effect already has the name "<name>". Give the effect another name.`, and a factory that returns no table raises `The factory of a transition effect must return the table of the effect.` when a change names the effect.
 
-## Loading
+### Loading
 
 Every scene loads before it enters, through its `load` hook and its [`SceneLoad`](#sceneload). A change loads its next scene on its own. These functions load a scene ahead of time, read the progress of a load and show a loading view while a change waits for its load. The [lifecycle guide](../core/lifecycle.md#loading-preloading-and-errors) explains how loads, preloads and failures fit into a change.
 
-### scene.preloadAsync(scene, parameters, options)
+#### scene.preloadAsync(scene, parameters, options)
 
 Starts loading `scene` in the background with its `load` hook, without changing the stack. The optional value `parameters` reaches the `load` and `enter` hooks of the scene. The function returns a promise that resolves with `true` once the scene loaded, and rejects with the error of a failed load. A failed preload reports its error only through this promise and the event `sceneLoadFailed`, so a promise that nothing waits for never stops the app. The table `options` is optional:
 
@@ -478,7 +480,7 @@ scene.push({
 })
 ```
 
-### scene.loadProgress(scene)
+#### scene.loadProgress(scene)
 
 Returns two values: the progress of the load of a scene, from `0` to `1`, and its message. A scene that is loading returns the progress of its running load and the message it reported, which is empty when it reported none. A scene that loaded, or that is on the stack, returns `1`. A table whose scene has not started loading or unloaded returns `0`, and so does a table that never was a scene.
 
@@ -498,7 +500,7 @@ local value, message = scene.loadProgress(level)
 print(value, message) -- 0.25 Reading the map
 ```
 
-### Loading views
+#### Loading views
 
 A loading view is a table that shows while the next scene of a change loads. Give it to a change with the option `loading`. Its hooks are optional, like those of a scene, so an ordinary scene table can serve as one.
 
@@ -544,7 +546,7 @@ scene.push({name = 'menu'})
 scene.replace(world, {duration = 0.6, loading = bar, loadingDelay = 0.2, minimumLoadingTime = 0.5, loadingFadeOut = 0.3})
 ```
 
-### scene.loadingViewOpacity()
+#### scene.loadingViewOpacity()
 
 Returns how much of the loading view of the running change shows. It is `1` while the view shows, falls to `0` while it fades out into the covered frame, and is `0` without a view. A view that plays sounds can fade them with it.
 
@@ -568,6 +570,138 @@ local view = {
 
 scene.push({name = 'menu'})
 scene.replace({load = function() timer.waitAsync(1):await() end}, {duration = 0.6, loading = view})
+```
+
+### The stack
+
+These functions read the stack and the scenes that the engine holds. A change counts in them only once it changed the stack.
+
+#### scene.size()
+
+Returns the number of scenes on the stack.
+
+```lua
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+scene.push({})
+timer.after(0.5, function()
+    print('Scenes on the stack: ' .. scene.size() .. '.')
+end)
+```
+
+#### scene.top()
+
+Returns the table of the top scene, the same table that was pushed. It returns `nil` when the stack is empty or when the top scene was pushed from C++.
+
+```lua
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+local battle = {name = 'battle'}
+scene.push(battle)
+
+timer.after(0.5, function()
+    print(scene.top() == battle) -- true
+end)
+```
+
+#### scene.at(index)
+
+Returns the table of the scene at `index`, counted from `1` at the bottom of the stack. It returns `false` for a scene pushed from C++, and `nil` past either end of the stack.
+
+```lua
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+scene.push({name = 'title'})
+scene.push({name = 'level'})
+
+timer.after(0.5, function()
+    print(scene.at(1).name, scene.at(2).name, scene.at(3)) -- title level nil
+end)
+```
+
+#### scene.list()
+
+Returns a list with the tables of every scene, from the bottom of the stack to the top. A scene pushed from C++ shows as `false`.
+
+```lua
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+scene.push({name = 'title'})
+scene.push({name = 'settings'})
+
+timer.after(0.5, function()
+    for index, entry in ipairs(scene.list()) do
+        print(index, entry.name)
+    end
+end)
+```
+
+#### scene.state(scene)
+
+Returns the state of the scene of a table: `'created'`, `'loading'`, `'loaded'`, `'entering'`, `'active'`, `'covered'`, `'exiting'`, `'exited'` or `'unloaded'`. The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) tells when a scene reaches each state, with its hook and its event. A table whose scene the engine no longer holds returns `'unloaded'`, and a table that never was a scene returns `nil`.
+
+```lua
+local scene = require('haylen.scene')
+local timer = require('haylen.timer')
+
+local level = {}
+print(scene.state(level)) -- nil
+scene.push(level)
+print(scene.state(level)) -- created
+timer.after(0.5, function()
+    print(scene.state(level)) -- active
+end)
+```
+
+#### scene.transitioning()
+
+Returns `true` from the moment a change is asked for until it ends: while it waits to start, while its next scene loads and while its transition plays.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {{name = 'confirm', type = 'button', bindings = {'key:enter', 'button:south'}}}})
+
+scene.push({
+    update = function(self, dt)
+        if not scene.transitioning() and input.pressed('confirm') then
+            scene.replace({}, {duration = 0.5})
+        end
+    end,
+})
+```
+
+### Owners
+
+A scene table is an owner: what it owns ends when the scene unloads, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Every function that registers a listener or starts a task takes the scene in its option `owner`, such as [`events.on`](events.md#eventsonname-fn-options), [`sig:connect`](signal.md#sigconnectfn-options), [`timer.after`](timer.md#timerafterseconds-callback-options) and [`haylen.spawn`](haylen.md#haylenspawnfn-options). A task that the scene owns stops for good when the scene unloads, so it never resumes, even when a promise it waits for settles later, and its to-be-closed variables close.
+
+```lua
+local bridge = require('haylen.bridge')
+local events = require('haylen.events')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+local signal = require('haylen.signal')
+
+local scoreChanged = signal.newSignal('scoreChanged')
+
+local profile = {}
+
+function profile:enter()
+    scoreChanged:connect(function(score) print('The score is ' .. score .. '.') end, {owner = self})
+    events.on('playerDied', function() print('The game is over.') end, {owner = self, once = true})
+    haylen.spawn(function()
+        local account = bridge.callAsync('profile.load', {id = 'me'}):await()
+        -- This line never runs when the player left the profile before the answer came.
+        self.name = account and account.name
+    end, {owner = self})
+end
+
+scene.push(profile)
 ```
 
 ## SceneLoad
@@ -618,7 +752,9 @@ scene.push({
 })
 ```
 
-### context.parameters
+### Properties
+
+#### context.parameters
 
 The property `context.parameters` holds the `parameters` of the change that loads the scene, or of its preload. It is read-only, and it is `nil` without them.
 
@@ -676,138 +812,6 @@ scene.push({
         print('The cave is ready.')
     end,
 })
-```
-
-## The stack
-
-These functions read the stack and the scenes that the engine holds. A change counts in them only once it changed the stack.
-
-### scene.size()
-
-Returns the number of scenes on the stack.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-scene.push({})
-timer.after(0.5, function()
-    print('Scenes on the stack: ' .. scene.size() .. '.')
-end)
-```
-
-### scene.top()
-
-Returns the table of the top scene, the same table that was pushed. It returns `nil` when the stack is empty or when the top scene was pushed from C++.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-local battle = {name = 'battle'}
-scene.push(battle)
-
-timer.after(0.5, function()
-    print(scene.top() == battle) -- true
-end)
-```
-
-### scene.at(index)
-
-Returns the table of the scene at `index`, counted from `1` at the bottom of the stack. It returns `false` for a scene pushed from C++, and `nil` past either end of the stack.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-scene.push({name = 'title'})
-scene.push({name = 'level'})
-
-timer.after(0.5, function()
-    print(scene.at(1).name, scene.at(2).name, scene.at(3)) -- title level nil
-end)
-```
-
-### scene.list()
-
-Returns a list with the tables of every scene, from the bottom of the stack to the top. A scene pushed from C++ shows as `false`.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-scene.push({name = 'title'})
-scene.push({name = 'settings'})
-
-timer.after(0.5, function()
-    for index, entry in ipairs(scene.list()) do
-        print(index, entry.name)
-    end
-end)
-```
-
-### scene.state(scene)
-
-Returns the state of the scene of a table: `'created'`, `'loading'`, `'loaded'`, `'entering'`, `'active'`, `'covered'`, `'exiting'`, `'exited'` or `'unloaded'`. The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) tells when a scene reaches each state, with its hook and its event. A table whose scene the engine no longer holds returns `'unloaded'`, and a table that never was a scene returns `nil`.
-
-```lua
-local scene = require('haylen.scene')
-local timer = require('haylen.timer')
-
-local level = {}
-print(scene.state(level)) -- nil
-scene.push(level)
-print(scene.state(level)) -- created
-timer.after(0.5, function()
-    print(scene.state(level)) -- active
-end)
-```
-
-### scene.transitioning()
-
-Returns `true` from the moment a change is asked for until it ends: while it waits to start, while its next scene loads and while its transition plays.
-
-```lua
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-input.loadActions({actions = {{name = 'confirm', type = 'button', bindings = {'key:enter', 'button:south'}}}})
-
-scene.push({
-    update = function(self, dt)
-        if not scene.transitioning() and input.pressed('confirm') then
-            scene.replace({}, {duration = 0.5})
-        end
-    end,
-})
-```
-
-## Owners
-
-A scene table is an owner: what it owns ends when the scene unloads, as [subscription scopes](../core/lifecycle.md#subscription-scopes) explain. Every function that registers a listener or starts a task takes the scene in its option `owner`, such as [`events.on`](events.md#eventsonname-fn-options), [`sig:connect`](signal.md#sigconnectfn-options), [`timer.after`](timer.md#timerafterseconds-callback-options) and [`haylen.spawn`](haylen.md#haylenspawnfn-options). A task that the scene owns stops for good when the scene unloads, so it never resumes, even when a promise it waits for settles later, and its to-be-closed variables close.
-
-```lua
-local bridge = require('haylen.bridge')
-local events = require('haylen.events')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-local signal = require('haylen.signal')
-
-local scoreChanged = signal.newSignal('scoreChanged')
-
-local profile = {}
-
-function profile:enter()
-    scoreChanged:connect(function(score) print('The score is ' .. score .. '.') end, {owner = self})
-    events.on('playerDied', function() print('The game is over.') end, {owner = self, once = true})
-    haylen.spawn(function()
-        local account = bridge.callAsync('profile.load', {id = 'me'}):await()
-        -- This line never runs when the player left the profile before the answer came.
-        self.name = account and account.name
-    end, {owner = self})
-end
-
-scene.push(profile)
 ```
 
 ## Events

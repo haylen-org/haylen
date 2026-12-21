@@ -31,6 +31,40 @@ The module has these functions. Each one is described in the section of what it 
 
 The field [`animation3d.faceExpressions`](#animation3dfaceexpressions) lists the names of the face blend shapes, as the section [MorphTargets3D](#morphtargets3d) describes.
 
+### The boneAttachment component
+
+A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment', properties)` and the members of `Component3D`, with these properties:
+
+| Property | Kind | Default | Meaning |
+| --- | --- | --- | --- |
+| `bone` | string | `''` | The name of the bone it follows. |
+| `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
+| `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
+
+Another property raises `The "boneAttachment" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+
+local tree = nodes3d.newTree()
+local robot = tree:add({name = 'Robot', children = {{name = 'Lamp'}}})
+local animator = animation3d.animator(robot:addComponent('animator'))
+animator.skeleton = animation3d.newSkeleton({{name = 'Body'}, {name = 'Head', parent = 1, position = m.vec3(0, 1.6, 0)}})
+robot:find('Lamp'):addComponent('boneAttachment', {bone = 'Head', offsetPosition = m.vec3(0, 0.3, 0)})
+```
+
+### Enum names
+
+| Field | Names |
+| --- | --- |
+| `type` of a track | `'number'`, `'vec2'`, `'vec3'`, `'vec4'`, `'quat'`, `'color'`, `'weights'`, `'boolean'`, `'string'` |
+| `interpolation` | `'step'`, `'linear'`, `'cubicSpline'`, `'bezier'` |
+| `storage` | `'float'`, `'quantized'` |
+| `loop` | `'loop'`, `'once'`, `'pingPong'` |
+| `mode` of a layer | `'override'`, `'additive'` |
+
 ## Track3D
 
 A `Track3D` holds the keys of one property of one target. It never changes once made.
@@ -449,30 +483,6 @@ scene.push({
 })
 ```
 
-## The boneAttachment component
-
-A component of the type `boneAttachment` of [`haylen.nodes3d`](nodes3d.md) places its node at a bone of the pose of the nearest [`Animator3D`](#animator3d) above it, in the late phase of each frame, as the [3D animation guide](../3d/animation.md#nodes-that-follow-a-bone) explains. It works through `node:addComponent('boneAttachment', properties)` and the members of `Component3D`, with these properties:
-
-| Property | Kind | Default | Meaning |
-| --- | --- | --- | --- |
-| `bone` | string | `''` | The name of the bone it follows. |
-| `offsetPosition` | vec3 | `{0, 0, 0}` | The offset in meters in the space of the bone. |
-| `offsetRotation` | quat | no turn | The turn from the bone. A rotation without a length raises `The bone attachment property "offsetRotation" takes a rotation with a length.`. |
-
-Another property raises `The "boneAttachment" component has no property "<name>".`. An attachment without its bone stays where it is and logs `The bone attachment of "<path>" finds no animator above it whose skeleton holds the bone "<bone>", so it stays where it is.` once.
-
-```lua
-local animation3d = require('haylen.animation3d')
-local m = require('haylen.math')
-local nodes3d = require('haylen.nodes3d')
-
-local tree = nodes3d.newTree()
-local robot = tree:add({name = 'Robot', children = {{name = 'Lamp'}}})
-local animator = animation3d.animator(robot:addComponent('animator'))
-animator.skeleton = animation3d.newSkeleton({{name = 'Body'}, {name = 'Head', parent = 1, position = m.vec3(0, 1.6, 0)}})
-robot:find('Lamp'):addComponent('boneAttachment', {bone = 'Head', offsetPosition = m.vec3(0, 0.3, 0)})
-```
-
 ## Skeleton3D
 
 A `Skeleton3D` holds the bones of a character. It never changes once made, and many poses and skins share it.
@@ -720,7 +730,9 @@ Returns [`MorphTargets3D`](#morphtargets3d) of a mesh of `vertexCount` vertices 
 
 Returns the [`MorphTargets3D`](#morphtargets3d) of a primitive of a mesh table of a `Document`, each keeping the vertices it moves, named by the `targetNames` of the `extras` of the mesh when they name every target. The optional table `options` takes `primitive`, counted from 1 (default `1`), and other keys raise `Unknown option "<key>".`.
 
-### animation3d.faceExpressions
+### Properties
+
+#### animation3d.faceExpressions
 
 The list of the names of the 52 face blend shapes that face tracking reports, from `'eyeBlinkLeft'` to `'tongueOut'`, which [`targets:find`](#targetsfindname) finds the targets of.
 
@@ -731,16 +743,6 @@ Returns the place of the target of a name, counted from 1, or nil, such as the t
 ### targets:apply(weights, positions, morphedPositions, options)
 
 Writes the base positions of a `FloatBuffer`, three floats for each vertex, plus each target times its weight, into `morphedPositions`. The `weights` are one number for each target in a list or a `FloatBuffer`, and may lie below zero or above one. The optional table `options` takes `normals` with `morphedNormals` and `tangents` with `morphedTangents`, float buffers of three floats for each vertex, which become unit vectors again, and other keys raise `Unknown option "<key>".`. Weights of another count or that are not finite raise `The morph targets take <count> finite weights, one for each target, while <given> weights were given.`.
-
-## Enum names
-
-| Field | Names |
-| --- | --- |
-| `type` of a track | `'number'`, `'vec2'`, `'vec3'`, `'vec4'`, `'quat'`, `'color'`, `'weights'`, `'boolean'`, `'string'` |
-| `interpolation` | `'step'`, `'linear'`, `'cubicSpline'`, `'bezier'` |
-| `storage` | `'float'`, `'quantized'` |
-| `loop` | `'loop'`, `'once'`, `'pingPong'` |
-| `mode` of a layer | `'override'`, `'additive'` |
 
 ## Errors
 

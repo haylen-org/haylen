@@ -6,17 +6,6 @@ The module `haylen.spatial2d` finds things in space without testing every entity
 local spatial2d = require('haylen.spatial2d')
 ```
 
-## Structures
-
-The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`AabbTree2D`](#aabbtree2d) and [`KdTree2D`](#kdtree2d). They work the same way:
-
-- A structure stores any Lua value except `nil`, usually the table of an entity. Queries return the values themselves.
-- Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
-- Every query returns a new list. The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
-- Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
-
-The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes or does.
@@ -39,11 +28,22 @@ The module has these functions. Each one is described in the section of what it 
 | [`spatial2d.newUnionFind(count)`](#spatial2dnewunionfindcount) | A union-find of elements | [UnionFind](#unionfind) |
 | [`spatial2d.newOverlapWorld(options)`](#spatial2dnewoverlapworldoptions) | An overlap world | [OverlapWorld](#overlapworld) |
 
-## Structure methods
+### Structures
+
+The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree`](#quadtree), [`AabbTree2D`](#aabbtree2d) and [`KdTree2D`](#kdtree2d). They work the same way:
+
+- A structure stores any Lua value except `nil`, usually the table of an entity. Queries return the values themselves.
+- Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
+- Every query returns a new list. The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
+- Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
+
+The structures `HashGrid2D`, `QuadTree` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle.
+
+### Structure methods
 
 These methods exist on every structure, except where a method names the structures it belongs to. The examples call the structure `structure`, or the name of the kind they use.
 
-### structure:set(value, rect)
+#### structure:set(value, rect)
 
 Stores `value` with the bounds `rect` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`. When the value is already stored, it moves to the new bounds. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`. A `KdTree2D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-x-y-radius) describes.
 
@@ -58,7 +58,7 @@ goblin.x = goblin.x + 5
 hash:set(goblin, {goblin.x - 16, goblin.y - 16, 32, 32})
 ```
 
-### structure:remove(value)
+#### structure:remove(value)
 
 Removes `value` and returns `true`, or returns `false` when it was not stored.
 
@@ -71,7 +71,7 @@ hash:set(coin, {10, 10, 8, 8})
 print(hash:remove(coin), hash:remove(coin)) -- true false
 ```
 
-### structure:has(value)
+#### structure:has(value)
 
 Returns `true` when `value` is stored.
 
@@ -84,7 +84,7 @@ tree:set(chest, {200, 120, 24, 20})
 print(tree:has(chest), tree:has({name = 'chest'})) -- true false
 ```
 
-### structure:bounds(value)
+#### structure:bounds(value)
 
 Returns the `Rect2D` stored for `value` in a `HashGrid2D`, a `QuadTree` or an `AabbTree2D`, or `nil` when the value is not stored. A `KdTree2D` has [`kdTree:point`](#kdtreepointvalue) instead.
 
@@ -99,7 +99,7 @@ tree:remove(chest)
 print(tree:bounds(chest)) -- nil
 ```
 
-### structure:query(rect)
+#### structure:query(rect)
 
 Returns the list of values whose bounds overlap or touch `rect`.
 
@@ -117,7 +117,7 @@ for _, unit in ipairs(tree:query({0, 0, 400, 200})) do
 end
 ```
 
-### structure:queryCircle(x, y, radius)
+#### structure:queryCircle(x, y, radius)
 
 Returns the list of values whose bounds come within `radius` of the point `x`, `y`. A negative radius raises `A spatial query radius must not be negative.`
 
@@ -132,7 +132,7 @@ for _, target in ipairs(hash:queryCircle(100, 100, 50)) do
 end
 ```
 
-### structure:queryPoint(x, y)
+#### structure:queryPoint(x, y)
 
 Returns the list of values whose bounds contain or touch the point `x`, `y`. To find the values under the pointer, turn its screen point into a world point first with [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y), and a ray cast takes the ray of [`camera:screenRay`](graphics2d.md#camerascreenrayx-y).
 
@@ -158,7 +158,7 @@ scene.push({
 })
 ```
 
-### structure:raycast(x1, y1, x2, y2, limit)
+#### structure:raycast(x1, y1, x2, y2, limit)
 
 Casts a ray from `x1`, `y1` to `x2`, `y2` against the stored bounds. It returns the hits in order from the start of the ray. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the stored value in its `value` field. The optional `limit` keeps only the first hits: a limit of 1 finds the closest value, and a larger limit pierces through several.
 
@@ -175,7 +175,7 @@ for _, hit in ipairs(tree:raycast(0, 0, 1000, 0, 3)) do
 end
 ```
 
-### structure:nearest(x, y, maxDistance, accept)
+#### structure:nearest(x, y, maxDistance, accept)
 
 Returns the value whose bounds lie closest to the point `x`, `y`, within `maxDistance`, or `nil` when none is that close. A tie goes to the value added first.
 
@@ -197,7 +197,7 @@ local mine = hash:nearest(0, 0, 500, function(value) return value.kind == 'gold'
 print(closest.kind, mine.kind) -- tree gold
 ```
 
-### structure:kNearest(x, y, count, maxDistance)
+#### structure:kNearest(x, y, count, maxDistance)
 
 Returns up to `count` values whose bounds lie closest to the point `x`, `y`, closest first. The optional `maxDistance` leaves out values farther away.
 
@@ -215,7 +215,7 @@ for _, well in ipairs(wells:kNearest(300, 100, 3)) do
 end
 ```
 
-### structure:clear()
+#### structure:clear()
 
 Removes every value.
 
@@ -227,6 +227,149 @@ hash:set('marker', {0, 0, 0, 0})
 hash:clear()
 print(hash.size) -- 0
 ```
+
+### Grid algorithms
+
+The grid algorithms work on a [`CellGrid`](#cellgrid), a grid of integer cells such as a tile map or the map of a generator of [`haylen.procedural2d`](procedural2d.md). Cells count from 0 by column and row. Unless an algorithm compares values, `0` is open ground and any other value is solid.
+
+#### spatial2d.raycastGrid(grid, from, to, cellSize)
+
+Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local walls = spatial2d.newCellGrid(20, 15)
+walls:set(8, 3, 1)
+local hit = spatial2d.raycastGrid(walls, {40, 56}, {600, 56}, 16)
+print(hit.column, hit.row, hit.x, hit.normalX) -- 8 3 128.0 -1.0
+```
+
+#### spatial2d.traverseGrid(from, to, cellSize)
+
+Returns every cell that the segment from `from` to `to` crosses, on a grid without limits whose cells are `cellSize` units wide, a number or a `{width, height}` pair, with the first cell at the origin. The cells come in order from the start, as `{x = column, y = row, distance}` tables. The field `distance` is how far along the segment it enters the cell, `0` for the first one. Unlike [`spatial2d.line`](#spatial2dlinex1-y1-x2-y2), it lists every cell the segment touches, which suits lasers, bullets and the highlight of tiles. A segment through the exact corner of four cells steps along x first.
+
+A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`. A segment beyond the 32-bit range of cells raises `A grid ray must stay within the 32-bit range of cells.`, a segment whose length is not finite raises `A ray across an unbounded grid needs a finite length.`, and a segment across more than 65536 cells raises `A grid traversal lists at most 65536 cells.`
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+for _, cell in ipairs(spatial2d.traverseGrid({5, 5}, {35, 17}, 10)) do
+    print(cell.x, cell.y, cell.distance)
+end
+```
+
+#### spatial2d.line(x1, y1, x2, y2)
+
+Returns the cells of the Bresenham line from one cell to another, both included, as a list of `{x = column, y = row}` tables in order. A Bresenham line takes one cell per step along its longer axis, so it has no gaps and no doubled cells. A line of more than 1048576 cells raises `A line covers at most 1048576 cells.`
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+for _, cell in ipairs(spatial2d.line(0, 0, 5, 2)) do
+    print(cell.x, cell.y)
+end
+```
+
+#### spatial2d.circle(x, y, radius)
+
+Returns the outline of a circle of cells around the cell `x`, `y`, made with the midpoint circle algorithm. Each cell comes once, sorted by row and then by column. A radius of 0 gives the center alone, and a radius outside 0 to 65536 raises `A circle needs a radius from 0 to 65536 cells.`
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local ring = spatial2d.circle(10, 10, 4)
+print(#ring)
+```
+
+#### spatial2d.fieldOfView(grid, x, y, radius)
+
+Returns the cells of the grid that the cell `x`, `y` sees within `radius` cells, measured between cell centers, as a list of `{x, y}` tables. It uses the symmetric shadowcasting of Albert Ford: solid cells block sight and are visible themselves, and cells outside the grid count as solid. Sight is symmetric, so when an open cell sees another, the other sees it back, which keeps stealth fair.
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local map = spatial2d.newCellGrid(30, 20)
+map:set(12, 10, 1)
+local seen = {}
+for _, cell in ipairs(spatial2d.fieldOfView(map, 10, 10, 8)) do
+    seen[cell.y * 30 + cell.x] = true
+end
+print(seen[10 * 30 + 11], seen[10 * 30 + 14]) -- true nil
+```
+
+#### spatial2d.visibilityPolygon(origin, walls, bounds)
+
+Returns the outline of the area that the point `origin` sees among the wall segments, clipped to the rectangle `bounds`. The outline is a list of `Vec2` in order of increasing angle. It is the shape of a 2D light or of what a guard sees. Walls are segments such as `{{x1, y1}, {x2, y2}}`. Walls or bounds that are not finite raise `A visibility polygon needs finite walls and bounds.`, and an origin outside the bounds, or one that is not a number, raises `A visibility polygon needs an origin inside its bounds.`
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local spatial2d = require('haylen.spatial2d')
+
+local walls = {{{300, 200}, {300, 400}}, {{500, 100}, {600, 100}}}
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local light = spatial2d.visibilityPolygon({400, 300}, walls, {0, 0, 800, 600})
+        graphics2d.drawPolygon(light, '#40FFE080')
+    end,
+})
+```
+
+#### spatial2d.floodFill(grid, x, y, options)
+
+Returns the cells connected to the cell `x`, `y` that hold its value, starting with it, in breadth-first order, like the paint bucket of an image editor. A start outside the grid returns an empty list. The table `options` is optional.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `diagonal` | boolean | `false` | Also connects cells that only share a corner. |
+| `value` | integer | none | Paints the filled cells with this value. |
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local canvas = spatial2d.newCellGrid(16, 16)
+for row = 0, 15 do
+    canvas:set(8, row, 1)
+end
+local left = spatial2d.floodFill(canvas, 0, 0, {value = 2})
+print(#left, canvas:get(3, 3), canvas:get(12, 3)) -- 128 2 0
+```
+
+#### spatial2d.components(grid, options)
+
+Splits the grid into regions of connected cells that share a value, such as the islands of a map or the rooms of a dungeon. It returns two values: a new `CellGrid` with the region number of every cell, and the number of regions. Regions count from 1, in the order their first cell appears row by row. The table `options` is optional.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `diagonal` | boolean | `false` | Also joins cells that only share a corner. |
+| `background` | integer | none | Cells with this value form no region and get `0`. |
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local sea = spatial2d.newCellGrid(12, 8)
+sea:set(1, 1, 1)
+sea:set(2, 1, 1)
+sea:set(8, 5, 1)
+local islands, count = spatial2d.components(sea, {background = 0})
+print(count, islands:get(2, 1), islands:get(8, 5)) -- 2 1 2
+```
+
+### Overlap worlds
+
+An overlap world keeps entities that each show one set of boxes, such as the body, hit and grab boxes of one frame of a fighter. Every fixed step, it lists the pairs of boxes that reach each other, for games that resolve their own hits without physics bodies. The [spatial guide](../2d/spatial.md#overlap-worlds) explains when to use one.
+
+A box reaches another box when three things hold:
+
+- Its `mask` shares a bit with the `layers` of the other box. Teams and kinds of attacks are bits that the app chooses, so the world holds no rule of combat.
+- Their rectangles overlap.
+- Their entities stand within the sum of the `depth` reaches of the two boxes. A world of depth rows, such as the belt of a brawler, keeps fighters on far rows apart, and a world with every depth at 0 is plain 2D.
+
+A box rectangle is relative to the origin of an entity that faces right. A mirrored entity places the box `x, y, width, height` at `-x - width, y`. Contacts come in the order the entities were added, then by box, whatever moved and whatever found the pairs, so results repeat in replays. Entities, sets and boxes count from 1. An id that is not an integer of 32 bits raises `bad argument #1 to 'place' (an id is an integer of 32 bits)`, with the position and the name of the method.
 
 ## HashGrid2D
 
@@ -386,137 +529,6 @@ stars:set('sun', 0, 0, 10)
 stars:set('comet', 300, 40)
 stars:build()
 print(stars.built, stars:kNearest(290, 40, 1)[1]) -- true comet
-```
-
-## Grid algorithms
-
-The grid algorithms work on a [`CellGrid`](#cellgrid), a grid of integer cells such as a tile map or the map of a generator of [`haylen.procedural2d`](procedural2d.md). Cells count from 0 by column and row. Unless an algorithm compares values, `0` is open ground and any other value is solid.
-
-### spatial2d.raycastGrid(grid, from, to, cellSize)
-
-Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-local walls = spatial2d.newCellGrid(20, 15)
-walls:set(8, 3, 1)
-local hit = spatial2d.raycastGrid(walls, {40, 56}, {600, 56}, 16)
-print(hit.column, hit.row, hit.x, hit.normalX) -- 8 3 128.0 -1.0
-```
-
-### spatial2d.traverseGrid(from, to, cellSize)
-
-Returns every cell that the segment from `from` to `to` crosses, on a grid without limits whose cells are `cellSize` units wide, a number or a `{width, height}` pair, with the first cell at the origin. The cells come in order from the start, as `{x = column, y = row, distance}` tables. The field `distance` is how far along the segment it enters the cell, `0` for the first one. Unlike [`spatial2d.line`](#spatial2dlinex1-y1-x2-y2), it lists every cell the segment touches, which suits lasers, bullets and the highlight of tiles. A segment through the exact corner of four cells steps along x first.
-
-A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`. A segment beyond the 32-bit range of cells raises `A grid ray must stay within the 32-bit range of cells.`, a segment whose length is not finite raises `A ray across an unbounded grid needs a finite length.`, and a segment across more than 65536 cells raises `A grid traversal lists at most 65536 cells.`
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-for _, cell in ipairs(spatial2d.traverseGrid({5, 5}, {35, 17}, 10)) do
-    print(cell.x, cell.y, cell.distance)
-end
-```
-
-### spatial2d.line(x1, y1, x2, y2)
-
-Returns the cells of the Bresenham line from one cell to another, both included, as a list of `{x = column, y = row}` tables in order. A Bresenham line takes one cell per step along its longer axis, so it has no gaps and no doubled cells. A line of more than 1048576 cells raises `A line covers at most 1048576 cells.`
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-for _, cell in ipairs(spatial2d.line(0, 0, 5, 2)) do
-    print(cell.x, cell.y)
-end
-```
-
-### spatial2d.circle(x, y, radius)
-
-Returns the outline of a circle of cells around the cell `x`, `y`, made with the midpoint circle algorithm. Each cell comes once, sorted by row and then by column. A radius of 0 gives the center alone, and a radius outside 0 to 65536 raises `A circle needs a radius from 0 to 65536 cells.`
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-local ring = spatial2d.circle(10, 10, 4)
-print(#ring)
-```
-
-### spatial2d.fieldOfView(grid, x, y, radius)
-
-Returns the cells of the grid that the cell `x`, `y` sees within `radius` cells, measured between cell centers, as a list of `{x, y}` tables. It uses the symmetric shadowcasting of Albert Ford: solid cells block sight and are visible themselves, and cells outside the grid count as solid. Sight is symmetric, so when an open cell sees another, the other sees it back, which keeps stealth fair.
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-local map = spatial2d.newCellGrid(30, 20)
-map:set(12, 10, 1)
-local seen = {}
-for _, cell in ipairs(spatial2d.fieldOfView(map, 10, 10, 8)) do
-    seen[cell.y * 30 + cell.x] = true
-end
-print(seen[10 * 30 + 11], seen[10 * 30 + 14]) -- true nil
-```
-
-### spatial2d.visibilityPolygon(origin, walls, bounds)
-
-Returns the outline of the area that the point `origin` sees among the wall segments, clipped to the rectangle `bounds`. The outline is a list of `Vec2` in order of increasing angle. It is the shape of a 2D light or of what a guard sees. Walls are segments such as `{{x1, y1}, {x2, y2}}`. Walls or bounds that are not finite raise `A visibility polygon needs finite walls and bounds.`, and an origin outside the bounds, or one that is not a number, raises `A visibility polygon needs an origin inside its bounds.`
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local spatial2d = require('haylen.spatial2d')
-
-local walls = {{{300, 200}, {300, 400}}, {{500, 100}, {600, 100}}}
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        local light = spatial2d.visibilityPolygon({400, 300}, walls, {0, 0, 800, 600})
-        graphics2d.drawPolygon(light, '#40FFE080')
-    end,
-})
-```
-
-### spatial2d.floodFill(grid, x, y, options)
-
-Returns the cells connected to the cell `x`, `y` that hold its value, starting with it, in breadth-first order, like the paint bucket of an image editor. A start outside the grid returns an empty list. The table `options` is optional.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `diagonal` | boolean | `false` | Also connects cells that only share a corner. |
-| `value` | integer | none | Paints the filled cells with this value. |
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-local canvas = spatial2d.newCellGrid(16, 16)
-for row = 0, 15 do
-    canvas:set(8, row, 1)
-end
-local left = spatial2d.floodFill(canvas, 0, 0, {value = 2})
-print(#left, canvas:get(3, 3), canvas:get(12, 3)) -- 128 2 0
-```
-
-### spatial2d.components(grid, options)
-
-Splits the grid into regions of connected cells that share a value, such as the islands of a map or the rooms of a dungeon. It returns two values: a new `CellGrid` with the region number of every cell, and the number of regions. Regions count from 1, in the order their first cell appears row by row. The table `options` is optional.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `diagonal` | boolean | `false` | Also joins cells that only share a corner. |
-| `background` | integer | none | Cells with this value form no region and get `0`. |
-
-```lua
-local spatial2d = require('haylen.spatial2d')
-
-local sea = spatial2d.newCellGrid(12, 8)
-sea:set(1, 1, 1)
-sea:set(2, 1, 1)
-sea:set(8, 5, 1)
-local islands, count = spatial2d.components(sea, {background = 0})
-print(count, islands:get(2, 1), islands:get(8, 5)) -- 2 1 2
 ```
 
 ## CellGrid
@@ -680,18 +692,6 @@ islands:unite(1, 2)
 islands:reset(50)
 print(islands.size, islands.setCount, islands:connected(1, 2)) -- 50 50 false
 ```
-
-## Overlap worlds
-
-An overlap world keeps entities that each show one set of boxes, such as the body, hit and grab boxes of one frame of a fighter. Every fixed step, it lists the pairs of boxes that reach each other, for games that resolve their own hits without physics bodies. The [spatial guide](../2d/spatial.md#overlap-worlds) explains when to use one.
-
-A box reaches another box when three things hold:
-
-- Its `mask` shares a bit with the `layers` of the other box. Teams and kinds of attacks are bits that the app chooses, so the world holds no rule of combat.
-- Their rectangles overlap.
-- Their entities stand within the sum of the `depth` reaches of the two boxes. A world of depth rows, such as the belt of a brawler, keeps fighters on far rows apart, and a world with every depth at 0 is plain 2D.
-
-A box rectangle is relative to the origin of an entity that faces right. A mirrored entity places the box `x, y, width, height` at `-x - width, y`. Contacts come in the order the entities were added, then by box, whatever moved and whatever found the pairs, so results repeat in replays. Entities, sets and boxes count from 1. An id that is not an integer of 32 bits raises `bad argument #1 to 'place' (an id is an integer of 32 bits)`, with the position and the name of the method.
 
 ## OverlapWorld
 

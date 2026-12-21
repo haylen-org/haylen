@@ -6,10 +6,6 @@ The module `haylen.physics3d` makes 3D physics worlds in meters, which Jolt Phys
 local physics3d = require('haylen.physics3d')
 ```
 
-## Units
-
-Every distance and position is in meters, every speed in meters per second, every time in seconds, every mass in kilograms, every density in kilograms per cubic meter and gravity in meters per second squared, with `y` up, as the [units of 3D](../3d/coordinates.md#units) list. The memory of a step is in megabytes. Vertices, triangles and samples count from one, like a Lua array.
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes.
@@ -52,6 +48,193 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.detachTree(tree)`](#physics3ddetachtreetree) | Nothing | [Vehicle3D](#vehicle3d) |
 | [`physics3d.body(component)`](#physics3dbodycomponent) | A [`Body3D`](#body3d) or `nil` | [The body component](#the-body-component) |
 | [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
+
+### Units
+
+Every distance and position is in meters, every speed in meters per second, every time in seconds, every mass in kilograms, every density in kilograms per cubic meter and gravity in meters per second squared, with `y` up, as the [units of 3D](../3d/coordinates.md#units) list. The memory of a step is in megabytes. Vertices, triangles and samples count from one, like a Lua array.
+
+### The body component
+
+The `body` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
+
+```lua
+local tree = nodes3d.newTree()
+physics3d.attachTree(tree, world)
+local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
+```
+
+#### physics3d.body(component)
+
+Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
+
+#### Body component properties
+
+The properties of the `body` component, which `node:addComponent('body', options)` takes and `component:set` changes.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | string | `'dynamic'` | `'static'`, `'kinematic'` or `'dynamic'`. |
+| `shape` | string | `'box'` | `'box'`, `'sphere'`, `'capsule'` or `'cylinder'`. |
+| `size` | Vec3 | `(1, 1, 1)` | The size of a box in meters, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. |
+| `mass` | number or nil | the mass of the shape | The mass in kilograms. |
+| `friction`, `restitution` | number | `0.2`, `0` | The friction and the bounce of the body. |
+| `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
+| `gravityScale` | number | `1` | How much gravity pulls the body. |
+| `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
+
+Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
+
+### Contacts and events
+
+A world reports what happened in a step through the events that [`world:on`](#worldonevent-listener-options) connects to. The listeners run inside `world:step()`, after the bodies moved, on the thread of the frames, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. Within each kind the events come in the order of their bodies, so two runs that step alike report alike. The world gathers every event of a step before the first listener runs, so a listener may destroy bodies, or even step the world again, and every event of the step still arrives. The [guide](../3d/physics.md#contacts-and-events) explains which event suits what.
+
+The switches of each body decide the events it raises, as the options `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents` and `sleepEvents` of [`world:addBody`](#worldaddbodyoptions) list. A pair of bodies raises a contact event when either of them has the switch on, and a sensor reports a visitor when both have `sensorEvents` on.
+
+The two bodies of a contact come in an order that the world picks, so a listener looks for its body in both, and the normal always points from `first` toward `second`. Body values that listeners receive are new values every time, so compare them with `==` and keep the state of a body in `body.data`. A body that is gone, such as the body of a contact that ended because it was destroyed, arrives as `nil`.
+
+#### Contact tables
+
+The listeners of contacts and hits receive the two bodies and a table that tells what the contact did in the step.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec3 or nil | The first point of the contact, or `nil` for a contact that ended. |
+| `normal` | Vec3 | The direction from the first body toward the second, a unit vector, or zero for a contact that ended. |
+| `speed` | number | How fast the bodies closed in along the normal before the step solved them, in meters per second, the fastest over the points. It is about 0 for bodies at rest. With several `collisionSteps`, each one measures its contacts with the velocities it began with. |
+| `tangentImpulse` | number | The impulse of friction that the solver applied along the surface to the whole contact in the last collision step, in newton seconds. Friction is solved and reported for each contact, not for each point, so the points carry only their normal impulses. It is 0 for a contact that ended. |
+| `points` | list | The up to four points of the contact, each a table with `point`, a Vec3, `separation`, how far apart the bodies are there along the normal in meters, negative while they overlap and positive for a gap that the solver already watches, and `normalImpulse`, the impulse along the normal that the solver applied there in the last collision step, in newton seconds. A contact that ended has none. |
+
+The normal impulse of a body at rest is its weight over one collision step, so a pressure plate or a scale reads the weight that rests on it, the normal impulse of an impact tells how hard it was, and the tangent impulse of the contact tells how hard friction holds or drags a body, such as a crate on a slope or tires that grip.
+
+```lua
+world:on('contactBegin', function(first, second, contact)
+    local impulse = 0
+    for _, point in ipairs(contact.points) do
+        impulse = impulse + point.normalImpulse
+    end
+    if impulse > 50 then
+        sounds.thud:play({volume = math.min(1, impulse / 500)})
+    end
+end)
+```
+
+#### contactBegin(first, second, contact)
+
+Called when two solid bodies start touching, with the [contact table](#contact-tables) of the step that found the contact.
+
+```lua
+world:on('contactBegin', function(first, second, contact)
+    local up = first == hero and -contact.normal.y or contact.normal.y
+    if (first == hero or second == hero) and up > 0.7 then
+        hero.data.grounded = true
+    end
+end)
+```
+
+#### contactPersist(first, second, contact)
+
+Called in every step while two solid bodies keep touching, once for the pair whatever the parts of them that touch, when either body has `persistEvents` on. A body that sleeps raises none until it wakes.
+
+```lua
+world:on('contactPersist', function(first, second, contact)
+    if second == conveyor then
+        first:applyForce({8, 0, 0})
+    end
+end)
+```
+
+#### contactEnd(first, second, contact)
+
+Called when two solid bodies stop touching. The contact table has no point, normal or speed. A pair whose body falls asleep still touches, so it raises no end, and when the body wakes the contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
+
+```lua
+world:on('contactEnd', function(first, second)
+    if first == hero or second == hero then
+        hero.data.grounded = false
+    end
+end)
+```
+
+#### hit(first, second, contact)
+
+Called when two solid bodies start touching faster than the `hitThreshold` of the world, one meter per second unless the world sets it, when either body has `hitEvents` on. It suits impact sounds, sparks and damage.
+
+```lua
+world:on('hit', function(first, second, contact)
+    sounds.clank:play({volume = math.min(1, contact.speed / 10)})
+end)
+```
+
+#### sensorBegin(sensor, visitor)
+
+Called when a body starts to overlap a sensor, with the sensor first.
+
+```lua
+world:on('sensorBegin', function(sensor, visitor)
+    if sensor == finish and visitor == hero then
+        scene.push(results)
+    end
+end)
+```
+
+#### sensorEnd(sensor, visitor)
+
+Called when a body stops overlapping a sensor, with the same arguments as `sensorBegin`.
+
+```lua
+world:on('sensorEnd', function(sensor, visitor)
+    visitor.gravityScale = 1
+end)
+```
+
+#### bodyWake(body)
+
+Called for every body with `sleepEvents` on that woke, in the step or since the step before, such as a body that the app woke or a body that was just made awake.
+
+```lua
+world:on('bodyWake', function(body)
+    body.data.model.visible = true
+end)
+```
+
+#### bodySleep(body)
+
+Called for every body with `sleepEvents` on that fell asleep in the step, such as debris that can stop being drawn as dynamic.
+
+```lua
+world:on('bodySleep', function(body)
+    body.data.settled = true
+end)
+```
+
+### Backends and categories
+
+These functions name the backends that simulate worlds and the collision categories that bodies take.
+
+#### physics3d.backends()
+
+Returns the names of the registered backends in alphabetical order, such as `{'jolt'}`. The built-in backend is `jolt`, and a C++ plugin may register and select another one, as the [guide](../3d/physics.md#backends) explains. A world and a shape take the selected backend unless the option `backend` names another, so one app simulates some worlds with one backend and others with another, each world with shapes of its own backend.
+
+```lua
+local physics3d = require('haylen.physics3d')
+
+print(table.concat(physics3d.backends(), ', ')) -- acme, jolt
+local world = physics3d.newWorld({backend = 'acme'})
+local crate = physics3d.newBox({1, 1, 1}, {backend = 'acme'})
+world:addBody({shape = crate, position = {0, 2, 0}})
+```
+
+#### physics3d.category(name)
+
+Returns the bit of a category that `physics3d.categories` of `haylen.json` names, 1 for the first name, 2 for the second, 4 for the third and so on. A name that the list lacks raises a sentence with the names it has.
+
+```lua
+local player = physics3d.category('player')
+```
+
+#### physics3d.categories()
+
+Returns the names of the categories of `physics3d.categories` in `haylen.json`, in the order of their bits.
 
 ## PhysicsWorld3D
 
@@ -277,6 +460,236 @@ world.gravity = {0, -3.71, 0}
 world.velocitySteps = 14
 ```
 
+### Queries
+
+A world answers questions about what lies where, without changing anything. A ray cast finds what a line hits, a shape cast finds what a moving shape hits, and the overlap queries find what lies at a point, in a sphere, in a box or under a shape. The [guide](../3d/physics.md#finding-bodies) says which one to use for what.
+
+Every query refuses a point farther than a thousand kilometers from the origin on an axis, with a sentence that names the value, such as `The origin of a 3D physics query must be a point of finite numbers within a thousand kilometers of the origin.`. A ray may reach farther, and a ray without end, of length `math.huge`, reaches as far as the bodies of the world.
+
+#### Hit tables
+
+The ray casts and the shape casts return their hits as tables with these fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec3 | The hit point on the surface of the body. |
+| `normal` | Vec3 | The normal of that surface, a unit vector that faces the cast. |
+| `distance` | number | How far the cast traveled to the hit, in meters. |
+| `fraction` | number | How far along the cast the hit is, from 0 at its start to 1 at its end, and 0 for a ray without end. |
+| `body` | Body3D | The body that the cast hit. |
+| `shape` | integer or nil | The part of a compound that the cast hit, counted from one, or `nil` for a body of another shape. |
+
+The point, the normal, the distance and the fraction are those of the hits of [`ray:cast`](math.md#raycastshape).
+
+#### Query filters
+
+Every query takes an optional filter table after its shape, or the keys of a filter in its options. An unknown key raises `Unknown option "<key>".`. A query that returns a list takes an optional table `results` as its last argument, which it fills from position 1, clears after the last item and returns, so a query that runs every frame with the same table makes no new list.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mask` | integer, string or list | every category | The categories that the query finds, as names of `physics3d.categories` or bits, like the `mask` of a body. A body is found when its category shares a bit with the mask. |
+| `sensors` | boolean | `false` | Whether the query finds sensors too. |
+| `ignore` | Body3D or list | none | The bodies that the query never finds, such as the character that casts the ray. |
+
+A mask that is neither names nor whole numbers of 32 bits raises `The option "mask" of a 3D physics query takes the names of categories or whole numbers of 32 bits.`, and a body to ignore of another world or that is gone raises `The bodies that a 3D physics query ignores must be live bodies of its world.`.
+
+```lua
+local physics3d = require('haylen.physics3d')
+local m = require('haylen.math')
+
+local sight = m.ray3dBetween(guard.position, player.position)
+local blocker = world:raycast(sight, {mask = 'walls', ignore = guard})
+local seen = blocker == nil
+```
+
+#### world:raycast(ray, filter)
+
+Returns the [hit](#hit-tables) of the `Ray3D` `ray` closest to its start, or `nil`. A ray that starts inside a solid body hits it at distance 0, and a ray of length 0 hits nothing. The function `m.ray3dFromView` of [`haylen.math`](math.md) makes the ray under the pointer.
+
+- A direction of another length than one raises `The direction of the ray of a 3D physics query must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.`.
+- A length that is negative or not a number raises `The length of the ray of a 3D physics query must be a number of zero or more, or "math.huge" for a ray without end.`.
+
+```lua
+local ray = m.ray3dFromView(viewProjection, pointer)
+local hit = world:raycast(ray)
+if hit then
+    selected = hit.body
+end
+```
+
+#### world:raycastAny(ray, filter)
+
+Returns a hit of the ray, or `nil`, and stops at the first hit it finds instead of the closest one, so it costs less where only a yes or a no matters, such as a line of sight.
+
+```lua
+local blocked = world:raycastAny(m.ray3dBetween(eye, target), {mask = 'walls'}) ~= nil
+```
+
+#### world:raycastAll(ray, filter, results)
+
+Returns the list of the hits of every surface that the ray enters, from its start, such as each wall that a bullet passes through.
+
+```lua
+for _, hit in ipairs(world:raycastAll(m.ray3d(muzzle, aim, 50))) do
+    hit.body:applyImpulse(aim * 4, hit.point)
+end
+```
+
+#### world:castShape(shape, position, motion, options)
+
+Moves the `CollisionShape3D` `shape` from `position` by the `Vec3` `motion` and returns the [hit](#hit-tables) closest to the start, or `nil`. A shape that overlaps a body where it starts hits it at the fraction 0, and a shape that does not move hits nothing. The table `options` takes `rotation`, a `Quat`, with the keys of a [filter](#query-filters).
+
+- A mesh, a heightfield or a plane raises `A 3D physics query takes a shape with a volume, and a <kind> has none. Give the query a convex shape or a compound of convex shapes.`.
+- A motion longer than two thousand kilometers raises `The motion of a shape of a 3D physics query must be a vector of finite numbers no longer than two thousand kilometers.`.
+- A rotation of another length than one raises `The rotation of a 3D physics query must be a quaternion of length one.`.
+
+```lua
+local feet = physics3d.newSphere(0.3)
+local ground = world:castShape(feet, hero.position, {0, -0.5, 0}, {ignore = hero})
+local grounded = ground ~= nil and ground.normal.y > 0.7
+```
+
+#### world:castShapeAny(shape, position, motion, options)
+
+Returns a hit of the moving shape, or `nil`, and stops at the first hit it finds.
+
+```lua
+local free = world:castShapeAny(crate, spawn, {0, -2, 0}) == nil
+```
+
+#### world:castShapeAll(shape, position, motion, options, results)
+
+Returns the list of every hit of the moving shape, from its start.
+
+```lua
+local swept = world:castShapeAll(blade, hand, {0, 0, -1.5}, {ignore = knight})
+```
+
+#### world:collideShape(shape, position, options, results)
+
+Returns the list of every part of a body that the shape overlaps where it stands, as tables with `body`, `point`, `normal`, `depth` and `shape`, the part of a compound counted from one. The point is the deepest point of the overlap on the surface of the body. The normal is the unit normal of that surface, which points the way that pushes the shape out of the body. The field `depth` is how deep the shape reaches into the body, in meters. The table `options` takes `rotation` with the keys of a [filter](#query-filters).
+
+```lua
+for _, overlap in ipairs(world:collideShape(crate, spawn, {rotation = turn})) do
+    spawn = spawn + overlap.normal * overlap.depth
+end
+```
+
+#### world:overlapShape(shape, position, options, results)
+
+Returns the list of the bodies that the shape overlaps where it stands, each once, such as the bodies in the swing of a sword.
+
+```lua
+local struck = world:overlapShape(blade, hand, {rotation = swing})
+```
+
+#### world:queryPoint(point, filter, results)
+
+Returns the list of the bodies whose shape holds the point. A mesh, a heightfield and a plane hold no point, since they have no inside.
+
+```lua
+local inside = world:queryPoint(cursor, {sensors = true})
+```
+
+#### world:querySphere(sphere, filter, results)
+
+Returns the list of the bodies whose shape overlaps the `Sphere3D` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
+
+```lua
+for _, body in ipairs(world:querySphere(m.sphere3d(blast, 4))) do
+    if body.type == 'dynamic' then
+        body:applyImpulse((body.position - blast):normalized() * 30)
+    end
+end
+```
+
+#### world:queryBox(box, filter, results)
+
+Returns the list of the bodies whose bounds overlap the `Box3D` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
+
+```lua
+local candidates = world:queryBox(m.box3d(dragStart:min(dragEnd), dragStart:max(dragEnd)))
+```
+
+#### world:raycastBatch(batch, filter)
+
+Casts every ray of a [`RayBatch3D`](#raybatch3d) and keeps the closest hit of each one in the batch. The rays spread over the workers of the job system, so thousands of rays, such as the sensors of many agents, cost a fraction of separate calls. The batch keeps the world, which hands out the bodies of its hits.
+
+```lua
+world:raycastBatch(lidar, {mask = 'walls'})
+```
+
+#### world:raycastBatchAsync(batch, filter)
+
+Casts the batch on the workers while the frames go on and returns a promise that resolves with the batch once every ray is cast. Until then the batch takes no change. A call that changes the world, such as a step, first finishes the casts, so the batch always sees the world as it was when the call began.
+
+The filter also takes two keys of the call, which `world:raycastBatch` does not take:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
+| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
+
+```lua
+async.spawn(function()
+    local cast = world:raycastBatchAsync(lidar):await()
+    cast:readHits(points)
+end)
+```
+
+### Explosions
+
+#### world:explode(options)
+
+Pushes the dynamic bodies around a point away from it at once and returns a list of `{body, point, impulse}` tables, with the point of each body that the blast reached and the impulse it took, a Vec3. A ray from the center toward each body finds the point of its surface that faces the blast, so a body hit off its middle spins. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive or an impulse that is not finite raises `An explosion needs a positive and finite "radius" and a finite "impulse".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `center` | Vec3 | `{0, 0, 0}` | The center of the blast. |
+| `radius` | number | `5` | The reach of the blast in meters. |
+| `impulse` | number | `100` | The impulse at the center in newton seconds. |
+| `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
+| `occlusion` | boolean | `false` | Spares the bodies behind other bodies, as seen from the center. A body that holds the center shields every other. |
+| `mask` | string, integer or list | every category | The categories of the bodies that the blast reaches and that shield others. |
+
+```lua
+for _, hit in ipairs(world:explode({center = barrel.position, radius = 6, impulse = 400, occlusion = true})) do
+    hit.body.data.health = hit.body.data.health - hit.impulse:length()
+end
+```
+
+### Senses
+
+The senses give the agents of a world what they see and hear, and publish it into the [perception](ai.md#perceptions) of each agent. A [sight](#sight3d) and a [hearing](#hearing3d) sit on the body of an agent, look and listen after every step of the world in C++, and the perception calls its listeners as `world:step` returns. The sights of a step cast their rays of line of sight together on the job system, so a world of a thousand guards makes no call of Lua for each one. Teams are the collision categories of the bodies. The [AI guide](../core/ai.md#perception) explains how senses, memory and decisions fit together.
+
+#### world:reportNoise(position, options)
+
+Reports a noise at the `Vec3` `position`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `range` | number | `10` | How far the noise carries, in meters. |
+| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
+| `source` | Body3D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
+| `team` | string, integer or list | the category of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
+
+- A range of zero or less raises `The range of a noise must be a finite number of meters above zero.`.
+- A loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`.
+- A source of another world raises `The source of a noise must be a live body of the world of its senses.`.
+
+```lua
+function level:fixedUpdate(seconds)
+    if self.player.linearVelocity:length() > 4 then
+        self.world:reportNoise(self.player.position, {range = 12, source = self.player})
+    end
+    self.world:step(seconds)
+end
+```
+
+#### Senses3D
+
+A `Senses3D`, named `haylen.Senses3D` in messages, holds the sights, hearings and noises of one world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
+
 ## BodyList3D
 
 A `BodyList3D`, named `haylen.BodyList3D` in messages, is an ordered list of bodies of one world, which [`world:newBodyList`](#worldnewbodylistbodies) makes. The engine reads it in place, so `world:readTransforms` and `world:writeTransforms` walk no Lua table and a frame that hands thousands of bodies over runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
@@ -315,183 +728,6 @@ print(type(saved)) -- userdata
 ## StepHooks3D
 
 A `StepHooks3D`, named `haylen.StepHooks3D` in messages, holds the step hooks that [`world:addStepHook`](#worldaddstephookphase-hook-options) adds to a world. The world keeps it for itself, so an app never holds one. It has no methods or properties, and the world adds and removes its hooks.
-
-## Queries
-
-A world answers questions about what lies where, without changing anything. A ray cast finds what a line hits, a shape cast finds what a moving shape hits, and the overlap queries find what lies at a point, in a sphere, in a box or under a shape. The [guide](../3d/physics.md#finding-bodies) says which one to use for what.
-
-Every query refuses a point farther than a thousand kilometers from the origin on an axis, with a sentence that names the value, such as `The origin of a 3D physics query must be a point of finite numbers within a thousand kilometers of the origin.`. A ray may reach farther, and a ray without end, of length `math.huge`, reaches as far as the bodies of the world.
-
-### Hit tables
-
-The ray casts and the shape casts return their hits as tables with these fields.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `point` | Vec3 | The hit point on the surface of the body. |
-| `normal` | Vec3 | The normal of that surface, a unit vector that faces the cast. |
-| `distance` | number | How far the cast traveled to the hit, in meters. |
-| `fraction` | number | How far along the cast the hit is, from 0 at its start to 1 at its end, and 0 for a ray without end. |
-| `body` | Body3D | The body that the cast hit. |
-| `shape` | integer or nil | The part of a compound that the cast hit, counted from one, or `nil` for a body of another shape. |
-
-The point, the normal, the distance and the fraction are those of the hits of [`ray:cast`](math.md#raycastshape).
-
-### Query filters
-
-Every query takes an optional filter table after its shape, or the keys of a filter in its options. An unknown key raises `Unknown option "<key>".`. A query that returns a list takes an optional table `results` as its last argument, which it fills from position 1, clears after the last item and returns, so a query that runs every frame with the same table makes no new list.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `mask` | integer, string or list | every category | The categories that the query finds, as names of `physics3d.categories` or bits, like the `mask` of a body. A body is found when its category shares a bit with the mask. |
-| `sensors` | boolean | `false` | Whether the query finds sensors too. |
-| `ignore` | Body3D or list | none | The bodies that the query never finds, such as the character that casts the ray. |
-
-A mask that is neither names nor whole numbers of 32 bits raises `The option "mask" of a 3D physics query takes the names of categories or whole numbers of 32 bits.`, and a body to ignore of another world or that is gone raises `The bodies that a 3D physics query ignores must be live bodies of its world.`.
-
-```lua
-local physics3d = require('haylen.physics3d')
-local m = require('haylen.math')
-
-local sight = m.ray3dBetween(guard.position, player.position)
-local blocker = world:raycast(sight, {mask = 'walls', ignore = guard})
-local seen = blocker == nil
-```
-
-### world:raycast(ray, filter)
-
-Returns the [hit](#hit-tables) of the `Ray3D` `ray` closest to its start, or `nil`. A ray that starts inside a solid body hits it at distance 0, and a ray of length 0 hits nothing. The function `m.ray3dFromView` of [`haylen.math`](math.md) makes the ray under the pointer.
-
-- A direction of another length than one raises `The direction of the ray of a 3D physics query must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.`.
-- A length that is negative or not a number raises `The length of the ray of a 3D physics query must be a number of zero or more, or "math.huge" for a ray without end.`.
-
-```lua
-local ray = m.ray3dFromView(viewProjection, pointer)
-local hit = world:raycast(ray)
-if hit then
-    selected = hit.body
-end
-```
-
-### world:raycastAny(ray, filter)
-
-Returns a hit of the ray, or `nil`, and stops at the first hit it finds instead of the closest one, so it costs less where only a yes or a no matters, such as a line of sight.
-
-```lua
-local blocked = world:raycastAny(m.ray3dBetween(eye, target), {mask = 'walls'}) ~= nil
-```
-
-### world:raycastAll(ray, filter, results)
-
-Returns the list of the hits of every surface that the ray enters, from its start, such as each wall that a bullet passes through.
-
-```lua
-for _, hit in ipairs(world:raycastAll(m.ray3d(muzzle, aim, 50))) do
-    hit.body:applyImpulse(aim * 4, hit.point)
-end
-```
-
-### world:castShape(shape, position, motion, options)
-
-Moves the `CollisionShape3D` `shape` from `position` by the `Vec3` `motion` and returns the [hit](#hit-tables) closest to the start, or `nil`. A shape that overlaps a body where it starts hits it at the fraction 0, and a shape that does not move hits nothing. The table `options` takes `rotation`, a `Quat`, with the keys of a [filter](#query-filters).
-
-- A mesh, a heightfield or a plane raises `A 3D physics query takes a shape with a volume, and a <kind> has none. Give the query a convex shape or a compound of convex shapes.`.
-- A motion longer than two thousand kilometers raises `The motion of a shape of a 3D physics query must be a vector of finite numbers no longer than two thousand kilometers.`.
-- A rotation of another length than one raises `The rotation of a 3D physics query must be a quaternion of length one.`.
-
-```lua
-local feet = physics3d.newSphere(0.3)
-local ground = world:castShape(feet, hero.position, {0, -0.5, 0}, {ignore = hero})
-local grounded = ground ~= nil and ground.normal.y > 0.7
-```
-
-### world:castShapeAny(shape, position, motion, options)
-
-Returns a hit of the moving shape, or `nil`, and stops at the first hit it finds.
-
-```lua
-local free = world:castShapeAny(crate, spawn, {0, -2, 0}) == nil
-```
-
-### world:castShapeAll(shape, position, motion, options, results)
-
-Returns the list of every hit of the moving shape, from its start.
-
-```lua
-local swept = world:castShapeAll(blade, hand, {0, 0, -1.5}, {ignore = knight})
-```
-
-### world:collideShape(shape, position, options, results)
-
-Returns the list of every part of a body that the shape overlaps where it stands, as tables with `body`, `point`, `normal`, `depth` and `shape`, the part of a compound counted from one. The point is the deepest point of the overlap on the surface of the body. The normal is the unit normal of that surface, which points the way that pushes the shape out of the body. The field `depth` is how deep the shape reaches into the body, in meters. The table `options` takes `rotation` with the keys of a [filter](#query-filters).
-
-```lua
-for _, overlap in ipairs(world:collideShape(crate, spawn, {rotation = turn})) do
-    spawn = spawn + overlap.normal * overlap.depth
-end
-```
-
-### world:overlapShape(shape, position, options, results)
-
-Returns the list of the bodies that the shape overlaps where it stands, each once, such as the bodies in the swing of a sword.
-
-```lua
-local struck = world:overlapShape(blade, hand, {rotation = swing})
-```
-
-### world:queryPoint(point, filter, results)
-
-Returns the list of the bodies whose shape holds the point. A mesh, a heightfield and a plane hold no point, since they have no inside.
-
-```lua
-local inside = world:queryPoint(cursor, {sensors = true})
-```
-
-### world:querySphere(sphere, filter, results)
-
-Returns the list of the bodies whose shape overlaps the `Sphere3D` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
-
-```lua
-for _, body in ipairs(world:querySphere(m.sphere3d(blast, 4))) do
-    if body.type == 'dynamic' then
-        body:applyImpulse((body.position - blast):normalized() * 30)
-    end
-end
-```
-
-### world:queryBox(box, filter, results)
-
-Returns the list of the bodies whose bounds overlap the `Box3D` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
-
-```lua
-local candidates = world:queryBox(m.box3d(dragStart:min(dragEnd), dragStart:max(dragEnd)))
-```
-
-### world:raycastBatch(batch, filter)
-
-Casts every ray of a [`RayBatch3D`](#raybatch3d) and keeps the closest hit of each one in the batch. The rays spread over the workers of the job system, so thousands of rays, such as the sensors of many agents, cost a fraction of separate calls. The batch keeps the world, which hands out the bodies of its hits.
-
-```lua
-world:raycastBatch(lidar, {mask = 'walls'})
-```
-
-### world:raycastBatchAsync(batch, filter)
-
-Casts the batch on the workers while the frames go on and returns a promise that resolves with the batch once every ray is cast. Until then the batch takes no change. A call that changes the world, such as a step, first finishes the casts, so the batch always sees the world as it was when the call began.
-
-The filter also takes two keys of the call, which `world:raycastBatch` does not take:
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
-| `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
-
-```lua
-async.spawn(function()
-    local cast = world:raycastBatchAsync(lidar):await()
-    cast:readHits(points)
-end)
-```
 
 ## RayBatch3D
 
@@ -751,27 +987,6 @@ pool:destroy()
 | `bounds` | Box | read | The box that holds the area in the world, with the highest crest of its waves. |
 | `bodyCount` | integer | read | The bodies that the last step acted on. |
 | `valid` | boolean | read | Whether the field and its world live. |
-
-## Explosions
-
-### world:explode(options)
-
-Pushes the dynamic bodies around a point away from it at once and returns a list of `{body, point, impulse}` tables, with the point of each body that the blast reached and the impulse it took, a Vec3. A ray from the center toward each body finds the point of its surface that faces the blast, so a body hit off its middle spins. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive or an impulse that is not finite raises `An explosion needs a positive and finite "radius" and a finite "impulse".`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `center` | Vec3 | `{0, 0, 0}` | The center of the blast. |
-| `radius` | number | `5` | The reach of the blast in meters. |
-| `impulse` | number | `100` | The impulse at the center in newton seconds. |
-| `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
-| `occlusion` | boolean | `false` | Spares the bodies behind other bodies, as seen from the center. A body that holds the center shields every other. |
-| `mask` | string, integer or list | every category | The categories of the bodies that the blast reaches and that shield others. |
-
-```lua
-for _, hit in ipairs(world:explode({center = barrel.position, radius = 6, impulse = 400, occlusion = true})) do
-    hit.body.data.health = hit.body.data.health - hit.impulse:length()
-end
-```
 
 ## Grabber3D
 
@@ -1384,37 +1599,6 @@ The inputs belong to the component, so they stay over a rebuild, and an input ou
 | --- | --- | --- |
 | `wheel(index)` | table | The state of the wheel at the place `index`, in the order of the children of the node, with the fields of [`vehicle:wheel`](#vehiclewheelindex). |
 
-## The body component
-
-The `body` component of a [3D node](nodes.md#component) builds a rigid body at the place of its node in the world that its tree is attached to with [`physics3d.attachTree`](#physics3dattachtreetree-world). A dynamic body moves its node after every update of the scene, blended between the last two steps in a world that interpolates, a kinematic body moves to its node over each frame, and a static body stays where it was built. Only the nodes of awake bodies are placed, so bodies at rest cost nothing, as the [guide](../3d/physics.md#bodies-made-of-nodes) explains. A change of a property builds the body again at the place of its node, and a body whose node is off waits for its node to turn on.
-
-```lua
-local tree = nodes3d.newTree()
-physics3d.attachTree(tree, world)
-local ball = tree:add({position = m.vec3(0, 4, 0)}):addComponent('body', {shape = 'sphere', size = m.vec3(0.5, 0.5, 0.5), restitution = 0.6})
-```
-
-### physics3d.body(component)
-
-Returns the [`Body3D`](#body3d) that a [`Component`](nodes.md#component) of the type `body` built, or `nil` while it waits for a world or for its node to turn on. A component of another type raises `A body of a node needs a component of the type "body".`.
-
-### Body component properties
-
-The properties of the `body` component, which `node:addComponent('body', options)` takes and `component:set` changes.
-
-| Property | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `type` | string | `'dynamic'` | `'static'`, `'kinematic'` or `'dynamic'`. |
-| `shape` | string | `'box'` | `'box'`, `'sphere'`, `'capsule'` or `'cylinder'`. |
-| `size` | Vec3 | `(1, 1, 1)` | The size of a box in meters, the diameter of a sphere in `x`, and the diameter in `x` and the height in `y` of a capsule or a cylinder. |
-| `mass` | number or nil | the mass of the shape | The mass in kilograms. |
-| `friction`, `restitution` | number | `0.2`, `0` | The friction and the bounce of the body. |
-| `linearDamping`, `angularDamping` | number | `0.05`, `0.05` | How fast the motion and the turn of the body slow down. |
-| `gravityScale` | number | `1` | How much gravity pulls the body. |
-| `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
-
-Another key raises `The "body" component has no property "<key>".`, a number that is not finite raises a sentence such as `The property "friction" of the "body" component takes a finite number.`, and a body that does not build, such as one of a size that is not positive, raises `The body of the node "<path>" does not build.` with the reason in the update that builds it.
-
 ## Boat3D
 
 A `Boat3D`, named `haylen.Boat3D` in messages, drives a dynamic body that floats on the water of a [`ForceField3D`](#forcefield3d) of the kind `'buoyancy'`: a propeller at a point of the hull pushes it and a rudder steers it by turning that push, while the water holds the hull more across its direction than along it. Its world runs it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how it moves. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D boat was destroyed.` once it is gone, and `The 3D physics world of the boat was destroyed.` once its world is gone.
@@ -1878,38 +2062,6 @@ Takes every body and joint that the physics made out of the world. Destroying a 
 | `joints` | list | read | Tables of `node` and `joint`, in the order of the nodes. |
 | `valid` | boolean | read | Whether the physics and its world live. |
 
-## Senses
-
-The senses give the agents of a world what they see and hear, and publish it into the [perception](ai.md#perceptions) of each agent. A [sight](#sight3d) and a [hearing](#hearing3d) sit on the body of an agent, look and listen after every step of the world in C++, and the perception calls its listeners as `world:step` returns. The sights of a step cast their rays of line of sight together on the job system, so a world of a thousand guards makes no call of Lua for each one. Teams are the collision categories of the bodies. The [AI guide](../core/ai.md#perception) explains how senses, memory and decisions fit together.
-
-### world:reportNoise(position, options)
-
-Reports a noise at the `Vec3` `position`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `range` | number | `10` | How far the noise carries, in meters. |
-| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
-| `source` | Body3D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
-| `team` | string, integer or list | the category of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
-
-- A range of zero or less raises `The range of a noise must be a finite number of meters above zero.`.
-- A loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`.
-- A source of another world raises `The source of a noise must be a live body of the world of its senses.`.
-
-```lua
-function level:fixedUpdate(seconds)
-    if self.player.linearVelocity:length() > 4 then
-        self.world:reportNoise(self.player.position, {range = 12, source = self.player})
-    end
-    self.world:step(seconds)
-end
-```
-
-### Senses3D
-
-A `Senses3D`, named `haylen.Senses3D` in messages, holds the sights, hearings and noises of one world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
-
 ## Sight3D
 
 A `Sight3D`, named `haylen.Sight3D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` meters of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`, so a target at the edge does not flicker. Each body in view is a stimulus of sight in its perception, with the category of the body as its team. Every member but `valid` and `destroy` raises `The 3D sense was destroyed.` once it is destroyed.
@@ -2213,144 +2365,6 @@ tween.to(door, 0.8, {rotation = m.fromAxisAngle(m.up(), math.pi / 2)}, {ease = '
 | `The option "mask" of a 3D body takes the names of categories or whole numbers of 32 bits.` | A category or mask that is neither. |
 | `The 3D physics world of the body was destroyed.` | A member of a body whose world was destroyed. |
 | `The shape of a 3D body was made by the 3D physics backend "<name>", and the world takes only shapes of its own backend "<name>".` | A shape of another backend. |
-
-## Contacts and events
-
-A world reports what happened in a step through the events that [`world:on`](#worldonevent-listener-options) connects to. The listeners run inside `world:step()`, after the bodies moved, on the thread of the frames, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. Within each kind the events come in the order of their bodies, so two runs that step alike report alike. The world gathers every event of a step before the first listener runs, so a listener may destroy bodies, or even step the world again, and every event of the step still arrives. The [guide](../3d/physics.md#contacts-and-events) explains which event suits what.
-
-The switches of each body decide the events it raises, as the options `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents` and `sleepEvents` of [`world:addBody`](#worldaddbodyoptions) list. A pair of bodies raises a contact event when either of them has the switch on, and a sensor reports a visitor when both have `sensorEvents` on.
-
-The two bodies of a contact come in an order that the world picks, so a listener looks for its body in both, and the normal always points from `first` toward `second`. Body values that listeners receive are new values every time, so compare them with `==` and keep the state of a body in `body.data`. A body that is gone, such as the body of a contact that ended because it was destroyed, arrives as `nil`.
-
-### Contact tables
-
-The listeners of contacts and hits receive the two bodies and a table that tells what the contact did in the step.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `point` | Vec3 or nil | The first point of the contact, or `nil` for a contact that ended. |
-| `normal` | Vec3 | The direction from the first body toward the second, a unit vector, or zero for a contact that ended. |
-| `speed` | number | How fast the bodies closed in along the normal before the step solved them, in meters per second, the fastest over the points. It is about 0 for bodies at rest. With several `collisionSteps`, each one measures its contacts with the velocities it began with. |
-| `tangentImpulse` | number | The impulse of friction that the solver applied along the surface to the whole contact in the last collision step, in newton seconds. Friction is solved and reported for each contact, not for each point, so the points carry only their normal impulses. It is 0 for a contact that ended. |
-| `points` | list | The up to four points of the contact, each a table with `point`, a Vec3, `separation`, how far apart the bodies are there along the normal in meters, negative while they overlap and positive for a gap that the solver already watches, and `normalImpulse`, the impulse along the normal that the solver applied there in the last collision step, in newton seconds. A contact that ended has none. |
-
-The normal impulse of a body at rest is its weight over one collision step, so a pressure plate or a scale reads the weight that rests on it, the normal impulse of an impact tells how hard it was, and the tangent impulse of the contact tells how hard friction holds or drags a body, such as a crate on a slope or tires that grip.
-
-```lua
-world:on('contactBegin', function(first, second, contact)
-    local impulse = 0
-    for _, point in ipairs(contact.points) do
-        impulse = impulse + point.normalImpulse
-    end
-    if impulse > 50 then
-        sounds.thud:play({volume = math.min(1, impulse / 500)})
-    end
-end)
-```
-
-### contactBegin(first, second, contact)
-
-Called when two solid bodies start touching, with the [contact table](#contact-tables) of the step that found the contact.
-
-```lua
-world:on('contactBegin', function(first, second, contact)
-    local up = first == hero and -contact.normal.y or contact.normal.y
-    if (first == hero or second == hero) and up > 0.7 then
-        hero.data.grounded = true
-    end
-end)
-```
-
-### contactPersist(first, second, contact)
-
-Called in every step while two solid bodies keep touching, once for the pair whatever the parts of them that touch, when either body has `persistEvents` on. A body that sleeps raises none until it wakes.
-
-```lua
-world:on('contactPersist', function(first, second, contact)
-    if second == conveyor then
-        first:applyForce({8, 0, 0})
-    end
-end)
-```
-
-### contactEnd(first, second, contact)
-
-Called when two solid bodies stop touching. The contact table has no point, normal or speed. A pair whose body falls asleep still touches, so it raises no end, and when the body wakes the contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
-
-```lua
-world:on('contactEnd', function(first, second)
-    if first == hero or second == hero then
-        hero.data.grounded = false
-    end
-end)
-```
-
-### hit(first, second, contact)
-
-Called when two solid bodies start touching faster than the `hitThreshold` of the world, one meter per second unless the world sets it, when either body has `hitEvents` on. It suits impact sounds, sparks and damage.
-
-```lua
-world:on('hit', function(first, second, contact)
-    sounds.clank:play({volume = math.min(1, contact.speed / 10)})
-end)
-```
-
-### sensorBegin(sensor, visitor)
-
-Called when a body starts to overlap a sensor, with the sensor first.
-
-```lua
-world:on('sensorBegin', function(sensor, visitor)
-    if sensor == finish and visitor == hero then
-        scene.push(results)
-    end
-end)
-```
-
-### sensorEnd(sensor, visitor)
-
-Called when a body stops overlapping a sensor, with the same arguments as `sensorBegin`.
-
-```lua
-world:on('sensorEnd', function(sensor, visitor)
-    visitor.gravityScale = 1
-end)
-```
-
-### bodyWake(body)
-
-Called for every body with `sleepEvents` on that woke, in the step or since the step before, such as a body that the app woke or a body that was just made awake.
-
-```lua
-world:on('bodyWake', function(body)
-    body.data.model.visible = true
-end)
-```
-
-### bodySleep(body)
-
-Called for every body with `sleepEvents` on that fell asleep in the step, such as debris that can stop being drawn as dynamic.
-
-```lua
-world:on('bodySleep', function(body)
-    body.data.settled = true
-end)
-```
-
-### Contact listeners in C++
-
-A C++ plugin takes part in the contacts of a world with a `physics3d::ContactListener3D`, which `World::addContactListener` adds. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world.
-
-```cpp
-class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
-  public:
-    bool validate(const haylen::physics3d::Body& first, const haylen::physics3d::Body& second) override {
-        return !dropping.contains(first.getId()) && !dropping.contains(second.getId());
-    }
-
-    std::unordered_set<std::uint32_t> dropping;
-};
-```
 
 ## CollisionShape3D
 
@@ -2730,31 +2744,160 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `A joint of the type "gear" takes as its joints two live hinges of its own world.` | A gear or a rack and pinion with other joints. |
 | `The axes of a 3D joint are "x", "y", "z", "rotationX", "rotationY" and "rotationZ".` | An unknown name in `axes`. |
 
-## Backends and categories
+## Errors
 
-These functions name the backends that simulate worlds and the collision categories that bodies take.
-
-### physics3d.backends()
-
-Returns the names of the registered backends in alphabetical order, such as `{'jolt'}`. The built-in backend is `jolt`, and a C++ plugin may register and select another one, as the [guide](../3d/physics.md#backends) explains. A world and a shape take the selected backend unless the option `backend` names another, so one app simulates some worlds with one backend and others with another, each world with shapes of its own backend.
-
-```lua
-local physics3d = require('haylen.physics3d')
-
-print(table.concat(physics3d.backends(), ', ')) -- acme, jolt
-local world = physics3d.newWorld({backend = 'acme'})
-local crate = physics3d.newBox({1, 1, 1}, {backend = 'acme'})
-world:addBody({shape = crate, position = {0, 2, 0}})
-```
-
-### physics3d.category(name)
-
-Returns the bit of a category that `physics3d.categories` of `haylen.json` names, 1 for the first name, 2 for the second, 4 for the third and so on. A name that the list lacks raises a sentence with the names it has.
-
-```lua
-local player = physics3d.category('player')
-```
-
-### physics3d.categories()
-
-Returns the names of the categories of `physics3d.categories` in `haylen.json`, in the order of their bits.
+| Message | Cause |
+| --- | --- |
+| `The 3D physics world was destroyed.` | Raised by [PhysicsWorld3D](#physicsworld3d), as its section explains. |
+| `Unknown option "<key>".` | Raised by `physics3d.newWorld`, as its section explains. |
+| `No 3D physics backend is named "<name>". The registered backends are "<names>".` | Raised by `physics3d.newWorld`, as its section explains. |
+| `A step of a 3D physics world takes a time of zero seconds or more.` | Raised by `world:step`, as its section explains. |
+| `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep", "jointBreak" and "destroyed".` | Raised by `world:on`, as its section explains. |
+| `This list of bodies belongs to another 3D physics world.` | Raised by `world:readTransforms`, as its section explains. |
+| `Body transforms need live bodies of this world.` | Raised by `world:readTransforms`, as its section explains. |
+| `Body transforms take seven floats for each body.` | Raised by `world:readTransforms`, as its section explains. |
+| `Only a 3D physics world made with "interpolate" blends the transforms of its bodies.` | Raised by `world:readTransforms`, as its section explains. |
+| `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` | Raised by `world:restore`, as its section explains. |
+| `No 3D physics world saved into this state. Save it with "save" before restoring it.` | Raised by `world:restore`, as its section explains. |
+| `The portable state of a 3D world is damaged or was not made by this version of Haylen.` | Raised by `world:decode`, as its section explains. |
+| `The portable state holds other bodies or joints than this 3D world. Restore it into a world that holds the same bodies and joints, made in the same order, such as a world that loads the same level and adds the same objects.` | Raised by `world:decode`, as its section explains. |
+| `The option "mask" of a 3D physics query takes the names of categories or whole numbers of 32 bits.` | Raised by [Query filters](#query-filters), as its section explains. |
+| `The bodies that a 3D physics query ignores must be live bodies of its world.` | Raised by [Query filters](#query-filters), as its section explains. |
+| `The direction of the ray of a 3D physics query must have a length of one. Make the ray with "ray3d" of "haylen.math", which scales its direction.` | Raised by `world:raycast`, as its section explains. |
+| `The length of the ray of a 3D physics query must be a number of zero or more, or "math.huge" for a ray without end.` | Raised by `world:raycast`, as its section explains. |
+| `A 3D physics query takes a shape with a volume, and a <kind> has none. Give the query a convex shape or a compound of convex shapes.` | Raised by `world:castShape`, as its section explains. |
+| `The motion of a shape of a 3D physics query must be a vector of finite numbers no longer than two thousand kilometers.` | Raised by `world:castShape`, as its section explains. |
+| `The rotation of a 3D physics query must be a quaternion of length one.` | Raised by `world:castShape`, as its section explains. |
+| `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.` | Raised by `world:querySphere`, as its section explains. |
+| `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.` | Raised by `world:queryBox`, as its section explains. |
+| `An explosion needs a positive and finite "radius" and a finite "impulse".` | Raised by `world:explode`, as its section explains. |
+| `The range of a noise must be a finite number of meters above zero.` | Raised by `world:reportNoise`, as its section explains. |
+| `The loudness of a noise must be a number from 0 to 1.` | Raised by `world:reportNoise`, as its section explains. |
+| `The source of a noise must be a live body of the world of its senses.` | Raised by `world:reportNoise`, as its section explains. |
+| `This 3D body belongs to another 3D physics world.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `The 3D physics body was destroyed.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `nil` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `A list holds no nil. Take a value out with "remove".` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `The list holds <count> values, so it has no position <index> to remove.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `The list is empty, so it has nothing to remove.` | Raised by [BodyList3D](#bodylist3d), as its section explains. |
+| `A 3D physics world casts the ray batch now, so it takes no change until the cast ends.` | Raised by [RayBatch3D](#raybatch3d), as its section explains. |
+| `A 3D physics world casts the ray batch now, so its hits are ready once the cast ends.` | Raised by [RayBatch3D](#raybatch3d), as its section explains. |
+| `A ray batch holds at most 1048576 rays.` | Raised by `physics3d.newRayBatch`, as its section explains. |
+| `The rays of a ray batch take seven floats for each ray: the origin, the direction and the length.` | Raised by `batch:writeRays`, as its section explains. |
+| `The hits of a ray batch take eight floats for each ray: whether it hit, the distance, the point and the normal.` | Raised by `batch:readHits`, as its section explains. |
+| `The 3D physics world of the cast was destroyed.` | Raised by [Raycast3D](#raycast3d), as its section explains. |
+| `The direction of a ray cast must be a vector of finite numbers that is not zero.` | Raised by `world:addRaycast`, as its section explains. |
+| `The body that a ray cast moves with must be a live body of its world.` | Raised by `world:addRaycast`, as its section explains. |
+| `The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.` | Raised by `world:addRaycast`, as its section explains. |
+| `A shape cast needs the option "shape", such as "physics3d.newSphere(0.3)".` | Raised by `world:addShapeCast`, as its section explains. |
+| `The 3D physics world of the force field was destroyed.` | Raised by [ForceField3D](#forcefield3d), as its section explains. |
+| `A 3D force field needs a positive "radius" for a sphere or a positive "size" on every axis for a box.` | Raised by `world:addForceField`, as its section explains. |
+| `A 3D force field of water needs a box, whose top face is its surface. Give it a "size" instead of a "radius".` | Raised by `world:addForceField`, as its section explains. |
+| `A 3D force field needs a finite "strength" and "flow" and a finite "direction" that is not zero.` | Raised by `world:addForceField`, as its section explains. |
+| `The flow map of a 3D force field holds finite velocities that fill rows of "flowMapColumns" each.` | Raised by `world:addForceField`, as its section explains. |
+| `An exclusion of a 3D force field moves with a live body of its own world.` | Raised by `world:addForceField`, as its section explains. |
+| `The 3D physics world of the grabber was destroyed.` | Raised by [Grabber3D](#grabber3d), as its section explains. |
+| `A 3D grabber needs a positive and finite "strength", "hertz" and "dampingRatio".` | Raised by `world:addGrabber`, as its section explains. |
+| `A 3D grabber takes a live dynamic body of its world.` | Raised by `grabber:grab`, as its section explains. |
+| `The 3D physics world of the fracture was destroyed.` | Raised by [Fracture3D](#fracture3d), as its section explains. |
+| `A body breaks into cut pieces only with a solid convex shape, and a shape of the kind "<kind>" is not one. Give the body its pieces, such as those of "haylen app bake fracture".` | Raised by `fracture:add`, as its section explains. |
+| `A 3D fracture breaks live dynamic bodies of its own world.` | Raised by `fracture:add`, as its section explains. |
+| `A 3D fracture shatters only the live bodies that it holds.` | Raised by `fracture:shatter`, as its section explains. |
+| `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".` | Raised by `physics3d.piecesFromGltf`, as its section explains. |
+| `The 3D character was destroyed.` | Raised by [Character3D](#character3d), as its section explains. |
+| `A 3D character needs the option "shape", such as "physics3d.newCapsule(1.8, 0.3)".` | Raised by `world:addCharacter`, as its section explains. |
+| `The "up" direction of a 3D character must be a vector of length one.` | Raised by `world:addCharacter`, as its section explains. |
+| `The "maxSlopeAngle" of a 3D character must be an angle from 0 to a quarter turn, in radians.` | Raised by `world:addCharacter`, as its section explains. |
+| `A 3D character needs a shape with a volume, and a <kind> has none. Give it a capsule or a compound of convex shapes.` | Raised by `world:addCharacter`, as its section explains. |
+| `The option "innerShape" of a 3D character takes a shape, or false for a character without a body.` | Raised by `world:addCharacter`, as its section explains. |
+| `The 3D physics world holds "maxBodies" bodies already.` | Raised by `world:addCharacter`, as its section explains. |
+| `The body of a 3D character belongs to the character. Change it through the character.` | Raised by [Character3D properties](#character3d-properties), as its section explains. |
+| `The 3D rigid character was destroyed.` | Raised by [RigidCharacter3D](#rigidcharacter3d), as its section explains. |
+| `A 3D rigid character needs the option "shape", such as "physics3d.newCapsule(1.8, 0.3)".` | Raised by `world:addRigidCharacter`, as its section explains. |
+| `The mass of a 3D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.` | Raised by `world:addRigidCharacter`, as its section explains. |
+| `The 3D vehicle was destroyed.` | Raised by [WheeledVehicle3D](#wheeledvehicle3d), as its section explains. |
+| `A 3D vehicle needs at least one wheel.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a "suspensionFrequency" above zero, a "suspensionMaxLength" of at least the "suspensionMinLength" and sizes and a "suspensionDamping" of zero or more.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "maxBrakeTorque" and "maxHandBrakeTorque" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their "maxSteerAngle" an angle from 0 to a quarter turn, in radians.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The engine of a 3D vehicle needs a "maxTorque", an "inertia" and an "angularDamping" of zero or more and a "minRPM" above zero and below its "maxRPM".` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The gearbox of a 3D vehicle needs at least one gear with a ratio above zero, and reverse gears with ratios below zero.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The gearbox of a 3D vehicle needs times of zero or more, a "clutchStrength" above zero and a "shiftDownRPM" above zero and below its "shiftUpRPM", which an automatic gearbox keeps below the "maxRPM" of the engine.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `A 3D vehicle needs at least one differential, each with a "ratio" above zero, a "leftRightSplit" from 0 to 1, a "limitedSlipRatio" above 1 and an "engineTorqueRatio" of zero or more, and the "engineTorqueRatio" values of its differentials, their shares of the engine, must add up to 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `A 3D motorcycle needs two wheels, the front wheel first.` | Raised by `world:addWheeledVehicle`, as its section explains. |
+| `The "forward" and "right" inputs of a 3D vehicle go from -1 to 1, and its "brake" and "handBrake" from 0 to 1.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |
+| `The gearbox of the 3D vehicle has no such gear.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |
+| `The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.` | Raised by [WheeledVehicle3D properties](#wheeledvehicle3d-properties), as its section explains. |
+| `A 3D tracked vehicle needs the options "leftTrack" and "rightTrack", tables of "wheels", the places of the wheels of the track in the list of wheels, and "drivenWheel", the place of the wheel that the engine turns, such as {wheels = {1, 2, 3}, drivenWheel = 3}.` | Raised by `world:addTrackedVehicle`, as its section explains. |
+| `Each track of a 3D tracked vehicle needs its wheels, by their places in the list of wheels, with its "drivenWheel" among them.` | Raised by `world:addTrackedVehicle`, as its section explains. |
+| `Every wheel of a 3D tracked vehicle belongs to exactly one of its tracks.` | Raised by `world:addTrackedVehicle`, as its section explains. |
+| `The tracks of a 3D tracked vehicle need an "inertia" and a "differentialRatio" above zero and an "angularDamping" and a "maxBrakeTorque" of zero or more.` | Raised by `world:addTrackedVehicle`, as its section explains. |
+| `The "longitudinalFriction" and "lateralFriction" of the wheels of a 3D tracked vehicle must be finite numbers of zero or more.` | Raised by `world:addTrackedVehicle`, as its section explains. |
+| `The "forward" input of a 3D tracked vehicle goes from -1 to 1, its "leftRatio" and "rightRatio" from -1 to 1 without 0, and its "brake" from 0 to 1.` | Raised by [TrackedVehicle3D properties](#trackedvehicle3d-properties), as its section explains. |
+| `A vehicle handle needs a component of the type "vehicle".` | Raised by `physics3d.vehicle`, as its section explains. |
+| `The "vehicle" component has no property "<key>".` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
+| `The vehicle of the node "<path>" does not build.` | Raised by [The vehicle component](#the-vehicle-component), as its section explains. |
+| `The "vehicleWheel" component has no property "<key>".` | Raised by [The vehicleWheel component](#the-vehiclewheel-component), as its section explains. |
+| `The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
+| `The vehicle has no world. Attach its tree to a world with "physics3d.attachTree" first.` | Raised by [Vehicle3D properties](#vehicle3d-properties), as its section explains. |
+| `A body of a node needs a component of the type "body".` | Raised by `physics3d.body`, as its section explains. |
+| `The "body" component has no property "<key>".` | Raised by [Body component properties](#body-component-properties), as its section explains. |
+| `The body of the node "<path>" does not build.` | Raised by [Body component properties](#body-component-properties), as its section explains. |
+| `The 3D boat was destroyed.` | Raised by [Boat3D](#boat3d), as its section explains. |
+| `A 3D boat needs the options "body", the dynamic body of its hull, and "water", a force field of the kind "buoyancy" that it floats on.` | Raised by `world:addBoat`, as its section explains. |
+| `A 3D boat needs the option "body", a live dynamic body of its world.` | Raised by `world:addBoat`, as its section explains. |
+| `A 3D boat floats on water, a force field of the kind "buoyancy" of its world.` | Raised by `world:addBoat`, as its section explains. |
+| `The "forward" and "up" directions of a 3D boat must be vectors of length one at a right angle.` | Raised by `world:addBoat`, as its section explains. |
+| `A 3D boat needs a finite "thrustPoint" and a "maxThrust", a "maxRudderAngle" and drags of zero or more.` | Raised by `world:addBoat`, as its section explains. |
+| `The "forward" and "right" inputs of a 3D boat go from -1 to 1.` | Raised by [Boat3D properties](#boat3d-properties), as its section explains. |
+| `A tether of a 3D soft body holds its vertices to its pinned vertices, so it needs a pinned vertex.` | Raised by [SoftBodyShape3D](#softbodyshape3d), as its section explains. |
+| `The vertices of a 3D soft body must have finite coordinates.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
+| `The faces of a 3D soft body take three vertices each.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
+| `The edges of a 3D soft body take two vertices each.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
+| `The tetrahedra of a 3D soft body take four vertices each.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
+| `The tetrahedra of a 3D soft body hold a volume, and one of them lies flat.` | Raised by `physics3d.newSoftBodyShape`, as its section explains. |
+| `The 3D soft body was destroyed.` | Raised by [SoftBody3D](#softbody3d), as its section explains. |
+| `The 3D soft body has <count> vertices, and the call names a vertex past the last one.` | Raised by [SoftBody3D](#softbody3d), as its section explains. |
+| `maxBodies` | Raised by `world:addSoftBody`, as its section explains. |
+| `A 3D soft body needs a template, the option "shape".` | Raised by `world:addSoftBody`, as its section explains. |
+| `The vertices of the 3D soft body take <count> floats, three for each vertex, and the values hold <count>.` | Raised by `softBody:readPositions`, as its section explains. |
+| `Only a pinned vertex of a 3D soft body moves to a target. Pin each vertex before it moves.` | Raised by `softBody:moveVertices`, as its section explains. |
+| `A vertex of a 3D soft body attaches to a live body of its own world.` | Raised by `softBody:attach`, as its section explains. |
+| `The template of the 3D soft body skins its vertices to <count> joints, and the skin received <count> matrices.` | Raised by `softBody:skin`, as its section explains. |
+| `The 3D ragdoll was destroyed.` | Raised by [Ragdoll3D](#ragdoll3d), as its section explains. |
+| `A part of a 3D ragdoll names the bone "<bone>", which its skeleton lacks.` | Raised by `world:addRagdoll`, as its section explains. |
+| `Two parts of a 3D ragdoll name the bone "<bone>". Give each bone one part at most.` | Raised by `world:addRagdoll`, as its section explains. |
+| `The parts of a 3D ragdoll form one tree, so exactly one of them has no ancestor bone with a part.` | Raised by `world:addRagdoll`, as its section explains. |
+| `A 3D ragdoll takes the poses of its own skeleton.` | Raised by `ragdoll:setPose`, as its section explains. |
+| `Only a kinematic 3D ragdoll moves along a pose. Make it kinematic first, or drive a dynamic one with its motors.` | Raised by `ragdoll:moveToPose`, as its section explains. |
+| `The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.` | Raised by [Ragdoll3D properties](#ragdoll3d-properties), as its section explains. |
+| `The 3D chain was destroyed.` | Raised by [Chain3D](#chain3d), as its section explains. |
+| `A 3D chain needs from 1 to 4096 "links", and it has <count>.` | Raised by `world:addChain`, as its section explains. |
+| `A 3D chain needs a "start" and an "end" of finite numbers in two different places.` | Raised by `world:addChain`, as its section explains. |
+| `A 3D chain without a "shape" needs a "radius" above zero for the capsules of its links.` | Raised by `world:addChain`, as its section explains. |
+| `An end of a 3D chain hangs from a body or is pinned to the world, so give it "startBody" or "pinStart", and "endBody" or "pinEnd", but not both.` | Raised by `world:addChain`, as its section explains. |
+| `The "startBody" and "endBody" of a 3D chain must be live bodies of its world.` | Raised by `world:addChain`, as its section explains. |
+| `This 3D chain was made without tethers, or hangs free, so it has none to turn on or off.` | Raised by [Chain3D properties](#chain3d-properties), as its section explains. |
+| `The glTF physics was destroyed.` | Raised by [GltfPhysics3D](#gltfphysics3d), as its section explains. |
+| `The collision filter <index> of the glTF file "<file>" names the collision system "<name>", which no category of "physics3d.categories" in "haylen.json" has. Add it there.` | Raised by `world:addGltf`, as its section explains. |
+| `The 3D sense was destroyed.` | Raised by [Sight3D](#sight3d), as its section explains. |
+| `The angle of a 3D sight must be a number of radians above 0 and at most two pi.` | Raised by `physics3d.newSight`, as its section explains. |
+| `The range of a 3D sight must be a finite number of meters above zero.` | Raised by `physics3d.newSight`, as its section explains. |
+| `The lose range of a 3D sight must be a finite number of meters at or above its range.` | Raised by `physics3d.newSight`, as its section explains. |
+| `The forward direction of a 3D sight must be a vector of finite numbers that is not zero.` | Raised by `physics3d.newSight`, as its section explains. |
+| `The range of a 3D hearing must be a finite number of meters above zero.` | Raised by `physics3d.newHearing`, as its section explains. |
+| `The occlusion of a 3D hearing must be a number from 0 to 1.` | Raised by `physics3d.newHearing`, as its section explains. |
+| `Only a dynamic 3D body takes forces.` | Raised by `body:applyForce`, as its section explains. |
+| `The normal of the surface of water must be a vector of finite numbers that is not zero.` | Raised by `body:applyBuoyancy`, as its section explains. |
+| `A 3D body moves to a transform over a time above zero seconds.` | Raised by `body:moveTo`, as its section explains. |
+| `Only a dynamic 3D body has an inverse inertia.` | Raised by [Body3D properties](#body3d-properties), as its section explains. |
+| `The top and bottom radii of a tapered cylinder must be finite numbers of zero or more, one of them above zero, which makes a cone.` | Raised by `physics3d.newTaperedCylinder`, as its section explains. |
+| `The node <index> of the glTF file "<file>" has no mesh to make a collision shape of.` | Raised by `physics3d.newConvexHull`, as its section explains. |
+| `The mesh of the node <index> of the glTF file "<file>" draws no triangles, so it makes no triangle mesh. Make a convex hull of it instead.` | Raised by `physics3d.newMesh`, as its section explains. |
+| `The 3D physics joint was destroyed.` | Raised by [Joint3D](#joint3d), as its section explains. |

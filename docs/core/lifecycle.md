@@ -961,7 +961,7 @@ C++ code sees the same lifecycle through the engine.
 | `setProcessMode`, `setUnscaled`, `setFixedStep` and `setOwner` of a tween | Give a tween its process mode, its clock, its step and the owner whose end cancels it. |
 | `TweenManager` and `EasingRegistry` | Play the tweens of the app and hold the easing curves that apps and plugins add by name. The built-in plugin `haylen.tweens` owns both, which C++ finds with `engine.getService<haylen::core::TweenManager>()` and `engine.getService<haylen::core::EasingRegistry>()`, and plugins of every language play tweens and add curves through the services `haylen.tweens.Tweens` and `haylen.tweens.Easings` of the [contract](../reference/contract.md). |
 | `PropertyTrack` | Animates a native value of a target that the `Lifetime` of the target names, so a tween stops before it writes into a target that ended. |
-| `Engine::getEvents()` | The event bus, whose engine events are the registered types that the [events reference](../lua-api/events.md#c) lists, such as `Engine::AppBackground`. |
+| `Engine::getEvents()` | The event bus, whose engine events are the registered types that the [events reference](types.md#the-bus-from-c) lists, such as `Engine::AppBackground`. |
 | `core::Lifetime` and `core::LifetimeSource` | The owner of what C++ registers, which ends with the object that keeps the source. |
 | `core::ConnectionScope` | A member that ends every connection it holds when its owner is destroyed. |
 
@@ -1091,4 +1091,28 @@ void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner 
     (void)types.add("maps.Overview", overview.getClient(), owner);
     (void)scenes.push("maps.Overview", {.parameters = {}, .transition = "fade", .seconds = 0.5F, .easing = "quadOut", .owner = owner, .ended = {}, .next = nullptr});
 }
+```
+
+### Signals
+
+C++ code uses the typed `core::Signal` template, which has the same priorities, `once` listeners, owners and blocking. A slot whose option `queue` is the frame queue of the engine runs at the end of the frame, like a deferred listener. A `core::ScopedConnection`, which code makes from a connection only explicitly, disconnects its listener when it is destroyed, and a `core::ConnectionScope` disconnects every connection it holds.
+
+```cpp
+#include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/Signal.hpp"
+
+class Player final {
+  public:
+    haylen::core::Signal<int> healthChanged;
+};
+
+// The bar stops listening when it is destroyed, so the player never calls a bar that is gone.
+class HealthBar final {
+  public:
+    explicit HealthBar(Player& player) : connection(player.healthChanged.connect([this](int health) { shown = health; }, {.priority = 10})) {}
+
+  private:
+    int shown = 100;
+    haylen::core::ScopedConnection connection;
+};
 ```

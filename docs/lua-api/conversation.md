@@ -6,7 +6,29 @@ The module `haylen.conversation` runs branching conversations, such as dialogue 
 local conversation = require('haylen.conversation')
 ```
 
-## Loading
+## Functions
+
+### conversation.newConversation(document)
+
+Reads a conversation from the Lua table `document`, in the format of the [files](#files), and returns a [`Conversation`](#conversation). The table becomes JSON first. A table whose keys run from 1 without gaps becomes a list, and any other table becomes an object. An empty table becomes an object, so leave out an empty `steps`, `choices` or `tags` instead of writing `{}`. A value that JSON cannot hold, such as a function, raises `A <type> cannot be converted to JSON.`. A mistake in the format raises one of the [file errors](#file-errors).
+
+```lua
+local conversation = require('haylen.conversation')
+
+local talk = conversation.newConversation({
+    variables = {name = 'Traveler'},
+    nodes = {
+        start = {
+            steps = {{speaker = 'guard', text = 'Halt, {name}.'}},
+            choices = {{text = 'I come in peace.', next = 'peace'}, {text = 'Leave.'}},
+        },
+        peace = {steps = {{speaker = 'guard', text = 'Then pass.'}}},
+    },
+})
+print(talk:start('start').line.text) -- Halt, Traveler.
+```
+
+### Loading
 
 A `.conversation` file loads as an asset of the type `conversation`, which is a [`Conversation`](#conversation). The function [`assets.load`](assets.md#assetsloadpath-type-options) reads the file at once. The function [`assets.loadAsync`](assets.md#assetsloadasyncpath-type-options) reads and checks it on a worker thread. The asset takes no options, so any option raises `Unknown option "<key>".`. A Lua table in the same format becomes a conversation with [`conversation.newConversation`](#conversationnewconversationdocument).
 
@@ -34,7 +56,7 @@ async.spawn(function()
 end)
 ```
 
-## Files
+### Files
 
 A `.conversation` file is a JSON object with two keys. The object `variables` is optional and gives each variable its value before the conversation sets it. The object `nodes` holds at least one node by name. The examples of this page use this file, saved as `content/dialogue/smith.conversation`.
 
@@ -61,7 +83,7 @@ A `.conversation` file is a JSON object with two keys. The object `variables` is
 }
 ```
 
-### Nodes
+#### Nodes
 
 A node is an object with three optional keys.
 
@@ -79,7 +101,7 @@ A walk goes through a node like this:
 4. After the last step, the node offers the choices that their `if` allows and that are not used up. The walk waits for `state:choose`.
 5. When no choice is offered, the walk goes on to the node `next`. A node without `next` ends the conversation.
 
-### Steps
+#### Steps
 
 Each step is an object of one kind. The first of the keys `text`, `command`, `set` and `jump` that the step holds decides its kind, in that order. Every step may also have `if`, an [expression](#expressions) that must be true for the step to run. A key that the kind does not take is an error, so one step cannot both show a line and run a command.
 
@@ -116,7 +138,7 @@ The keys of each kind:
 }
 ```
 
-### Choices
+#### Choices
 
 A choice is an object with these keys.
 
@@ -131,7 +153,7 @@ A choice is an object with these keys.
 {"text": "choice.rumor", "next": "rumor", "once": true, "if": "visits.greeting > 1"}
 ```
 
-### Texts
+#### Texts
 
 The text of a line or a choice is a key of the [localization](localization.md) catalog, or the text itself when the catalog has no such key. So a conversation works before it is translated. Both fill their `{name}` placeholders with the variables of the walk, as [`localization.text`](localization.md#localizationtextkey-arguments) fills them with its arguments. The marks `{{` and `}}` give single braces, and a placeholder without a variable stays as it is. Since the variables are the arguments, a variable named `count` also picks the plural form of a text of the catalog. The property [`talk.texts`](#talktexts) lists every text once, which translators turn into keys.
 
@@ -139,7 +161,7 @@ The text of a line or a choice is a key of the [localization](localization.md) c
 {"steps": [{"speaker": "smith", "text": "You have {gold} coins, {name}."}]}
 ```
 
-### Expressions
+#### Expressions
 
 The `if` of a step or a choice and the values of `set` are expressions. They read like Lua expressions.
 
@@ -169,7 +191,7 @@ These rules decide the value of an expression:
 {"text": "choice.discount", "if": "(gold >= 10 or title == 'Brave') and not visits.buy > 2"}
 ```
 
-### File errors
+#### File errors
 
 A mistake names the document and the key of the mistake, and the load or `conversation.newConversation` raises it. A file names itself by its path, such as `"dialogue/smith.conversation"`, and the table of `conversation.newConversation` as `the table of "conversation.newConversation"`. The key is the path of the value inside the document, such as `nodes.greeting.steps[0].text`, with steps, choices and texts counted from 0 as in JSON. In this table, `<key>` stands for that path and `<document>` for the name of the document. A file that is not valid JSON fails with the message of the JSON reader, which names the line and the column of the mistake.
 
@@ -207,26 +229,43 @@ local ok, message = pcall(conversation.newConversation, {nodes = {greeting = {ch
 print(message) -- The key "nodes.greeting.choices[0].if" of the table of "conversation.newConversation" is an expression that cannot be read. The expression "gold >" ends where a value belongs at character 7.
 ```
 
-## Functions
+### A conversation on screen
 
-### conversation.newConversation(document)
-
-Reads a conversation from the Lua table `document`, in the format of the [files](#files), and returns a [`Conversation`](#conversation). The table becomes JSON first. A table whose keys run from 1 without gaps becomes a list, and any other table becomes an object. An empty table becomes an object, so leave out an empty `steps`, `choices` or `tags` instead of writing `{}`. A value that JSON cannot hold, such as a function, raises `A <type> cannot be converted to JSON.`. A mistake in the format raises one of the [file errors](#file-errors).
+This scene shows the conversation of the [files](#files) section with [`haylen.ui`](ui.md). It shows the line, a button for each choice and a button to go on after a line. After every step it replaces the content of its GUI, and it reports the item of the command `giveItem`.
 
 ```lua
-local conversation = require('haylen.conversation')
+local assets = require('haylen.assets')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
 
-local talk = conversation.newConversation({
-    variables = {name = 'Traveler'},
-    nodes = {
-        start = {
-            steps = {{speaker = 'guard', text = 'Halt, {name}.'}},
-            choices = {{text = 'I come in peace.', next = 'peace'}, {text = 'Leave.'}},
-        },
-        peace = {steps = {{speaker = 'guard', text = 'Then pass.'}}},
-    },
+scene.push({
+    enter = function(self)
+        self.talk = assets.load('dialogue/smith.conversation'):start('greeting', {variables = {gold = 30}})
+        self.talk:on('command', function(name, arguments)
+            if name == 'giveItem' then
+                print('Received ' .. arguments.item .. '.')
+            end
+        end, {owner = self})
+        self.gui = ui.mount(ui.column{id = 'talk'}, {owner = self})
+        self:show()
+    end,
+    show = function(self)
+        local rows = {ui.label{text = self.talk.line and self.talk.line.text or ''}}
+        for index, choice in ipairs(self.talk.choices) do
+            rows[#rows + 1] = ui.button{text = choice.text, onClick = function()
+                self.talk:choose(index)
+                self:show()
+            end}
+        end
+        if #self.talk.choices == 0 and not self.talk.finished then
+            rows[#rows + 1] = ui.button{text = 'Continue', onClick = function()
+                self.talk:advance()
+                self:show()
+            end}
+        end
+        self.gui:replaceChildren('talk', rows)
+    end,
 })
-print(talk:start('start').line.text) -- Halt, Traveler.
 ```
 
 ## Conversation
@@ -278,7 +317,9 @@ if saved then
 end
 ```
 
-### talk.texts
+### Properties
+
+#### talk.texts
 
 Read-only list of every text of the lines and choices, each one once. It goes node by node, sorted by name, and in each node through the texts of its lines, every variant included, and then the texts of its choices. Translators turn these texts into the keys of the catalog. Every read returns a new table.
 
@@ -291,7 +332,7 @@ for _, text in ipairs(talk.texts) do
 end
 ```
 
-### talk.nodes
+#### talk.nodes
 
 Read-only list of the names of the nodes, sorted by name. Every read returns a new table.
 
@@ -312,7 +353,9 @@ A `ConversationState`, named `haylen.ConversationState` in messages, is one walk
 
 Steps that run in a row without a line, such as jumps that lead in a circle, stop after 10000 steps with `The conversation ran 10000 steps without a line in the node "<node>", which looks like a loop of jumps.`. The walk then counts as finished. Reading a member that a state does not have raises `The type "haylen.ConversationState" has no member "<name>".`, and writing one of its properties raises `The type "haylen.ConversationState" has no writable property "<name>".`.
 
-### state.line
+### Properties
+
+#### state.line
 
 Read-only table of the line that the walk shows, or `nil` without one. Every read returns a new table.
 
@@ -338,7 +381,7 @@ if line then
 end
 ```
 
-### state.choices
+#### state.choices
 
 Read-only list of the choices that the walk offers, in the order of the file. Each choice is a table `{text, key}`, where `text` is translated with its placeholders filled and `key` is the text of the file. It holds only the choices that their `if` allows and that are not used up, and it is empty while no choice waits. Every read returns a new table.
 
@@ -352,7 +395,7 @@ for index, choice in ipairs(state.choices) do
 end
 ```
 
-### state.finished
+#### state.finished
 
 Read-only boolean that is `true` once the walk ended.
 
@@ -366,7 +409,7 @@ state:choose(#state.choices)
 print(state.finished) -- true
 ```
 
-### state.variables
+#### state.variables
 
 Read-only copy of the variables of the walk, as a table. Changing the copy does not change the walk, so use [`state:setVariable`](#statesetvariablename-value) instead. A variable set to `nil` is missing from the copy.
 
@@ -377,7 +420,7 @@ local state = assets.load('dialogue/smith.conversation'):start('greeting')
 print(state.variables.gold) -- 30
 ```
 
-### state.node
+#### state.node
 
 Read-only name of the node where the walk stands. After the walk ends, it names the node where it ended.
 
@@ -486,45 +529,6 @@ The method [`state:on`](#stateonevent-listener-options) listens to this event.
 | Event | Listener arguments | Meaning |
 | --- | --- | --- |
 | `'command'` | `name` (string), `arguments` (any value) | A command step ran. The `arguments` are the value of its `arguments` key, and an empty table when the step has none. |
-
-## A conversation on screen
-
-This scene shows the conversation of the [files](#files) section with [`haylen.ui`](ui.md). It shows the line, a button for each choice and a button to go on after a line. After every step it replaces the content of its GUI, and it reports the item of the command `giveItem`.
-
-```lua
-local assets = require('haylen.assets')
-local scene = require('haylen.scene')
-local ui = require('haylen.ui')
-
-scene.push({
-    enter = function(self)
-        self.talk = assets.load('dialogue/smith.conversation'):start('greeting', {variables = {gold = 30}})
-        self.talk:on('command', function(name, arguments)
-            if name == 'giveItem' then
-                print('Received ' .. arguments.item .. '.')
-            end
-        end, {owner = self})
-        self.gui = ui.mount(ui.column{id = 'talk'}, {owner = self})
-        self:show()
-    end,
-    show = function(self)
-        local rows = {ui.label{text = self.talk.line and self.talk.line.text or ''}}
-        for index, choice in ipairs(self.talk.choices) do
-            rows[#rows + 1] = ui.button{text = choice.text, onClick = function()
-                self.talk:choose(index)
-                self:show()
-            end}
-        end
-        if #self.talk.choices == 0 and not self.talk.finished then
-            rows[#rows + 1] = ui.button{text = 'Continue', onClick = function()
-                self.talk:advance()
-                self:show()
-            end}
-        end
-        self.gui:replaceChildren('talk', rows)
-    end,
-})
-```
 
 ## Errors
 

@@ -164,3 +164,15 @@ trail:setOptions({lifetime = 2})
 | `mesh` | `Mesh3D` | read | The dynamic mesh of the strip, which an instance draws. |
 | `pointCount` | integer | read | The points from the head to the tail. |
 | `emitting` | boolean | read and write | Whether the head drops new points, while the points it dropped keep fading. |
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `particles3d.newEmitter`, as its section explains. |
+| `The time of an update of an emitter of 3D must be a finite number of seconds of 0 or more.` | Raised by `emitter:update`, as its section explains. |
+| `A trail of 3D holds from 2 to 16384 points.` | Raised by `particles3d.newTrail`, as its section explains. |
+| `A trail of 3D needs finite numbers and colors, a lifetime and a tile length above 0, a minimum distance and widths of 0 or more and an alignment with a direction.` | Raised by `particles3d.newTrail`, as its section explains. |
+| `The time of an update of a trail of 3D must be a finite number of seconds of 0 or more.` | Raised by `trail:update`, as its section explains. |
+| `The head of a trail of 3D must be a finite point.` | Raised by `trail:update`, as its section explains. |
+| `A trail keeps the <count> points it was made with.` | Raised by `trail:clear`, as its section explains. |

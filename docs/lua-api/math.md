@@ -8,7 +8,9 @@ local m = require('haylen.math')
 
 The examples name the module `m`, so the standard `math` library keeps its name.
 
-## Value types
+## Functions
+
+### Value types
 
 These value types carry positions, areas, colors and transforms through the whole engine:
 
@@ -34,7 +36,7 @@ position = position + velocity
 print(position, hitbox:contains(position), tint.b, placement:apply({0, 0}))
 ```
 
-### Passing values
+#### Passing values
 
 Every function of every engine module accepts plain tables wherever it expects one of these values, so making a userdata is optional. Use the form that reads best.
 
@@ -66,7 +68,7 @@ local red = m.color('#FFFF0000')
 print(red:lerp({0, 0, 1}, 0.5), red == m.color('FF0000')) -- #FF800080 true
 ```
 
-### Shared values
+#### Shared values
 
 The values `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4`, `Quat`, `Plane3D`, `Spherical`, `Cylindrical`, `SphericalHarmonics`, `Transform3D`, `DualQuat`, `Rect2D`, `Color`, `Transform2D`, `Random` and `Noise2D` are userdata, objects that the engine owns. Assigning one to another variable shares the same object, so a change made through one variable shows through the other. Operators and methods always return new values, and engine functions copy the values they receive. Copy a value with its constructor, such as `m.vec2(other)`.
 
@@ -85,9 +87,9 @@ copy.x = 0
 print(spawn.x) -- 150.0
 ```
 
-## Constants
+### Constants
 
-### m.pi
+#### m.pi
 
 The number π as a float, half a turn in radians.
 
@@ -97,7 +99,7 @@ local m = require('haylen.math')
 print(m.degrees(m.pi)) -- 180.0
 ```
 
-### m.tau
+#### m.tau
 
 The number 2π, one full turn in radians.
 
@@ -111,7 +113,7 @@ for index = 0, spokes - 1 do
 end
 ```
 
-### m.halfPi
+#### m.halfPi
 
 The number π/2, a quarter turn in radians.
 
@@ -122,7 +124,7 @@ local down = m.fromAngle(m.halfPi)
 print(m.approximately(down.y, 1)) -- true
 ```
 
-### m.standardGravity
+#### m.standardGravity
 
 Standard gravity, `9.80665` meters per second squared, the pull of the Earth at sea level. The weights of 2D physics measure against it, the accelerometers of gamepads read it on a device that lies still, and 3D measures its default gravity with it, as the [coordinates page](../3d/coordinates.md#units) describes.
 
@@ -132,6 +134,1014 @@ local m = require('haylen.math')
 local weight = 80 * m.standardGravity
 print(weight) -- the weight of 80 kilograms in newtons, about 784.5
 ```
+
+### 3D shapes
+
+The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box3D`, `Sphere3D`, `Obb3D`, `Capsule3D`, `Triangle3D` and `Frustum3D`, next to [`Plane3D`](#plane3d). A ray casts against any of the solid shapes and returns a hit table with the `point` and the `normal` of the surface, which faces the ray, the `distance` from its origin and the `fraction`, which is that distance as a share of the length of the ray, from `0` at its origin to `1` at its end, and `0` for a ray without end, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
+
+```lua
+local m = require('haylen.math')
+
+local ray = m.ray3d({0, 1.7, 0}, m.forward())
+local hit = ray:cast(m.box3d({-1, 0, -6}, {1, 2, -4}))
+print(hit.distance, hit.normal) -- 4.0 Vec3(0.0, 0.0, 1.0)
+```
+
+### Matrix batches
+
+The table `m.matrixBatch` multiplies and applies lists of matrices in one call, such as the world matrices of many objects under one parent or the points of a shape, with the vector instructions of the processor. Each result matches the matrix math of `Mat4` within rounding. The [3D math guide](../core/math.md#batches) explains when a batch pays off.
+
+#### m.matrixBatch.multiply(parent, matrices)
+
+Returns a new list with `parent * matrix` for each `Mat4` of the list `matrices`, in order.
+
+```lua
+local m = require('haylen.math')
+
+local ship = m.compose({0, 10, 0}, m.fromAxisAngle(m.up(), 0.5))
+local parts = {m.compose({1, 0, 0}), m.compose({-1, 0, 0}), m.compose({0, 0, -3})}
+local worlds = m.matrixBatch.multiply(ship, parts)
+print(worlds[3]:translation())
+```
+
+#### m.matrixBatch.multiplyPairs(lhs, rhs)
+
+Returns a new list with `lhs[i] * rhs[i]` for each pair of the two lists of `Mat4` values. Lists of different lengths raise `The two lists of matrices must hold as many matrices each, but they hold <count> and <count>.`.
+
+```lua
+local m = require('haylen.math')
+
+local parents = {m.compose({0, 0, -5}), m.compose({4, 0, -5})}
+local locals = {m.compose({0, 1, 0}), m.compose({0, 2, 0})}
+print(m.matrixBatch.multiplyPairs(parents, locals)[2]:translation()) -- Vec3(4.0, 2.0, -5.0)
+```
+
+#### m.matrixBatch.transformPoints(matrix, points)
+
+Returns a new list with `matrix:apply(point)` for each `Vec3` of the list `points`, which divides by the `w` the point maps to, as `mat4:apply` does.
+
+```lua
+local m = require('haylen.math')
+
+local lift = m.compose({0, 2, 0})
+print(m.matrixBatch.transformPoints(lift, {{0, 0, 0}, {1, 0, 0}})[2]) -- Vec3(1.0, 2.0, 0.0)
+```
+
+#### m.matrixBatch.instructions
+
+The vector instructions that the batches run on in this build: `'SSE2'` on x64 processors, `'Neon'` on ARM processors, `'WebAssembly SIMD'` on the web, or `'scalar'` on a processor without them.
+
+```lua
+local m = require('haylen.math')
+
+print(m.matrixBatch.instructions) -- Neon on a phone or a Mac with Apple silicon
+```
+
+### Color spaces
+
+The table `m.colorSpace` turns colors of linear light into the signal of a screen and moves them between the primaries of color spaces, the three colors whose mixes make every other color of a space. The [color guide](../graphics/color.md#screens-and-their-color-spaces) explains when each one matters. A space is one of these names:
+
+| Name | Meaning |
+| --- | --- |
+| `'srgb'` | The space of almost every screen and image, with the curve of sRGB. |
+| `'displayP3'` | The wider space of many phones, tablets and Macs, with the primaries of Display P3 and the curve of sRGB. |
+| `'hdr10'` | The space of HDR screens, with the primaries of Rec. 2020 and the perceptual quantizer, which carries light up to 10000 nits. |
+
+Any other name raises the error of a bad argument.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `referenceWhite` | number | `203`, the nits that the white of a color with channels of `1` takes on an HDR screen by default. |
+| `peakNits` | number | `10000`, the brightest light that the signal of `'hdr10'` carries. |
+
+#### m.colorSpace.encode(color, space, options)
+
+Returns a new `Color`, the signal of the screen of `space` for `color`, a color of linear light with the primaries of sRGB, the light that a scene draws. The spaces `'srgb'` and `'displayP3'` encode it with the curve of sRGB, and `'hdr10'` places its white at the reference white and encodes it with the perceptual quantizer. Alpha stays as it is. A color outside the gamut of the space has channels below `0` or above `1`, and `'hdr10'` clamps them to its range.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `referenceWhite` | number | `203` | The nits of the white of the scene on an HDR screen, which only `'hdr10'` reads. |
+
+A reference white that is not above `0` and at most `10000` raises `The reference white must be a brightness above 0 and at most 10000 nits.`.
+
+```lua
+local m = require('haylen.math')
+
+local sunlit = m.color(1, 0.9, 0.7):linear() * 3
+local signal = m.colorSpace.encode(sunlit, 'hdr10', {referenceWhite = 250})
+print(string.format('%.2f', signal.r)) -- 0.71
+```
+
+#### m.colorSpace.decode(signal, space, options)
+
+Returns a new `Color` of linear light with the primaries of sRGB from the signal of the screen of `space`, undoing `m.colorSpace.encode` with the same options.
+
+```lua
+local m = require('haylen.math')
+
+local back = m.colorSpace.decode(m.colorSpace.encode({0.5, 0.2, 2}, 'hdr10'), 'hdr10')
+print(string.format('%.2f %.2f %.2f', back.r, back.g, back.b)) -- 0.50 0.20 2.00
+```
+
+#### m.colorSpace.convert(color, from, to)
+
+Returns a new `Color` of linear light moved from the primaries of the space `from` to those of the space `to`, keeping its alpha. A color that the space `to` cannot show has channels below `0` or above `1`.
+
+```lua
+local m = require('haylen.math')
+
+local red = m.colorSpace.convert({1, 0, 0}, 'displayP3', 'srgb')
+print(red.r > 1, red.g < 0) -- true true, since the red of Display P3 lies outside sRGB
+```
+
+#### m.colorSpace.toXyz(color, space)
+
+Returns a `Vec3` with the CIE XYZ coordinates of a color of linear light in `space`, the coordinates that every color space shares. Its `y` is the luminance, and the white of every space has `y` of `1`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.3f', m.colorSpace.toXyz(m.white(), 'srgb').y)) -- 1.000
+```
+
+#### m.colorSpace.fromXyz(xyz, space)
+
+Returns a new `Color` of linear light in `space` from CIE XYZ coordinates, given like any `Vec3`, with an alpha of `1`.
+
+```lua
+local m = require('haylen.math')
+
+local xyz = m.colorSpace.toXyz({0.2, 0.4, 0.6}, 'displayP3')
+print(m.colorSpace.fromXyz(xyz, 'hdr10'))
+```
+
+#### m.colorSpace.luminance(color, space)
+
+Returns the luminance of a color of linear light in `space`, where its white is `1`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.4f', m.colorSpace.luminance({0, 1, 0}, 'srgb'))) -- 0.7152
+```
+
+#### m.colorSpace.encodeSrgb(value)
+
+Returns one channel of linear light encoded with the curve of sRGB. The curve mirrors below `0` and continues above `1`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.4f', m.colorSpace.encodeSrgb(0.5))) -- 0.7354
+```
+
+#### m.colorSpace.decodeSrgb(value)
+
+Returns one channel encoded with the curve of sRGB decoded into linear light, the inverse of `m.colorSpace.encodeSrgb`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.4f', m.colorSpace.decodeSrgb(0.5))) -- 0.2140
+```
+
+#### m.colorSpace.encodePq(nits)
+
+Returns the signal of the perceptual quantizer of HDR10, from `0` to `1`, for light in nits. Light below `0` or above `10000` takes the nearest end.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.4f', m.colorSpace.encodePq(1000))) -- 0.7518
+```
+
+#### m.colorSpace.decodePq(signal)
+
+Returns the light in nits of a signal of the perceptual quantizer, the inverse of `m.colorSpace.encodePq`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.0f', m.colorSpace.decodePq(1))) -- 10000
+```
+
+### Photometry
+
+The table `m.photometry` converts the physical units of light, which keep the brightness of lights and glowing surfaces true to the real world. The [color guide](../graphics/color.md#physical-light) explains each unit.
+
+#### m.photometry.pointIntensity(lumens)
+
+Returns the candelas of a point light that gives `lumens` evenly in every direction, such as a bare bulb.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.1f', m.photometry.pointIntensity(800))) -- 63.7
+```
+
+#### m.photometry.spotIntensity(lumens, outerAngle)
+
+Returns the candelas of a spot light that gives `lumens` evenly into a cone whose edge lies `outerAngle` radians from its axis. A narrower cone sends the same light into less room, so it is brighter. An angle that is not above `0` and at most pi raises `The cone of a spot light needs an outer angle above 0 and at most pi radians.`.
+
+```lua
+local m = require('haylen.math')
+
+local flashlight = m.photometry.spotIntensity(300, m.radians(15))
+print(string.format('%.0f', flashlight)) -- 1401
+```
+
+#### m.photometry.illuminance(candelas, distance)
+
+Returns the lux that a light of `candelas` gives a surface that faces it `distance` meters away. The light falls with the square of the distance. A distance that is not above `0` raises `The distance to a light must be above 0 meters.`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.1f', m.photometry.illuminance(64, 2))) -- 16.0
+```
+
+#### m.photometry.ev100FromCamera(aperture, shutterTime, iso)
+
+Returns the exposure value at ISO 100 of a camera with the f-number `aperture`, the shutter open for `shutterTime` seconds and the sensitivity `iso`. A setting that is not above `0` raises a sentence that names it, such as `The shutter time of a camera must be above 0 seconds.`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.2f', m.photometry.ev100FromCamera(16, 1 / 100, 100))) -- 14.64, a sunny day
+```
+
+#### m.photometry.ev100FromLuminance(nits)
+
+Returns the exposure value at ISO 100 that shows a scene whose average luminance is `nits` as middle gray, the way the automatic exposure of a camera works. A luminance that is not above `0` raises `The average luminance of a scene must be above 0 nits.`.
+
+```lua
+local m = require('haylen.math')
+
+print(string.format('%.1f', m.photometry.ev100FromLuminance(4000))) -- 15.0
+```
+
+#### m.photometry.exposure(ev100)
+
+Returns the factor that turns light in nits into the values that a screen shows, for an exposure value at ISO 100, so the brightest light that the camera keeps reaches `1`. Each step of the exposure value halves the factor. An emissive surface of a given number of nits draws with that number times the factor.
+
+```lua
+local m = require('haylen.math')
+
+local exposure = m.photometry.exposure(m.photometry.ev100FromCamera(16, 1 / 100, 100))
+print(string.format('%.2f', 1500 * exposure)) -- 0.05, so a sign of 1500 nits looks dim in the sun
+```
+
+### Scalar functions
+
+#### m.clamp(value, minimum, maximum)
+
+Returns `value` kept within `minimum` and `maximum`. A `minimum` above `maximum` raises `bad argument #3 to 'clamp' (expected a maximum of at least the minimum)`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.clamp(130, 0, 100)) -- 100.0
+```
+
+#### m.lerp(from, to, t)
+
+Returns `from + (to - from) * t`, the value at `t` of the way from `from` to `to`. The value `t` is not clamped, so values outside `0` to `1` go past the ends.
+
+```lua
+local m = require('haylen.math')
+
+print(m.lerp(0, 200, 0.25)) -- 50.0
+```
+
+#### m.inverseLerp(from, to, value)
+
+Returns where `value` lies between `from` and `to`: `0` at `from` and `1` at `to`. The result is not clamped, and it is `0` when `from` equals `to`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.inverseLerp(100, 300, 250)) -- 0.75
+```
+
+#### m.remap(value, fromMin, fromMax, toMin, toMax)
+
+Maps `value` from the range `fromMin` to `fromMax` onto the range `toMin` to `toMax`, without clamping.
+
+```lua
+local m = require('haylen.math')
+
+local speed = 7
+print(m.remap(speed, 0, 10, 0.8, 1.4)) -- about 1.22
+```
+
+#### m.smoothstep(edge0, edge1, value)
+
+Returns `0` below `edge0`, `1` above `edge1` and a smooth S curve between them. Equal edges make a step: `0` below the edge and `1` from the edge on.
+
+```lua
+local m = require('haylen.math')
+
+local distance = 180
+print(1 - m.smoothstep(100, 300, distance))
+```
+
+#### m.moveToward(current, target, maxDelta)
+
+Moves `current` toward `target` by at most `maxDelta`, and never past it.
+
+```lua
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local ship = {speed = 0, maxSpeed = 400, acceleration = 900}
+
+scene.push({
+    update = function(self, dt)
+        ship.speed = m.moveToward(ship.speed, ship.maxSpeed, ship.acceleration * dt)
+    end,
+})
+```
+
+#### m.wrapAngle(radians)
+
+Returns the same angle within -π and π, π itself left out. The difference of two headings wrapped this way is the shortest turn between them.
+
+```lua
+local m = require('haylen.math')
+
+local turn = m.wrapAngle(m.radians(-170) - m.radians(170))
+print(m.degrees(turn)) -- close to 20
+```
+
+#### m.dampFactor(rate, dt)
+
+Returns `1 - m.exp(-rate * dt)`, the share of the way to move this frame, so that smoothing behaves the same at any frame rate. A higher `rate` follows the target faster.
+
+```lua
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local camera = {x = 0}
+local player = {x = 500}
+
+scene.push({
+    update = function(self, dt)
+        camera.x = m.lerp(camera.x, player.x, m.dampFactor(8, dt))
+    end,
+})
+```
+
+#### m.sin(radians), m.cos(radians) and m.exp(power)
+
+Return the sine and the cosine of an angle and e raised to a power, like `math.sin`, `math.cos` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The physics, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
+
+```lua
+local m = require('haylen.math')
+
+local heading = 0.25
+local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
+print(m.exp(0)) -- 1.0
+```
+
+#### m.radians(degrees)
+
+Converts degrees to radians.
+
+```lua
+local m = require('haylen.math')
+
+print(m.radians(180) == m.pi) -- true
+```
+
+#### m.degrees(radians)
+
+Converts radians to degrees.
+
+```lua
+local m = require('haylen.math')
+
+print(m.degrees(m.vec2(0, 1):angle())) -- 90.0
+```
+
+#### m.sign(value)
+
+Returns `1` for a positive `value`, `-1` for a negative one and `0` for zero.
+
+```lua
+local m = require('haylen.math')
+
+print(m.sign(-0.6), m.sign(0)) -- -1.0 0.0
+```
+
+#### m.saturate(value)
+
+Returns `value` kept within `0` and `1`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.saturate(1.3), m.saturate(-0.2)) -- 1.0 0.0
+```
+
+#### m.approximately(a, b, epsilon)
+
+Returns `true` when `a` and `b` differ by at most `epsilon` times the largest of `1`, `|a|` and `|b|`. The `epsilon` is `0.00001` when left out. Use it instead of `==` for numbers that come out of float math.
+
+```lua
+local m = require('haylen.math')
+
+print(0.1 + 0.2 == 0.3, m.approximately(0.1 + 0.2, 0.3)) -- false true
+print(m.approximately(1, 1.05, 0.1)) -- true
+```
+
+### Easing
+
+An easing curve maps progress, from `0` at the start to `1` at the end, to eased progress. It makes motion start slowly, stop softly or bounce. The tweens of [`haylen.tween`](tween.md), the transitions of scenes and the curves of particles take the same curves that `m.ease` takes.
+
+#### m.ease(curve, t)
+
+Returns the value of an easing curve at `t`. The value `t` is clamped to `0` to `1`. The result goes from `0` to `1`, and it can go past those values for the `back` and `elastic` curves and for points and Bézier handles outside that range. The argument `curve` takes one of these forms:
+
+| Form | Example | Curve |
+| --- | --- | --- |
+| Name | `'quadOut'` | The name `'linear'`, or the `In`, `Out` and `InOut` versions of `sine`, `quad`, `cubic`, `quart`, `quint`, `expo`, `circ`, `back`, `elastic` and `bounce`, such as `'quadOut'`, `'backIn'` or `'elasticInOut'`. A table `{curve = 'quadOut'}` names the same curve. |
+| Back | `{curve = 'backOut', overshoot = 3}` | A `back` curve with its overshoot, `1.70158` by default. |
+| Elastic | `{curve = 'elasticOut', amplitude = 1.5, period = 0.4}` | An `elastic` curve with its amplitude and period, `1` and `0.3` by default. Either key alone keeps the default of the other. |
+| Steps | `{steps = 4, position = 'end'}` | Jumps in `steps` equal steps, like CSS `steps()`, with `position` `'start'`, `'end'` (the default), `'both'` or `'none'`. |
+| Bézier | `{cubicBezier = {0.25, 0.1, 0.25, 1}}` | The cubic Bézier curve `{x1, y1, x2, y2}`, like CSS `cubic-bezier()`, with both x values from `0` to `1`. |
+| Points | `{points = {0, 1.5, 1}}` | Straight lines through numbers spread evenly from `t = 0` to `t = 1`, or through points such as `{{0, 0}, {0.8, 1.2}, {1, 1}}` whose x grows from one point to the next. Before the first point and after the last one, the curve keeps their values. |
+| Function | `function(t) return t * t end` | Any function from progress to eased progress. It receives `t` clamped to `0` to `1` and must return a number. |
+| EasingCurve | `curve` | A curve that C++ code made from a function, as [`EasingCurve`](#easingcurve) describes. |
+| Added name | `'game.soft'` | A curve that [`tween.addEasing`](tween.md#tweenaddeasingname-curve-options) added, or that a plugin added through the service `haylen.tweens.Easings`. |
+
+Engine functions that return a curve, such as the `config` of a particle emitter, return it in these forms: a name or a table with the keys above.
+
+```lua
+local m = require('haylen.math')
+
+local startY, endY, duration, elapsed = 1200, 540, 0.8, 0.4
+print(m.lerp(startY, endY, m.ease('backOut', elapsed / duration)))
+
+print(m.ease({curve = 'backOut', overshoot = 3}, 0.5))
+print(m.ease({curve = 'elasticOut', amplitude = 1.5, period = 0.4}, 0.5))
+print(m.ease({steps = 4}, 0.6)) -- 0.5
+print(m.ease({cubicBezier = {0.25, 0.1, 0.25, 1}}, 0.5))
+print(m.ease({points = {0, 1.5, 1}}, 0.25)) -- 0.75
+print(m.ease({points = {{0, 0}, {0.5, 1}, {1, 1}}}, 0.75)) -- 1.0
+print(m.ease(function(t) return t * t end, 0.5)) -- 0.25
+```
+
+These errors come from wrong curves:
+
+- A name of no curve raises `There is no easing curve named "bouncy". Use a standard curve, such as "quadOut", or add the curve with "tween.addEasing" first.`.
+- A value of another type raises `bad argument #1 to 'ease' (easing curve name, function or table expected, got boolean)`.
+- An unknown key raises `Unknown option "<key>".`
+- An `overshoot` on another curve raises `An overshoot only applies to the back curves.`
+- An `amplitude` or a `period` on another curve raises `An amplitude and a period only apply to the elastic curves.`, and a period that is not positive raises `An elastic curve needs a positive period.`
+- A step count outside `1` to `16777216` raises `A steps curve needs between 1 and 16777216 steps.`
+- A `cubicBezier` list without four numbers raises `A "cubicBezier" curve needs the four numbers "x1", "y1", "x2" and "y2".`, and an x outside `0` to `1` raises `The x coordinates of a cubic Bézier curve must be between 0 and 1.`
+- A `points` that is not a list raises `The "points" of an easing curve are a list of heights or of {x, y} points, not a <type>.`, fewer than two points raise `A points curve needs at least two points.`, and points out of order raise `The points of a curve must be ordered by x.`
+- A function that returns anything but a number raises `An easing function must return a number.`, and a finite number past the floats of the engine raises `An easing function must return a number from -3.4028234663853e+38 to 3.4028234663853e+38.`
+
+### Circles and segments
+
+A circle argument is a table with a `center` point and a `radius`, written `{center = {100, 50}, radius = 20}` or `{{100, 50}, 20}`. A segment argument is a table with a `start` point and an `end` point, written `{start = a, ['end'] = b}` or `{a, b}`. A table without a point that can be read raises `Expected a point in field "center".`, and one without a number that can be read raises `Expected a number in field "radius".`, with the name of the field.
+
+#### m.intersects(circle, other)
+
+Returns `true` when `circle` overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. The argument `other` is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect2D` form otherwise.
+
+```lua
+local m = require('haylen.math')
+
+local blast = {center = {400, 300}, radius = 120}
+local crate = m.rect2d(480, 280, 64, 64)
+local slime = {{560, 300}, 30}
+print(m.intersects(blast, crate), m.intersects(blast, slime)) -- true false
+```
+
+#### m.intersection(a, b)
+
+Returns the point where the segments `a` and `b` cross as a `Vec2`, or `nil` when they do not cross. Parallel segments return `nil`.
+
+```lua
+local m = require('haylen.math')
+
+local laser = {{0, 0}, {800, 600}}
+local wall = {{400, 0}, {400, 1000}}
+print(m.intersection(laser, wall)) -- Vec2(400.0, 300.0)
+print(m.intersection(laser, {{0, 100}, {100, 200}})) -- nil
+```
+
+#### m.closestPoint(segment, point)
+
+Returns the point of `segment` nearest to `point`, as a `Vec2`.
+
+```lua
+local m = require('haylen.math')
+
+local rail = {{100, 400}, {700, 400}}
+print(m.closestPoint(rail, {250, 320})) -- Vec2(250.0, 400.0)
+```
+
+#### m.distanceToSegment(segment, point)
+
+Returns the distance from `point` to the nearest point of `segment`.
+
+```lua
+local m = require('haylen.math')
+
+local river = {{0, 500}, {1920, 500}}
+local camp = {x = 600, y = 380}
+if m.distanceToSegment(river, camp) < 150 then
+    print('The camp hears the river.')
+end
+```
+
+### Polygons and sampling
+
+The polygon functions take a list of points, each a `Vec2` or a point table, with the corners in order around the outline. A point that cannot be read raises an error.
+
+#### m.polygonContains(polygon, point)
+
+Returns `true` when `point` lies inside `polygon`, by the even-odd rule: a point is inside when a line from it to far away crosses the outline an odd number of times.
+
+```lua
+local m = require('haylen.math')
+
+local pond = {{100, 100}, {300, 80}, {340, 260}, {120, 300}}
+print(m.polygonContains(pond, {200, 200}), m.polygonContains(pond, {400, 200})) -- true false
+```
+
+#### m.polygonSignedArea(polygon)
+
+Returns the area of `polygon` with a sign. It is positive when the corners run clockwise on the screen, where the y axis points down, and negative when they run the other way. The sign tells the winding of an outline, such as an outline from a hole.
+
+```lua
+local m = require('haylen.math')
+
+print(m.polygonSignedArea({{0, 0}, {10, 0}, {10, 10}, {0, 10}})) -- 100.0
+print(m.polygonSignedArea({{0, 0}, {0, 10}, {10, 10}, {10, 0}})) -- -100.0
+```
+
+#### m.polygonCentroid(polygon)
+
+Returns the center of mass of `polygon` as a `Vec2`. For a polygon without area, it returns the average of the corners.
+
+```lua
+local m = require('haylen.math')
+
+print(m.polygonCentroid({{0, 0}, {400, 0}, {400, 200}, {0, 200}})) -- Vec2(200.0, 100.0)
+```
+
+#### m.polygonConvex(polygon)
+
+Returns `true` when `polygon` is convex, in either winding. A convex polygon has no dents: a line between any two of its points stays inside. Polygons with fewer than three points are not convex, and neither is a star such as a pentagram, whose outline crosses itself even though it turns the same way at every corner.
+
+```lua
+local m = require('haylen.math')
+
+local square = {{0, 0}, {10, 0}, {10, 10}, {0, 10}}
+local arrow = {{0, 0}, {10, 0}, {5, 3}, {10, 10}, {0, 10}}
+print(m.polygonConvex(square), m.polygonConvex(arrow)) -- true false
+
+local star = {}
+for point = 0, 4 do
+    star[#star + 1] = m.fromAngle(point * 2 * m.tau / 5, 10)
+end
+print(m.polygonConvex(star)) -- false
+```
+
+#### m.convexHull(points)
+
+Returns the smallest convex polygon around `points`, as a list of `Vec2` in order around the outline. It leaves out duplicate points and points with a coordinate that is not a number. With fewer than three distinct points, it returns the distinct points.
+
+```lua
+local m = require('haylen.math')
+
+local rocks = {{0, 0}, {10, 0}, {5, 5}, {10, 10}, {0, 10}}
+print(#m.convexHull(rocks)) -- 4
+```
+
+#### m.triangulate(polygon)
+
+Splits a simple polygon, one whose outline never crosses itself, into triangles. It returns a flat list of corner positions counted from 1, three per triangle. The polygon may have dents and either winding, and every triangle comes out with the winding that `m.polygonSignedArea` reports as positive. Fewer than three points give an empty list, and an outline that crosses itself may leave part of its area without triangles.
+
+It also takes a shape of the [`m.polygon`](#polygon-operations) functions: a list of outlines, where an outline wound opposite to the outline around it is a hole. Then the corner positions count the points of all the outlines one after the other, and no triangle covers a hole. A table that is not a list of points or outlines raises the `bad argument` error of Lua.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local shape = {{0, 0}, {100, 0}, {50, 30}, {100, 100}, {0, 100}}
+local indices = m.triangulate(shape)
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        for index = 1, #indices, 3 do
+            graphics2d.drawPolygon({shape[indices[index]], shape[indices[index + 1]], shape[indices[index + 2]]}, '#FF4CAF50')
+        end
+    end,
+})
+```
+
+#### m.bounds(points)
+
+Returns the smallest `Rect2D` that holds every point of the list `points`. An empty list returns `Rect2D(0, 0, 0, 0)`.
+
+```lua
+local m = require('haylen.math')
+
+print(m.bounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect2D(90.0, 260.0, 90.0, 80.0)
+```
+
+#### m.poissonDisk2d(options)
+
+Returns random points spread evenly inside an area, as a list of `Vec2`. No two points are closer than a minimum distance, so the points never clump. Use it to scatter trees, rocks or spawn points. The same options and seed always give the same points. For points with types, regions and exclusions, use [`procedural2d.scatter`](procedural2d.md#procedural2dscatteroptions) of `haylen.procedural2d`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | empty | The area to fill. An empty area gives no points. |
+| `minimumDistance` | number | `64` | The smallest distance between two points. A value of `0` or less gives no points. |
+| `maximumDistance` | number | `0` | The largest distance that a `distance` function may ask for. It must be at least `minimumDistance` when `distance` is set. |
+| `distance` | function | none | Called with each candidate `Vec2`, it returns the spacing wanted there, such as from a density map. The result is clamped between `minimumDistance` and `maximumDistance`, and two points stay at least the larger of their own spacings apart. |
+| `attempts` | integer | `30` | The candidates tried around each point before it stops growing, from `1` to `1000`. More attempts fill the area more tightly. |
+| `random` | Random | none | The generator to draw from, which advances as it draws. |
+| `seed` | integer | `0` | The seed of a generator of its own, used when `random` is absent. |
+| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. |
+
+These errors come from wrong options:
+
+- An unknown key raises `Unknown option "<key>".`
+- A distance that is infinite or not a number raises `Poisson distances must be finite.`
+- An `area` with an edge that is infinite or not a number raises `Poisson sampling needs an area whose edges are finite.`
+- A `distance` function without a `maximumDistance` of at least `minimumDistance` raises `A varying Poisson distance needs a maximum distance of at least the minimum distance.`
+- An attempt count outside `1` to `1000` raises `Poisson sampling needs between 1 and 1000 attempts.`
+- A minimum distance so small that the sampling grid of the area would need more than 16777216 cells raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
+- A `distance` function that returns something other than a number raises `A Poisson distance function must return a number, not <type>.`, and one that returns a distance that is infinite or not a number raises `A Poisson distance function must return finite distances.`
+- An error raised inside `accept` or `distance` leaves the call.
+
+```lua
+local m = require('haylen.math')
+
+local lake = m.rect2d(600, 400, 300, 200)
+local trees = m.poissonDisk2d({
+    area = {0, 0, 1920, 1080},
+    minimumDistance = 90,
+    seed = 12,
+    accept = function(point)
+        return not lake:contains(point)
+    end,
+})
+print(#trees .. ' trees planted.')
+```
+
+A distance function thins the points out where it asks for more room, here from dense woods on the left to scattered trees on the right.
+
+```lua
+local m = require('haylen.math')
+
+local woods = m.poissonDisk2d({
+    area = {0, 0, 1920, 1080},
+    minimumDistance = 40,
+    maximumDistance = 160,
+    seed = 3,
+    distance = function(point)
+        return m.lerp(40, 160, point.x / 1920)
+    end,
+})
+print(#woods)
+```
+
+#### m.poissonDisk3d(options)
+
+Returns a list of `Vec3` points spread evenly through a box, no two closer than `minimumDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `volume` | `Box3D` | the point at the origin | The box that the points fill. |
+| `minimumDistance` | number | `1` | The smallest distance between two points. |
+| `attempts` | integer | `30` | How many places each point tries for a neighbor before it gives up. |
+| `random` | `Random` | none | The generator that draws the points, in place of `seed`. |
+| `seed` | integer | `0` | The seed of the points when no `random` is given. |
+| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. |
+
+```lua
+local m = require('haylen.math')
+
+local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
+print(#stars > 100) -- true
+```
+
+### Ray casts
+
+A ray cast traces a straight line from one point to another and reports where it first meets a shape. These ray casts need no physics world. A point is a `Vec2` or a table `{x, y}`. A cast returns a hit table, or `nil` when the ray meets nothing.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `x`, `y` | number | The point of the hit. |
+| `normalX`, `normalY` | number | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
+| `distance` | number | The distance from the start of the ray to the hit. |
+| `fraction` | number | The distance divided by the length of the ray, from 0 at the start to 1 at the end. |
+| `index` | integer | For polygons, chains and lists of segments, the edge or segment that was hit, counted from 1. |
+
+Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own.
+
+#### m.raycastSegment(from, to, segment)
+
+Casts a ray against one segment, given as `{start, end}` or `{{x1, y1}, {x2, y2}}`.
+
+```lua
+local m = require('haylen.math')
+
+local hit = m.raycastSegment({0, 0}, {100, 0}, {{50, -10}, {50, 10}})
+print(hit.x, hit.normalX, hit.distance, hit.fraction) -- 50.0 -1.0 50.0 0.5
+```
+
+#### m.raycastRect(from, to, rect)
+
+Casts a ray against a solid rectangle.
+
+```lua
+local m = require('haylen.math')
+
+local door = m.rect2d(200, 100, 20, 80)
+local hit = m.raycastRect({0, 140}, {400, 140}, door)
+if hit then
+    print('The bolt stops at ' .. hit.x .. '.')
+end
+```
+
+#### m.raycastCircle(from, to, circle)
+
+Casts a ray against a solid circle, given as `{center = point, radius = r}` or `{point, r}`.
+
+```lua
+local m = require('haylen.math')
+
+local hit = m.raycastCircle({0, 0}, {600, 0}, {center = {300, 0}, radius = 40})
+print(hit.x, hit.normalX) -- 260.0 -1.0
+```
+
+#### m.raycastPolygon(from, to, polygon)
+
+Casts a ray against a solid simple polygon in either winding. The `index` of the hit is the edge that starts at that corner of the polygon.
+
+```lua
+local m = require('haylen.math')
+
+local rock = {{100, -20}, {140, 0}, {100, 20}, {80, 0}}
+local hit = m.raycastPolygon({0, 0}, {300, 0}, rock)
+print(hit.x, hit.index)
+```
+
+#### m.raycastChain(from, to, points, loop)
+
+Casts a ray against the segments that join each point to the next. With `loop` set to `true`, the last point also joins the first. The `index` of the hit is the first point of the segment that was hit.
+
+```lua
+local m = require('haylen.math')
+
+local ridge = {{0, 100}, {100, 60}, {200, 90}, {300, 40}}
+local hit = m.raycastChain({150, -100}, {150, 300}, ridge)
+print(hit.y, hit.index)
+```
+
+#### m.raycastSegments(from, to, segments)
+
+Returns the closest hit among a list of segments, such as the walls of a level. The `index` of the hit is the position of the segment in the list.
+
+```lua
+local m = require('haylen.math')
+
+local walls = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
+local hit = m.raycastSegments({0, 50}, {200, 50}, walls)
+print(hit.index, hit.x) -- 2 30.0
+```
+
+#### m.raycastSegmentsAll(from, to, segments, limit)
+
+Returns every segment that the ray crosses, as hits in order of distance. The optional `limit` keeps only the first hits, which makes a shot that pierces a number of targets.
+
+```lua
+local m = require('haylen.math')
+
+local targets = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
+for _, hit in ipairs(m.raycastSegmentsAll({0, 50}, {200, 50}, targets, 2)) do
+    print('Pierced target ' .. hit.index .. ' at ' .. hit.x .. '.')
+end
+```
+
+#### m.bounceRay(origin, direction, length, bounces, segments)
+
+Follows a ray of the given `length` from `origin` along `direction`, bouncing off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the `x` and `y` where the path ends. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A zero direction raises `bad argument #2 to 'bounceRay' (the direction must not be zero)`, and a negative bounce count raises `bad argument #4 to 'bounceRay' (the bounce count must not be negative)`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local mirrors = {{{400, -300}, {400, 300}}, {{-400, -300}, {-400, 300}}, {{-400, -300}, {400, -300}}}
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local hits, endX, endY = m.bounceRay({0, 0}, {1, -0.4}, 3000, 6, mirrors)
+        local x, y = 0, 0
+        for _, hit in ipairs(hits) do
+            graphics2d.drawLine(x, y, hit.x, hit.y, 2, '#FFFF3030')
+            x, y = hit.x, hit.y
+        end
+        graphics2d.drawLine(x, y, endX, endY, 2, '#FFFF3030')
+    end,
+})
+```
+
+#### m.rayFan(origin, angle, spread, count, length, segments)
+
+Casts `count` rays of the given `length`, spread evenly across `spread` radians around `angle`, like a cone of vision. It returns one entry per ray, in order of increasing angle: the hit of that ray, or `false` when it hit nothing.
+
+```lua
+local m = require('haylen.math')
+
+local walls = {{{200, -100}, {200, 100}}}
+for index, hit in ipairs(m.rayFan({0, 0}, 0, m.pi / 2, 9, 400, walls)) do
+    print(index, hit and hit.distance or 'clear')
+end
+```
+
+### Polygon operations
+
+The table `m.polygon` combines, grows, simplifies and splits shapes. A shape is a list of outlines, each a list of points, and a single outline also works as a shape. An outline alone is filled in either winding. An outline wound the other way from the outline around it is a hole. Results always wind outer outlines so that `m.polygonSignedArea` is positive and holes so that it is negative, and they keep three decimal places.
+
+#### m.polygon.unite(shape, other)
+
+Returns the union of both shapes, the area that either covers. Without `other`, it merges the overlapping outlines of `shape`.
+
+```lua
+local m = require('haylen.math')
+
+local room = {{0, 0}, {100, 0}, {100, 60}, {0, 60}}
+local hall = {{80, 20}, {200, 20}, {200, 40}, {80, 40}}
+local floor = m.polygon.unite(room, hall)
+print(#floor, m.polygon.area(floor)) -- 1 8000.0
+```
+
+#### m.polygon.subtract(shape, other)
+
+Returns `shape` without the area of `other`, which can leave holes.
+
+```lua
+local m = require('haylen.math')
+
+local wall = {{0, 0}, {200, 0}, {200, 100}, {0, 100}}
+local door = {{80, 40}, {120, 40}, {120, 100}, {80, 100}}
+print(m.polygon.area(m.polygon.subtract(wall, door))) -- 17600.0
+```
+
+#### m.polygon.intersect(shape, other)
+
+Returns the area that both shapes cover.
+
+```lua
+local m = require('haylen.math')
+
+local light = {{0, 0}, {100, 0}, {100, 100}, {0, 100}}
+local room = {{50, 50}, {150, 50}, {150, 150}, {50, 150}}
+print(m.polygon.area(m.polygon.intersect(light, room))) -- 2500.0
+```
+
+#### m.polygon.exclude(shape, other)
+
+Returns the area that exactly one of the shapes covers.
+
+```lua
+local m = require('haylen.math')
+
+local a = {{0, 0}, {10, 0}, {10, 10}, {0, 10}}
+local b = {{5, 5}, {15, 5}, {15, 15}, {5, 15}}
+print(m.polygon.area(m.polygon.exclude(a, b))) -- 150.0
+```
+
+#### m.polygon.offset(shape, distance, options)
+
+Grows the shape by `distance`, or shrinks it when `distance` is negative, and returns the result. Shrinking can split a shape or make it vanish. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `join` | string | `'round'` | The style of the corners: `'round'`, `'miter'`, `'square'` or `'bevel'`. Round corners follow the arc within one percent of the distance. |
+| `miterLimit` | number | `2` | How far a `'miter'` corner may reach, in multiples of the distance, before it is cut square. |
+
+```lua
+local m = require('haylen.math')
+
+local island = {{0, 0}, {300, 0}, {300, 200}, {0, 200}}
+local beach = m.polygon.offset(island, 16)
+local shallows = m.polygon.subtract(m.polygon.offset(island, 48, {join = 'miter'}), beach)
+print(#shallows)
+```
+
+#### m.polygon.simplify(points, tolerance, closed)
+
+Drops the points of an outline or a line that lie closer than `tolerance` to the simpler line, with the Ramer-Douglas-Peucker algorithm, and returns the points that stay. The argument `closed` is `true` when left out, and a closed outline keeps at least three points. An open line keeps both ends.
+
+```lua
+local m = require('haylen.math')
+
+local path = {{0, 0}, {50, 1}, {100, 0}, {100, 100}}
+print(#m.polygon.simplify(path, 2, false)) -- 3
+```
+
+#### m.polygon.decompose(shape, maxVertices)
+
+Splits a shape, holes included, into convex pieces of at most `maxVertices` corners, `8` by default, the limit of a polygon of Box2D. The pieces come from a constrained Delaunay triangulation whose triangles merge while they stay convex, and each one winds with a positive area. The method `body:addPolygon` of [`haylen.physics2d`](physics2d.md) uses it for outlines with dents. A negative `maxVertices` raises `bad argument #2 to 'decompose' (expected a non-negative integer)`, one below `3` raises `Convex pieces need at least three vertices.`, and a shape that cannot be split into triangles raises `The shape could not be triangulated.`
+
+```lua
+local m = require('haylen.math')
+
+local arrow = {{0, 0}, {60, 0}, {30, 20}, {60, 60}, {0, 60}}
+for _, piece in ipairs(m.polygon.decompose(arrow)) do
+    print(#piece, m.polygonConvex(piece))
+end
+```
+
+#### m.polygon.area(shape)
+
+Returns the filled area of a shape, where holes count against it.
+
+```lua
+local m = require('haylen.math')
+
+local frame = {{{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{25, 25}, {25, 75}, {75, 75}, {75, 25}}}
+print(m.polygon.area(frame)) -- 7500.0
+```
+
+### Marching squares
+
+The table `m.marchingSquares` traces the outlines of the areas of a grid that reach a threshold, such as the land of a height map or the solid pixels of a bitmap. The outlines are closed lists of `Vec2` with the same winding as the results of `m.polygon`, so they go straight into `m.polygon.simplify`, `body:addChain` of `haylen.physics2d` and `graphics2d.drawPolygon`. A grid too large to trace raises `The field is too large to trace.`
+
+#### m.marchingSquares.trace(values, width, height, options)
+
+Traces a field of `width` times `height` numbers stored row by row. Sample `(x, y)` lies at `origin + (x, y) * spacing`. The outlines pass between samples where the values cross the threshold, and areas that reach the edge of the grid close along the outermost samples. A width or height of `0` gives no outlines, and a count of values that does not match the size raises `The field needs width times height values.` The table `options` is optional.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `threshold` | number | `0.5` | Values at or above it are inside. |
+| `spacing` | number | `1` | The distance between neighboring samples. |
+| `origin` | Vec2 | `{0, 0}` | The position of the first sample. |
+
+```lua
+local m = require('haylen.math')
+
+local noise = m.noise2d(4)
+local width, height = 64, 36
+local heights = {}
+for y = 0, height - 1 do
+    for x = 0, width - 1 do
+        heights[#heights + 1] = noise:fractal(x / 16, y / 16)
+    end
+end
+local coasts = m.marchingSquares.trace(heights, width, height, {threshold = 0, spacing = 30})
+print(#coasts .. ' islands and lakes.')
+```
+
+#### m.marchingSquares.traceBitmap(pixels, width, height, options)
+
+Traces the pixels that are `true` or not zero. Pixel `(x, y)` covers the square from `origin + (x, y) * spacing` to `origin + (x + 1, y + 1) * spacing`, and the outlines cut diagonally across the corners of pixels. The table `options` is optional and takes `spacing` and `origin`, as `m.marchingSquares.trace` does. A width or height of `0` gives no outlines, and a count of pixels that does not match the size raises `The bitmap needs width times height pixels.`
+
+```lua
+local m = require('haylen.math')
+
+local pixels = {
+    1, 1, 1, 0,
+    1, 0, 1, 0,
+    1, 1, 1, 1,
+}
+local outlines = m.marchingSquares.traceBitmap(pixels, 4, 3, {spacing = 16})
+print(#outlines) -- 2
+```
+
+### Signal filters
+
+A signal filter smooths values that change every frame, such as the position of a finger, the speed of a car or the readings of a sensor. Each filter holds from 1 to 4 values at once, its dimensions, 1 by default. Its `update` takes as many numbers and returns them filtered. A filter of two dimensions also takes and returns a `Vec2`. The filters set up their memory when they are made, so an update never allocates.
+
+| Filter | Best for |
+| --- | --- |
+| [`LowPassFilter`](#lowpassfilter) | Steady smoothing at any frame rate, such as a camera that follows a target or a gauge. |
+| [`MovingAverage`](#movingaverage) | The average of the last readings, such as the frames per second or a speed shown to the player. |
+| [`MedianFilter`](#medianfilter) | Readings with single wrong values, while steps stay sharp. |
+| [`HampelFilter`](#hampelfilter) | Removing spikes while every other value passes exactly. |
+| [`KalmanFilter`](#kalmanfilter) | Noisy measurements of a value that drifts, such as the tracked position of a finger or a hand. |
+
+These errors apply to every filter:
+
+- Dimensions outside 1 to 4 raise `A filter has from 1 to 4 dimensions, not <count>.`
+- An update with a count of values that differs from the dimensions raises `The filter takes <dimensions> values, not <count>.`
+- An update with a value that is infinite or not a number raises `The values of a filter must be finite numbers.`, and the filter stays as it was, since such a value would spoil every later result.
+- An unknown option raises `Unknown option "<key>".`
 
 ## Vec2
 
@@ -1724,18 +2734,6 @@ The operator `a == b` compares the normal and the distance, and `tostring(p)` gi
 local m = require('haylen.math')
 
 print(m.plane3d({0, 2, 0}, 4) == m.plane3d(m.up(), 2)) -- true
-```
-
-## 3D shapes
-
-The 3D shapes are userdata of their own types: `Ray3D`, `Segment3D`, `Box3D`, `Sphere3D`, `Obb3D`, `Capsule3D`, `Triangle3D` and `Frustum3D`, next to [`Plane3D`](#plane3d). A ray casts against any of the solid shapes and returns a hit table with the `point` and the `normal` of the surface, which faces the ray, the `distance` from its origin and the `fraction`, which is that distance as a share of the length of the ray, from `0` at its origin to `1` at its end, and `0` for a ray without end, or `nil` when it misses. Boxes, oriented boxes, spheres and capsules are solid, so a ray that starts inside one hits it at distance `0` with a zero normal, and triangles and planes are hit from both sides. The [3D math guide](../core/math.md#shapes-and-ray-casts-in-3d) explains which shape suits which task.
-
-```lua
-local m = require('haylen.math')
-
-local ray = m.ray3d({0, 1.7, 0}, m.forward())
-local hit = ray:cast(m.box3d({-1, 0, -6}, {1, 2, -4}))
-print(hit.distance, hit.normal) -- 4.0 Vec3(0.0, 0.0, 1.0)
 ```
 
 ## Ray3D
@@ -3360,250 +4358,6 @@ local glow = m.fromTemperature(3000):linear() * 4
 print(string.format('%.1f', glow.r)) -- 4.0
 ```
 
-## Matrix batches
-
-The table `m.matrixBatch` multiplies and applies lists of matrices in one call, such as the world matrices of many objects under one parent or the points of a shape, with the vector instructions of the processor. Each result matches the matrix math of `Mat4` within rounding. The [3D math guide](../core/math.md#batches) explains when a batch pays off.
-
-### m.matrixBatch.multiply(parent, matrices)
-
-Returns a new list with `parent * matrix` for each `Mat4` of the list `matrices`, in order.
-
-```lua
-local m = require('haylen.math')
-
-local ship = m.compose({0, 10, 0}, m.fromAxisAngle(m.up(), 0.5))
-local parts = {m.compose({1, 0, 0}), m.compose({-1, 0, 0}), m.compose({0, 0, -3})}
-local worlds = m.matrixBatch.multiply(ship, parts)
-print(worlds[3]:translation())
-```
-
-### m.matrixBatch.multiplyPairs(lhs, rhs)
-
-Returns a new list with `lhs[i] * rhs[i]` for each pair of the two lists of `Mat4` values. Lists of different lengths raise `The two lists of matrices must hold as many matrices each, but they hold <count> and <count>.`.
-
-```lua
-local m = require('haylen.math')
-
-local parents = {m.compose({0, 0, -5}), m.compose({4, 0, -5})}
-local locals = {m.compose({0, 1, 0}), m.compose({0, 2, 0})}
-print(m.matrixBatch.multiplyPairs(parents, locals)[2]:translation()) -- Vec3(4.0, 2.0, -5.0)
-```
-
-### m.matrixBatch.transformPoints(matrix, points)
-
-Returns a new list with `matrix:apply(point)` for each `Vec3` of the list `points`, which divides by the `w` the point maps to, as `mat4:apply` does.
-
-```lua
-local m = require('haylen.math')
-
-local lift = m.compose({0, 2, 0})
-print(m.matrixBatch.transformPoints(lift, {{0, 0, 0}, {1, 0, 0}})[2]) -- Vec3(1.0, 2.0, 0.0)
-```
-
-### m.matrixBatch.instructions
-
-The vector instructions that the batches run on in this build: `'SSE2'` on x64 processors, `'Neon'` on ARM processors, `'WebAssembly SIMD'` on the web, or `'scalar'` on a processor without them.
-
-```lua
-local m = require('haylen.math')
-
-print(m.matrixBatch.instructions) -- Neon on a phone or a Mac with Apple silicon
-```
-
-## Color spaces
-
-The table `m.colorSpace` turns colors of linear light into the signal of a screen and moves them between the primaries of color spaces, the three colors whose mixes make every other color of a space. The [color guide](../graphics/color.md#screens-and-their-color-spaces) explains when each one matters. A space is one of these names:
-
-| Name | Meaning |
-| --- | --- |
-| `'srgb'` | The space of almost every screen and image, with the curve of sRGB. |
-| `'displayP3'` | The wider space of many phones, tablets and Macs, with the primaries of Display P3 and the curve of sRGB. |
-| `'hdr10'` | The space of HDR screens, with the primaries of Rec. 2020 and the perceptual quantizer, which carries light up to 10000 nits. |
-
-Any other name raises the error of a bad argument.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `referenceWhite` | number | `203`, the nits that the white of a color with channels of `1` takes on an HDR screen by default. |
-| `peakNits` | number | `10000`, the brightest light that the signal of `'hdr10'` carries. |
-
-### m.colorSpace.encode(color, space, options)
-
-Returns a new `Color`, the signal of the screen of `space` for `color`, a color of linear light with the primaries of sRGB, the light that a scene draws. The spaces `'srgb'` and `'displayP3'` encode it with the curve of sRGB, and `'hdr10'` places its white at the reference white and encodes it with the perceptual quantizer. Alpha stays as it is. A color outside the gamut of the space has channels below `0` or above `1`, and `'hdr10'` clamps them to its range.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `referenceWhite` | number | `203` | The nits of the white of the scene on an HDR screen, which only `'hdr10'` reads. |
-
-A reference white that is not above `0` and at most `10000` raises `The reference white must be a brightness above 0 and at most 10000 nits.`.
-
-```lua
-local m = require('haylen.math')
-
-local sunlit = m.color(1, 0.9, 0.7):linear() * 3
-local signal = m.colorSpace.encode(sunlit, 'hdr10', {referenceWhite = 250})
-print(string.format('%.2f', signal.r)) -- 0.71
-```
-
-### m.colorSpace.decode(signal, space, options)
-
-Returns a new `Color` of linear light with the primaries of sRGB from the signal of the screen of `space`, undoing `m.colorSpace.encode` with the same options.
-
-```lua
-local m = require('haylen.math')
-
-local back = m.colorSpace.decode(m.colorSpace.encode({0.5, 0.2, 2}, 'hdr10'), 'hdr10')
-print(string.format('%.2f %.2f %.2f', back.r, back.g, back.b)) -- 0.50 0.20 2.00
-```
-
-### m.colorSpace.convert(color, from, to)
-
-Returns a new `Color` of linear light moved from the primaries of the space `from` to those of the space `to`, keeping its alpha. A color that the space `to` cannot show has channels below `0` or above `1`.
-
-```lua
-local m = require('haylen.math')
-
-local red = m.colorSpace.convert({1, 0, 0}, 'displayP3', 'srgb')
-print(red.r > 1, red.g < 0) -- true true, since the red of Display P3 lies outside sRGB
-```
-
-### m.colorSpace.toXyz(color, space)
-
-Returns a `Vec3` with the CIE XYZ coordinates of a color of linear light in `space`, the coordinates that every color space shares. Its `y` is the luminance, and the white of every space has `y` of `1`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.3f', m.colorSpace.toXyz(m.white(), 'srgb').y)) -- 1.000
-```
-
-### m.colorSpace.fromXyz(xyz, space)
-
-Returns a new `Color` of linear light in `space` from CIE XYZ coordinates, given like any `Vec3`, with an alpha of `1`.
-
-```lua
-local m = require('haylen.math')
-
-local xyz = m.colorSpace.toXyz({0.2, 0.4, 0.6}, 'displayP3')
-print(m.colorSpace.fromXyz(xyz, 'hdr10'))
-```
-
-### m.colorSpace.luminance(color, space)
-
-Returns the luminance of a color of linear light in `space`, where its white is `1`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.4f', m.colorSpace.luminance({0, 1, 0}, 'srgb'))) -- 0.7152
-```
-
-### m.colorSpace.encodeSrgb(value)
-
-Returns one channel of linear light encoded with the curve of sRGB. The curve mirrors below `0` and continues above `1`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.4f', m.colorSpace.encodeSrgb(0.5))) -- 0.7354
-```
-
-### m.colorSpace.decodeSrgb(value)
-
-Returns one channel encoded with the curve of sRGB decoded into linear light, the inverse of `m.colorSpace.encodeSrgb`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.4f', m.colorSpace.decodeSrgb(0.5))) -- 0.2140
-```
-
-### m.colorSpace.encodePq(nits)
-
-Returns the signal of the perceptual quantizer of HDR10, from `0` to `1`, for light in nits. Light below `0` or above `10000` takes the nearest end.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.4f', m.colorSpace.encodePq(1000))) -- 0.7518
-```
-
-### m.colorSpace.decodePq(signal)
-
-Returns the light in nits of a signal of the perceptual quantizer, the inverse of `m.colorSpace.encodePq`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.0f', m.colorSpace.decodePq(1))) -- 10000
-```
-
-## Photometry
-
-The table `m.photometry` converts the physical units of light, which keep the brightness of lights and glowing surfaces true to the real world. The [color guide](../graphics/color.md#physical-light) explains each unit.
-
-### m.photometry.pointIntensity(lumens)
-
-Returns the candelas of a point light that gives `lumens` evenly in every direction, such as a bare bulb.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.1f', m.photometry.pointIntensity(800))) -- 63.7
-```
-
-### m.photometry.spotIntensity(lumens, outerAngle)
-
-Returns the candelas of a spot light that gives `lumens` evenly into a cone whose edge lies `outerAngle` radians from its axis. A narrower cone sends the same light into less room, so it is brighter. An angle that is not above `0` and at most pi raises `The cone of a spot light needs an outer angle above 0 and at most pi radians.`.
-
-```lua
-local m = require('haylen.math')
-
-local flashlight = m.photometry.spotIntensity(300, m.radians(15))
-print(string.format('%.0f', flashlight)) -- 1401
-```
-
-### m.photometry.illuminance(candelas, distance)
-
-Returns the lux that a light of `candelas` gives a surface that faces it `distance` meters away. The light falls with the square of the distance. A distance that is not above `0` raises `The distance to a light must be above 0 meters.`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.1f', m.photometry.illuminance(64, 2))) -- 16.0
-```
-
-### m.photometry.ev100FromCamera(aperture, shutterTime, iso)
-
-Returns the exposure value at ISO 100 of a camera with the f-number `aperture`, the shutter open for `shutterTime` seconds and the sensitivity `iso`. A setting that is not above `0` raises a sentence that names it, such as `The shutter time of a camera must be above 0 seconds.`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.2f', m.photometry.ev100FromCamera(16, 1 / 100, 100))) -- 14.64, a sunny day
-```
-
-### m.photometry.ev100FromLuminance(nits)
-
-Returns the exposure value at ISO 100 that shows a scene whose average luminance is `nits` as middle gray, the way the automatic exposure of a camera works. A luminance that is not above `0` raises `The average luminance of a scene must be above 0 nits.`.
-
-```lua
-local m = require('haylen.math')
-
-print(string.format('%.1f', m.photometry.ev100FromLuminance(4000))) -- 15.0
-```
-
-### m.photometry.exposure(ev100)
-
-Returns the factor that turns light in nits into the values that a screen shows, for an exposure value at ISO 100, so the brightest light that the camera keeps reaches `1`. Each step of the exposure value halves the factor. An emissive surface of a given number of nits draws with that number times the factor.
-
-```lua
-local m = require('haylen.math')
-
-local exposure = m.photometry.exposure(m.photometry.ev100FromCamera(16, 1 / 100, 100))
-print(string.format('%.2f', 1500 * exposure)) -- 0.05, so a sign of 1500 nits looks dim in the sun
-```
-
 ## Transform2D
 
 A `Transform2D` is an affine transform: it moves, rotates, scales and skews points in one step. Make one with `m.transform2d`, `m.identity`, `m.translation`, `m.rotation` or `m.scaling`. It maps a point `p` to `(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty)`.
@@ -3760,218 +4514,6 @@ local parent = m.transform2d({300, 200}, m.pi / 2)
 local child = m.transform2d({50, 0})
 print((parent * child):apply({0, 0})) -- close to Vec2(300.0, 250.0)
 ```
-
-## Scalar functions
-
-### m.clamp(value, minimum, maximum)
-
-Returns `value` kept within `minimum` and `maximum`. A `minimum` above `maximum` raises `bad argument #3 to 'clamp' (expected a maximum of at least the minimum)`.
-
-```lua
-local m = require('haylen.math')
-
-print(m.clamp(130, 0, 100)) -- 100.0
-```
-
-### m.lerp(from, to, t)
-
-Returns `from + (to - from) * t`, the value at `t` of the way from `from` to `to`. The value `t` is not clamped, so values outside `0` to `1` go past the ends.
-
-```lua
-local m = require('haylen.math')
-
-print(m.lerp(0, 200, 0.25)) -- 50.0
-```
-
-### m.inverseLerp(from, to, value)
-
-Returns where `value` lies between `from` and `to`: `0` at `from` and `1` at `to`. The result is not clamped, and it is `0` when `from` equals `to`.
-
-```lua
-local m = require('haylen.math')
-
-print(m.inverseLerp(100, 300, 250)) -- 0.75
-```
-
-### m.remap(value, fromMin, fromMax, toMin, toMax)
-
-Maps `value` from the range `fromMin` to `fromMax` onto the range `toMin` to `toMax`, without clamping.
-
-```lua
-local m = require('haylen.math')
-
-local speed = 7
-print(m.remap(speed, 0, 10, 0.8, 1.4)) -- about 1.22
-```
-
-### m.smoothstep(edge0, edge1, value)
-
-Returns `0` below `edge0`, `1` above `edge1` and a smooth S curve between them. Equal edges make a step: `0` below the edge and `1` from the edge on.
-
-```lua
-local m = require('haylen.math')
-
-local distance = 180
-print(1 - m.smoothstep(100, 300, distance))
-```
-
-### m.moveToward(current, target, maxDelta)
-
-Moves `current` toward `target` by at most `maxDelta`, and never past it.
-
-```lua
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local ship = {speed = 0, maxSpeed = 400, acceleration = 900}
-
-scene.push({
-    update = function(self, dt)
-        ship.speed = m.moveToward(ship.speed, ship.maxSpeed, ship.acceleration * dt)
-    end,
-})
-```
-
-### m.wrapAngle(radians)
-
-Returns the same angle within -π and π, π itself left out. The difference of two headings wrapped this way is the shortest turn between them.
-
-```lua
-local m = require('haylen.math')
-
-local turn = m.wrapAngle(m.radians(-170) - m.radians(170))
-print(m.degrees(turn)) -- close to 20
-```
-
-### m.dampFactor(rate, dt)
-
-Returns `1 - m.exp(-rate * dt)`, the share of the way to move this frame, so that smoothing behaves the same at any frame rate. A higher `rate` follows the target faster.
-
-```lua
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local camera = {x = 0}
-local player = {x = 500}
-
-scene.push({
-    update = function(self, dt)
-        camera.x = m.lerp(camera.x, player.x, m.dampFactor(8, dt))
-    end,
-})
-```
-
-### m.sin(radians), m.cos(radians) and m.exp(power)
-
-Return the sine and the cosine of an angle and e raised to a power, like `math.sin`, `math.cos` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The physics, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
-
-```lua
-local m = require('haylen.math')
-
-local heading = 0.25
-local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
-print(m.exp(0)) -- 1.0
-```
-
-### m.radians(degrees)
-
-Converts degrees to radians.
-
-```lua
-local m = require('haylen.math')
-
-print(m.radians(180) == m.pi) -- true
-```
-
-### m.degrees(radians)
-
-Converts radians to degrees.
-
-```lua
-local m = require('haylen.math')
-
-print(m.degrees(m.vec2(0, 1):angle())) -- 90.0
-```
-
-### m.sign(value)
-
-Returns `1` for a positive `value`, `-1` for a negative one and `0` for zero.
-
-```lua
-local m = require('haylen.math')
-
-print(m.sign(-0.6), m.sign(0)) -- -1.0 0.0
-```
-
-### m.saturate(value)
-
-Returns `value` kept within `0` and `1`.
-
-```lua
-local m = require('haylen.math')
-
-print(m.saturate(1.3), m.saturate(-0.2)) -- 1.0 0.0
-```
-
-### m.approximately(a, b, epsilon)
-
-Returns `true` when `a` and `b` differ by at most `epsilon` times the largest of `1`, `|a|` and `|b|`. The `epsilon` is `0.00001` when left out. Use it instead of `==` for numbers that come out of float math.
-
-```lua
-local m = require('haylen.math')
-
-print(0.1 + 0.2 == 0.3, m.approximately(0.1 + 0.2, 0.3)) -- false true
-print(m.approximately(1, 1.05, 0.1)) -- true
-```
-
-## Easing
-
-An easing curve maps progress, from `0` at the start to `1` at the end, to eased progress. It makes motion start slowly, stop softly or bounce. The tweens of [`haylen.tween`](tween.md), the transitions of scenes and the curves of particles take the same curves that `m.ease` takes.
-
-### m.ease(curve, t)
-
-Returns the value of an easing curve at `t`. The value `t` is clamped to `0` to `1`. The result goes from `0` to `1`, and it can go past those values for the `back` and `elastic` curves and for points and Bézier handles outside that range. The argument `curve` takes one of these forms:
-
-| Form | Example | Curve |
-| --- | --- | --- |
-| Name | `'quadOut'` | The name `'linear'`, or the `In`, `Out` and `InOut` versions of `sine`, `quad`, `cubic`, `quart`, `quint`, `expo`, `circ`, `back`, `elastic` and `bounce`, such as `'quadOut'`, `'backIn'` or `'elasticInOut'`. A table `{curve = 'quadOut'}` names the same curve. |
-| Back | `{curve = 'backOut', overshoot = 3}` | A `back` curve with its overshoot, `1.70158` by default. |
-| Elastic | `{curve = 'elasticOut', amplitude = 1.5, period = 0.4}` | An `elastic` curve with its amplitude and period, `1` and `0.3` by default. Either key alone keeps the default of the other. |
-| Steps | `{steps = 4, position = 'end'}` | Jumps in `steps` equal steps, like CSS `steps()`, with `position` `'start'`, `'end'` (the default), `'both'` or `'none'`. |
-| Bézier | `{cubicBezier = {0.25, 0.1, 0.25, 1}}` | The cubic Bézier curve `{x1, y1, x2, y2}`, like CSS `cubic-bezier()`, with both x values from `0` to `1`. |
-| Points | `{points = {0, 1.5, 1}}` | Straight lines through numbers spread evenly from `t = 0` to `t = 1`, or through points such as `{{0, 0}, {0.8, 1.2}, {1, 1}}` whose x grows from one point to the next. Before the first point and after the last one, the curve keeps their values. |
-| Function | `function(t) return t * t end` | Any function from progress to eased progress. It receives `t` clamped to `0` to `1` and must return a number. |
-| EasingCurve | `curve` | A curve that C++ code made from a function, as [`EasingCurve`](#easingcurve) describes. |
-| Added name | `'game.soft'` | A curve that [`tween.addEasing`](tween.md#tweenaddeasingname-curve-options) added, or that a plugin added through the service `haylen.tweens.Easings`. |
-
-Engine functions that return a curve, such as the `config` of a particle emitter, return it in these forms: a name or a table with the keys above.
-
-```lua
-local m = require('haylen.math')
-
-local startY, endY, duration, elapsed = 1200, 540, 0.8, 0.4
-print(m.lerp(startY, endY, m.ease('backOut', elapsed / duration)))
-
-print(m.ease({curve = 'backOut', overshoot = 3}, 0.5))
-print(m.ease({curve = 'elasticOut', amplitude = 1.5, period = 0.4}, 0.5))
-print(m.ease({steps = 4}, 0.6)) -- 0.5
-print(m.ease({cubicBezier = {0.25, 0.1, 0.25, 1}}, 0.5))
-print(m.ease({points = {0, 1.5, 1}}, 0.25)) -- 0.75
-print(m.ease({points = {{0, 0}, {0.5, 1}, {1, 1}}}, 0.75)) -- 1.0
-print(m.ease(function(t) return t * t end, 0.5)) -- 0.25
-```
-
-These errors come from wrong curves:
-
-- A name of no curve raises `There is no easing curve named "bouncy". Use a standard curve, such as "quadOut", or add the curve with "tween.addEasing" first.`.
-- A value of another type raises `bad argument #1 to 'ease' (easing curve name, function or table expected, got boolean)`.
-- An unknown key raises `Unknown option "<key>".`
-- An `overshoot` on another curve raises `An overshoot only applies to the back curves.`
-- An `amplitude` or a `period` on another curve raises `An amplitude and a period only apply to the elastic curves.`, and a period that is not positive raises `An elastic curve needs a positive period.`
-- A step count outside `1` to `16777216` raises `A steps curve needs between 1 and 16777216 steps.`
-- A `cubicBezier` list without four numbers raises `A "cubicBezier" curve needs the four numbers "x1", "y1", "x2" and "y2".`, and an x outside `0` to `1` raises `The x coordinates of a cubic Bézier curve must be between 0 and 1.`
-- A `points` that is not a list raises `The "points" of an easing curve are a list of heights or of {x, y} points, not a <type>.`, fewer than two points raise `A points curve needs at least two points.`, and points out of order raise `The points of a curve must be ordered by x.`
-- A function that returns anything but a number raises `An easing function must return a number.`, and a finite number past the floats of the engine raises `An easing function must return a number from -3.4028234663853e+38 to 3.4028234663853e+38.`
 
 ## EasingCurve
 
@@ -4451,238 +4993,6 @@ surface:updateVertices({positions = places, normals = normals})
 | `waveCount` | integer | The waves. |
 | `maxHeight` | number | The highest the surface rises above its rest height, the sum of the amplitudes. |
 
-## Circles and segments
-
-A circle argument is a table with a `center` point and a `radius`, written `{center = {100, 50}, radius = 20}` or `{{100, 50}, 20}`. A segment argument is a table with a `start` point and an `end` point, written `{start = a, ['end'] = b}` or `{a, b}`. A table without a point that can be read raises `Expected a point in field "center".`, and one without a number that can be read raises `Expected a number in field "radius".`, with the name of the field.
-
-### m.intersects(circle, other)
-
-Returns `true` when `circle` overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. The argument `other` is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect2D` form otherwise.
-
-```lua
-local m = require('haylen.math')
-
-local blast = {center = {400, 300}, radius = 120}
-local crate = m.rect2d(480, 280, 64, 64)
-local slime = {{560, 300}, 30}
-print(m.intersects(blast, crate), m.intersects(blast, slime)) -- true false
-```
-
-### m.intersection(a, b)
-
-Returns the point where the segments `a` and `b` cross as a `Vec2`, or `nil` when they do not cross. Parallel segments return `nil`.
-
-```lua
-local m = require('haylen.math')
-
-local laser = {{0, 0}, {800, 600}}
-local wall = {{400, 0}, {400, 1000}}
-print(m.intersection(laser, wall)) -- Vec2(400.0, 300.0)
-print(m.intersection(laser, {{0, 100}, {100, 200}})) -- nil
-```
-
-### m.closestPoint(segment, point)
-
-Returns the point of `segment` nearest to `point`, as a `Vec2`.
-
-```lua
-local m = require('haylen.math')
-
-local rail = {{100, 400}, {700, 400}}
-print(m.closestPoint(rail, {250, 320})) -- Vec2(250.0, 400.0)
-```
-
-### m.distanceToSegment(segment, point)
-
-Returns the distance from `point` to the nearest point of `segment`.
-
-```lua
-local m = require('haylen.math')
-
-local river = {{0, 500}, {1920, 500}}
-local camp = {x = 600, y = 380}
-if m.distanceToSegment(river, camp) < 150 then
-    print('The camp hears the river.')
-end
-```
-
-## Polygons and sampling
-
-The polygon functions take a list of points, each a `Vec2` or a point table, with the corners in order around the outline. A point that cannot be read raises an error.
-
-### m.polygonContains(polygon, point)
-
-Returns `true` when `point` lies inside `polygon`, by the even-odd rule: a point is inside when a line from it to far away crosses the outline an odd number of times.
-
-```lua
-local m = require('haylen.math')
-
-local pond = {{100, 100}, {300, 80}, {340, 260}, {120, 300}}
-print(m.polygonContains(pond, {200, 200}), m.polygonContains(pond, {400, 200})) -- true false
-```
-
-### m.polygonSignedArea(polygon)
-
-Returns the area of `polygon` with a sign. It is positive when the corners run clockwise on the screen, where the y axis points down, and negative when they run the other way. The sign tells the winding of an outline, such as an outline from a hole.
-
-```lua
-local m = require('haylen.math')
-
-print(m.polygonSignedArea({{0, 0}, {10, 0}, {10, 10}, {0, 10}})) -- 100.0
-print(m.polygonSignedArea({{0, 0}, {0, 10}, {10, 10}, {10, 0}})) -- -100.0
-```
-
-### m.polygonCentroid(polygon)
-
-Returns the center of mass of `polygon` as a `Vec2`. For a polygon without area, it returns the average of the corners.
-
-```lua
-local m = require('haylen.math')
-
-print(m.polygonCentroid({{0, 0}, {400, 0}, {400, 200}, {0, 200}})) -- Vec2(200.0, 100.0)
-```
-
-### m.polygonConvex(polygon)
-
-Returns `true` when `polygon` is convex, in either winding. A convex polygon has no dents: a line between any two of its points stays inside. Polygons with fewer than three points are not convex, and neither is a star such as a pentagram, whose outline crosses itself even though it turns the same way at every corner.
-
-```lua
-local m = require('haylen.math')
-
-local square = {{0, 0}, {10, 0}, {10, 10}, {0, 10}}
-local arrow = {{0, 0}, {10, 0}, {5, 3}, {10, 10}, {0, 10}}
-print(m.polygonConvex(square), m.polygonConvex(arrow)) -- true false
-
-local star = {}
-for point = 0, 4 do
-    star[#star + 1] = m.fromAngle(point * 2 * m.tau / 5, 10)
-end
-print(m.polygonConvex(star)) -- false
-```
-
-### m.convexHull(points)
-
-Returns the smallest convex polygon around `points`, as a list of `Vec2` in order around the outline. It leaves out duplicate points and points with a coordinate that is not a number. With fewer than three distinct points, it returns the distinct points.
-
-```lua
-local m = require('haylen.math')
-
-local rocks = {{0, 0}, {10, 0}, {5, 5}, {10, 10}, {0, 10}}
-print(#m.convexHull(rocks)) -- 4
-```
-
-### m.triangulate(polygon)
-
-Splits a simple polygon, one whose outline never crosses itself, into triangles. It returns a flat list of corner positions counted from 1, three per triangle. The polygon may have dents and either winding, and every triangle comes out with the winding that `m.polygonSignedArea` reports as positive. Fewer than three points give an empty list, and an outline that crosses itself may leave part of its area without triangles.
-
-It also takes a shape of the [`m.polygon`](#polygon-operations) functions: a list of outlines, where an outline wound opposite to the outline around it is a hole. Then the corner positions count the points of all the outlines one after the other, and no triangle covers a hole. A table that is not a list of points or outlines raises the `bad argument` error of Lua.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local shape = {{0, 0}, {100, 0}, {50, 30}, {100, 100}, {0, 100}}
-local indices = m.triangulate(shape)
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        for index = 1, #indices, 3 do
-            graphics2d.drawPolygon({shape[indices[index]], shape[indices[index + 1]], shape[indices[index + 2]]}, '#FF4CAF50')
-        end
-    end,
-})
-```
-
-### m.bounds(points)
-
-Returns the smallest `Rect2D` that holds every point of the list `points`. An empty list returns `Rect2D(0, 0, 0, 0)`.
-
-```lua
-local m = require('haylen.math')
-
-print(m.bounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect2D(90.0, 260.0, 90.0, 80.0)
-```
-
-### m.poissonDisk2d(options)
-
-Returns random points spread evenly inside an area, as a list of `Vec2`. No two points are closer than a minimum distance, so the points never clump. Use it to scatter trees, rocks or spawn points. The same options and seed always give the same points. For points with types, regions and exclusions, use [`procedural2d.scatter`](procedural2d.md#procedural2dscatteroptions) of `haylen.procedural2d`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `area` | Rect | empty | The area to fill. An empty area gives no points. |
-| `minimumDistance` | number | `64` | The smallest distance between two points. A value of `0` or less gives no points. |
-| `maximumDistance` | number | `0` | The largest distance that a `distance` function may ask for. It must be at least `minimumDistance` when `distance` is set. |
-| `distance` | function | none | Called with each candidate `Vec2`, it returns the spacing wanted there, such as from a density map. The result is clamped between `minimumDistance` and `maximumDistance`, and two points stay at least the larger of their own spacings apart. |
-| `attempts` | integer | `30` | The candidates tried around each point before it stops growing, from `1` to `1000`. More attempts fill the area more tightly. |
-| `random` | Random | none | The generator to draw from, which advances as it draws. |
-| `seed` | integer | `0` | The seed of a generator of its own, used when `random` is absent. |
-| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. |
-
-These errors come from wrong options:
-
-- An unknown key raises `Unknown option "<key>".`
-- A distance that is infinite or not a number raises `Poisson distances must be finite.`
-- An `area` with an edge that is infinite or not a number raises `Poisson sampling needs an area whose edges are finite.`
-- A `distance` function without a `maximumDistance` of at least `minimumDistance` raises `A varying Poisson distance needs a maximum distance of at least the minimum distance.`
-- An attempt count outside `1` to `1000` raises `Poisson sampling needs between 1 and 1000 attempts.`
-- A minimum distance so small that the sampling grid of the area would need more than 16777216 cells raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
-- A `distance` function that returns something other than a number raises `A Poisson distance function must return a number, not <type>.`, and one that returns a distance that is infinite or not a number raises `A Poisson distance function must return finite distances.`
-- An error raised inside `accept` or `distance` leaves the call.
-
-```lua
-local m = require('haylen.math')
-
-local lake = m.rect2d(600, 400, 300, 200)
-local trees = m.poissonDisk2d({
-    area = {0, 0, 1920, 1080},
-    minimumDistance = 90,
-    seed = 12,
-    accept = function(point)
-        return not lake:contains(point)
-    end,
-})
-print(#trees .. ' trees planted.')
-```
-
-A distance function thins the points out where it asks for more room, here from dense woods on the left to scattered trees on the right.
-
-```lua
-local m = require('haylen.math')
-
-local woods = m.poissonDisk2d({
-    area = {0, 0, 1920, 1080},
-    minimumDistance = 40,
-    maximumDistance = 160,
-    seed = 3,
-    distance = function(point)
-        return m.lerp(40, 160, point.x / 1920)
-    end,
-})
-print(#woods)
-```
-
-### m.poissonDisk3d(options)
-
-Returns a list of `Vec3` points spread evenly through a box, no two closer than `minimumDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `volume` | `Box3D` | the point at the origin | The box that the points fill. |
-| `minimumDistance` | number | `1` | The smallest distance between two points. |
-| `attempts` | integer | `30` | How many places each point tries for a neighbor before it gives up. |
-| `random` | `Random` | none | The generator that draws the points, in place of `seed`. |
-| `seed` | integer | `0` | The seed of the points when no `random` is given. |
-| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. |
-
-```lua
-local m = require('haylen.math')
-
-local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
-print(#stars > 100) -- true
-```
-
 ## Ray2D
 
 A `Ray2D`, named `haylen.Ray2D` in messages, is a 2D half-line from its `origin` along its `direction`, which stops after its `length`. The ray casts of a physics world of [`haylen.physics2d`](physics2d.md#queries-and-ray-casts) take one, and their hits measure their `distance` from its origin and their `fraction` of its length. The fields `origin`, `direction` and `length` read and write, so one ray serves every frame of a probe that moves. A direction of another length than `1` raises `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`
@@ -4745,295 +5055,6 @@ Returns the share of the length of the ray that `distance` covers, from `0` at t
 local m = require('haylen.math')
 
 print(m.ray2dBetween({0, 0}, {4, 0}):fractionAt(1)) -- 0.25
-```
-
-## Ray casts
-
-A ray cast traces a straight line from one point to another and reports where it first meets a shape. These ray casts need no physics world. A point is a `Vec2` or a table `{x, y}`. A cast returns a hit table, or `nil` when the ray meets nothing.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `x`, `y` | number | The point of the hit. |
-| `normalX`, `normalY` | number | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
-| `distance` | number | The distance from the start of the ray to the hit. |
-| `fraction` | number | The distance divided by the length of the ray, from 0 at the start to 1 at the end. |
-| `index` | integer | For polygons, chains and lists of segments, the edge or segment that was hit, counted from 1. |
-
-Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own.
-
-### m.raycastSegment(from, to, segment)
-
-Casts a ray against one segment, given as `{start, end}` or `{{x1, y1}, {x2, y2}}`.
-
-```lua
-local m = require('haylen.math')
-
-local hit = m.raycastSegment({0, 0}, {100, 0}, {{50, -10}, {50, 10}})
-print(hit.x, hit.normalX, hit.distance, hit.fraction) -- 50.0 -1.0 50.0 0.5
-```
-
-### m.raycastRect(from, to, rect)
-
-Casts a ray against a solid rectangle.
-
-```lua
-local m = require('haylen.math')
-
-local door = m.rect2d(200, 100, 20, 80)
-local hit = m.raycastRect({0, 140}, {400, 140}, door)
-if hit then
-    print('The bolt stops at ' .. hit.x .. '.')
-end
-```
-
-### m.raycastCircle(from, to, circle)
-
-Casts a ray against a solid circle, given as `{center = point, radius = r}` or `{point, r}`.
-
-```lua
-local m = require('haylen.math')
-
-local hit = m.raycastCircle({0, 0}, {600, 0}, {center = {300, 0}, radius = 40})
-print(hit.x, hit.normalX) -- 260.0 -1.0
-```
-
-### m.raycastPolygon(from, to, polygon)
-
-Casts a ray against a solid simple polygon in either winding. The `index` of the hit is the edge that starts at that corner of the polygon.
-
-```lua
-local m = require('haylen.math')
-
-local rock = {{100, -20}, {140, 0}, {100, 20}, {80, 0}}
-local hit = m.raycastPolygon({0, 0}, {300, 0}, rock)
-print(hit.x, hit.index)
-```
-
-### m.raycastChain(from, to, points, loop)
-
-Casts a ray against the segments that join each point to the next. With `loop` set to `true`, the last point also joins the first. The `index` of the hit is the first point of the segment that was hit.
-
-```lua
-local m = require('haylen.math')
-
-local ridge = {{0, 100}, {100, 60}, {200, 90}, {300, 40}}
-local hit = m.raycastChain({150, -100}, {150, 300}, ridge)
-print(hit.y, hit.index)
-```
-
-### m.raycastSegments(from, to, segments)
-
-Returns the closest hit among a list of segments, such as the walls of a level. The `index` of the hit is the position of the segment in the list.
-
-```lua
-local m = require('haylen.math')
-
-local walls = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
-local hit = m.raycastSegments({0, 50}, {200, 50}, walls)
-print(hit.index, hit.x) -- 2 30.0
-```
-
-### m.raycastSegmentsAll(from, to, segments, limit)
-
-Returns every segment that the ray crosses, as hits in order of distance. The optional `limit` keeps only the first hits, which makes a shot that pierces a number of targets.
-
-```lua
-local m = require('haylen.math')
-
-local targets = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
-for _, hit in ipairs(m.raycastSegmentsAll({0, 50}, {200, 50}, targets, 2)) do
-    print('Pierced target ' .. hit.index .. ' at ' .. hit.x .. '.')
-end
-```
-
-### m.bounceRay(origin, direction, length, bounces, segments)
-
-Follows a ray of the given `length` from `origin` along `direction`, bouncing off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the `x` and `y` where the path ends. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A zero direction raises `bad argument #2 to 'bounceRay' (the direction must not be zero)`, and a negative bounce count raises `bad argument #4 to 'bounceRay' (the bounce count must not be negative)`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local mirrors = {{{400, -300}, {400, 300}}, {{-400, -300}, {-400, 300}}, {{-400, -300}, {400, -300}}}
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        local hits, endX, endY = m.bounceRay({0, 0}, {1, -0.4}, 3000, 6, mirrors)
-        local x, y = 0, 0
-        for _, hit in ipairs(hits) do
-            graphics2d.drawLine(x, y, hit.x, hit.y, 2, '#FFFF3030')
-            x, y = hit.x, hit.y
-        end
-        graphics2d.drawLine(x, y, endX, endY, 2, '#FFFF3030')
-    end,
-})
-```
-
-### m.rayFan(origin, angle, spread, count, length, segments)
-
-Casts `count` rays of the given `length`, spread evenly across `spread` radians around `angle`, like a cone of vision. It returns one entry per ray, in order of increasing angle: the hit of that ray, or `false` when it hit nothing.
-
-```lua
-local m = require('haylen.math')
-
-local walls = {{{200, -100}, {200, 100}}}
-for index, hit in ipairs(m.rayFan({0, 0}, 0, m.pi / 2, 9, 400, walls)) do
-    print(index, hit and hit.distance or 'clear')
-end
-```
-
-## Polygon operations
-
-The table `m.polygon` combines, grows, simplifies and splits shapes. A shape is a list of outlines, each a list of points, and a single outline also works as a shape. An outline alone is filled in either winding. An outline wound the other way from the outline around it is a hole. Results always wind outer outlines so that `m.polygonSignedArea` is positive and holes so that it is negative, and they keep three decimal places.
-
-### m.polygon.unite(shape, other)
-
-Returns the union of both shapes, the area that either covers. Without `other`, it merges the overlapping outlines of `shape`.
-
-```lua
-local m = require('haylen.math')
-
-local room = {{0, 0}, {100, 0}, {100, 60}, {0, 60}}
-local hall = {{80, 20}, {200, 20}, {200, 40}, {80, 40}}
-local floor = m.polygon.unite(room, hall)
-print(#floor, m.polygon.area(floor)) -- 1 8000.0
-```
-
-### m.polygon.subtract(shape, other)
-
-Returns `shape` without the area of `other`, which can leave holes.
-
-```lua
-local m = require('haylen.math')
-
-local wall = {{0, 0}, {200, 0}, {200, 100}, {0, 100}}
-local door = {{80, 40}, {120, 40}, {120, 100}, {80, 100}}
-print(m.polygon.area(m.polygon.subtract(wall, door))) -- 17600.0
-```
-
-### m.polygon.intersect(shape, other)
-
-Returns the area that both shapes cover.
-
-```lua
-local m = require('haylen.math')
-
-local light = {{0, 0}, {100, 0}, {100, 100}, {0, 100}}
-local room = {{50, 50}, {150, 50}, {150, 150}, {50, 150}}
-print(m.polygon.area(m.polygon.intersect(light, room))) -- 2500.0
-```
-
-### m.polygon.exclude(shape, other)
-
-Returns the area that exactly one of the shapes covers.
-
-```lua
-local m = require('haylen.math')
-
-local a = {{0, 0}, {10, 0}, {10, 10}, {0, 10}}
-local b = {{5, 5}, {15, 5}, {15, 15}, {5, 15}}
-print(m.polygon.area(m.polygon.exclude(a, b))) -- 150.0
-```
-
-### m.polygon.offset(shape, distance, options)
-
-Grows the shape by `distance`, or shrinks it when `distance` is negative, and returns the result. Shrinking can split a shape or make it vanish. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `join` | string | `'round'` | The style of the corners: `'round'`, `'miter'`, `'square'` or `'bevel'`. Round corners follow the arc within one percent of the distance. |
-| `miterLimit` | number | `2` | How far a `'miter'` corner may reach, in multiples of the distance, before it is cut square. |
-
-```lua
-local m = require('haylen.math')
-
-local island = {{0, 0}, {300, 0}, {300, 200}, {0, 200}}
-local beach = m.polygon.offset(island, 16)
-local shallows = m.polygon.subtract(m.polygon.offset(island, 48, {join = 'miter'}), beach)
-print(#shallows)
-```
-
-### m.polygon.simplify(points, tolerance, closed)
-
-Drops the points of an outline or a line that lie closer than `tolerance` to the simpler line, with the Ramer-Douglas-Peucker algorithm, and returns the points that stay. The argument `closed` is `true` when left out, and a closed outline keeps at least three points. An open line keeps both ends.
-
-```lua
-local m = require('haylen.math')
-
-local path = {{0, 0}, {50, 1}, {100, 0}, {100, 100}}
-print(#m.polygon.simplify(path, 2, false)) -- 3
-```
-
-### m.polygon.decompose(shape, maxVertices)
-
-Splits a shape, holes included, into convex pieces of at most `maxVertices` corners, `8` by default, the limit of a polygon of Box2D. The pieces come from a constrained Delaunay triangulation whose triangles merge while they stay convex, and each one winds with a positive area. The method `body:addPolygon` of [`haylen.physics2d`](physics2d.md) uses it for outlines with dents. A negative `maxVertices` raises `bad argument #2 to 'decompose' (expected a non-negative integer)`, one below `3` raises `Convex pieces need at least three vertices.`, and a shape that cannot be split into triangles raises `The shape could not be triangulated.`
-
-```lua
-local m = require('haylen.math')
-
-local arrow = {{0, 0}, {60, 0}, {30, 20}, {60, 60}, {0, 60}}
-for _, piece in ipairs(m.polygon.decompose(arrow)) do
-    print(#piece, m.polygonConvex(piece))
-end
-```
-
-### m.polygon.area(shape)
-
-Returns the filled area of a shape, where holes count against it.
-
-```lua
-local m = require('haylen.math')
-
-local frame = {{{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {{25, 25}, {25, 75}, {75, 75}, {75, 25}}}
-print(m.polygon.area(frame)) -- 7500.0
-```
-
-## Marching squares
-
-The table `m.marchingSquares` traces the outlines of the areas of a grid that reach a threshold, such as the land of a height map or the solid pixels of a bitmap. The outlines are closed lists of `Vec2` with the same winding as the results of `m.polygon`, so they go straight into `m.polygon.simplify`, `body:addChain` of `haylen.physics2d` and `graphics2d.drawPolygon`. A grid too large to trace raises `The field is too large to trace.`
-
-### m.marchingSquares.trace(values, width, height, options)
-
-Traces a field of `width` times `height` numbers stored row by row. Sample `(x, y)` lies at `origin + (x, y) * spacing`. The outlines pass between samples where the values cross the threshold, and areas that reach the edge of the grid close along the outermost samples. A width or height of `0` gives no outlines, and a count of values that does not match the size raises `The field needs width times height values.` The table `options` is optional.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `threshold` | number | `0.5` | Values at or above it are inside. |
-| `spacing` | number | `1` | The distance between neighboring samples. |
-| `origin` | Vec2 | `{0, 0}` | The position of the first sample. |
-
-```lua
-local m = require('haylen.math')
-
-local noise = m.noise2d(4)
-local width, height = 64, 36
-local heights = {}
-for y = 0, height - 1 do
-    for x = 0, width - 1 do
-        heights[#heights + 1] = noise:fractal(x / 16, y / 16)
-    end
-end
-local coasts = m.marchingSquares.trace(heights, width, height, {threshold = 0, spacing = 30})
-print(#coasts .. ' islands and lakes.')
-```
-
-### m.marchingSquares.traceBitmap(pixels, width, height, options)
-
-Traces the pixels that are `true` or not zero. Pixel `(x, y)` covers the square from `origin + (x, y) * spacing` to `origin + (x + 1, y + 1) * spacing`, and the outlines cut diagonally across the corners of pixels. The table `options` is optional and takes `spacing` and `origin`, as `m.marchingSquares.trace` does. A width or height of `0` gives no outlines, and a count of pixels that does not match the size raises `The bitmap needs width times height pixels.`
-
-```lua
-local m = require('haylen.math')
-
-local pixels = {
-    1, 1, 1, 0,
-    1, 0, 1, 0,
-    1, 1, 1, 1,
-}
-local outlines = m.marchingSquares.traceBitmap(pixels, 4, 3, {spacing = 16})
-print(#outlines) -- 2
 ```
 
 ## Spline2D
@@ -5869,25 +5890,6 @@ scene.push({
     end,
 })
 ```
-
-## Signal filters
-
-A signal filter smooths values that change every frame, such as the position of a finger, the speed of a car or the readings of a sensor. Each filter holds from 1 to 4 values at once, its dimensions, 1 by default. Its `update` takes as many numbers and returns them filtered. A filter of two dimensions also takes and returns a `Vec2`. The filters set up their memory when they are made, so an update never allocates.
-
-| Filter | Best for |
-| --- | --- |
-| [`LowPassFilter`](#lowpassfilter) | Steady smoothing at any frame rate, such as a camera that follows a target or a gauge. |
-| [`MovingAverage`](#movingaverage) | The average of the last readings, such as the frames per second or a speed shown to the player. |
-| [`MedianFilter`](#medianfilter) | Readings with single wrong values, while steps stay sharp. |
-| [`HampelFilter`](#hampelfilter) | Removing spikes while every other value passes exactly. |
-| [`KalmanFilter`](#kalmanfilter) | Noisy measurements of a value that drifts, such as the tracked position of a finger or a hand. |
-
-These errors apply to every filter:
-
-- Dimensions outside 1 to 4 raise `A filter has from 1 to 4 dimensions, not <count>.`
-- An update with a count of values that differs from the dimensions raises `The filter takes <dimensions> values, not <count>.`
-- An update with a value that is infinite or not a number raises `The values of a filter must be finite numbers.`, and the filter stays as it was, since such a value would spoil every later result.
-- An unknown option raises `Unknown option "<key>".`
 
 ## LowPassFilter
 

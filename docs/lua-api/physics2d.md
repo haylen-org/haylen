@@ -6,10 +6,6 @@ The module `haylen.physics2d` simulates 2D rigid bodies with Box2D. Use it for a
 local physics2d = require('haylen.physics2d')
 ```
 
-## Units
-
-Positions, sizes, distances and velocities are in world units, the units of the camera and of sprites, with y pointing down. Angles are in radians. Masses are in kilograms, and forces, impulses, torques and inertias combine kilograms with world units. Each world converts world units to meters for Box2D with its `pixelsPerMeter` scale, so the same numbers give the same motion at every scale. The [units table](../2d/physics.md#units-and-scale) of the guide lists every quantity with an example.
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes.
@@ -42,6 +38,1022 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
 
 A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
+
+### Units
+
+Positions, sizes, distances and velocities are in world units, the units of the camera and of sprites, with y pointing down. Angles are in radians. Masses are in kilograms, and forces, impulses, torques and inertias combine kilograms with world units. Each world converts world units to meters for Box2D with its `pixelsPerMeter` scale, so the same numbers give the same motion at every scale. The [units table](../2d/physics.md#units-and-scale) of the guide lists every quantity with an example.
+
+### RayDebugDraw
+
+A `RayDebugDraw2D`, named `haylen.RayDebugDraw2D` in messages, records the casts of a world for [`world:debugDrawRays()`](#worlddebugdrawraysorder). A world creates one inside itself when `world.debugRays` becomes `true`, and drops it when it becomes `false`. The app never holds one, and the type has no members of its own. Turn recording on and off through the world.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld()
+world.debugRays = true
+world:raycast(m.ray2d({0, 0}, {1, 0}, 300))
+world.debugRays = false
+```
+
+### Rope
+
+A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by revolute joints. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
+
+#### physics2d.newRope(world, options)
+
+Builds a chain of segments from `from` to `to`, joined by revolute joints, and returns a `Rope`. An end can hang from a body. An end can also be pinned in place by a static anchor, which the rope creates and destroys with itself. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+
+With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of revolute joints alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `from`, `to` | Vec2 | `{0, 0}` | Ends of the rope in world units. |
+| `segments` | integer | `10` | Number of segments. |
+| `thickness` | number | `4` | Width of each segment. |
+| `density`, `friction` | number | `1`, `0.6` | Material of the segments. |
+| `linearDamping`, `angularDamping` | number | `0`, `0.5` | Damping of the segments, which calms the swing. |
+| `planks` | boolean | `false` | Makes the segments boxes instead of capsules. |
+| `pinStart`, `pinEnd` | boolean | `false` | Pins an end that has no body to a static anchor. |
+| `limitLength` | boolean | `true` | Adds the slack joint that keeps the rope from stretching past its length while the rope is whole. |
+| `startBody`, `endBody` | Body2D | `nil` | Hangs an end from a body, at the end point. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the segments. |
+
+These errors can happen, and a rope that fails leaves none of its bodies in the world:
+
+- A rope with a segment count outside 1 to 4096, with both ends in the same place or without thickness raises `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.`.
+- An invalid material or damping raises the errors of the options of [`world:addBody`](#worldaddbodyoptions).
+- An end body that is destroyed or belongs to another world raises `A joint needs two bodies of this world.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local lamp = world:addBody({x = 0, y = 150, shape = physics2d.newCircle(12), density = 20})
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 150}, segments = 12, pinStart = true, endBody = lamp})
+print(#rope:bodies(), #rope:joints()) -- 12 14
+```
+
+#### physics2d.newBridge(world, options)
+
+Builds a rope of planks with both ends pinned, unless the options give bodies for them, which makes a rope bridge. It takes the options of `physics2d.newRope`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local bridge = physics2d.newBridge(world, {from = {-200, 100}, to = {200, 100}, segments = 16, thickness = 8})
+print(#bridge:joints()) -- 18
+```
+
+#### rope:bodies()
+
+Returns the list of the segment bodies, from the start of the rope to its end.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 8, pinStart = true})
+for _, segment in ipairs(rope:bodies()) do
+    segment.data = {rope = true}
+end
+```
+
+#### rope:joints()
+
+Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and the length limit last. Destroying a joint of the list cuts the rope there, and the length limit goes in the next step.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 200}, segments = 10, pinStart = true})
+-- Cuts the rope in the middle.
+rope:joints()[5]:destroy()
+```
+
+#### rope:segments()
+
+Returns a table `{x, y, rotation, length}` for each segment, which places a sprite at its center.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        for _, segment in ipairs(rope:segments()) do
+            graphics2d.draw(graphics.whiteTexture(), segment.x, segment.y, {width = segment.length, height = 4, rotation = segment.rotation, color = '#FF8D6E63'})
+        end
+    end,
+})
+```
+
+#### rope:points()
+
+Returns the ends of the segments in order, as `Vec2` values, which draw the rope as a line.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        graphics2d.drawPolyline(rope:points(), 3, '#FF8D6E63')
+    end,
+})
+```
+
+#### rope:destroy()
+
+Removes the segments, their joints and the anchors of the rope.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 120}, pinStart = true})
+rope:destroy()
+print(rope.valid) -- false
+```
+
+#### Rope properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `valid` | boolean | read | The value is `false` once a segment was destroyed. |
+| `segmentLength` | number | read | Length of each segment. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 200}, segments = 10})
+print(rope.segmentLength, rope.valid) -- 20.0 true
+```
+
+### Ragdoll
+
+A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from the side. The function `physics2d.newRagdoll` makes one.
+
+#### physics2d.newRagdoll(world, options)
+
+Builds a figure of eleven capsules joined by revolute joints, with the angle limits of real joints, and returns a `Ragdoll`. Its parts share a negative collision group, so they never collide with each other. They collide with the rest of the world through the category and mask of the options. Two figures with the same group pass through each other, so figures that should collide take a negative group each.
+
+Every joint resists bending with a motor that aims at no motion, whose torque comes from `stiffness`. At 1, a joint holds the limb below it straight out against standard gravity, [`m.standardGravity`](math.md#mstandardgravity) of `haylen.math`, whatever the height of the figure and the scale of the world. At 0, the figure is limp. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | Center of the hips. |
+| `height` | number | `128` | Height from the top of the head to the feet. |
+| `density`, `friction` | number | `1`, `0.6` | Material of the parts. |
+| `stiffness` | number | `0.2` | How much the joints resist bending, from 0 to 1. |
+| `category`, `mask` | integer | `1`, all bits | Collision filter of the parts against the rest of the world. |
+| `group` | integer | `-1` | Negative collision group of the parts. |
+| `vx`, `vy` | number | `0` | Starting velocity of every part. |
+
+A height that is not positive, a group that is not negative or a stiffness outside 0 to 1 raise `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 20})})
+local limp = physics2d.newRagdoll(world, {x = -100, y = 100, height = 120, stiffness = 0, vx = 200})
+local stiff = physics2d.newRagdoll(world, {x = 100, y = 100, height = 120, stiffness = 0.6, group = -2})
+stiff:body('head'):applyImpulse(-stiff.mass * 100, 0)
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+})
+```
+
+#### ragdoll:body(part)
+
+Returns the body of one part. The parts are `head`, `chest`, `hips`, `upperArmLeft`, `lowerArmLeft`, `upperArmRight`, `lowerArmRight`, `upperLegLeft`, `lowerLegLeft`, `upperLegRight` and `lowerLegRight`. Another name raises a bad argument error with `unknown ragdoll part`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local doll = physics2d.newRagdoll(world, {x = 0, y = 0})
+doll:body('lowerArmRight'):applyImpulse(300, 0)
+```
+
+#### ragdoll:bodies()
+
+Returns a table of every body of the figure, keyed by part name.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local doll = physics2d.newRagdoll(world)
+for name, body in pairs(doll:bodies()) do
+    body.data = {part = name}
+end
+```
+
+#### ragdoll:joints()
+
+Returns the list of the joints of the figure.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local doll = physics2d.newRagdoll(world)
+print(#doll:joints()) -- 10
+```
+
+#### ragdoll:destroy()
+
+Removes the figure with its parts and joints.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local doll = physics2d.newRagdoll(world)
+doll:destroy()
+print(doll.valid) -- false
+```
+
+#### Ragdoll properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `valid` | boolean | read | The value is `false` once a part was destroyed. |
+| `mass` | number | read | The mass of the parts that are left, in kilograms. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local doll = physics2d.newRagdoll(world, {height = 160, density = 2})
+print(doll.mass, doll.valid)
+```
+
+### Vehicle
+
+A `Vehicle2D`, named `haylen.Vehicle2D` in messages, is a car seen from the side. The function `physics2d.newVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip.
+
+#### physics2d.newVehicle(world, options)
+
+Builds a car and returns a `Vehicle`. It is a box chassis on two wheels, held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration that the throttle asks for. So the car speeds up, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels spin as fast as they are driven, and an anti-roll coupling between the axles resists pitching. The throttle turns the car in the air.
+
+The parts share a negative collision group, so the wheels never hit the chassis. The front of the car is its positive x side. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | Center of the chassis. |
+| `chassisWidth`, `chassisHeight` | number | `120`, `30` | Size of the chassis. |
+| `wheelRadius` | number | `16` | Radius of both wheels. |
+| `rearWheel`, `frontWheel` | Vec2 | `{-40, 20}`, `{40, 20}` | Wheel positions relative to the center of the chassis. |
+| `density`, `wheelDensity`, `wheelFriction` | number | `2`, `1`, `0.9` | Materials of the chassis and the wheels. |
+| `suspensionHertz`, `suspensionDamping` | number | `5`, `0.7` | Stiffness and damping of the springs. |
+| `suspensionTravel` | number | `10` | How far the wheels move up and down from where they start. |
+| `acceleration` | number | `600` | Acceleration of full throttle in units per second squared. |
+| `topSpeed` | number | `900` | Speed of the rims of the driven wheels at full throttle, in units per second. |
+| `brakeAcceleration` | number | `1600` | Deceleration of the full brake in units per second squared. |
+| `centerOfMass` | Vec2 | The height of the axles | Center of mass of the chassis, relative to its center. |
+| `airControl` | number | `6` | Angular acceleration in radians per second squared that full throttle gives the chassis while no wheel touches the ground. |
+| `antiRoll` | number | `0.5` | How much the springs of the two axles push against each other, from 0 to 1. It keeps the chassis level when it speeds up and slows down. |
+| `drive` | string | `'rear'` | Driven wheels: `'rear'`, `'front'` or `'all'`. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `-2` | Collision filter of the parts, with a negative group. |
+| `bullet` | boolean | `false` | Sweeps the chassis and the wheels against moving bodies too. |
+
+Bad options raise `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.`. These options are bad:
+
+- A chassis or a wheel without size.
+- A negative suspension travel.
+- A group that is not negative.
+- An acceleration, a top speed or a brake that is not positive.
+- A negative air control.
+- An anti-roll outside 0 to 1.
+
+An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local road = world:addBody({type = 'static', shape = physics2d.newChain({{-2000, 300}, {0, 300}, {400, 220}, {800, 300}, {4000, 300}}), friction = 0.9})
+local car = physics2d.newVehicle(world, {x = 0, y = 240, drive = 'all', acceleration = 800, topSpeed = 1200})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        local ahead = input.keyDown('right') and 1 or 0
+        local back = input.keyDown('left') and 1 or 0
+        car.throttle = ahead - back
+        car.brake = input.keyDown('down') and 1 or 0
+        world:step(step)
+    end,
+    render = function(self)
+        camera.position = car.chassis.position
+        graphics2d.beginWorld(camera)
+        world:debugDraw()
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, string.format('Speed %.0f', car.speed), 40, 40, {size = 32})
+    end,
+})
+```
+
+#### vehicle:joints()
+
+Returns the two wheel joints, rear first.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local vehicle = physics2d.newVehicle(world)
+for _, suspension in ipairs(vehicle:joints()) do
+    suspension.hertz = 3
+end
+```
+
+#### vehicle:destroy()
+
+Removes the car with its chassis, wheels and joints.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local vehicle = physics2d.newVehicle(world)
+vehicle:destroy()
+print(vehicle.valid) -- false
+```
+
+#### Vehicle properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `throttle` | number | read and write | From -1, full reverse, to 1, full ahead. At 0 the car rolls. Values outside are clamped. |
+| `brake` | number | read and write | From 0 to 1, the share of the full brake that holds the wheels. Values outside are clamped. |
+| `grounded` | boolean | read | Whether a wheel touched the ground in the last step. |
+| `speed` | number | read | Speed of the chassis along its own axis in units per second, positive toward its front. |
+| `chassis`, `rearWheel`, `frontWheel` | Body2D | read | The bodies of the car. |
+| `drive` | string | read | The driven wheels. |
+| `valid` | boolean | read | The value is `false` once a part was destroyed. |
+
+Every member except `drive`, `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local vehicle = physics2d.newVehicle(world, {drive = 'front'})
+vehicle.throttle = 2
+print(vehicle.throttle, vehicle.drive, vehicle.grounded, vehicle.chassis.mass)
+```
+
+### TopDownVehicle
+
+A `TopDownVehicle2D`, named `haylen.TopDownVehicle2D` in messages, is a car seen from above. The function `physics2d.newTopDownVehicle` makes one.
+
+#### physics2d.newTopDownVehicle(world, options)
+
+Builds a car and returns a `TopDownVehicle`. It is a box body with a front and a rear axle whose tires grip sideways up to a limit. So it steers, drifts when a turn asks for more grip than the tires have, skids on the handbrake, and slows down by rolling drag. It faces its positive x axis at rotation 0, and it suits a world without gravity.
+
+Steering turns the front tires at a limited speed. The steering lock shrinks toward `highSpeedLock` of itself at the top speed, so the car stays easy to drive when it is fast. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | Center of the car. |
+| `rotation` | number | `0` | Heading in radians. |
+| `length`, `width` | number | `80`, `40` | Size of the body along and across the car. |
+| `density`, `friction`, `restitution` | number | `1`, `0.3`, `0.2` | Material of the body. |
+| `frontAxle`, `rearAxle` | number | `26`, `-26` | Distances of the axles along the car from its center, front positive. |
+| `acceleration`, `reverseAcceleration` | number | `700`, `350` | Accelerations of full throttle ahead and in reverse, in units per second squared. |
+| `topSpeed`, `reverseSpeed` | number | `900`, `300` | Fastest speeds ahead and in reverse, in units per second. |
+| `brakeAcceleration` | number | `1500` | Deceleration of the full brake in units per second squared. |
+| `grip` | number | `1400` | Sideways acceleration the tires hold before they slide, in units per second squared. |
+| `handbrakeGrip` | number | `0.25` | Share of the rear grip that the handbrake keeps. |
+| `steeringLock` | number | `0.6` | Largest angle of the front tires in radians. |
+| `steeringSpeed` | number | `4` | How fast the front tires turn, in radians per second. |
+| `highSpeedLock` | number | `0.4` | Share of the steering lock left at the top speed. |
+| `rollingDrag` | number | `0.4` | Share of its speed that the car loses every second without throttle. |
+| `angularDamping` | number | `2` | Angular damping of the body. |
+| `drive` | string | `'rear'` | Driven axles: `'rear'`, `'front'` or `'all'`. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the body. |
+| `bullet` | boolean | `false` | Sweeps the body against moving bodies too. |
+
+Bad options raise `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a handbrake grip and high speed lock from 0 to 1.`. These options are bad:
+
+- A car without size.
+- An acceleration, a speed, a brake, a grip or a steering speed that is not positive.
+- A negative steering lock or rolling drag.
+- A handbrake grip or a high speed lock outside 0 to 1.
+- A front axle that is not ahead of the rear one.
+
+An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving the body in the world.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local car = physics2d.newTopDownVehicle(world, {x = 0, y = 0, rotation = -math.pi / 2, grip = 1200})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        car.throttle = (input.keyDown('up') and 1 or 0) - (input.keyDown('down') and 1 or 0)
+        car.steering = (input.keyDown('right') and 1 or 0) - (input.keyDown('left') and 1 or 0)
+        car.handbrake = input.keyDown('space')
+        world:step(step)
+    end,
+    render = function(self)
+        local body = car.body
+        camera.position = body.position
+        graphics2d.beginWorld(camera)
+        graphics2d.draw(graphics.whiteTexture(), body.x, body.y, {width = 80, height = 40, rotation = body.rotation, color = car.drifting and '#FFFFB040' or '#FF4080FF'})
+    end,
+})
+```
+
+#### car:destroy()
+
+Removes the car and its body.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local car = physics2d.newTopDownVehicle(world)
+car:destroy()
+print(car.valid) -- false
+```
+
+#### TopDownVehicle properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `throttle` | number | read and write | From -1, full reverse, to 1, full ahead. Values outside are clamped, and a throttle wakes the car. |
+| `steering` | number | read and write | From -1, full left as seen from the driver, to 1, full right. Values outside are clamped. |
+| `brake` | number | read and write | From 0 to 1, the share of the full brake. Values outside are clamped. |
+| `handbrake` | boolean | read and write | Whether the handbrake loosens the rear tires. |
+| `steeringAngle` | number | read | The angle of the front tires, in radians. |
+| `speed` | number | read | Speed along the car in units per second, positive forward. |
+| `slip` | number | read | Sideways speed of the rear axle in units per second, which grows while the car drifts. |
+| `drifting` | boolean | read | Whether a tire slid in the last step, because the turn asked for more grip than it has. |
+| `body` | Body2D | read | The body of the car. |
+| `valid` | boolean | read | The value is `false` once the body was destroyed. |
+
+Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local car = physics2d.newTopDownVehicle(world)
+car.steering = -0.5
+car.handbrake = true
+print(car.steering, car.handbrake, car.speed, car.slip, car.drifting)
+```
+
+### Explosions
+
+#### physics2d.explode(world, options)
+
+Pushes the dynamic bodies around a point away from it. It returns a list of `{body, x, y, impulseX, impulseY}` tables, with the point each body was pushed at and the impulse it took. Each body takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center. So bodies hit off center spin. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive raises `An explosion needs a positive radius.`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | Center of the blast. |
+| `radius` | number | `100` | Reach of the blast. |
+| `impulse` | number | `500` | Impulse at the center. |
+| `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
+| `occlusion` | boolean | `false` | Spares the bodies behind other shapes, as seen from the center. Sensors and shapes outside the mask never shield a body. |
+| `mask` | integer or list | every category | The categories of the bodies the blast reaches and of the shapes that shield them, as in a [query filter](#query-filters). Another value raises `The option "mask" of an explosion takes whole numbers of 32 bits.`. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local barrel = world:addBody({x = 40, y = 0, shape = physics2d.newCircle(16)})
+local hits = physics2d.explode(world, {x = 0, y = 10, radius = 200, impulse = 800, occlusion = true})
+for _, hit in ipairs(hits) do
+    print(hit.body == barrel, hit.impulseX, hit.impulseY)
+end
+```
+
+### Terrain
+
+A `Terrain2D`, named `haylen.Terrain2D` in messages, is destructible ground. The function `physics2d.newTerrain` makes one.
+
+#### physics2d.newTerrain(world, options)
+
+Creates a `Terrain`. The ground is stored as a grid of samples from 0, empty, to 1, solid. Bitmaps and polygons fill it, and shapes and explosions carve it. The solid areas become chain loops on one static body per chunk, traced with marching squares. The method `terrain:update()` rebuilds only the chunks that changed.
+
+Marching squares places every point of an outline between two samples, as far along as the samples say the edge lies. Soft samples, such as the edges that `fill`, `carve` and `explode` blend, put the points where the shapes are. Hard samples of only 0 and 1, such as a mask of an image or a function that returns 0 or 1, put every point in the middle of the edge of a cell, so a gentle slope would trace as stairs. So the points between hard samples relax toward the curve through their neighbors, and each stays within half a cell of where it was traced, which is where the edge between such samples may lie. The points between soft samples stay where the samples put them. Slopes come out straight and bends come out round, in the drawing of the outlines and in their collision alike, so crates slide down a slope instead of bumping on steps. The points where an outline meets the edge of its chunk stay where they are, so neighboring chunks still meet.
+
+Sample `(column, row)` lies at `{x, y} + {column, row} * cellSize`. So the terrain covers `(columns - 1) * cellSize` by `(rows - 1) * cellSize`. The terrain owns its bodies and starts empty. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `columns`, `rows` | integer | `257`, `129` | Number of samples on each side. |
+| `cellSize` | number | `4` | Distance between samples. |
+| `x`, `y` | number | `0` | Position of the first sample. |
+| `chunkSize` | integer | `32` | Cells per chunk side. Smaller chunks rebuild faster after a small carve. |
+| `simplifyTolerance` | number | `1` | How far the outlines may stray from the traced edge when they are simplified, in world units. |
+| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number or Vec2 | as in [`world:addBody`](#worldaddbodyoptions) | Material of the ground, which every chunk body takes. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the ground. |
+
+Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [body options](#worldaddbodyoptions).
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 201, rows = 101, cellSize = 4})
+local noise = m.noise2d(7)
+terrain.samples = function(column, row)
+    local surface = 200 + noise:fractal(column / 40, 0) * 60
+    return row * 4 > surface and 1 or 0
+end
+print(terrain:update(), #terrain:bodies())
+```
+
+#### terrain.samples
+
+Reading `samples` returns a new list of every sample from 0 to 1, stored row by row, which can shade the ground. Writing it replaces every sample. It takes a list of the same layout, like the alpha channel of an image, or a function of the column and row that returns each sample. A list of another length raises `The terrain needs one value per sample.`. The chunks that change wait for the next `update`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 3, rows = 2})
+terrain.samples = {0, 0.5, 1, 1, 1, 1}
+print(#terrain.samples) -- 6
+```
+
+#### terrain:sample(column, row)
+
+Returns the sample at `column, row`, from 0 to 1. Each sample is stored in one byte, so a written value reads back rounded to the nearest of 256 levels. A sample outside the grid raises `The sample is outside the terrain.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 3, rows = 2})
+terrain.samples = {0, 0.5, 1, 1, 1, 1}
+print(terrain:sample(1, 0)) -- 0.50196081399918
+```
+
+#### terrain:fill(x, y, radius)
+
+Adds material inside the circle of `radius` at `x, y`, with soft edges, so outlines follow the shape between samples. The chunks the change reaches wait for the next `update`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
+terrain:fill(512, 256, 80)
+terrain:update()
+```
+
+#### terrain:carve(x, y, radius)
+
+Removes material inside the circle of `radius` at `x, y`, with soft edges. The chunks the change reaches wait for the next `update`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
+terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
+terrain:carve(300, 256, 40)
+terrain:update()
+```
+
+#### terrain:fillPolygon(points)
+
+Adds material inside the polygon of `points`, a list of `Vec2` values or `{x, y}` tables, with soft edges. The chunks the change reaches wait for the next `update`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
+terrain:fillPolygon({{0, 300}, {500, 200}, {1024, 300}, {1024, 512}, {0, 512}})
+terrain:update()
+```
+
+#### terrain:carvePolygon(points)
+
+Removes material inside the polygon of `points`, with soft edges. The chunks the change reaches wait for the next `update`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
+terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
+terrain:carvePolygon({{500, 250}, {560, 250}, {560, 330}, {500, 330}})
+terrain:update()
+```
+
+#### terrain:explode(x, y, radius, blast)
+
+Carves a crater of `radius` at `x, y` and applies a blast, then returns the hits of the blast, like [`physics2d.explode`](#physics2dexplodeworld-options). The optional table `blast` takes the options of `physics2d.explode`. Its center defaults to the center of the crater, and its radius to twice the radius of the crater.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
+terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
+terrain:update()
+local hits = terrain:explode(400, 256, 48, {impulse = 900})
+terrain:update()
+print(#hits)
+```
+
+#### terrain:update()
+
+Rebuilds the collision of the chunks changed since the last update, and returns how many it rebuilt.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
+terrain:fill(256, 128, 60)
+print(terrain.dirtyChunkCount, terrain:update(), terrain.dirtyChunkCount)
+```
+
+#### terrain:isSolid(point)
+
+Returns `true` when the point, a `Vec2` or `{x, y}`, lies inside the ground.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
+terrain:fill(256, 128, 60)
+print(terrain:isSolid({256, 128}), terrain:isSolid({20, 20})) -- true false
+```
+
+#### terrain:outlines()
+
+Returns the collision outlines of every chunk as lists of `Vec2`, which also draw the ground. An outline wound the other way from the outline around it is a cave. Passed whole to [`graphics2d.drawPolygon`](graphics2d.md#graphics2ddrawpolygonpoints-color-order), the outlines fill as one shape, so the chunks join without a seam and the caves stay open.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
+terrain:fill(256, 256, 120)
+terrain:update()
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        graphics2d.drawPolygon(terrain:outlines(), '#FF795548')
+    end,
+})
+```
+
+#### terrain:bodies()
+
+Returns the static bodies of the chunks that hold ground.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
+terrain:fill(256, 128, 60)
+terrain:update()
+for _, body in ipairs(terrain:bodies()) do
+    body.data = {ground = true}
+end
+```
+
+#### Terrain properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `columns`, `rows` | integer | read | Number of samples on each side. |
+| `cellSize` | number | read | Distance between samples. |
+| `samples` | list of numbers | read and write | Every sample, as [`terrain.samples`](#terrainsamples) describes. |
+| `bounds` | Rect | read | The area the terrain covers. |
+| `chunkCount` | integer | read | Number of chunks. |
+| `dirtyChunkCount` | integer | read | Chunks that wait for `update`. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8, chunkSize = 16})
+print(terrain.columns, terrain.rows, terrain.cellSize, terrain.bounds.width, terrain.chunkCount) -- 65 33 8.0 512.0 8
+```
+
+### Fractures
+
+#### physics2d.fracture(body, options)
+
+Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
+
+Cells that meet near the impact point can leave slivers thinner than the tolerance of Box2D, about 0.02 meters. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `pieces` | integer | `8` | Number of cells. A value outside 1 to 1024 raises `A fracture makes from 1 to 1024 pieces.`. |
+| `impact` | Vec2 | `nil` | Point in world units where the pieces get smaller. |
+| `seed` | integer | `0` | Seed of the random points. |
+| `minimumArea` | number | `4` | Pieces smaller than this are dropped. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 40})})
+local crate = world:addBody({x = 100, y = -400, shape = physics2d.newBox({64, 64})})
+world:on('hit', function(first, second, contact)
+    if (first == crate or second == crate) and crate.valid and contact.speed > 400 then
+        physics2d.fracture(crate, {pieces = 10, impact = contact.point})
+    end
+end)
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+})
+```
+
+#### physics2d.splitPolygon(shape, options)
+
+Splits a shape, given like the shapes of `m.polygon` of [`haylen.math`](math.md), into pieces with the options of `physics2d.fracture`, and returns them, each a list of outlines. The pieces together cover the shape. It suits breaking sprites without physics.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local pieces = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 6, seed = 3})
+print(#pieces)
+```
+
+### Fluid
+
+A `Fluid2D`, named `haylen.Fluid2D` in messages, is a liquid of particles. The function `physics2d.newFluid` makes one. The [guide](../2d/physics.md#liquids) explains how a fluid behaves and what it costs.
+
+#### physics2d.newFluid(world, options)
+
+Creates a `Fluid`. Its particles keep the density of particles half a smoothing radius apart, with the position based density constraints of particle fluids, so the liquid barely compresses under its own weight. They collide with the shapes of the world, and they push the dynamic bodies they hit, so crates float on the liquid or sink by their density.
+
+The particles are not bodies. The fluid keeps them in flat arrays and moves them inside every `world:step()`, after Box2D advances the bodies, with its passes spread over the job system. Some rules follow from this:
+
+- The particles collide with the solid shapes that pass their filter, and with chains from the side the chains collide on.
+- Sensors, ray casts and queries never see the particles.
+- Collisions follow the path of each particle over the step. So walls thinner than a particle hold it at its top speed and at any step length. A particle that touched a shape stays on the side it touched.
+- The density passes move a particle at most 3 meters per second. So an impact squeezes the liquid for a moment instead of throwing it apart.
+- A body takes the pushes of the particles only until it moves away from them as fast as they came at it. It also counts how far gravity moved it into them over the step. So a body far lighter than the liquid floats still instead of bouncing off it.
+- A push that changes the speed of a sleeping body by less than 0.05 meters per second leaves it asleep. So crates that rest in still water fall asleep.
+
+The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `radius` | number | `4` | Collision radius of the particles. |
+| `smoothingRadius` | number | `16` | Distance within which particles interact. It also sets the spacing of `fluid:fill`, the density at which the liquid rests and the size of the metaballs that `fluid:draw` draws. |
+| `density` | number | `1` | Kilograms per square meter of the area of a particle, which gives the particles the mass they push bodies with. |
+| `friction` | number | `0.1` | How much particles that slide along shapes slow down, from 0 to 1. |
+| `restitution` | number | `0` | How much particles bounce off shapes. |
+| `viscosity` | number | `0.1` | How much the velocity of each particle blends toward those of its neighbors every step, from 0 to 1, which calms the motion within the liquid. |
+| `iterations` | integer | `5` | Density passes in every step. More passes compress the liquid less and cost more. |
+| `gravityScale` | number | `1` | Multiplies the world gravity for the particles. |
+| `maxSpeed` | number | `3000` | Speed limit of the particles in units per second. |
+| `maxParticles` | integer | `8192` | The most particles the fluid holds, up to 1048576. A larger value raises `A fluid holds at most 1048576 particles.`. |
+| `category`, `mask`, `group` | integer | `1`, all bits, `0` | The shapes the particles collide with, chosen like the shapes that would collide with a shape of this filter, as [collision filtering](#collision-filtering) describes. |
+
+Bad options raise `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.`. These options are bad:
+
+- A radius that is not positive.
+- A smoothing radius that is not larger than the radius.
+- An iteration count outside 1 to 64.
+- A viscosity outside 0 to 1.
+- A negative density, friction, restitution or top speed.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+-- Down the left wall, along the floor and up the right wall, so the walls hold the water inside.
+local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}})})
+local water = physics2d.newFluid(world, {radius = 4, smoothingRadius = 16, maxParticles = 3000})
+water:fill({-280, -200, 560, 200})
+local crate = world:addBody({x = 0, y = -350, shape = physics2d.newBox({60, 40}), density = 0.5})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        water:draw({color = '#FF4FA3F7', outlineColor = '#FFB3E5FC', outlineWidth = 0.1, layer = 1})
+        graphics2d.draw(graphics.whiteTexture(), crate.x, crate.y, {width = 60, height = 40, rotation = crate.rotation, color = '#FF8D6E63', layer = 2})
+    end,
+})
+```
+
+#### fluid:spawn(x, y, vx, vy)
+
+Adds a particle at `x, y` with the optional velocity `vx, vy`, 0 by default. It returns `true`, or `false` when the fluid is full.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local basin = world:addBody({type = 'static', shape = physics2d.newChain({{-200, -100}, {-200, 200}, {200, 200}, {200, -100}})})
+local water = physics2d.newFluid(world, {maxParticles = 2000})
+
+scene.push({
+    fixedUpdate = function(self, step)
+        water:spawn(math.random(-20, 20), -300, 0, 150)
+        world:step(step)
+    end,
+})
+```
+
+#### fluid:fill(rect, vx, vy)
+
+Fills a rectangle, a `Rect2D` or `{x, y, width, height}`, with particles half a smoothing radius apart. They are nudged off a perfect grid, so the pressure spreads them. The optional velocity `vx, vy` is 0 by default. It returns how many particles it added before the fluid was full.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world, {maxParticles = 500})
+print(water:fill({0, 0, 400, 400}, 0, 50)) -- 500
+```
+
+#### fluid:remove(index)
+
+Removes the particle at the position `index`, counted from 1, and moves the last particle into its place. A position below 1 raises a bad argument error with `particles count from 1`. A position past the last particle raises `The fluid has no such particle.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world)
+water:fill({0, 0, 80, 80})
+water:remove(1)
+print(water.size)
+```
+
+#### fluid:clear()
+
+Removes every particle.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world)
+water:fill({0, 0, 80, 80})
+water:clear()
+print(water.size) -- 0
+```
+
+#### fluid:positions(buffer, first)
+
+Writes the positions of the particles, two numbers per particle, `x` then `y`, and returns what it wrote into.
+
+- A float buffer of [`haylen.collections`](collections.md#float-buffers) receives them from the position `first`, 1 by default. It must hold two values for each particle from there, or the call raises a bad argument error with `the buffer needs two values for each particle`.
+- A list receives them from 1, and loses the entries after them.
+- Without an argument, the method returns a new list.
+
+Passing the same buffer or list every frame reads the fluid without allocating.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world)
+water:fill({0, 0, 80, 80})
+local positions = {}
+local camera = graphics2d.newCamera()
+
+scene.push({
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        water:positions(positions)
+        for index = 1, #positions, 2 do
+            graphics2d.drawCircle(positions[index], positions[index + 1], water.radius, '#804FC3F7')
+        end
+    end,
+})
+```
+
+#### fluid:velocities(buffer, first)
+
+Writes the velocities of the particles, two numbers per particle, like [`fluid:positions`](#fluidpositionsbuffer-first), and returns what it wrote into.
+
+```lua
+local collections = require('haylen.collections')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world)
+water:fill({0, 0, 80, 80}, 30, 0)
+local velocities = collections.newFloatBuffer(water.size * 2)
+water:velocities(velocities)
+print(velocities:get(1)) -- 30.0
+```
+
+#### fluid:draw(options)
+
+Draws the particles as metaballs on the current canvas, straight from the arrays of the fluid, without a table per particle. It works like [`graphics2d.drawMetaballs`](graphics2d.md#graphics2ddrawmetaballspoints-radius-options). An empty fluid draws nothing. The example of [`physics2d.newFluid`](#physics2dnewfluidworld-options) draws a fluid this way.
+
+The optional table takes `radius`, the radius of each ball, which defaults to 0.6 smoothing radii. It also takes the `color`, `outlineColor`, `outlineWidth` and `threshold` of `drawMetaballs`, and the [draw order](graphics2d.md#draw-order) keys apart from `material`. An unknown key raises `Unknown option "<key>".`, and the values raise the errors of `drawMetaballs`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld()
+local lava = physics2d.newFluid(world, {smoothingRadius = 20})
+lava:fill({0, 0, 200, 100})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        lava:draw({radius = 14, color = '#FFFF7020', layer = 3})
+    end,
+})
+```
+
+#### Fluid properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | read | Number of particles. |
+| `radius` | number | read | Radius of the particles. |
+| `stepMilliseconds` | number | read | Time the fluid took in the last step, in milliseconds. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local water = physics2d.newFluid(world, {radius = 5})
+water:fill({0, 0, 80, 80})
+world:step(1 / 60)
+print(water.size, water.radius, water.stepMilliseconds)
+```
 
 ## World2D
 
@@ -382,6 +1394,741 @@ world.contactHertz = 40
 world.hitThreshold = 300
 print(world.gravity.x, world.gravity.y, world.bodyCount, world.awakeBodyCount, world.pixelsPerMeter, world.threads)
 ```
+
+### Queries and ray casts
+
+A world answers questions about what lies where. Queries find the bodies at a point, in a circle, in a rectangle or under a shape. Ray casts find what a [`Ray2D`](math.md#ray2d) of [`haylen.math`](math.md) hits, and shape casts find what a shape that moves hits. None of them change the world. The [guide](../2d/physics.md#finding-bodies) says which one to use for what.
+
+Every query and cast takes points as a `Vec2` or a table `{x, y}`. A point must hold finite numbers within a hundred kilometers of the origin, which is `100000 * pixelsPerMeter` world units, because a world holds no body past that. A point outside raises `The <what> of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.`, where `<what>` names the point, such as `origin`, `center`, `corner`, `position` or `point`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local wall = world:addBody({type = 'static', x = 300, shape = physics2d.newBox({20, 400})})
+
+local hit = world:raycast(m.ray2d({0, 0}, {1, 0}))
+local under = world:queryPoint({300, 0})
+print(hit.point, hit.body == wall, under[1] == wall)
+```
+
+#### Hit tables
+
+Every ray cast and shape cast returns its hits as tables with these fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec2 | Where the cast met the surface of the body. |
+| `normal` | Vec2 | The normal of the surface at the point, a vector of length 1 that faces the side the cast came from. It is zero for a shape cast that starts overlapping the body. |
+| `distance` | number | How far the cast traveled to the point, in world units. |
+| `fraction` | number | The distance as a share of the length of the ray or of the motion of the shape, from 0 at the start to 1 at the end. It is 0 for a ray without end. |
+| `body` | Body2D | The body the cast hit. |
+| `shape` | integer or nil | The index of the child of the compound of the body that the cast hit, counted from 1, or `nil` for a body whose shape is not a compound. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local tank = world:addBody({x = 200, shape = physics2d.newCompound({
+    {shape = physics2d.newBox({60, 30})},
+    {shape = physics2d.newCircle(10), position = {-40, 0}},
+})})
+
+local hit = world:raycast(m.ray2dBetween({0, 0}, {400, 0}))
+if hit and hit.body == tank and hit.shape == 2 then
+    print('The shot hit the fuel drum at', hit.point, 'after', hit.distance, 'units.')
+end
+```
+
+#### Query filters
+
+Every query and cast takes an optional filter table, or an options table that holds the same keys. An unknown key raises `Unknown option "<key>".`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mask` | integer or list | every category | The categories the query finds. A part of a body is found when its category shares a bit with the mask, whatever the mask of the part. The value is a whole number of 32 bits, from `0` to `0xFFFFFFFF`, or a list of such numbers, which the query joins into one mask. Another value raises `The option "mask" of a 2D physics query takes whole numbers of 32 bits.`. |
+| `sensors` | boolean | `false` | Finds sensors too. Without it, queries and casts pass through sensor bodies and the sensor children of compounds, so a trigger zone never blocks a shot. |
+| `ignore` | Body2D or list | none | A body, or a list of bodies, that the query never finds, such as the character that casts the ray. Each one must be a live body of the world, or the query raises `The bodies that a 2D physics query ignores must be live bodies of its world.`. Another value raises `The option "ignore" of "<function>" is invalid: table expected, got <type>.`. |
+| `accept` | function | none | Casts only. The cast calls it with each [hit table](#hit-tables) that passes the other keys, in order from the start of the cast. A `true` result takes the hit, and another result skips it and keeps looking, such as a shot that passes through glass. It runs after the cast left Box2D, so it may run any code, even code that changes the world. An error raised by it propagates out of the cast. A value that is not a function raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. The queries, `world:pick`, `world:overlapShape`, `world:raycastBatch` and `world:predictPath` do not take it. |
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local kWalls, kGlass, kEnemies, kHeroes = 1, 2, 4, 8
+local world = physics2d.newWorld({gravity = {0, 0}})
+local hero = world:addBody({x = 0, shape = physics2d.newCircle(16), category = kHeroes})
+local glass = world:addBody({type = 'static', x = 100, shape = physics2d.newBox({10, 200}), category = kGlass})
+local wall = world:addBody({type = 'static', x = 200, shape = physics2d.newBox({20, 200}), category = kWalls})
+local enemy = world:addBody({x = 150, y = 120, shape = physics2d.newCircle(10), category = kEnemies})
+
+local ray = m.ray2d({0, 0}, {1, 0})
+local blocked = world:raycast(ray, {mask = {kWalls, kGlass}, ignore = hero})
+local shot = world:raycast(ray, {ignore = hero, accept = function(hit)
+    return hit.body ~= glass
+end})
+local seen = world:queryCircle({center = {0, 0}, radius = 200}, {mask = kEnemies, ignore = hero})
+print(blocked.body == glass, shot.body == wall, #seen) -- true true 1
+```
+
+#### Result lists
+
+The queries and the casts that find many hits return a list. Each of them takes an optional last argument `results`, a table that the call fills from index 1 and clears past the last entry it wrote, and returns it. So a loop that queries in every frame reuses one list instead of making a new one in each call.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local barrel = world:addBody({x = 30, shape = physics2d.newCircle(12)})
+
+scene.push({
+    enter = function(self)
+        self.nearby = {}
+    end,
+    update = function(self, dt)
+        world:queryCircle({center = {0, 0}, radius = 80}, nil, self.nearby)
+        print(#self.nearby)
+    end,
+})
+```
+
+#### world:queryPoint(point, filter, results)
+
+Returns a list of the bodies with a part that holds `point`, each once. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local button = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({100, 40})})
+
+scene.push({
+    enter = function(self)
+        self.camera = graphics2d.newCamera()
+    end,
+    update = function(self, dt)
+        if input.mousePressed() then
+            local x, y = self.camera:screenToWorld(input.mousePosition())
+            print(world:queryPoint({x, y})[1] == button)
+        end
+    end,
+})
+```
+
+#### world:queryCircle(circle, filter, results)
+
+Returns a list of the bodies with a part that overlaps the circle, each once, such as the bodies in the blast of a bomb. The circle is a table `{center = point, radius = r}` or `{point, r}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local barrel = world:addBody({x = 30, y = 0, shape = physics2d.newCircle(12)})
+
+-- Pushes every dynamic body caught in an explosion away from its center.
+local center = {0, 0}
+for _, body in ipairs(world:queryCircle({center = center, radius = 80})) do
+    if body.type == 'dynamic' then
+        body:applyImpulse((body.x - center[1]) * body.mass * 5, (body.y - center[2]) * body.mass * 5)
+    end
+end
+```
+
+#### world:queryRect(rect, filter, results)
+
+Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Only the bounding boxes of Box2D answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local rock = world:addBody({type = 'static', x = 50, y = 50, shape = physics2d.newCircle(10)})
+
+for _, body in ipairs(world:queryRect({0, 0, 100, 100})) do
+    print(body == rock)
+end
+```
+
+#### world:overlapShape(shape, position, options, results)
+
+Returns a list of the bodies that a [`CollisionShape2D`](#collisionshape2d) overlaps where it stands at `position`, each once, such as the bodies in the swing of a sword. A compound overlaps with every child, and a chain with each of its segments. The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local hero = world:addBody({x = 0, shape = physics2d.newCircle(16)})
+local goblin = world:addBody({x = 50, shape = physics2d.newCircle(12)})
+
+local swing = physics2d.newBox({60, 12})
+for _, body in ipairs(world:overlapShape(swing, {30, 0}, {rotation = 0.2, ignore = hero})) do
+    print(body == goblin) -- true
+end
+```
+
+#### world:pick(point, options, results)
+
+Returns the list of bodies under or near `point`, each once and nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
+
+The optional table `options` takes `radius`, the distance in world units around the point within which bodies count, 0 by default, and the keys of a [query filter](#query-filters) without `accept`. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Bodies that hold the point come first, then the others by their distance from it. The argument `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({60, 60})})
+local rod = world:addBody({x = 200, y = 0, shape = physics2d.newBox({4, 200})})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    update = function(self, dt)
+        if input.mousePressed() then
+            local x, y = camera:screenToWorld(input.mousePosition())
+            local picked = world:pick({x, y}, {radius = 16 / camera.zoom.x})
+            if picked[1] then
+                print('Picked', picked[1] == crate, picked[1] == rod)
+            end
+        end
+    end,
+})
+```
+
+#### world:raycast(ray, filter)
+
+Casts a [`Ray2D`](math.md#ray2d) and returns the closest [hit](#hit-tables) that passes the filter, or `nil` when the ray hits nothing. The optional filter is a [query filter](#query-filters). A ray passes through sensors unless the filter sets `sensors`. A ray that starts inside a part of a body does not hit that part, a ray of length zero hits nothing, and a ray without end reaches as far as the world holds bodies. A ray sees a chain only from the side the chain collides on. A ray whose direction does not have a length of one raises `The direction of the ray of a 2D physics query must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`, and a length that is negative or not a number raises `The length of the ray of a 2D physics query must be a number of zero or more, or "math.huge" for a ray without end.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld()
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
+
+local hit = world:raycast(m.ray2d({0, 0}, {1, 0}, 600))
+if hit then
+    print(hit.point, hit.normal, hit.fraction, hit.distance, hit.body == wall)
+end
+```
+
+#### world:raycastAny(ray, filter)
+
+Casts a ray like `world:raycast` and returns the first hit it finds, or `nil`. That hit is not always the closest one, and the cast stops at it, so it costs less. Use it where only the question matters, such as whether a guard sees the player: the line between them is clear when the ray from one to the other hits nothing. Give the characters their own categories and leave them out of the mask, or name them in `ignore`, so they do not block their own sight. With `accept`, it returns the first hit in order from the start of the ray that the function takes.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local kWalls = 2
+local world = physics2d.newWorld({gravity = {0, 0}})
+local wall = world:addBody({type = 'static', x = 100, y = 0, shape = physics2d.newBox({20, 60}), category = kWalls})
+
+local blocked = world:raycastAny(m.ray2dBetween({0, 0}, {200, 0}), {mask = kWalls}) ~= nil
+local clear = world:raycastAny(m.ray2dBetween({0, 100}, {200, 100}), {mask = kWalls}) == nil
+print(blocked, clear) -- true true
+```
+
+#### world:raycastAll(ray, filter, results)
+
+Casts a ray like `world:raycast` and returns the list of every hit that passes the filter, in order from the start of the ray, such as the walls that a bullet passes through. Hits at the same distance keep one order on every run. The list is empty when the ray hits nothing. The argument `results` is an optional [result list](#result-lists). A shot that pierces a number of targets takes the first entries of the list.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld()
+for index = 1, 5 do
+    local post = world:addBody({type = 'static', x = index * 100, y = 0, shape = physics2d.newBox({10, 100})})
+end
+
+local hits = world:raycastAll(m.ray2dBetween({0, 0}, {600, 0}))
+for index = 1, math.min(#hits, 2) do
+    print('The shot pierces a post at', hits[index].point)
+end
+```
+
+#### world:castShape(shape, position, motion, options)
+
+Moves a [`CollisionShape2D`](#collisionshape2d) from `position` by the vector `motion` and returns its closest [hit](#hit-tables), or `nil`. The shape stops at `position + motion * hit.fraction`, where it touches. A shape that overlaps a body where it starts hits it at the fraction 0 with a zero normal, and a shape that does not move hits nothing. A compound casts every child in its place, and a chain casts each of its segments. Use it for thick bullets, character probes and anything wider than a ray.
+
+The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) with `accept`. A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`, and a motion that is not finite or longer than two hundred kilometers raises `The motion of a shape of a 2D physics query must be a vector of finite numbers no longer than two hundred kilometers.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
+
+local ball = physics2d.newCircle(16)
+local hit = world:castShape(ball, {0, 0}, {600, 0})
+print(hit.distance, hit.point, hit.normal)
+
+local crate = world:castShape(physics2d.newBox({40, 40}), {0, 0}, {600, 0}, {rotation = 0.3})
+print(crate.fraction)
+```
+
+#### world:castShapeAny(shape, position, motion, options)
+
+Moves a shape like `world:castShape` and returns the first hit it finds, or `nil`, which is not always the closest one and costs less, such as a check whether a box fits through a gap.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
+
+local blocked = world:castShapeAny(physics2d.newCapsule({0, -20}, {0, 20}, 8), {0, 0}, {600, 0}) ~= nil
+print(blocked) -- true
+```
+
+#### world:castShapeAll(shape, position, motion, options, results)
+
+Moves a shape like `world:castShape` and returns the list of every hit, in order from where it starts, with one hit for each part of each body it meets. The argument `results` is an optional [result list](#result-lists).
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+for index = 1, 3 do
+    local post = world:addBody({type = 'static', x = index * 100, shape = physics2d.newBox({10, 100})})
+end
+
+local wedge = physics2d.newPolygon({{0, -20}, {30, 0}, {0, 20}})
+for _, hit in ipairs(world:castShapeAll(wedge, {0, 0}, {400, 0})) do
+    print(hit.distance)
+end
+```
+
+#### world:bounceRay(ray, bounces, filter)
+
+Follows a [`Ray2D`](math.md#ray2d) that reflects off every shape it hits, for at most `bounces` reflections, like a laser between mirrors or a ricocheting bullet. The whole path is as long as the ray. It returns two values: the list of the [hits](#hit-tables) where it bounced, in order, and the `Vec2` where the path ends. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A hit with a zero normal ends the path. The optional filter is a [query filter](#query-filters).
+
+A ray without end raises a bad argument error with `the ray must have an end`, and a bounce count outside 0 to 1024 raises `A bouncing ray takes from 0 to 1024 bounces.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local m = require('haylen.math')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local left = world:addBody({type = 'static', x = -200, y = 0, shape = physics2d.newBox({20, 800})})
+local right = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 800})})
+
+local hits, finish = world:bounceRay(m.ray2d({0, 0}, {1, 0.5}, 2000), 3)
+for index, hit in ipairs(hits) do
+    print(index, hit.point, hit.distance)
+end
+print('The laser ends at', finish)
+```
+
+#### world:rayFan(origin, angle, spread, count, length, filter)
+
+Casts `count` rays of `length` world units from `origin`, spread evenly across an arc of `spread` radians centered on `angle`, like a cone of vision or a shotgun blast. It returns a list with one entry per ray, in order of increasing angle. Each entry is the [hit](#hit-tables) of that ray, or `false` when it hit nothing. A single ray points along `angle`. The optional filter is a [query filter](#query-filters). A length that is not finite raises a bad argument error with `the length must be finite`, and more than 65536 rays raise `A fan casts at most 65536 rays.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local rock = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newCircle(40)})
+
+local fan = world:rayFan({0, 0}, 0, math.rad(60), 7, 400)
+for index, hit in ipairs(fan) do
+    print(index, hit and hit.distance or 'clear')
+end
+```
+
+#### world:raycastBatch(batch, filter)
+
+Casts every ray of a [`RayBatch2D`](#raybatch2d) and keeps the closest hit of each one in the batch. The rays spread over the workers of the job system of the world, and the frame thread takes its share. Thousands of rays per frame, such as the sensors of many agents or the lines of a lidar effect, cost a fraction of separate `world:raycast` calls. Once the batch has grown, it reuses its buffers.
+
+The optional filter is a [query filter](#query-filters) without `accept`, which the workers cannot run, so the key `accept` raises `Unknown option "accept".`. Every ray must be a valid ray, as for `world:raycast`, or the cast raises the same errors. The batch keeps the world alive for `batch:hit` and `batch:body`.
+
+```lua
+local collections = require('haylen.collections')
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+for _, wall in ipairs({{0, -300, 620, 20}, {0, 300, 620, 20}, {-300, 0, 20, 620}, {300, 0, 20, 620}}) do
+    local body = world:addBody({type = 'static', x = wall[1], y = wall[2], shape = physics2d.newBox({wall[3], wall[4]})})
+end
+
+local batch = physics2d.newRayBatch(360)
+local rays = collections.newFloatBuffer(batch.size * 5)
+local hits = collections.newFloatBuffer(batch.size * 6)
+for index = 0, batch.size - 1 do
+    local angle = math.rad(index)
+    rays:set(index * 5 + 1, 0, 0, math.cos(angle), math.sin(angle), 1000)
+end
+batch:writeRays(rays)
+world:raycastBatch(batch)
+batch:readHits(hits)
+
+print(hits[1], hits[2], batch:body(1).type)
+```
+
+#### world:predictPath(position, velocity, options)
+
+Predicts the flight of a body thrown from `position` with the vector `velocity`. It returns two values: the list of points the body passes, as `Vec2` values, and the [hit](#hit-tables) of the first shape it would reach, or `nil`.
+
+The path follows the solver of the world. It advances in the sub-steps of the world, with its gravity and its speed limit, and with the gravity scale and the linear damping of the options. So the aim of a slingshot matches the real throw of a body with the same settings. It keeps one point per step, starting at the launch position. Between the points it sweeps a circle of `radius`, or a ray when the radius is 0. The path ends at the hit. There, the last point is the center of the circle as it touches, or the point of the hit of the ray. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `steps` | integer | `120` | Steps to predict, two seconds at the default fixed rate. |
+| `step` | number | `haylen.fixedStep()` | Length of one step in seconds. |
+| `radius` | number | `0` | Radius of the swept circle, usually the radius of the thrown body. |
+| `gravityScale` | number | `1` | Gravity scale of the thrown body. |
+| `linearDamping` | number | `0` | Linear damping of the thrown body. |
+| `mask` | integer or list | every category | The categories the path hits, as in a [query filter](#query-filters). |
+| `sensors` | boolean | `false` | Whether the path hits sensors, as in a [query filter](#query-filters). |
+| `ignore` | Body2D or list | none | Bodies the path passes through, such as the body that waits to be thrown, as in a [query filter](#query-filters). |
+
+A step that is not positive, a step count outside 1 to 65536, or a negative radius or damping raise `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.`. The points of the path raise the errors of the queries once they leave the hundred kilometers that a world holds. A swept circle that starts touching a shape hits it at once. So leave the thrown body out with `ignore` or the mask, as the example does, or predict before the body exists.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local input = require('haylen.input')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local kGround, kStones = 1, 2
+local world = physics2d.newWorld()
+local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40}), category = kGround})
+local camera = graphics2d.newCamera()
+local launch = m.vec2(-400, 200)
+
+scene.push({
+    enter = function(self)
+        self.velocity = m.vec2(0, 0)
+    end,
+    update = function(self, dt)
+        local x, y = camera:screenToWorld(input.mousePosition())
+        self.velocity = (launch - m.vec2(x, y)) * 4
+        if input.mousePressed() then
+            local stone = world:addBody({x = launch.x, y = launch.y, vx = self.velocity.x, vy = self.velocity.y, shape = physics2d.newCircle(8), category = kStones, mask = kGround})
+        end
+    end,
+    fixedUpdate = function(self, step)
+        world:step(step)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local points, hit = world:predictPath(launch, self.velocity, {radius = 8, mask = kGround})
+        graphics2d.drawPolyline(points, 2, '#FFFFE080')
+        if hit then
+            graphics2d.drawCircle(hit.point.x, hit.point.y, 6, '#FFFF6040')
+        end
+        world:debugDraw()
+    end,
+})
+```
+
+#### physics2d.newRayBatch(count)
+
+Creates a [`RayBatch2D`](#raybatch2d) of `count` rays, 0 by default. Each ray starts at the origin, points along x and has length zero, so it hits nothing until `batch:setRay` or `batch:writeRays` sets it. A batch holds up to 1048576 rays, and a larger count raises `A ray batch holds at most 1048576 rays.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local sensors = physics2d.newRayBatch(64)
+print(sensors.size) -- 64
+```
+
+#### physics2d.drawRay(from, to, hit, order)
+
+Draws one ray from the point `from` to the point `to` on the current canvas right away. When `hit` is a [hit table](#hit-tables), the ray stops at its `point`, with a dot on it and a short line along its `normal`. A `nil` or `false` hit draws the whole ray. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local shield = world:addBody({type = 'static', x = 300, shape = physics2d.newCircle(40)})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local ray = m.ray2dBetween({0, 0}, {600, 0})
+        physics2d.drawRay(ray.origin, ray:endPoint(), world:raycast(ray), {layer = 100})
+    end,
+})
+```
+
+#### world:debugDrawRays(order)
+
+Draws the casts that the world recorded since the last call while `world.debugRays` was `true`, and clears them. The ray casts, the shape casts, `world:bounceRay`, `world:rayFan` and `world:raycastBatch` record their casts. It draws each ray up to its hit or its end, with a dot on the hit and a short line along its normal. Shape casts draw the path of their position, and a ray without end draws nothing past its origin. Call it from the `render` callback of a scene after `graphics2d.beginWorld()`. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
+
+The world keeps the casts of one frame at most. The first cast of a new frame drops the casts that no call drew. So recording without drawing never piles up casts.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local wall = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 400})})
+world.debugRays = true
+local camera = graphics2d.newCamera()
+
+scene.push({
+    update = function(self, dt)
+        world:rayFan({0, 0}, 0, math.rad(90), 9, 400)
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        world:debugDrawRays({layer = 100})
+    end,
+})
+```
+
+### Contacts and events
+
+#### world:on(event, listener, options)
+
+Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
+
+Body handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
+
+Bodies decide which events they raise with the switches of the [body options](#worldaddbodyoptions). A contact raises `contactBegin` and `contactEnd` when either of its bodies has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet bodies, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both bodies have `sensorEvents` on.
+
+#### Contact tables
+
+The contact tables of `contactBegin`, `contactEnd` and `hit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
+| `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first body toward the second. So the second body was hit from the side the normal points away from, and the first from the side it points to. |
+| `speed` | number | How fast the bodies closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for bodies that rest or move apart. |
+| `points` | list | The one or two points of the contact. Each is a table with `point`, `separation`, `normalImpulse` and `tangentImpulse`. |
+| `firstShape`, `secondShape` | integer or nil | The index of the child of the compound of each body that touches, counted from 1, or `nil` for a body whose shape is not a compound. |
+
+The fields of each point mean this:
+
+- The field `separation` is the distance between the surfaces there, negative while they overlap.
+- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the bodies apart and held them along the surface in the last sub-step, in kilograms times world units per second. The force that presses the bodies together is the sum of the normal impulses divided by the time of a sub-step, `dt / world.subSteps`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+world:on('contactBegin', function(first, second, contact)
+    -- Damage grows with the speed of the impact, and the normal tells which side took it.
+    if contact.speed > 300 then
+        print('Hard landing', contact.speed, contact.normal.y > 0 and 'on top' or 'from below', #contact.points)
+    end
+end)
+```
+
+#### contactBegin(first, second, contact)
+
+Raised when solid parts of two bodies start touching. The arguments `first` and `second` are the two bodies, and `contact.firstShape` and `contact.secondShape` name the children that touch. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the bodies met.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
+local player = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 48})})
+player.data = {name = 'player', grounded = false}
+
+world:on('contactBegin', function(first, second, contact)
+    for _, body in ipairs({first, second}) do
+        if body.data and body.data.name == 'player' then
+            body.data.grounded = true
+        end
+    end
+end)
+```
+
+#### contactEnd(first, second, contact)
+
+Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, its argument is `nil`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+world:on('contactEnd', function(first, second, contact)
+    if first and second then
+        print('Separated', first.data, second.data)
+    end
+end)
+```
+
+#### hit(first, second, contact)
+
+Raised when solid parts of two bodies hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
+
+```lua
+local physics2d = require('haylen.physics2d')
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local world = physics2d.newWorld({hitThreshold = 120})
+local thud = assets.load('sfx/thud.wav')
+
+world:on('hit', function(first, second, contact)
+    audio.play(thud, {volume = math.min(1, contact.speed / 800), x = contact.point.x, y = contact.point.y})
+end)
+```
+
+#### sensorBegin(sensor, visitor, shapes)
+
+Raised when a body starts to overlap a sensor, a sensor body or a sensor child of a compound. The argument `sensor` is the body of the sensor, and `visitor` is the other body. The table `shapes` has the fields `sensorShape` and `visitorShape`, the indices of the children of the two compounds that met, counted from 1, each `nil` for a body whose shape is not a compound.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local zone = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({200, 40}), sensor = true})
+zone.data = {kind = 'water'}
+
+world:on('sensorBegin', function(sensor, visitor, shapes)
+    if sensor.data and sensor.data.kind == 'water' then
+        visitor.gravityScale = 0.3
+    end
+end)
+```
+
+#### sensorEnd(sensor, visitor, shapes)
+
+Raised when a body stops overlapping a sensor, with the same arguments as `sensorBegin`. When a body was destroyed during the step, its argument is `nil`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+world:on('sensorEnd', function(sensor, visitor, shapes)
+    if visitor then
+        visitor.gravityScale = 1
+    end
+end)
+```
+
+#### jointBreak(joint, info)
+
+Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone. It also holds `force`, a `Vec2`, and `torque`, the load that broke the joint, in world units.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+world:on('jointBreak', function(joint, info)
+    print('A joint broke under', math.abs(info.force.y), 'with', info.second and info.second.data)
+end)
+```
+
+#### world:readContactBegins(list)
+
+Fills the table `list` with one table for each contact that began in the last step and returns the count of contacts. It reads the `contactBegin` events without one call into Lua for each, so it suits a step with many events, such as a pile of thousands of bodies, as the [guide](../2d/physics.md#reading-events-in-one-call) explains. Each table holds these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `firstData`, `secondData` | any | The `data` of the two bodies, or `nil` for a body without data or one that is gone. |
+| `x`, `y`, `normalX`, `normalY` and `speed` | number | The point, the normal and the speed of the [contact table](#contact-tables) as numbers, with `0, 0` for a contact without points. |
+
+The list keeps its tables from one read to the next, and a read writes over them, so a step whose events fit the tables that the list already holds allocates nothing. Copy a value that must outlive the next read. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. A `list` that is no table raises a bad argument error with `table expected`, and a destroyed world raises `The physics world was destroyed.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local begins = {}
+
+local function step(dt)
+    world:step(dt)
+    for index = 1, world:readContactBegins(begins) do
+        local contact = begins[index]
+        if contact.firstData == 'player' or contact.secondData == 'player' then
+            print('The player touched something at', contact.x, contact.y)
+        end
+    end
+end
+```
+
+#### world:readContactEnds(list)
+
+Fills `list` with the contacts that ended in the last step, the `contactEnd` events, as `world:readContactBegins()` does, and returns their count. Their numbers are 0.
+
+#### world:readHits(list)
+
+Fills `list` with the hits of the last step, the `hit` events, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its bodies met.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hits = {}
+
+local function step(dt)
+    world:step(dt)
+    local count = world:readHits(hits)
+    print(count, 'hits in this step')
+end
+```
+
+#### world:readSensorBegins(list)
+
+Fills `list` with one table for each visitor that entered a sensor in the last step, the `sensorBegin` events, and returns their count. Each table holds `sensorData` and `visitorData`, the `data` of the body of the sensor and of the body that entered it, each `nil` for a body without data or one that is gone. The list keeps its tables as the list of `world:readContactBegins()` does.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local entered = {}
+
+local function step(dt)
+    world:step(dt)
+    for index = 1, world:readSensorBegins(entered) do
+        print(entered[index].visitorData, 'entered', entered[index].sensorData)
+    end
+end
+```
+
+#### world:readSensorEnds(list)
+
+Fills `list` with the visitors that left a sensor in the last step, the `sensorEnd` events, as `world:readSensorBegins()` does, and returns their count.
+
+### Senses
+
+The senses give the agents of a 2D world what they see and hear in world units, and publish it into the [perception](ai.md#perceptions) of each agent, whose records hold `Vec2` positions. A [sight](#sight2d) and a [hearing](#hearing2d) sit on the body of an agent and act after every step of the world, and the perception calls its listeners as `world:step` returns. Every sight of a step looks on the job system of the world, so no call of Lua runs for each agent. Teams are the categories of the shapes. The [AI guide](../core/ai.md#perception) explains how senses and decisions fit together.
+
+#### world:reportNoise(x, y, options)
+
+Reports a noise at `x`, `y`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `range` | number | `300` | How far the noise carries, in world units. |
+| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
+| `source` | Body2D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
+| `team` | integer | the category of the first part of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
+
+A range of zero or less raises `The range of a noise must be a finite number of world units above zero.`, a loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`, and a source of another world raises `The source of a noise must be a live body of the world of its senses.`.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld({gravity = {0, 0}})
+local thief = world:addBody({x = 40, y = 80, shape = physics2d.newCircle(10), category = 2})
+world:reportNoise(thief.x, thief.y, {range = 160, loudness = 0.8, source = thief})
+```
+
+#### Senses2D
+
+A `Senses2D`, named `haylen.Senses2D` in messages, holds the sights, hearings and noises of one 2D world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
 
 ## CollisionShape2D
 
@@ -1344,7 +3091,7 @@ scene.push({
 })
 ```
 
-### joint.target
+#### joint.target
 
 The target of a mouse joint, which a write moves. This scene drags a crate with the mouse. The [grabber](#grabber2d) drags bodies this way, with a pull sized for everything joined to the body it holds.
 
@@ -1380,7 +3127,7 @@ scene.push({
 })
 ```
 
-### joint.motorSpeed
+#### joint.motorSpeed
 
 The motor speed of a revolute or wheel joint in radians per second, or of a prismatic or distance joint in world units per second. A write changes it and wakes the bodies.
 
@@ -1416,503 +3163,6 @@ end)
 scene.push({
     fixedUpdate = function(self, step)
         world:step(step)
-    end,
-})
-```
-
-## Queries and ray casts
-
-A world answers questions about what lies where. Queries find the bodies at a point, in a circle, in a rectangle or under a shape. Ray casts find what a [`Ray2D`](math.md#ray2d) of [`haylen.math`](math.md) hits, and shape casts find what a shape that moves hits. None of them change the world. The [guide](../2d/physics.md#finding-bodies) says which one to use for what.
-
-Every query and cast takes points as a `Vec2` or a table `{x, y}`. A point must hold finite numbers within a hundred kilometers of the origin, which is `100000 * pixelsPerMeter` world units, because a world holds no body past that. A point outside raises `The <what> of a 2D physics query must be a point of finite numbers within the hundred kilometers around the origin that a 2D world holds.`, where `<what>` names the point, such as `origin`, `center`, `corner`, `position` or `point`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, shape = physics2d.newBox({20, 400})})
-
-local hit = world:raycast(m.ray2d({0, 0}, {1, 0}))
-local under = world:queryPoint({300, 0})
-print(hit.point, hit.body == wall, under[1] == wall)
-```
-
-### Hit tables
-
-Every ray cast and shape cast returns its hits as tables with these fields.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `point` | Vec2 | Where the cast met the surface of the body. |
-| `normal` | Vec2 | The normal of the surface at the point, a vector of length 1 that faces the side the cast came from. It is zero for a shape cast that starts overlapping the body. |
-| `distance` | number | How far the cast traveled to the point, in world units. |
-| `fraction` | number | The distance as a share of the length of the ray or of the motion of the shape, from 0 at the start to 1 at the end. It is 0 for a ray without end. |
-| `body` | Body2D | The body the cast hit. |
-| `shape` | integer or nil | The index of the child of the compound of the body that the cast hit, counted from 1, or `nil` for a body whose shape is not a compound. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local tank = world:addBody({x = 200, shape = physics2d.newCompound({
-    {shape = physics2d.newBox({60, 30})},
-    {shape = physics2d.newCircle(10), position = {-40, 0}},
-})})
-
-local hit = world:raycast(m.ray2dBetween({0, 0}, {400, 0}))
-if hit and hit.body == tank and hit.shape == 2 then
-    print('The shot hit the fuel drum at', hit.point, 'after', hit.distance, 'units.')
-end
-```
-
-### Query filters
-
-Every query and cast takes an optional filter table, or an options table that holds the same keys. An unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `mask` | integer or list | every category | The categories the query finds. A part of a body is found when its category shares a bit with the mask, whatever the mask of the part. The value is a whole number of 32 bits, from `0` to `0xFFFFFFFF`, or a list of such numbers, which the query joins into one mask. Another value raises `The option "mask" of a 2D physics query takes whole numbers of 32 bits.`. |
-| `sensors` | boolean | `false` | Finds sensors too. Without it, queries and casts pass through sensor bodies and the sensor children of compounds, so a trigger zone never blocks a shot. |
-| `ignore` | Body2D or list | none | A body, or a list of bodies, that the query never finds, such as the character that casts the ray. Each one must be a live body of the world, or the query raises `The bodies that a 2D physics query ignores must be live bodies of its world.`. Another value raises `The option "ignore" of "<function>" is invalid: table expected, got <type>.`. |
-| `accept` | function | none | Casts only. The cast calls it with each [hit table](#hit-tables) that passes the other keys, in order from the start of the cast. A `true` result takes the hit, and another result skips it and keeps looking, such as a shot that passes through glass. It runs after the cast left Box2D, so it may run any code, even code that changes the world. An error raised by it propagates out of the cast. A value that is not a function raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. The queries, `world:pick`, `world:overlapShape`, `world:raycastBatch` and `world:predictPath` do not take it. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local kWalls, kGlass, kEnemies, kHeroes = 1, 2, 4, 8
-local world = physics2d.newWorld({gravity = {0, 0}})
-local hero = world:addBody({x = 0, shape = physics2d.newCircle(16), category = kHeroes})
-local glass = world:addBody({type = 'static', x = 100, shape = physics2d.newBox({10, 200}), category = kGlass})
-local wall = world:addBody({type = 'static', x = 200, shape = physics2d.newBox({20, 200}), category = kWalls})
-local enemy = world:addBody({x = 150, y = 120, shape = physics2d.newCircle(10), category = kEnemies})
-
-local ray = m.ray2d({0, 0}, {1, 0})
-local blocked = world:raycast(ray, {mask = {kWalls, kGlass}, ignore = hero})
-local shot = world:raycast(ray, {ignore = hero, accept = function(hit)
-    return hit.body ~= glass
-end})
-local seen = world:queryCircle({center = {0, 0}, radius = 200}, {mask = kEnemies, ignore = hero})
-print(blocked.body == glass, shot.body == wall, #seen) -- true true 1
-```
-
-### Result lists
-
-The queries and the casts that find many hits return a list. Each of them takes an optional last argument `results`, a table that the call fills from index 1 and clears past the last entry it wrote, and returns it. So a loop that queries in every frame reuses one list instead of making a new one in each call.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local barrel = world:addBody({x = 30, shape = physics2d.newCircle(12)})
-
-scene.push({
-    enter = function(self)
-        self.nearby = {}
-    end,
-    update = function(self, dt)
-        world:queryCircle({center = {0, 0}, radius = 80}, nil, self.nearby)
-        print(#self.nearby)
-    end,
-})
-```
-
-### world:queryPoint(point, filter, results)
-
-Returns a list of the bodies with a part that holds `point`, each once. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local button = world:addBody({type = 'static', x = 0, y = 0, shape = physics2d.newBox({100, 40})})
-
-scene.push({
-    enter = function(self)
-        self.camera = graphics2d.newCamera()
-    end,
-    update = function(self, dt)
-        if input.mousePressed() then
-            local x, y = self.camera:screenToWorld(input.mousePosition())
-            print(world:queryPoint({x, y})[1] == button)
-        end
-    end,
-})
-```
-
-### world:queryCircle(circle, filter, results)
-
-Returns a list of the bodies with a part that overlaps the circle, each once, such as the bodies in the blast of a bomb. The circle is a table `{center = point, radius = r}` or `{point, r}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local barrel = world:addBody({x = 30, y = 0, shape = physics2d.newCircle(12)})
-
--- Pushes every dynamic body caught in an explosion away from its center.
-local center = {0, 0}
-for _, body in ipairs(world:queryCircle({center = center, radius = 80})) do
-    if body.type == 'dynamic' then
-        body:applyImpulse((body.x - center[1]) * body.mass * 5, (body.y - center[2]) * body.mass * 5)
-    end
-end
-```
-
-### world:queryRect(rect, filter, results)
-
-Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Only the bounding boxes of Box2D answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local rock = world:addBody({type = 'static', x = 50, y = 50, shape = physics2d.newCircle(10)})
-
-for _, body in ipairs(world:queryRect({0, 0, 100, 100})) do
-    print(body == rock)
-end
-```
-
-### world:overlapShape(shape, position, options, results)
-
-Returns a list of the bodies that a [`CollisionShape2D`](#collisionshape2d) overlaps where it stands at `position`, each once, such as the bodies in the swing of a sword. A compound overlaps with every child, and a chain with each of its segments. The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local hero = world:addBody({x = 0, shape = physics2d.newCircle(16)})
-local goblin = world:addBody({x = 50, shape = physics2d.newCircle(12)})
-
-local swing = physics2d.newBox({60, 12})
-for _, body in ipairs(world:overlapShape(swing, {30, 0}, {rotation = 0.2, ignore = hero})) do
-    print(body == goblin) -- true
-end
-```
-
-### world:pick(point, options, results)
-
-Returns the list of bodies under or near `point`, each once and nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
-
-The optional table `options` takes `radius`, the distance in world units around the point within which bodies count, 0 by default, and the keys of a [query filter](#query-filters) without `accept`. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Bodies that hold the point come first, then the others by their distance from it. The argument `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local crate = world:addBody({x = 0, y = 0, shape = physics2d.newBox({60, 60})})
-local rod = world:addBody({x = 200, y = 0, shape = physics2d.newBox({4, 200})})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    update = function(self, dt)
-        if input.mousePressed() then
-            local x, y = camera:screenToWorld(input.mousePosition())
-            local picked = world:pick({x, y}, {radius = 16 / camera.zoom.x})
-            if picked[1] then
-                print('Picked', picked[1] == crate, picked[1] == rod)
-            end
-        end
-    end,
-})
-```
-
-### world:raycast(ray, filter)
-
-Casts a [`Ray2D`](math.md#ray2d) and returns the closest [hit](#hit-tables) that passes the filter, or `nil` when the ray hits nothing. The optional filter is a [query filter](#query-filters). A ray passes through sensors unless the filter sets `sensors`. A ray that starts inside a part of a body does not hit that part, a ray of length zero hits nothing, and a ray without end reaches as far as the world holds bodies. A ray sees a chain only from the side the chain collides on. A ray whose direction does not have a length of one raises `The direction of the ray of a 2D physics query must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`, and a length that is negative or not a number raises `The length of the ray of a 2D physics query must be a number of zero or more, or "math.huge" for a ray without end.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld()
-local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
-
-local hit = world:raycast(m.ray2d({0, 0}, {1, 0}, 600))
-if hit then
-    print(hit.point, hit.normal, hit.fraction, hit.distance, hit.body == wall)
-end
-```
-
-### world:raycastAny(ray, filter)
-
-Casts a ray like `world:raycast` and returns the first hit it finds, or `nil`. That hit is not always the closest one, and the cast stops at it, so it costs less. Use it where only the question matters, such as whether a guard sees the player: the line between them is clear when the ray from one to the other hits nothing. Give the characters their own categories and leave them out of the mask, or name them in `ignore`, so they do not block their own sight. With `accept`, it returns the first hit in order from the start of the ray that the function takes.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local kWalls = 2
-local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 100, y = 0, shape = physics2d.newBox({20, 60}), category = kWalls})
-
-local blocked = world:raycastAny(m.ray2dBetween({0, 0}, {200, 0}), {mask = kWalls}) ~= nil
-local clear = world:raycastAny(m.ray2dBetween({0, 100}, {200, 100}), {mask = kWalls}) == nil
-print(blocked, clear) -- true true
-```
-
-### world:raycastAll(ray, filter, results)
-
-Casts a ray like `world:raycast` and returns the list of every hit that passes the filter, in order from the start of the ray, such as the walls that a bullet passes through. Hits at the same distance keep one order on every run. The list is empty when the ray hits nothing. The argument `results` is an optional [result list](#result-lists). A shot that pierces a number of targets takes the first entries of the list.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld()
-for index = 1, 5 do
-    local post = world:addBody({type = 'static', x = index * 100, y = 0, shape = physics2d.newBox({10, 100})})
-end
-
-local hits = world:raycastAll(m.ray2dBetween({0, 0}, {600, 0}))
-for index = 1, math.min(#hits, 2) do
-    print('The shot pierces a post at', hits[index].point)
-end
-```
-
-### world:castShape(shape, position, motion, options)
-
-Moves a [`CollisionShape2D`](#collisionshape2d) from `position` by the vector `motion` and returns its closest [hit](#hit-tables), or `nil`. The shape stops at `position + motion * hit.fraction`, where it touches. A shape that overlaps a body where it starts hits it at the fraction 0 with a zero normal, and a shape that does not move hits nothing. A compound casts every child in its place, and a chain casts each of its segments. Use it for thick bullets, character probes and anything wider than a ray.
-
-The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) with `accept`. A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`, and a motion that is not finite or longer than two hundred kilometers raises `The motion of a shape of a 2D physics query must be a vector of finite numbers no longer than two hundred kilometers.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
-
-local ball = physics2d.newCircle(16)
-local hit = world:castShape(ball, {0, 0}, {600, 0})
-print(hit.distance, hit.point, hit.normal)
-
-local crate = world:castShape(physics2d.newBox({40, 40}), {0, 0}, {600, 0}, {rotation = 0.3})
-print(crate.fraction)
-```
-
-### world:castShapeAny(shape, position, motion, options)
-
-Moves a shape like `world:castShape` and returns the first hit it finds, or `nil`, which is not always the closest one and costs less, such as a check whether a box fits through a gap.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 300, y = 0, shape = physics2d.newBox({20, 400})})
-
-local blocked = world:castShapeAny(physics2d.newCapsule({0, -20}, {0, 20}, 8), {0, 0}, {600, 0}) ~= nil
-print(blocked) -- true
-```
-
-### world:castShapeAll(shape, position, motion, options, results)
-
-Moves a shape like `world:castShape` and returns the list of every hit, in order from where it starts, with one hit for each part of each body it meets. The argument `results` is an optional [result list](#result-lists).
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-for index = 1, 3 do
-    local post = world:addBody({type = 'static', x = index * 100, shape = physics2d.newBox({10, 100})})
-end
-
-local wedge = physics2d.newPolygon({{0, -20}, {30, 0}, {0, 20}})
-for _, hit in ipairs(world:castShapeAll(wedge, {0, 0}, {400, 0})) do
-    print(hit.distance)
-end
-```
-
-### world:bounceRay(ray, bounces, filter)
-
-Follows a [`Ray2D`](math.md#ray2d) that reflects off every shape it hits, for at most `bounces` reflections, like a laser between mirrors or a ricocheting bullet. The whole path is as long as the ray. It returns two values: the list of the [hits](#hit-tables) where it bounced, in order, and the `Vec2` where the path ends. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A hit with a zero normal ends the path. The optional filter is a [query filter](#query-filters).
-
-A ray without end raises a bad argument error with `the ray must have an end`, and a bounce count outside 0 to 1024 raises `A bouncing ray takes from 0 to 1024 bounces.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local left = world:addBody({type = 'static', x = -200, y = 0, shape = physics2d.newBox({20, 800})})
-local right = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 800})})
-
-local hits, finish = world:bounceRay(m.ray2d({0, 0}, {1, 0.5}, 2000), 3)
-for index, hit in ipairs(hits) do
-    print(index, hit.point, hit.distance)
-end
-print('The laser ends at', finish)
-```
-
-### world:rayFan(origin, angle, spread, count, length, filter)
-
-Casts `count` rays of `length` world units from `origin`, spread evenly across an arc of `spread` radians centered on `angle`, like a cone of vision or a shotgun blast. It returns a list with one entry per ray, in order of increasing angle. Each entry is the [hit](#hit-tables) of that ray, or `false` when it hit nothing. A single ray points along `angle`. The optional filter is a [query filter](#query-filters). A length that is not finite raises a bad argument error with `the length must be finite`, and more than 65536 rays raise `A fan casts at most 65536 rays.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local rock = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newCircle(40)})
-
-local fan = world:rayFan({0, 0}, 0, math.rad(60), 7, 400)
-for index, hit in ipairs(fan) do
-    print(index, hit and hit.distance or 'clear')
-end
-```
-
-### world:raycastBatch(batch, filter)
-
-Casts every ray of a [`RayBatch2D`](#raybatch2d) and keeps the closest hit of each one in the batch. The rays spread over the workers of the job system of the world, and the frame thread takes its share. Thousands of rays per frame, such as the sensors of many agents or the lines of a lidar effect, cost a fraction of separate `world:raycast` calls. Once the batch has grown, it reuses its buffers.
-
-The optional filter is a [query filter](#query-filters) without `accept`, which the workers cannot run, so the key `accept` raises `Unknown option "accept".`. Every ray must be a valid ray, as for `world:raycast`, or the cast raises the same errors. The batch keeps the world alive for `batch:hit` and `batch:body`.
-
-```lua
-local collections = require('haylen.collections')
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-for _, wall in ipairs({{0, -300, 620, 20}, {0, 300, 620, 20}, {-300, 0, 20, 620}, {300, 0, 20, 620}}) do
-    local body = world:addBody({type = 'static', x = wall[1], y = wall[2], shape = physics2d.newBox({wall[3], wall[4]})})
-end
-
-local batch = physics2d.newRayBatch(360)
-local rays = collections.newFloatBuffer(batch.size * 5)
-local hits = collections.newFloatBuffer(batch.size * 6)
-for index = 0, batch.size - 1 do
-    local angle = math.rad(index)
-    rays:set(index * 5 + 1, 0, 0, math.cos(angle), math.sin(angle), 1000)
-end
-batch:writeRays(rays)
-world:raycastBatch(batch)
-batch:readHits(hits)
-
-print(hits[1], hits[2], batch:body(1).type)
-```
-
-### world:predictPath(position, velocity, options)
-
-Predicts the flight of a body thrown from `position` with the vector `velocity`. It returns two values: the list of points the body passes, as `Vec2` values, and the [hit](#hit-tables) of the first shape it would reach, or `nil`.
-
-The path follows the solver of the world. It advances in the sub-steps of the world, with its gravity and its speed limit, and with the gravity scale and the linear damping of the options. So the aim of a slingshot matches the real throw of a body with the same settings. It keeps one point per step, starting at the launch position. Between the points it sweeps a circle of `radius`, or a ray when the radius is 0. The path ends at the hit. There, the last point is the center of the circle as it touches, or the point of the hit of the ray. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `steps` | integer | `120` | Steps to predict, two seconds at the default fixed rate. |
-| `step` | number | `haylen.fixedStep()` | Length of one step in seconds. |
-| `radius` | number | `0` | Radius of the swept circle, usually the radius of the thrown body. |
-| `gravityScale` | number | `1` | Gravity scale of the thrown body. |
-| `linearDamping` | number | `0` | Linear damping of the thrown body. |
-| `mask` | integer or list | every category | The categories the path hits, as in a [query filter](#query-filters). |
-| `sensors` | boolean | `false` | Whether the path hits sensors, as in a [query filter](#query-filters). |
-| `ignore` | Body2D or list | none | Bodies the path passes through, such as the body that waits to be thrown, as in a [query filter](#query-filters). |
-
-A step that is not positive, a step count outside 1 to 65536, or a negative radius or damping raise `A path prediction needs a positive step, from 1 to 65536 steps, and a radius and damping of zero or more.`. The points of the path raise the errors of the queries once they leave the hundred kilometers that a world holds. A swept circle that starts touching a shape hits it at once. So leave the thrown body out with `ignore` or the mask, as the example does, or predict before the body exists.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local kGround, kStones = 1, 2
-local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({2000, 40}), category = kGround})
-local camera = graphics2d.newCamera()
-local launch = m.vec2(-400, 200)
-
-scene.push({
-    enter = function(self)
-        self.velocity = m.vec2(0, 0)
-    end,
-    update = function(self, dt)
-        local x, y = camera:screenToWorld(input.mousePosition())
-        self.velocity = (launch - m.vec2(x, y)) * 4
-        if input.mousePressed() then
-            local stone = world:addBody({x = launch.x, y = launch.y, vx = self.velocity.x, vy = self.velocity.y, shape = physics2d.newCircle(8), category = kStones, mask = kGround})
-        end
-    end,
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        local points, hit = world:predictPath(launch, self.velocity, {radius = 8, mask = kGround})
-        graphics2d.drawPolyline(points, 2, '#FFFFE080')
-        if hit then
-            graphics2d.drawCircle(hit.point.x, hit.point.y, 6, '#FFFF6040')
-        end
-        world:debugDraw()
-    end,
-})
-```
-
-### physics2d.newRayBatch(count)
-
-Creates a [`RayBatch2D`](#raybatch2d) of `count` rays, 0 by default. Each ray starts at the origin, points along x and has length zero, so it hits nothing until `batch:setRay` or `batch:writeRays` sets it. A batch holds up to 1048576 rays, and a larger count raises `A ray batch holds at most 1048576 rays.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local sensors = physics2d.newRayBatch(64)
-print(sensors.size) -- 64
-```
-
-### physics2d.drawRay(from, to, hit, order)
-
-Draws one ray from the point `from` to the point `to` on the current canvas right away. When `hit` is a [hit table](#hit-tables), the ray stops at its `point`, with a dot on it and a short line along its `normal`. A `nil` or `false` hit draws the whole ray. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local shield = world:addBody({type = 'static', x = 300, shape = physics2d.newCircle(40)})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        local ray = m.ray2dBetween({0, 0}, {600, 0})
-        physics2d.drawRay(ray.origin, ray:endPoint(), world:raycast(ray), {layer = 100})
-    end,
-})
-```
-
-### world:debugDrawRays(order)
-
-Draws the casts that the world recorded since the last call while `world.debugRays` was `true`, and clears them. The ray casts, the shape casts, `world:bounceRay`, `world:rayFan` and `world:raycastBatch` record their casts. It draws each ray up to its hit or its end, with a dot on the hit and a short line along its normal. Shape casts draw the path of their position, and a ray without end draws nothing past its origin. Call it from the `render` callback of a scene after `graphics2d.beginWorld()`. The optional table `order` takes the `layer`, `depth` and `blend` fields of [`haylen.graphics2d`](graphics2d.md).
-
-The world keeps the casts of one frame at most. The first cast of a new frame drops the casts that no call drew. So recording without drawing never piles up casts.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local wall = world:addBody({type = 'static', x = 200, y = 0, shape = physics2d.newBox({20, 400})})
-world.debugRays = true
-local camera = graphics2d.newCamera()
-
-scene.push({
-    update = function(self, dt)
-        world:rayFan({0, 0}, 0, math.rad(90), 9, 400)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        world:debugDrawRays({layer = 100})
     end,
 })
 ```
@@ -2042,717 +3292,6 @@ local physics2d = require('haylen.physics2d')
 local batch = physics2d.newRayBatch(4)
 batch.size = 8
 print(batch.size) -- 8
-```
-
-## RayDebugDraw
-
-A `RayDebugDraw2D`, named `haylen.RayDebugDraw2D` in messages, records the casts of a world for [`world:debugDrawRays()`](#worlddebugdrawraysorder). A world creates one inside itself when `world.debugRays` becomes `true`, and drops it when it becomes `false`. The app never holds one, and the type has no members of its own. Turn recording on and off through the world.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld()
-world.debugRays = true
-world:raycast(m.ray2d({0, 0}, {1, 0}, 300))
-world.debugRays = false
-```
-
-## Contacts and events
-
-### world:on(event, listener, options)
-
-Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. The events are `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contact ends, hits, sensor begins, sensor ends and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
-
-Body handles passed to listeners are new userdata every time. So compare them with `==`, and keep per-body state in `body.data` instead of using handles as table keys.
-
-Bodies decide which events they raise with the switches of the [body options](#worldaddbodyoptions). A contact raises `contactBegin` and `contactEnd` when either of its bodies has `contactEvents` on, and `hit` when either has `hitEvents` on. So quiet bodies, such as the debris of an explosion, turn them off on both sides. A sensor reports a visitor only when both bodies have `sensorEvents` on.
-
-### Contact tables
-
-The contact tables of `contactBegin`, `contactEnd` and `hit`, and the tables of [`body:contacts()`](#bodycontacts), tell what the contact did in the last step, in world units. The [guide](../2d/physics.md#what-a-contact-tells) explains what each value is good for.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
-| `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first body toward the second. So the second body was hit from the side the normal points away from, and the first from the side it points to. |
-| `speed` | number | How fast the bodies closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for bodies that rest or move apart. |
-| `points` | list | The one or two points of the contact. Each is a table with `point`, `separation`, `normalImpulse` and `tangentImpulse`. |
-| `firstShape`, `secondShape` | integer or nil | The index of the child of the compound of each body that touches, counted from 1, or `nil` for a body whose shape is not a compound. |
-
-The fields of each point mean this:
-
-- The field `separation` is the distance between the surfaces there, negative while they overlap.
-- The fields `normalImpulse` and `tangentImpulse` are the impulses that pushed the bodies apart and held them along the surface in the last sub-step, in kilograms times world units per second. The force that presses the bodies together is the sum of the normal impulses divided by the time of a sub-step, `dt / world.subSteps`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-world:on('contactBegin', function(first, second, contact)
-    -- Damage grows with the speed of the impact, and the normal tells which side took it.
-    if contact.speed > 300 then
-        print('Hard landing', contact.speed, contact.normal.y > 0 and 'on top' or 'from below', #contact.points)
-    end
-end)
-```
-
-### contactBegin(first, second, contact)
-
-Raised when solid parts of two bodies start touching. The arguments `first` and `second` are the two bodies, and `contact.firstShape` and `contact.secondShape` name the children that touch. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the bodies met.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({800, 40})})
-local player = world:addBody({x = 0, y = 0, shape = physics2d.newBox({32, 48})})
-player.data = {name = 'player', grounded = false}
-
-world:on('contactBegin', function(first, second, contact)
-    for _, body in ipairs({first, second}) do
-        if body.data and body.data.name == 'player' then
-            body.data.grounded = true
-        end
-    end
-end)
-```
-
-### contactEnd(first, second, contact)
-
-Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, its argument is `nil`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-world:on('contactEnd', function(first, second, contact)
-    if first and second then
-        print('Separated', first.data, second.data)
-    end
-end)
-```
-
-### hit(first, second, contact)
-
-Raised when solid parts of two bodies hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-
-local world = physics2d.newWorld({hitThreshold = 120})
-local thud = assets.load('sfx/thud.wav')
-
-world:on('hit', function(first, second, contact)
-    audio.play(thud, {volume = math.min(1, contact.speed / 800), x = contact.point.x, y = contact.point.y})
-end)
-```
-
-### sensorBegin(sensor, visitor, shapes)
-
-Raised when a body starts to overlap a sensor, a sensor body or a sensor child of a compound. The argument `sensor` is the body of the sensor, and `visitor` is the other body. The table `shapes` has the fields `sensorShape` and `visitorShape`, the indices of the children of the two compounds that met, counted from 1, each `nil` for a body whose shape is not a compound.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local zone = world:addBody({type = 'static', x = 0, y = 200, shape = physics2d.newBox({200, 40}), sensor = true})
-zone.data = {kind = 'water'}
-
-world:on('sensorBegin', function(sensor, visitor, shapes)
-    if sensor.data and sensor.data.kind == 'water' then
-        visitor.gravityScale = 0.3
-    end
-end)
-```
-
-### sensorEnd(sensor, visitor, shapes)
-
-Raised when a body stops overlapping a sensor, with the same arguments as `sensorBegin`. When a body was destroyed during the step, its argument is `nil`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-world:on('sensorEnd', function(sensor, visitor, shapes)
-    if visitor then
-        visitor.gravityScale = 1
-    end
-end)
-```
-
-### jointBreak(joint, info)
-
-Raised for every joint that the step broke, because its force passed its `breakForce` or its torque passed its `breakTorque`. The handle `joint` already reports `valid == false`. The table `info` holds `first` and `second`, the bodies the joint held, each `nil` when it is gone. It also holds `force`, a `Vec2`, and `torque`, the load that broke the joint, in world units.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-world:on('jointBreak', function(joint, info)
-    print('A joint broke under', math.abs(info.force.y), 'with', info.second and info.second.data)
-end)
-```
-
-### world:readContactBegins(list)
-
-Fills the table `list` with one table for each contact that began in the last step and returns the count of contacts. It reads the `contactBegin` events without one call into Lua for each, so it suits a step with many events, such as a pile of thousands of bodies, as the [guide](../2d/physics.md#reading-events-in-one-call) explains. Each table holds these fields:
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `firstData`, `secondData` | any | The `data` of the two bodies, or `nil` for a body without data or one that is gone. |
-| `x`, `y`, `normalX`, `normalY` and `speed` | number | The point, the normal and the speed of the [contact table](#contact-tables) as numbers, with `0, 0` for a contact without points. |
-
-The list keeps its tables from one read to the next, and a read writes over them, so a step whose events fit the tables that the list already holds allocates nothing. Copy a value that must outlive the next read. The list may hold tables past the count from an earlier step, so a loop runs from 1 to the count. A `list` that is no table raises a bad argument error with `table expected`, and a destroyed world raises `The physics world was destroyed.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local begins = {}
-
-local function step(dt)
-    world:step(dt)
-    for index = 1, world:readContactBegins(begins) do
-        local contact = begins[index]
-        if contact.firstData == 'player' or contact.secondData == 'player' then
-            print('The player touched something at', contact.x, contact.y)
-        end
-    end
-end
-```
-
-### world:readContactEnds(list)
-
-Fills `list` with the contacts that ended in the last step, the `contactEnd` events, as `world:readContactBegins()` does, and returns their count. Their numbers are 0.
-
-### world:readHits(list)
-
-Fills `list` with the hits of the last step, the `hit` events, as `world:readContactBegins()` does, and returns their count. The field `speed` of each one is how fast its bodies met.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local hits = {}
-
-local function step(dt)
-    world:step(dt)
-    local count = world:readHits(hits)
-    print(count, 'hits in this step')
-end
-```
-
-### world:readSensorBegins(list)
-
-Fills `list` with one table for each visitor that entered a sensor in the last step, the `sensorBegin` events, and returns their count. Each table holds `sensorData` and `visitorData`, the `data` of the body of the sensor and of the body that entered it, each `nil` for a body without data or one that is gone. The list keeps its tables as the list of `world:readContactBegins()` does.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local entered = {}
-
-local function step(dt)
-    world:step(dt)
-    for index = 1, world:readSensorBegins(entered) do
-        print(entered[index].visitorData, 'entered', entered[index].sensorData)
-    end
-end
-```
-
-### world:readSensorEnds(list)
-
-Fills `list` with the visitors that left a sensor in the last step, the `sensorEnd` events, as `world:readSensorBegins()` does, and returns their count.
-
-## Rope
-
-A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by revolute joints. The functions `physics2d.newRope` and `physics2d.newBridge` make one.
-
-### physics2d.newRope(world, options)
-
-Builds a chain of segments from `from` to `to`, joined by revolute joints, and returns a `Rope`. An end can hang from a body. An end can also be pinned in place by a static anchor, which the rope creates and destroys with itself. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
-
-With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of revolute joints alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `from`, `to` | Vec2 | `{0, 0}` | Ends of the rope in world units. |
-| `segments` | integer | `10` | Number of segments. |
-| `thickness` | number | `4` | Width of each segment. |
-| `density`, `friction` | number | `1`, `0.6` | Material of the segments. |
-| `linearDamping`, `angularDamping` | number | `0`, `0.5` | Damping of the segments, which calms the swing. |
-| `planks` | boolean | `false` | Makes the segments boxes instead of capsules. |
-| `pinStart`, `pinEnd` | boolean | `false` | Pins an end that has no body to a static anchor. |
-| `limitLength` | boolean | `true` | Adds the slack joint that keeps the rope from stretching past its length while the rope is whole. |
-| `startBody`, `endBody` | Body2D | `nil` | Hangs an end from a body, at the end point. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the segments. |
-
-These errors can happen, and a rope that fails leaves none of its bodies in the world:
-
-- A rope with a segment count outside 1 to 4096, with both ends in the same place or without thickness raises `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.`.
-- An invalid material or damping raises the errors of the options of [`world:addBody`](#worldaddbodyoptions).
-- An end body that is destroyed or belongs to another world raises `A joint needs two bodies of this world.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local lamp = world:addBody({x = 0, y = 150, shape = physics2d.newCircle(12), density = 20})
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 150}, segments = 12, pinStart = true, endBody = lamp})
-print(#rope:bodies(), #rope:joints()) -- 12 14
-```
-
-### physics2d.newBridge(world, options)
-
-Builds a rope of planks with both ends pinned, unless the options give bodies for them, which makes a rope bridge. It takes the options of `physics2d.newRope`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local bridge = physics2d.newBridge(world, {from = {-200, 100}, to = {200, 100}, segments = 16, thickness = 8})
-print(#bridge:joints()) -- 18
-```
-
-### rope:bodies()
-
-Returns the list of the segment bodies, from the start of the rope to its end.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 8, pinStart = true})
-for _, segment in ipairs(rope:bodies()) do
-    segment.data = {rope = true}
-end
-```
-
-### rope:joints()
-
-Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and the length limit last. Destroying a joint of the list cuts the rope there, and the length limit goes in the next step.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 200}, segments = 10, pinStart = true})
--- Cuts the rope in the middle.
-rope:joints()[5]:destroy()
-```
-
-### rope:segments()
-
-Returns a table `{x, y, rotation, length}` for each segment, which places a sprite at its center.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        for _, segment in ipairs(rope:segments()) do
-            graphics2d.draw(graphics.whiteTexture(), segment.x, segment.y, {width = segment.length, height = 4, rotation = segment.rotation, color = '#FF8D6E63'})
-        end
-    end,
-})
-```
-
-### rope:points()
-
-Returns the ends of the segments in order, as `Vec2` values, which draw the rope as a line.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        graphics2d.drawPolyline(rope:points(), 3, '#FF8D6E63')
-    end,
-})
-```
-
-### rope:destroy()
-
-Removes the segments, their joints and the anchors of the rope.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 120}, pinStart = true})
-rope:destroy()
-print(rope.valid) -- false
-```
-
-### Rope properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once a segment was destroyed. |
-| `segmentLength` | number | read | Length of each segment. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local rope = physics2d.newRope(world, {from = {0, 0}, to = {0, 200}, segments = 10})
-print(rope.segmentLength, rope.valid) -- 20.0 true
-```
-
-## Ragdoll
-
-A `Ragdoll2D`, named `haylen.Ragdoll2D` in messages, is a human figure seen from the side. The function `physics2d.newRagdoll` makes one.
-
-### physics2d.newRagdoll(world, options)
-
-Builds a figure of eleven capsules joined by revolute joints, with the angle limits of real joints, and returns a `Ragdoll`. Its parts share a negative collision group, so they never collide with each other. They collide with the rest of the world through the category and mask of the options. Two figures with the same group pass through each other, so figures that should collide take a negative group each.
-
-Every joint resists bending with a motor that aims at no motion, whose torque comes from `stiffness`. At 1, a joint holds the limb below it straight out against standard gravity, [`m.standardGravity`](math.md#mstandardgravity) of `haylen.math`, whatever the height of the figure and the scale of the world. At 0, the figure is limp. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `x`, `y` | number | `0` | Center of the hips. |
-| `height` | number | `128` | Height from the top of the head to the feet. |
-| `density`, `friction` | number | `1`, `0.6` | Material of the parts. |
-| `stiffness` | number | `0.2` | How much the joints resist bending, from 0 to 1. |
-| `category`, `mask` | integer | `1`, all bits | Collision filter of the parts against the rest of the world. |
-| `group` | integer | `-1` | Negative collision group of the parts. |
-| `vx`, `vy` | number | `0` | Starting velocity of every part. |
-
-A height that is not positive, a group that is not negative or a stiffness outside 0 to 1 raise `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 20})})
-local limp = physics2d.newRagdoll(world, {x = -100, y = 100, height = 120, stiffness = 0, vx = 200})
-local stiff = physics2d.newRagdoll(world, {x = 100, y = 100, height = 120, stiffness = 0.6, group = -2})
-stiff:body('head'):applyImpulse(-stiff.mass * 100, 0)
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-})
-```
-
-### ragdoll:body(part)
-
-Returns the body of one part. The parts are `head`, `chest`, `hips`, `upperArmLeft`, `lowerArmLeft`, `upperArmRight`, `lowerArmRight`, `upperLegLeft`, `lowerLegLeft`, `upperLegRight` and `lowerLegRight`. Another name raises a bad argument error with `unknown ragdoll part`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local doll = physics2d.newRagdoll(world, {x = 0, y = 0})
-doll:body('lowerArmRight'):applyImpulse(300, 0)
-```
-
-### ragdoll:bodies()
-
-Returns a table of every body of the figure, keyed by part name.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local doll = physics2d.newRagdoll(world)
-for name, body in pairs(doll:bodies()) do
-    body.data = {part = name}
-end
-```
-
-### ragdoll:joints()
-
-Returns the list of the joints of the figure.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local doll = physics2d.newRagdoll(world)
-print(#doll:joints()) -- 10
-```
-
-### ragdoll:destroy()
-
-Removes the figure with its parts and joints.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local doll = physics2d.newRagdoll(world)
-doll:destroy()
-print(doll.valid) -- false
-```
-
-### Ragdoll properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once a part was destroyed. |
-| `mass` | number | read | The mass of the parts that are left, in kilograms. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local doll = physics2d.newRagdoll(world, {height = 160, density = 2})
-print(doll.mass, doll.valid)
-```
-
-## Vehicle
-
-A `Vehicle2D`, named `haylen.Vehicle2D` in messages, is a car seen from the side. The function `physics2d.newVehicle` makes one. The [guide](../2d/physics.md#vehicles-that-flip) explains why it does not flip.
-
-### physics2d.newVehicle(world, options)
-
-Builds a car and returns a `Vehicle`. It is a box chassis on two wheels, held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration that the throttle asks for. So the car speeds up, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels spin as fast as they are driven, and an anti-roll coupling between the axles resists pitching. The throttle turns the car in the air.
-
-The parts share a negative collision group, so the wheels never hit the chassis. The front of the car is its positive x side. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `x`, `y` | number | `0` | Center of the chassis. |
-| `chassisWidth`, `chassisHeight` | number | `120`, `30` | Size of the chassis. |
-| `wheelRadius` | number | `16` | Radius of both wheels. |
-| `rearWheel`, `frontWheel` | Vec2 | `{-40, 20}`, `{40, 20}` | Wheel positions relative to the center of the chassis. |
-| `density`, `wheelDensity`, `wheelFriction` | number | `2`, `1`, `0.9` | Materials of the chassis and the wheels. |
-| `suspensionHertz`, `suspensionDamping` | number | `5`, `0.7` | Stiffness and damping of the springs. |
-| `suspensionTravel` | number | `10` | How far the wheels move up and down from where they start. |
-| `acceleration` | number | `600` | Acceleration of full throttle in units per second squared. |
-| `topSpeed` | number | `900` | Speed of the rims of the driven wheels at full throttle, in units per second. |
-| `brakeAcceleration` | number | `1600` | Deceleration of the full brake in units per second squared. |
-| `centerOfMass` | Vec2 | The height of the axles | Center of mass of the chassis, relative to its center. |
-| `airControl` | number | `6` | Angular acceleration in radians per second squared that full throttle gives the chassis while no wheel touches the ground. |
-| `antiRoll` | number | `0.5` | How much the springs of the two axles push against each other, from 0 to 1. It keeps the chassis level when it speeds up and slows down. |
-| `drive` | string | `'rear'` | Driven wheels: `'rear'`, `'front'` or `'all'`. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `-2` | Collision filter of the parts, with a negative group. |
-| `bullet` | boolean | `false` | Sweeps the chassis and the wheels against moving bodies too. |
-
-Bad options raise `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.`. These options are bad:
-
-- A chassis or a wheel without size.
-- A negative suspension travel.
-- A group that is not negative.
-- An acceleration, a top speed or a brake that is not positive.
-- A negative air control.
-- An anti-roll outside 0 to 1.
-
-An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving any part in the world.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local road = world:addBody({type = 'static', shape = physics2d.newChain({{-2000, 300}, {0, 300}, {400, 220}, {800, 300}, {4000, 300}}), friction = 0.9})
-local car = physics2d.newVehicle(world, {x = 0, y = 240, drive = 'all', acceleration = 800, topSpeed = 1200})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        local ahead = input.keyDown('right') and 1 or 0
-        local back = input.keyDown('left') and 1 or 0
-        car.throttle = ahead - back
-        car.brake = input.keyDown('down') and 1 or 0
-        world:step(step)
-    end,
-    render = function(self)
-        camera.position = car.chassis.position
-        graphics2d.beginWorld(camera)
-        world:debugDraw()
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, string.format('Speed %.0f', car.speed), 40, 40, {size = 32})
-    end,
-})
-```
-
-### vehicle:joints()
-
-Returns the two wheel joints, rear first.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local vehicle = physics2d.newVehicle(world)
-for _, suspension in ipairs(vehicle:joints()) do
-    suspension.hertz = 3
-end
-```
-
-### vehicle:destroy()
-
-Removes the car with its chassis, wheels and joints.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local vehicle = physics2d.newVehicle(world)
-vehicle:destroy()
-print(vehicle.valid) -- false
-```
-
-### Vehicle properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `throttle` | number | read and write | From -1, full reverse, to 1, full ahead. At 0 the car rolls. Values outside are clamped. |
-| `brake` | number | read and write | From 0 to 1, the share of the full brake that holds the wheels. Values outside are clamped. |
-| `grounded` | boolean | read | Whether a wheel touched the ground in the last step. |
-| `speed` | number | read | Speed of the chassis along its own axis in units per second, positive toward its front. |
-| `chassis`, `rearWheel`, `frontWheel` | Body2D | read | The bodies of the car. |
-| `drive` | string | read | The driven wheels. |
-| `valid` | boolean | read | The value is `false` once a part was destroyed. |
-
-Every member except `drive`, `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local vehicle = physics2d.newVehicle(world, {drive = 'front'})
-vehicle.throttle = 2
-print(vehicle.throttle, vehicle.drive, vehicle.grounded, vehicle.chassis.mass)
-```
-
-## TopDownVehicle
-
-A `TopDownVehicle2D`, named `haylen.TopDownVehicle2D` in messages, is a car seen from above. The function `physics2d.newTopDownVehicle` makes one.
-
-### physics2d.newTopDownVehicle(world, options)
-
-Builds a car and returns a `TopDownVehicle`. It is a box body with a front and a rear axle whose tires grip sideways up to a limit. So it steers, drifts when a turn asks for more grip than the tires have, skids on the handbrake, and slows down by rolling drag. It faces its positive x axis at rotation 0, and it suits a world without gravity.
-
-Steering turns the front tires at a limited speed. The steering lock shrinks toward `highSpeedLock` of itself at the top speed, so the car stays easy to drive when it is fast. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `x`, `y` | number | `0` | Center of the car. |
-| `rotation` | number | `0` | Heading in radians. |
-| `length`, `width` | number | `80`, `40` | Size of the body along and across the car. |
-| `density`, `friction`, `restitution` | number | `1`, `0.3`, `0.2` | Material of the body. |
-| `frontAxle`, `rearAxle` | number | `26`, `-26` | Distances of the axles along the car from its center, front positive. |
-| `acceleration`, `reverseAcceleration` | number | `700`, `350` | Accelerations of full throttle ahead and in reverse, in units per second squared. |
-| `topSpeed`, `reverseSpeed` | number | `900`, `300` | Fastest speeds ahead and in reverse, in units per second. |
-| `brakeAcceleration` | number | `1500` | Deceleration of the full brake in units per second squared. |
-| `grip` | number | `1400` | Sideways acceleration the tires hold before they slide, in units per second squared. |
-| `handbrakeGrip` | number | `0.25` | Share of the rear grip that the handbrake keeps. |
-| `steeringLock` | number | `0.6` | Largest angle of the front tires in radians. |
-| `steeringSpeed` | number | `4` | How fast the front tires turn, in radians per second. |
-| `highSpeedLock` | number | `0.4` | Share of the steering lock left at the top speed. |
-| `rollingDrag` | number | `0.4` | Share of its speed that the car loses every second without throttle. |
-| `angularDamping` | number | `2` | Angular damping of the body. |
-| `drive` | string | `'rear'` | Driven axles: `'rear'`, `'front'` or `'all'`. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the body. |
-| `bullet` | boolean | `false` | Sweeps the body against moving bodies too. |
-
-Bad options raise `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a handbrake grip and high speed lock from 0 to 1.`. These options are bad:
-
-- A car without size.
-- An acceleration, a speed, a brake, a grip or a steering speed that is not positive.
-- A negative steering lock or rolling drag.
-- A handbrake grip or a high speed lock outside 0 to 1.
-- A front axle that is not ahead of the rear one.
-
-An unknown `drive` raises a bad argument error with `unknown value '<name>'`. An invalid material raises the error of the [body options](#worldaddbodyoptions), without leaving the body in the world.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local car = physics2d.newTopDownVehicle(world, {x = 0, y = 0, rotation = -math.pi / 2, grip = 1200})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        car.throttle = (input.keyDown('up') and 1 or 0) - (input.keyDown('down') and 1 or 0)
-        car.steering = (input.keyDown('right') and 1 or 0) - (input.keyDown('left') and 1 or 0)
-        car.handbrake = input.keyDown('space')
-        world:step(step)
-    end,
-    render = function(self)
-        local body = car.body
-        camera.position = body.position
-        graphics2d.beginWorld(camera)
-        graphics2d.draw(graphics.whiteTexture(), body.x, body.y, {width = 80, height = 40, rotation = body.rotation, color = car.drifting and '#FFFFB040' or '#FF4080FF'})
-    end,
-})
-```
-
-### car:destroy()
-
-Removes the car and its body.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local car = physics2d.newTopDownVehicle(world)
-car:destroy()
-print(car.valid) -- false
-```
-
-### TopDownVehicle properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `throttle` | number | read and write | From -1, full reverse, to 1, full ahead. Values outside are clamped, and a throttle wakes the car. |
-| `steering` | number | read and write | From -1, full left as seen from the driver, to 1, full right. Values outside are clamped. |
-| `brake` | number | read and write | From 0 to 1, the share of the full brake. Values outside are clamped. |
-| `handbrake` | boolean | read and write | Whether the handbrake loosens the rear tires. |
-| `steeringAngle` | number | read | The angle of the front tires, in radians. |
-| `speed` | number | read | Speed along the car in units per second, positive forward. |
-| `slip` | number | read | Sideways speed of the rear axle in units per second, which grows while the car drifts. |
-| `drifting` | boolean | read | Whether a tire slid in the last step, because the turn asked for more grip than it has. |
-| `body` | Body2D | read | The body of the car. |
-| `valid` | boolean | read | The value is `false` once the body was destroyed. |
-
-Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local car = physics2d.newTopDownVehicle(world)
-car.steering = -0.5
-car.handbrake = true
-print(car.steering, car.handbrake, car.speed, car.slip, car.drifting)
 ```
 
 ## Character2D
@@ -3217,545 +3756,6 @@ field.position = {100, 0}
 field.linearDrag = 0.5
 print(field.kind, field.bounds.width, field.bodyCount, field.enabled)
 ```
-
-## Explosions
-
-### physics2d.explode(world, options)
-
-Pushes the dynamic bodies around a point away from it. It returns a list of `{body, x, y, impulseX, impulseY}` tables, with the point each body was pushed at and the impulse it took. Each body takes the impulse, scaled by the falloff over its distance, at the point of its shapes closest to the center. So bodies hit off center spin. The table `options` is required, and an unknown key raises `Unknown option "<key>".`. A radius that is not positive raises `An explosion needs a positive radius.`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `x`, `y` | number | `0` | Center of the blast. |
-| `radius` | number | `100` | Reach of the blast. |
-| `impulse` | number | `500` | Impulse at the center. |
-| `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
-| `occlusion` | boolean | `false` | Spares the bodies behind other shapes, as seen from the center. Sensors and shapes outside the mask never shield a body. |
-| `mask` | integer or list | every category | The categories of the bodies the blast reaches and of the shapes that shield them, as in a [query filter](#query-filters). Another value raises `The option "mask" of an explosion takes whole numbers of 32 bits.`. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local barrel = world:addBody({x = 40, y = 0, shape = physics2d.newCircle(16)})
-local hits = physics2d.explode(world, {x = 0, y = 10, radius = 200, impulse = 800, occlusion = true})
-for _, hit in ipairs(hits) do
-    print(hit.body == barrel, hit.impulseX, hit.impulseY)
-end
-```
-
-## Terrain
-
-A `Terrain2D`, named `haylen.Terrain2D` in messages, is destructible ground. The function `physics2d.newTerrain` makes one.
-
-### physics2d.newTerrain(world, options)
-
-Creates a `Terrain`. The ground is stored as a grid of samples from 0, empty, to 1, solid. Bitmaps and polygons fill it, and shapes and explosions carve it. The solid areas become chain loops on one static body per chunk, traced with marching squares. The method `terrain:update()` rebuilds only the chunks that changed.
-
-Marching squares places every point of an outline between two samples, as far along as the samples say the edge lies. Soft samples, such as the edges that `fill`, `carve` and `explode` blend, put the points where the shapes are. Hard samples of only 0 and 1, such as a mask of an image or a function that returns 0 or 1, put every point in the middle of the edge of a cell, so a gentle slope would trace as stairs. So the points between hard samples relax toward the curve through their neighbors, and each stays within half a cell of where it was traced, which is where the edge between such samples may lie. The points between soft samples stay where the samples put them. Slopes come out straight and bends come out round, in the drawing of the outlines and in their collision alike, so crates slide down a slope instead of bumping on steps. The points where an outline meets the edge of its chunk stay where they are, so neighboring chunks still meet.
-
-Sample `(column, row)` lies at `{x, y} + {column, row} * cellSize`. So the terrain covers `(columns - 1) * cellSize` by `(rows - 1) * cellSize`. The terrain owns its bodies and starts empty. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `columns`, `rows` | integer | `257`, `129` | Number of samples on each side. |
-| `cellSize` | number | `4` | Distance between samples. |
-| `x`, `y` | number | `0` | Position of the first sample. |
-| `chunkSize` | integer | `32` | Cells per chunk side. Smaller chunks rebuild faster after a small carve. |
-| `simplifyTolerance` | number | `1` | How far the outlines may stray from the traced edge when they are simplified, in world units. |
-| `density`, `friction`, `restitution`, `rollingResistance`, `tangentSpeed`, `oneWay` | number or Vec2 | as in [`world:addBody`](#worldaddbodyoptions) | Material of the ground, which every chunk body takes. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `0` | Collision filter of the ground. |
-
-Fewer than 2 by 2 samples, a cell or chunk size that is not positive or a negative tolerance raise `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.`. More than 16777216 samples raise `A terrain holds at most 16777216 samples.`. An invalid material raises the error of the [body options](#worldaddbodyoptions).
-
-```lua
-local physics2d = require('haylen.physics2d')
-local m = require('haylen.math')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 201, rows = 101, cellSize = 4})
-local noise = m.noise2d(7)
-terrain.samples = function(column, row)
-    local surface = 200 + noise:fractal(column / 40, 0) * 60
-    return row * 4 > surface and 1 or 0
-end
-print(terrain:update(), #terrain:bodies())
-```
-
-### terrain.samples
-
-Reading `samples` returns a new list of every sample from 0 to 1, stored row by row, which can shade the ground. Writing it replaces every sample. It takes a list of the same layout, like the alpha channel of an image, or a function of the column and row that returns each sample. A list of another length raises `The terrain needs one value per sample.`. The chunks that change wait for the next `update`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 3, rows = 2})
-terrain.samples = {0, 0.5, 1, 1, 1, 1}
-print(#terrain.samples) -- 6
-```
-
-### terrain:sample(column, row)
-
-Returns the sample at `column, row`, from 0 to 1. Each sample is stored in one byte, so a written value reads back rounded to the nearest of 256 levels. A sample outside the grid raises `The sample is outside the terrain.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 3, rows = 2})
-terrain.samples = {0, 0.5, 1, 1, 1, 1}
-print(terrain:sample(1, 0)) -- 0.50196081399918
-```
-
-### terrain:fill(x, y, radius)
-
-Adds material inside the circle of `radius` at `x, y`, with soft edges, so outlines follow the shape between samples. The chunks the change reaches wait for the next `update`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
-terrain:fill(512, 256, 80)
-terrain:update()
-```
-
-### terrain:carve(x, y, radius)
-
-Removes material inside the circle of `radius` at `x, y`, with soft edges. The chunks the change reaches wait for the next `update`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
-terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
-terrain:carve(300, 256, 40)
-terrain:update()
-```
-
-### terrain:fillPolygon(points)
-
-Adds material inside the polygon of `points`, a list of `Vec2` values or `{x, y}` tables, with soft edges. The chunks the change reaches wait for the next `update`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
-terrain:fillPolygon({{0, 300}, {500, 200}, {1024, 300}, {1024, 512}, {0, 512}})
-terrain:update()
-```
-
-### terrain:carvePolygon(points)
-
-Removes material inside the polygon of `points`, with soft edges. The chunks the change reaches wait for the next `update`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
-terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
-terrain:carvePolygon({{500, 250}, {560, 250}, {560, 330}, {500, 330}})
-terrain:update()
-```
-
-### terrain:explode(x, y, radius, blast)
-
-Carves a crater of `radius` at `x, y` and applies a blast, then returns the hits of the blast, like [`physics2d.explode`](#physics2dexplodeworld-options). The optional table `blast` takes the options of `physics2d.explode`. Its center defaults to the center of the crater, and its radius to twice the radius of the crater.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 129, rows = 65, cellSize = 8})
-terrain:fillPolygon({{0, 256}, {1024, 256}, {1024, 512}, {0, 512}})
-terrain:update()
-local hits = terrain:explode(400, 256, 48, {impulse = 900})
-terrain:update()
-print(#hits)
-```
-
-### terrain:update()
-
-Rebuilds the collision of the chunks changed since the last update, and returns how many it rebuilt.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
-terrain:fill(256, 128, 60)
-print(terrain.dirtyChunkCount, terrain:update(), terrain.dirtyChunkCount)
-```
-
-### terrain:isSolid(point)
-
-Returns `true` when the point, a `Vec2` or `{x, y}`, lies inside the ground.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
-terrain:fill(256, 128, 60)
-print(terrain:isSolid({256, 128}), terrain:isSolid({20, 20})) -- true false
-```
-
-### terrain:outlines()
-
-Returns the collision outlines of every chunk as lists of `Vec2`, which also draw the ground. An outline wound the other way from the outline around it is a cave. Passed whole to [`graphics2d.drawPolygon`](graphics2d.md#graphics2ddrawpolygonpoints-color-order), the outlines fill as one shape, so the chunks join without a seam and the caves stay open.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
-terrain:fill(256, 256, 120)
-terrain:update()
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        graphics2d.drawPolygon(terrain:outlines(), '#FF795548')
-    end,
-})
-```
-
-### terrain:bodies()
-
-Returns the static bodies of the chunks that hold ground.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8})
-terrain:fill(256, 128, 60)
-terrain:update()
-for _, body in ipairs(terrain:bodies()) do
-    body.data = {ground = true}
-end
-```
-
-### Terrain properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `columns`, `rows` | integer | read | Number of samples on each side. |
-| `cellSize` | number | read | Distance between samples. |
-| `samples` | list of numbers | read and write | Every sample, as [`terrain.samples`](#terrainsamples) describes. |
-| `bounds` | Rect | read | The area the terrain covers. |
-| `chunkCount` | integer | read | Number of chunks. |
-| `dirtyChunkCount` | integer | read | Chunks that wait for `update`. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local terrain = physics2d.newTerrain(world, {columns = 65, rows = 33, cellSize = 8, chunkSize = 16})
-print(terrain.columns, terrain.rows, terrain.cellSize, terrain.bounds.width, terrain.chunkCount) -- 65 33 8.0 512.0 8
-```
-
-## Fractures
-
-### physics2d.fracture(body, options)
-
-Replaces a body with one body per piece of the polygons and boxes of its shape, and returns the pieces. They keep the type, material, filter and motion of the body. The pieces are the Voronoi cells of random points inside the body, which gather around the impact point when there is one.
-
-Cells that meet near the impact point can leave slivers thinner than the tolerance of Box2D, about 0.02 meters. They add nothing to the collision, so they are left out, and a fracture into many pieces never fails on them. A body without polygons or boxes in its shape, or whose pieces would all be slivers, stays as it is, and the function returns an empty list. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `pieces` | integer | `8` | Number of cells. A value outside 1 to 1024 raises `A fracture makes from 1 to 1024 pieces.`. |
-| `impact` | Vec2 | `nil` | Point in world units where the pieces get smaller. |
-| `seed` | integer | `0` | Seed of the random points. |
-| `minimumArea` | number | `4` | Pieces smaller than this are dropped. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local ground = world:addBody({type = 'static', x = 0, y = 300, shape = physics2d.newBox({1000, 40})})
-local crate = world:addBody({x = 100, y = -400, shape = physics2d.newBox({64, 64})})
-world:on('hit', function(first, second, contact)
-    if (first == crate or second == crate) and crate.valid and contact.speed > 400 then
-        physics2d.fracture(crate, {pieces = 10, impact = contact.point})
-    end
-end)
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-})
-```
-
-### physics2d.splitPolygon(shape, options)
-
-Splits a shape, given like the shapes of `m.polygon` of [`haylen.math`](math.md), into pieces with the options of `physics2d.fracture`, and returns them, each a list of outlines. The pieces together cover the shape. It suits breaking sprites without physics.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local pieces = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 6, seed = 3})
-print(#pieces)
-```
-
-## Fluid
-
-A `Fluid2D`, named `haylen.Fluid2D` in messages, is a liquid of particles. The function `physics2d.newFluid` makes one. The [guide](../2d/physics.md#liquids) explains how a fluid behaves and what it costs.
-
-### physics2d.newFluid(world, options)
-
-Creates a `Fluid`. Its particles keep the density of particles half a smoothing radius apart, with the position based density constraints of particle fluids, so the liquid barely compresses under its own weight. They collide with the shapes of the world, and they push the dynamic bodies they hit, so crates float on the liquid or sink by their density.
-
-The particles are not bodies. The fluid keeps them in flat arrays and moves them inside every `world:step()`, after Box2D advances the bodies, with its passes spread over the job system. Some rules follow from this:
-
-- The particles collide with the solid shapes that pass their filter, and with chains from the side the chains collide on.
-- Sensors, ray casts and queries never see the particles.
-- Collisions follow the path of each particle over the step. So walls thinner than a particle hold it at its top speed and at any step length. A particle that touched a shape stays on the side it touched.
-- The density passes move a particle at most 3 meters per second. So an impact squeezes the liquid for a moment instead of throwing it apart.
-- A body takes the pushes of the particles only until it moves away from them as fast as they came at it. It also counts how far gravity moved it into them over the step. So a body far lighter than the liquid floats still instead of bouncing off it.
-- A push that changes the speed of a sleeping body by less than 0.05 meters per second leaves it asleep. So crates that rest in still water fall asleep.
-
-The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `radius` | number | `4` | Collision radius of the particles. |
-| `smoothingRadius` | number | `16` | Distance within which particles interact. It also sets the spacing of `fluid:fill`, the density at which the liquid rests and the size of the metaballs that `fluid:draw` draws. |
-| `density` | number | `1` | Kilograms per square meter of the area of a particle, which gives the particles the mass they push bodies with. |
-| `friction` | number | `0.1` | How much particles that slide along shapes slow down, from 0 to 1. |
-| `restitution` | number | `0` | How much particles bounce off shapes. |
-| `viscosity` | number | `0.1` | How much the velocity of each particle blends toward those of its neighbors every step, from 0 to 1, which calms the motion within the liquid. |
-| `iterations` | integer | `5` | Density passes in every step. More passes compress the liquid less and cost more. |
-| `gravityScale` | number | `1` | Multiplies the world gravity for the particles. |
-| `maxSpeed` | number | `3000` | Speed limit of the particles in units per second. |
-| `maxParticles` | integer | `8192` | The most particles the fluid holds, up to 1048576. A larger value raises `A fluid holds at most 1048576 particles.`. |
-| `category`, `mask`, `group` | integer | `1`, all bits, `0` | The shapes the particles collide with, chosen like the shapes that would collide with a shape of this filter, as [collision filtering](#collision-filtering) describes. |
-
-Bad options raise `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.`. These options are bad:
-
-- A radius that is not positive.
-- A smoothing radius that is not larger than the radius.
-- An iteration count outside 1 to 64.
-- A viscosity outside 0 to 1.
-- A negative density, friction, restitution or top speed.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
--- Down the left wall, along the floor and up the right wall, so the walls hold the water inside.
-local tank = world:addBody({type = 'static', shape = physics2d.newChain({{-300, -400}, {-300, 200}, {300, 200}, {300, -400}})})
-local water = physics2d.newFluid(world, {radius = 4, smoothingRadius = 16, maxParticles = 3000})
-water:fill({-280, -200, 560, 200})
-local crate = world:addBody({x = 0, y = -350, shape = physics2d.newBox({60, 40}), density = 0.5})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        water:draw({color = '#FF4FA3F7', outlineColor = '#FFB3E5FC', outlineWidth = 0.1, layer = 1})
-        graphics2d.draw(graphics.whiteTexture(), crate.x, crate.y, {width = 60, height = 40, rotation = crate.rotation, color = '#FF8D6E63', layer = 2})
-    end,
-})
-```
-
-### fluid:spawn(x, y, vx, vy)
-
-Adds a particle at `x, y` with the optional velocity `vx, vy`, 0 by default. It returns `true`, or `false` when the fluid is full.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local basin = world:addBody({type = 'static', shape = physics2d.newChain({{-200, -100}, {-200, 200}, {200, 200}, {200, -100}})})
-local water = physics2d.newFluid(world, {maxParticles = 2000})
-
-scene.push({
-    fixedUpdate = function(self, step)
-        water:spawn(math.random(-20, 20), -300, 0, 150)
-        world:step(step)
-    end,
-})
-```
-
-### fluid:fill(rect, vx, vy)
-
-Fills a rectangle, a `Rect2D` or `{x, y, width, height}`, with particles half a smoothing radius apart. They are nudged off a perfect grid, so the pressure spreads them. The optional velocity `vx, vy` is 0 by default. It returns how many particles it added before the fluid was full.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world, {maxParticles = 500})
-print(water:fill({0, 0, 400, 400}, 0, 50)) -- 500
-```
-
-### fluid:remove(index)
-
-Removes the particle at the position `index`, counted from 1, and moves the last particle into its place. A position below 1 raises a bad argument error with `particles count from 1`. A position past the last particle raises `The fluid has no such particle.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world)
-water:fill({0, 0, 80, 80})
-water:remove(1)
-print(water.size)
-```
-
-### fluid:clear()
-
-Removes every particle.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world)
-water:fill({0, 0, 80, 80})
-water:clear()
-print(water.size) -- 0
-```
-
-### fluid:positions(buffer, first)
-
-Writes the positions of the particles, two numbers per particle, `x` then `y`, and returns what it wrote into.
-
-- A float buffer of [`haylen.collections`](collections.md#float-buffers) receives them from the position `first`, 1 by default. It must hold two values for each particle from there, or the call raises a bad argument error with `the buffer needs two values for each particle`.
-- A list receives them from 1, and loses the entries after them.
-- Without an argument, the method returns a new list.
-
-Passing the same buffer or list every frame reads the fluid without allocating.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world)
-water:fill({0, 0, 80, 80})
-local positions = {}
-local camera = graphics2d.newCamera()
-
-scene.push({
-    fixedUpdate = function(self, step)
-        world:step(step)
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        water:positions(positions)
-        for index = 1, #positions, 2 do
-            graphics2d.drawCircle(positions[index], positions[index + 1], water.radius, '#804FC3F7')
-        end
-    end,
-})
-```
-
-### fluid:velocities(buffer, first)
-
-Writes the velocities of the particles, two numbers per particle, like [`fluid:positions`](#fluidpositionsbuffer-first), and returns what it wrote into.
-
-```lua
-local collections = require('haylen.collections')
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world)
-water:fill({0, 0, 80, 80}, 30, 0)
-local velocities = collections.newFloatBuffer(water.size * 2)
-water:velocities(velocities)
-print(velocities:get(1)) -- 30.0
-```
-
-### fluid:draw(options)
-
-Draws the particles as metaballs on the current canvas, straight from the arrays of the fluid, without a table per particle. It works like [`graphics2d.drawMetaballs`](graphics2d.md#graphics2ddrawmetaballspoints-radius-options). An empty fluid draws nothing. The example of [`physics2d.newFluid`](#physics2dnewfluidworld-options) draws a fluid this way.
-
-The optional table takes `radius`, the radius of each ball, which defaults to 0.6 smoothing radii. It also takes the `color`, `outlineColor`, `outlineWidth` and `threshold` of `drawMetaballs`, and the [draw order](graphics2d.md#draw-order) keys apart from `material`. An unknown key raises `Unknown option "<key>".`, and the values raise the errors of `drawMetaballs`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local world = physics2d.newWorld()
-local lava = physics2d.newFluid(world, {smoothingRadius = 20})
-lava:fill({0, 0, 200, 100})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        lava:draw({radius = 14, color = '#FFFF7020', layer = 3})
-    end,
-})
-```
-
-### Fluid properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `size` | integer | read | Number of particles. |
-| `radius` | number | read | Radius of the particles. |
-| `stepMilliseconds` | number | read | Time the fluid took in the last step, in milliseconds. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld()
-local water = physics2d.newFluid(world, {radius = 5})
-water:fill({0, 0, 80, 80})
-world:step(1 / 60)
-print(water.size, water.radius, water.stepMilliseconds)
-```
-
-## Senses
-
-The senses give the agents of a 2D world what they see and hear in world units, and publish it into the [perception](ai.md#perceptions) of each agent, whose records hold `Vec2` positions. A [sight](#sight2d) and a [hearing](#hearing2d) sit on the body of an agent and act after every step of the world, and the perception calls its listeners as `world:step` returns. Every sight of a step looks on the job system of the world, so no call of Lua runs for each agent. Teams are the categories of the shapes. The [AI guide](../core/ai.md#perception) explains how senses and decisions fit together.
-
-### world:reportNoise(x, y, options)
-
-Reports a noise at `x`, `y`, which every hearing of the world hears in the next step when it lies within the range of the hearing and of the noise. A noise is as loud as its `loudness` at its position and fades to nothing at its `range`. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `range` | number | `300` | How far the noise carries, in world units. |
-| `loudness` | number | `1` | How loud it is at its position, from 0 to 1. |
-| `source` | Body2D | none | The body that made it, which its hearers perceive. A noise without a body is perceived with a `target` of `nil`. |
-| `team` | integer | the category of the first part of the source | The categories of the noise, which the `mask` of a hearing reads. A noise without a source and a team reaches every hearing. |
-
-A range of zero or less raises `The range of a noise must be a finite number of world units above zero.`, a loudness out of 0 to 1 raises `The loudness of a noise must be a number from 0 to 1.`, and a source of another world raises `The source of a noise must be a live body of the world of its senses.`.
-
-```lua
-local physics2d = require('haylen.physics2d')
-
-local world = physics2d.newWorld({gravity = {0, 0}})
-local thief = world:addBody({x = 40, y = 80, shape = physics2d.newCircle(10), category = 2})
-world:reportNoise(thief.x, thief.y, {range = 160, loudness = 0.8, source = thief})
-```
-
-### Senses2D
-
-A `Senses2D`, named `haylen.Senses2D` in messages, holds the sights, hearings and noises of one 2D world, which the first sight, hearing or noise of the world makes. The world keeps it for itself, so an app never holds one. It has no methods or properties.
 
 ## Sight2D
 

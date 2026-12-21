@@ -6,11 +6,13 @@ The module `haylen.collections` holds three containers for code that runs every 
 local collections = require('haylen.collections')
 ```
 
-## Pools
+## Functions
+
+### Pools
 
 A pool lends objects and takes them back. The method `pool:acquire` takes an idle object, or makes a new one with the function `create`, and `pool:release` gives it back for the next acquire. An object that the pool lends is active, and an object that waits in the pool is idle. With a capacity, the pool lends at most that many objects at once.
 
-### collections.newPool(options)
+#### collections.newPool(options)
 
 Creates a [`Pool`](#pool) and returns it. The table `options` is required and takes these keys.
 
@@ -52,6 +54,84 @@ scene.push({
         bullets:each(function(sprite) sprite:draw() end)
     end,
 })
+```
+
+### Ring buffers
+
+A ring buffer keeps at most a fixed number of values, its capacity, in one block of memory that never grows. Pushing into a full buffer drops the oldest value. Positions count from `1` for the oldest value.
+
+#### collections.newRingBuffer(capacity)
+
+Creates a [`RingBuffer`](#ringbuffer) that holds up to `capacity` values and returns it. A capacity of `0` raises `A ring buffer needs a capacity of at least one.`, and a capacity above `16777216` raises `A ring buffer holds at most 16777216 values.`.
+
+```lua
+local collections = require('haylen.collections')
+
+local trail = collections.newRingBuffer(16)
+print(trail.capacity, trail.size) -- 16 0
+```
+
+### Float buffers
+
+A float buffer holds a fixed number of numbers in memory that C++ reads and writes in place, with no copy. The bulk functions of the engine take it instead of a table for each item. For example, [`graphics2d.drawBatch`](graphics2d.md#graphics2ddrawbatchtexture-buffer-layout-order) and [`batch:writeFields`](graphics2d.md#batchwritefieldsbuffer-fields-first) read sprites from it, [`world:readTransforms`](physics2d.md#worldreadtransformsbodies-buffer-first-interpolated) writes the transforms of many bodies into it, and [`emitter:readPositions`](particles2d.md#emitterreadpositionsbuffer-first) writes the positions of particles into it.
+
+- Positions count from `1`, like a Lua list.
+- Every access checks the positions. A position outside the buffer raises `Float buffer positions <first> to <last> fall outside its size of <size>.`. A position that is not an integer counts as position `0`.
+- The buffer stores 32-bit floats, as the GPU uses them, so a value reads back as the nearest 32-bit float.
+- Every function that takes bytes takes a float buffer too, as four bytes for each float in place, such as the positions of a mesh of [`graphics3d.newMesh`](graphics3d.md#graphics3dnewmeshoptions).
+
+#### collections.newFloatBuffer(size, value)
+
+Creates a [`FloatBuffer`](#floatbuffer) of `size` numbers and returns it. Every number starts as `value`, which defaults to `0`. The size never changes. A negative size raises `bad argument #1 to 'newFloatBuffer' (the size cannot be negative)`, and a size above `67108864` raises `A float buffer holds at most 67108864 floats.`.
+
+```lua
+local collections = require('haylen.collections')
+
+local positions = collections.newFloatBuffer(2 * 1000)
+local alphas = collections.newFloatBuffer(1000, 1)
+print(#positions, alphas[1]) -- 2000 1.0
+```
+
+### Byte writers and readers
+
+A byte writer builds a binary message field by field in one buffer, and a byte reader reads the fields of a string of bytes in order without copying it. They suit the binary messages of a game server, a file format or a protocol of a device, where `string.pack` would make a string for each part. Both use one byte order, `'little'` by default, which the option `order` sets to `'big'`.
+
+| Field | Writer | Reader | Bytes |
+| --- | --- | --- | --- |
+| Unsigned integer | `writeU8`, `writeU16`, `writeU32`, `writeU64` | `readU8`, `readU16`, `readU32`, `readU64` | 1, 2, 4 or 8 |
+| Signed integer | `writeI8`, `writeI16`, `writeI32`, `writeI64` | `readI8`, `readI16`, `readI32`, `readI64` | 1, 2, 4 or 8 |
+| Float | `writeF32`, `writeF64` | `readF32`, `readF64` | 4 or 8 |
+| Unsigned integer of variable length, in LEB128 | `writeVarint` | `readVarint` | 1 to 10 |
+| Signed integer of variable length, in zigzag | `writeSignedVarint` | `readSignedVarint` | 1 to 10 |
+| Raw bytes of a string | `writeBytes(text)` | `readBytes(count)` | The length |
+
+An integer of variable length takes one byte for each 7 bits, so small numbers take one byte, and the zigzag form keeps small negative numbers small too. A value that does not fit in its width raises `The value <value> does not fit in an unsigned integer of <bits> bits.` or `... a signed integer ...`. The 64-bit fields carry every Lua integer as its 64 bits, so an unsigned value above `math.maxinteger` reads back as the negative integer that holds the same bits.
+
+#### collections.newByteWriter(options)
+
+Creates a [`ByteWriter`](#bytewriter) with the option `order`, `'little'` or `'big'`, and returns it.
+
+```lua
+local collections = require('haylen.collections')
+
+local writer = collections.newByteWriter({order = 'big'})
+writer:writeU8(3)
+writer:writeF32(12.5)
+writer:writeVarint(300)
+local message = writer:toString()
+```
+
+#### collections.newByteReader(data, options)
+
+Creates a [`ByteReader`](#bytereader) of the string `data` with the option `order`, `'little'` or `'big'`, and returns it. The reader keeps the string alive while it lives.
+
+```lua
+local collections = require('haylen.collections')
+
+local reader = collections.newByteReader(message, {order = 'big'})
+local kind = reader:readU8()
+local speed = reader:readF32()
+local tick = reader:readVarint()
 ```
 
 ## Pool
@@ -163,21 +243,6 @@ local collections = require('haylen.collections')
 local bullets = collections.newPool({create = function() return {} end, capacity = 100, prewarm = 10})
 bullets:acquire()
 print(bullets.active, bullets.idle, bullets.capacity) -- 1 9 100
-```
-
-## Ring buffers
-
-A ring buffer keeps at most a fixed number of values, its capacity, in one block of memory that never grows. Pushing into a full buffer drops the oldest value. Positions count from `1` for the oldest value.
-
-### collections.newRingBuffer(capacity)
-
-Creates a [`RingBuffer`](#ringbuffer) that holds up to `capacity` values and returns it. A capacity of `0` raises `A ring buffer needs a capacity of at least one.`, and a capacity above `16777216` raises `A ring buffer holds at most 16777216 values.`.
-
-```lua
-local collections = require('haylen.collections')
-
-local trail = collections.newRingBuffer(16)
-print(trail.capacity, trail.size) -- 16 0
 ```
 
 ## RingBuffer
@@ -307,27 +372,6 @@ frames:push(16.8)
 print(frames.size, frames.capacity, frames.full) -- 2 2 true
 ```
 
-## Float buffers
-
-A float buffer holds a fixed number of numbers in memory that C++ reads and writes in place, with no copy. The bulk functions of the engine take it instead of a table for each item. For example, [`graphics2d.drawBatch`](graphics2d.md#graphics2ddrawbatchtexture-buffer-layout-order) and [`batch:writeFields`](graphics2d.md#batchwritefieldsbuffer-fields-first) read sprites from it, [`world:readTransforms`](physics2d.md#worldreadtransformsbodies-buffer-first-interpolated) writes the transforms of many bodies into it, and [`emitter:readPositions`](particles2d.md#emitterreadpositionsbuffer-first) writes the positions of particles into it.
-
-- Positions count from `1`, like a Lua list.
-- Every access checks the positions. A position outside the buffer raises `Float buffer positions <first> to <last> fall outside its size of <size>.`. A position that is not an integer counts as position `0`.
-- The buffer stores 32-bit floats, as the GPU uses them, so a value reads back as the nearest 32-bit float.
-- Every function that takes bytes takes a float buffer too, as four bytes for each float in place, such as the positions of a mesh of [`graphics3d.newMesh`](graphics3d.md#graphics3dnewmeshoptions).
-
-### collections.newFloatBuffer(size, value)
-
-Creates a [`FloatBuffer`](#floatbuffer) of `size` numbers and returns it. Every number starts as `value`, which defaults to `0`. The size never changes. A negative size raises `bad argument #1 to 'newFloatBuffer' (the size cannot be negative)`, and a size above `67108864` raises `A float buffer holds at most 67108864 floats.`.
-
-```lua
-local collections = require('haylen.collections')
-
-local positions = collections.newFloatBuffer(2 * 1000)
-local alphas = collections.newFloatBuffer(1000, 1)
-print(#positions, alphas[1]) -- 2000 1.0
-```
-
 ## FloatBuffer
 
 A `FloatBuffer`, named `haylen.FloatBuffer` in messages, is the value that [`collections.newFloatBuffer`](#collectionsnewfloatbuffersize-value) returns, or that an engine function returns with its results, such as [`noise:sampleGrid`](math.md#noisesamplegridoptions). It has no properties. Reading a member that it does not have raises `The type "haylen.FloatBuffer" has no member "<name>".`.
@@ -397,48 +441,6 @@ alphas:fill(0, 51, 50)
 print(alphas[50], alphas[51]) -- 1.0 0.0
 ```
 
-## Byte writers and readers
-
-A byte writer builds a binary message field by field in one buffer, and a byte reader reads the fields of a string of bytes in order without copying it. They suit the binary messages of a game server, a file format or a protocol of a device, where `string.pack` would make a string for each part. Both use one byte order, `'little'` by default, which the option `order` sets to `'big'`.
-
-| Field | Writer | Reader | Bytes |
-| --- | --- | --- | --- |
-| Unsigned integer | `writeU8`, `writeU16`, `writeU32`, `writeU64` | `readU8`, `readU16`, `readU32`, `readU64` | 1, 2, 4 or 8 |
-| Signed integer | `writeI8`, `writeI16`, `writeI32`, `writeI64` | `readI8`, `readI16`, `readI32`, `readI64` | 1, 2, 4 or 8 |
-| Float | `writeF32`, `writeF64` | `readF32`, `readF64` | 4 or 8 |
-| Unsigned integer of variable length, in LEB128 | `writeVarint` | `readVarint` | 1 to 10 |
-| Signed integer of variable length, in zigzag | `writeSignedVarint` | `readSignedVarint` | 1 to 10 |
-| Raw bytes of a string | `writeBytes(text)` | `readBytes(count)` | The length |
-
-An integer of variable length takes one byte for each 7 bits, so small numbers take one byte, and the zigzag form keeps small negative numbers small too. A value that does not fit in its width raises `The value <value> does not fit in an unsigned integer of <bits> bits.` or `... a signed integer ...`. The 64-bit fields carry every Lua integer as its 64 bits, so an unsigned value above `math.maxinteger` reads back as the negative integer that holds the same bits.
-
-### collections.newByteWriter(options)
-
-Creates a [`ByteWriter`](#bytewriter) with the option `order`, `'little'` or `'big'`, and returns it.
-
-```lua
-local collections = require('haylen.collections')
-
-local writer = collections.newByteWriter({order = 'big'})
-writer:writeU8(3)
-writer:writeF32(12.5)
-writer:writeVarint(300)
-local message = writer:toString()
-```
-
-### collections.newByteReader(data, options)
-
-Creates a [`ByteReader`](#bytereader) of the string `data` with the option `order`, `'little'` or `'big'`, and returns it. The reader keeps the string alive while it lives.
-
-```lua
-local collections = require('haylen.collections')
-
-local reader = collections.newByteReader(message, {order = 'big'})
-local kind = reader:readU8()
-local speed = reader:readF32()
-local tick = reader:readVarint()
-```
-
 ## ByteWriter
 
 A `ByteWriter`, named `haylen.ByteWriter` in messages, is the value that [`collections.newByteWriter`](#collectionsnewbytewriteroptions) returns. Each `write` method of the [table of fields](#byte-writers-and-readers) adds one field at the end and returns nothing.
@@ -460,7 +462,9 @@ writer:clear()
 writer:writeU8(4)
 ```
 
-### writer.size
+### Properties
+
+#### writer.size
 
 Read-only integer with the bytes of the message.
 

@@ -76,6 +76,16 @@ async.spawn(function()
 end)
 ```
 
+### Platforms
+
+| Platform | Decoder |
+| --- | --- |
+| macOS, iOS, iPadOS, tvOS and Mac Catalyst | AVFoundation, through an asset reader that decodes the picture and the sound of the file. It reads the file from the package by range, so a video in a zip or a protected release plays without a copy on disk. It plays what AVFoundation plays, such as H.264, HEVC and ProRes in MP4 and QuickTime files with AAC sound. |
+| Android | MediaExtractor and MediaCodec of the NDK, through a media data source that reads the file from the package by range, with the decoders of the device, such as H.264, HEVC, VP8, VP9 and AV1 in MP4, WebM and Matroska files with AAC, Opus or Vorbis sound. The picture decodes into the surface of an image reader, in the flexible YUV 4:2:0 that the engine asks the decoder for, whose images describe their planes, so the engine turns them into RGBA whatever plain layout the decoder of the device writes. Without that request some decoders write layouts of their own, such as the compressed pictures of Exynos decoders and the private ones of MediaTek decoders, which no plane describes. The media data source came with Android 9, so Android 8.1 reports `error` with the code `unsupported`. |
+| Web | A video element of the page that nothing shows, made from the bytes of the file, which plays what the browser plays, such as H.264 in MP4 and VP9 and AV1 in WebM. The element keeps the clock, the engine copies its newest picture through a canvas, and its sound goes through an `AudioWorklet` into the mixer of the engine. A browser that refuses sound before the user interacted with the page plays the video muted until the first tap, click or key, and a page without sound plays it silent. The whole file reaches the element as a `Blob`, which the browser keeps outside the memory of the app. |
+| Windows | The source reader of Media Foundation, through a COM stream that reads the file from the package by range, which plays what Windows plays, such as H.264 and HEVC in MP4 with AAC sound. |
+| Linux | Not supported. No library that decodes video ships with every distribution: GStreamer and FFmpeg come in different versions and with different codecs, and the codecs of common formats such as H.264 often come apart from them. So `video.load` reports `error` with the code `unsupported`. |
+
 ## Video
 
 A `Video` is a video file that plays into a texture. The functions `video.load` and `video.loadAsync` return it. Two video values compare equal with `==` when they refer to the same video. A video holds its file, so in development a change of the file opens the video again at the time it shows, playing or paused as it was, with its last frame on screen until the frame of that time arrives, and without a second `ready`. A video that failed tries the changed file again.
@@ -232,16 +242,6 @@ clip:on('error', function(error)
 end)
 ```
 
-## Platforms
-
-| Platform | Decoder |
-| --- | --- |
-| macOS, iOS, iPadOS, tvOS and Mac Catalyst | AVFoundation, through an asset reader that decodes the picture and the sound of the file. It reads the file from the package by range, so a video in a zip or a protected release plays without a copy on disk. It plays what AVFoundation plays, such as H.264, HEVC and ProRes in MP4 and QuickTime files with AAC sound. |
-| Android | MediaExtractor and MediaCodec of the NDK, through a media data source that reads the file from the package by range, with the decoders of the device, such as H.264, HEVC, VP8, VP9 and AV1 in MP4, WebM and Matroska files with AAC, Opus or Vorbis sound. The picture decodes into the surface of an image reader, in the flexible YUV 4:2:0 that the engine asks the decoder for, whose images describe their planes, so the engine turns them into RGBA whatever plain layout the decoder of the device writes. Without that request some decoders write layouts of their own, such as the compressed pictures of Exynos decoders and the private ones of MediaTek decoders, which no plane describes. The media data source came with Android 9, so Android 8.1 reports `error` with the code `unsupported`. |
-| Web | A video element of the page that nothing shows, made from the bytes of the file, which plays what the browser plays, such as H.264 in MP4 and VP9 and AV1 in WebM. The element keeps the clock, the engine copies its newest picture through a canvas, and its sound goes through an `AudioWorklet` into the mixer of the engine. A browser that refuses sound before the user interacted with the page plays the video muted until the first tap, click or key, and a page without sound plays it silent. The whole file reaches the element as a `Blob`, which the browser keeps outside the memory of the app. |
-| Windows | The source reader of Media Foundation, through a COM stream that reads the file from the package by range, which plays what Windows plays, such as H.264 and HEVC in MP4 with AAC sound. |
-| Linux | Not supported. No library that decodes video ships with every distribution: GStreamer and FFmpeg come in different versions and with different codecs, and the codecs of common formats such as H.264 often come apart from them. So `video.load` reports `error` with the code `unsupported`. |
-
 ## Errors
 
 | Message | Cause |
@@ -253,15 +253,3 @@ end)
 | `The audio bus "<bus>" does not exist. Add it with "audio.addBus" first.` | The option `bus` of `video.load` or `video.loadAsync` names a bus that the mixer does not have. |
 | `The video was released, so it no longer plays.` | The method `clip:play` or `clip:seek` ran after `clip:release`. |
 | `The video has no event "<event>". Its events are "ready", "complete" and "error".` | The method `clip:on` names another event. |
-
-## C++
-
-The class `graphics::Video` plays a video into its texture, with the decoder of `haylen.platform.VideoDecoder` that the platform opens for its file. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file. The `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. It lends the file to the service `haylen.platform.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
-
-```cpp
-const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
-std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::graphics::VideoPlugin>().create(engine, file, {.autoplay = true});
-const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
-```
-
-The decoders of a platform are the service `haylen.platform.VideoDecoders` of the plugin contract, which the runtime of the platform provides, as [the services of a port](../platform/ports.md#the-services-of-a-port) describe. Its `open` takes the `haylen.io.PackageReader` of the file and returns a `haylen.platform.VideoDecoder`, which hands over its frames as RGBA8 pixels, its sound as interleaved samples and, for a decoder with a clock of its own, its time, and it fails with `failed` for a file that the platform cannot decode. A platform without the service, such as Linux, fails every video with the code `unsupported`, as [Platforms](#platforms) lists, so a port or a plugin brings the decoder of its platform through this service.

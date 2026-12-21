@@ -6,23 +6,6 @@ The module `haylen.log` writes messages to the engine log, each with a level tha
 local log = require('haylen.log')
 ```
 
-## Levels
-
-The log has four levels, from the lowest to the highest: `'debug'`, `'info'`, `'warning'` and `'error'`. The current level is the lowest level that the log writes, and it drops every message below it. It starts at `'info'`, so `log.debug` writes nothing until the app lowers the level.
-
-## Where the lines go
-
-Every line carries its time and its level, such as `[2026-01-02 10:00:00.123] [info] Ready`. Each platform writes the lines to its usual place.
-
-| Platform | Place |
-| --- | --- |
-| macOS, Windows and Linux | The standard output, with warnings and errors on the standard error. |
-| iOS, iPadOS, tvOS and Mac Catalyst | The unified log of the system, with the bundle identifier of the app as the subsystem and `haylen` as the category. |
-| Android | Logcat, with the tag `haylen`. |
-| Web | The console of the browser, with warnings through `console.warn` and errors through `console.error`. |
-
-The command [`haylen app run`](../reference/commands.md) shows these lines while the app runs, and [`debug.recentLog(count)`](debug.md#debugrecentlogcount) returns the newest ones inside the app.
-
 ## Functions
 
 ### log.debug(...)
@@ -126,22 +109,22 @@ log.addSink(function(lines)
 end, {owner = console, level = 'warning'})
 ```
 
-## C++
+### Levels
 
-C++ code writes to the same log through `haylen::core::Log`. Its methods `debug`, `info`, `warning` and `error` format the message with `std::format`, and `Log::setLevel` is the same level as `log.setLevel`. The method `Log::addListener` receives every line that the log writes, from any thread.
+The log has four levels, from the lowest to the highest: `'debug'`, `'info'`, `'warning'` and `'error'`. The current level is the lowest level that the log writes, and it drops every message below it. It starts at `'info'`, so `log.debug` writes nothing until the app lowers the level.
 
-```cpp
-#include <cstddef>
+### Where the lines go
 
-#include "haylen/core/Log.hpp"
+Every line carries its time and its level, such as `[2026-01-02 10:00:00.123] [info] Ready`. Each platform writes the lines to its usual place.
 
-class MapLoader final {
-  public:
-    void finish(std::size_t tiles) {
-        haylen::core::Log::info("The map has {} tiles.", tiles);
-    }
-};
-```
+| Platform | Place |
+| --- | --- |
+| macOS, Windows and Linux | The standard output, with warnings and errors on the standard error. |
+| iOS, iPadOS, tvOS and Mac Catalyst | The unified log of the system, with the bundle identifier of the app as the subsystem and `haylen` as the category. |
+| Android | Logcat, with the tag `haylen`. |
+| Web | The console of the browser, with warnings through `console.warn` and errors through `console.error`. |
+
+The command [`haylen app run`](../reference/commands.md) shows these lines while the app runs, and [`debug.recentLog(count)`](debug.md#debugrecentlogcount) returns the newest ones inside the app.
 
 ## Errors
 

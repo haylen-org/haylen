@@ -6,18 +6,6 @@ The module `haylen.spatial3d` finds things in 3D space without testing every obj
 local spatial3d = require('haylen.spatial3d')
 ```
 
-## Structures
-
-The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree`](#octree), [`AabbTree3D`](#aabbtree3d), [`Bvh`](#bvh) and [`KdTree3D`](#kdtree3d). They work the same way:
-
-- A structure stores any Lua value except `nil`, usually the table of an object. Queries return the values themselves.
-- Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
-- The methods `query`, `querySphere`, `queryPoint` and `queryFrustum` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first.
-- Boxes that touch count as overlapping, so a box of size zero works as a point.
-- A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
-
-The structures `HashGrid3D`, `Octree`, `AabbTree3D` and `Bvh` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes or does.
@@ -32,11 +20,23 @@ The module has these functions. Each one is described in the section of what it 
 | [`spatial3d.newMeshBvh(positions, indices)`](#spatial3dnewmeshbvhpositions-indices) | A hierarchy over the triangles of a mesh | [MeshBvh](#meshbvh) |
 | [`spatial3d.traverseGrid(from, to, cellSize)`](#spatial3dtraversegridfrom-to-cellsize) | The cells a segment crosses | [Grid algorithms](#grid-algorithms) |
 
-## Structure methods
+### Structures
+
+The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree`](#octree), [`AabbTree3D`](#aabbtree3d), [`Bvh`](#bvh) and [`KdTree3D`](#kdtree3d). They work the same way:
+
+- A structure stores any Lua value except `nil`, usually the table of an object. Queries return the values themselves.
+- Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
+- The methods `query`, `querySphere`, `queryPoint` and `queryFrustum` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first.
+- Boxes that touch count as overlapping, so a box of size zero works as a point.
+- A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
+
+The structures `HashGrid3D`, `Octree`, `AabbTree3D` and `Bvh` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
+
+### Structure methods
 
 These methods work on every structure, except where a section says otherwise.
 
-### structure:set(value, box)
+#### structure:set(value, box)
 
 Stores `value` with the `Box3D` `box` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`. When the value is already stored, it moves to the new box. A `nil` value raises `bad argument #1 to 'set' (a value to store is required)`, and a box that the structure refuses leaves the structure as it was. A `KdTree3D` takes a point instead, as [`kdTree:set`](#kdtreesetvalue-point-radius) describes.
 
@@ -50,7 +50,7 @@ bodies:set(crate, m.box3dFromCenter({0, 0.5, -4}, {1, 1, 1}))
 print(bodies:has(crate)) -- true
 ```
 
-### structure:setAll(values, buffer)
+#### structure:setAll(values, buffer)
 
 Stores or moves every value of the list `values` in one call, with the bounds that the [float buffer](collections.md#collectionsnewfloatbuffersize-value) `buffer` holds in turn: six numbers for each value of a box structure, its smallest corner and then its largest, and four numbers for each value of a `KdTree3D`, its center and then its radius. The structure checks every entry before it stores any, so a batch with a wrong entry raises its error and changes nothing. A buffer with fewer numbers than the values need raises `The buffer of a batch of <count> values needs <numbers> numbers, but it holds <size>.`, and a `nil` in the list raises `Item <index> of the values of a batch is nil, but every item needs a value to store.`
 
@@ -70,7 +70,7 @@ crowd:setAll(people, bounds)
 print(crowd.size) -- 100
 ```
 
-### structure:remove(value)
+#### structure:remove(value)
 
 Removes `value` and returns `true`, or returns `false` when the value is not stored.
 
@@ -84,7 +84,7 @@ bodies:set(crate, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(bodies:remove(crate), bodies:remove(crate)) -- true false
 ```
 
-### structure:has(value)
+#### structure:has(value)
 
 Returns `true` when `value` is stored.
 
@@ -94,7 +94,7 @@ local spatial3d = require('haylen.spatial3d')
 print(spatial3d.newHashGrid(1):has({})) -- false
 ```
 
-### structure:bounds(value)
+#### structure:bounds(value)
 
 Returns the `Box3D` stored for `value` in a `HashGrid3D`, an `Octree`, an `AabbTree3D` or a `Bvh`, or `nil` when the value is not stored. A `KdTree3D` has [`kdTree:sphere`](#kdtreespherevalue) instead.
 
@@ -108,7 +108,7 @@ bodies:set(crate, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(bodies:bounds(crate).max) -- Vec3(1.0, 1.0, 1.0)
 ```
 
-### structure:query(box, results)
+#### structure:query(box, results)
 
 Returns the list of values whose bounds touch the `Box3D` `box`.
 
@@ -121,7 +121,7 @@ bodies:set({name = 'crate'}, m.box3d({0, 0, 0}, {1, 1, 1}))
 print(#bodies:query(m.box3d({0.5, 0.5, 0.5}, {3, 3, 3}))) -- 1
 ```
 
-### structure:querySphere(sphere, results)
+#### structure:querySphere(sphere, results)
 
 Returns the list of values whose bounds the `Sphere3D` `sphere` touches, such as everything a blast reaches. A sphere whose radius is negative or not finite raises `A spatial sphere needs a finite radius of zero or more.`
 
@@ -134,7 +134,7 @@ bodies:set({name = 'barrel'}, m.box3dFromCenter({3, 0.5, 0}, {1, 1, 1}))
 print(#bodies:querySphere(m.sphere3d({0, 0, 0}, 3))) -- 1
 ```
 
-### structure:queryPoint(point, results)
+#### structure:queryPoint(point, results)
 
 Returns the list of values whose bounds hold the point `point`.
 
@@ -148,7 +148,7 @@ rooms:build()
 print(rooms:queryPoint({5, 1.7, -5})[1].name) -- hall
 ```
 
-### structure:queryFrustum(frustum, results)
+#### structure:queryFrustum(frustum, results)
 
 Returns the list of values that the `Frustum3D` `frustum` of a camera may see, which skips what the camera cannot see before it draws. Every structure returns exactly the values whose bounds the frustum does not classify as outside with [`frustum:classify`](math.md#frustumclassifyshape-tolerance). The trees and the k-d tree take whole branches that lie inside the frustum without testing them, while a `HashGrid3D` tests each value once, since a frustum reaches across far more cells than its values fill.
 
@@ -165,7 +165,7 @@ props:queryFrustum(camera, visible)
 print(#visible, visible[1].name) -- 1 ahead
 ```
 
-### structure:raycast(ray, limit)
+#### structure:raycast(ray, limit)
 
 Returns the list of hits of the `Ray3D` `ray` on the bounds of the stored values, from the origin of the ray on, at most `limit` of them, or every hit when `limit` is `nil` or `0`. Each hit is a table with the `value`, the `point` and the `normal` of the face it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, like the hits of [`ray:cast`](math.md#raycastshape). Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal.
 
@@ -179,7 +179,7 @@ local hits = bodies:raycast(m.ray3d({0, 1.7, 0}, m.forward()), 1)
 print(hits[1].value.name, hits[1].distance) -- wall 9.0
 ```
 
-### structure:nearest(point, maxDistance, accept)
+#### structure:nearest(point, maxDistance, accept)
 
 Returns the value whose bounds lie closest to `point` within `maxDistance`, which is `math.huge` when it is `nil`, or `nil` when none is close enough. With the function `accept`, it calls `accept(value)` on the candidates from the closest one on and returns the first that it accepts.
 
@@ -194,7 +194,7 @@ local light = items:nearest({0, 0, 0}, 10, function(item) return not item.heavy 
 print(light.name) -- coin
 ```
 
-### structure:kNearest(point, count, maxDistance, results)
+#### structure:kNearest(point, count, maxDistance, results)
 
 Returns the list of up to `count` values whose bounds lie closest to `point` within `maxDistance`, `math.huge` by default, closest first.
 
@@ -211,7 +211,7 @@ lights:build()
 print(#lights:kNearest({0, 0, 0}, 4)) -- 4
 ```
 
-### structure:clear()
+#### structure:clear()
 
 Removes every value.
 
@@ -225,7 +225,7 @@ bodies:clear()
 print(bodies.size) -- 0
 ```
 
-### structure.size
+#### structure.size
 
 The number of stored values.
 
@@ -233,6 +233,22 @@ The number of stored values.
 local spatial3d = require('haylen.spatial3d')
 
 print(spatial3d.newOctree(require('haylen.math').box3d({0, 0, 0}, {10, 10, 10})).size) -- 0
+```
+
+### Grid algorithms
+
+The grid algorithms walk a grid of boxes that the app never stores, such as the cells of a voxel world.
+
+#### spatial3d.traverseGrid(from, to, cellSize)
+
+Returns the list of the cells of a grid of boxes that the segment from `from` to `to` crosses, in order, the walk of a voxel world. The first cell starts at the world origin, and `cellSize` is a number for cubic cells or a `Vec3`. Each cell is a table with its `x`, `y` and `z`, which count from the cell at the origin, the `distance` along the segment where it enters the cell and the `normal` of the face it enters through, which is zero for the first cell. A segment through an exact edge or corner of cells steps along `x` first, then `y`. A traversal lists at most 65536 cells, or it raises `A grid traversal lists at most 65536 cells.`, and cells without a positive and finite size raise `Grid cells need a positive and finite size.`
+
+```lua
+local spatial3d = require('haylen.spatial3d')
+
+for _, cell in ipairs(spatial3d.traverseGrid({0.5, 0.5, 0.5}, {2.5, 0.5, 0.5}, 1)) do
+    print(cell.x, cell.y, cell.z, cell.distance)
+end
 ```
 
 ## HashGrid3D
@@ -361,7 +377,9 @@ props:refit()
 print(#props:queryPoint({0.5, 1, 1.05})) -- 1
 ```
 
-### bvh.built
+### Properties
+
+#### bvh.built
 
 `true` when queries may run, which is after a build or a refit that followed every change.
 
@@ -445,7 +463,9 @@ probes:build()
 print(probes.built) -- true
 ```
 
-### kdTree.built
+### Properties
+
+#### kdTree.built
 
 `true` when the tree holds every change, so queries may run.
 
@@ -553,22 +573,6 @@ local spatial3d = require('haylen.spatial3d')
 
 local floor = spatial3d.newMeshBvh({{0, 0, 0}, {10, 0, 0}, {10, 0, -10}, {0, 0, -10}}, {1, 2, 3, 1, 3, 4})
 print(floor.vertexCount, floor.triangleCount, floor.bounds.min) -- 4 2 Vec3(0.0, 0.0, -10.0)
-```
-
-## Grid algorithms
-
-The grid algorithms walk a grid of boxes that the app never stores, such as the cells of a voxel world.
-
-### spatial3d.traverseGrid(from, to, cellSize)
-
-Returns the list of the cells of a grid of boxes that the segment from `from` to `to` crosses, in order, the walk of a voxel world. The first cell starts at the world origin, and `cellSize` is a number for cubic cells or a `Vec3`. Each cell is a table with its `x`, `y` and `z`, which count from the cell at the origin, the `distance` along the segment where it enters the cell and the `normal` of the face it enters through, which is zero for the first cell. A segment through an exact edge or corner of cells steps along `x` first, then `y`. A traversal lists at most 65536 cells, or it raises `A grid traversal lists at most 65536 cells.`, and cells without a positive and finite size raise `Grid cells need a positive and finite size.`
-
-```lua
-local spatial3d = require('haylen.spatial3d')
-
-for _, cell in ipairs(spatial3d.traverseGrid({0.5, 0.5, 0.5}, {2.5, 0.5, 0.5}, 1)) do
-    print(cell.x, cell.y, cell.z, cell.distance)
-end
 ```
 
 ## Errors

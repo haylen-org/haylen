@@ -6,9 +6,11 @@ The module `haylen.graphics` makes the resources that every kind of drawing shar
 local graphics = require('haylen.graphics')
 ```
 
-## Graphics device
+## Functions
 
-### graphics.apiName()
+### Graphics device
+
+#### graphics.apiName()
 
 Returns the name of the graphics API that the GPU device draws through: `'metal'`, `'direct3D12'`, `'direct3D11'`, `'vulkan'`, `'openGl'`, `'openGlEs'`, `'webGl2'`, `'webGpu'`, `'port'` on the device of a port to another platform, or `'none'` on the headless platform, where nothing draws. It is the value of [`haylen.graphicsApi`](haylen.md#haylengraphicsapi). The [RHI guide](../graphics/rhi.md#choosing-the-graphics-api) lists the APIs of each platform.
 
@@ -22,7 +24,7 @@ if graphics.apiName() == 'webGl2' then
 end
 ```
 
-### graphics.maxTextureSize()
+#### graphics.maxTextureSize()
 
 Returns the largest width and height in pixels that a texture or render target can have on this device, which is never more than [`graphics.maxImageSize()`](#graphicsmaximagesize). A larger size raises `Texture dimensions exceed the device limit.`.
 
@@ -34,7 +36,7 @@ local atlas = graphics.newRenderTarget(size, size)
 print(atlas.width, graphics.maxTextureSize())
 ```
 
-### graphics.trim()
+#### graphics.trim()
 
 Gives back to the system the GPU memory that the device holds for later, such as the empty memory blocks and the upload memory that a burst of loads left behind, as the [RHI guide](../graphics/rhi.md#memory-held-for-later) describes. The engine already trims two seconds after that memory stopped growing and when the system warns that its memory is low, so an app calls it only at a moment it knows about, such as after it left a level and released its art. It never waits for the GPU, and what the frames in flight still read goes as they finish.
 
@@ -46,7 +48,7 @@ assets.releaseUnused()
 graphics.trim()
 ```
 
-### graphics.maxImageSize()
+#### graphics.maxImageSize()
 
 Returns the longest side in pixels that an `Image` can have on every platform, 16384. It keeps every image within the memory of a device and within the 32-bit arithmetic of its pixels. The images that `graphics.newImage` and `graphics.decodeImage` make and the rasters of vector images never have a longer side.
 
@@ -58,7 +60,7 @@ local canvas = graphics.newImage(side, 64)
 print(canvas.width)
 ```
 
-### graphics.capabilities()
+#### graphics.capabilities()
 
 Returns a table of what the GPU device of this app can do, as the [RHI guide](../graphics/rhi.md#capabilities) reports it for each graphics API. The values come from the GPU when the device starts, so they differ between machines.
 
@@ -98,7 +100,7 @@ local face = math.min(1024, capabilities.maxCubeSize)
 print('A volume of ' .. slices .. ' slices and cubes of ' .. face .. ' pixels fit this device.')
 ```
 
-### graphics.formatSupport(format)
+#### graphics.formatSupport(format)
 
 Returns a table of what the GPU device does with a pixel format, so an app picks a format that the device has. The formats are the uncompressed color formats `'r8'`, `'rg8'`, `'rgba8'`, `'rgba8Srgb'`, `'bgra8'`, `'rgb10A2'`, `'rg11B10Float'`, `'r16Float'`, `'rg16Float'`, `'rgba16Float'`, `'r32Float'`, `'rg32Float'` and `'rgba32Float'`, the depth formats `'depth16'`, `'depth32Float'`, `'depth24Stencil8'` and `'depth32FloatStencil8'`, the BC formats `'bc1'`, `'bc1Srgb'`, `'bc2'`, `'bc2Srgb'`, `'bc3'`, `'bc3Srgb'`, `'bc4'`, `'bc4Snorm'`, `'bc5'`, `'bc5Snorm'`, `'bc6hUfloat'`, `'bc6hFloat'`, `'bc7'` and `'bc7Srgb'`, the ETC2 and EAC formats `'etc2Rgb8'`, `'etc2Rgb8Srgb'`, `'etc2Rgb8A1'`, `'etc2Rgb8A1Srgb'`, `'etc2Rgba8'`, `'etc2Rgba8Srgb'`, `'eacR11'`, `'eacR11Snorm'`, `'eacRg11'` and `'eacRg11Snorm'`, and the ASTC formats of every block size from `'astc4x4'` to `'astc12x12'`, which are `'astc4x4'`, `'astc5x4'`, `'astc5x5'`, `'astc6x5'`, `'astc6x6'`, `'astc8x5'`, `'astc8x6'`, `'astc8x8'`, `'astc10x5'`, `'astc10x6'`, `'astc10x8'`, `'astc10x10'`, `'astc12x10'` and `'astc12x12'`, each also with `Srgb` and with `Hdr` after its name, such as `'astc6x6Srgb'` and `'astc6x6Hdr'` of the HDR profile. Another name raises `bad argument #1 to 'formatSupport' (unknown value '<name>')`.
 
@@ -124,7 +126,7 @@ local format = graphics.formatSupport('astc6x6').sample and 'astc6x6' or 'bc7'
 print('The textures of this device use ' .. format .. '.')
 ```
 
-### graphics.depthRange()
+#### graphics.depthRange()
 
 Returns the range of depth in the clip space of this device, `'zeroToOne'` or `'negativeOneToOne'`, which the projections of [`haylen.math`](math.md) take as their `depthRange`, so a projection matches the device that draws, as the [coordinates guide](../3d/coordinates.md#depth) explains. Every device takes `'zeroToOne'`, except OpenGL, OpenGL ES and WebGL2 on a driver without clip control.
 
@@ -134,6 +136,92 @@ local m = require('haylen.math')
 
 local projection = m.perspective({nearPlane = 0.1, depthRange = graphics.depthRange()})
 print(projection:apply({0, 0, -0.1}).z)
+```
+
+### Captures
+
+A capture sends the entries of every renderer into a render target instead of the screen, such as the canvases of [`haylen.graphics2d`](graphics2d.md) with their lights and post-processing, ready to draw as a texture, blend or keep. Scene transitions use captures to render the scenes before and after a change into images of their own, as the [scene reference](scene.md#effects-that-show-both-scenes) explains. The [rendering guide](../graphics/rendering.md#frame-composition) explains when a capture renders.
+
+#### graphics.beginCapture(target, options)
+
+Starts a capture: the entries that begin until `graphics.endCapture`, such as the world and screen canvases of 2D, render into the render target `target` instead of the screen. The target is cleared first to the color of the option `clear`, transparent by default, and other keys raise `Unknown option "<key>".`. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
+
+- Render target canvases begun during a capture still draw into their own targets.
+- A capture can begin while another one is open, such as in a scene that a transition captures. The entries that begin until it ends go into its own target, and the entries after its end go back into the outer capture.
+- A capture left open ends with the frame.
+
+The target holds colors premultiplied by their alpha, so draw its texture with `blend = 'premultiplied'` wherever it is not fully opaque. The canvases of the capture cannot sample its texture, which raises `A draw cannot sample the render target that its canvas draws into.`. A target that is not valid raises `A capture needs a valid render target.`, and a target whose first color the device does not blend into raises `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local viewport = require('haylen.viewport')
+
+local camera = graphics2d.newCamera()
+local pixels = viewport.pixelRect()
+local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(frame, {clear = '#FF101820'})
+        graphics2d.beginWorld(camera, {ambientLight = '#FF404060'})
+        graphics2d.drawRect({-300, -200, 600, 400}, '#FF3A7D44')
+        graphics2d.drawLight({x = 0, y = 0, radius = 300, color = '#FFFFD080'})
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
+        graphics.endCapture()
+
+        -- The whole frame is one texture now, drawn here small and tilted.
+        graphics2d.beginScreen()
+        local area = graphics2d.canvasBounds()
+        graphics2d.draw(frame.texture, area.x + area.width / 2, area.y + area.height / 2, {width = area.width / 2, height = area.height / 2, rotation = 0.1})
+    end,
+})
+```
+
+#### graphics.endCapture()
+
+Ends the capture that `graphics.beginCapture` began, so the following entries reach the screen again. A call without an open capture raises `The "endCapture" call has no matching "beginCapture".`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local mirror = graphics.newRenderTarget(480, 270)
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(mirror)
+        graphics2d.beginScreen()
+        graphics2d.drawCircle(960, 540, 300, '#FFFF8040')
+        graphics.endCapture()
+
+        graphics2d.beginScreen()
+        graphics2d.draw(mirror.texture, 0, 0, {pivotX = 0, pivotY = 0, flipHorizontal = true})
+    end,
+})
+```
+
+#### graphics.capturing()
+
+Returns `true` while a capture is open.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local target = graphics.newRenderTarget(64, 64)
+
+scene.push({
+    render = function(self)
+        graphics.beginCapture(target)
+        print('Capturing: ' .. tostring(graphics.capturing()))
+        graphics.endCapture()
+    end,
+})
 ```
 
 ## Texture
@@ -556,92 +644,6 @@ local graphics2d = require('haylen.graphics2d')
 
 local target = graphics.newRenderTarget(128, 64)
 local preview = graphics2d.newSprite(target.texture, {x = 64, y = 32, blend = 'premultiplied'})
-```
-
-## Captures
-
-A capture sends the entries of every renderer into a render target instead of the screen, such as the canvases of [`haylen.graphics2d`](graphics2d.md) with their lights and post-processing, ready to draw as a texture, blend or keep. Scene transitions use captures to render the scenes before and after a change into images of their own, as the [scene reference](scene.md#effects-that-show-both-scenes) explains. The [rendering guide](../graphics/rendering.md#frame-composition) explains when a capture renders.
-
-### graphics.beginCapture(target, options)
-
-Starts a capture: the entries that begin until `graphics.endCapture`, such as the world and screen canvases of 2D, render into the render target `target` instead of the screen. The target is cleared first to the color of the option `clear`, transparent by default, and other keys raise `Unknown option "<key>".`. The visible area covers the whole target, so give it the pixel size of the viewport to keep every pixel.
-
-- Render target canvases begun during a capture still draw into their own targets.
-- A capture can begin while another one is open, such as in a scene that a transition captures. The entries that begin until it ends go into its own target, and the entries after its end go back into the outer capture.
-- A capture left open ends with the frame.
-
-The target holds colors premultiplied by their alpha, so draw its texture with `blend = 'premultiplied'` wherever it is not fully opaque. The canvases of the capture cannot sample its texture, which raises `A draw cannot sample the render target that its canvas draws into.`. A target that is not valid raises `A capture needs a valid render target.`, and a target whose first color the device does not blend into raises `A capture draws into the first color of a render target, of the format "<format>", which the graphics API "<api>" of this device does not blend into. ...`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local viewport = require('haylen.viewport')
-
-local camera = graphics2d.newCamera()
-local pixels = viewport.pixelRect()
-local frame = graphics.newRenderTarget(math.floor(pixels.width), math.floor(pixels.height))
-
-scene.push({
-    render = function(self)
-        graphics.beginCapture(frame, {clear = '#FF101820'})
-        graphics2d.beginWorld(camera, {ambientLight = '#FF404060'})
-        graphics2d.drawRect({-300, -200, 600, 400}, '#FF3A7D44')
-        graphics2d.drawLight({x = 0, y = 0, radius = 300, color = '#FFFFD080'})
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Captured', 60, 60, {size = 64})
-        graphics.endCapture()
-
-        -- The whole frame is one texture now, drawn here small and tilted.
-        graphics2d.beginScreen()
-        local area = graphics2d.canvasBounds()
-        graphics2d.draw(frame.texture, area.x + area.width / 2, area.y + area.height / 2, {width = area.width / 2, height = area.height / 2, rotation = 0.1})
-    end,
-})
-```
-
-### graphics.endCapture()
-
-Ends the capture that `graphics.beginCapture` began, so the following entries reach the screen again. A call without an open capture raises `The "endCapture" call has no matching "beginCapture".`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local mirror = graphics.newRenderTarget(480, 270)
-
-scene.push({
-    render = function(self)
-        graphics.beginCapture(mirror)
-        graphics2d.beginScreen()
-        graphics2d.drawCircle(960, 540, 300, '#FFFF8040')
-        graphics.endCapture()
-
-        graphics2d.beginScreen()
-        graphics2d.draw(mirror.texture, 0, 0, {pivotX = 0, pivotY = 0, flipHorizontal = true})
-    end,
-})
-```
-
-### graphics.capturing()
-
-Returns `true` while a capture is open.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local target = graphics.newRenderTarget(64, 64)
-
-scene.push({
-    render = function(self)
-        graphics.beginCapture(target)
-        print('Capturing: ' .. tostring(graphics.capturing()))
-        graphics.endCapture()
-    end,
-})
 ```
 
 ## Image

@@ -27,7 +27,9 @@ scene.push({
 })
 ```
 
-## Component kinds
+## Functions
+
+### Component kinds
 
 Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 71 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds.
 
@@ -104,11 +106,11 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`treeTable`](#uitreetableproperties) | [Lists and grids](#lists-and-grids) | Nested items that open and close, in rows of values under a header of columns. |
 | [`window`](#uiwindowproperties) | [Overlays](#overlays) | A floating panel that the player drags by its title bar. |
 
-## Containers
+### Containers
 
 Containers hold other nodes and place them. The [layout](#layout) section lists the properties every node takes, such as `grow`, `align` and `margin`.
 
-### ui.column(properties)
+#### ui.column(properties)
 
 A column places its children from top to bottom, and it holds any number of them. Children with `grow` share the free height in proportion to their `grow`, each within its `minHeight` and `maxHeight`. The property `justify` places the children in the height they leave. Each child sits across the width by its own `align`, or by the `alignItems` of the column when it sets none. A stretched child stays within its `minWidth` and `maxWidth`. The `margin` of a child keeps space around it.
 
@@ -132,7 +134,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.row(properties)
+#### ui.row(properties)
 
 A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Each child sits across the height by its `align`, which is `'center'` by default in a row.
 
@@ -164,7 +166,7 @@ end
 ui.mount(ui.row{wrap = true, lineGap = 8, width = 500, children = tags})
 ```
 
-### ui.grid(properties)
+#### ui.grid(properties)
 
 A grid places its children in cells of equal width, and it holds any number of them. It fills each row before it starts the next one. Every row is as tall as its tallest child. Each child sits inside its cell by its `align` in both directions, or by the `alignItems` of the grid when it sets none. A stretched child fills its cell within its size bounds.
 
@@ -188,7 +190,7 @@ ui.mount(ui.grid{columns = 4, gap = 8, padding = 16, children = slots})
 ui.mount(ui.grid{minColumnWidth = 240, columns = 6, children = {ui.card{ui.label{text = 'Map'}}, ui.card{ui.label{text = 'Log'}}}})
 ```
 
-### ui.stack(properties)
+#### ui.stack(properties)
 
 A stack draws its children on top of each other, and later children draw above earlier ones unless their [`zIndex`](#common-properties) orders them otherwise. It holds any number of children. Each child sits by its own `align` in both directions, or by the `alignItems` of the stack when it sets none. The value `'stretch'` fills the whole stack within the size bounds of the child.
 
@@ -207,7 +209,7 @@ ui.mount(ui.stack{
 }, {placement = 'screen'})
 ```
 
-### ui.scroll(properties)
+#### ui.scroll(properties)
 
 A scroll shows one child in an area that scrolls up and down, or sideways. The mouse wheel and the trackpad scroll it, and on touch screens a finger drags the content. It shows no scroll bar unless it asks for one with `scrollbar`. The mouse does not drag the content, as in the pages of desktop platforms. A drag along the scrolling direction takes the finger from the control it started on, so a list of buttons still scrolls. When the finger lets go, the content flings on for a while. Past an end, the content stretches and then springs back. A gesture across the axis goes to the area around the scroll, as the [UI guide](../ui/ui.md#scrolling-with-wheels-and-trackpads) explains.
 
@@ -244,7 +246,7 @@ end
 ui.mount(ui.scroll{axis = 'horizontal', snap = true, width = 1200, height = 240, align = 'end', ui.row{gap = 24, children = cards}})
 ```
 
-### ui.card(properties)
+#### ui.card(properties)
 
 A card is a column on a raised surface with a border. The theme `card` surface draws it when the theme has one. It takes the properties of `column`, and `glass = true` draws it on glass instead, as [glass surfaces](#glass-surfaces) describes. When its `padding` is zero, the theme `panelPadding` metric pads the content. The `padding` of a theme surface image always adds on top, so content clears thick frame borders. A card keeps the pointer from reaching the app behind it. It cuts the children of its flow at its edges, so tall content never draws over what lies around it, while an [absolute](#absolute-position) child, such as a badge, may hang over its corner. Put content that may run long in a `scroll`, so the player can reach all of it.
 
@@ -259,7 +261,7 @@ ui.mount(ui.card{
 })
 ```
 
-### ui.panel(properties)
+#### ui.panel(properties)
 
 A panel is a column on the `panel` color, without a border. The theme `panel` surface draws it when the theme has one. It takes the properties of `column` and pads its content like a card, and `glass = true` draws it on glass instead, as [glass surfaces](#glass-surfaces) describes. Like a card, it keeps the pointer from reaching the app and cuts its children at its edges.
 
@@ -275,7 +277,7 @@ ui.mount(ui.panel{
 }, {placement = 'screen'})
 ```
 
-### Glass surfaces
+#### Glass surfaces
 
 A `panel`, a `card` and a `dialog` with `glass = true` draw their surface as glass, which shows the app and the GUIs behind it blurred, as the [effects guide](../graphics/effects.md#glass) explains. The glass takes the corner radius `panelRadius`, the border of the surface, the color role `glass` as its tint and the metrics `glassBlur`, `glassSaturation`, `glassRim` and `glassRefraction` of the theme. A theme image of the surface does not draw on glass. While the system asks for reduced transparency, the glass color turns opaque, and the surface draws as a plain surface of that color.
 
@@ -291,7 +293,7 @@ ui.mount(ui.panel{
 }, {placement = 'screen'})
 ```
 
-### ui.spacer(properties)
+#### ui.spacer(properties)
 
 A spacer takes room and draws nothing. It has no properties of its own, so it uses `width`, `height` or `grow`. A spacer with `grow = 1` pushes the nodes after it to the far end of a row or a column.
 
@@ -305,7 +307,7 @@ ui.mount(ui.row{
 })
 ```
 
-### ui.divider(properties)
+#### ui.divider(properties)
 
 A divider draws a line through the middle of its bounds, as thick as the theme `borderWidth` metric. A vertical divider in a row needs a `height` or `align = 'stretch'`.
 
@@ -328,7 +330,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.tabs(properties)
+#### ui.tabs(properties)
 
 Tabs show a strip of tabs over the child of the selected tab. Give the node one child per item, in the order of the items. Only the child of the selected tab shows. Picking another tab reports `select`, with the item id as `item`.
 
@@ -352,7 +354,7 @@ ui.mount(ui.tabs{
 })
 ```
 
-### ui.accordion(properties)
+#### ui.accordion(properties)
 
 An accordion shows sections under headers that open and close. Give the node one child per item, in the order of the items. A click, a tap or accept on a header opens or closes its section. Opening a section closes the others, unless `multiple` is set. The headers take the focus.
 
@@ -381,7 +383,7 @@ ui.mount(ui.accordion{
 })
 ```
 
-### ui.carousel(properties)
+#### ui.carousel(properties)
 
 A carousel shows pages one at a time that slide sideways, such as a tutorial or a level picker. Each child is one page. A swipe or a drag of the pages changes the page, and so do the arrow buttons and the page dots. The arrows are round buttons of the theme, raised and bordered like the other buttons, and they draw above pages that fill the carousel. The page dots take the focus, and left and right turn the pages from there. The controls of the other pages stay out of navigation. A new page reports `change`, with the page number from 1 as `page`.
 
@@ -410,7 +412,7 @@ ui.mount(ui.carousel{
 })
 ```
 
-### ui.formField(properties)
+#### ui.formField(properties)
 
 A form field shows a label above one child control, and a help line or an error line under it. The error replaces the help and uses the `dangerText` color. Screen readers read the control by the label of the field, unless the control has an `accessibilityLabel` of its own.
 
@@ -435,7 +437,7 @@ ui.mount(ui.formField{
 })
 ```
 
-### ui.form(properties)
+#### ui.form(properties)
 
 A form is a column of fields that belong together, such as the fields of a sign in or of an address. The system fills the fields of a form together from its password and autofill services, by the `contentType` of each field. When the person submits a field of the form, with Enter or the return key of the on-screen keyboard, the form reports `submit`, and the system offers to keep what the fields hold, such as a new password. A form takes the properties of a [`column`](#uicolumnproperties).
 
@@ -450,7 +452,7 @@ ui.mount(ui.form{
 })
 ```
 
-### ui.splitter(properties)
+#### ui.splitter(properties)
 
 A splitter shows panes beside each other, or one above the other, with a handle between each two panes. Each child is a pane. The person drags a handle with the mouse or a finger. On a phone or a tablet the area that takes the finger spans at least the theme `controlHeight` across the handle, whatever the drawn line, and elsewhere it is the gap between the panes. Releasing a handle reports `resize` with the new `sizes`. A handle takes the focus. The arrows along the axis move it by a twentieth of the room, each step reporting `resize`, and the arrows across the axis give the focus to the handle before or after it.
 
@@ -503,7 +505,7 @@ split = ui.newNavigationSplit{
 }
 ```
 
-### ui.safeArea(properties)
+#### ui.safeArea(properties)
 
 A safe area keeps its one child inside the safe area of the screen, the part that notches and system bars leave free. The child fills the part of the safe area that the node covers. Use it in a GUI mounted with `placement = 'screen'`, which paints a background to the edges but holds controls that a notch must not hide. It has no properties of its own.
 
@@ -516,11 +518,11 @@ ui.mount(ui.stack{
 }, {placement = 'screen'})
 ```
 
-## Text
+### Text
 
 Text kinds show words in the fonts of the theme. Every text property takes a [text value](#value-types): a string, a number or a translation.
 
-### ui.label(properties)
+#### ui.label(properties)
 
 A label shows text in one of the theme fonts.
 
@@ -550,7 +552,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.richText(properties)
+#### ui.richText(properties)
 
 Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`graphics.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
 
@@ -584,7 +586,7 @@ ui.mount(ui.column{padding = 40, gap = 16,
 })
 ```
 
-### ui.pageHeader(properties)
+#### ui.pageHeader(properties)
 
 A page header shows a page title in the title font, with an optional caption under it. With `banner`, it sits on the theme `banner` surface, such as a ribbon, or on the accent color.
 
@@ -603,7 +605,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.sectionTitle(properties)
+#### ui.sectionTitle(properties)
 
 A section title is a heading in the heading font that starts a section.
 
@@ -620,7 +622,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.emptyState(properties)
+#### ui.emptyState(properties)
 
 An empty state is a placeholder for a view with nothing to show yet. It shows an optional picture, a title and a message, all centered. Its lines of text wrap at the theme `readingWidth`.
 
@@ -641,7 +643,7 @@ ui.mount(ui.emptyState{
 })
 ```
 
-### ui.alert(properties)
+#### ui.alert(properties)
 
 An alert is a message box with a colored bar on its start edge.
 
@@ -657,11 +659,11 @@ local ui = require('haylen.ui')
 ui.mount(ui.alert{tone = 'warning', title = 'Careful', message = 'Night is coming.'})
 ```
 
-## Buttons
+### Buttons
 
 Buttons answer a press. They all take the focus.
 
-### ui.button(properties)
+#### ui.button(properties)
 
 A button reports `click` when the player presses it. A label that does not fit inside the theme `controlPaddingX` of a narrow button keeps only the theme `contentSpacing` from its edges, so it stays on one line and the button keeps the height of a control. A label longer than that room wraps onto more lines, and the button grows taller to hold them, such as in a narrow panel.
 
@@ -703,7 +705,7 @@ ui.mount(ui.row{gap = 0,
 ui.mount(ui.button{text = 'Search dishes', icon = 'ui/search.svg', justify = 'start', width = 640})
 ```
 
-### ui.imageButton(properties)
+#### ui.imageButton(properties)
 
 An image button is a picture that works as a button. It can have pictures for hover and press, and text on top in the `onAccent` color. It measures as large as its picture times `scale`. Without a hover picture, it darkens while hovered. Without a pressed picture, it moves down a little while held. It reports `click`.
 
@@ -729,7 +731,7 @@ ui.mount(ui.imageButton{
 })
 ```
 
-### ui.chip(properties)
+#### ui.chip(properties)
 
 A chip is a small tag that turns on and off when pressed, such as a filter. Its corners round by the theme `chipRadius`, which makes a pill by default. A change reports `change`, with `selected`. A removable chip has its own cross button, which reports `remove`.
 
@@ -752,7 +754,7 @@ ui.mount(ui.row{
 })
 ```
 
-### ui.menuButton(properties)
+#### ui.menuButton(properties)
 
 A menu button opens a menu of items. Picking an item reports `select`, with the item id as `item`. It takes the properties of `button` except `checked`, plus `items`. Its menu opens and scrolls like the list of a [`combo`](#uicomboproperties).
 
@@ -772,11 +774,11 @@ ui.mount(ui.menuButton{
 })
 ```
 
-## Choices
+### Choices
 
 Choices let the player pick a value. They all take the focus.
 
-### ui.checkbox(properties)
+#### ui.checkbox(properties)
 
 A check box is a box with a check mark and a label. Pressing it flips `checked` and reports `change`, with `checked`. A label longer than the width of the check box wraps onto more lines like a `label`, centered beside the box.
 
@@ -793,7 +795,7 @@ ui.mount(ui.checkbox{text = 'Show hints', checked = true, onChange = function(ev
 end})
 ```
 
-### ui.toggle(properties)
+#### ui.toggle(properties)
 
 A toggle is a switch with a label, which wraps like the label of a check box. It takes the properties of `checkbox` and reports `change`, with `checked`.
 
@@ -807,7 +809,7 @@ ui.mount(ui.toggle{text = 'Vibration', onChange = function(event)
 end})
 ```
 
-### ui.radioGroup(properties)
+#### ui.radioGroup(properties)
 
 A radio group is a set of options of which the player picks one. The labels of a vertical group wrap at its width, like the label of a check box. Picking another option reports `change`, with the item id as `value`. The focus goes to the selected option. The theme `radio` and `radioSelected` surfaces draw the marks when the theme has them.
 
@@ -830,7 +832,7 @@ ui.mount(ui.radioGroup{
 })
 ```
 
-### ui.combo(properties)
+#### ui.combo(properties)
 
 A combo is a field that shows the selected item and opens a list of the others. Picking another item reports `change`, with the item id as `value`. The list opens below the field. It opens above instead when the room below is too short for it and the room above is larger. It stays inside the screen, and a list taller than its room scrolls with the wheel, the trackpad, a finger and the focus, without a scroll bar, and fades out along the edges where more items continue. The menus of `menuButton` and `contextMenu` and the popups of `colorField`, `datePicker` and `timePicker` open and scroll the same way.
 
@@ -853,7 +855,7 @@ ui.mount(ui.combo{
 })
 ```
 
-### ui.segmentedControl(properties)
+#### ui.segmentedControl(properties)
 
 A segmented control is a row of joined segments of which one is selected, such as a switch between views. A click or a tap picks a segment and reports `change`, with the item id as `value`. It takes the focus as a whole. Left and right move the selection and skip disabled segments. Accept moves the selection to the next segment and starts over after the last one. Without a selection, accept picks the first segment that can be picked.
 
@@ -884,11 +886,11 @@ ui.mount(ui.segmentedControl{
 })
 ```
 
-## Inputs
+### Inputs
 
 Inputs let the player type or set a value. They all take the focus. The text kinds, `textField`, `secretField`, `textArea`, `filterField` and `numberField`, edit through the native text input of each platform, as the [text input guide](../ui/text-input.md) describes.
 
-### ui.textField(properties)
+#### ui.textField(properties)
 
 A text field is a text entry of one line. Typing reports `change`, with the text as `value`. Enter, or the return key of the on-screen keyboard, reports `submit`, also with the text as `value`.
 
@@ -927,7 +929,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.secretField(properties)
+#### ui.secretField(properties)
 
 A secret field is a `textField` that hides what the player types, for passwords and codes. It takes the properties and reports the events of `textField`, except `keyboard`. It always uses the password keyboard, which neither corrects nor capitalizes by default and keeps away input methods that compose text.
 
@@ -939,7 +941,7 @@ ui.mount(ui.secretField{placeholder = 'Password', returnKey = 'go', onSubmit = f
 end})
 ```
 
-### ui.textArea(properties)
+#### ui.textArea(properties)
 
 A text area is a text entry of several lines. Enter, and the return key of the on-screen keyboard, start a new line. It takes the properties of `textField` except `keyboard`, plus `rows`. It reports `change` and never reports `submit`. It shows its `placeholder` while it is empty.
 
@@ -960,7 +962,7 @@ ui.mount(ui.textArea{rows = 6, value = 'Dear diary,\n', onChange = function(even
 end})
 ```
 
-### ui.filterField(properties)
+#### ui.filterField(properties)
 
 A filter field is a search field with a magnifier and a button that clears it. It takes the properties and reports the events of `textField`, except `keyboard`. It always uses the search keyboard. Clearing reports `change`, with an empty `value`.
 
@@ -972,7 +974,7 @@ ui.mount(ui.filterField{placeholder = 'Search recipes', onChange = function(even
 end})
 ```
 
-### ui.numberField(properties)
+#### ui.numberField(properties)
 
 A number field holds a number between a minimum and a maximum. Its minus and plus buttons change it, and the player can also type it in the middle. The number shows centered between the buttons, however wide the field is, and a number too long for the room scrolls from its start as the player types. The signs of the buttons are strokes of one weight. A number that rounds to zero shows without a sign, as the values of sliders do. A change reports `change`, with the number as `value`.
 
@@ -997,7 +999,7 @@ ui.mount(ui.numberField{value = 2, min = 1, max = 8, onChange = function(event)
 end})
 ```
 
-### ui.slider(properties)
+#### ui.slider(properties)
 
 A slider is a track with a knob that the player drags. A change reports `change`, with the number as `value`. Only the player changes the value, so a slider reports `change` only when the player moves it. A `value` given off its step stays as given until then.
 
@@ -1020,7 +1022,7 @@ ui.mount(ui.slider{value = 0.8, showValue = true, onChange = function(event)
 end})
 ```
 
-### ui.rangeSlider(properties)
+#### ui.rangeSlider(properties)
 
 A range slider is a track with two knobs that pick a range, such as a price filter. The pointer drags the knob nearer to where it presses, up to the other knob. It takes the focus as a whole. Left and right move the active knob, and accept switches to the other knob, which shows its own focus ring. A change reports `change`, with `low` and `high`.
 
@@ -1044,7 +1046,7 @@ ui.mount(ui.rangeSlider{min = 0, max = 500, low = 50, high = 300, step = 10, sho
 end})
 ```
 
-### ui.stepper(properties)
+#### ui.stepper(properties)
 
 A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. A click or a tap on the value moves to the next one. A change reports `change`, with the number or the item id as `value`. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
 
@@ -1074,7 +1076,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.colorField(properties)
+#### ui.colorField(properties)
 
 A color field shows a swatch and the color written as text, and opens a color picker. The picker holds a square of saturation and value, a bar of hue and, while the player can change the opacity, a bar of opacity. Each of them follows the pointer that presses it until the pointer lifts, wherever it moves. Under them, a text field holds the color in text, which the player edits with the keyboard, the native field of the platform and the on-screen keyboard. The text is `#AARRGGBB` while the player can change the opacity, and `#RRGGBB` without it. The text field takes both forms, such as `#FF2E7D32` and `#2E7D32`, with or without the `#`, and a field without opacity keeps the color opaque. The color changes as soon as the typed text reads as a color. While it does not, the color stays as it was and the text field shows as invalid, with its border and its text in the colors of danger, and once the editing ends the text field shows the color again. A change reports `change`, with the color as a `'#AARRGGBB'` string in `value`.
 
@@ -1093,7 +1095,7 @@ ui.mount(ui.colorField{value = '#FF2E7D32', alpha = false, onChange = function(e
 end})
 ```
 
-### ui.datePicker(properties)
+#### ui.datePicker(properties)
 
 A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21. Dez. 2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. Its buttons step to the month before and after, and its days are a grid of six weeks. The date fills its day with the accent, and today wears a ring of the accent. The days before `minimum` and after `maximum` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
 
@@ -1117,7 +1119,7 @@ ui.mount(ui.datePicker{value = '2026-12-21', minimum = '2026-12-01', placeholder
 end})
 ```
 
-### ui.timePicker(properties)
+#### ui.timePicker(properties)
 
 A time picker is a field that shows a time of the day and opens the hours and the minutes of a clock. The field writes the time in the pattern of the current language, such as `2:30 PM` in English and `14:30` in German. The hours follow the clock of the language: a clock of twelve hours shows the hours from 12 to 11 with a row of the two periods of the day, such as `AM` and `PM`, and a clock of the 24 hours shows the hours from 00 to 23. The minutes run in steps of `minuteStep`. An hour or a period changes that part of the time and keeps the clock open, and a minute finishes the time and closes it. Every press that changes the time reports `change`, with the time in `value`.
 
@@ -1139,7 +1141,7 @@ ui.mount(ui.timePicker{value = '07:15', minuteStep = 15, onChange = function(eve
 end})
 ```
 
-### ui.keyCapture(properties)
+#### ui.keyCapture(properties)
 
 A key capture shows an [action map binding](input.md#action-map), for a controls screen. Once pressed, it listens for the next key, mouse button, gamepad button or gamepad axis, and takes it as its binding. A controls screen then hands the binding to `input.defineAction`. A new binding reports `change`, with the binding string as `value`, such as `'key:w'`, `'mouse:right'`, `'button:south'` or `'axis:leftX+'`. Sticks and triggers count once they travel well away from where they rested when listening started.
 
@@ -1167,11 +1169,11 @@ ui.mount(ui.settingsRow{
 })
 ```
 
-## Indicators
+### Indicators
 
 Indicators show a state or a picture. They do not take the focus.
 
-### ui.badge(properties)
+#### ui.badge(properties)
 
 A badge is a small pill with short text, such as a count or a state.
 
@@ -1190,7 +1192,7 @@ ui.mount(ui.row{
 })
 ```
 
-### ui.statusIndicator(properties)
+#### ui.statusIndicator(properties)
 
 A status indicator is a colored dot with optional text, such as an online state.
 
@@ -1205,7 +1207,7 @@ local ui = require('haylen.ui')
 ui.mount(ui.statusIndicator{text = 'Server offline', tone = 'danger'})
 ```
 
-### ui.busyIndicator(properties)
+#### ui.busyIndicator(properties)
 
 A busy indicator is a spinning ring that shows work in progress.
 
@@ -1224,7 +1226,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.progress(properties)
+#### ui.progress(properties)
 
 A progress bar is filled up to a value between 0 and 1, which suits health and loading bars. The theme `track` and `trackFill` surfaces draw it when the theme has them.
 
@@ -1246,7 +1248,7 @@ end
 damage(0.25)
 ```
 
-### ui.circularProgress(properties)
+#### ui.circularProgress(properties)
 
 A circular progress shows a value between 0 and 1 around a circle. The variant `'ring'` is a ring that fills clockwise from the top. The variant `'cooldown'` is a shade over a picture, which uncovers it clockwise as the value falls, like the cooldown of an ability.
 
@@ -1276,7 +1278,7 @@ end
 showCooldown(2.5, 4)
 ```
 
-### ui.chart(properties)
+#### ui.chart(properties)
 
 A chart draws series of numbers on a plot, such as the sales of each month with a line of the goal, the spread of the times of a race or the heights of the people of a class. A series is a line, an area, bars, points or a histogram:
 
@@ -1354,7 +1356,7 @@ gui:set('sales', {labels = {'Jan', 'Feb', 'Mar', 'Apr', 'May'}, series = {
 }})
 ```
 
-### ui.icon(properties)
+#### ui.icon(properties)
 
 An icon is a small square picture, such as an item or a resource. A theme color can tint it.
 
@@ -1374,7 +1376,7 @@ ui.mount(ui.row{
 })
 ```
 
-### ui.image(properties)
+#### ui.image(properties)
 
 An image is a picture that measures as large as its natural size times `scale`, and fits into the bounds it gets. The natural size is the pixels of an image file or the size of an SVG document.
 
@@ -1395,7 +1397,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.avatar(properties)
+#### ui.avatar(properties)
 
 An avatar is a round picture of a player. Without a picture, it shows the initials of the first two words of the name.
 
@@ -1414,11 +1416,11 @@ ui.mount(ui.row{
 })
 ```
 
-## Lists and grids
+### Lists and grids
 
 Lists and grids show many entries and let the player pick them. The entries of lists, trees, slot grids, collections, data grids and tree tables take the focus. The kinds `list` and `tree` take [items](#items).
 
-### ui.list(properties)
+#### ui.list(properties)
 
 A list shows rows of items, each as tall as the theme `listRowHeight` metric, with an optional picture and caption. Pressing a row selects it and reports `select`, with the item id as `item`. Pressing the selected row reports it again. The rows take the focus. Only some rows draw and take part in navigation: the rows in the view of the scroll around the list, one row on each side of them, and the focused row. So a list of thousands of rows costs what its view shows. The focus still walks past the view, and the view follows it.
 
@@ -1457,7 +1459,7 @@ ui.mount(ui.list{
 })
 ```
 
-### ui.tree(properties)
+#### ui.tree(properties)
 
 A tree shows nested items that open and close. Pressing the arrow of an item with children opens or closes it, and reports `toggle` with the item id as `item` and the new state as `expanded`. Pressing the rest of a row selects it, and reports `select` with the item id as `item`.
 
@@ -1484,7 +1486,7 @@ ui.mount(ui.tree{
 })
 ```
 
-### ui.table(properties)
+#### ui.table(properties)
 
 A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest. Pressing a row selects it and reports `select`, with the row id as `item`.
 
@@ -1524,7 +1526,7 @@ ui.mount(ui.table{
 })
 ```
 
-### ui.slotGrid(properties)
+#### ui.slotGrid(properties)
 
 A slot grid is a grid of square slots that hold pictures and counts, such as an inventory, a chest or a hotbar. Every slot takes the focus. A click or a tap selects a slot and reports `select`, with the slot id as `item`. The player moves items between slots:
 
@@ -1573,7 +1575,7 @@ local inventory = ui.mount(ui.slotGrid{id = 'bag', columns = 4, slots = slots(),
 end})
 ```
 
-### ui.collection(properties)
+#### ui.collection(properties)
 
 A collection shows any number of items of several types, in a vertical or horizontal list or in a grid that scrolls along one axis. It builds cells from the templates of its types and binds them to the items in view. As the player scrolls, it reuses the cells for other items. So its cost follows the visible items, not the item count, and a list of a hundred thousand items costs about what a list of a hundred does. The [long lists guide](../ui/ui.md#long-lists) explains how it works and what it costs.
 
@@ -1653,7 +1655,7 @@ end, ui.emptyState{title = 'No quests yet'}})
 gui:collection('quests'):setItems({{id = 'q1', name = 'Find the lighthouse'}, {id = 'q2', name = 'Build a raft'}})
 ```
 
-### ui.dataGrid(properties)
+#### ui.dataGrid(properties)
 
 A data grid shows the rows of a list of the app under a header of columns. It is a [`collection`](#uicollectionproperties) whose one type of rows its columns make, so it binds only the rows in view, and a grid of a hundred thousand rows costs about what a grid of a hundred does. The app gives it its rows through the [`UiCollection`](#uicollection) that [`gui:collection(id)`](#guicollectionid) returns, with `setItems` or `setPages`, and each column shows the field of each item that its `key` names. The one child of the node, such as an `emptyState`, shows under the header while the grid has no rows. The [tools guide](../ui/tools.md#data-grids) explains how the parts fit together.
 
@@ -1763,7 +1765,7 @@ local gui = ui.mount(ui.dataGrid{id = 'files', height = 480, selection = 'single
 gui:collection('files'):setItems(files)
 ```
 
-### ui.treeTable(properties)
+#### ui.treeTable(properties)
 
 A tree table shows nested items that open and close, in rows of values under a header of columns. It is a [`collection`](#uicollectionproperties) of the rows that show, so it binds only the rows in view. Like `tree`, it takes its items from its property `items`, which it compares by id with the items it had, so the rows that stay keep their place, selection and focus.
 
@@ -1821,11 +1823,11 @@ end, onLoad = function(event)
 end})
 ```
 
-## Tools
+### Tools
 
 Tools kinds build editors, such as the editor of a cutscene, a level or a sound, the inspector that edits the properties of what they pick and the palette that runs their commands. The [tools guide](../ui/tools.md) shows them with the data grid and the tree table.
 
-### ui.timeline(properties)
+#### ui.timeline(properties)
 
 A timeline lays clips and keys along tracks of time, from zero to its `duration` in seconds, under a playhead at its `time`. A ruler of seconds runs along the top, with marks as far apart as their labels need, and each track takes a row of the theme `listRowHeight` below it, with its label in the `labelWidth` on the side where the UI starts. A clip is a rounded bar from its `start` for its `length`, in its `color` or in the colors of the palette by track, with its text inside, and a key is a diamond at its `time`. The timeline fills the width it gets and is as tall as its ruler and its tracks.
 
@@ -1882,7 +1884,7 @@ end})
 gui:set('cut', {time = 4})
 ```
 
-### ui.commandPalette(properties)
+#### ui.commandPalette(properties)
 
 A command palette is a field that finds commands by their text over the list of the commands that match, as the palette of an editor that runs any of its commands from the keyboard. The field takes the theme `controlHeight` at the top, and each command takes a row of the theme `listRowHeight` below it, with its `text` on the side where the UI starts and its `group` and `shortcut` dimmed toward the end. The palette fills the width it gets and is as tall as its field and a row for each command, up to eight rows. The rows that do not fit scroll under the wheel, the trackpad and a finger, and fade along the edges past which they continue.
 
@@ -1932,7 +1934,7 @@ gui:set('commands', {query = 'bu'})
 print(gui:get('commands').recent[1])
 ```
 
-### ui.inspector(properties)
+#### ui.inspector(properties)
 
 An inspector shows the properties of an object in rows, each with its label in the `labelWidth` on the side where the UI starts and the editor of its type after it, as the panel of an editor that shows what the person picked. Properties of one `group` follow a section title of the group, and a property with a `unit` shows it after its editor. The inspector fills the width it gets and keeps the height that its common properties give it, and its rows scroll under the wheel, the trackpad and a finger, fading along the edges past which they continue.
 
@@ -1991,7 +1993,7 @@ end})
 gui:command('boat', 'undo')
 ```
 
-### ui.addPropertyEditor(definition)
+#### ui.addPropertyEditor(definition)
 
 Adds an editor that inspectors use for the values of a type, or for the values of the properties of one name, and returns a [`Connection`](signal.md#connection) that removes it. The editor lasts until the connection disconnects or its owner ends, and the inspectors that show it change to the editor before it at once. The newest editor of a name or a type comes first, so an editor of an app takes the place of an editor of the engine.
 
@@ -2032,11 +2034,11 @@ local editor = ui.addPropertyEditor{type = 'percent',
 ui.mount(ui.inspector{id = 'sound', height = 200, properties = {{name = 'volume', type = 'percent'}}, values = {volume = 0.8}})
 ```
 
-## Settings
+### Settings
 
 Settings kinds lay out a settings screen.
 
-### ui.settingsForm(properties)
+#### ui.settingsForm(properties)
 
 A settings form is a column of settings rows, section titles and actions. It adds room above every `sectionTitle` child except the first. It holds any number of children and has no properties of its own.
 
@@ -2051,7 +2053,7 @@ ui.mount(ui.settingsForm{
 })
 ```
 
-### ui.settingsRow(properties)
+#### ui.settingsRow(properties)
 
 A settings row shows a setting, with its label and caption on the left and its one child control on the right. The label column is as wide as the theme `settingsLabelWidth` metric, and at most half the row.
 
@@ -2070,7 +2072,7 @@ ui.mount(ui.settingsRow{
 })
 ```
 
-### ui.settingsActions(properties)
+#### ui.settingsActions(properties)
 
 Settings actions are a row of buttons at the end of a form, such as cancel and save, lined up to the end edge. When the buttons do not fit in one row, they stack across the width of the form, with the last one, usually the main action, on top. It holds any number of children and has no properties of its own.
 
@@ -2086,11 +2088,11 @@ ui.mount(ui.settingsForm{
 })
 ```
 
-## Overlays
+### Overlays
 
 Overlays show over the rest of the UI: the card of a dialog, which a presentation shows over the dimmed screen, windows and context menus. Toasts, snackbars and banners are [messages](#uishowmessageoptions) of the navigation.
 
-### ui.dialog(properties)
+#### ui.dialog(properties)
 
 A dialog is the card of a dialog, with a title, a message, optional children and answer buttons, on the theme `dialog` surface. A [presentation](#uipresentscreen-options) of the `dialog` style shows it over the dimmed screen: the presentation takes the input and the focus of everything under it, fades the card and its backdrop in and out, and closes it with the system back. [`ui.presentAlert`](#uipresentalertoptions) builds the card of the common alerts for you.
 
@@ -2127,7 +2129,7 @@ end
 local answer = ui.present(Confirm, {style = 'dialog'}).result:await()
 ```
 
-### ui.window(properties)
+#### ui.window(properties)
 
 A window is a floating panel with a title bar that the pointer drags around, such as an inventory or a map over the game. It holds a column of children and takes the properties of `column` for them. It takes no room in the layout and sizes itself to its children, unless it has a `width` or `height`. It pads its content like a panel. It draws with the theme `window` surface, on a shadow half again as large as the shadow of a card.
 
@@ -2154,7 +2156,7 @@ ui.mount(ui.stack{
 }, {placement = 'screen'})
 ```
 
-### ui.contextMenu(properties)
+#### ui.contextMenu(properties)
 
 A context menu is a menu of items that opens over the one child of the node. It opens with a right click on the child, a long press on a touch screen, `uiMenu` while the focus is inside it, or the `open` command. Picking an item reports `select`, with the item id as `item`. The action `uiCancel`, or a click outside, closes the menu. The menu takes the focus while it is open and gives it back when it closes.
 
@@ -2176,7 +2178,7 @@ local slots = ui.mount(ui.contextMenu{
 slots:command('slotMenu', 'open')
 ```
 
-### Popups
+#### Popups
 
 The list of a `combo`, the menu of a `menuButton`, a `contextMenu`, the picker of a `colorField`, the choices of a cell of a `dataGrid` and the tooltips are popups. A popup floats over every GUI, next to what opened it.
 
@@ -2188,7 +2190,7 @@ The list of a `combo`, the menu of a `menuButton`, a `contextMenu`, the picker o
 
 The function [`ui.placePopup`](#uiplacepopupanchor-size-area-options) runs the same placement for what an app draws itself.
 
-### ui.placePopup(anchor, size, area, options)
+#### ui.placePopup(anchor, size, area, options)
 
 Places a popup of a size next to an anchor inside an area, and returns a table with the `frame` of the popup as a `Rect2D`, the `side` it took and the `arrow`, the distance along that side from the start of the frame to the middle of the anchor. The anchor and the area are rectangles and the size is a vector, in any units, as long as they are the same. The popup keeps its `side` when the content fits there, takes the opposite side when the content fits there, and otherwise takes the side with more room. It then moves along that side to stay inside the area and shrinks to it.
 
@@ -2206,7 +2208,7 @@ local placed = ui.placePopup(hud:bounds('map'), {x = 320, y = 240}, ui.popupArea
 print(placed.side, placed.frame.x, placed.frame.y, placed.arrow)
 ```
 
-### ui.popupArea()
+#### ui.popupArea()
 
 Returns the popup area as a `Rect2D` in design units: the safe area above the on-screen keyboard, inside the margin that popups keep from its edges.
 
@@ -2217,7 +2219,7 @@ local area = ui.popupArea()
 print(area.width, area.height)
 ```
 
-## Touch controls
+### Touch controls
 
 Touch controls are on-screen controls that drive the virtual buttons and sticks of the action map. Actions of [`haylen.input`](input.md) read them through the bindings `virtual:<name>` and `virtualStick:<name>`. The [UI guide](../ui/ui.md#touch-controls) shows how to place them.
 
@@ -2228,7 +2230,7 @@ Touch controls are on-screen controls that drive the virtual buttons and sticks 
 - A control that shows again under a finger that is still down waits for a new press.
 - A control with `enabled = false` lets go the same way and ignores fingers and the mouse. Once enabled again, it waits for a new press.
 
-### ui.touchStick(properties)
+#### ui.touchStick(properties)
 
 A touch stick is a virtual analog stick. While a finger drags it, it sets the virtual stick `action` to a vector of length 0 to 1. Several sticks work at once, each with its own finger. It reports only the events of every kind.
 
@@ -2262,7 +2264,7 @@ scene.push({
 })
 ```
 
-### ui.touchButton(properties)
+#### ui.touchButton(properties)
 
 A touch button holds the virtual button `action` down while a finger or the mouse presses it. It reports `press` and `release` for any finger, in place of the `press` and `release` of every kind. The theme `touchButton` and `touchButtonPressed` surfaces draw it when the theme has them.
 
@@ -2300,11 +2302,11 @@ scene.push({
 })
 ```
 
-## Play areas
+### Play areas
 
 A play area marks where the game shows inside a GUI, so the focus can go to the game. The [UI guide](../ui/ui.md#share-the-screen-with-the-game) shows how a screen shares the devices with the game, and the [input guide](../input/input.md#who-owns-the-keyboard-and-the-gamepad) explains the whole model.
 
-### ui.playArea(properties)
+#### ui.playArea(properties)
 
 A play area is the part of a screen where the game shows, as a place the focus can go, such as the space a level leaves between its controls. It draws nothing but the focus ring, and its rounded corners when it has a `radius`. It takes its size from `width`, `height` or `grow`.
 
@@ -2344,11 +2346,11 @@ scene.push({
 })
 ```
 
-## Layout
+### Layout
 
 Layout decides where every node sits. The [containers](#containers) place their children, and every node takes the common properties below. This section also covers anchors, scroll bars, the scale of the UI, the safe area and right-to-left layouts. The [UI guide](../ui/ui.md#lay-out-the-nodes) teaches layout step by step.
 
-### Common properties
+#### Common properties
 
 Every kind takes these properties. A hidden node takes no room.
 
@@ -2415,7 +2417,7 @@ ui.mount(ui.row{
 })
 ```
 
-### Drag and drop
+#### Drag and drop
 
 Every node with an `id` can be dragged with `draggable = true` and can take what drops on it with `accepts`. What moves is a payload: its `dragType`, the node it left and the entry of that node. One drag and drop serves every GUI, so a payload moves between GUIs too.
 
@@ -2439,7 +2441,7 @@ ui.mount(ui.row{
 })
 ```
 
-### Sides
+#### Sides
 
 The `padding` of a container, the `margin` of every node and the `inset` of an absolute node take their sides in one of these forms:
 
@@ -2461,7 +2463,7 @@ ui.mount(ui.column{
 })
 ```
 
-### Absolute position
+#### Absolute position
 
 A node with `position = 'absolute'` takes no room in the flow of its parent, and the other children lay out as if it were not there. It lies over its parent at the distances of its `inset` from the outer edges of the parent, which the padding of the parent does not move:
 
@@ -2486,7 +2488,7 @@ local gui = ui.mount(ui.stack{width = 480, height = 280,
 gui:set('map', {zIndex = 1})
 ```
 
-### Anchors
+#### Anchors
 
 An anchored node leaves the layout of its parent. It takes no room there and draws over it. It sits against the safe area, the whole visible screen or the bounds of its parent. The GUI root can be anchored too, which places the whole GUI. The app draws under notches, dynamic islands, rounded corners and gesture bars on every platform, and anchors choose where each part of the interface sits.
 
@@ -2520,7 +2522,7 @@ ui.mount(ui.stack{width = 1200, height = 700,
 })
 ```
 
-### Scroll bars
+#### Scroll bars
 
 Areas that scroll show no scroll bar by default. A finger, the wheel, the trackpad and the focus scroll them, and their fades show where the content continues. A `scroll`, a `collection` and a `textArea` show a bar with `scrollbar = true`, which an app asks for only where the position in the content matters, as the [design guidelines](../ui/ui.md#design-guidelines) explain. The popups of `combo`, `menuButton`, `contextMenu`, `colorField`, `datePicker` and `timePicker` and the body of `dialog` never show one. The windows of the debug tools keep their bars, as tools with long lists.
 
@@ -2550,7 +2552,7 @@ end
 ui.mount(ui.scroll{height = 400, scrollbar = true, style = {metrics = {scrollbarGap = 12, scrollbarSize = 14, scrollFade = 0}}, ui.column{children = lines}})
 ```
 
-### Scroll physics
+#### Scroll physics
 
 The scroll physics of an area decides how its content flings and what it does past its ends. The property `scrollPhysics` of a `scroll`, a `collection` and a `textArea` names it, and the key `scrollPhysics` of a [theme file](#theme-files) names it for every area that names none.
 
@@ -2574,7 +2576,7 @@ ui.setTheme(ui.addTheme({name = 'calm', scrollPhysics = 'clamp'}))
 ui.mount(ui.scroll{height = 400, scrollPhysics = 'stretch', ui.column{children = rows}})
 ```
 
-### Pens in the UI
+#### Pens in the UI
 
 A pen that touches the screen acts as a finger, as an Apple Pencil and the stylus of Android do in the apps of their systems. It presses a control once it lifts within the slop, and a drag past the slop scrolls the area under it, so a pen scrolls a list. The events of the nodes still carry what the pen reports, such as `pressure`, `tiltX` and `tiltY`. A pen that hovers above the screen moves the pointer as the mouse does.
 
@@ -2588,11 +2590,11 @@ ui.mount(ui.scroll{height = 600, penScrolls = false,
 })
 ```
 
-### Scale
+#### Scale
 
 A GUI lays out in UI units. The scale mode decides how large a UI unit is, and the scale factor multiplies it. The [UI guide](../ui/ui.md#scale-and-screen-density) explains when to use each mode. Sizes, positions, `gui:bounds` and the values of events stay in design coordinates in both modes. Only the room the UI has changes.
 
-### ui.setScaleMode(mode)
+#### ui.setScaleMode(mode)
 
 Sets how large the interface draws, from the next frame on. The `haylen.json` key `ui.scaleMode` sets it at start.
 
@@ -2610,7 +2612,7 @@ if system.info().deviceKind == 'phone' then
 end
 ```
 
-### ui.scaleMode()
+#### ui.scaleMode()
 
 Returns the scale mode, `'design'` or `'physical'`.
 
@@ -2620,7 +2622,7 @@ local ui = require('haylen.ui')
 print(ui.scaleMode())
 ```
 
-### ui.setScale(factor)
+#### ui.setScale(factor)
 
 Multiplies the size of the interface by a factor from 0.25 to 4, in both modes, such as a size setting of the player. The `haylen.json` key `ui.scale` sets it at start. A factor out of range raises `The UI scale must be from 0.25 to 4.`.
 
@@ -2630,7 +2632,7 @@ local ui = require('haylen.ui')
 ui.setScale(1.25)
 ```
 
-### ui.scale()
+#### ui.scale()
 
 Returns three numbers about the last frame. The first is the factor that `ui.setScale` set. The second is the design units that one UI unit spans, which the physical mode takes from the density of the screen. The third is the points of the screen that one UI unit spans.
 
@@ -2641,11 +2643,11 @@ local factor, scale, points = ui.scale()
 print('A control of 64 units spans ' .. 64 * scale .. ' design units and ' .. 64 * points .. ' points.')
 ```
 
-### The safe area
+#### The safe area
 
 The safe area is the part of the screen that notches, rounded corners and system bars leave free. A GUI mounted with the default `placement = 'safe'` lays out its root inside it. A GUI mounted with `placement = 'screen'` covers the whole visible screen, and a [`safeArea`](#uisafeareaproperties) node or an [anchor](#anchors) keeps its controls inside the safe area. The functions [`viewport.safeRect`](viewport.md) and [`viewport.setSafeAreaSimulation`](viewport.md#viewportsetsafeareasimulationvalue) read and simulate it.
 
-### ui.setSafeAreaVisible(visible)
+#### ui.setSafeAreaVisible(visible)
 
 Shows or hides the debug view of the safe area. The view shades the screen outside the safe area and outlines it. It prints the insets by name in the widest shaded band that holds them, so they cover no interface. In the top or bottom band they take one line, and in a side band one line per edge. When no band holds them, they show on a dark pill at the bottom of the screen. The option `debug.showSafeArea` of `haylen.json` turns the view on at start. Together with [`viewport.setSafeAreaSimulation`](viewport.md#viewportsetsafeareasimulationvalue), it checks a layout against notches, rounded corners and gesture bars on a desktop.
 
@@ -2657,7 +2659,7 @@ viewport.setSafeAreaSimulation('iphoneDynamicIsland')
 ui.setSafeAreaVisible(true)
 ```
 
-### ui.safeAreaVisible()
+#### ui.safeAreaVisible()
 
 Returns `true` while the debug view of the safe area shows.
 
@@ -2667,7 +2669,7 @@ local ui = require('haylen.ui')
 print(ui.safeAreaVisible())
 ```
 
-### Right-to-left interfaces
+#### Right-to-left interfaces
 
 The text layout of the engine shapes every text of every component and orders it for display. So labels, buttons, fields, lists, tables, tooltips and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that their font role covers. Each paragraph reads in the direction of its first strong letter. The [text guide](../graphics/text.md#scripts-and-directions) explains shaping and directions.
 
@@ -2692,7 +2694,7 @@ ui.mount(ui.card{gap = 16,
 })
 ```
 
-### ui.setDirection(direction)
+#### ui.setDirection(direction)
 
 Sets the direction of the whole UI, from the next frame on:
 
@@ -2710,7 +2712,7 @@ ui.setDirection('auto')
 localization.setLanguage('ar')
 ```
 
-### ui.direction()
+#### ui.direction()
 
 Returns two strings. The first is the direction set for the whole UI: `'leftToRight'`, `'rightToLeft'` or `'auto'`. The second is the direction the UI draws in: `'leftToRight'` or `'rightToLeft'`. An automatic direction takes it from the language at the start of every frame.
 
@@ -2721,11 +2723,11 @@ local set, drawn = ui.direction()
 print(set, drawn)
 ```
 
-## Themes
+### Themes
 
 A theme holds every color, metric, font, surface and sound the components use. The engine ships the themes `dark`, which is active at start, and `light`. Each has a high contrast theme, `darkHighContrast` and `lightHighContrast`, which the UI draws instead while the system asks for higher contrast. The theme `debug` draws the windows of the debug tools, so no theme of an app takes that name. An app adds its own themes from JSON files or Lua tables. The [UI guide](../ui/ui.md#give-it-a-look) explains how to design a theme.
 
-### ui.setTheme(name, options)
+#### ui.setTheme(name, options)
 
 Switches every GUI to the registered theme `name`, at once or through a transition. Only the kinds of nodes that read a value that changed draw again, and the focus, the scroll and the selection stay. An unknown name raises `The UI has no theme named "<name>".`. The [styles guide](../ui/styles.md#switching-themes) explains the transition.
 
@@ -2742,7 +2744,7 @@ ui.setTheme('light')
 ui.setTheme('dark', {transition = {duration = 'motion.long', easing = 'motion.emphasized'}})
 ```
 
-### ui.themeToken(name)
+#### ui.themeToken(name)
 
 Returns the value of a token of the theme on screen: a space or a radius such as `'space.medium'` and a duration such as `'motion.medium'` as a number, an easing such as `'motion.standard'` as its four numbers, a spring such as `'motion.bouncy'` as `{stiffness, damping, mass}`, a step of the type scale such as `'type.bodyLarge'` as `{font, size, weight, italic}`, a level such as `'elevation.2'` as `{key, ambient, tint}`, whose shadows hold `x`, `y`, `blur`, `spread`, `opacity` and the `color` role, and a color of the palette such as `'palette.brand'` as a color. An unknown token raises `The theme has no token named "<name>".` with the kinds of tokens, and a color the palette lacks raises `The palette of the theme has no color named "<name>".`.
 
@@ -2754,7 +2756,7 @@ local title = ui.themeToken('type.titleLarge')
 print('Titles draw at ' .. title.size .. ' with the weight ' .. title.weight .. '.')
 ```
 
-### ui.theme()
+#### ui.theme()
 
 Returns the name of the theme that the app chose. It keeps returning it while the UI draws the high contrast theme of that theme.
 
@@ -2766,7 +2768,7 @@ if ui.theme() == 'dark' then
 end
 ```
 
-### ui.themes()
+#### ui.themes()
 
 Returns a sorted list of the names of every registered theme.
 
@@ -2776,7 +2778,7 @@ local ui = require('haylen.ui')
 print(table.concat(ui.themes(), ', '))
 ```
 
-### ui.loadTheme(path, base)
+#### ui.loadTheme(path, base)
 
 Reads a [theme file](#theme-files) from the package assets and registers the theme under its name. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. The function also registers the fonts that `fontFiles` lists. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. It returns the theme name and does not switch to it.
 
@@ -2793,7 +2795,7 @@ local name = ui.loadTheme('themes/wood.json', 'light')
 ui.setTheme(name)
 ```
 
-### ui.addTheme(definition, base)
+#### ui.addTheme(definition, base)
 
 Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default. It returns the theme name and does not switch to it. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
 
@@ -2809,7 +2811,7 @@ local name = ui.addTheme({
 ui.setTheme(name)
 ```
 
-### Theme files
+#### Theme files
 
 A theme file is a JSON object in the package assets. It starts from a base theme and lists only what it changes. The same object, as a Lua table, goes to `ui.addTheme`.
 
@@ -2877,7 +2879,7 @@ ui.mount(ui.panel{
 })
 ```
 
-### Styles
+#### Styles
 
 A style gives one node its own look on top of its theme, as the [styles guide](../ui/styles.md) explains. Set it with the [common property](#common-properties) `style` or with [`gui:setStyle`](#guisetstyleid-style). A node resolves its look through layers, each over the one before: the look of its kind from the theme, the component style of the theme for the kind and then for its `variant`, the [classes](#theme-files) it names in `class`, and its own `style`. A style is a table of these keys:
 
@@ -2989,7 +2991,7 @@ Each error of a style starts with the property that holds it, such as `The prope
 - `The property "style.appear" of a "<kind>" must be a table of the style values the node moves from as it appears or to as it disappears.` and `... "style.appear.<key>" ... is not a style value that a node appears from or disappears to.`
 - The range errors of numbers, such as `... must be from 0 to 5.` for `elevation`, and the errors of the sections of theme roles, which name the key inside the style, such as `The key "colors" of the property "style" of a "<kind>" has the unknown key "<name>".`, `The key "colors.<name>" of the property "style" of a "<kind>" needs a color such as "#FF2E7D32" or a theme color such as "accent" or "textMuted", not <value>.` and `The key "metrics.<name>" of the property "style" of a "<kind>" needs a number of 0 or more, not <value>.`
 
-### Theme colors
+#### Theme colors
 
 Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `success`, `warning`, `danger` and `information` each come in four colors. They are a fill, the ink written on that fill, a subtle background, and a text color that reads on the window. The table lists the colors of `dark` and `light`.
 
@@ -3045,7 +3047,7 @@ Colors are `'#RRGGBB'` or `'#AARRGGBB'` strings. The accent and the four tones `
 | `glass` | `#8C1B1E2B` | `#8CFFFFFF` | The tint of [glass surfaces](#glass-surfaces), mixed over what lies behind them by its alpha. An opaque glass color draws them as plain surfaces. |
 | `surfaceTint` | `#FF4C7DFF` | `#FF3A66E0` | The color a surface takes over its background by the tint of its level of elevation, which dark themes use more than shadows. |
 
-### ui.themeColor(role)
+#### ui.themeColor(role)
 
 Returns a [color role](#theme-colors) of the active theme as a `haylen.Color` of [`haylen.math`](math.md). It returns what the UI draws, so it follows higher contrast and reduced transparency. An unknown role raises `The theme has no color role named "<role>".`.
 
@@ -3062,7 +3064,7 @@ scene.push({
 })
 ```
 
-### Theme metrics
+#### Theme metrics
 
 Metrics size the parts of the components. Both built-in themes share these values, in design units unless the table says seconds or a count.
 
@@ -3132,7 +3134,7 @@ Metrics size the parts of the components. Both built-in themes share these value
 | `glassRim` | `0.5` | The strength of the rim of light along the edge of glass surfaces, from 0 to 1. |
 | `glassRefraction` | `10` | How far past their edge glass surfaces bend the image behind them. |
 
-### ui.themeMetric(name)
+#### ui.themeMetric(name)
 
 Returns a [metric](#theme-metrics) of the active theme. An unknown metric raises `The theme has no metric named "<name>".`.
 
@@ -3143,7 +3145,7 @@ local rowHeight = ui.themeMetric('listRowHeight')
 ui.mount(ui.list{height = rowHeight * 5, items = {{id = 'first', text = 'First'}}})
 ```
 
-### Theme fonts
+#### Theme fonts
 
 A font role names a registered font and a size. Every role starts with the built-in font `default` in its regular style. The role `monospace` starts with the built-in font `monospace`, Space Mono, whose characters all take the same width. So code, tables of numbers and clocks line up in columns and keep their width as their digits change. Fonts are sized when drawn, so one registered font serves every role and size.
 
@@ -3164,7 +3166,7 @@ The size of a role is the size of its em square in UI units. The em square is th
 
 A font role with an empty font name or a size of zero raises `A theme font needs a font name and a positive size.`. A font name that no TrueType family of the font library answers and that `fontFiles` does not list makes `ui.addTheme` and `ui.loadTheme` fail.
 
-### Fonts
+#### Fonts
 
 The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
 
@@ -3191,7 +3193,7 @@ ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, headi
 ui.mount(ui.column{ui.label{text = 'Chapter 1', font = 'heading'}, ui.label{text = '灯台守の物語'}})
 ```
 
-### ui.themeFont(role)
+#### ui.themeFont(role)
 
 Returns a [font role](#theme-fonts) of the active theme as a table. The field `font` is the registered font name, and `size` is the size of its em square in UI units. The field `lineHeight` is the height of a line of the role at that size. The fields `bold` and `italic` are the style of the face the role draws with, and `ligatures` tells whether its letters join into the ligatures of the font. An unknown role raises `The theme has no font role named "<role>".`.
 
@@ -3202,7 +3204,7 @@ local title = ui.themeFont('title')
 print(title.font, title.size, title.lineHeight, title.bold, title.italic, title.ligatures)
 ```
 
-### Theme surfaces
+#### Theme surfaces
 
 A surface paints a part of a component with a nine-slice image instead of flat colors, such as the wooden panels and ribbons of a textured game. A nine-slice image keeps its corners at their size times `scale`, while its edges and its center stretch or tile. When the bounds are too small for the borders of an axis, every border shrinks by the same factor, so the corners keep their shape and a round bar thinner than its image keeps round ends. The built-in themes have no surfaces. A hover or pressed surface that a theme leaves out falls back to the normal surface of the same button.
 
@@ -3284,7 +3286,7 @@ local ui = require('haylen.ui')
 ui.setTheme(ui.loadTheme('themes/parchment.json'))
 ```
 
-### ui.themeSurface(surface)
+#### ui.themeSurface(surface)
 
 Returns the image that the active theme paints a [surface](#theme-surfaces) with, or `nil` when the theme paints it with flat colors. The table holds these fields:
 
@@ -3311,7 +3313,7 @@ scene.push({
 })
 ```
 
-### ui.themeImageFilter()
+#### ui.themeImageFilter()
 
 Returns the texture filter that the pictures of components load with in the active theme: `'nearest'` or `'linear'`. The key `imageFilter` of a [theme file](#theme-files) sets it.
 
@@ -3322,7 +3324,7 @@ ui.setTheme(ui.addTheme({name = 'painted', imageFilter = 'linear'}))
 print(ui.themeImageFilter())
 ```
 
-### Theme sounds
+#### Theme sounds
 
 A theme may give the interactions of the UI a sound each, such as a click for every press. The built-in themes play nothing. A theme starts loading its sounds in the background once it is registered, and the mixer plays them on the frame thread. The [UI guide](../ui/ui.md#sounds) explains how to choose them.
 
@@ -3376,7 +3378,7 @@ ui.mount(ui.column{
 })
 ```
 
-### ui.themeSound(interaction)
+#### ui.themeSound(interaction)
 
 Returns the sound that the active theme gives an [interaction](#theme-sounds) as `{sound, bus, volume, interval}`, or `nil` when the interaction plays nothing. An unknown interaction raises `The theme has no sound named "<name>".`.
 
@@ -3389,11 +3391,11 @@ if press then
 end
 ```
 
-## Focus and navigation
+### Focus and navigation
 
 The focus marks the control that the keyboard, gamepads and TV remotes act on. Buttons, choices, inputs, list rows, slots, play areas and the other interactive parts of a GUI take it. The [UI guide](../ui/ui.md#move-the-focus-with-every-device) explains how the player moves it with each device.
 
-### Navigation actions
+#### Navigation actions
 
 The UI moves the focus with these actions of [`haylen.input`](input.md#action-map). An app remaps one by defining an action with the same name in its action map, and the others keep their built-in bindings.
 
@@ -3407,7 +3409,7 @@ The UI moves the focus with these actions of [`haylen.input`](input.md#action-ma
 | `uiPagePrevious`, `uiPageNext` | `key:pageUp` and `button:leftShoulder`, `key:pageDown` and `button:rightShoulder` | Scrolls the innermost collection around the focus by one view, and moves the focus to the first item of the new view. |
 | `uiFirst`, `uiLast` | `key:home`, `key:end` | Moves the focus to the first or the last item of the innermost collection around the focus. |
 
-### How the focus moves
+#### How the focus moves
 
 - A direction moves the focus to the nearest control in that direction, and prefers controls in line with the focused one. A node that names a neighbor with `focusLeft`, `focusRight`, `focusUp` or `focusDown` sends it there instead.
 - Some controls use left and right themselves while they have the focus: sliders, range sliders, steppers, segmented controls, the page dots of a carousel and the handle of a splitter.
@@ -3424,11 +3426,11 @@ The UI moves the focus with these actions of [`haylen.input`](input.md#action-ma
 - The first press of a direction while the focus ring is hidden only shows where the focus is. The first accept shows the ring and presses the control.
 - A [`playArea`](#uiplayareaproperties) takes the focus like a control: from a click, a touch, Tab, `uiFocus`, a move or the `focus` command. While it has the focus, the directions, accept and menu belong to the game, so they never move the focus or press a control. Cancel, Tab and `uiFocus` stay with the UI.
 
-### The focus ring
+#### The focus ring
 
 The ring shows around the focus once the player navigates, and a click or a touch hides it. On a device without a pointer, such as an Apple TV or an Android TV, it shows from the start. The theme colors it with `focus` and sizes it with the metrics `focusWidth` and `focusGap`. It follows the corners of the control. The theme surface `focusRing` replaces the line with an image, such as brackets at the corners or a glow. The property `focusRing = false` leaves it out of a node that draws the focus itself.
 
-### Presses the UI keeps
+#### Presses the UI keeps
 
 A press that the UI answers itself never reaches the actions of the app. These presses read as up in the action map until they are released:
 
@@ -3473,7 +3475,7 @@ end
 scene.push(setmetatable({}, Options))
 ```
 
-### ui.focused()
+#### ui.focused()
 
 Returns a table that tells what holds the keyboard, gamepad and remote focus, or `nil` when no mounted GUI holds it. The field `gui` is the [`Gui`](#gui), and `id` is the id of the focused node, which is `nil` for a node without an id. Inside a cell of a [`collection`](#uicollectionproperties), `id` is the id of the collection and `item` is the id of the item. Then `part` is the part of the template that holds the focus, or `nil` for a cell that takes the focus as a whole.
 
@@ -3497,7 +3499,7 @@ scene.push({
 })
 ```
 
-### ui.focusOwner()
+#### ui.focusOwner()
 
 Returns what holds the keyboard, gamepad and remote focus. The value `'control'` means a control of a GUI. The value `'playArea'` means a [play area](#uiplayareaproperties), whose game gets the directions, accept and menu. The value `'none'` means nothing.
 
@@ -3517,7 +3519,7 @@ scene.push({
 })
 ```
 
-### ui.clearFocus()
+#### ui.clearFocus()
 
 Takes the focus away from every GUI. Call it when gameplay starts, so a key that plays the game never presses a menu control that kept the focus.
 
@@ -3528,7 +3530,7 @@ local hud = ui.mount(ui.button{id = 'pause', text = 'Pause', align = 'end'})
 ui.clearFocus()
 ```
 
-### ui.focusRingVisible()
+#### ui.focusRingVisible()
 
 Returns `true` while the focus ring shows. It shows once the player navigates with the keyboard, a gamepad or a remote, and always on a device without a pointer, such as a TV. A mouse click or a touch hides it again.
 
@@ -3540,7 +3542,7 @@ if ui.focusRingVisible() then
 end
 ```
 
-### ui.usingPointer(id)
+#### ui.usingPointer(id)
 
 Without `id` it returns `true` while the mouse is over something the interface owns. That is an interactive component, an open dialog, menu or picker, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. While a finger drives the mouse through [`input.setTouchAsMouse`](input.md#inputsettouchasmouseenabled), it answers for that finger. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
 
@@ -3565,7 +3567,7 @@ scene.push({
 })
 ```
 
-### ui.usingKeyboard()
+#### ui.usingKeyboard()
 
 Returns `true` while the interface uses the keyboard, such as while a text field has the focus or a [layer of a plugin](../ui/ui.md#layers-and-the-input-router) holds a key it took. Check it before you treat key presses as gameplay input.
 
@@ -3583,7 +3585,7 @@ scene.push({
 })
 ```
 
-### ui.gestureDecisions()
+#### ui.gestureDecisions()
 
 Returns how the [gesture arenas](../ui/pointer.md#the-gesture-arena) of the last pointers that went down on the GUIs ended, at most 16 and the oldest first, such as for a panel that shows what a finger did while you tune a screen. Each one is a table with these fields:
 
@@ -3604,11 +3606,11 @@ for _, decision in ipairs(ui.gestureDecisions()) do
 end
 ```
 
-## Accessibility
+### Accessibility
 
 The UI works with the screen readers and the accessibility settings of each platform. The [UI guide](../ui/ui.md#accessibility) explains what it does on its own.
 
-### Screen readers
+#### Screen readers
 
 The GUIs describe themselves to the screen readers of each platform. Every control, text and heading becomes an element with its role, label, value and state. The page of [`haylen.accessibility`](accessibility.md#screen-readers) lists what each kind says and where each platform reads it. These [common properties](#common-properties) say what a kind cannot know:
 
@@ -3631,7 +3633,7 @@ ui.mount(ui.row{
 })
 ```
 
-### Accessibility settings
+#### Accessibility settings
 
 The UI follows the [accessibility settings](accessibility.md) of the system without any code:
 
@@ -3640,7 +3642,7 @@ The UI follows the [accessibility settings](accessibility.md) of the system with
 - While the system forces its own colors, it draws every color role in one of those colors, as the `forcedColors` of the theme maps them, until the app gives colors of its own with `ui.setForcedColors`.
 - Its text follows the text size of the system along the curve of the system, so each step of the type scale grows by its own factor, until the app sets a text scale of its own with `ui.setTextScale`. A node bounds the growth of its text with `maxTextScale`.
 
-### ui.setForcedColors(colors)
+#### ui.setForcedColors(colors)
 
 Draws every color role of the themes in forced colors that the app gives, by the meaning of each role, as the UI does while the system forces its own colors, such as for a contrast mode of the app or to check how it looks in that mode. The `colors` table gives every color of the system, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, and `'system'` follows the colors that the system forces again, which is how the UI starts. A table without a color raises `The forced colors of the UI need the color "<name>".`.
 
@@ -3651,7 +3653,7 @@ ui.setForcedColors({canvas = '#000000', canvasText = '#FFFFFF', linkText = '#FFF
 ui.setForcedColors('system')
 ```
 
-### ui.setTextScale(scale)
+#### ui.setTextScale(scale)
 
 Sets how much larger the text of every GUI draws than the font sizes of its theme and styles. The `scale` is a number from 0.5 to 4, or `'system'`. The value `'system'` follows the text size of the system, as [`accessibility.settings().textScale`](accessibility.md#accessibilitysettings) reports it, and it is how the UI starts. Controls grow with their text, so a layout made for the normal size keeps its text inside its controls. Any other value raises `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.`.
 
@@ -3662,7 +3664,7 @@ local ui = require('haylen.ui')
 ui.setTextScale(preferences.get('textScale', 'system'))
 ```
 
-### ui.textScale()
+#### ui.textScale()
 
 Returns the text scale the UI draws with, and whether it follows the system.
 
@@ -3673,11 +3675,11 @@ local scale, followsSystem = ui.textScale()
 print('Text draws at ' .. scale .. ' times its size.')
 ```
 
-## Inspecting GUIs
+### Inspecting GUIs
 
 These functions show the development tools what the GUIs hold, so a tool or a test finds why a node sits where it sits, looks the way it looks or takes the focus. The [developer tools guide](../tools/developer-tools.md#the-gui-inspector) explains how to use them. The tree and the style of one GUI come from its methods [`gui:inspect`](#guiinspect) and [`gui:inspectStyle`](#guiinspectstyleid). Sizes and positions are in the design coordinates of screen canvases, like `gui:bounds`. A UI that nobody inspects records nothing, so these tools cost nothing until they are on.
 
-### ui.setInspecting(inspecting)
+#### ui.setInspecting(inspecting)
 
 Turns the inspector of the GUIs on or off. While it is on, every node records the clip it draws in, which [`gui:inspect`](#guiinspect) reports, and the events of the nodes join the [event log](#uieventlog). Turning it off clears the log.
 
@@ -3687,7 +3689,7 @@ local ui = require('haylen.ui')
 ui.setInspecting(true)
 ```
 
-### ui.inspecting()
+#### ui.inspecting()
 
 Returns `true` while the inspector of the GUIs is on.
 
@@ -3697,7 +3699,7 @@ local ui = require('haylen.ui')
 print('The inspector is ' .. (ui.inspecting() and 'on' or 'off') .. '.')
 ```
 
-### ui.setLayoutBoundsVisible(visible)
+#### ui.setLayoutBoundsVisible(visible)
 
 Draws the layout of every node over the GUIs, or stops drawing it. The margin of a node shades in orange, its padding in green, its border box outlines in blue, and a clip that cuts the node outlines in red, so a node that takes more or less room than you expect shows at once.
 
@@ -3707,7 +3709,7 @@ local ui = require('haylen.ui')
 ui.setLayoutBoundsVisible(true)
 ```
 
-### ui.layoutBoundsVisible()
+#### ui.layoutBoundsVisible()
 
 Returns `true` while the layout of the nodes draws over the GUIs.
 
@@ -3717,7 +3719,7 @@ local ui = require('haylen.ui')
 ui.setLayoutBoundsVisible(not ui.layoutBoundsVisible())
 ```
 
-### ui.focusPath()
+#### ui.focusPath()
 
 Returns the path of the focus, or `nil` when no mounted GUI holds it. The field `gui` is the [`Gui`](#gui) that holds it, `nodes` lists the nodes from the root of that GUI to the focused node, each a table with its `kind` and its `id`, which is `nil` for a node without one, and `item` and `part` tell the item and the part of a [collection](#uicollectionproperties) cell that holds the focus, as in [`ui.focused`](#uifocused).
 
@@ -3735,7 +3737,7 @@ if path then
 end
 ```
 
-### ui.focusTargets()
+#### ui.focusTargets()
 
 Returns the controls that the focus could move to in the last frame, in the order they drew. Each target is a table with its `gui`, the `id` of its node, the `item` and the `part` of a collection cell, its `bounds`, and the booleans `focused` for the target that holds the focus, `playArea` for a [play area](#uiplayareaproperties), `shown` for a target that the screen shows and `editable` for a field that takes text. A tool draws them to show where the arrows, the gamepad and the remote can go.
 
@@ -3749,7 +3751,7 @@ for _, target in ipairs(ui.focusTargets()) do
 end
 ```
 
-### ui.eventLog()
+#### ui.eventLog()
 
 Returns the events that the nodes reported while the inspector was on, the oldest first, up to the newest 200. Each event is a table with the `frame` it came in, the `kind` and the `id` of its node, its `name` as handlers hear it, its fields in `value`, and the `item` and the `index` of a collection cell that reported it.
 
@@ -3761,7 +3763,7 @@ for _, event in ipairs(ui.eventLog()) do
 end
 ```
 
-### ui.clearEventLog()
+#### ui.clearEventLog()
 
 Empties the [event log](#uieventlog).
 
@@ -3771,7 +3773,7 @@ local ui = require('haylen.ui')
 ui.clearEventLog()
 ```
 
-### ui.counters()
+#### ui.counters()
 
 Returns how much work the UI did in the last frame, so a frame that lays out or paints more than it should shows in numbers. The table holds three groups:
 
@@ -3795,11 +3797,11 @@ local counters = ui.counters()
 print(counters.layout.measures .. ' measures and ' .. counters.paint.records .. ' records in the last frame.')
 ```
 
-## Collections
+### Collections
 
 A [`collection`](#uicollectionproperties) builds its cells from templates and binds them to the items of the app. This section describes the types, templates and bindings that the property `types` holds, how the player reorders items, and complete examples. The [`UiCollection`](#uicollection) gives a collection its items, and a [`UiCell`](#uicell) is one of its cells. The [long lists guide](../ui/ui.md#long-lists) explains the ideas behind them.
 
-### Types and templates
+#### Types and templates
 
 Each entry of `types` names a type and holds its definition. Every item names its type in its `type` field. A collection of one type does not need it.
 
@@ -3818,7 +3820,7 @@ A template is a node tree with two keys that only templates take:
 
 Templates do not hold a `scroll` or another `collection`, whose offsets and nested items a cell cannot reuse. The cells of a collection never count against the node limit of their GUI.
 
-### Bindings
+#### Bindings
 
 Bindings write back. When the player changes a bound property, such as the `checked` of a toggle bound to `on`, the collection stores the new value in that field of the item. It does so before the handlers of the event run. So the handlers read the item already changed, and the next bind of the item shows it.
 
@@ -3826,7 +3828,7 @@ Before a cell shows another item, every part takes the values of its template ag
 
 A binder, which [`collection:setBinder`](#collectionsetbindertype-binder) registers, fills in what a binding cannot express. Binders and page loaders run before the GUIs draw, once per frame. Lua code may change the properties of nodes while a binder or a page loader runs, but not the items of the collection or the nodes of its GUI.
 
-### Reordering
+#### Reordering
 
 A collection with `reorderable = true` lets the player move its items. It reports each move as `reorder` and does not change the items itself. The app moves the item in its data, usually with `collection:move(event.from, event.to)`, and the other items slide to their new places.
 
@@ -3848,7 +3850,7 @@ end})
 gui:collection('tasks'):setItems(tasks)
 ```
 
-### Template errors
+#### Template errors
 
 The collection reports these errors when the GUI mounts or a `set` changes it:
 
@@ -3870,7 +3872,7 @@ The collection reports these errors when the GUI mounts or a `set` changes it:
 
 An item whose bound value a part does not accept stops the app when its cell binds. The message is `The item "<item>" gives the part "<part>" a value it does not accept.`, followed by the property error. For a node without a part, it names `a "<kind>" of its cell` instead.
 
-### Examples
+#### Examples
 
 A chat of mixed message types with a binder:
 
@@ -4031,6 +4033,783 @@ entries:setPages{count = 100000, pageSize = 100, load = function(first, count)
 end}
 
 entries:scrollTo(50000, {align = 'center', animated = false})
+```
+
+### GUIs
+
+A GUI is a mounted tree of nodes. This section lists the functions that build and mount trees, the format of a tree, the values that properties take and how handlers receive events. The [UI guide](../ui/ui.md#mount-a-gui) explains how a GUI lives with its scene.
+
+#### ui.mount(tree, options)
+
+Builds a GUI from the node table `tree`, shows it and returns its [`Gui`](#gui). Several GUIs can be mounted at once. The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `placement` | string | `'safe'` | The value `'safe'` lays out the root inside the safe area of the screen, away from notches and system bars. The value `'screen'` lays it out over the whole visible screen. A screen of the [navigation](#navigation) lays out in the area of its stack instead. |
+| `layer` | integer | `0` | GUIs draw in ascending layer order. GUIs on the same layer draw in the order they were mounted, so a later GUI covers an earlier one with everything it holds, the content of its scrolls included. It also takes the pointer over its controls, its surfaces, such as cards and panels, and its scroll areas, so a press there never reaches the GUIs under it, while a press elsewhere still does. |
+| `owner` | table or userdata | none | Closes the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
+| `sharedFocus` | boolean | `false` | Joins the navigation space of the other GUIs that share the focus, as [`gui.sharedFocus`](#guisharedfocus) describes. |
+
+A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:close()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
+
+The root fills the whole area when its `align` is `'stretch'`, which is the default of containers. With `'start'`, `'center'` or `'end'`, the root keeps its measured size and sits at the top left, the center or the bottom right of the area. Mounting publishes the `guiMounted` event of [`haylen.events`](events.md) with the table `{gui}`.
+
+An unknown option raises `Unknown option "<key>".`. A placement other than `safe` or `screen` raises `The "placement" option must be "safe" or "screen". A screen of a navigation stack lays out in the area of its stack.`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. A tree that breaks the [screen format](#screen-format), or has an invalid property, raises an error that names the problem, and nothing is mounted. Examples are `There is no UI component kind named "spaceship".` and `The property "width" of a "label" must be a non-negative number or "auto".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.row{
+    align = 'start',
+    padding = 16,
+    gap = 12,
+    ui.icon{image = 'ui/wood.png'},
+    ui.label{id = 'wood', text = 0},
+}, {placement = 'screen', layer = 1})
+```
+
+```lua
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+scene.push({
+    enter = function(self)
+        ui.mount(ui.label{text = 'Level 1'}, {owner = self})
+    end,
+})
+```
+
+#### ui.node(kind, properties)
+
+Returns a node table of the kind `kind`. It sets `kind` on the `properties` table and returns that same table, or a new table when `properties` is left out. It is the long form of `ui.<kind>{...}`, for when the kind comes from a variable. An unknown kind raises `There is no UI component kind named "<kind>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local kind = 'button'
+local tree = ui.node('column', {
+    id = 'list',
+    children = {ui.node(kind, {text = 'First'}), ui.node(kind, {text = 'Second'})},
+})
+local gui = ui.mount(tree)
+```
+
+#### ui.&lt;kind&gt;(properties)
+
+Every component kind is also a function of the module, so `ui.button{text = 'Play'}` is the same as `ui.node('button', {text = 'Play'})`. Reading any other missing name from the module raises `The module "haylen.ui" has no member "<name>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local card = ui.card{
+    ui.sectionTitle{text = 'Inventory'},
+    ui.label{text = 'Empty'},
+}
+ui.mount(card)
+```
+
+#### ui.kinds()
+
+Returns a sorted list of the names of every component kind: the 71 kinds of this page, and the kinds that C++ plugins register.
+
+```lua
+local ui = require('haylen.ui')
+
+for _, kind in ipairs(ui.kinds()) do
+    print(kind)
+end
+```
+
+#### ui.on(name, listener, options)
+
+With `name` set to `'event'`, calls `listener(event)` for every event of every mounted GUI, with the same table that [handlers](#events-and-handlers) receive. It returns a `haylen.Connection`, whose `disconnect()` method stops the listener and whose `connected` property is `true` until then. Listeners run before the handlers of the node. Use it for screens loaded from JSON, for a sound on every click, or for analytics. The field `event.gui` is `nil` for GUIs that C++ code mounted.
+
+The table `options` is optional and takes `owner`, a table or userdata. The listener ends when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). Without an `owner`, the listener takes the default owner. Any other `name` raises `The module "haylen.ui" has no event "<name>". Its only event is "event".`. An unknown key raises `Unknown option "<key>".`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. An error inside a listener stops the app and shows the error screen with the message and its stack trace.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local ui = require('haylen.ui')
+
+local click = assets.load('sfx/click.wav')
+local sounds = ui.on('event', function(event)
+    if event.name == 'click' then
+        audio.play(click, {bus = 'ui'})
+    end
+end)
+```
+
+```lua
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+local shop = {}
+
+function shop:enter()
+    ui.on('event', function(event)
+        if event.name == 'click' then
+            print('Clicked ' .. event.id .. '.')
+        end
+    end, {owner = self})
+end
+
+scene.push(shop)
+```
+
+#### Screen format
+
+A node is a table with these keys, and the same shape works as JSON.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | The component kind, one of the kinds of this page. It is required. |
+| `id` | string | The optional name of the node, unique within the GUI and not empty. The methods `set`, `replaceChildren`, `get`, `bounds` and `command` find nodes by it. Ids that start with `#` are reserved for the engine. |
+| `children` | list of nodes | The child nodes, for kinds that hold children. |
+| any other key | depends on the kind | A property of the kind: a [common property](#common-properties) or a property of its own. |
+| `onX` | function | In Lua only, a [handler](#events-and-handlers) for the event `x`. |
+
+In Lua, the children can also go in the array part of the node, so trees read like `ui.column{ui.label{...}, ui.button{...}}`. A node takes its children from `children` or from its array part, never from both.
+
+A GUI has at most 64 levels, the root included, and 20000 nodes. The count covers the whole GUI when `replaceChildren` adds children. A node table that holds itself, such as `c[1] = c`, raises the same error instead of nesting without end. Every property is checked when the tree is built, so a misspelled key or a wrong value raises an error instead of being ignored.
+
+These errors come from invalid trees:
+
+- `A UI node needs a kind.` and `There is no UI component kind named "<kind>".`
+- `The id of a "<kind>" must be a non-empty string.`, which reads `of an "<kind>"` for a kind that starts with a vowel, and `The UI id "<id>" is used more than once.`
+- `UI ids starting with "#" are reserved for nodes the engine names.`
+- `The children of a "<kind>" must be a list.` and `The component kind "<kind>" takes at most <count> children.`
+- `A UI node takes children either in its "children" list or in its array part, not both.`
+- `UI node keys must be strings.` and `A UI node with handlers needs a string id.`
+- `A GUI is limited to 64 levels and 20000 nodes.`
+- `The property "<key>" of a "<kind>" does not exist.` for an unknown property, and the value errors that [value types](#value-types) lists.
+
+Screens can live in JSON files in the package assets. Handlers cannot be written in JSON, so the app attaches them with `set` after mounting.
+
+```json
+{
+    "kind": "column",
+    "align": "center",
+    "gap": 24,
+    "children": [
+        {"kind": "label", "text": {"key": "menu.title"}, "font": "title"},
+        {"kind": "button", "id": "play", "text": {"key": "menu.play"}, "variant": "primary"},
+        {"kind": "button", "id": "quit", "text": {"key": "menu.quit"}}
+    ]
+}
+```
+
+```lua
+local assets = require('haylen.assets')
+local ui = require('haylen.ui')
+
+local menu = ui.mount(assets.json('ui/main-menu.json'))
+menu:set('play', {onClick = function() print('Play.') end})
+menu:set('quit', {onClick = function() print('Quit.') end})
+```
+
+Lua has no separate empty list, so an empty table converts to an empty JSON object. List properties accept an empty object as an empty list: `items`, `rows`, `columns`, `buttons`, `expanded`, the `children` of tree items and the `cells` of table rows. So `{}` works in Lua, and a JSON file with an empty list keeps working after it passes through Lua. Both `children = {}` and `replaceChildren(id, {})` work too.
+
+#### Value types
+
+The tables of properties name these types.
+
+| Type | Accepted values |
+| --- | --- |
+| text | A string, a number, or a translation such as `{key = 'menu.play', args = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. |
+| color | A string `'#RRGGBB'` or `'#AARRGGBB'`, such as `'#FF2E7D32'`. |
+| theme color | The name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. |
+| length | A non-negative number, or `'auto'` to let the content decide. |
+| insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
+| sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
+| image | A path relative to the package `content/` folder, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
+| tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
+| variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
+| items | A list of [items](#items). |
+
+An image path names an image file, such as a `.png` or a `.jpg`, or an SVG document that ends in `.svg`. Images load in the background, and a component draws nothing in their place until they arrive. An image file measures its size in pixels. An SVG document measures the size that its view box, or its width and height, give it. The UI rasterizes an SVG document for the pixels it covers on the screen, so it stays sharp at every size, scale and density. The color `currentColor` paints white in an SVG document. So `ui.icon` tints the parts that use it with its `color`, and toolbar and icon buttons and the pictures of [items](#items) tint them like their text. The `iconColor` of a button or an item tints them with a theme color. An image that fails to load stops the app with `The UI image "<path>" could not be loaded.`, followed by the reason.
+
+A value of the wrong type raises an error that names the key and the kind, such as `The property "<key>" of a "<kind>" must be "true" or "false".`. A kind that starts with a vowel reads as `of an "<kind>"`. The endings are these:
+
+- `must be "true" or "false".`, `must be a string.`, `must be a number.` and `must be a whole number.`
+- `must be at least <minimum>.` and `must be from <minimum> to <maximum>.`
+- `must be a color such as "#FF2E7D32".` and `must name a theme color such as "accent" or "textMuted".`
+- `must be <names>.` for a name outside its list, such as `must be "start", "center", "end", "stretch" or "baseline".`
+- `must be a non-negative number or "auto".` and `must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".`
+- `must be text, a number or a translation such as "{key = 'menu.play'}".`
+
+#### Items
+
+Kinds that offer choices take an `items` list: `tabs`, `accordion`, `menuButton`, `radioGroup`, `combo`, `segmentedControl`, `stepper`, `list`, `tree` and `contextMenu`. Every item is a table with a unique `id`. The section of each kind says which keys it uses.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | required | The name of the item, not empty. It is unique within the list, and within the whole tree for `tree`. Selection properties such as `selected` refer to it. |
+| `text` | text | none | The text of the item. |
+| `caption` | text | none | A second line under the text, which `list` and `tree` show. |
+| `image` | image | none | A picture before the text, which `list`, `tree` and the menus of `menuButton`, `combo` and `contextMenu` show. |
+| `iconColor` | theme color or `false` | the color of the text | The tint of the picture. Without it, the picture takes the color of the text of its item in every theme and state, so an SVG icon drawn with `currentColor` follows the theme. The value `false` keeps the colors of the picture, such as a painted icon or an image made at run time. |
+| `enabled` | boolean | `true` | A disabled item cannot be picked. |
+| `children` | list of items | none | Nested items, which only `tree` takes. |
+
+Item errors name the property and the kind:
+
+- A repeated id raises `The property "items" of a "<kind>" uses the item id "<id>" more than once.`.
+- An item without an id raises `The property "items" of a "<kind>" needs a non-empty id for every item.`.
+- An item that is not a table raises `The property "items" of a "<kind>" must hold objects with an id.`.
+- Nested items outside a tree raise `The property "items" of a "<kind>" cannot nest items, which only a tree does.`.
+- Tree children that are not a list raise `The property "items.children" of a "tree" must be a list of items.`.
+- An `iconColor` that is neither a theme color nor `false` raises `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.list{
+    items = {
+        {id = 'wood', text = 'Wood', caption = 'Used for walls', image = 'ui/wood.png', iconColor = false},
+        {id = 'stone', text = 'Stone', image = 'icons/stone.svg'},
+        {id = 'gold', text = 'Gold', image = 'icons/coin.svg', iconColor = 'warning', enabled = false},
+    },
+})
+```
+
+#### ui.setImage(name, source)
+
+Gives an image made at run time a name, which every image value of the UI takes, in place of the image that had that name. An image, an icon, an avatar, an image button, the icon of a button or the picture of a list item then shows it like a file of the package. The `source` is one of these:
+
+- A `Texture`.
+- A `RenderTarget`, whose texture shows what the target renders every frame, such as a minimap or a portrait of the player. A render target holds colors premultiplied by their alpha, so its soft edges show darker unless its clear color is opaque.
+- A `VectorImage`, which rasterizes for the pixels it covers, like an SVG file.
+- An `Image`, which becomes a texture with the image filter of the theme.
+
+Names start with `@`, which no path of the package does. Another name raises `A UI image made at run time has a name that starts with "@", such as "@minimap", not "<name>".`. A component that shows a name that nothing gives stops the app with `The UI image "@name" could not be loaded. No image of that name was set with "ui.setImage".`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+local minimap = graphics.newRenderTarget(240, 160)
+local camera = graphics2d.newCamera()
+ui.setImage('@minimap', minimap)
+ui.mount(ui.image{image = '@minimap', width = 240, height = 160, radius = 12})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginTarget(minimap, camera, {clear = '#FF1B5E20'})
+        graphics2d.drawCircle(0, 0, 8, '#FFFFEB3B')
+    end,
+})
+```
+
+#### ui.removeImage(name)
+
+Takes the name away from the image made at run time that had it. A component that still shows the name then stops the app with the error of a missing name, as [`ui.setImage`](#uisetimagename-source) describes.
+
+```lua
+local graphics = require('haylen.graphics')
+local ui = require('haylen.ui')
+
+ui.setImage('@portrait', graphics.newRenderTarget(128, 128))
+local hud = ui.mount(ui.image{id = 'portrait', image = '@portrait'})
+
+hud:set('portrait', {visible = false})
+ui.removeImage('@portrait')
+```
+
+#### Events and handlers
+
+Components report what the player does as events. A key of a node table is a handler when it starts with `on` followed by an upper-case letter and holds a function. It answers the event named by the rest of the key, with a lower-case first letter: `onClick` answers `click` and `onChange` answers `change`. A handler key that holds anything other than a function is read as a property, and raises `The property "<key>" of a "<kind>" does not exist.`. The engine does not check that the kind reports the event, so a handler for an event the kind never reports is never called.
+
+A node with handlers and no `id` gets an id from the engine, such as `#1`, which handlers see as `event.id`. The method `gui:set` adds or replaces handlers, `gui:removeHandler` removes one, and the handlers of a node leave with it. A handler receives one table with the values of the event plus these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The id of the node that reported the event. |
+| `name` | string | The name of the event, such as `'click'`. |
+| `gui` | Gui | The GUI that holds the node, so a handler can change it through `event.gui:set`. |
+
+Event values never use the names `id`, `name` and `gui`. So the item of a `select` arrives as `event.item`, and the button of an `answer` as `event.button`, next to the node id in `event.id`. The section of each kind lists the events it reports. Every node also reports `focus` and `blur` as the focus comes and goes. A node with `focusScope` and the root of a GUI hear `cancel`.
+
+The GUIs collect events while they draw. The handlers receive them once per frame, in the engine update of the next frame, before the scenes update. An error inside a handler stops the app and shows the error screen with the message and its stack trace.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    ui.checkbox{id = 'music', text = 'Music', checked = true, onChange = function(event)
+        print(event.id .. ' ' .. event.name .. ' ' .. tostring(event.checked))
+    end},
+    ui.slider{id = 'volume', value = 0.8, onChange = function(event)
+        event.gui:set('music', {text = 'Music ' .. math.floor(event.value * 100 + 0.5) .. '%'})
+    end},
+})
+```
+
+#### The events of every kind
+
+Every node reports these events. The events `focus` and `blur` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of [`ui.on`](#uionname-listener-options) for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
+
+| Event | Values | When |
+| --- | --- | --- |
+| `focus`, `blur` | none | The node took the focus or lost it. |
+| `mount` | none | The node joined a mounted GUI, because its GUI mounted or `replaceChildren` added it. It reports in the update after the GUI next draws. |
+| `unmount` | none | The node left its GUI, because the GUI unmounted or `replaceChildren` removed the node. It runs at once, before `unmount` or `replaceChildren` returns, since the handlers of a node end with it. A node reports it only after it reported `mount`. An error in the handler shows the error screen without stopping the change. |
+| `show` | none | The node draws again after a frame in which it did not. That happens when it first draws, when it or a node around it becomes visible, when its tab or page shows, or when its GUI or scene shows again. |
+| `hide` | none | The node stopped drawing, the opposite of `show`. A node that stops drawing while hovered or pressed first reports `hover` with `hovered = false`, and `release` with `inside = false`. |
+| `hover` | `hovered` (boolean), `device` (`'mouse'`, `'touch'` or `'pen'`) | The pointer moved over the node or away from it. A pen that hovers above the screen hovers the node with `device = 'pen'`. |
+| `move` | `x`, `y` (numbers), `hovering` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved over the node while it pressed no button of the node, such as the mouse or a pen that hovers above the screen, which sets `hovering`. A press of the node reports `drag` instead. |
+| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A mouse button, a finger or a pen pressed the node. |
+| `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
+| `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
+| `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
+| `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
+| `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
+| `dragEnter` | `type`, `source`, `sourceItem` (strings) | A payload of a type that the node `accepts` came over it, under the pointer or under the focus that carries it. |
+| `dragOver` | `x`, `y` (numbers) | The pointer moved a payload that the node accepts over it. |
+| `dragLeave` | none | The payload left the node without dropping on it. |
+| `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
+
+Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
+
+```lua
+local math2d = require('haylen.math')
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    ui.label{id = 'readout', text = 'Drag the card.'},
+    ui.card{id = 'card', width = 240, height = 160, anchor = 'center',
+        onPress = function(event) event.gui:set('readout', {text = 'Pressed with ' .. event.button .. '.'}) end,
+        onDrag = function(event)
+            local shape = event.gui:transform('card')
+            shape.offset = shape.offset + math2d.vec2(event.deltaX, event.deltaY)
+        end,
+        onRelease = function(event) event.gui:set('readout', {text = event.inside and 'Dropped on the card.' or 'Dropped outside.'}) end,
+        onHover = function(event) event.gui:set('card', {style = event.hovered and {colors = {raised = '#FF343B52'}} or {}}) end,
+        onScroll = function(event) print('Scrolled ' .. event.deltaY .. '.') end,
+        onMove = function(event)
+            if event.hovering then print(string.format('A pen hovers at %.0f, %.0f.', event.x, event.y)) end
+        end,
+        onShow = function() print('The card shows.') end,
+        onMount = function() print('The card joined the GUI.') end,
+        onUnmount = function() print('The card left the GUI.') end,
+    },
+})
+```
+
+#### Keys of a node
+
+Keys and navigation actions go first to the node with the focus, then to its parent and on out to the root of its GUI. The first node that takes one keeps it. So a node that lists `'enter'` in its `keys` hears enter while the focus is on it or on any node inside it, and the focused control does not press. A node that takes a key or an action as it goes down hears it repeat and go up, also when the focus moves away meanwhile. A node that hides while it holds a key hears it go up at once, and the key stays with the UI until the player lets it go. What no node takes moves the focus, presses the focused control or goes back, and the game hears the rest. While the focus is on a node that names a key, the game does not hear that key. A disabled node takes no new key, and while a control edits, such as a text field that the player types in, the keys, the text and the actions go to that control alone, never to the nodes around it, and what it leaves, such as Tab, moves the focus.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{id = 'editor', keys = {'f2', 'delete'}, actions = {'uiMenu'},
+    onKey = function(event)
+        if event.down and not event['repeat'] then
+            print('The editor took ' .. event.key .. '.')
+        end
+    end,
+    onAction = function(event)
+        if event.down then
+            print('The editor opens its menu.')
+        end
+    end,
+    ui.textField{id = 'title', text = 'Untitled'},
+    ui.button{id = 'save', text = 'Save'},
+})
+```
+
+### Navigation
+
+The navigation shows the screens of an app: stacks that push and pop screens in the area of a node of a frame, tabs that each keep a stack, a split of a list and its detail, presentations over everything, such as sheets, popovers, drawers, dialogs and the alerts and action sheets that the engine builds, the toasts, snackbars and banners above them all, and the routes that turn links into the state of the navigation. The [navigation guide](../ui/navigation.md) explains the model, when to use each part and how they fit together.
+
+#### ui.Screen
+
+The base class of screens, for [`haylen.class`](haylen.md). A screen is a table with a `build` method, which returns the node table of its GUI, and optional hooks. A plain table with a `build` method is a screen too.
+
+| Hook | When it runs |
+| --- | --- |
+| `build(self)` | Once, the first time the screen shows. It returns the node table of its GUI. |
+| `appear(self)` | The screen starts to show, as it comes on top of its stack, the screens above it leave, its tab shows again or its presentation opens. |
+| `appeared(self)` | Its transition ended, and input reaches it. |
+| `disappear(self)` | The screen starts to leave the screen. |
+| `disappeared(self)` | The screen no longer shows. |
+| `update(self, dt)` | Every frame while the screen draws, with the real time of the frame in seconds. |
+| `render(self)` | Every frame while the screen draws, before the UI draws. |
+| `back(self)` | The person is about to take the screen away: the system back, or for a presented screen a tap on the backdrop or a drag that dismisses it. Returning `true` keeps it, such as to ask first whether to drop unsaved work. |
+| `remove(self)` | The screen left its stack or its presentation for good. Everything it owns ends right after, and its GUI unmounts. |
+
+The engine sets these fields on the table:
+
+| Field | Value |
+| --- | --- |
+| `gui` | The [`Gui`](#gui) of the screen, once it is built. It shares the focus with the GUIs around it. |
+| `stack` | The [`NavigationStack`](#navigationstack) that holds the screen, or `nil`. |
+| `presentation` | The [`Presentation`](#presentation) that shows the screen, or `nil`. |
+
+A failing hook goes to the error screen as a failure of the lifecycle. A `build` method that is missing raises `A screen needs a "build" method that returns the node table of its GUI.`, and one that returns something else raises `The "build" method of a screen must return a node table, not <type>.`, both on the error screen.
+
+```lua
+local haylen = require('haylen')
+local ui = require('haylen.ui')
+
+local Settings = haylen.class('Settings', ui.Screen)
+
+function Settings:build()
+    return ui.column{ui.label{text = 'Settings', font = 'title'}, ui.toggle{id = 'sound', text = 'Sound', value = true}}
+end
+
+function Settings:appeared()
+    print('Settings shows.')
+end
+```
+
+#### Transitions
+
+Every function that changes a stack or a presentation takes a transition table as its last argument.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `effect` | string | `'slide'` | `'slide'` moves the screens along the reading direction, `'fade'` cross fades them, `'rise'` brings the screen up from the bottom of the screen and takes it back down, and `'none'` changes at once. |
+| `duration` | number | `0.3` | Seconds. Zero changes at once. |
+| `ease` | easing | `'cubicOut'` | The [easing](tween.md#easing) of the motion. |
+
+While the system asks for reduced motion, a slide and a rise cross fade instead. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
+
+#### ui.newNavigationStack(options)
+
+Creates a stack of screens in the area of the node `id` of the mounted GUI `gui` and returns its [`NavigationStack`](#navigationstack). Only its top screen shows. The stack lives until it closes, its owner ends or its GUI unmounts.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `gui` | `Gui` | required | The GUI whose node holds the area, such as the frame of the app or the GUI of a screen. |
+| `id` | string | required | The id of the node. |
+| `root` | screen | none | The first screen, which shows at once. |
+| `owner` | table or userdata | the default owner | Closes the stack when it ends, like the [owners of `haylen.events`](events.md#owners). |
+| `onChange` | function | none | Hears every change of the list of screens with the table `{stack, top, size}`. |
+
+A table with another key raises `Unknown option "<key>".`. A missing GUI raises `A navigation stack names the GUI that holds its area with "gui".`, a missing id raises `A navigation stack names the node of its area with "id".`, a GUI that is not mounted raises `The GUI of a region must be mounted.` and an id that the GUI lacks raises `The GUI of the region has no node with the id "<id>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local frame = ui.mount(ui.column{gap = 0, ui.row{height = 96, ui.label{id = 'title', text = 'Home'}}, ui.column{id = 'middle', grow = 1}}, {sharedFocus = true})
+local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), onChange = function(event)
+    frame:set('title', {text = event.top.title})
+end}
+```
+
+#### ui.newNavigationTabs(options)
+
+Creates tabs that each keep a stack in the area of the node `id` of the mounted GUI `gui`, and returns their [`NavigationTabs`](#navigationtabs). The stack of a tab builds its root screen the first time the tab shows.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `gui` | `Gui` | required | The GUI whose node holds the area. |
+| `id` | string | required | The id of the node. |
+| `tabs` | list | required | The tabs, each a table `{id = 'home', root = function() return Home() end}`, whose function makes the root screen. |
+| `selected` | string | the first tab | The tab that shows first. |
+| `owner` | table or userdata | the default owner | Closes the tabs when it ends. |
+| `onChange` | function | none | Hears every change of the selected tab with the table `{selected, previous}`. |
+
+A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An `onChange` that is not a function raises `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
+
+```lua
+local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {
+    {id = 'home', root = function() return Home() end},
+    {id = 'library', root = function() return Library() end},
+}}
+```
+
+#### ui.newNavigationSplit(options)
+
+Creates a list and its detail and returns their [`NavigationSplit`](#navigationsplit). Expanded, the list shows in the `primary` area and the detail in the `detail` area. Collapsed, the detail screens move on top of the list in the `primary` area.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `primary` | table | required | The area of the list, `{gui = frame, id = 'list'}`. |
+| `detail` | table | required | The area of the detail, `{gui = frame, id = 'detail'}`. |
+| `root` | screen | required | The screen of the list. |
+| `placeholder` | function | none | Makes the screen that shows in the detail area while nothing is picked. |
+| `collapsed` | boolean | `false` | Whether the split starts collapsed. |
+| `owner` | table or userdata | the default owner | Closes the split when it ends. |
+
+A missing area raises `A navigation split names the area of its list with "primary", such as {gui = frame, id = "list"}.` or the same sentence for `detail`, a missing root raises `A screen is a table with a "build" method, not nil.` and a placeholder that is not a function raises `The "placeholder" option is a function that returns a screen.`.
+
+```lua
+local split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox(), placeholder = function() return Pick() end}
+split:showDetail(Chat(person))
+```
+
+#### ui.present(screen, options)
+
+Presents a screen over everything the app shows and returns its [`Presentation`](#presentation). A modal presentation takes the input and the focus of the GUIs under it until it leaves, and the focus goes back where it was. Screen readers reach only it and what lies above it meanwhile. The table `options` is optional. The [navigation guide](../ui/navigation.md#presentations-open-a-new-flow) explains when to use each style.
+
+| Style | What it is |
+| --- | --- |
+| `'sheet'` | A surface of the theme `panel` color that rises from the bottom. On a compact screen it fills the width and rests at one of its `detents`. On a wide screen a `'form'` sheet floats as a rounded card in the middle without a grabber, as tall as its screen measures when every detent is `'fit'` or a number and otherwise as tall as `maxHeight`, and a `'page'` sheet rests at its detents along the bottom with a bounded width. |
+| `'fullScreen'` | A surface of the theme `background` color over the whole screen, which lays out the screen in the safe area. |
+| `'dialog'` | The screen fades in over the dimmed screen and lays out in the safe area, where it draws its own card, usually a [`dialog`](#uidialogproperties). |
+| `'drawer'` | A panel the height of the screen that slides in from the start edge, the right edge of a right-to-left interface. |
+| `'popover'` | A floating card with an arrow under or over the node of `anchor`, as tall as its screen measures. On a compact screen it is a sheet. |
+
+A screen is compact while its safe area is narrower than 824 UI units, or than the 618 points that those units span in the `'physical'` [scale mode](#uisetscalemodemode), such as a phone in portrait whatever the scale of its UI.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `style` | string | `'sheet'` | One of the styles above. |
+| `transition` | table | a rise, a slide for a drawer, or a fade of 0.2 seconds for a dialog and a popover | The [transition](#transitions) of the presentation and of its dismissal. |
+| `dismissible` | boolean | `true` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
+| `modal` | boolean | `true` | The value `false` leaves the input and the focus of the app to the GUIs under a sheet, which draws no backdrop, such as the queue of a player that stays open while the person browses. Only a sheet can be not modal. |
+| `detents` | list | `{'large'}` | The heights a sheet rests at, from the lowest to the highest: `'medium'` for half the screen, `'large'` for nearly all of it, `'fit'` for the height its screen measures, or a number, the height of its screen in UI units. |
+| `detent` | integer | `1` | The place in `detents` of the detent the sheet opens at. |
+| `grabber` | boolean | `true` with more than one detent | Shows the grabber along the top of a sheet that rests at its detents, which a drag moves and a tap moves to the next detent. A card on a wide screen has none. |
+| `size` | string | `'form'` | How a sheet shows on a wide screen: `'form'` or `'page'`. |
+| `maxWidth` | number | `760` | The widest that a form sheet grows on a wide screen, in UI units. |
+| `maxHeight` | number | `1000` | The tallest that a form sheet grows on a wide screen, in UI units. |
+| `width` | number | `480` for a popover, `560` for a drawer | The width of a popover and of a drawer, in UI units. A drawer takes at most 85 percent of the screen. |
+| `anchor` | table | none | The node a popover points at, `{gui = gui, id = 'share'}`. |
+| `color` | color | the theme color | The color of the surface, such as a dark stage behind pictures. |
+| `owner` | table or userdata | the default owner | Dismisses the presentation at once when it ends. |
+| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the presentation left and its screen was removed. The reason is `'dismissed'` when the app dismissed it, `'person'` when the person did, and `'replaced'` when a link of the router replaced what the person was doing. |
+| `onDetentChange` | function | none | Hears the table `{presentation, detent}` when a sheet rests at another detent. |
+
+A drag on the grabber, or on a part of the surface that no control takes, moves a sheet between its detents and glides it to the detent nearest to where it was heading. A sheet dragged well below its lowest detent, a card dragged down, and a drawer dragged toward its edge are dismissed, after the screen agreed through its `back` hook, and otherwise they glide back. On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over them. While the system asks for reduced motion, a slide and a rise cross fade instead.
+
+The backdrop takes the theme `overlay` color. A screen that a stack or another presentation holds raises `The screen already shows in a navigation stack or in a presentation.`, a width or height that is not finite and positive raises `The widths and heights of a presentation must be finite and positive.`, a detent that is not one of the names or a number raises `A detent is "medium", "large", "fit" or a height in UI units, not <value>.`, an empty list of detents raises `A sheet needs at least one detent.`, a detent height that is not finite and positive raises `The height of a detent must be finite and positive.`, a `detent` out of the list raises `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.`, a presentation other than a sheet that is not modal raises `Only a sheet can leave the input of the app under it, so only a sheet can be not modal.`, and a popover without an anchor raises `A popover needs the node it points at as its anchor.`.
+
+```lua
+local ui = require('haylen.ui')
+
+-- The queue of a player rests at half the screen and opens to nearly all of it.
+local queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
+    print('The queue rests at detent ' .. event.detent .. '.')
+end})
+
+-- A picker returns what the person picked to whoever presented it.
+local color = ui.present(ColorPicker(), {style = 'popover', anchor = {gui = frame, id = 'color'}}).result:await()
+
+-- A menu of the app slides in from the start edge.
+ui.present(Menu(), {style = 'drawer'})
+```
+
+#### ui.presentAlert(options)
+
+Presents an alert or an action sheet that the engine builds and returns its [`Presentation`](#presentation), whose `result` is the id of the action the person chose. An alert interrupts with a decision, such as a confirmation before something is deleted, as a [`dialog`](#uidialogproperties) over the dimmed screen. An action sheet offers the choices of one control, such as the ways to share a picture: next to its anchor as a popover on a wide screen, and from the bottom of a compact one or without an anchor.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `style` | string | `'alert'` | `'alert'` or `'actionSheet'`. |
+| `title` | text | none | The title. |
+| `message` | text | none | The message under the title. |
+| `actions` | list | required | The actions, each a table `{id = 'delete', text = 'Delete', role = 'destructive'}`. |
+| `anchor` | table | none | The node an action sheet points at on a wide screen, `{gui = gui, id = 'share'}`. |
+| `owner` | table or userdata | the default owner | Dismisses the alert at once when it ends. |
+| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the alert left, with the reasons of `onDismiss` of [`ui.present`](#uipresentscreen-options). |
+
+The role of an action is `'default'`, `'cancel'` or `'destructive'`. The cancel action leads, so it sits at the start of a row of answers and under the other actions of an action sheet. The person also chooses it by dismissing the alert with Escape, the system back or a tap outside an action sheet, and an alert without a cancel action stays until one of its actions closes it. A destructive action shows in the danger color, and the last default action of an alert is the preferred one, in the primary color, with the focus. An alert without a default action gives the focus to its cancel action, never to a destructive one.
+
+A missing list raises `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".`, an action that is not a table raises `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.`, an `anchor` that is not a table raises `The option "anchor" of "<function>" is invalid: table expected, got <type>.`, an empty list raises `An alert needs at least one action.`, a missing id raises `Every action of an alert needs an id.`, a repeated id raises `The alert uses the action id "<id>" more than once.` and a second cancel action raises `An alert has one cancel action at most.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local answer = ui.presentAlert{
+    title = 'Delete the playlist?',
+    message = 'Its songs stay in your library.',
+    actions = {{id = 'keep', text = 'Keep', role = 'cancel'}, {id = 'delete', text = 'Delete', role = 'destructive'}},
+}.result:await()
+
+if answer == 'delete' then
+    deletePlaylist()
+end
+
+ui.presentAlert{style = 'actionSheet', anchor = {gui = frame, id = 'share'}, actions = {
+    {id = 'copy', text = 'Copy link'},
+    {id = 'message', text = 'Send in a message'},
+    {id = 'cancel', text = 'Cancel', role = 'cancel'},
+}}
+```
+
+#### ui.showMessage(options)
+
+Shows a toast, a snackbar or a banner over everything the app shows, above every GUI and every presentation, and returns its [`Message`](#message). A message tells of something that happened and goes away on its own, so it never takes the focus and the person goes on with what they were doing. The [navigation guide](../ui/navigation.md#messages) explains when to use each style.
+
+| Style | What it is |
+| --- | --- |
+| `'toast'` | A pill at the bottom middle of the safe area, or of the area of [`ui.setMessageArea`](#uisetmessageareaarea), that fits its text, for a short confirmation, such as a saved file. A stack shows the theme `toastLimit` toasts at once, and a toast lasts 3 seconds. |
+| `'snackbar'` | A bar across the bottom, as wide as the theme `toastWidth` within the safe area, with the corner radius of controls, for an action that the person may take back, such as an undo after a deletion. A stack shows one snackbar at a time, and a snackbar lasts 4 seconds, or 6 with an action. |
+| `'banner'` | A card that drops in under the status bar at the top of the safe area, as wide as the theme `toastWidth`, with the corner radius of panels and a picture at its start, for news that the person may open, such as a chat message. A stack shows one banner at a time, and a banner lasts 5 seconds. |
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `style` | string | `'toast'` | One of the styles above. |
+| `title` | text | none | A bold line over the text. |
+| `text` | text | none | The message. A message needs a `title` or a `text`. |
+| `icon` | string | none | The path of a round picture at the start of the message, such as the avatar of whoever wrote, in place of the indicator. |
+| `action` | text | none | The text of a button at the end of the message, such as `'Undo'`. |
+| `tone` | tone | `'neutral'` | The color of the message, and the symbol of the indicator `'icon'`: a check for `'success'`, a cross for `'danger'`, an exclamation mark for `'warning'` and an "i" for the other tones. |
+| `variant` | string | `'solid'` | How the message paints its tone. The value `'solid'` fills it with the color of the tone. The value `'soft'` fills it with the pale color of the tone over the raised color, which keeps it opaque, with a border of the tone. The value `'outline'` fills it with the raised color of the theme, with a border of the tone. A neutral message takes the colors of tooltips. A theme that paints the `toast` surface with an image keeps the image and gives the tone to the indicator. |
+| `indicator` | string | `'none'` | What shows before the text: `'none'`, `'icon'` for the symbol of the tone, `'busy'` for a spinner, or `'progress'` for a ring that fills with `progress`. |
+| `progress` | number from 0 to 1 | `0` | How full the ring of the indicator `'progress'` is. |
+| `closable` | boolean | `false` | Shows a close button at the end of the message. |
+| `duration` | number from 0 to 3600 | the duration of the style | The seconds on screen, from when the message comes on screen. The value `0` keeps the message until something lets it go. |
+| `priority` | string | `'normal'` | `'low'`, `'normal'` or `'high'`. Among the messages that wait, a higher priority goes first, and a high priority interrupts what a screen reader says. |
+| `position` | string | `'bottom'`, or `'top'` for a banner | Where the stack sits. The values `'top'` and `'bottom'` are the middle of the edge. The values `'topStart'`, `'topEnd'`, `'bottomStart'` and `'bottomEnd'` are its sides, where start is the left of a left-to-right UI. |
+| `arrangement` | string | `'list'` | How the messages of the stack line up: `'list'` or `'deck'`. |
+| `expandable` | boolean | `true` | Opens a deck into a list while the pointer or a finger is on it. Without it, the deck keeps its depth. |
+| `owner` | table or userdata | the default owner | Lets the message go at once when it ends. |
+| `onShow` | function | none | Hears the table `{message}` when the message comes on screen. For a message that waited, that is when its turn comes. |
+| `onTap` | function | none | Hears the table `{message, reason}` when the person taps the message, which then leaves. |
+| `onAction` | function | none | Hears the table `{message, reason}` when the person presses the action, which lets the message go. |
+| `onDismiss` | function | none | Hears the table `{message, reason}` once the message left the screen. |
+
+The messages of every position form one stack, so they never cover each other:
+
+- In a `'list'`, the messages line up in the order they came on screen. A stack shows the theme `toastLimit` toasts and one snackbar and one banner at once, and the next ones of a style wait their turn without taking room. Among those that wait, a higher priority goes first, and the same priority keeps the order they asked to show in. Their time starts once they show.
+- A snackbar or a banner that waits with a higher priority than the one of its style and position that shows replaces it. The one that shows leaves with the reason `'replaced'`, and the new one comes on screen once it left.
+- In a `'deck'`, the newest message is in front at the edge. The older ones peek out behind it, smaller, each the theme `toastPeek` past the message in front of it.
+- An `expandable` deck opens into a list while the pointer or a finger is on it. It stays open while the pointer is anywhere in the area its messages take.
+- A deck that is not expandable keeps its depth. Its messages behind the front leave every press to the front one. Each tap or swipe takes the front message away, and the next one comes forward.
+- The time of the messages of a stack stops while the pointer or a finger is on it.
+- When an edge of the safe area is too narrow for its start, middle and end stacks side by side, they form one stack. Every message keeps its side in it.
+
+A toast of a list is as wide as what it shows. It grows up to the theme `toastWidth` times the [text scale](#uisettextscalescale), within the safe area. A snackbar, a banner and the messages of a deck all take that width, so they line up.
+
+A message slides in from the edge of its stack and fades in, a snackbar and a banner by their whole height, so a banner drops in under the status bar. It settles into its place as the messages around it come and go, and fades out while its place shrinks. While the system asks for reduced motion, it only fades. Its action and its close button never take the focus, so a new message never pulls the focus from the game or the screen.
+
+The person lets a message go in several ways. A tap on the message lets it go with the reason `'tapped'`. The action lets it go with `'action'`, and the close button with `'closed'`. A press that drags the message sideways past a third of its width swipes it away with `'swiped'`, while a shorter drag springs back. A message whose time ends leaves with `'timeout'`.
+
+Screen readers hear every message that comes on screen, its title, its text and its action, and the tree they read holds it as an alert, followed by its action and its close button as buttons that they press, though neither takes the focus.
+
+An unknown option raises `Unknown option "<key>".`. A wrong value raises the error of its option, such as `The property "style" of a "message" must be "toast", "snackbar" or "banner".`, and a message without a title or a text raises `A message needs a "title" or a "text".`.
+
+```lua
+local ui = require('haylen.ui')
+
+-- A short confirmation.
+ui.showMessage{text = 'Progress saved', tone = 'success', indicator = 'icon', owner = scene}
+
+-- A deletion that the person may take back.
+ui.showMessage{style = 'snackbar', text = 'The map was deleted.', action = 'Undo', owner = scene, onAction = function()
+    restoreMap()
+end}
+
+-- A chat message that opens its conversation.
+ui.showMessage{style = 'banner', title = 'Ana', text = 'See you at six?', icon = 'images/ana.png', onTap = function()
+    openChat('ana')
+end}
+```
+
+#### ui.messages()
+
+Returns a list of the [`Message`](#message) objects that wait, show or leave, in the order they asked to show, so an app finds the messages it showed or counts those still on screen. A message leaves the list once it is gone.
+
+```lua
+local ui = require('haylen.ui')
+
+for _, message in ipairs(ui.messages()) do
+    if message.shown then
+        message:dismiss()
+    end
+end
+```
+
+#### ui.setMessageArea(area)
+
+Keeps the messages of [`ui.showMessage`](#uishowmessageoptions) inside the area of the node `id` of the mounted GUI `gui`, such as the middle that the tab bar and the player of an app leave, so a snackbar never covers them. The stacks of the messages line up with the edges of that area while its node draws and no modal presentation shows, and with the edges of the safe area otherwise. The value `nil` puts them in the safe area again, and the area ends when its GUI unmounts.
+
+A table with another key raises `Unknown option "<key>".`, a missing GUI raises `The area of the messages names the GUI that holds its area with "gui".`, a missing id raises `The area of the messages names the node of its area with "id".`, a GUI that is not mounted raises `The GUI of a region must be mounted.` and an id that the GUI lacks raises `The GUI of the region has no node with the id "<id>".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local frame = ui.mount(ui.column{gap = 0, ui.column{id = 'middle', grow = 1}, ui.row{id = 'tabs', height = 120}}, {sharedFocus = true})
+ui.setMessageArea{gui = frame, id = 'middle'}
+```
+
+#### ui.newRouter(options)
+
+Creates the routes of the app and returns its [`Router`](#router). A route turns a link or a location, such as `music://artist/42` or `artist/42`, into the state of the navigation: the tab, the screens of its stack, the detail of a split and the presentations. The [navigation guide](../ui/navigation.md#routes-for-links) explains how routes build the state and how the router keeps it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `routes` | list | required | The routes, as the table below describes. The first route that matches a link takes it. |
+| `tabs` | `NavigationTabs` | none | The tabs whose stacks the routes show in. |
+| `stack` | `NavigationStack` | none | The one stack the routes show in, for an app without tabs. |
+| `schemes` | list of strings | empty | The schemes of the links of the app, such as `'music'`. The host of such a link is the first segment of its path, so `music://artist/42` reads as `artist/42`. |
+| `hosts` | list of strings | empty | The hosts of the web links of the app, such as `'music.example.com'`, whose path is the location, so `https://music.example.com/artist/42` reads as `artist/42`. |
+| `links` | boolean | `true` | Opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that opened the app and those that arrive while it runs. The first router with links opens the last link that arrived before the app created it, in its first frame. |
+| `restore` | boolean | `false` | Keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
+| `owner` | table or userdata | the default owner | Closes the router when it ends. |
+| `onUnmatched` | function | none | Hears the table `{url}` for a link that no route matches, which the router also logs as an error. |
+
+| Route key | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name of the route, unique in the router. |
+| `path` | string | The segments of the location, such as `'artist/{id}'`. A segment in braces is a parameter: `{id}` reads text, and `{id:integer}`, `{price:number}` and `{on:boolean}` read their type. A segment that does not read as its type makes the route not match. |
+| `query` | table | The query parameters the route reads and their types, such as `{sort = 'string', page = 'integer'}`. A link may leave them out, and the route ignores the others. Another value raises `The option "query" of "<function>" is invalid: table expected, got <type>.`. |
+| `tab` | string | The tab the route shows in. Without it, the route shows in the selected tab. |
+| `parent` | string | The route whose screens lie under the screen of this one, made from the same parameters, so the stack holds what the person would have reached by hand. |
+| `detail` | boolean | Shows the screen as the detail of the [split](#uinewnavigationsplitoptions) that the screen under it holds. |
+| `present` | table | Presents the screen with these [options of `ui.present`](#uipresentscreen-options) instead of showing it in a stack. |
+| `screen` | function | Makes the screen from the table of the parameters. A route without it selects its tab and shows the root of the tab. |
+
+A table with another key raises `Unknown option "<key>".`. A missing list raises `A router lists its routes in "routes", each a table with a "name" and a "path".`, a router with both tabs and a stack or neither raises `A router shows its routes in the stacks of "tabs" or in one "stack".`, a route without a name raises `Every route needs a name.`, a repeated name raises `The route "<name>" is given more than once.`, a tab the tabs lack raises `The route "<name>" shows in the tab "<tab>", which the router has no tabs with.`, a parent no route has raises `The route "<name>" names the parent "<parent>", which no route has.`, a parent that is a detail or a presentation raises `The parent of a route is a route of a stack, which "<parent>" is not.`, a circle of parents raises `The parents of the route "<name>" lead back to a route they passed.`, a parent whose path has a parameter that the path of the route lacks raises `The path of the route "<name>" lacks the parameter "<parameter>" of its parent "<parent>".`, a route with both `detail` and `present` raises `The route "<name>" shows its screen as a detail or as a presentation, not as both.`, a parameter without a name raises `The path of the route "<name>" has a parameter without a name.`, an unknown type raises `The path of the route "<name>" has a parameter of the type "<type>", which is not "string", "integer", "number" or "boolean".` and a screen that is not a function raises `The "screen" of a route is a function that returns a screen for the parameters of the route.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
+    {name = 'home', path = 'home', tab = 'home'},
+    {name = 'search', path = 'search', tab = 'search', query = {q = 'string'}, screen = function(parameters) return Search(parameters.q) end},
+    {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(parameters) return Artist(parameters.id) end},
+    {name = 'album', path = 'album/{id:integer}', parent = 'artist', screen = function(parameters) return Album(parameters.id) end},
+    {name = 'player', path = 'player', present = {detents = {'large'}}, screen = function() return Player() end},
+}, onUnmatched = function(event)
+    print('The link ' .. event.url .. ' leads nowhere.')
+end}
+```
+
+#### ui.goBack()
+
+Goes back the way the system back does, as the [navigation guide](../ui/navigation.md#the-system-back) describes, and returns whether it went back somewhere. It suits the back button of a bar.
+
+```lua
+ui.button{icon = 'icons/back.svg', accessibilityLabel = 'Back', onClick = ui.goBack}
+```
+
+#### ui.canGoBack()
+
+Returns whether the system back goes back somewhere in the app: a stack that pops, tabs that go to the first tab, a modal presentation or a sheet above its lowest detent. While it returns `false`, the back button of Android leaves the app.
+
+```lua
+frame:set('back', {visible = ui.canGoBack()})
+```
+
+#### ui.presentations()
+
+Returns a list of the [`Presentation`](#presentation) objects that show or leave, from the bottom up, so the last one is the presentation on top. A presentation leaves the list once it is gone.
+
+```lua
+local ui = require('haylen.ui')
+
+local shown = ui.presentations()
+local top = shown[#shown]
+if top and top.dismissible then
+    top:dismiss()
+end
+```
+
+#### ui.screenState(screen)
+
+Returns the state of a screen: `'created'` before it first shows, `'appearing'`, `'shown'`, `'disappearing'`, `'hidden'` while another screen covers it or its tab does not show, or `'removed'` once it left for good.
+
+```lua
+if ui.screenState(chat) == 'shown' then
+    chat:markRead()
+end
 ```
 
 ## UiCollection
@@ -4493,783 +5272,6 @@ levels:setBinder('level', function(cell, item, index)
     print(cell.item, cell.index, cell.type, cell.bound)
 end)
 levels:setItems({{id = 'beach', name = 'Beach'}})
-```
-
-## GUIs
-
-A GUI is a mounted tree of nodes. This section lists the functions that build and mount trees, the format of a tree, the values that properties take and how handlers receive events. The [UI guide](../ui/ui.md#mount-a-gui) explains how a GUI lives with its scene.
-
-### ui.mount(tree, options)
-
-Builds a GUI from the node table `tree`, shows it and returns its [`Gui`](#gui). Several GUIs can be mounted at once. The table `options` is optional.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `placement` | string | `'safe'` | The value `'safe'` lays out the root inside the safe area of the screen, away from notches and system bars. The value `'screen'` lays it out over the whole visible screen. A screen of the [navigation](#navigation) lays out in the area of its stack instead. |
-| `layer` | integer | `0` | GUIs draw in ascending layer order. GUIs on the same layer draw in the order they were mounted, so a later GUI covers an earlier one with everything it holds, the content of its scrolls included. It also takes the pointer over its controls, its surfaces, such as cards and panels, and its scroll areas, so a press there never reaches the GUIs under it, while a press elsewhere still does. |
-| `owner` | table or userdata | none | Closes the GUI when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). |
-| `sharedFocus` | boolean | `false` | Joins the navigation space of the other GUIs that share the focus, as [`gui.sharedFocus`](#guisharedfocus) describes. |
-
-A scene of the stack as `owner` also makes the GUI part of the scene. The GUI draws only while the scene shows, so a scene pushed over it hides it, and it keeps its state until its scene shows again. During a transition, it goes into the image of its scene, so it never flashes over the other scene. A scene that owns its GUIs needs no `exit` to unmount them, and no `pause` and `resume` to hide them. A GUI without a scene as owner stays on screen above the scenes until `gui:close()`, even when scenes change, which suits the HUD of an autoload. Without an `owner`, a GUI that a module mounts at its top level in development belongs to that module, so a reload of the module unmounts it.
-
-The root fills the whole area when its `align` is `'stretch'`, which is the default of containers. With `'start'`, `'center'` or `'end'`, the root keeps its measured size and sits at the top left, the center or the bottom right of the area. Mounting publishes the `guiMounted` event of [`haylen.events`](events.md) with the table `{gui}`.
-
-An unknown option raises `Unknown option "<key>".`. A placement other than `safe` or `screen` raises `The "placement" option must be "safe" or "screen". A screen of a navigation stack lays out in the area of its stack.`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. A tree that breaks the [screen format](#screen-format), or has an invalid property, raises an error that names the problem, and nothing is mounted. Examples are `There is no UI component kind named "spaceship".` and `The property "width" of a "label" must be a non-negative number or "auto".`.
-
-```lua
-local ui = require('haylen.ui')
-
-local hud = ui.mount(ui.row{
-    align = 'start',
-    padding = 16,
-    gap = 12,
-    ui.icon{image = 'ui/wood.png'},
-    ui.label{id = 'wood', text = 0},
-}, {placement = 'screen', layer = 1})
-```
-
-```lua
-local scene = require('haylen.scene')
-local ui = require('haylen.ui')
-
-scene.push({
-    enter = function(self)
-        ui.mount(ui.label{text = 'Level 1'}, {owner = self})
-    end,
-})
-```
-
-### ui.node(kind, properties)
-
-Returns a node table of the kind `kind`. It sets `kind` on the `properties` table and returns that same table, or a new table when `properties` is left out. It is the long form of `ui.<kind>{...}`, for when the kind comes from a variable. An unknown kind raises `There is no UI component kind named "<kind>".`.
-
-```lua
-local ui = require('haylen.ui')
-
-local kind = 'button'
-local tree = ui.node('column', {
-    id = 'list',
-    children = {ui.node(kind, {text = 'First'}), ui.node(kind, {text = 'Second'})},
-})
-local gui = ui.mount(tree)
-```
-
-### ui.&lt;kind&gt;(properties)
-
-Every component kind is also a function of the module, so `ui.button{text = 'Play'}` is the same as `ui.node('button', {text = 'Play'})`. Reading any other missing name from the module raises `The module "haylen.ui" has no member "<name>".`.
-
-```lua
-local ui = require('haylen.ui')
-
-local card = ui.card{
-    ui.sectionTitle{text = 'Inventory'},
-    ui.label{text = 'Empty'},
-}
-ui.mount(card)
-```
-
-### ui.kinds()
-
-Returns a sorted list of the names of every component kind: the 71 kinds of this page, and the kinds that C++ plugins register.
-
-```lua
-local ui = require('haylen.ui')
-
-for _, kind in ipairs(ui.kinds()) do
-    print(kind)
-end
-```
-
-### ui.on(name, listener, options)
-
-With `name` set to `'event'`, calls `listener(event)` for every event of every mounted GUI, with the same table that [handlers](#events-and-handlers) receive. It returns a `haylen.Connection`, whose `disconnect()` method stops the listener and whose `connected` property is `true` until then. Listeners run before the handlers of the node. Use it for screens loaded from JSON, for a sound on every click, or for analytics. The field `event.gui` is `nil` for GUIs that C++ code mounted.
-
-The table `options` is optional and takes `owner`, a table or userdata. The listener ends when the owner is released, such as a scene when it unloads, or collected, like the other [owners of `haylen.events`](events.md#owners). Without an `owner`, the listener takes the default owner. Any other `name` raises `The module "haylen.ui" has no event "<name>". Its only event is "event".`. An unknown key raises `Unknown option "<key>".`. An owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. An error inside a listener stops the app and shows the error screen with the message and its stack trace.
-
-```lua
-local assets = require('haylen.assets')
-local audio = require('haylen.audio')
-local ui = require('haylen.ui')
-
-local click = assets.load('sfx/click.wav')
-local sounds = ui.on('event', function(event)
-    if event.name == 'click' then
-        audio.play(click, {bus = 'ui'})
-    end
-end)
-```
-
-```lua
-local scene = require('haylen.scene')
-local ui = require('haylen.ui')
-
-local shop = {}
-
-function shop:enter()
-    ui.on('event', function(event)
-        if event.name == 'click' then
-            print('Clicked ' .. event.id .. '.')
-        end
-    end, {owner = self})
-end
-
-scene.push(shop)
-```
-
-### Screen format
-
-A node is a table with these keys, and the same shape works as JSON.
-
-| Key | Type | Meaning |
-| --- | --- | --- |
-| `kind` | string | The component kind, one of the kinds of this page. It is required. |
-| `id` | string | The optional name of the node, unique within the GUI and not empty. The methods `set`, `replaceChildren`, `get`, `bounds` and `command` find nodes by it. Ids that start with `#` are reserved for the engine. |
-| `children` | list of nodes | The child nodes, for kinds that hold children. |
-| any other key | depends on the kind | A property of the kind: a [common property](#common-properties) or a property of its own. |
-| `onX` | function | In Lua only, a [handler](#events-and-handlers) for the event `x`. |
-
-In Lua, the children can also go in the array part of the node, so trees read like `ui.column{ui.label{...}, ui.button{...}}`. A node takes its children from `children` or from its array part, never from both.
-
-A GUI has at most 64 levels, the root included, and 20000 nodes. The count covers the whole GUI when `replaceChildren` adds children. A node table that holds itself, such as `c[1] = c`, raises the same error instead of nesting without end. Every property is checked when the tree is built, so a misspelled key or a wrong value raises an error instead of being ignored.
-
-These errors come from invalid trees:
-
-- `A UI node needs a kind.` and `There is no UI component kind named "<kind>".`
-- `The id of a "<kind>" must be a non-empty string.`, which reads `of an "<kind>"` for a kind that starts with a vowel, and `The UI id "<id>" is used more than once.`
-- `UI ids starting with "#" are reserved for nodes the engine names.`
-- `The children of a "<kind>" must be a list.` and `The component kind "<kind>" takes at most <count> children.`
-- `A UI node takes children either in its "children" list or in its array part, not both.`
-- `UI node keys must be strings.` and `A UI node with handlers needs a string id.`
-- `A GUI is limited to 64 levels and 20000 nodes.`
-- `The property "<key>" of a "<kind>" does not exist.` for an unknown property, and the value errors that [value types](#value-types) lists.
-
-Screens can live in JSON files in the package assets. Handlers cannot be written in JSON, so the app attaches them with `set` after mounting.
-
-```json
-{
-    "kind": "column",
-    "align": "center",
-    "gap": 24,
-    "children": [
-        {"kind": "label", "text": {"key": "menu.title"}, "font": "title"},
-        {"kind": "button", "id": "play", "text": {"key": "menu.play"}, "variant": "primary"},
-        {"kind": "button", "id": "quit", "text": {"key": "menu.quit"}}
-    ]
-}
-```
-
-```lua
-local assets = require('haylen.assets')
-local ui = require('haylen.ui')
-
-local menu = ui.mount(assets.json('ui/main-menu.json'))
-menu:set('play', {onClick = function() print('Play.') end})
-menu:set('quit', {onClick = function() print('Quit.') end})
-```
-
-Lua has no separate empty list, so an empty table converts to an empty JSON object. List properties accept an empty object as an empty list: `items`, `rows`, `columns`, `buttons`, `expanded`, the `children` of tree items and the `cells` of table rows. So `{}` works in Lua, and a JSON file with an empty list keeps working after it passes through Lua. Both `children = {}` and `replaceChildren(id, {})` work too.
-
-### Value types
-
-The tables of properties name these types.
-
-| Type | Accepted values |
-| --- | --- |
-| text | A string, a number, or a translation such as `{key = 'menu.play', args = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. |
-| color | A string `'#RRGGBB'` or `'#AARRGGBB'`, such as `'#FF2E7D32'`. |
-| theme color | The name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. |
-| length | A non-negative number, or `'auto'` to let the content decide. |
-| insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
-| sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
-| image | A path relative to the package `content/` folder, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
-| tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
-| variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
-| items | A list of [items](#items). |
-
-An image path names an image file, such as a `.png` or a `.jpg`, or an SVG document that ends in `.svg`. Images load in the background, and a component draws nothing in their place until they arrive. An image file measures its size in pixels. An SVG document measures the size that its view box, or its width and height, give it. The UI rasterizes an SVG document for the pixels it covers on the screen, so it stays sharp at every size, scale and density. The color `currentColor` paints white in an SVG document. So `ui.icon` tints the parts that use it with its `color`, and toolbar and icon buttons and the pictures of [items](#items) tint them like their text. The `iconColor` of a button or an item tints them with a theme color. An image that fails to load stops the app with `The UI image "<path>" could not be loaded.`, followed by the reason.
-
-A value of the wrong type raises an error that names the key and the kind, such as `The property "<key>" of a "<kind>" must be "true" or "false".`. A kind that starts with a vowel reads as `of an "<kind>"`. The endings are these:
-
-- `must be "true" or "false".`, `must be a string.`, `must be a number.` and `must be a whole number.`
-- `must be at least <minimum>.` and `must be from <minimum> to <maximum>.`
-- `must be a color such as "#FF2E7D32".` and `must name a theme color such as "accent" or "textMuted".`
-- `must be <names>.` for a name outside its list, such as `must be "start", "center", "end", "stretch" or "baseline".`
-- `must be a non-negative number or "auto".` and `must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".`
-- `must be text, a number or a translation such as "{key = 'menu.play'}".`
-
-### Items
-
-Kinds that offer choices take an `items` list: `tabs`, `accordion`, `menuButton`, `radioGroup`, `combo`, `segmentedControl`, `stepper`, `list`, `tree` and `contextMenu`. Every item is a table with a unique `id`. The section of each kind says which keys it uses.
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `id` | string | required | The name of the item, not empty. It is unique within the list, and within the whole tree for `tree`. Selection properties such as `selected` refer to it. |
-| `text` | text | none | The text of the item. |
-| `caption` | text | none | A second line under the text, which `list` and `tree` show. |
-| `image` | image | none | A picture before the text, which `list`, `tree` and the menus of `menuButton`, `combo` and `contextMenu` show. |
-| `iconColor` | theme color or `false` | the color of the text | The tint of the picture. Without it, the picture takes the color of the text of its item in every theme and state, so an SVG icon drawn with `currentColor` follows the theme. The value `false` keeps the colors of the picture, such as a painted icon or an image made at run time. |
-| `enabled` | boolean | `true` | A disabled item cannot be picked. |
-| `children` | list of items | none | Nested items, which only `tree` takes. |
-
-Item errors name the property and the kind:
-
-- A repeated id raises `The property "items" of a "<kind>" uses the item id "<id>" more than once.`.
-- An item without an id raises `The property "items" of a "<kind>" needs a non-empty id for every item.`.
-- An item that is not a table raises `The property "items" of a "<kind>" must hold objects with an id.`.
-- Nested items outside a tree raise `The property "items" of a "<kind>" cannot nest items, which only a tree does.`.
-- Tree children that are not a list raise `The property "items.children" of a "tree" must be a list of items.`.
-- An `iconColor` that is neither a theme color nor `false` raises `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".`.
-
-```lua
-local ui = require('haylen.ui')
-
-ui.mount(ui.list{
-    items = {
-        {id = 'wood', text = 'Wood', caption = 'Used for walls', image = 'ui/wood.png', iconColor = false},
-        {id = 'stone', text = 'Stone', image = 'icons/stone.svg'},
-        {id = 'gold', text = 'Gold', image = 'icons/coin.svg', iconColor = 'warning', enabled = false},
-    },
-})
-```
-
-### ui.setImage(name, source)
-
-Gives an image made at run time a name, which every image value of the UI takes, in place of the image that had that name. An image, an icon, an avatar, an image button, the icon of a button or the picture of a list item then shows it like a file of the package. The `source` is one of these:
-
-- A `Texture`.
-- A `RenderTarget`, whose texture shows what the target renders every frame, such as a minimap or a portrait of the player. A render target holds colors premultiplied by their alpha, so its soft edges show darker unless its clear color is opaque.
-- A `VectorImage`, which rasterizes for the pixels it covers, like an SVG file.
-- An `Image`, which becomes a texture with the image filter of the theme.
-
-Names start with `@`, which no path of the package does. Another name raises `A UI image made at run time has a name that starts with "@", such as "@minimap", not "<name>".`. A component that shows a name that nothing gives stops the app with `The UI image "@name" could not be loaded. No image of that name was set with "ui.setImage".`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local ui = require('haylen.ui')
-
-local minimap = graphics.newRenderTarget(240, 160)
-local camera = graphics2d.newCamera()
-ui.setImage('@minimap', minimap)
-ui.mount(ui.image{image = '@minimap', width = 240, height = 160, radius = 12})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginTarget(minimap, camera, {clear = '#FF1B5E20'})
-        graphics2d.drawCircle(0, 0, 8, '#FFFFEB3B')
-    end,
-})
-```
-
-### ui.removeImage(name)
-
-Takes the name away from the image made at run time that had it. A component that still shows the name then stops the app with the error of a missing name, as [`ui.setImage`](#uisetimagename-source) describes.
-
-```lua
-local graphics = require('haylen.graphics')
-local ui = require('haylen.ui')
-
-ui.setImage('@portrait', graphics.newRenderTarget(128, 128))
-local hud = ui.mount(ui.image{id = 'portrait', image = '@portrait'})
-
-hud:set('portrait', {visible = false})
-ui.removeImage('@portrait')
-```
-
-### Events and handlers
-
-Components report what the player does as events. A key of a node table is a handler when it starts with `on` followed by an upper-case letter and holds a function. It answers the event named by the rest of the key, with a lower-case first letter: `onClick` answers `click` and `onChange` answers `change`. A handler key that holds anything other than a function is read as a property, and raises `The property "<key>" of a "<kind>" does not exist.`. The engine does not check that the kind reports the event, so a handler for an event the kind never reports is never called.
-
-A node with handlers and no `id` gets an id from the engine, such as `#1`, which handlers see as `event.id`. The method `gui:set` adds or replaces handlers, `gui:removeHandler` removes one, and the handlers of a node leave with it. A handler receives one table with the values of the event plus these fields:
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `id` | string | The id of the node that reported the event. |
-| `name` | string | The name of the event, such as `'click'`. |
-| `gui` | Gui | The GUI that holds the node, so a handler can change it through `event.gui:set`. |
-
-Event values never use the names `id`, `name` and `gui`. So the item of a `select` arrives as `event.item`, and the button of an `answer` as `event.button`, next to the node id in `event.id`. The section of each kind lists the events it reports. Every node also reports `focus` and `blur` as the focus comes and goes. A node with `focusScope` and the root of a GUI hear `cancel`.
-
-The GUIs collect events while they draw. The handlers receive them once per frame, in the engine update of the next frame, before the scenes update. An error inside a handler stops the app and shows the error screen with the message and its stack trace.
-
-```lua
-local ui = require('haylen.ui')
-
-ui.mount(ui.column{
-    ui.checkbox{id = 'music', text = 'Music', checked = true, onChange = function(event)
-        print(event.id .. ' ' .. event.name .. ' ' .. tostring(event.checked))
-    end},
-    ui.slider{id = 'volume', value = 0.8, onChange = function(event)
-        event.gui:set('music', {text = 'Music ' .. math.floor(event.value * 100 + 0.5) .. '%'})
-    end},
-})
-```
-
-### The events of every kind
-
-Every node reports these events. The events `focus` and `blur` always report, and the others report only while the node has a handler for them, since watching them costs a check every frame. They reach the listeners of [`ui.on`](#uionname-listener-options) for those nodes too. A GUI mounted from C++ turns them on with `Gui::listen`.
-
-| Event | Values | When |
-| --- | --- | --- |
-| `focus`, `blur` | none | The node took the focus or lost it. |
-| `mount` | none | The node joined a mounted GUI, because its GUI mounted or `replaceChildren` added it. It reports in the update after the GUI next draws. |
-| `unmount` | none | The node left its GUI, because the GUI unmounted or `replaceChildren` removed the node. It runs at once, before `unmount` or `replaceChildren` returns, since the handlers of a node end with it. A node reports it only after it reported `mount`. An error in the handler shows the error screen without stopping the change. |
-| `show` | none | The node draws again after a frame in which it did not. That happens when it first draws, when it or a node around it becomes visible, when its tab or page shows, or when its GUI or scene shows again. |
-| `hide` | none | The node stopped drawing, the opposite of `show`. A node that stops drawing while hovered or pressed first reports `hover` with `hovered = false`, and `release` with `inside = false`. |
-| `hover` | `hovered` (boolean), `device` (`'mouse'`, `'touch'` or `'pen'`) | The pointer moved over the node or away from it. A pen that hovers above the screen hovers the node with `device = 'pen'`. |
-| `move` | `x`, `y` (numbers), `hovering` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved over the node while it pressed no button of the node, such as the mouse or a pen that hovers above the screen, which sets `hovering`. A press of the node reports `drag` instead. |
-| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A mouse button, a finger or a pen pressed the node. |
-| `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
-| `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
-| `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
-| `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
-| `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
-| `dragEnter` | `type`, `source`, `sourceItem` (strings) | A payload of a type that the node `accepts` came over it, under the pointer or under the focus that carries it. |
-| `dragOver` | `x`, `y` (numbers) | The pointer moved a payload that the node accepts over it. |
-| `dragLeave` | none | The payload left the node without dropping on it. |
-| `drop` | `type`, `source`, `sourceItem` (strings), `x`, `y` (numbers) | A payload that the node accepts dropped on it. The value `source` is the id of the node it left and `sourceItem` the entry there, which is the id of that node for a node that drags itself. A payload that the focus carries drops at `x` and `y` of `0`. |
-
-Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
-
-```lua
-local math2d = require('haylen.math')
-local ui = require('haylen.ui')
-
-ui.mount(ui.column{
-    ui.label{id = 'readout', text = 'Drag the card.'},
-    ui.card{id = 'card', width = 240, height = 160, anchor = 'center',
-        onPress = function(event) event.gui:set('readout', {text = 'Pressed with ' .. event.button .. '.'}) end,
-        onDrag = function(event)
-            local shape = event.gui:transform('card')
-            shape.offset = shape.offset + math2d.vec2(event.deltaX, event.deltaY)
-        end,
-        onRelease = function(event) event.gui:set('readout', {text = event.inside and 'Dropped on the card.' or 'Dropped outside.'}) end,
-        onHover = function(event) event.gui:set('card', {style = event.hovered and {colors = {raised = '#FF343B52'}} or {}}) end,
-        onScroll = function(event) print('Scrolled ' .. event.deltaY .. '.') end,
-        onMove = function(event)
-            if event.hovering then print(string.format('A pen hovers at %.0f, %.0f.', event.x, event.y)) end
-        end,
-        onShow = function() print('The card shows.') end,
-        onMount = function() print('The card joined the GUI.') end,
-        onUnmount = function() print('The card left the GUI.') end,
-    },
-})
-```
-
-### Keys of a node
-
-Keys and navigation actions go first to the node with the focus, then to its parent and on out to the root of its GUI. The first node that takes one keeps it. So a node that lists `'enter'` in its `keys` hears enter while the focus is on it or on any node inside it, and the focused control does not press. A node that takes a key or an action as it goes down hears it repeat and go up, also when the focus moves away meanwhile. A node that hides while it holds a key hears it go up at once, and the key stays with the UI until the player lets it go. What no node takes moves the focus, presses the focused control or goes back, and the game hears the rest. While the focus is on a node that names a key, the game does not hear that key. A disabled node takes no new key, and while a control edits, such as a text field that the player types in, the keys, the text and the actions go to that control alone, never to the nodes around it, and what it leaves, such as Tab, moves the focus.
-
-```lua
-local ui = require('haylen.ui')
-
-ui.mount(ui.column{id = 'editor', keys = {'f2', 'delete'}, actions = {'uiMenu'},
-    onKey = function(event)
-        if event.down and not event['repeat'] then
-            print('The editor took ' .. event.key .. '.')
-        end
-    end,
-    onAction = function(event)
-        if event.down then
-            print('The editor opens its menu.')
-        end
-    end,
-    ui.textField{id = 'title', text = 'Untitled'},
-    ui.button{id = 'save', text = 'Save'},
-})
-```
-
-## Navigation
-
-The navigation shows the screens of an app: stacks that push and pop screens in the area of a node of a frame, tabs that each keep a stack, a split of a list and its detail, presentations over everything, such as sheets, popovers, drawers, dialogs and the alerts and action sheets that the engine builds, the toasts, snackbars and banners above them all, and the routes that turn links into the state of the navigation. The [navigation guide](../ui/navigation.md) explains the model, when to use each part and how they fit together.
-
-### ui.Screen
-
-The base class of screens, for [`haylen.class`](haylen.md). A screen is a table with a `build` method, which returns the node table of its GUI, and optional hooks. A plain table with a `build` method is a screen too.
-
-| Hook | When it runs |
-| --- | --- |
-| `build(self)` | Once, the first time the screen shows. It returns the node table of its GUI. |
-| `appear(self)` | The screen starts to show, as it comes on top of its stack, the screens above it leave, its tab shows again or its presentation opens. |
-| `appeared(self)` | Its transition ended, and input reaches it. |
-| `disappear(self)` | The screen starts to leave the screen. |
-| `disappeared(self)` | The screen no longer shows. |
-| `update(self, dt)` | Every frame while the screen draws, with the real time of the frame in seconds. |
-| `render(self)` | Every frame while the screen draws, before the UI draws. |
-| `back(self)` | The person is about to take the screen away: the system back, or for a presented screen a tap on the backdrop or a drag that dismisses it. Returning `true` keeps it, such as to ask first whether to drop unsaved work. |
-| `remove(self)` | The screen left its stack or its presentation for good. Everything it owns ends right after, and its GUI unmounts. |
-
-The engine sets these fields on the table:
-
-| Field | Value |
-| --- | --- |
-| `gui` | The [`Gui`](#gui) of the screen, once it is built. It shares the focus with the GUIs around it. |
-| `stack` | The [`NavigationStack`](#navigationstack) that holds the screen, or `nil`. |
-| `presentation` | The [`Presentation`](#presentation) that shows the screen, or `nil`. |
-
-A failing hook goes to the error screen as a failure of the lifecycle. A `build` method that is missing raises `A screen needs a "build" method that returns the node table of its GUI.`, and one that returns something else raises `The "build" method of a screen must return a node table, not <type>.`, both on the error screen.
-
-```lua
-local haylen = require('haylen')
-local ui = require('haylen.ui')
-
-local Settings = haylen.class('Settings', ui.Screen)
-
-function Settings:build()
-    return ui.column{ui.label{text = 'Settings', font = 'title'}, ui.toggle{id = 'sound', text = 'Sound', value = true}}
-end
-
-function Settings:appeared()
-    print('Settings shows.')
-end
-```
-
-### Transitions
-
-Every function that changes a stack or a presentation takes a transition table as its last argument.
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `effect` | string | `'slide'` | `'slide'` moves the screens along the reading direction, `'fade'` cross fades them, `'rise'` brings the screen up from the bottom of the screen and takes it back down, and `'none'` changes at once. |
-| `duration` | number | `0.3` | Seconds. Zero changes at once. |
-| `ease` | easing | `'cubicOut'` | The [easing](tween.md#easing) of the motion. |
-
-While the system asks for reduced motion, a slide and a rise cross fade instead. The screen that comes moves only once its GUI laid out with every picture it shows, waiting at most half a second, as the [navigation guide](../ui/navigation.md#what-a-stack-does) explains. A transition with another key raises `Unknown option "<key>".`, and a duration that is negative or not finite raises `The "duration" of a navigation transition is a finite number of seconds, 0 or more.`.
-
-### ui.newNavigationStack(options)
-
-Creates a stack of screens in the area of the node `id` of the mounted GUI `gui` and returns its [`NavigationStack`](#navigationstack). Only its top screen shows. The stack lives until it closes, its owner ends or its GUI unmounts.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `gui` | `Gui` | required | The GUI whose node holds the area, such as the frame of the app or the GUI of a screen. |
-| `id` | string | required | The id of the node. |
-| `root` | screen | none | The first screen, which shows at once. |
-| `owner` | table or userdata | the default owner | Closes the stack when it ends, like the [owners of `haylen.events`](events.md#owners). |
-| `onChange` | function | none | Hears every change of the list of screens with the table `{stack, top, size}`. |
-
-A table with another key raises `Unknown option "<key>".`. A missing GUI raises `A navigation stack names the GUI that holds its area with "gui".`, a missing id raises `A navigation stack names the node of its area with "id".`, a GUI that is not mounted raises `The GUI of a region must be mounted.` and an id that the GUI lacks raises `The GUI of the region has no node with the id "<id>".`.
-
-```lua
-local ui = require('haylen.ui')
-
-local frame = ui.mount(ui.column{gap = 0, ui.row{height = 96, ui.label{id = 'title', text = 'Home'}}, ui.column{id = 'middle', grow = 1}}, {sharedFocus = true})
-local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), onChange = function(event)
-    frame:set('title', {text = event.top.title})
-end}
-```
-
-### ui.newNavigationTabs(options)
-
-Creates tabs that each keep a stack in the area of the node `id` of the mounted GUI `gui`, and returns their [`NavigationTabs`](#navigationtabs). The stack of a tab builds its root screen the first time the tab shows.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `gui` | `Gui` | required | The GUI whose node holds the area. |
-| `id` | string | required | The id of the node. |
-| `tabs` | list | required | The tabs, each a table `{id = 'home', root = function() return Home() end}`, whose function makes the root screen. |
-| `selected` | string | the first tab | The tab that shows first. |
-| `owner` | table or userdata | the default owner | Closes the tabs when it ends. |
-| `onChange` | function | none | Hears every change of the selected tab with the table `{selected, previous}`. |
-
-A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An `onChange` that is not a function raises `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
-
-```lua
-local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {
-    {id = 'home', root = function() return Home() end},
-    {id = 'library', root = function() return Library() end},
-}}
-```
-
-### ui.newNavigationSplit(options)
-
-Creates a list and its detail and returns their [`NavigationSplit`](#navigationsplit). Expanded, the list shows in the `primary` area and the detail in the `detail` area. Collapsed, the detail screens move on top of the list in the `primary` area.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `primary` | table | required | The area of the list, `{gui = frame, id = 'list'}`. |
-| `detail` | table | required | The area of the detail, `{gui = frame, id = 'detail'}`. |
-| `root` | screen | required | The screen of the list. |
-| `placeholder` | function | none | Makes the screen that shows in the detail area while nothing is picked. |
-| `collapsed` | boolean | `false` | Whether the split starts collapsed. |
-| `owner` | table or userdata | the default owner | Closes the split when it ends. |
-
-A missing area raises `A navigation split names the area of its list with "primary", such as {gui = frame, id = "list"}.` or the same sentence for `detail`, a missing root raises `A screen is a table with a "build" method, not nil.` and a placeholder that is not a function raises `The "placeholder" option is a function that returns a screen.`.
-
-```lua
-local split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = Inbox(), placeholder = function() return Pick() end}
-split:showDetail(Chat(person))
-```
-
-### ui.present(screen, options)
-
-Presents a screen over everything the app shows and returns its [`Presentation`](#presentation). A modal presentation takes the input and the focus of the GUIs under it until it leaves, and the focus goes back where it was. Screen readers reach only it and what lies above it meanwhile. The table `options` is optional. The [navigation guide](../ui/navigation.md#presentations-open-a-new-flow) explains when to use each style.
-
-| Style | What it is |
-| --- | --- |
-| `'sheet'` | A surface of the theme `panel` color that rises from the bottom. On a compact screen it fills the width and rests at one of its `detents`. On a wide screen a `'form'` sheet floats as a rounded card in the middle without a grabber, as tall as its screen measures when every detent is `'fit'` or a number and otherwise as tall as `maxHeight`, and a `'page'` sheet rests at its detents along the bottom with a bounded width. |
-| `'fullScreen'` | A surface of the theme `background` color over the whole screen, which lays out the screen in the safe area. |
-| `'dialog'` | The screen fades in over the dimmed screen and lays out in the safe area, where it draws its own card, usually a [`dialog`](#uidialogproperties). |
-| `'drawer'` | A panel the height of the screen that slides in from the start edge, the right edge of a right-to-left interface. |
-| `'popover'` | A floating card with an arrow under or over the node of `anchor`, as tall as its screen measures. On a compact screen it is a sheet. |
-
-A screen is compact while its safe area is narrower than 824 UI units, or than the 618 points that those units span in the `'physical'` [scale mode](#uisetscalemodemode), such as a phone in portrait whatever the scale of its UI.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `style` | string | `'sheet'` | One of the styles above. |
-| `transition` | table | a rise, a slide for a drawer, or a fade of 0.2 seconds for a dialog and a popover | The [transition](#transitions) of the presentation and of its dismissal. |
-| `dismissible` | boolean | `true` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
-| `modal` | boolean | `true` | The value `false` leaves the input and the focus of the app to the GUIs under a sheet, which draws no backdrop, such as the queue of a player that stays open while the person browses. Only a sheet can be not modal. |
-| `detents` | list | `{'large'}` | The heights a sheet rests at, from the lowest to the highest: `'medium'` for half the screen, `'large'` for nearly all of it, `'fit'` for the height its screen measures, or a number, the height of its screen in UI units. |
-| `detent` | integer | `1` | The place in `detents` of the detent the sheet opens at. |
-| `grabber` | boolean | `true` with more than one detent | Shows the grabber along the top of a sheet that rests at its detents, which a drag moves and a tap moves to the next detent. A card on a wide screen has none. |
-| `size` | string | `'form'` | How a sheet shows on a wide screen: `'form'` or `'page'`. |
-| `maxWidth` | number | `760` | The widest that a form sheet grows on a wide screen, in UI units. |
-| `maxHeight` | number | `1000` | The tallest that a form sheet grows on a wide screen, in UI units. |
-| `width` | number | `480` for a popover, `560` for a drawer | The width of a popover and of a drawer, in UI units. A drawer takes at most 85 percent of the screen. |
-| `anchor` | table | none | The node a popover points at, `{gui = gui, id = 'share'}`. |
-| `color` | color | the theme color | The color of the surface, such as a dark stage behind pictures. |
-| `owner` | table or userdata | the default owner | Dismisses the presentation at once when it ends. |
-| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the presentation left and its screen was removed. The reason is `'dismissed'` when the app dismissed it, `'person'` when the person did, and `'replaced'` when a link of the router replaced what the person was doing. |
-| `onDetentChange` | function | none | Hears the table `{presentation, detent}` when a sheet rests at another detent. |
-
-A drag on the grabber, or on a part of the surface that no control takes, moves a sheet between its detents and glides it to the detent nearest to where it was heading. A sheet dragged well below its lowest detent, a card dragged down, and a drawer dragged toward its edge are dismissed, after the screen agreed through its `back` hook, and otherwise they glide back. On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over them. While the system asks for reduced motion, a slide and a rise cross fade instead.
-
-The backdrop takes the theme `overlay` color. A screen that a stack or another presentation holds raises `The screen already shows in a navigation stack or in a presentation.`, a width or height that is not finite and positive raises `The widths and heights of a presentation must be finite and positive.`, a detent that is not one of the names or a number raises `A detent is "medium", "large", "fit" or a height in UI units, not <value>.`, an empty list of detents raises `A sheet needs at least one detent.`, a detent height that is not finite and positive raises `The height of a detent must be finite and positive.`, a `detent` out of the list raises `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.`, a presentation other than a sheet that is not modal raises `Only a sheet can leave the input of the app under it, so only a sheet can be not modal.`, and a popover without an anchor raises `A popover needs the node it points at as its anchor.`.
-
-```lua
-local ui = require('haylen.ui')
-
--- The queue of a player rests at half the screen and opens to nearly all of it.
-local queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
-    print('The queue rests at detent ' .. event.detent .. '.')
-end})
-
--- A picker returns what the person picked to whoever presented it.
-local color = ui.present(ColorPicker(), {style = 'popover', anchor = {gui = frame, id = 'color'}}).result:await()
-
--- A menu of the app slides in from the start edge.
-ui.present(Menu(), {style = 'drawer'})
-```
-
-### ui.presentAlert(options)
-
-Presents an alert or an action sheet that the engine builds and returns its [`Presentation`](#presentation), whose `result` is the id of the action the person chose. An alert interrupts with a decision, such as a confirmation before something is deleted, as a [`dialog`](#uidialogproperties) over the dimmed screen. An action sheet offers the choices of one control, such as the ways to share a picture: next to its anchor as a popover on a wide screen, and from the bottom of a compact one or without an anchor.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `style` | string | `'alert'` | `'alert'` or `'actionSheet'`. |
-| `title` | text | none | The title. |
-| `message` | text | none | The message under the title. |
-| `actions` | list | required | The actions, each a table `{id = 'delete', text = 'Delete', role = 'destructive'}`. |
-| `anchor` | table | none | The node an action sheet points at on a wide screen, `{gui = gui, id = 'share'}`. |
-| `owner` | table or userdata | the default owner | Dismisses the alert at once when it ends. |
-| `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the alert left, with the reasons of `onDismiss` of [`ui.present`](#uipresentscreen-options). |
-
-The role of an action is `'default'`, `'cancel'` or `'destructive'`. The cancel action leads, so it sits at the start of a row of answers and under the other actions of an action sheet. The person also chooses it by dismissing the alert with Escape, the system back or a tap outside an action sheet, and an alert without a cancel action stays until one of its actions closes it. A destructive action shows in the danger color, and the last default action of an alert is the preferred one, in the primary color, with the focus. An alert without a default action gives the focus to its cancel action, never to a destructive one.
-
-A missing list raises `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".`, an action that is not a table raises `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.`, an `anchor` that is not a table raises `The option "anchor" of "<function>" is invalid: table expected, got <type>.`, an empty list raises `An alert needs at least one action.`, a missing id raises `Every action of an alert needs an id.`, a repeated id raises `The alert uses the action id "<id>" more than once.` and a second cancel action raises `An alert has one cancel action at most.`.
-
-```lua
-local ui = require('haylen.ui')
-
-local answer = ui.presentAlert{
-    title = 'Delete the playlist?',
-    message = 'Its songs stay in your library.',
-    actions = {{id = 'keep', text = 'Keep', role = 'cancel'}, {id = 'delete', text = 'Delete', role = 'destructive'}},
-}.result:await()
-
-if answer == 'delete' then
-    deletePlaylist()
-end
-
-ui.presentAlert{style = 'actionSheet', anchor = {gui = frame, id = 'share'}, actions = {
-    {id = 'copy', text = 'Copy link'},
-    {id = 'message', text = 'Send in a message'},
-    {id = 'cancel', text = 'Cancel', role = 'cancel'},
-}}
-```
-
-### ui.showMessage(options)
-
-Shows a toast, a snackbar or a banner over everything the app shows, above every GUI and every presentation, and returns its [`Message`](#message). A message tells of something that happened and goes away on its own, so it never takes the focus and the person goes on with what they were doing. The [navigation guide](../ui/navigation.md#messages) explains when to use each style.
-
-| Style | What it is |
-| --- | --- |
-| `'toast'` | A pill at the bottom middle of the safe area, or of the area of [`ui.setMessageArea`](#uisetmessageareaarea), that fits its text, for a short confirmation, such as a saved file. A stack shows the theme `toastLimit` toasts at once, and a toast lasts 3 seconds. |
-| `'snackbar'` | A bar across the bottom, as wide as the theme `toastWidth` within the safe area, with the corner radius of controls, for an action that the person may take back, such as an undo after a deletion. A stack shows one snackbar at a time, and a snackbar lasts 4 seconds, or 6 with an action. |
-| `'banner'` | A card that drops in under the status bar at the top of the safe area, as wide as the theme `toastWidth`, with the corner radius of panels and a picture at its start, for news that the person may open, such as a chat message. A stack shows one banner at a time, and a banner lasts 5 seconds. |
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `style` | string | `'toast'` | One of the styles above. |
-| `title` | text | none | A bold line over the text. |
-| `text` | text | none | The message. A message needs a `title` or a `text`. |
-| `icon` | string | none | The path of a round picture at the start of the message, such as the avatar of whoever wrote, in place of the indicator. |
-| `action` | text | none | The text of a button at the end of the message, such as `'Undo'`. |
-| `tone` | tone | `'neutral'` | The color of the message, and the symbol of the indicator `'icon'`: a check for `'success'`, a cross for `'danger'`, an exclamation mark for `'warning'` and an "i" for the other tones. |
-| `variant` | string | `'solid'` | How the message paints its tone. The value `'solid'` fills it with the color of the tone. The value `'soft'` fills it with the pale color of the tone over the raised color, which keeps it opaque, with a border of the tone. The value `'outline'` fills it with the raised color of the theme, with a border of the tone. A neutral message takes the colors of tooltips. A theme that paints the `toast` surface with an image keeps the image and gives the tone to the indicator. |
-| `indicator` | string | `'none'` | What shows before the text: `'none'`, `'icon'` for the symbol of the tone, `'busy'` for a spinner, or `'progress'` for a ring that fills with `progress`. |
-| `progress` | number from 0 to 1 | `0` | How full the ring of the indicator `'progress'` is. |
-| `closable` | boolean | `false` | Shows a close button at the end of the message. |
-| `duration` | number from 0 to 3600 | the duration of the style | The seconds on screen, from when the message comes on screen. The value `0` keeps the message until something lets it go. |
-| `priority` | string | `'normal'` | `'low'`, `'normal'` or `'high'`. Among the messages that wait, a higher priority goes first, and a high priority interrupts what a screen reader says. |
-| `position` | string | `'bottom'`, or `'top'` for a banner | Where the stack sits. The values `'top'` and `'bottom'` are the middle of the edge. The values `'topStart'`, `'topEnd'`, `'bottomStart'` and `'bottomEnd'` are its sides, where start is the left of a left-to-right UI. |
-| `arrangement` | string | `'list'` | How the messages of the stack line up: `'list'` or `'deck'`. |
-| `expandable` | boolean | `true` | Opens a deck into a list while the pointer or a finger is on it. Without it, the deck keeps its depth. |
-| `owner` | table or userdata | the default owner | Lets the message go at once when it ends. |
-| `onShow` | function | none | Hears the table `{message}` when the message comes on screen. For a message that waited, that is when its turn comes. |
-| `onTap` | function | none | Hears the table `{message, reason}` when the person taps the message, which then leaves. |
-| `onAction` | function | none | Hears the table `{message, reason}` when the person presses the action, which lets the message go. |
-| `onDismiss` | function | none | Hears the table `{message, reason}` once the message left the screen. |
-
-The messages of every position form one stack, so they never cover each other:
-
-- In a `'list'`, the messages line up in the order they came on screen. A stack shows the theme `toastLimit` toasts and one snackbar and one banner at once, and the next ones of a style wait their turn without taking room. Among those that wait, a higher priority goes first, and the same priority keeps the order they asked to show in. Their time starts once they show.
-- A snackbar or a banner that waits with a higher priority than the one of its style and position that shows replaces it. The one that shows leaves with the reason `'replaced'`, and the new one comes on screen once it left.
-- In a `'deck'`, the newest message is in front at the edge. The older ones peek out behind it, smaller, each the theme `toastPeek` past the message in front of it.
-- An `expandable` deck opens into a list while the pointer or a finger is on it. It stays open while the pointer is anywhere in the area its messages take.
-- A deck that is not expandable keeps its depth. Its messages behind the front leave every press to the front one. Each tap or swipe takes the front message away, and the next one comes forward.
-- The time of the messages of a stack stops while the pointer or a finger is on it.
-- When an edge of the safe area is too narrow for its start, middle and end stacks side by side, they form one stack. Every message keeps its side in it.
-
-A toast of a list is as wide as what it shows. It grows up to the theme `toastWidth` times the [text scale](#uisettextscalescale), within the safe area. A snackbar, a banner and the messages of a deck all take that width, so they line up.
-
-A message slides in from the edge of its stack and fades in, a snackbar and a banner by their whole height, so a banner drops in under the status bar. It settles into its place as the messages around it come and go, and fades out while its place shrinks. While the system asks for reduced motion, it only fades. Its action and its close button never take the focus, so a new message never pulls the focus from the game or the screen.
-
-The person lets a message go in several ways. A tap on the message lets it go with the reason `'tapped'`. The action lets it go with `'action'`, and the close button with `'closed'`. A press that drags the message sideways past a third of its width swipes it away with `'swiped'`, while a shorter drag springs back. A message whose time ends leaves with `'timeout'`.
-
-Screen readers hear every message that comes on screen, its title, its text and its action, and the tree they read holds it as an alert, followed by its action and its close button as buttons that they press, though neither takes the focus.
-
-An unknown option raises `Unknown option "<key>".`. A wrong value raises the error of its option, such as `The property "style" of a "message" must be "toast", "snackbar" or "banner".`, and a message without a title or a text raises `A message needs a "title" or a "text".`.
-
-```lua
-local ui = require('haylen.ui')
-
--- A short confirmation.
-ui.showMessage{text = 'Progress saved', tone = 'success', indicator = 'icon', owner = scene}
-
--- A deletion that the person may take back.
-ui.showMessage{style = 'snackbar', text = 'The map was deleted.', action = 'Undo', owner = scene, onAction = function()
-    restoreMap()
-end}
-
--- A chat message that opens its conversation.
-ui.showMessage{style = 'banner', title = 'Ana', text = 'See you at six?', icon = 'images/ana.png', onTap = function()
-    openChat('ana')
-end}
-```
-
-### ui.messages()
-
-Returns a list of the [`Message`](#message) objects that wait, show or leave, in the order they asked to show, so an app finds the messages it showed or counts those still on screen. A message leaves the list once it is gone.
-
-```lua
-local ui = require('haylen.ui')
-
-for _, message in ipairs(ui.messages()) do
-    if message.shown then
-        message:dismiss()
-    end
-end
-```
-
-### ui.setMessageArea(area)
-
-Keeps the messages of [`ui.showMessage`](#uishowmessageoptions) inside the area of the node `id` of the mounted GUI `gui`, such as the middle that the tab bar and the player of an app leave, so a snackbar never covers them. The stacks of the messages line up with the edges of that area while its node draws and no modal presentation shows, and with the edges of the safe area otherwise. The value `nil` puts them in the safe area again, and the area ends when its GUI unmounts.
-
-A table with another key raises `Unknown option "<key>".`, a missing GUI raises `The area of the messages names the GUI that holds its area with "gui".`, a missing id raises `The area of the messages names the node of its area with "id".`, a GUI that is not mounted raises `The GUI of a region must be mounted.` and an id that the GUI lacks raises `The GUI of the region has no node with the id "<id>".`.
-
-```lua
-local ui = require('haylen.ui')
-
-local frame = ui.mount(ui.column{gap = 0, ui.column{id = 'middle', grow = 1}, ui.row{id = 'tabs', height = 120}}, {sharedFocus = true})
-ui.setMessageArea{gui = frame, id = 'middle'}
-```
-
-### ui.newRouter(options)
-
-Creates the routes of the app and returns its [`Router`](#router). A route turns a link or a location, such as `music://artist/42` or `artist/42`, into the state of the navigation: the tab, the screens of its stack, the detail of a split and the presentations. The [navigation guide](../ui/navigation.md#routes-for-links) explains how routes build the state and how the router keeps it.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `routes` | list | required | The routes, as the table below describes. The first route that matches a link takes it. |
-| `tabs` | `NavigationTabs` | none | The tabs whose stacks the routes show in. |
-| `stack` | `NavigationStack` | none | The one stack the routes show in, for an app without tabs. |
-| `schemes` | list of strings | empty | The schemes of the links of the app, such as `'music'`. The host of such a link is the first segment of its path, so `music://artist/42` reads as `artist/42`. |
-| `hosts` | list of strings | empty | The hosts of the web links of the app, such as `'music.example.com'`, whose path is the location, so `https://music.example.com/artist/42` reads as `artist/42`. |
-| `links` | boolean | `true` | Opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that opened the app and those that arrive while it runs. The first router with links opens the last link that arrived before the app created it, in its first frame. |
-| `restore` | boolean | `false` | Keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
-| `owner` | table or userdata | the default owner | Closes the router when it ends. |
-| `onUnmatched` | function | none | Hears the table `{url}` for a link that no route matches, which the router also logs as an error. |
-
-| Route key | Type | Meaning |
-| --- | --- | --- |
-| `name` | string | The name of the route, unique in the router. |
-| `path` | string | The segments of the location, such as `'artist/{id}'`. A segment in braces is a parameter: `{id}` reads text, and `{id:integer}`, `{price:number}` and `{on:boolean}` read their type. A segment that does not read as its type makes the route not match. |
-| `query` | table | The query parameters the route reads and their types, such as `{sort = 'string', page = 'integer'}`. A link may leave them out, and the route ignores the others. Another value raises `The option "query" of "<function>" is invalid: table expected, got <type>.`. |
-| `tab` | string | The tab the route shows in. Without it, the route shows in the selected tab. |
-| `parent` | string | The route whose screens lie under the screen of this one, made from the same parameters, so the stack holds what the person would have reached by hand. |
-| `detail` | boolean | Shows the screen as the detail of the [split](#uinewnavigationsplitoptions) that the screen under it holds. |
-| `present` | table | Presents the screen with these [options of `ui.present`](#uipresentscreen-options) instead of showing it in a stack. |
-| `screen` | function | Makes the screen from the table of the parameters. A route without it selects its tab and shows the root of the tab. |
-
-A table with another key raises `Unknown option "<key>".`. A missing list raises `A router lists its routes in "routes", each a table with a "name" and a "path".`, a router with both tabs and a stack or neither raises `A router shows its routes in the stacks of "tabs" or in one "stack".`, a route without a name raises `Every route needs a name.`, a repeated name raises `The route "<name>" is given more than once.`, a tab the tabs lack raises `The route "<name>" shows in the tab "<tab>", which the router has no tabs with.`, a parent no route has raises `The route "<name>" names the parent "<parent>", which no route has.`, a parent that is a detail or a presentation raises `The parent of a route is a route of a stack, which "<parent>" is not.`, a circle of parents raises `The parents of the route "<name>" lead back to a route they passed.`, a parent whose path has a parameter that the path of the route lacks raises `The path of the route "<name>" lacks the parameter "<parameter>" of its parent "<parent>".`, a route with both `detail` and `present` raises `The route "<name>" shows its screen as a detail or as a presentation, not as both.`, a parameter without a name raises `The path of the route "<name>" has a parameter without a name.`, an unknown type raises `The path of the route "<name>" has a parameter of the type "<type>", which is not "string", "integer", "number" or "boolean".` and a screen that is not a function raises `The "screen" of a route is a function that returns a screen for the parameters of the route.`.
-
-```lua
-local ui = require('haylen.ui')
-
-local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, restore = true, routes = {
-    {name = 'home', path = 'home', tab = 'home'},
-    {name = 'search', path = 'search', tab = 'search', query = {q = 'string'}, screen = function(parameters) return Search(parameters.q) end},
-    {name = 'artist', path = 'artist/{id}', tab = 'search', screen = function(parameters) return Artist(parameters.id) end},
-    {name = 'album', path = 'album/{id:integer}', parent = 'artist', screen = function(parameters) return Album(parameters.id) end},
-    {name = 'player', path = 'player', present = {detents = {'large'}}, screen = function() return Player() end},
-}, onUnmatched = function(event)
-    print('The link ' .. event.url .. ' leads nowhere.')
-end}
-```
-
-### ui.goBack()
-
-Goes back the way the system back does, as the [navigation guide](../ui/navigation.md#the-system-back) describes, and returns whether it went back somewhere. It suits the back button of a bar.
-
-```lua
-ui.button{icon = 'icons/back.svg', accessibilityLabel = 'Back', onClick = ui.goBack}
-```
-
-### ui.canGoBack()
-
-Returns whether the system back goes back somewhere in the app: a stack that pops, tabs that go to the first tab, a modal presentation or a sheet above its lowest detent. While it returns `false`, the back button of Android leaves the app.
-
-```lua
-frame:set('back', {visible = ui.canGoBack()})
-```
-
-### ui.presentations()
-
-Returns a list of the [`Presentation`](#presentation) objects that show or leave, from the bottom up, so the last one is the presentation on top. A presentation leaves the list once it is gone.
-
-```lua
-local ui = require('haylen.ui')
-
-local shown = ui.presentations()
-local top = shown[#shown]
-if top and top.dismissible then
-    top:dismiss()
-end
-```
-
-### ui.screenState(screen)
-
-Returns the state of a screen: `'created'` before it first shows, `'appearing'`, `'shown'`, `'disappearing'`, `'hidden'` while another screen covers it or its tab does not show, or `'removed'` once it left for good.
-
-```lua
-if ui.screenState(chat) == 'shown' then
-    chat:markRead()
-end
 ```
 
 ## NavigationStack
@@ -5924,7 +5926,9 @@ local tag = ui.mount(ui.panel{padding = 8, ui.label{text = 'Ada'}})
 tag:anchorTo(graphics3d.newAnchor(camera, m.vec3(0, 1.8, 0), {occlusion = 'fade'}))
 ```
 
-### gui.visible
+### Properties
+
+#### gui.visible
 
 A readable and writable boolean, `true` after `mount`. A hidden GUI does not draw and reports no events, except the `release` of a touch button that was pressed when it was hidden. It keeps its state for when it shows again.
 
@@ -5945,7 +5949,7 @@ scene.push({
 })
 ```
 
-### gui.mounted
+#### gui.mounted
 
 A read-only boolean, `true` from `mount` until `unmount`.
 
@@ -5958,7 +5962,7 @@ if hud.mounted then
 end
 ```
 
-### gui.sharedFocus
+#### gui.sharedFocus
 
 A readable and writable boolean, `false` unless `ui.mount` received `sharedFocus = true`. Every GUI is a navigation space of its own, where directions and Tab never leave it. The GUIs that share the focus form one space together. So a remote or a gamepad moves from the pages of an app to a tab bar or a player bar mounted as a GUI of its own, and back. Modal presentations, menus and focus scopes still keep the focus inside them, and cancel still goes to the GUI that holds the focus.
 
@@ -5970,7 +5974,7 @@ local bar = ui.mount(ui.row{anchor = 'stretchBottom', height = 96, ui.button{id 
 local page = ui.mount(ui.column{ui.button{text = 'Album', autofocus = true}}, {sharedFocus = true})
 ```
 
-### gui.placement
+#### gui.placement
 
 A read-only string, `'safe'` or `'screen'` as `ui.mount` received it, or `'region'` for the GUI of a screen of a [navigation stack](#navigationstack).
 
@@ -5981,7 +5985,7 @@ local hud = ui.mount(ui.label{text = 'HP 10'}, {placement = 'screen'})
 print(hud.placement)
 ```
 
-### gui.anchor
+#### gui.anchor
 
 A read-only value, the anchor that [`gui:anchorTo`](#guianchortoanchor) gave the GUI, or `nil` for a GUI that lays out in its placement.
 
@@ -6048,3 +6052,276 @@ title.tint = math2d.color(1, 0.9, 0.6, 1)
 tween.to(title, 0.6, {opacity = 1, offset = math2d.vec2(0, 0)}, {ease = 'backOut'})
 tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCount = -1, loopMode = 'yoyo'})
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `The property "axis" of a "scroll" must be "vertical" or "horizontal".` | Raised by `ui.scroll`, as its section explains. |
+| `The property "expanded" of an "accordion" must be a list of item ids.` | Raised by `ui.accordion`, as its section explains. |
+| `The property "iconColor" of a "button" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by `ui.button`, as its section explains. |
+| `The property "min" of a "numberField" must not be greater than "max".` | Raised by `ui.numberField`, as its section explains. |
+| `The property "min" of a "slider" must be smaller than "max".` | Raised by `ui.slider`, as its section explains. |
+| `The property "min" of a "slider" must be from -1e+15 to 1e+15.` | Raised by `ui.slider`, as its section explains. |
+| `The property "min" of a "rangeSlider" must be smaller than "max".` | Raised by `ui.rangeSlider`, as its section explains. |
+| `The property "min" of a "rangeSlider" must be from -1e+15 to 1e+15.` | Raised by `ui.rangeSlider`, as its section explains. |
+| `The property "low" of a "rangeSlider" must not be greater than "high".` | Raised by `ui.rangeSlider`, as its section explains. |
+| `The property "min" of a "stepper" must not be greater than "max".` | Raised by `ui.stepper`, as its section explains. |
+| `The property "step" of a "stepper" must be greater than zero.` | Raised by `ui.stepper`, as its section explains. |
+| `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.` | Raised by `ui.datePicker`, as its section explains. |
+| `The property "maximum" of a "datePicker" must leave "maximum" on or after "minimum".` | Raised by `ui.datePicker`, as its section explains. |
+| `The property "value" of a "timePicker" must be a time from "00:00" to "23:59" written as "HH:MM", such as "09:30", or empty.` | Raised by `ui.timePicker`, as its section explains. |
+| `The property "minuteStep" of a "timePicker" must divide 60, such as 5, 10 or 15.` | Raised by `ui.timePicker`, as its section explains. |
+| `The property "value" of a "keyCapture" must be a binding such as "key:space".` | Raised by `ui.keyCapture`, as its section explains. |
+| `The property "series" of a "chart" must hold objects with an id and a list of values.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" gives the series of points "<id>" no list of points.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" holds more than 16 series.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" uses the series id "<id>" more than once.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" has a "type" other than "line", "area", "bar", "scatter" or "histogram".` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" mixes series of the type "histogram" with series of other types.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" gives the series "<id>" more than 10000 values.` | Raised by `ui.chart`, as its section explains. |
+| `points` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" gives the series "<id>" a value that is not a number from -1e30 to 1e30.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" gives the series "<id>" a point without the numbers "x" and "y" from -1e30 to 1e30.` | Raised by `ui.chart`, as its section explains. |
+| `The property "series" of a "chart" gives the series "<id>" a color that is not a color such as "#FF2E7D32".` | Raised by `ui.chart`, as its section explains. |
+| `Unknown key "<key>" in "chart.series".` | Raised by `ui.chart`, as its section explains. |
+| `The property "labels" of a "chart" holds more than 10000 labels.` | Raised by `ui.chart`, as its section explains. |
+| `The property "maximum" of a "chart" must leave "maximum" greater than "minimum".` | Raised by `ui.chart`, as its section explains. |
+| `The property "expanded" of a "tree" must be a list of item ids.` | Raised by `ui.tree`, as its section explains. |
+| `The property "rows" of a "table" gives the row "<id>" <count> cells for <columns> columns.` | Raised by `ui.table`, as its section explains. |
+| `The property "rows" of a "table" must hold objects with an id and a list of cells.` | Raised by `ui.table`, as its section explains. |
+| `The property "rows" of a "table" uses the row id "<id>" more than once.` | Raised by `ui.table`, as its section explains. |
+| `Unknown key "<key>" in "table.columns".` | Raised by `ui.table`, as its section explains. |
+| `The property "columns" of a "table" has a width that is not a number from 0 to 10000.` | Raised by `ui.table`, as its section explains. |
+| `The property "columns" of a "table" has an "align" other than "start", "center" or "end".` | Raised by `ui.table`, as its section explains. |
+| `The property "slots" of a "slotGrid" must hold objects with an id.` | Raised by `ui.slotGrid`, as its section explains. |
+| `The property "slots" of a "slotGrid" uses the slot id "<id>" more than once.` | Raised by `ui.slotGrid`, as its section explains. |
+| `Unknown key "<key>" in "slotGrid.slots".` | Raised by `ui.slotGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" must hold at least one column.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" must hold objects with a non-empty string key.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" uses the key "<key>" more than once.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" uses the key "<key>", but keys that start with "#" belong to the engine.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" has a width that is not a number from 0 to 10000.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" has a minimum width that is not a number from 0 to 10000.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" has an "align" other than "start", "center" or "end".` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" has a "pin" other than "start" or "none".` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" pins the column "<key>", which needs a width.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" gives "<flag>" a value that is not a boolean.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" has a "type" other than "text", "number", "check" or "choice".` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" gives options to the column "<key>", which is not a choice column.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" gives the column "<key>" options that are not a list of strings.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "columns" of a "dataGrid" gives the choice column "<key>" no options.` | Raised by `ui.dataGrid`, as its section explains. |
+| `Unknown key "<key>" in "dataGrid.columns".` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "filters" of a "dataGrid" must be a table of the texts of the filters by the keys of their columns.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "filters" of a "dataGrid" gives the column "<key>" a filter that is not a string.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "filters" of a "dataGrid" names the column "<key>", which is not a filterable column.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "selectionUnit" of a "dataGrid" must be "row" or "cell".` | Raised by `ui.dataGrid`, as its section explains. |
+| `The property "sortColumn" of a "dataGrid" names the column "<key>", which "columns" does not hold.` | Raised by `ui.dataGrid`, as its section explains. |
+| `The "treeTable" "<id>" shows the items of its property "items", so it takes no list or pages of items.` | Raised by `ui.treeTable`, as its section explains. |
+| `The collection "<id>" has no list of items. Give it one with "setItems".` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" must hold objects with a non-empty string id.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" uses the item id "<id>", but ids that start with "#" belong to the engine.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" uses the item id "<id>" more than once.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" gives the item "<id>" a "hasChildren" that is not a boolean.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" gives the item "<id>" children that are not a list of items.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" gives the item "<id>" the field "<field>", but fields that start with "#" belong to the engine.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "items" of a "treeTable" nests items deeper than 64 levels.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "expanded" of a "treeTable" must be a list of item ids.` | Raised by `ui.treeTable`, as its section explains. |
+| `The property "tracks" of a "timeline" must be a list.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" holds more than 256 tracks.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" must hold objects with a non-empty string id.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" uses the track id "<id>" more than once.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the track "<id>" clips that are not a list.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the track "<id>" a clip without a non-empty string id, a start and a length.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the track "<id>" a key without a non-empty string id and a time.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the clip "<id>" a start below zero or a length that is not above zero.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the key "<id>" a time below zero.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" gives the clip "<id>" a color that is not a color such as "#FF2E7D32".` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" uses the id "<id>" for more than one clip or key.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" holds more than 10000 clips and keys.` | Raised by `ui.timeline`, as its section explains. |
+| `The property "tracks" of a "timeline" leaves the clip "<id>" past the end of "duration".` | Raised by `ui.timeline`, as its section explains. |
+| `Unknown key "<key>" in "timeline.tracks".` | Raised by `ui.timeline`, as its section explains. |
+| `The property "commands" of a "commandPalette" must be a list.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" holds more than 10000 commands.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" must hold objects with a non-empty string id.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" uses the command id "<id>" more than once.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" gives the command "<id>" no text.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" gives the command "<id>" a shortcut that is not a string.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "commands" of a "commandPalette" gives the command "<id>" an "enabled" that is not a boolean.` | Raised by `ui.commandPalette`, as its section explains. |
+| `Unknown key "<key>" in "commandPalette.commands".` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "recent" of a "commandPalette" must be a list of command ids.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "recent" of a "commandPalette" holds more than 50 command ids.` | Raised by `ui.commandPalette`, as its section explains. |
+| `The property "properties" of an "inspector" must be a list of properties.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" holds more than 1000 properties.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" must hold objects with a non-empty string name.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" names the property "<name>" more than once.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" names the property "<name>", but names that start with "#" belong to the engine.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" no type, such as "number" or "color".` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" of the type "choice" no "choices".` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" a "readOnly" that is not a boolean.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" a unit that is not a string.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" choices that are not a list of strings.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" a "<key>" that is not a number.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" one end of a range, so give it both "min" and "max".` | Raised by `ui.inspector`, as its section explains. |
+| `The property "properties" of an "inspector" gives the property "<name>" a range whose "min" is above its "max" or whose "step" is negative.` | Raised by `ui.inspector`, as its section explains. |
+| `Unknown key "<key>" in "inspector.properties".` | Raised by `ui.inspector`, as its section explains. |
+| `The property "values" of an "inspector" must map the names of properties to their values.` | Raised by `ui.inspector`, as its section explains. |
+| `The property "values" of an "inspector" gives the property "<name>" a value that its type "<type>" does not take.` | Raised by `ui.inspector`, as its section explains. |
+| `The "undo" command of an "inspector" takes no arguments.` | Raised by `ui.inspector`, as its section explains. |
+| `The "redo" command of an "inspector" takes no arguments.` | Raised by `ui.inspector`, as its section explains. |
+| `A property editor needs the node table of its cell in "cell".` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `A property editor needs the functions "show" and "read".` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `A property editor edits either the values of a type or the values of a property, so give it one of "type" and "property".` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `The template of a property editor binds the field "<field>", which belongs to the row of the tool around it.` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `The "show" function of the property editor of "<name>" must return a table of the fields of its cell.` | Raised by `ui.addPropertyEditor`, as its section explains. |
+| `The property "buttons" of a "dialog" must hold objects with an id.` | Raised by `ui.dialog`, as its section explains. |
+| `The property "buttons" of a "dialog" uses the id "<id>" more than once.` | Raised by `ui.dialog`, as its section explains. |
+| `The property "buttons" of a "dialog" has a variant other than "default", "primary", "destructive", "toolbar", "icon" or "link".` | Raised by `ui.dialog`, as its section explains. |
+| `The property "action" of a "touchStick" names the virtual stick to drive and cannot be empty.` | Raised by `ui.touchStick`, as its section explains. |
+| `The property "action" of a "touchButton" names the virtual button to drive and cannot be empty.` | Raised by `ui.touchButton`, as its section explains. |
+| `The property "class" of a "<kind>" must be a class name, a list of class names or names separated by spaces.` | Raised by [Common properties](#common-properties), as its section explains. |
+| `The property "<key>" of a "<kind>" must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".` | Raised by [Sides](#sides), as its section explains. |
+| `The property "<key>" of a "<kind>" has no side "<side>", and takes "top", "bottom", "left", "right", "start", "end", "horizontal" and "vertical".` | Raised by [Sides](#sides), as its section explains. |
+| `The property "<key>" of a "<kind>" must hold a non-negative number for each side.` | Raised by [Sides](#sides), as its section explains. |
+| `must hold a number for each side.` | Raised by [Sides](#sides), as its section explains. |
+| `The property "<key>" of a "<kind>" takes either "left" and "right" or "start" and "end", never both.` | Raised by [Sides](#sides), as its section explains. |
+| `The property "position" of a "<kind>" must be "relative" or "absolute".` | Raised by [Absolute position](#absolute-position), as its section explains. |
+| `The property "overflow" of a "<kind>" must be "visible" or "clip".` | Raised by [Absolute position](#absolute-position), as its section explains. |
+| `The property "pointer" of a "<kind>" must be "auto" or "none".` | Raised by [Absolute position](#absolute-position), as its section explains. |
+| `The property "zIndex" of a "<kind>" must be from -1000000 to 1000000.` | Raised by [Absolute position](#absolute-position), as its section explains. |
+| `The property "anchor" of a "<kind>" must be "none" or an anchor name such as "topLeft", "center" or "stretchHorizontal".` | Raised by [Anchors](#anchors), as its section explains. |
+| `The property "anchorTo" of a "<kind>" must be "safe", "screen" or "parent".` | Raised by [Anchors](#anchors), as its section explains. |
+| `The UI scale mode "<mode>" is unknown. It is "design" or "physical".` | Raised by `ui.setScaleMode`, as its section explains. |
+| `The UI scale must be from 0.25 to 4.` | Raised by `ui.setScale`, as its section explains. |
+| `bad argument #1 to 'setDirection' (unknown value '<name>')` | Raised by `ui.setDirection`, as its section explains. |
+| `The UI has no theme named "<name>".` | Raised by `ui.setTheme`, as its section explains. |
+| `The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".` | Raised by `ui.setTheme`, as its section explains. |
+| `The duration of a theme transition must be from 0 to 10 seconds.` | Raised by `ui.setTheme`, as its section explains. |
+| `The easing of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.` | Raised by `ui.setTheme`, as its section explains. |
+| `The theme has no token named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
+| `The palette of the theme has no color named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
+| `The UI has no theme named "<base>" to start from.` | Raised by `ui.loadTheme`, as its section explains. |
+| `The theme "<name>" uses the font "<font>", which is neither registered nor listed in "fontFiles".` | Raised by `ui.loadTheme`, as its section explains. |
+| `The theme "<name>" styles the component "<kind>", which the UI does not know.` | Raised by [Theme files](#theme-files), as its section explains. |
+| `The theme has no color role named "<role>".` | Raised by `ui.themeColor`, as its section explains. |
+| `The theme has no metric named "<name>".` | Raised by `ui.themeMetric`, as its section explains. |
+| `A theme font needs a font name and a positive size.` | Raised by [Theme fonts](#theme-fonts), as its section explains. |
+| `The theme "<theme>" uses the font "<font>", which is neither a TrueType family of "graphics.addFontFamily" nor listed in "fontFiles".` | Raised by [Fonts](#fonts), as its section explains. |
+| `The theme has no font role named "<role>".` | Raised by `ui.themeFont`, as its section explains. |
+| `The theme has no surface named "<surface>".` | Raised by `ui.themeSurface`, as its section explains. |
+| `The UI sound "<path>" could not be loaded.` | Raised by [Theme sounds](#theme-sounds), as its section explains. |
+| `The UI sound "<path>" plays through the audio bus "<bus>", which does not exist. Add it with "audio.addBus" first.` | Raised by [Theme sounds](#theme-sounds), as its section explains. |
+| `The theme has no sound named "<name>".` | Raised by `ui.themeSound`, as its section explains. |
+| `The forced colors of the UI need the color "<name>".` | Raised by `ui.setForcedColors`, as its section explains. |
+| `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.` | Raised by `ui.setTextScale`, as its section explains. |
+| `The GUI is not mounted.` | Raised by [UiCollection](#uicollection), as its section explains. |
+| `This "haylen.UiCollection" was already released.` | Raised by [UiCollection](#uicollection), as its section explains. |
+| `The type "haylen.UiCollection" has no member "<name>".` | Raised by [UiCollection](#uicollection), as its section explains. |
+| `The type "haylen.UiCollection" has no writable property "<name>".` | Raised by [UiCollection](#uicollection), as its section explains. |
+| `Unknown option "<key>".` | Raised by `collection:setPages`, as its section explains. |
+| `The option "count" is required.` | Raised by `collection:setPages`, as its section explains. |
+| `The option "pageSize" must be at least 1.` | Raised by `collection:setPages`, as its section explains. |
+| `The option "load" must be a function.` | Raised by `collection:setPages`, as its section explains. |
+| `bad argument #2 to 'remove' (the count must be at least 1)` | Raised by `collection:remove`, as its section explains. |
+| `The collection "<id>" has no type named "<type>".` | Raised by `collection:setBinder`, as its section explains. |
+| `The option "align" must be "nearest", "start", "center" or "end".` | Raised by `collection:scrollTo`, as its section explains. |
+| `This cell no longer shows the item "<item>".` | Raised by [UiCell](#uicell), as its section explains. |
+| `The template of the type "<type>" has no part named "<part>".` | Raised by `cell:set`, as its section explains. |
+| `The "set" method of a cell changes properties only, so it takes an object without "kind", "id", "children", "part" or "bind".` | Raised by `cell:set`, as its section explains. |
+| `The "placement" option must be "safe" or "screen". A screen of a navigation stack lays out in the area of its stack.` | Raised by `ui.mount`, as its section explains. |
+| `An owner must be a table or a userdata, not <type>.` | Raised by `ui.mount`, as its section explains. |
+| `There is no UI component kind named "<kind>".` | Raised by `ui.node`, as its section explains. |
+| `The module "haylen.ui" has no member "<name>".` | Raised by [ui.&lt;kind&gt;(properties)](#uiltkindgtproperties), as its section explains. |
+| `The module "haylen.ui" has no event "<name>". Its only event is "event".` | Raised by `ui.on`, as its section explains. |
+| `The property "items" of a "<kind>" uses the item id "<id>" more than once.` | Raised by [Items](#items), as its section explains. |
+| `The property "items" of a "<kind>" needs a non-empty id for every item.` | Raised by [Items](#items), as its section explains. |
+| `The property "items" of a "<kind>" must hold objects with an id.` | Raised by [Items](#items), as its section explains. |
+| `The property "items" of a "<kind>" cannot nest items, which only a tree does.` | Raised by [Items](#items), as its section explains. |
+| `The property "items.children" of a "tree" must be a list of items.` | Raised by [Items](#items), as its section explains. |
+| `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by [Items](#items), as its section explains. |
+| `A UI image made at run time has a name that starts with "@", such as "@minimap", not "<name>".` | Raised by `ui.setImage`, as its section explains. |
+| `The property "<key>" of a "<kind>" does not exist.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
+| `A screen needs a "build" method that returns the node table of its GUI.` | Raised by `ui.Screen`, as its section explains. |
+| `The "build" method of a screen must return a node table, not <type>.` | Raised by `ui.Screen`, as its section explains. |
+| `The "duration" of a navigation transition is a finite number of seconds, 0 or more.` | Raised by [Transitions](#transitions), as its section explains. |
+| `A navigation stack names the GUI that holds its area with "gui".` | Raised by `ui.newNavigationStack`, as its section explains. |
+| `A navigation stack names the node of its area with "id".` | Raised by `ui.newNavigationStack`, as its section explains. |
+| `The GUI of a region must be mounted.` | Raised by `ui.newNavigationStack`, as its section explains. |
+| `The GUI of the region has no node with the id "<id>".` | Raised by `ui.newNavigationStack`, as its section explains. |
+| `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `Navigation tabs need at least one tab.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `The navigation tab "<id>" is given more than once.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `There is no navigation tab with the id "<id>".` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `Every navigation tab needs an id.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `The "root" option is a function that returns a screen.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `A screen is a table with a "build" method, not <type>.` | Raised by `ui.newNavigationTabs`, as its section explains. |
+| `A navigation split names the area of its list with "primary", such as {gui = frame, id = "list"}.` | Raised by `ui.newNavigationSplit`, as its section explains. |
+| `A screen is a table with a "build" method, not nil.` | Raised by `ui.newNavigationSplit`, as its section explains. |
+| `The "placeholder" option is a function that returns a screen.` | Raised by `ui.newNavigationSplit`, as its section explains. |
+| `The screen already shows in a navigation stack or in a presentation.` | Raised by `ui.present`, as its section explains. |
+| `The widths and heights of a presentation must be finite and positive.` | Raised by `ui.present`, as its section explains. |
+| `A detent is "medium", "large", "fit" or a height in UI units, not <value>.` | Raised by `ui.present`, as its section explains. |
+| `A sheet needs at least one detent.` | Raised by `ui.present`, as its section explains. |
+| `The height of a detent must be finite and positive.` | Raised by `ui.present`, as its section explains. |
+| `The "detent" a sheet opens at is the place of one of its detents, from 1 to <count>.` | Raised by `ui.present`, as its section explains. |
+| `Only a sheet can leave the input of the app under it, so only a sheet can be not modal.` | Raised by `ui.present`, as its section explains. |
+| `A popover needs the node it points at as its anchor.` | Raised by `ui.present`, as its section explains. |
+| `An alert lists its actions in "actions", each a table with an "id", a "text" and a "role".` | Raised by `ui.presentAlert`, as its section explains. |
+| `The item <n> of "actions" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
+| `The option "anchor" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.presentAlert`, as its section explains. |
+| `An alert needs at least one action.` | Raised by `ui.presentAlert`, as its section explains. |
+| `Every action of an alert needs an id.` | Raised by `ui.presentAlert`, as its section explains. |
+| `The alert uses the action id "<id>" more than once.` | Raised by `ui.presentAlert`, as its section explains. |
+| `An alert has one cancel action at most.` | Raised by `ui.presentAlert`, as its section explains. |
+| `A message needs a "title" or a "text".` | Raised by `ui.showMessage`, as its section explains. |
+| `The area of the messages names the GUI that holds its area with "gui".` | Raised by `ui.setMessageArea`, as its section explains. |
+| `The area of the messages names the node of its area with "id".` | Raised by `ui.setMessageArea`, as its section explains. |
+| `The option "query" of "<function>" is invalid: table expected, got <type>.` | Raised by `ui.newRouter`, as its section explains. |
+| `A router lists its routes in "routes", each a table with a "name" and a "path".` | Raised by `ui.newRouter`, as its section explains. |
+| `A router shows its routes in the stacks of "tabs" or in one "stack".` | Raised by `ui.newRouter`, as its section explains. |
+| `Every route needs a name.` | Raised by `ui.newRouter`, as its section explains. |
+| `The route "<name>" is given more than once.` | Raised by `ui.newRouter`, as its section explains. |
+| `The route "<name>" shows in the tab "<tab>", which the router has no tabs with.` | Raised by `ui.newRouter`, as its section explains. |
+| `The route "<name>" names the parent "<parent>", which no route has.` | Raised by `ui.newRouter`, as its section explains. |
+| `The parent of a route is a route of a stack, which "<parent>" is not.` | Raised by `ui.newRouter`, as its section explains. |
+| `The parents of the route "<name>" lead back to a route they passed.` | Raised by `ui.newRouter`, as its section explains. |
+| `The path of the route "<name>" lacks the parameter "<parameter>" of its parent "<parent>".` | Raised by `ui.newRouter`, as its section explains. |
+| `The route "<name>" shows its screen as a detail or as a presentation, not as both.` | Raised by `ui.newRouter`, as its section explains. |
+| `The path of the route "<name>" has a parameter without a name.` | Raised by `ui.newRouter`, as its section explains. |
+| `The path of the route "<name>" has a parameter of the type "<type>", which is not "string", "integer", "number" or "boolean".` | Raised by `ui.newRouter`, as its section explains. |
+| `The "screen" of a route is a function that returns a screen for the parameters of the route.` | Raised by `ui.newRouter`, as its section explains. |
+| `The screen already shows in another navigation stack or in a presentation.` | Raised by `stack:push`, as its section explains. |
+| `A navigation stack holds each screen once.` | Raised by `stack:push`, as its section explains. |
+| `The navigation stack does not hold the screen to pop to.` | Raised by `stack:popTo`, as its section explains. |
+| `The navigation stack is closed.` | Raised by `stack:close`, as its section explains. |
+| `The navigation tabs are closed.` | Raised by `tabs:close`, as its section explains. |
+| `The navigation split is closed.` | Raised by `split:close`, as its section explains. |
+| `A sheet rests at the place of one of its detents, from 1 to <count>.` | Raised by [Properties](#properties), as its section explains. |
+| `No route matches the link "<link>".` | Raised by `router:open`, as its section explains. |
+| `The query parameter "<name>" of the link "<link>" must be of the type "<type>".` | Raised by `router:open`, as its section explains. |
+| `No route matches the link "<location>".` | Raised by `router:push`, as its section explains. |
+| `The state of a router is an object that "save" returned.` | Raised by `router:restore`, as its section explains. |
+| `The router is closed.` | Raised by `router:close`, as its section explains. |
+| `The type "haylen.Gui" has no member "<name>".` | Raised by [Gui](#gui), as its section explains. |
+| `The type "haylen.Gui" has no writable property "<name>".` | Raised by [Gui](#gui), as its section explains. |
+| `The GUI has no node with the id "<id>".` | Raised by `gui:setStyle`, as its section explains. |
+| `A GUI measures at a width that is a positive number.` | Raised by `gui:measure`, as its section explains. |
+| `The component kind "<kind>" does not answer the command "<name>".` | Raised by `gui:command`, as its section explains. |
+| `The "focus" command takes no arguments.` | Raised by `gui:command`, as its section explains. |
+| `The "open" command takes no arguments.` | Raised by `gui:command`, as its section explains. |
+| `The "scrollTo" command of a "scroll" takes a table with either "node" or "offset".` | Raised by `gui:command`, as its section explains. |
+| `Unknown key "<key>" in the "scrollTo" command of a "scroll".` | Raised by `gui:command`, as its section explains. |
+| `The scroll "<id>" holds no node with the id "<node>".` | Raised by `gui:command`, as its section explains. |
+| `The node "<id>" is a "<kind>", not a "collection".` | Raised by `gui:collection`, as its section explains. |
+| `bad argument #1 to 'anchorTo' (GUI anchor expected, got <type>)` | Raised by `gui:anchorTo`, as its section explains. |
+| `A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.` | Raised by `gui:anchorTo`, as its section explains. |
+| `The property "<name>" of a "<kind>" node holds a list or a table. Change it with "gui:set".` | Raised by [UiNode](#uinode), as its section explains. |
+| `A "<kind>" node has no property "<name>".` | Raised by [UiNode](#uinode), as its section explains. |
+| `The node of this handle left its GUI. Take the handle of the node that replaced it with "gui:node(id)".` | Raised by [UiNode](#uinode), as its section explains. |
+| `This "haylen.UiTransform" was already released.` | Raised by [UiTransform](#uitransform), as its section explains. |
+| `The offset of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |
+| `The scale of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |
+| `The opacity of a UI transform is a finite number.` | Raised by [UiTransform](#uitransform), as its section explains. |
+| `The tint of a UI transform needs finite channels.` | Raised by [UiTransform](#uitransform), as its section explains. |

@@ -48,7 +48,7 @@ local function printMembers(name)
 end
 ```
 
-## Properties
+### Properties
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ end
 | `range` | table or nil | The values that a number takes, `{min, max, step}`, where a `step` of `0` takes any value between the ends. |
 | `unit` | string or nil | The unit that people read next to the value, such as `'meters'`. |
 
-## Methods
+### Methods
 
 | Field | Type | Meaning |
 | --- | --- | --- |

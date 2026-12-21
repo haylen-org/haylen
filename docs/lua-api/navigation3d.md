@@ -20,7 +20,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
 
-## Settings
+### Settings
 
 The table of [`navigation3d.build`](#navigation3dbuildgeometry-settings) and [`navigation3d.buildAsync`](#navigation3dbuildasyncgeometry-settings) takes these keys, and an unknown key raises `Unknown option "<key>".`. A value out of its range raises a sentence that names the setting, such as `The setting "agentMaxSlope" of a navigation mesh must be an angle in radians from 0 up to, but not including, half of pi.`.
 
@@ -47,6 +47,17 @@ The table of [`navigation3d.build`](#navigation3dbuildgeometry-settings) and [`n
 | `obstacles` | `false` | Keeps the tiles as layers, so [obstacles](../3d/navigation.md#obstacles) carve the mesh while the app runs. |
 | `maxObstacles` | `256` | How many obstacles the mesh holds at once, from 1 to 65536. |
 | `bounds` | the geometry | A `Box3D` of [`haylen.math`](math.md#box3d), the part of the world to bake. |
+
+### Links
+
+A link crosses a gap that the mesh does not cover, such as a jump down a ledge, a ladder or a teleporter. Each end joins the mesh within its radius. The options of a link are:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `radius` | `0.5` | How far from each end the link joins the mesh. |
+| `bidirectional` | `true` | Whether agents cross it both ways or from its start to its end only. |
+| `kind` | `'jump'` | How a crowd crosses it: `'jump'`, `'ladder'` or `'teleport'`. |
+| `area` | `'ground'` | The area whose cost a filter gives the crossing. |
 
 ## SourceGeometry
 
@@ -171,17 +182,6 @@ local positions = collections.newFloatBuffer(level.vertexCount * 3)
 level:readVertices(positions)
 print(#level:triangles() / 3, level:triangleAreas()[1])
 ```
-
-## Links
-
-A link crosses a gap that the mesh does not cover, such as a jump down a ledge, a ladder or a teleporter. Each end joins the mesh within its radius. The options of a link are:
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `radius` | `0.5` | How far from each end the link joins the mesh. |
-| `bidirectional` | `true` | Whether agents cross it both ways or from its start to its end only. |
-| `kind` | `'jump'` | How a crowd crosses it: `'jump'`, `'ladder'` or `'teleport'`. |
-| `area` | `'ground'` | The area whose cost a filter gives the crossing. |
 
 ## NavMesh3D
 

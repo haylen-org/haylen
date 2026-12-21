@@ -6,7 +6,9 @@ The module `haylen.audio` plays sounds and music. Use it to play voices and musi
 local audio = require('haylen.audio')
 ```
 
-## Sounds and voices
+## Functions
+
+### Sounds and voices
 
 A sound is the audio data of a file. Load it with [`haylen.assets`](assets.md) from a WAV, Ogg Vorbis, MP3 or FLAC file, or make it from bytes with [`audio.newSound`](#audionewsoundbytes-options). A sound loads decoded into memory by default, which suits short effects. The asset option `stream = true` keeps the file encoded and decodes it while it plays, which suits music of any length, as the [audio guide](../audio/audio.md#streamed-sounds) explains.
 
@@ -28,7 +30,7 @@ audio.playMusic(theme)
 print(voice.active)
 ```
 
-### audio.newSound(bytes, options)
+#### audio.newSound(bytes, options)
 
 Makes a [`Sound`](#sound) from bytes in memory, such as a recording that a plugin returns or audio the app downloaded or made itself. The value `bytes`, a string or a [data view](bridge.md#data-views), holds either a whole WAV, Ogg Vorbis, MP3 or FLAC file, or raw samples when `options.format` is given. The table `options` is optional.
 
@@ -76,7 +78,7 @@ async.spawn(function()
 end)
 ```
 
-### audio.play(sound, options)
+#### audio.play(sound, options)
 
 Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options` is optional.
 
@@ -131,7 +133,7 @@ audio.play(click, {bus = 'ui', processMode = 'always', effects = {audio.newEffec
 audio.play(fire, {loop = true, position = {2, 0, -5}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.3}})
 ```
 
-### audio.stopAll(fadeOut)
+#### audio.stopAll(fadeOut)
 
 Stops every voice, music included. It fades them out over `fadeOut` seconds, `0` by default.
 
@@ -141,7 +143,7 @@ local audio = require('haylen.audio')
 audio.stopAll(0.3)
 ```
 
-### audio.pauseAll()
+#### audio.pauseAll()
 
 Pauses every voice that exists now, music included, such as while a cutscene or a dialog takes over. Voices that start afterwards play as usual.
 
@@ -154,7 +156,7 @@ audio.pauseAll()
 audio.play(assets.load('ui/open.wav'), {bus = 'ui'})
 ```
 
-### audio.resumeAll()
+#### audio.resumeAll()
 
 Resumes the voices that `audio.pauseAll` paused. A voice stays paused when the app paused it with `voice:pause()`, or when the game pause or an interruption holds it.
 
@@ -170,7 +172,7 @@ audio.resumeAll()
 print(radio.paused, rain.paused) -- true false
 ```
 
-### audio.voiceCount()
+#### audio.voiceCount()
 
 Returns how many voices exist. The engine releases the voices that ended once per frame, so a voice that just ended counts until the end of the frame.
 
@@ -180,7 +182,7 @@ local audio = require('haylen.audio')
 print(audio.voiceCount())
 ```
 
-### audio.seedVariation(seed)
+#### audio.seedVariation(seed)
 
 Seeds the random generator behind `pitchVariation` with an integer from `0`. The same seed picks the same pitches again, which replays and tests need. A negative seed raises a bad argument error with `expected a non-negative integer`.
 
@@ -195,7 +197,7 @@ for _ = 1, 3 do
 end
 ```
 
-### audio.setLimit(sound, limit)
+#### audio.setLimit(sound, limit)
 
 Bounds how one sound plays, so a sound that many objects trigger in one frame never stacks into a blast. The table `limit` holds these keys.
 
@@ -221,7 +223,7 @@ for _ = 1, 50 do
 end
 ```
 
-### audio.limit(sound)
+#### audio.limit(sound)
 
 Returns the limit of a sound as a table `{voices, cooldown, steal}`, or `nil` when it has none.
 
@@ -234,11 +236,11 @@ audio.setLimit(coin, {voices = 4})
 print(audio.limit(coin).voices, audio.limit(coin).steal) -- 4 oldest
 ```
 
-## Music
+### Music
 
 Music plays one track at a time, on a voice of its own. When every voice is busy, the other voices stop before the music voice. The [audio guide](../audio/audio.md#music) explains crossfades and intro loops.
 
-### audio.playMusic(sound, options)
+#### audio.playMusic(sound, options)
 
 Starts a music track, crossfades from the track before and returns the [`Voice`](#voice) of the new track, which controls the track like any voice: `music:pause()` and `music:resume()` pause the music alone, its `cursor` moves through the track, and its `volume`, `music:addEffect` and `music:stop` reach the track. The table `options` is optional.
 
@@ -272,7 +274,7 @@ music:pause()
 music:resume()
 ```
 
-### audio.stopMusic(fadeOut)
+#### audio.stopMusic(fadeOut)
 
 Stops the music track. It fades the track out over `fadeOut` seconds, `1` by default, and `0` stops it at once.
 
@@ -283,7 +285,7 @@ audio.stopMusic()
 audio.stopMusic(0)
 ```
 
-### audio.music()
+#### audio.music()
 
 Returns the sound of the music track that plays or is paused, or `nil` when no music plays. A track whose voice `voice:stop` stopped counts as over, even while it fades out.
 
@@ -297,11 +299,11 @@ if audio.music() ~= theme then
 end
 ```
 
-## Buses
+### Buses
 
 A bus is a group of voices with one volume, one mute, one process mode and one chain of effects. Buses form a tree under `master`, which starts with the buses `music`, `sfx`, `ui` and `ambience`. The volume of a voice is multiplied by the volume of its bus and of every bus above it. The [audio guide](../audio/audio.md#buses) explains the tree and its pause modes. The functions `preferences.capture()` and `preferences.apply()` of [`haylen.preferences`](preferences.md) save and restore the volume and mute of every bus.
 
-### audio.addBus(name, parent)
+#### audio.addBus(name, parent)
 
 Adds a bus under `parent`, which is `'master'` by default. A name that is empty or that another bus uses raises `An audio bus needs a non-empty name that no other bus uses, not "<name>".`. An unknown parent raises `The audio bus "<parent>" does not exist. Add it with "audio.addBus" first.`.
 
@@ -314,7 +316,7 @@ audio.addBus('voices')
 audio.play(assets.load('sfx/step.wav'), {bus = 'footsteps'})
 ```
 
-### audio.setBusVolume(bus, volume, fade)
+#### audio.setBusVolume(bus, volume, fade)
 
 Changes the volume of a bus. It fades over `fade` seconds, `0` by default. A negative volume becomes `0`. A volume that is not finite raises `Audio needs a finite bus volume.`.
 
@@ -325,7 +327,7 @@ audio.setBusVolume('music', 0.5)
 audio.setBusVolume('master', 0, 1.5)
 ```
 
-### audio.busVolume(bus)
+#### audio.busVolume(bus)
 
 Returns the volume last set on a bus. During a fade it returns the volume the fade goes to.
 
@@ -335,7 +337,7 @@ local audio = require('haylen.audio')
 print(math.floor(audio.busVolume('sfx') * 100) .. ' percent')
 ```
 
-### audio.setBusMuted(bus, muted)
+#### audio.setBusMuted(bus, muted)
 
 Mutes or unmutes a bus without changing its volume. So unmuting brings back the level the player chose.
 
@@ -345,7 +347,7 @@ local audio = require('haylen.audio')
 audio.setBusMuted('music', true)
 ```
 
-### audio.busMuted(bus)
+#### audio.busMuted(bus)
 
 Returns `true` while a bus is muted.
 
@@ -355,7 +357,7 @@ local audio = require('haylen.audio')
 audio.setBusMuted('sfx', not audio.busMuted('sfx'))
 ```
 
-### audio.setBusProcessMode(bus, mode)
+#### audio.setBusProcessMode(bus, mode)
 
 Sets the process mode that the voices of a bus inherit: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. Child buses in `'inherit'` follow it too.
 
@@ -368,7 +370,7 @@ audio.setBusProcessMode('music', 'pausable')
 haylen.setPaused(true)
 ```
 
-### audio.busProcessMode(bus)
+#### audio.busProcessMode(bus)
 
 Returns the process mode of a bus as it was set, `'inherit'` included.
 
@@ -378,7 +380,7 @@ local audio = require('haylen.audio')
 print(audio.busProcessMode('music'), audio.busProcessMode('sfx'), audio.busProcessMode('master')) -- always pausable inherit
 ```
 
-### audio.buses()
+#### audio.buses()
 
 Returns the names of every bus in the order they were created, starting with `master`, `music`, `sfx`, `ui` and `ambience`.
 
@@ -390,7 +392,7 @@ for _, bus in ipairs(audio.buses()) do
 end
 ```
 
-### audio.busStats()
+#### audio.busStats()
 
 Returns one table per bus, in the order of `audio.buses()`, for debug overlays and tests. Each table counts the voices that play through the bus itself.
 
@@ -410,7 +412,7 @@ for _, bus in ipairs(audio.busStats()) do
 end
 ```
 
-## Effects
+### Effects
 
 An effect changes the sound of a bus or of a voice, such as a filter, an echo or a room. The function `audio.newEffect` makes one of four types: [`Filter`](#filter), [`Delay`](#delay), [`Reverb`](#reverb) and [`Limiter`](#limiter). Their parameters are properties that change at any time and that tweens animate.
 
@@ -419,7 +421,7 @@ An effect changes the sound of a bus or of a voice, such as a filter, an echo or
 - A voice lets the echoes and the reverb of its effects ring out after it ends. Then the effects are free again.
 - An effect that moves to another bus or voice starts there without the echoes or reverb it held before.
 
-### audio.newEffect(kind, options)
+#### audio.newEffect(kind, options)
 
 Makes an effect of `kind`. The table `options` is optional, and it sets the properties of the new effect.
 
@@ -443,7 +445,7 @@ local hall = audio.newEffect('reverb', {roomSize = 0.8, damping = 0.2, wet = 0.3
 print(muffle.kind, bass.gain, canyon.time, hall.roomSize)
 ```
 
-### audio.addBusEffect(bus, effect)
+#### audio.addBusEffect(bus, effect)
 
 Adds `effect` at the end of the chain of a bus. It processes everything the bus mixes, before the parent bus. It raises the same errors as [`voice:addEffect`](#voiceaddeffecteffect).
 
@@ -454,7 +456,7 @@ audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.85, wet = 0.4}
 audio.addBusEffect('master', audio.newEffect('highShelf', {cutoff = 6000, gain = -3}))
 ```
 
-### audio.removeBusEffect(bus, effect)
+#### audio.removeBusEffect(bus, effect)
 
 Removes `effect` from the chain of a bus. An effect that is not on the bus does nothing.
 
@@ -466,7 +468,7 @@ audio.addBusEffect('sfx', underwater)
 audio.removeBusEffect('sfx', underwater)
 ```
 
-### audio.busEffects(bus)
+#### audio.busEffects(bus)
 
 Returns the effects of a bus in order.
 
@@ -479,11 +481,11 @@ for _, effect in ipairs(audio.busEffects('music')) do
 end
 ```
 
-## Positional audio
+### Positional audio
 
 A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where `position` places a voice. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [audio guide](../audio/audio.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
 
-### audio.setListener(listener)
+#### audio.setListener(listener)
 
 Places the listener, the point that hears, from the table `listener`:
 
@@ -515,7 +517,7 @@ scene.push({
 audio.setListener({position = m.vec3(0, 1.7, 0), forward = m.vec3(1, 0, 0), velocity = m.vec3(2, 0, 0)})
 ```
 
-### audio.listener()
+#### audio.listener()
 
 Returns the listener as a table with `position`, `forward`, `up` and `velocity`.
 
@@ -526,7 +528,7 @@ local listener = audio.listener()
 print(listener.position.x, listener.position.y)
 ```
 
-### audio.setSpatialization(settings)
+#### audio.setSpatialization(settings)
 
 Changes how the positional voices of one space sound. It changes the keys that `settings` names in the settings of the space and keeps the others. Every distance and speed is in the units of the space.
 
@@ -558,7 +560,7 @@ audio.setSpatialization({doppler = 1, speedOfSound = 2000})
 audio.setSpatialization({space = 'world', model = 'exponential', minDistance = 2, rolloff = 1.5})
 ```
 
-### audio.spatialization(space)
+#### audio.spatialization(space)
 
 Returns every key of the settings of the space, `'plane'` or `'world'`, in one table with its `space`, so `audio.setSpatialization` takes it back. The space is `'plane'` when it is left out, and another name raises an error.
 
@@ -569,7 +571,7 @@ local settings = audio.spatialization('world')
 print(settings.model, settings.minDistance, settings.maxDistance, settings.doppler)
 ```
 
-### audio.distanceGain(distance, space)
+#### audio.distanceGain(distance, space)
 
 Returns the volume that the fade model of the space, `'plane'` when it is left out, gives a voice at the `distance` from the listener, such as for a chart of the fade.
 
@@ -581,11 +583,11 @@ for distance = 0, 50, 10 do
 end
 ```
 
-## Audio output
+### Audio output
 
 The output is the audio device that plays the mix. These functions tell its format and its state. The [audio guide](../audio/audio.md#without-an-audio-output) explains what happens when there is no output.
 
-### audio.sampleRate()
+#### audio.sampleRate()
 
 Returns the sample rate of the output in hertz, `48000` by default.
 
@@ -595,7 +597,7 @@ local audio = require('haylen.audio')
 print(audio.sampleRate()) -- 48000
 ```
 
-### audio.channels()
+#### audio.channels()
 
 Returns the number of output channels, `2` by default.
 
@@ -605,7 +607,7 @@ local audio = require('haylen.audio')
 print(audio.channels()) -- 2
 ```
 
-### audio.hasDevice()
+#### audio.hasDevice()
 
 Returns `true` when the mixer plays in real time for an audio device. That is the case in the player and in every app, even while the device is unavailable. The headless engine of tests and tools mixes without a device and returns `false`.
 
@@ -617,7 +619,7 @@ if not audio.hasDevice() then
 end
 ```
 
-### audio.outputAvailable()
+#### audio.outputAvailable()
 
 Returns `true` while the mix reaches an audio device. It returns `false` in these cases:
 
@@ -636,7 +638,7 @@ if audio.hasDevice() and not audio.outputAvailable() then
 end
 ```
 
-### audio.outputState()
+#### audio.outputState()
 
 Returns what the output does now.
 
@@ -659,7 +661,7 @@ events.on('audioUnlocked', function()
 end)
 ```
 
-### audio.outputLatency()
+#### audio.outputLatency()
 
 Returns the seconds of sound that the buffers of the device hold between the mix and the speaker, or `0` without an output. The key `audio.latency` of `haylen.json` trades this delay for power:
 
@@ -675,7 +677,7 @@ local audio = require('haylen.audio')
 print(string.format('The output latency is %.1f milliseconds.', audio.outputLatency() * 1000))
 ```
 
-### audio.outputOpening()
+#### audio.outputOpening()
 
 Returns `true` while the system opens the audio device. The engine opens it on a thread of its own when the app starts and whenever it opens it again. The app plays sound from the first frame after the device opened, so a slow device never holds the frames back. A device that does not answer within 3 seconds of frames makes the log write one warning, and the log tells again when the device opens. Browsers open the output of the page at once, so it is never opening there.
 
@@ -690,7 +692,7 @@ events.on('appActive', function()
 end)
 ```
 
-### audio.outputMuted()
+#### audio.outputMuted()
 
 Returns `true` while the engine silences the output. It does so while the [cover](../core/lifecycle.md#covered-by-native-ui) of a plugin lasts, and while the app is not active when the lifecycle option `muteOnFocusLoss` is on. This silence comes after every bus. So `audio.busMuted` still reports the mutes the app set, which the app can change and save meanwhile.
 
@@ -700,7 +702,7 @@ local audio = require('haylen.audio')
 print(audio.outputMuted())
 ```
 
-### audio.restartOutput()
+#### audio.restartOutput()
 
 Opens the audio device again. The engine does this itself when the system resets its audio services, such as the media services of iOS. The voices go on and play from the first frame after the device opened. A device that is still opening goes on opening instead.
 
@@ -710,7 +712,7 @@ local audio = require('haylen.audio')
 audio.restartOutput()
 ```
 
-### audio.setBackground(enabled)
+#### audio.setBackground(enabled)
 
 Turns on or off whether the sound keeps playing while the app is in the background, as the [audio guide](../audio/audio.md#playing-in-the-background) describes. It starts on when the app declared to the system that it plays in the background, and on every platform that keeps every app running there, and only such an app may turn it on. Turning it on in another app raises `The app plays in the background only when it declares that to the system, with the mode "audio" of "UIBackgroundModes" in its "Info.plist" on Apple platforms and a service of the type "mediaPlayback" in its manifest on Android, which a plugin that plays in the background brings.`. An app in the background follows the change at once. Its output stops when the sound may no longer play there, and plays again when a voice plays.
 
@@ -724,7 +726,7 @@ events.on('radioClosed', function() audio.setBackground(false) end)
 print(audio.background())
 ```
 
-### audio.background()
+#### audio.background()
 
 Returns whether the sound keeps playing while the app is in the background, as the declaration of the app to the system and [`audio.setBackground`](#audiosetbackgroundenabled) set it.
 
@@ -734,7 +736,7 @@ local audio = require('haylen.audio')
 print(audio.background() and 'The music plays on in the background.' or 'The music stops in the background.')
 ```
 
-### audio.interrupted()
+#### audio.interrupted()
 
 Returns `true` while the system holds the audio, such as during a phone call, an alarm or Siri, or while another Android app has the audio focus. The engine pauses every voice meanwhile and publishes the [events](#events). An interruption that ends while the system still refuses the audio ends all the same, and the app goes on without an output, as `audio.outputAvailable()` tells.
 
@@ -752,11 +754,11 @@ scene.push({
 })
 ```
 
-## Recording the mix
+### Recording the mix
 
 A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
 
-### audio.tapMaster(options)
+#### audio.tapMaster(options)
 
 Opens a tap and returns its [`AudioTap`](#audiotap). It hears every frame that the mix makes from then on, until it closes. The options are:
 
@@ -912,7 +914,9 @@ voice:removeEffect(radio)
 print(#voice.effects) -- 0
 ```
 
-### voice.position
+### Properties
+
+#### voice.position
 
 The place of a positional voice. A `Vec2`, or a table with `x` and `y`, moves the voice on the plane of a 2D scene, in the units of its world. A `Vec3`, or a table with `z` too, moves it in the world of a 3D scene, in meters. Either makes the voice positional, and the voice keeps its `velocity`, `direction` and `cone`. Reading it returns a `Vec2` on the plane, a `Vec3` in the world, or `nil` for a voice that is not positional. The engine updates the volume, pan and pitch of positional voices every frame.
 
@@ -938,7 +942,7 @@ local hum = audio.play(assets.load('sfx/hum.wav'), {loop = true, position = {0, 
 hum.position = m.vec3(1, 1, -3)
 ```
 
-### voice.emitter
+#### voice.emitter
 
 The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` when the voice has one of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The keys that the table leaves out take their defaults.
 
@@ -966,7 +970,7 @@ radio.emitter = {position = {3, 1, -2}, direction = {-1, 0, 0}, cone = {innerAng
 print(radio.emitter.space, radio.emitter.position.x, radio.emitter.cone.outerGain)
 ```
 
-#### Cones
+##### Cones
 
 A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain`, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
 
@@ -976,7 +980,7 @@ A cone makes a voice louder in front of it, like a speaker or a horn. Its angles
 | `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
 | `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
 
-### voice.spatialMix
+#### voice.spatialMix
 
 What the place of a positional voice does to it, as the engine worked it out in the last frame, or `nil` for a voice that is not positional. The voice keeps its own volume, pan and pitch on top of these values.
 
@@ -996,7 +1000,7 @@ local mix = voice.spatialMix
 print(mix.left, mix.right, mix.pitch)
 ```
 
-### voice.cursor
+#### voice.cursor
 
 The place where the voice plays, in seconds from the start of the sound. Writing it moves the voice, such as when a player drags the progress bar of a song. The time stays between `0` and the length of the sound. A voice that does not loop ends once its cursor reaches the end. A paused voice keeps the new cursor and plays from it when it resumes.
 

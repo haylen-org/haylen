@@ -6,7 +6,9 @@ The module `haylen.storage` reads and writes the private files of the player, su
 local storage = require('haylen.storage')
 ```
 
-## The storage folder
+## Functions
+
+### The storage folder
 
 Every app gets its own folder, named after the `identifier` in `haylen.json`, so two apps never see each other's files.
 
@@ -19,7 +21,7 @@ Every app gets its own folder, named after the `identifier` in `haylen.json`, so
 | Android | `<identifier>` inside the internal data folder of the app. |
 | Web | `/persistent/<identifier>`, in a file system that the page keeps in IndexedDB. |
 
-### Paths
+#### Paths
 
 Every path is relative to the storage folder, such as `'data/progress.json'`. Slashes and backslashes both separate folders, `.` segments are ignored and `..` may only go back inside the folder.
 
@@ -30,7 +32,7 @@ Every path is relative to the storage folder, such as `'data/progress.json'`. Sl
 
 Every write goes to a temporary sibling file with the `.tmp` extension first. The storage removes the temporary files that a crash left behind when the app starts.
 
-## JSON values
+### JSON values
 
 Some functions take a Lua value and keep it as JSON: `storage.writeJson`, the save slots, the resume state and every value of [`haylen.preferences`](preferences.md). They all convert it the same way, and they raise at once for a value that JSON cannot hold. So a bad value never breaks a later save.
 
@@ -51,7 +53,7 @@ These values raise an error:
 
 JSON read back becomes plain Lua values. Objects become tables with string keys, arrays become sequences and `null` becomes `nil`. A document nested deeper than 128 levels raises `JSON value is nested too deeply to push to Lua.`.
 
-## Calls on the I/O pool
+### Calls on the I/O pool
 
 The functions without a suffix work on the frame thread. They return once the disk work is done. Small files on local storage take little time, so these functions suit settings, small saves and loads at the start of a scene. A large file or slow storage holds up the frame, and the player sees a hitch.
 
@@ -83,9 +85,9 @@ async.spawn(function()
 end)
 ```
 
-## Files
+### Files
 
-### storage.readText(path)
+#### storage.readText(path)
 
 Returns the whole content of a file as a string. Lua strings hold any bytes, so binary files work too. A missing file raises `The storage file "<path>" was not found.`, and a file that cannot be read raises `The storage file "<path>" could not be read.`.
 
@@ -98,7 +100,7 @@ if storage.exists('notes.txt') then
 end
 ```
 
-### storage.writeText(path, text)
+#### storage.writeText(path, text)
 
 Writes `text` to a file. It replaces any previous content and creates the missing folders. The text goes to a temporary sibling file first, which then replaces the file. So a crash of the app never leaves a half-written file.
 
@@ -110,7 +112,7 @@ local storage = require('haylen.storage')
 storage.writeText('logs/last-run.txt', 'Finished day 3 with 42 coins.')
 ```
 
-### storage.readJson(path)
+#### storage.readJson(path)
 
 Reads a JSON file and returns it as plain Lua values, as [JSON values](#json-values) describes. A missing file raises the same error as `storage.readText`. Invalid JSON raises `The file "<path>" is not valid JSON. Check line <line>, column <column>.`, and a number too large to read raises `The file "<path>" holds a number too large to read. Check line <line>, column <column>.`.
 
@@ -124,7 +126,7 @@ end
 print('Day ' .. progress.day .. '.')
 ```
 
-### storage.writeJson(path, value)
+#### storage.writeJson(path, value)
 
 Converts `value` to JSON, as [JSON values](#json-values) describes, and writes it with an indentation of two spaces. It writes the file the same safe way as `storage.writeText`.
 
@@ -139,7 +141,7 @@ storage.writeJson('data/progress.json', {
 })
 ```
 
-### storage.exists(path)
+#### storage.exists(path)
 
 Returns `true` when `path` names a file. A folder returns `false`.
 
@@ -151,7 +153,7 @@ if not storage.exists('data/progress.json') then
 end
 ```
 
-### storage.remove(path)
+#### storage.remove(path)
 
 Deletes the file at `path`, or the folder at `path` when it is empty. Returns `true` when it removed something. A missing path or a folder that still holds files returns `false` and removes nothing.
 
@@ -163,7 +165,7 @@ if storage.remove('data/progress.json') then
 end
 ```
 
-### storage.list(directory)
+#### storage.list(directory)
 
 Returns a sorted list with the path of every file inside `directory` and its subfolders. The paths are relative to the storage folder, not to `directory`, so they go straight to the other functions. Leave out `directory` to list every file of the app.
 
@@ -183,7 +185,7 @@ end
 print(#storage.list() .. ' files in total.')
 ```
 
-### storage.flush()
+#### storage.flush()
 
 Makes the writes so far durable on platforms that buffer storage. On the web it copies the file system of the page to IndexedDB. Elsewhere the writes are already on the disk, so it returns at once. Call it after you save important data, such as at the end of a level.
 
@@ -200,7 +202,7 @@ end
 finishLevel({day = 5})
 ```
 
-### storage.root()
+#### storage.root()
 
 Returns the absolute path of the storage folder, with `/` as the separator. The `fs` module of Varn reads and writes files on the I/O pool, and paths built from the root reach the same files as `haylen.storage`. The paths of `fs` are not kept inside the folder. So build them from the root, and never pass a path that comes from the player.
 
@@ -218,7 +220,7 @@ async.spawn(function()
 end)
 ```
 
-## A tab without its user data
+### A tab without its user data
 
 On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, the app still runs, but every function of this module, the save slots and `haylen.preferences` included, raises the sentence that says so, such as `Another tab of this site uses its user data, so this page keeps no user data. Close the other tab and load this page again.`. The functions on the I/O pool reject their promises with it, and `storage.root()` raises it too.
 
@@ -231,11 +233,11 @@ if not saved then
 end
 ```
 
-## Files on the I/O pool
+### Files on the I/O pool
 
 These functions do what the functions of [Files](#files) do, on the I/O pool, as [calls on the I/O pool](#calls-on-the-io-pool) describes.
 
-### storage.readTextAsync(path, options)
+#### storage.readTextAsync(path, options)
 
 Returns a promise of what `storage.readText` returns. A missing file rejects it with the same message. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
@@ -249,7 +251,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.readJsonAsync(path, options)
+#### storage.readJsonAsync(path, options)
 
 Returns a promise of what `storage.readJson` returns. The file is read and parsed on the I/O pool. A missing file or invalid JSON rejects the promise with the same message that `storage.readJson` raises. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
@@ -263,7 +265,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.writeTextAsync(path, text, options)
+#### storage.writeTextAsync(path, text, options)
 
 Returns a promise that resolves with `true` once `text` replaced the file, with the same safe write as `storage.writeText`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A write that the call gave up may still replace the file.
 
@@ -277,7 +279,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.writeJsonAsync(path, value, options)
+#### storage.writeJsonAsync(path, value, options)
 
 Returns a promise that resolves with `true` once `value`, converted to JSON with an indentation of two spaces, replaced the file. The value is converted when you call the function, so later changes to the table do not reach the file. Call `storage.flush()` after you await it when the file must survive a crash of a web build. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A write that the call gave up may still replace the file.
 
@@ -292,7 +294,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.removeAsync(path, options)
+#### storage.removeAsync(path, options)
 
 Returns a promise of what `storage.remove` returns: `true` when it removed something. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A removal that the call gave up may still remove the file.
 
@@ -306,7 +308,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.listAsync(directory, options)
+#### storage.listAsync(directory, options)
 
 Returns a promise of what `storage.list` returns. Leave out `directory` to list every file of the app. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A table in the place of `directory` is the options, as in `storage.listAsync({owner = self})`.
 
@@ -321,13 +323,13 @@ async.spawn(function()
 end)
 ```
 
-## Save slots
+### Save slots
 
 A save slot keeps the progress of the player under a name, such as `'slot-1'` or `'autosave'`. Each slot also keeps a small summary, such as the day or the place, so a load menu can show every slot without reading all its data.
 
 A slot name has 1 to 64 characters, each one a letter from `a` to `z` or `A` to `Z`, a digit, a dash or an underscore. Any other name raises `The save slot name "<slot>" must use 1 to 64 letters, digits, dashes or underscores.`. The data and the summary follow the rules of [JSON values](#json-values).
 
-### How a slot is kept
+#### How a slot is kept
 
 Each slot is the file `saves/<slot>.json` among the other files of the app, so `storage.list('saves')` lists it too. It holds the data, the summary, the time it was saved, the [save version](#save-versions-and-migrations) of the app, a revision that counts the writes of the slot and a checksum of the rest.
 
@@ -339,7 +341,7 @@ Each slot is the file `saves/<slot>.json` among the other files of the app, so `
 
 Keep your other files out of the `saves` folder. The function `storage.listSlots` reads every file `saves/<name>.json` whose name is a valid slot name. It raises for such a file that is not a slot.
 
-### storage.writeSlot(slot, data, summary)
+#### storage.writeSlot(slot, data, summary)
 
 Writes `data` to the slot with the current time, and replaces what the slot held. The table `summary` is optional and empty by default. A summary that is not a table, or that is a list, raises `A save summary must be a JSON object.`. The engine reports the write with the event [`saveSlotWritten`](#events).
 
@@ -350,7 +352,7 @@ local game = {day = 4, wood = 12, inventory = {'axe', 'rope'}, player = {x = 120
 storage.writeSlot('slot-1', game, {day = game.day, place = 'Beach'})
 ```
 
-### storage.readSlot(slot)
+#### storage.readSlot(slot)
 
 Returns the data of the slot, or `nil` when the slot does not exist. Data of an older save version first runs through the [migrations](#storageaddmigrationfromversion-migration) up to the version of the app.
 
@@ -367,7 +369,7 @@ if game then
 end
 ```
 
-### storage.slotInfo(slot)
+#### storage.slotInfo(slot)
 
 Returns a table that describes the slot, or `nil` when the slot does not exist. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
 
@@ -389,7 +391,7 @@ if info then
 end
 ```
 
-### storage.slotExists(slot)
+#### storage.slotExists(slot)
 
 Returns `true` when the file of the slot exists. It does not check whether the file is sound.
 
@@ -400,7 +402,7 @@ local label = storage.slotExists('autosave') and 'Continue' or 'New game'
 print(label)
 ```
 
-### storage.removeSlot(slot)
+#### storage.removeSlot(slot)
 
 Deletes the slot and its backup. Returns `true`, or `false` when the slot did not exist.
 
@@ -412,7 +414,7 @@ if storage.removeSlot('slot-2') then
 end
 ```
 
-### storage.listSlots()
+#### storage.listSlots()
 
 Returns a list with a [`storage.slotInfo`](#storageslotinfoslot) table for every slot, newest first. Slots saved in the same second come in the order of their names. Backups, files in subfolders of `saves`, files that do not end in `.json` and files whose names are not slot names are skipped. A slot without a sound file or backup raises `The save slot "<slot>" is damaged.`.
 
@@ -434,7 +436,7 @@ scene.push({
 })
 ```
 
-### Autosave example
+#### Autosave example
 
 ```lua
 local scene = require('haylen.scene')
@@ -456,11 +458,11 @@ scene.push({
 })
 ```
 
-## Save versions and migrations
+### Save versions and migrations
 
 An update of the app may change the shape of its data, such as a renamed field. The save version says which shape a slot holds. Every write stamps the version of the app, and every read migrates older data up to it, so an update never strands old saves.
 
-### storage.setSaveVersion(version)
+#### storage.setSaveVersion(version)
 
 Sets the save version of the app, a whole number from 1 to 2147483647. A version below 1 raises `A save version is a whole number from 1.`, and a version above 2147483647 raises `bad argument #1 to 'setSaveVersion' (integer out of range)`.
 
@@ -470,7 +472,7 @@ local storage = require('haylen.storage')
 storage.setSaveVersion(3)
 ```
 
-### storage.saveVersion()
+#### storage.saveVersion()
 
 Returns the save version of the app, which is `1` until `storage.setSaveVersion` changes it.
 
@@ -480,7 +482,7 @@ local storage = require('haylen.storage')
 print('This app writes saves of version ' .. storage.saveVersion() .. '.')
 ```
 
-### storage.addMigration(fromVersion, migration)
+#### storage.addMigration(fromVersion, migration)
 
 Registers the function that turns the data of version `fromVersion` into the data of the next version. A second call for the same version replaces the function. The function takes the data and returns the new data, and it may not yield. A version below 1 raises `A save migration needs a version from 1 and a function.`.
 
@@ -502,7 +504,7 @@ end)
 local game = storage.readSlot('slot-1')
 ```
 
-### storage.clearMigrations()
+#### storage.clearMigrations()
 
 Removes every migration that `storage.addMigration` registered, such as before an app registers the migrations of another set of saves. A read of an older slot then raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.` until migrations come back.
 
@@ -516,11 +518,11 @@ storage.addMigration(1, function(data)
 end)
 ```
 
-## Cloud saves
+### Cloud saves
 
 A cloud save plugin moves slots between the devices of a player. It uploads the bytes that `storage.exportSlot` returns and gives downloaded bytes to `storage.importSlot`.
 
-### storage.exportSlot(slot)
+#### storage.exportSlot(slot)
 
 Returns the file of the slot as a string of bytes, as it is stored, or `nil` when the slot does not exist.
 
@@ -544,7 +546,7 @@ events.on('saveSlotWritten', function(info)
 end)
 ```
 
-### storage.importSlot(slot, bytes, options)
+#### storage.importSlot(slot, bytes, options)
 
 Writes `bytes`, which `storage.exportSlot` returned on some device, as the slot. Returns whether it wrote them. Bytes that are not a whole slot raise `The imported save slot "<slot>" is damaged.`. The table `options` is optional.
 
@@ -569,11 +571,11 @@ async.spawn(function()
 end)
 ```
 
-## Save slots on the I/O pool
+### Save slots on the I/O pool
 
 These functions do what the functions of [save slots](#save-slots) do, on the I/O pool, as [calls on the I/O pool](#calls-on-the-io-pool) describes.
 
-### storage.writeSlotAsync(slot, data, summary, options)
+#### storage.writeSlotAsync(slot, data, summary, options)
 
 Returns a promise that resolves with `true` once the slot is written. The data and the summary are converted when you call the function, so a value that cannot become JSON raises at once. A bad slot name, or a summary that is not a table or is a list, rejects the promise. The promise settles once the slot is durable, including the browser storage of web builds. The event `saveSlotWritten` comes as it settles. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). Pass `nil` for `summary` to give options without one. A write that the call gave up may still write the slot, and `saveSlotWritten` still comes.
 
@@ -588,7 +590,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.readSlotAsync(slot, options)
+#### storage.readSlotAsync(slot, options)
 
 Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged.`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
@@ -602,7 +604,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.slotInfoAsync(slot, options)
+#### storage.slotInfoAsync(slot, options)
 
 Returns a promise of what `storage.slotInfo` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
@@ -616,7 +618,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.removeSlotAsync(slot, options)
+#### storage.removeSlotAsync(slot, options)
 
 Returns a promise that resolves with whether the slot existed, once the slot and its backup are removed and the removal is durable. A bad slot name rejects the promise. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A removal that the call gave up may still remove the slot.
 
@@ -630,7 +632,7 @@ async.spawn(function()
 end)
 ```
 
-### storage.listSlotsAsync(options)
+#### storage.listSlotsAsync(options)
 
 Returns a promise of what `storage.listSlots` returns. A slot without a sound file or backup rejects it with `The save slot "<slot>" is damaged.`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
@@ -646,7 +648,7 @@ async.spawn(function()
 end)
 ```
 
-## Resume state
+### Resume state
 
 Mobile systems end apps in the background to free memory. A player who comes back expects the app where they left it, not at the start. The resume state is a value that only the launch after such an end reads, such as the screen and the open tab. It is the section `app` of the resume store of the engine, the service `haylen.storage.ResumeStore`, where the navigation of `haylen.ui` keeps its own section, and a plugin that provides that service keeps both elsewhere.
 
@@ -655,7 +657,7 @@ Mobile systems end apps in the background to free memory. A player who comes bac
 - The engine removes the file when the app comes back to the foreground or stops normally, and keeps it when the app restarts, such as after a change of the code in development.
 - So a launch after the system ended the app finds the state, and a launch after the player quit finds nothing. On the web, a page that the browser closes or discards in the background leaves the state as well.
 
-### storage.setResumeState(value)
+#### storage.setResumeState(value)
 
 Keeps `value` for the next time the app goes to the background, or keeps nothing for `nil`. The value follows the rules of [JSON values](#json-values), and a value that cannot become JSON raises at once. Call it whenever what the player would want back changes, such as the screen, the open dialog or the scroll of a list. It costs nothing until the app leaves the foreground.
 
@@ -670,7 +672,7 @@ function shop:selectTab(tab)
 end
 ```
 
-### storage.resumeState()
+#### storage.resumeState()
 
 Returns the value that the run before kept, and how many seconds ago that run went to the background. Returns nothing when the run before ended normally, never reached the background and did not restart. The engine reads the file once when the app starts and removes it from the disk, so a later launch never finds it again. Every call during the run returns the same values. The app decides by the age whether the state is still worth restoring. A damaged file is removed, and the log shows the warning `The resume state "resume/app.json" is damaged, so the app starts without it.`.
 

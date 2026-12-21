@@ -8,11 +8,13 @@ local ai = require('haylen.ai')
 
 The engine never runs these tools on its own. Call them from a scene `update` or `fixedUpdate` with the time step that you want them to use. Every function that a tool calls, such as a state function or a leaf of a tree, runs inside the method that calls it, such as `machine:update` or `tree:tick`. So these functions cannot yield a coroutine.
 
-## State machines
+## Functions
+
+### State machines
 
 A state machine is in one named state at a time. Each state is a table of up to three functions, which run when the machine enters the state, updates it and leaves it. Use state machines for enemy behavior, for player states such as idle, running and jumping, and for flows such as a boss fight with phases.
 
-### ai.newStateMachine(states)
+#### ai.newStateMachine(states)
 
 Creates a state machine and returns it as a [`StateMachine`](#statemachine). The table `states` maps each state name to a state table. The machine starts without a current state, until the first [`machine:change`](#machinechangename-).
 
@@ -62,6 +64,417 @@ scene.push({
         goblin.brain:update(dt)
     end,
 })
+```
+
+### Behavior trees
+
+A behavior tree decides what an agent does by walking a tree of nodes on every tick. Each tick of a node ends with one of three statuses: `'success'`, `'failure'` or `'running'`, which means that the node is not done yet and wants another tick. Branch nodes, such as sequences and selectors, decide which children run. Decorators change the result of their one child. Leaves are Lua functions that test or do something with the blackboard, a table that every leaf of the tree receives.
+
+Build a tree in two steps. First describe its nodes with the node functions below, such as `ai.sequence` and `ai.action`, which return plain tables. Then pass the description of the root to [`ai.newBehaviorTree`](#ainewbehaviortreeroot-blackboard), and tick the tree on every update. Sequences and selectors remember the child that is running and go on from it on the next tick. The root starts over from its first child after it finishes.
+
+#### Node descriptions
+
+A node description is a plain table. Its `kind` names the node. Depending on the kind, it also holds `children`, a list of descriptions, `count`, `seconds` or `fn`, the function of a leaf. You can write descriptions by hand instead of calling the node functions. The tree reads them once, when `ai.newBehaviorTree` builds it, so later changes to a description do not reach the tree.
+
+| Kind | Keys |
+| --- | --- |
+| `'sequence'`, `'selector'` | `kind`, `children` |
+| `'inverter'`, `'succeeder'`, `'failer'` | `kind`, `children` with one child |
+| `'parallel'` | `kind`, `children`, `count` |
+| `'repeater'`, `'retry'` | `kind`, `children` with one child, `count` |
+| `'cooldown'`, `'timeout'` | `kind`, `children` with one child, `seconds` |
+| `'wait'` | `kind`, `seconds` |
+| `'condition'`, `'action'` | `kind`, `fn` |
+
+The `count` of a parallel node is the number of successes that it needs. A `count` or `seconds` that a description leaves out counts as `0`. Any other key, such as a misspelled `second`, makes `ai.newBehaviorTree` raise `Unknown option "<key>".`. The decorators `'inverter'`, `'succeeder'`, `'failer'`, `'repeater'`, `'retry'`, `'cooldown'` and `'timeout'` need exactly one child, or `ai.newBehaviorTree` raises `A behavior tree decorator needs exactly one child.`.
+
+```lua
+local ai = require('haylen.ai')
+
+-- These two descriptions build the same node.
+local fromFunctions = ai.cooldown(ai.action(function(board) board.shots = board.shots + 1 end), 0.5)
+local byHand = {kind = 'cooldown', seconds = 0.5, children = {{kind = 'action', fn = function(board) board.shots = board.shots + 1 end}}}
+print(fromFunctions.kind, byHand.kind) -- cooldown cooldown
+```
+
+#### ai.sequence(children)
+
+Returns the description of a sequence. The table `children` lists the descriptions of its children. A sequence runs its children in order. It fails as soon as a child fails, and it succeeds when every child succeeded. While a child is running, the sequence is running too. The next tick goes on from that child, without running the children before it again. A sequence without children succeeds.
+
+A `children` that is not a table raises `bad argument #1 to 'sequence' (table expected, got <type>)`. The other node functions check their arguments in the same way.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Walks to the door and then opens it.
+local enterRoom = ai.sequence({
+    ai.action(function(board, dt)
+        board.x = board.x + 100 * dt
+        return board.x >= board.doorX and 'success' or 'running'
+    end),
+    ai.action(function(board)
+        board.doorOpen = true
+    end),
+})
+```
+
+#### ai.selector(children)
+
+Returns the description of a selector, which tries its children in order until one succeeds. It succeeds as soon as a child succeeds, and it fails when every child failed. While a child is running, the selector is running too, and the next tick goes on from that child. A selector without children fails. Use it for plans with fallbacks: the first child is the best plan, and each next child is the plan to try when the ones before it fail.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Attacks a close enemy, or else chases a seen one, or else rests.
+local brain = ai.selector({
+    ai.sequence({
+        ai.condition(function(board) return board.distance < 40 end),
+        ai.action(function(board) board.attacks = board.attacks + 1 end),
+    }),
+    ai.sequence({
+        ai.condition(function(board) return board.distance < 300 end),
+        ai.action(function(board, dt) board.distance = board.distance - 80 * dt return 'running' end),
+    }),
+    ai.action(function(board) board.resting = true end),
+})
+print(brain.kind) -- selector
+```
+
+#### ai.parallel(children, successes)
+
+Returns the description of a parallel node, which ticks all its unfinished children on the same tick. It succeeds once `successes` children succeeded. It fails once so many children failed that `successes` can no longer be reached. A child that finished keeps its result and does not run again until the parallel node finishes. When the node finishes, it resets all its children.
+
+The integer `successes` is optional. Without it, every child must succeed. It must be between `1` and the number of children. Otherwise `ai.newBehaviorTree` raises `A parallel node needs between one success and as many successes as it has children.`.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Runs to the exit while the alarm rings, and succeeds once the run succeeds.
+local escape = ai.parallel({
+    ai.action(function(board, dt)
+        board.x = board.x + 150 * dt
+        return board.x >= board.exitX and 'success' or 'running'
+    end),
+    ai.action(function(board)
+        board.alarm = true
+        return 'running'
+    end),
+}, 1)
+
+-- Succeeds once the guard locked both doors, in any order.
+local lockUp = ai.parallel({
+    ai.action(function(board) return board.frontLocked and 'success' or 'running' end),
+    ai.action(function(board) return board.backLocked and 'success' or 'running' end),
+})
+```
+
+#### ai.inverter(child)
+
+Returns the description of a decorator that turns a success of `child` into a failure and a failure into a success. A running child keeps it running.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Succeeds while nobody saw the thief.
+local unseen = ai.inverter(ai.condition(function(board) return board.seen end))
+```
+
+#### ai.succeeder(child)
+
+Returns the description of a decorator that turns every finished result of `child` into a success. A running child keeps it running. Use it for an optional step that must not stop a sequence.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Tries to pick up loot and goes home whether or not that worked.
+local trip = ai.sequence({
+    ai.succeeder(ai.action(function(board) return board.loot ~= nil end)),
+    ai.action(function(board) board.goingHome = true end),
+})
+```
+
+#### ai.failer(child)
+
+Returns the description of a decorator that turns every finished result of `child` into a failure. A running child keeps it running.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Shouts and then fails, so the selector goes on to its next plan.
+local plans = ai.selector({
+    ai.failer(ai.action(function(board) board.shouted = true end)),
+    ai.action(function(board) board.hidden = true end),
+})
+```
+
+#### ai.repeater(child, count)
+
+Returns the description of a decorator that runs `child` again after each success, once per tick. After a success it reports `'running'`, so the next tick runs the child again. It succeeds after `count` successes. Without `count`, or with a `count` of `0`, it repeats forever. A negative `count` makes `ai.newBehaviorTree` raise `A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.`. A failure of the child fails the repeater and starts its count over.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Fires three shots, one per tick.
+local burst = ai.repeater(ai.action(function(board) board.shots = board.shots + 1 end), 3)
+
+-- Paces back and forth for as long as the tree runs.
+local pace = ai.repeater(ai.action(function(board) board.direction = -board.direction end))
+```
+
+#### ai.retry(child, count)
+
+Returns the description of a decorator that runs `child` again after each failure, once per tick. After a failure it reports `'running'`, so the next tick runs the child again. It fails after `count` failures. Without `count`, or with a `count` of `0`, it retries forever. A negative `count` makes `ai.newBehaviorTree` raise `A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.`. A success of the child succeeds the retry and starts its count over.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Tries the locked door up to five times.
+local open = ai.retry(ai.action(function(board) return board.keys > 0 end), 5)
+
+-- Calls for help until someone answers.
+local call = ai.retry(ai.action(function(board) return board.answered == true end))
+```
+
+#### ai.cooldown(child, seconds)
+
+Returns the description of a decorator that lets `child` run at most once every `seconds`. After the child finishes, with a success or a failure, the cooldown fails without running the child until `seconds` of tree time passed. Tree time is the sum of every `dt` that [`tree:tick`](#treetickdt) received. The number `seconds` is required, and [`tree:reset`](#treereset) ends every cooldown.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Throws a grenade at most every 4 seconds.
+local throw = ai.cooldown(ai.action(function(board) board.grenades = board.grenades - 1 end), 4)
+```
+
+#### ai.timeout(child, seconds)
+
+Returns the description of a decorator that gives `child` at most `seconds` to finish. It counts the `dt` of each tick while the child runs, starting with the tick that started it. When the child still runs after more than `seconds`, the timeout fails and resets the child and everything under it. When the child finishes in time, the timeout reports its result and its clock starts over. The number `seconds` is required.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Gives up the search after 10 seconds.
+local search = ai.timeout(ai.action(function(board, dt)
+    board.searched = board.searched + dt
+    return board.found and 'success' or 'running'
+end), 10)
+```
+
+#### ai.wait(seconds)
+
+Returns the description of a leaf that reports `'running'` until the `dt` of its ticks add up to `seconds`. Then it succeeds, and its clock starts over. Only the ticks that reach the node count. The number `seconds` is required.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Waits one second between two shots.
+local volley = ai.sequence({
+    ai.action(function(board) board.shots = board.shots + 1 end),
+    ai.wait(1),
+    ai.action(function(board) board.shots = board.shots + 1 end),
+})
+```
+
+#### ai.condition(fn)
+
+Returns the description of a leaf that calls `fn(blackboard)`. It succeeds when `fn` returns a true value, which is anything but `false` and `nil`, and it fails otherwise. A condition never reports `'running'`. The argument `fn` must be a function, or it raises `bad argument #1 to 'condition' (function expected, got <type>)`.
+
+```lua
+local ai = require('haylen.ai')
+
+local lowHealth = ai.condition(function(board) return board.health < 25 end)
+```
+
+#### ai.action(fn)
+
+Returns the description of a leaf that calls `fn(blackboard, dt)`, where `dt` is the time step of the tick. The value that `fn` returns becomes the status of the leaf. The argument `fn` must be a function, or it raises `bad argument #1 to 'action' (function expected, got <type>)`.
+
+| `fn` returns | Status |
+| --- | --- |
+| `'success'`, `'failure'` or `'running'` | That status. |
+| `true` | `'success'` |
+| `false` | `'failure'` |
+| Nothing or `nil` | `'success'` |
+
+Another status name raises `A behavior tree action returned the unknown status "<name>".`, and a value of another type raises `A behavior tree action must return a status name, a boolean or nothing.`. Both errors reach the caller of `tree:tick`.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Turns until it faces the target, a little more on every tick.
+local aim = ai.action(function(board, dt)
+    board.angle = board.angle + 2 * dt
+    if board.angle >= board.targetAngle then
+        return 'success'
+    end
+    return 'running'
+end)
+```
+
+#### ai.newBehaviorTree(root, blackboard)
+
+Builds a [`BehaviorTree`](#behaviortree) from the node description `root` and returns it. The table `blackboard` is optional and defaults to a new empty table. The same description may appear in several places of a tree. Each place becomes a node of its own, with its own progress.
+
+A description that breaks the rules raises one of these errors, and no tree is built.
+
+- A `kind` that is missing or unknown raises `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition" or "action".`.
+- A key that the kind does not take raises `Unknown option "<key>".`, and a key that is not a string, such as children written straight into the description, raises `Option tables only accept string keys.`.
+- A `count` or `seconds` of the wrong type raises `The option "<key>" of "newBehaviorTree" is invalid: <reason>.`.
+- A leaf without a function raises `A behavior tree leaf needs a function in "fn", not <type>.`.
+- A decorator without exactly one child raises `A behavior tree decorator needs exactly one child.`.
+- A parallel node with a wrong count raises `A parallel node needs between one success and as many successes as it has children.`.
+- A description that contains itself raises `A behavior tree description contains itself.`.
+- A description that nests deeper than 256 levels raises `A behavior tree nests deeper than 256 levels.`.
+
+```lua
+local ai = require('haylen.ai')
+local scene = require('haylen.scene')
+
+local guard = ai.newBehaviorTree(ai.selector({
+    ai.sequence({
+        ai.condition(function(board) return board.enemy ~= nil end),
+        ai.action(function(board, dt)
+            board.x = board.x + 80 * dt
+            return board.x >= board.enemy and 'success' or 'running'
+        end),
+    }),
+    ai.action(function(board) board.x = board.x - 1 end),
+}), {x = 0})
+
+scene.push({
+    update = function(self, dt)
+        guard:tick(dt)
+    end,
+})
+```
+
+### Utility AI
+
+A utility selector picks the best of several options, such as attack, heal or flee. Each option has considerations, the facts that matter for it, such as its health or the distance to the enemy. A consideration turns one input into a factor from 0 to 1, and the score of an option is the product of its factors. So an option scores high only when all its considerations favor it.
+
+#### ai.newUtilitySelector(options)
+
+Creates a [`UtilitySelector`](#utilityselector) from the list `options`, which holds one table per option.
+
+| Option key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `''` | The name that `choose` returns and that `score` finds. |
+| `weight` | number | `1` | Multiplies the score, so an option can count more or less than the others. |
+| `considerations` | table | required | The list of its considerations. An option with an empty list scores its weight. |
+
+| Consideration key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | `''` | A label for debugging. |
+| `input` | function | required | Called with the context of `choose` or `score`, and returns a number. |
+| `minimum` | number | `0` | The input that maps to 0. |
+| `maximum` | number | `1` | The input that maps to 1. A `minimum` above the `maximum` turns the input around, so a low input maps near 1. |
+| `curve` | table | linear | The [response curve](#response-curves) that shapes the mapped input. |
+
+The score of an option comes from these steps:
+
+1. Each input maps from its range between `minimum` and `maximum` to a value from 0 to 1, and values outside the range are clamped.
+2. The response curve turns that value into a factor, clamped between 0 and 1.
+3. A factor of 0 makes the score of the option 0.
+4. With `n` considerations, each factor `f` becomes `f + (1 - f) * (1 - 1 / n) * f`. This raises the factors toward 1 by a share that grows with `n`, so the product does not punish an option for having many considerations.
+5. The product of the factors, times the weight, is the score.
+
+An unknown key raises `Unknown option "<key>".`, and a key of the wrong type, such as a `weight` of `'high'`, raises `The option "<key>" of "newUtilitySelector" is invalid: <reason>.`. A consideration whose `minimum` equals its `maximum` raises `A consideration needs an input and a range with two different ends.`. An option that is not a table raises `An option of a utility selector must be a table, not <type>.`, and an option without a `considerations` table raises `The "considerations" of an option of a utility selector must be a table, not <type>.`. A consideration that is not a table raises `A consideration of a utility selector must be a table, not <type>.`, and a consideration without an `input` function raises `The "input" of a consideration of a utility selector must be a function, not <type>.`.
+
+```lua
+local ai = require('haylen.ai')
+
+local brain = ai.newUtilitySelector({
+    {name = 'attack', considerations = {
+        {name = 'health', input = function(bot) return bot.health end, maximum = 100},
+        {name = 'close', input = function(bot) return bot.distance end, maximum = 300, curve = {slope = -1, offset = 1}},
+    }},
+    {name = 'heal', weight = 0.8, considerations = {
+        {name = 'hurt', input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'logistic', slope = -12, shift = 0.4}},
+    }},
+})
+local choice = brain:choose({health = 90, distance = 40})
+print(choice) -- attack
+```
+
+#### Response curves
+
+The table `curve` of a consideration shapes the mapped input, called `x` below, into a factor. All its keys are optional.
+
+| Curve key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `shape` | string | `'linear'` | One of the shapes below. |
+| `slope` | number | `1` | How steep the curve is. A negative slope makes the curve fall instead of rise. |
+| `exponent` | number | `1` | The power of a polynomial, the height of a logistic curve or how narrow the bell of a normal curve is. |
+| `shift` | number | `0` | Moves the curve along `x`. |
+| `offset` | number | `0` | Moves the curve up or down. |
+
+| Shape | Factor |
+| --- | --- |
+| `'linear'` | `slope * (x - shift) + offset`, a straight line. It ignores `exponent`. |
+| `'polynomial'` | `slope * (x - shift) ^ exponent + offset`, where an `x` below the shift counts as the shift. |
+| `'logistic'` | `exponent / (1 + e ^ (-slope * (x - shift))) + offset`, an S curve. |
+| `'logit'` | `slope * ln((x - shift) / (1 - x + shift)) / 5 + 0.5 + offset`, an S curve on its side. The value `x - shift` stays just inside 0 and 1, where the logarithm would be infinite. |
+| `'normal'` | `slope * e ^ (-exponent * (x - shift) ^ 2) + offset`, a bell around the shift. |
+
+The factor is clamped between 0 and 1. An unknown shape raises `The option "shape" of "newUtilitySelector" is invalid: unknown value '<shape>'.`. A curve key of the wrong type raises the same kind of message for that key.
+
+```lua
+local ai = require('haylen.ai')
+
+-- Hunger matters little at first and a lot near the end.
+local eat = ai.newUtilitySelector({
+    {name = 'eat', considerations = {
+        {input = function(pet) return pet.hunger end, maximum = 10, curve = {shape = 'polynomial', exponent = 3}},
+    }},
+})
+print(eat:score('eat', {hunger = 5})) -- 0.125
+```
+
+### Influence maps
+
+An influence map is a grid of numbers laid over the world. Each cell holds how much of something it has, such as the threat of enemies, the presence of allies or the pull of resources. Agents read the map to choose where to go, such as the safest cell nearby or the place where the enemies gather. Cells are counted from 0. The cell `(column, row)` covers the square that starts at `x + column * cellSize`, `y + row * cellSize`, with sides of `cellSize`.
+
+#### ai.newInfluenceMap(options)
+
+Creates an [`InfluenceMap`](#influencemap) and returns it. Every cell starts at 0.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `columns` | integer | required | The number of cells across, at least `1`. |
+| `rows` | integer | required | The number of cells down, at least `1`. |
+| `cellSize` | number | `32` | The side of every cell in world units, finite and above 0. |
+| `x` | number | `0` | The world `x` where the first column starts. |
+| `y` | number | `0` | The world `y` where the first row starts. |
+
+A side below 1 or a wrong cell size raises `An influence map needs at least one cell on each side and a finite cell size above 0.`, and more than 16777216 cells in all raise `An influence map holds at most 16777216 cells.`. An unknown option raises `Unknown option "<key>".`, and an option of the wrong type, such as a `columns` of `2.5`, raises `The option "<key>" of "newInfluenceMap" is invalid: <reason>.`.
+
+```lua
+local ai = require('haylen.ai')
+
+local threat = ai.newInfluenceMap({columns = 64, rows = 36, cellSize = 30})
+print(threat.columns, threat.rows, threat.cellSize, threat.origin)
+```
+
+### Perceptions
+
+A perception is the memory of what the senses of an agent found. It keeps a record for each target it perceived: the sense, where the target was, when, how strong the stimulus was, its team and whether sight sees it right now. It forgets a target once the target goes unsensed for `forgetAfter` seconds. The sights and hearings of [`haylen.physics3d`](physics3d.md#senses) and [`haylen.physics2d`](physics2d.md#senses) publish into a perception after every step of their world, and the app reports its own stimuli, such as a touch or a hit, with [`perception:report`](#perceptionreportstimulus). The [AI guide](../core/ai.md#perception) explains how memory, senses and decisions fit together.
+
+#### ai.newPerception(options)
+
+Creates a [`Perception`](#perception) and returns it. A sense of a physics world makes one of its own when its options name none.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `forgetAfter` | number | `5` | The seconds a target stays remembered after its last stimulus, at least 0. |
+| `maxRecords` | integer | `32` | The most targets the perception remembers, from 1 to 4096. A new target pushes out the one sensed longest ago. |
+
+A value out of its range raises `The option "forgetAfter" of a perception must be a finite number of seconds of at least 0.` or `The option "maxRecords" of a perception must be a whole number from 1 to 4096.`, and an unknown option raises `Unknown option "<key>".`.
+
+```lua
+local ai = require('haylen.ai')
+
+local memory = ai.newPerception({forgetAfter = 8, maxRecords = 16})
+print(memory.forgetAfter, memory.maxRecords) -- 8.0 16
 ```
 
 ## StateMachine
@@ -157,7 +570,9 @@ command('fly')
 print(machine.current) -- attack
 ```
 
-### machine.current
+### Properties
+
+#### machine.current
 
 Read-only name of the current state, or `nil` before the first change.
 
@@ -171,7 +586,7 @@ if door.current == 'closed' then
 end
 ```
 
-### machine.previous
+#### machine.previous
 
 Read-only name of the state before the current one, or `nil` until the second change. After a change to the same state, it names that state.
 
@@ -192,7 +607,7 @@ back()
 print(menu.current) -- main
 ```
 
-### machine.elapsed
+#### machine.elapsed
 
 Read-only number of seconds in the current state. It adds up the `dt` values given to `machine:update`, and it returns to `0` on every change.
 
@@ -231,288 +646,6 @@ end)
 hero:change('idle')
 hero:change('run')
 changes:disconnect()
-```
-
-## Behavior trees
-
-A behavior tree decides what an agent does by walking a tree of nodes on every tick. Each tick of a node ends with one of three statuses: `'success'`, `'failure'` or `'running'`, which means that the node is not done yet and wants another tick. Branch nodes, such as sequences and selectors, decide which children run. Decorators change the result of their one child. Leaves are Lua functions that test or do something with the blackboard, a table that every leaf of the tree receives.
-
-Build a tree in two steps. First describe its nodes with the node functions below, such as `ai.sequence` and `ai.action`, which return plain tables. Then pass the description of the root to [`ai.newBehaviorTree`](#ainewbehaviortreeroot-blackboard), and tick the tree on every update. Sequences and selectors remember the child that is running and go on from it on the next tick. The root starts over from its first child after it finishes.
-
-### Node descriptions
-
-A node description is a plain table. Its `kind` names the node. Depending on the kind, it also holds `children`, a list of descriptions, `count`, `seconds` or `fn`, the function of a leaf. You can write descriptions by hand instead of calling the node functions. The tree reads them once, when `ai.newBehaviorTree` builds it, so later changes to a description do not reach the tree.
-
-| Kind | Keys |
-| --- | --- |
-| `'sequence'`, `'selector'` | `kind`, `children` |
-| `'inverter'`, `'succeeder'`, `'failer'` | `kind`, `children` with one child |
-| `'parallel'` | `kind`, `children`, `count` |
-| `'repeater'`, `'retry'` | `kind`, `children` with one child, `count` |
-| `'cooldown'`, `'timeout'` | `kind`, `children` with one child, `seconds` |
-| `'wait'` | `kind`, `seconds` |
-| `'condition'`, `'action'` | `kind`, `fn` |
-
-The `count` of a parallel node is the number of successes that it needs. A `count` or `seconds` that a description leaves out counts as `0`. Any other key, such as a misspelled `second`, makes `ai.newBehaviorTree` raise `Unknown option "<key>".`. The decorators `'inverter'`, `'succeeder'`, `'failer'`, `'repeater'`, `'retry'`, `'cooldown'` and `'timeout'` need exactly one child, or `ai.newBehaviorTree` raises `A behavior tree decorator needs exactly one child.`.
-
-```lua
-local ai = require('haylen.ai')
-
--- These two descriptions build the same node.
-local fromFunctions = ai.cooldown(ai.action(function(board) board.shots = board.shots + 1 end), 0.5)
-local byHand = {kind = 'cooldown', seconds = 0.5, children = {{kind = 'action', fn = function(board) board.shots = board.shots + 1 end}}}
-print(fromFunctions.kind, byHand.kind) -- cooldown cooldown
-```
-
-### ai.sequence(children)
-
-Returns the description of a sequence. The table `children` lists the descriptions of its children. A sequence runs its children in order. It fails as soon as a child fails, and it succeeds when every child succeeded. While a child is running, the sequence is running too. The next tick goes on from that child, without running the children before it again. A sequence without children succeeds.
-
-A `children` that is not a table raises `bad argument #1 to 'sequence' (table expected, got <type>)`. The other node functions check their arguments in the same way.
-
-```lua
-local ai = require('haylen.ai')
-
--- Walks to the door and then opens it.
-local enterRoom = ai.sequence({
-    ai.action(function(board, dt)
-        board.x = board.x + 100 * dt
-        return board.x >= board.doorX and 'success' or 'running'
-    end),
-    ai.action(function(board)
-        board.doorOpen = true
-    end),
-})
-```
-
-### ai.selector(children)
-
-Returns the description of a selector, which tries its children in order until one succeeds. It succeeds as soon as a child succeeds, and it fails when every child failed. While a child is running, the selector is running too, and the next tick goes on from that child. A selector without children fails. Use it for plans with fallbacks: the first child is the best plan, and each next child is the plan to try when the ones before it fail.
-
-```lua
-local ai = require('haylen.ai')
-
--- Attacks a close enemy, or else chases a seen one, or else rests.
-local brain = ai.selector({
-    ai.sequence({
-        ai.condition(function(board) return board.distance < 40 end),
-        ai.action(function(board) board.attacks = board.attacks + 1 end),
-    }),
-    ai.sequence({
-        ai.condition(function(board) return board.distance < 300 end),
-        ai.action(function(board, dt) board.distance = board.distance - 80 * dt return 'running' end),
-    }),
-    ai.action(function(board) board.resting = true end),
-})
-print(brain.kind) -- selector
-```
-
-### ai.parallel(children, successes)
-
-Returns the description of a parallel node, which ticks all its unfinished children on the same tick. It succeeds once `successes` children succeeded. It fails once so many children failed that `successes` can no longer be reached. A child that finished keeps its result and does not run again until the parallel node finishes. When the node finishes, it resets all its children.
-
-The integer `successes` is optional. Without it, every child must succeed. It must be between `1` and the number of children. Otherwise `ai.newBehaviorTree` raises `A parallel node needs between one success and as many successes as it has children.`.
-
-```lua
-local ai = require('haylen.ai')
-
--- Runs to the exit while the alarm rings, and succeeds once the run succeeds.
-local escape = ai.parallel({
-    ai.action(function(board, dt)
-        board.x = board.x + 150 * dt
-        return board.x >= board.exitX and 'success' or 'running'
-    end),
-    ai.action(function(board)
-        board.alarm = true
-        return 'running'
-    end),
-}, 1)
-
--- Succeeds once the guard locked both doors, in any order.
-local lockUp = ai.parallel({
-    ai.action(function(board) return board.frontLocked and 'success' or 'running' end),
-    ai.action(function(board) return board.backLocked and 'success' or 'running' end),
-})
-```
-
-### ai.inverter(child)
-
-Returns the description of a decorator that turns a success of `child` into a failure and a failure into a success. A running child keeps it running.
-
-```lua
-local ai = require('haylen.ai')
-
--- Succeeds while nobody saw the thief.
-local unseen = ai.inverter(ai.condition(function(board) return board.seen end))
-```
-
-### ai.succeeder(child)
-
-Returns the description of a decorator that turns every finished result of `child` into a success. A running child keeps it running. Use it for an optional step that must not stop a sequence.
-
-```lua
-local ai = require('haylen.ai')
-
--- Tries to pick up loot and goes home whether or not that worked.
-local trip = ai.sequence({
-    ai.succeeder(ai.action(function(board) return board.loot ~= nil end)),
-    ai.action(function(board) board.goingHome = true end),
-})
-```
-
-### ai.failer(child)
-
-Returns the description of a decorator that turns every finished result of `child` into a failure. A running child keeps it running.
-
-```lua
-local ai = require('haylen.ai')
-
--- Shouts and then fails, so the selector goes on to its next plan.
-local plans = ai.selector({
-    ai.failer(ai.action(function(board) board.shouted = true end)),
-    ai.action(function(board) board.hidden = true end),
-})
-```
-
-### ai.repeater(child, count)
-
-Returns the description of a decorator that runs `child` again after each success, once per tick. After a success it reports `'running'`, so the next tick runs the child again. It succeeds after `count` successes. Without `count`, or with a `count` of `0`, it repeats forever. A negative `count` makes `ai.newBehaviorTree` raise `A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.`. A failure of the child fails the repeater and starts its count over.
-
-```lua
-local ai = require('haylen.ai')
-
--- Fires three shots, one per tick.
-local burst = ai.repeater(ai.action(function(board) board.shots = board.shots + 1 end), 3)
-
--- Paces back and forth for as long as the tree runs.
-local pace = ai.repeater(ai.action(function(board) board.direction = -board.direction end))
-```
-
-### ai.retry(child, count)
-
-Returns the description of a decorator that runs `child` again after each failure, once per tick. After a failure it reports `'running'`, so the next tick runs the child again. It fails after `count` failures. Without `count`, or with a `count` of `0`, it retries forever. A negative `count` makes `ai.newBehaviorTree` raise `A repeater or a retry needs a count of 0 or more, where 0 repeats it without end.`. A success of the child succeeds the retry and starts its count over.
-
-```lua
-local ai = require('haylen.ai')
-
--- Tries the locked door up to five times.
-local open = ai.retry(ai.action(function(board) return board.keys > 0 end), 5)
-
--- Calls for help until someone answers.
-local call = ai.retry(ai.action(function(board) return board.answered == true end))
-```
-
-### ai.cooldown(child, seconds)
-
-Returns the description of a decorator that lets `child` run at most once every `seconds`. After the child finishes, with a success or a failure, the cooldown fails without running the child until `seconds` of tree time passed. Tree time is the sum of every `dt` that [`tree:tick`](#treetickdt) received. The number `seconds` is required, and [`tree:reset`](#treereset) ends every cooldown.
-
-```lua
-local ai = require('haylen.ai')
-
--- Throws a grenade at most every 4 seconds.
-local throw = ai.cooldown(ai.action(function(board) board.grenades = board.grenades - 1 end), 4)
-```
-
-### ai.timeout(child, seconds)
-
-Returns the description of a decorator that gives `child` at most `seconds` to finish. It counts the `dt` of each tick while the child runs, starting with the tick that started it. When the child still runs after more than `seconds`, the timeout fails and resets the child and everything under it. When the child finishes in time, the timeout reports its result and its clock starts over. The number `seconds` is required.
-
-```lua
-local ai = require('haylen.ai')
-
--- Gives up the search after 10 seconds.
-local search = ai.timeout(ai.action(function(board, dt)
-    board.searched = board.searched + dt
-    return board.found and 'success' or 'running'
-end), 10)
-```
-
-### ai.wait(seconds)
-
-Returns the description of a leaf that reports `'running'` until the `dt` of its ticks add up to `seconds`. Then it succeeds, and its clock starts over. Only the ticks that reach the node count. The number `seconds` is required.
-
-```lua
-local ai = require('haylen.ai')
-
--- Waits one second between two shots.
-local volley = ai.sequence({
-    ai.action(function(board) board.shots = board.shots + 1 end),
-    ai.wait(1),
-    ai.action(function(board) board.shots = board.shots + 1 end),
-})
-```
-
-### ai.condition(fn)
-
-Returns the description of a leaf that calls `fn(blackboard)`. It succeeds when `fn` returns a true value, which is anything but `false` and `nil`, and it fails otherwise. A condition never reports `'running'`. The argument `fn` must be a function, or it raises `bad argument #1 to 'condition' (function expected, got <type>)`.
-
-```lua
-local ai = require('haylen.ai')
-
-local lowHealth = ai.condition(function(board) return board.health < 25 end)
-```
-
-### ai.action(fn)
-
-Returns the description of a leaf that calls `fn(blackboard, dt)`, where `dt` is the time step of the tick. The value that `fn` returns becomes the status of the leaf. The argument `fn` must be a function, or it raises `bad argument #1 to 'action' (function expected, got <type>)`.
-
-| `fn` returns | Status |
-| --- | --- |
-| `'success'`, `'failure'` or `'running'` | That status. |
-| `true` | `'success'` |
-| `false` | `'failure'` |
-| Nothing or `nil` | `'success'` |
-
-Another status name raises `A behavior tree action returned the unknown status "<name>".`, and a value of another type raises `A behavior tree action must return a status name, a boolean or nothing.`. Both errors reach the caller of `tree:tick`.
-
-```lua
-local ai = require('haylen.ai')
-
--- Turns until it faces the target, a little more on every tick.
-local aim = ai.action(function(board, dt)
-    board.angle = board.angle + 2 * dt
-    if board.angle >= board.targetAngle then
-        return 'success'
-    end
-    return 'running'
-end)
-```
-
-### ai.newBehaviorTree(root, blackboard)
-
-Builds a [`BehaviorTree`](#behaviortree) from the node description `root` and returns it. The table `blackboard` is optional and defaults to a new empty table. The same description may appear in several places of a tree. Each place becomes a node of its own, with its own progress.
-
-A description that breaks the rules raises one of these errors, and no tree is built.
-
-- A `kind` that is missing or unknown raises `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition" or "action".`.
-- A key that the kind does not take raises `Unknown option "<key>".`, and a key that is not a string, such as children written straight into the description, raises `Option tables only accept string keys.`.
-- A `count` or `seconds` of the wrong type raises `The option "<key>" of "newBehaviorTree" is invalid: <reason>.`.
-- A leaf without a function raises `A behavior tree leaf needs a function in "fn", not <type>.`.
-- A decorator without exactly one child raises `A behavior tree decorator needs exactly one child.`.
-- A parallel node with a wrong count raises `A parallel node needs between one success and as many successes as it has children.`.
-- A description that contains itself raises `A behavior tree description contains itself.`.
-- A description that nests deeper than 256 levels raises `A behavior tree nests deeper than 256 levels.`.
-
-```lua
-local ai = require('haylen.ai')
-local scene = require('haylen.scene')
-
-local guard = ai.newBehaviorTree(ai.selector({
-    ai.sequence({
-        ai.condition(function(board) return board.enemy ~= nil end),
-        ai.action(function(board, dt)
-            board.x = board.x + 80 * dt
-            return board.x >= board.enemy and 'success' or 'running'
-        end),
-    }),
-    ai.action(function(board) board.x = board.x - 1 end),
-}), {x = 0})
-
-scene.push({
-    update = function(self, dt)
-        guard:tick(dt)
-    end,
-})
 ```
 
 ## BehaviorTree
@@ -565,88 +698,6 @@ tree.blackboard = {ready = true}
 print(tree:tick(0), tree.status, tree.nodeCount, tree.time) -- success success 1 0.0
 ```
 
-## Utility AI
-
-A utility selector picks the best of several options, such as attack, heal or flee. Each option has considerations, the facts that matter for it, such as its health or the distance to the enemy. A consideration turns one input into a factor from 0 to 1, and the score of an option is the product of its factors. So an option scores high only when all its considerations favor it.
-
-### ai.newUtilitySelector(options)
-
-Creates a [`UtilitySelector`](#utilityselector) from the list `options`, which holds one table per option.
-
-| Option key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name` | string | `''` | The name that `choose` returns and that `score` finds. |
-| `weight` | number | `1` | Multiplies the score, so an option can count more or less than the others. |
-| `considerations` | table | required | The list of its considerations. An option with an empty list scores its weight. |
-
-| Consideration key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name` | string | `''` | A label for debugging. |
-| `input` | function | required | Called with the context of `choose` or `score`, and returns a number. |
-| `minimum` | number | `0` | The input that maps to 0. |
-| `maximum` | number | `1` | The input that maps to 1. A `minimum` above the `maximum` turns the input around, so a low input maps near 1. |
-| `curve` | table | linear | The [response curve](#response-curves) that shapes the mapped input. |
-
-The score of an option comes from these steps:
-
-1. Each input maps from its range between `minimum` and `maximum` to a value from 0 to 1, and values outside the range are clamped.
-2. The response curve turns that value into a factor, clamped between 0 and 1.
-3. A factor of 0 makes the score of the option 0.
-4. With `n` considerations, each factor `f` becomes `f + (1 - f) * (1 - 1 / n) * f`. This raises the factors toward 1 by a share that grows with `n`, so the product does not punish an option for having many considerations.
-5. The product of the factors, times the weight, is the score.
-
-An unknown key raises `Unknown option "<key>".`, and a key of the wrong type, such as a `weight` of `'high'`, raises `The option "<key>" of "newUtilitySelector" is invalid: <reason>.`. A consideration whose `minimum` equals its `maximum` raises `A consideration needs an input and a range with two different ends.`. An option that is not a table raises `An option of a utility selector must be a table, not <type>.`, and an option without a `considerations` table raises `The "considerations" of an option of a utility selector must be a table, not <type>.`. A consideration that is not a table raises `A consideration of a utility selector must be a table, not <type>.`, and a consideration without an `input` function raises `The "input" of a consideration of a utility selector must be a function, not <type>.`.
-
-```lua
-local ai = require('haylen.ai')
-
-local brain = ai.newUtilitySelector({
-    {name = 'attack', considerations = {
-        {name = 'health', input = function(bot) return bot.health end, maximum = 100},
-        {name = 'close', input = function(bot) return bot.distance end, maximum = 300, curve = {slope = -1, offset = 1}},
-    }},
-    {name = 'heal', weight = 0.8, considerations = {
-        {name = 'hurt', input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'logistic', slope = -12, shift = 0.4}},
-    }},
-})
-local choice = brain:choose({health = 90, distance = 40})
-print(choice) -- attack
-```
-
-### Response curves
-
-The table `curve` of a consideration shapes the mapped input, called `x` below, into a factor. All its keys are optional.
-
-| Curve key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `shape` | string | `'linear'` | One of the shapes below. |
-| `slope` | number | `1` | How steep the curve is. A negative slope makes the curve fall instead of rise. |
-| `exponent` | number | `1` | The power of a polynomial, the height of a logistic curve or how narrow the bell of a normal curve is. |
-| `shift` | number | `0` | Moves the curve along `x`. |
-| `offset` | number | `0` | Moves the curve up or down. |
-
-| Shape | Factor |
-| --- | --- |
-| `'linear'` | `slope * (x - shift) + offset`, a straight line. It ignores `exponent`. |
-| `'polynomial'` | `slope * (x - shift) ^ exponent + offset`, where an `x` below the shift counts as the shift. |
-| `'logistic'` | `exponent / (1 + e ^ (-slope * (x - shift))) + offset`, an S curve. |
-| `'logit'` | `slope * ln((x - shift) / (1 - x + shift)) / 5 + 0.5 + offset`, an S curve on its side. The value `x - shift` stays just inside 0 and 1, where the logarithm would be infinite. |
-| `'normal'` | `slope * e ^ (-exponent * (x - shift) ^ 2) + offset`, a bell around the shift. |
-
-The factor is clamped between 0 and 1. An unknown shape raises `The option "shape" of "newUtilitySelector" is invalid: unknown value '<shape>'.`. A curve key of the wrong type raises the same kind of message for that key.
-
-```lua
-local ai = require('haylen.ai')
-
--- Hunger matters little at first and a lot near the end.
-local eat = ai.newUtilitySelector({
-    {name = 'eat', considerations = {
-        {input = function(pet) return pet.hunger end, maximum = 10, curve = {shape = 'polynomial', exponent = 3}},
-    }},
-})
-print(eat:score('eat', {hunger = 5})) -- 0.125
-```
-
 ## UtilitySelector
 
 A `UtilitySelector`, named `haylen.UtilitySelector` in messages, is the selector that [`ai.newUtilitySelector`](#ainewutilityselectoroptions) returns. Its inputs run on the Lua thread that asks for a score. Reading a member that it does not have raises `The type "haylen.UtilitySelector" has no member "<name>".`.
@@ -686,7 +737,9 @@ local brain = ai.newUtilitySelector({
 print(brain:score('eat', {hunger = 5}), brain:score(1, {hunger = 10})) -- 0.5 1.0
 ```
 
-### selector.options
+### Properties
+
+#### selector.options
 
 Read-only list of the names of the options, in the order of the list that created the selector. Every read returns a new table.
 
@@ -700,31 +753,6 @@ local brain = ai.newUtilitySelector({
 for index, name in ipairs(brain.options) do
     print(index .. ' ' .. name)
 end
-```
-
-## Influence maps
-
-An influence map is a grid of numbers laid over the world. Each cell holds how much of something it has, such as the threat of enemies, the presence of allies or the pull of resources. Agents read the map to choose where to go, such as the safest cell nearby or the place where the enemies gather. Cells are counted from 0. The cell `(column, row)` covers the square that starts at `x + column * cellSize`, `y + row * cellSize`, with sides of `cellSize`.
-
-### ai.newInfluenceMap(options)
-
-Creates an [`InfluenceMap`](#influencemap) and returns it. Every cell starts at 0.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `columns` | integer | required | The number of cells across, at least `1`. |
-| `rows` | integer | required | The number of cells down, at least `1`. |
-| `cellSize` | number | `32` | The side of every cell in world units, finite and above 0. |
-| `x` | number | `0` | The world `x` where the first column starts. |
-| `y` | number | `0` | The world `y` where the first row starts. |
-
-A side below 1 or a wrong cell size raises `An influence map needs at least one cell on each side and a finite cell size above 0.`, and more than 16777216 cells in all raise `An influence map holds at most 16777216 cells.`. An unknown option raises `Unknown option "<key>".`, and an option of the wrong type, such as a `columns` of `2.5`, raises `The option "<key>" of "newInfluenceMap" is invalid: <reason>.`.
-
-```lua
-local ai = require('haylen.ai')
-
-local threat = ai.newInfluenceMap({columns = 64, rows = 36, cellSize = 30})
-print(threat.columns, threat.rows, threat.cellSize, threat.origin)
 ```
 
 ## InfluenceMap
@@ -919,28 +947,6 @@ local ai = require('haylen.ai')
 
 local threat = ai.newInfluenceMap({columns = 32, rows = 18, cellSize = 40})
 print(threat:cellCenter(0, 0)) -- 20.0 20.0
-```
-
-## Perceptions
-
-A perception is the memory of what the senses of an agent found. It keeps a record for each target it perceived: the sense, where the target was, when, how strong the stimulus was, its team and whether sight sees it right now. It forgets a target once the target goes unsensed for `forgetAfter` seconds. The sights and hearings of [`haylen.physics3d`](physics3d.md#senses) and [`haylen.physics2d`](physics2d.md#senses) publish into a perception after every step of their world, and the app reports its own stimuli, such as a touch or a hit, with [`perception:report`](#perceptionreportstimulus). The [AI guide](../core/ai.md#perception) explains how memory, senses and decisions fit together.
-
-### ai.newPerception(options)
-
-Creates a [`Perception`](#perception) and returns it. A sense of a physics world makes one of its own when its options name none.
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `forgetAfter` | number | `5` | The seconds a target stays remembered after its last stimulus, at least 0. |
-| `maxRecords` | integer | `32` | The most targets the perception remembers, from 1 to 4096. A new target pushes out the one sensed longest ago. |
-
-A value out of its range raises `The option "forgetAfter" of a perception must be a finite number of seconds of at least 0.` or `The option "maxRecords" of a perception must be a whole number from 1 to 4096.`, and an unknown option raises `Unknown option "<key>".`.
-
-```lua
-local ai = require('haylen.ai')
-
-local memory = ai.newPerception({forgetAfter = 8, maxRecords = 16})
-print(memory.forgetAfter, memory.maxRecords) -- 8.0 16
 ```
 
 ## Perception

@@ -21,11 +21,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`particles2d.system(component)`](#particles2dsystemcomponent) | The system that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
 | [`particles2d.emitter(component)`](#particles2demittercomponent) | The emitter that a node plays, or `nil` | [Particles of nodes](#particles-of-nodes) |
 
-## Emitter options
+### Emitter options
 
 The function `particles2d.newEmitter`, its overrides table and `emitter:configure` take these keys. Only `particles2d.newEmitter` takes `seed`. A range is a number, or a pair `{min, max}` from which each particle picks its own value.
 
-### Emission
+#### Emission
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `maxParticles` | integer | `256` | The most live particles, from 1 to 1000000. New particles are skipped while the emitter is full. |
 | `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed and options always give the same particles. Only `particles2d.newEmitter` takes it. |
 
-### Spawn area
+#### Spawn area
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `colorFromImage` | boolean | `false` | Tints every particle of the `image` shape with the color of its pixel. |
 | `localSpace` | boolean | `false` | Keeps live particles relative to the emitter, so they move with it. |
 
-### Motion
+#### Motion
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `bounds` | Rect | none | A rectangle relative to the emitter that particles stay in. The value `false` removes it. |
 | `boundsMode` | string | `'kill'` | Particles that leave the bounds die with `'kill'` and come back on the other side with `'wrap'`. |
 
-### Look
+#### Look
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 
 A curve takes the forms of the `ease` option of [`haylen.tween`](tween.md), except functions, because a curve runs for every particle on worker threads. A function raises `The particle curve "<name>" takes a curve name or a table, not a function, because it runs for every particle.`
 
-### Collision
+#### Collision
 
 The `collision` table takes these keys:
 
@@ -122,7 +122,7 @@ The `collision` table takes these keys:
 
 Hits slower than 30 units per second only stop a particle against the surface, so particles that rest on a floor neither bounce nor report hits.
 
-### Sub-emitters
+#### Sub-emitters
 
 The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of another effect where the particles of this emitter are born, die, hit something or, at a rate, while they live. Every sub-emitter keeps one emitter for all its particles, which updates and draws with its parent. It ignores the rate, bursts, delay, prewarm, light and local space of its effect.
 
@@ -139,7 +139,7 @@ The `subEmitters` key takes a list of sub-emitters. Each spawns the particles of
 
 A composite effect in `effect` raises `A sub-emitter needs an effect of one emitter, not a composite effect.`, and any other value raises `A sub-emitter needs a "ParticleEffect" or an options table in "effect".` An options table that holds itself, as the `effect` or the `overrides` of one of its sub-emitters at any depth, raises `A sub-emitter cannot take as its effect an options table that holds it.`, or the same sentence with `overrides`.
 
-### Trails and lights
+#### Trails and lights
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ A composite effect in `effect` raises `A sub-emitter needs an effect of one emit
 
 Lights draw only in lit canvases, so the same emitter works in every canvas.
 
-### Draw order
+#### Draw order
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ Lights draw only in lit canvases, so the same emitter works in every canvas.
 | `emission`, `unshaded`, `lightMask` | | `0`, `false`, `1` | How the particles take light in lit canvases. |
 | `distortion` | number | `0` | Above 0, the particles bend the image of their canvas instead of drawing colors, with their coverage times this strength, as the [distortion of `haylen.graphics2d`](graphics2d.md#distortion) explains. Canvases without lighting or post-processing skip them. |
 
-### Errors of emitter options
+#### Errors of emitter options
 
 Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an error that contains `unknown value '<name>'`. A count that is not an integer or a pair raises an argument error that says `a count needs an integer or the pair {min, max}`. An option that must be a table, such as `turbulence`, `frameGrid`, `bursts`, `attractors`, `collision`, `subEmitters`, `light`, its `flicker`, `particleLights` and `trail`, raises `The option "<option>" of "<function>" is invalid: <reason>.` for another value, and an item of `bursts`, `attractors` or `subEmitters` that is not a table raises `The item <n> of "<list>" of "<function>" is invalid: <reason>.`. The options are checked, and these errors can come up:
 
@@ -233,7 +233,7 @@ scene.push({
 })
 ```
 
-## Effect files
+### Effect files
 
 A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect`](#particleeffect). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
 
@@ -248,7 +248,7 @@ slow.speed = {slow.speed[1] / 2, slow.speed[2] / 2}
 local emitter = particles2d.newEmitter(slow)
 ```
 
-### Effect file format
+#### Effect file format
 
 The file takes the keys of the emitter options, except `seed` and `material`, with JSON values, plus `filter` and `wrap` for its textures:
 
@@ -304,7 +304,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
 }
 ```
 
-### Composite effect files
+#### Composite effect files
 
 A file whose only key is `emitters` describes a composite effect: a list of emitters that `particles2d.newSystem` creates together and draws in the order of the list. Each entry is another effect file, with `"effect": "path"` and optional `overrides`, or the emitter options themselves, next to these keys:
 
@@ -328,7 +328,7 @@ A file whose only key is `emitters` describes a composite effect: a list of emit
 }
 ```
 
-### Errors of effect files
+#### Errors of effect files
 
 Loading a file can raise these errors, besides the [errors of emitter options](#errors-of-emitter-options):
 
@@ -343,6 +343,37 @@ Loading a file can raise these errors, besides the [errors of emitter options](#
 - `The particle effect "<path>" needs a texture.`
 - `The particle effect "<path>" refers to itself through "<path>".`, for effects that name each other in a loop.
 - `The particle effect "<path>" refers to the composite effect "<path>", where it needs an effect of one emitter.`
+
+### Particles of nodes
+
+The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. A component of another type raises `This call needs a component of the type "particles2d".`.
+
+#### particles2d.setEffect(component, effect)
+
+Plays the emitters of a [`ParticleEffect`](#particleeffect) in the component.
+
+#### particles2d.setEmitter(component, options)
+
+Plays one emitter of the [emitter options](#emitter-options) in the component.
+
+#### particles2d.system(component)
+
+Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none.
+
+#### particles2d.emitter(component)
+
+Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none.
+
+```lua
+local nodes2d = require('haylen.nodes2d')
+local particles2d = require('haylen.particles2d')
+
+local tree = nodes2d.newTree()
+local torch = tree:add({name = 'torch', x = 200, y = 300, components = {particles2d = {}}})
+local flame = torch:component('particles2d')
+particles2d.setEmitter(flame, {rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
+print(particles2d.emitter(flame).count)
+```
 
 ## ParticleEmitter
 
@@ -702,37 +733,6 @@ scene.push({
 })
 ```
 
-## Particles of nodes
-
-The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. A component of another type raises `This call needs a component of the type "particles2d".`.
-
-### particles2d.setEffect(component, effect)
-
-Plays the emitters of a [`ParticleEffect`](#particleeffect) in the component.
-
-### particles2d.setEmitter(component, options)
-
-Plays one emitter of the [emitter options](#emitter-options) in the component.
-
-### particles2d.system(component)
-
-Returns the [`ParticleSystem`](#particlesystem) that the component plays for an effect, or `nil` while it plays none.
-
-### particles2d.emitter(component)
-
-Returns the [`ParticleEmitter`](#particleemitter) that the component plays for emitter options, or `nil` while it plays none.
-
-```lua
-local nodes2d = require('haylen.nodes2d')
-local particles2d = require('haylen.particles2d')
-
-local tree = nodes2d.newTree()
-local torch = tree:add({name = 'torch', x = 200, y = 300, components = {particles2d = {}}})
-local flame = torch:component('particles2d')
-particles2d.setEmitter(flame, {rate = 30, lifetime = {0.4, 0.8}, speed = {20, 40}})
-print(particles2d.emitter(flame).count)
-```
-
 ## Trail
 
 A `Trail` is a ribbon from `particles2d.newTrail` that follows its position. It adds a point whenever its position moves `minDistance` away from the last point and drops the points older than its lifetime. While it emits, its head follows the position.
@@ -861,3 +861,20 @@ local dissolve = particles2d.newEmitter({
 })
 dissolve:burst(400)
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `The particle curve "<name>" takes a curve name or a table, not a function, because it runs for every particle.` | Raised by [Look](#look), as its section explains. |
+| `A sub-emitter needs an effect of one emitter, not a composite effect.` | Raised by [Sub-emitters](#sub-emitters), as its section explains. |
+| `A sub-emitter needs a "ParticleEffect" or an options table in "effect".` | Raised by [Sub-emitters](#sub-emitters), as its section explains. |
+| `A sub-emitter cannot take as its effect an options table that holds it.` | Raised by [Sub-emitters](#sub-emitters), as its section explains. |
+| `Unknown option "<key>".` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
+| `The option "<option>" of "<function>" is invalid: <reason>.` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
+| `The item <n> of "<list>" of "<function>" is invalid: <reason>.` | Raised by [Errors of emitter options](#errors-of-emitter-options), as its section explains. |
+| `The particle effect holds several emitters, so create it with "particles2d.newSystem".` | Raised by `particles2d.newEmitter`, as its section explains. |
+| `Unknown option "seed".` | Raised by `emitter:configure`, as its section explains. |
+| `This call needs a component of the type "particles2d".` | Raised by [Particles of nodes](#particles-of-nodes), as its section explains. |
+| `An image shape needs at least one pixel whose alpha reaches the threshold.` | Raised by [ImageShape](#imageshape), as its section explains. |
+| `The source of an image shape must lie inside the image.` | Raised by [ImageShape](#imageshape), as its section explains. |

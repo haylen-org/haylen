@@ -160,35 +160,7 @@ lib.native_test_visit(3, visitor.pointer)
 visitor:release()
 ```
 
-## NativeCallback
-
-A `NativeCallback`, named `haylen.NativeCallback` in messages, is the C function pointer that [`native.callback`](#nativecallbackdeclaration-fn-options) returns.
-
-### callback:release()
-
-Releases the function pointer. Native code must no longer call it. Releasing twice does nothing.
-
-### Properties
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `pointer` | light userdata | The C function pointer, which an `ffi` function takes for any pointer parameter, a function pointer included. Reading it after `release` raises `This "haylen.NativeCallback" was already released.`. |
-| `released` | boolean | Whether `release` was called. |
-
-The properties are read-only.
-
-```lua
-local native = require('haylen.native')
-
-local done = native.callback('void (int status)', function(status)
-    print('Finished with', status)
-end)
-print(done.pointer, done.released) -- false
-done:release()
-print(done.released) -- true
-```
-
-## The C interface of the engine
+### The C interface of the engine
 
 The header `haylen/platform/native/HaylenNative.h` declares the C interface of the engine for native libraries, `HaylenNativeApi`. The call `native.load(name, {init = 'symbol'})` hands it to the `init` function of the library. Every entry may be called from any thread, and what it sends reaches the app on the frame thread through the bridge. Every entry copies what it takes before it returns, so a library may free its buffers, pixels and samples as soon as the call is over. The [native code guide](../platform/native.md#libraries-that-talk-to-the-app) shows when a library uses it.
 
@@ -288,6 +260,34 @@ int capture_haylen_init(const HaylenNativeApi* api) {
     api->registerPlugin("capture");
     return preview != 0 && microphone != 0 ? 0 : 2;
 }
+```
+
+## NativeCallback
+
+A `NativeCallback`, named `haylen.NativeCallback` in messages, is the C function pointer that [`native.callback`](#nativecallbackdeclaration-fn-options) returns.
+
+### callback:release()
+
+Releases the function pointer. Native code must no longer call it. Releasing twice does nothing.
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `pointer` | light userdata | The C function pointer, which an `ffi` function takes for any pointer parameter, a function pointer included. Reading it after `release` raises `This "haylen.NativeCallback" was already released.`. |
+| `released` | boolean | Whether `release` was called. |
+
+The properties are read-only.
+
+```lua
+local native = require('haylen.native')
+
+local done = native.callback('void (int status)', function(status)
+    print('Finished with', status)
+end)
+print(done.pointer, done.released) -- false
+done:release()
+print(done.released) -- true
 ```
 
 ## Errors

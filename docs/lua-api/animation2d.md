@@ -22,7 +22,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`animation2d.newAtlasBuilder()`](#animation2dnewatlasbuilder) | An empty atlas builder | [AtlasBuilder](#atlasbuilder) |
 | [`animation2d.newChain(options)`](#animation2dnewchainoptions) | A chain of segments | [Chain](#chain) |
 
-## Loop modes
+### Loop modes
 
 Animations and option tables use these loop names:
 
@@ -32,7 +32,7 @@ Animations and option tables use these loop names:
 | `'once'` | Stops on the last frame and reports the finish. |
 | `'pingPong'` | Plays forward and then backward, without showing the end frames twice in a row. |
 
-## Frame data
+### Frame data
 
 Every frame of an animation holds these fields, in pixels of its untrimmed frame:
 
@@ -46,7 +46,7 @@ Every frame of an animation holds these fields, in pixels of its untrimmed frame
 
 The function `animation2d.fromFrames` takes frame data as tables, `anim:addEvent` adds events in code, and `anim:frameData`, `atlas:frame` and `animator:box` read it back. Atlases read frame data from their slices, as [atlas files](#atlas-files) describe.
 
-## Atlas files
+### Atlas files
 
 A sprite atlas is a JSON file in the hash or array layout, with frame tags and slices, together with the image it describes. Load it with the `spriteAtlas2d` asset type of [`haylen.assets`](assets.md). The type has no file extension of its own, so always name it. The result is a [`SpriteAtlas`](#spriteatlas).
 
@@ -87,7 +87,7 @@ Loading an atlas can also raise these errors:
 - `The slice "<name>" reaches past the pixels its frame keeps in the atlas. Keep the slice inside the opaque pixels of the frame or export the atlas without trimming.`
 - `The center of the slice "<name>" must lie inside its bounds.`
 
-## State graph descriptions
+### State graph descriptions
 
 A state graph description is a table, or a JSON file with the same keys, that [`animation2d.newStateGraph`](#animation2dnewstategraphdescription) reads. The [state graphs section of the guide](../2d/animation.md#state-graphs) explains how transitions fire and how directions turn.
 
@@ -125,7 +125,7 @@ A description with a mistake raises one of these errors, where `<n>` is the numb
 }
 ```
 
-## Skeleton files
+### Skeleton files
 
 A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [skeletons section of the guide](../2d/animation.md#skeletons) explains bones, slots, skins, tracks and constraints. Every key that is not listed raises an error that names it.
 
@@ -1422,3 +1422,59 @@ scene.push({
     end,
 })
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `Every frame of an animation counts ticks, or none does.` | Raised by [Frame data](#frame-data), as its section explains. |
+| `Unknown option "<key>".` | Raised by [Atlas files](#atlas-files), as its section explains. |
+| `The frame "<name>" of the atlas must lie inside its image of <width> by <height> pixels, with an area.` | Raised by [Atlas files](#atlas-files), as its section explains. |
+| `Rotated atlas frames are not supported. Disable rotation in the packer.` | Raised by [Atlas files](#atlas-files), as its section explains. |
+| `The option "<option>" of "<function>" is invalid: <reason>.` | Raised by `animation2d.fromFrames`, as its section explains. |
+| `The item <n> of "<list>" of "<function>" is invalid: <reason>.` | Raised by `animation2d.fromFrames`, as its section explains. |
+| `A frame lasts a positive number of seconds.` | Raised by `animation2d.fromFrames`, as its section explains. |
+| `An animation needs a name, a texture and at least one frame.` | Raised by `animator:add`, as its section explains. |
+| `The animation "<name>" does not exist in this animator.` | Raised by `animator:animation`, as its section explains. |
+| `An animator seeks only to a finite time.` | Raised by `animator:seek`, as its section explains. |
+| `The animation "<name>" counts ticks, so it advances with "step".` | Raised by `animator:update`, as its section explains. |
+| `An animator advances only to a finite time, so its speed and its steps are finite numbers.` | Raised by `animator:update`, as its section explains. |
+| `The animation "<name>" counts seconds, so it cannot step by ticks.` | Raised by `animator:step`, as its section explains. |
+| `The animator has no event "<name>". Its events are "frame", "event" and "complete".` | Raised by `animator:on`, as its section explains. |
+| `An animation of an animated batch needs a name, at least one frame and the texture of the batch.` | Raised by `animation2d.newAnimatedBatch`, as its section explains. |
+| `The animations of an animated batch all count seconds or all count ticks.` | Raised by `animation2d.newAnimatedBatch`, as its section explains. |
+| `The animation "<name>" does not exist in this animated batch.` | Raised by `batch:add`, as its section explains. |
+| `The animated batch has no animation to play.` | Raised by `batch:add`, as its section explains. |
+| `An animation of an animated batch needs a name and at least one frame.` | Raised by `batch:addAnimation`, as its section explains. |
+| `The animations of the animated batch count ticks, so it advances with "step".` | Raised by `batch:update`, as its section explains. |
+| `The animations of the animated batch count seconds, so it cannot step by ticks.` | Raised by `batch:step`, as its section explains. |
+| `The animated batch has no event "<event>". Its only event is "complete".` | Raised by `batch:on`, as its section explains. |
+| `The state graph plays the animation "<name>", which its target lacks.` | Raised by `graph:newPlayer`, as its section explains. |
+| `A state graph player of an animated batch needs the number of one of its sprites in "sprite".` | Raised by `graph:newPlayer`, as its section explains. |
+| `The state graph has no parameter "<name>".` | Raised by `player:set`, as its section explains. |
+| `The parameter "<name>" is a <kind>, not a trigger.` | Raised by `player:trigger`, as its section explains. |
+| `The state graph has no state "<name>".` | Raised by `player:enter`, as its section explains. |
+| `The state graph player has no event "<event>". Its events are "stateChanged" and "update".` | Raised by `player:on`, as its section explains. |
+| `The skeleton has no animation "<name>".` | Raised by `data:duration`, as its section explains. |
+| `The skeleton has no skin "<name>".` | Raised by [Properties](#properties), as its section explains. |
+| `A fade lasts zero seconds or more.` | Raised by `skeleton:play`, as its section explains. |
+| `A skeleton has at most 32 tracks.` | Raised by `skeleton:play`, as its section explains. |
+| `The skeleton has no slot "<slot>".` | Raised by `skeleton:setAttachment`, as its section explains. |
+| `The slot "<slot>" has no attachment "<name>" in the skin "<skin>".` | Raised by `skeleton:setAttachment`, as its section explains. |
+| `The skeleton has no bone "<name>".` | Raised by `skeleton:bone`, as its section explains. |
+| `The skeleton has no inverse kinematics constraint "<name>".` | Raised by `skeleton:setIkTarget`, as its section explains. |
+| `The skeleton has no event "<event>". Its only event is "event".` | Raised by `skeleton:on`, as its section explains. |
+| `The atlas has the frame "<name>" twice.` | Raised by `builder:add`, as its section explains. |
+| `The area of the frame "<name>" of an atlas is not inside its image.` | Raised by `builder:add`, as its section explains. |
+| `The image of an atlas added to an atlas builder has the size of the texture of the atlas.` | Raised by `builder:addAtlas`, as its section explains. |
+| `An atlas needs at least one image.` | Raised by `builder:build`, as its section explains. |
+| `An atlas needs a padding of zero or more, an extrusion of at most half the padding and a positive largest size.` | Raised by `builder:build`, as its section explains. |
+| `The images of the atlas need more room than a texture of <n> pixels.` | Raised by `builder:build`, as its section explains. |
+| `The frame "<name>" does not exist in this atlas.` | Raised by `atlas:frame`, as its section explains. |
+| `The animation "<name>" does not exist in this atlas.` | Raised by `atlas:animation`, as its section explains. |
+| `The slice "<name>" does not exist in this atlas.` | Raised by `atlas:slice`, as its section explains. |
+| `An atlas animation needs frames and a positive frame rate.` | Raised by `atlas:animationFromFrames`, as its section explains. |
+| `A chain takes the lengths of its segments either as "lengths" or as "segments" of the same "length".` | Raised by `animation2d.newChain`, as its section explains. |
+| `A chain needs from 1 to 4096 segments in "segments".` | Raised by `animation2d.newChain`, as its section explains. |
+| `Every segment of a chain needs a finite length greater than zero.` | Raised by `animation2d.newChain`, as its section explains. |
+| `The buffer holds <n> values, and the <n> points of the chain need <n> from value <n> on.` | Raised by `chain:writePoints`, as its section explains. |

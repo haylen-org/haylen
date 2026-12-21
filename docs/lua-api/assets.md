@@ -6,7 +6,9 @@ The module `haylen.assets` loads the files of the app package: textures, fonts, 
 local assets = require('haylen.assets')
 ```
 
-## Paths
+## Functions
+
+### Paths
 
 Every path is relative to the `content/` folder of the app package and never includes the `content/` prefix. So the file `content/images/hero.png` loads as `'images/hero.png'`. Slashes and backslashes both separate folders.
 
@@ -18,7 +20,7 @@ A path may also be the address of a file of a file system that a plugin mounts, 
 - A missing file raises `The package file "<file>" was not found.`.
 - An address whose scheme no file system reads raises `No file system reads the address "<address>". Add the plugin that reads the addresses of "<scheme>".`.
 
-## Asset types
+### Asset types
 
 The file extension picks the asset type, and the type decides what Lua receives. Extensions match without regard to case. Options are tables whose keys each type checks. Unknown keys raise `Unknown option "<key>".`, and options that are not a table raise a `bad argument` error.
 
@@ -47,15 +49,15 @@ The file extension picks the asset type, and the type decides what Lua receives.
 | `tiledWorld` | `.world` | A list of the maps of a Tiled world. | None. |
 | `tiledRules` | None, so load a rules file or a rule map with the type `'tiledRules'` | Automapping rules for `map:automap()` from [`haylen.tiled`](tiled.md#automapping). | The `filter` and `wrap` of the tileset images of its rule maps. |
 
-### The cache
+#### The cache
 
 Assets are cached by type, path and options. Loading the same asset again returns the same object while anything still holds it, such as a Lua variable, another asset or a preload group. So two loads of one asset compare equal with `==`, whatever its type. Different options load a separate asset.
 
 Atlases, skeletons, particle effects and Tiled maps share their images with textures loaded directly with the same `filter` and `wrap`. Tiled images with a transparent color are the exception: they stay private to their map. A particle effect loads the images it names as textures of the cache before it is ready. So effects that share an image, such as the effects of one atlas, decode it once however many of them load at the same time.
 
-## Loading
+### Loading
 
-### assets.load(path, type, options)
+#### assets.load(path, type, options)
 
 Loads an asset at once and returns it. The `type` is optional, and the file extension picks it when it is `nil`. The `options` are optional.
 
@@ -72,7 +74,7 @@ local atlas = assets.load('sprites/hero.json', 'spriteAtlas2d')
 print(hero.width, hero.height, #level.enemies, theme.duration, #atlas:frameNames())
 ```
 
-### assets.texture(path, options)
+#### assets.texture(path, options)
 
 Loads a texture at once with the options of the type `texture`, such as `filter`, `wrap` and `mipmaps`, and returns it.
 
@@ -91,7 +93,7 @@ scene.push({
 })
 ```
 
-### assets.font(path, options)
+#### assets.font(path, options)
 
 Loads a font at once and returns it. It takes a TrueType or OpenType font, or a collection of them, with the options `bakeSize`, `spread`, `atlasSize` and `face`, or a BMFont `.fnt` file with the `filter` and `wrap` of its pages. Load a grid font with `assets.load(path, 'gridFont', options)` instead.
 
@@ -112,7 +114,7 @@ scene.push({
 })
 ```
 
-### assets.shader(path)
+#### assets.shader(path)
 
 Loads a `.shader` file at once and returns its Shader, for `graphics2d.newMaterial`. On Metal the programs of the shader start compiling on worker threads as soon as the file is read. So a scene that loads its shaders with `assets.loadAsync` or a preload group in its `load` hook gives them the time of its loading, as [shader load time](../graphics/shaders.md#load-time) explains. In development, a changed `.shader` file reloads in place, so every material of the shader draws with the new programs from the next frame.
 
@@ -127,7 +129,7 @@ local ripple = graphics2d.newMaterial(shader, {strength = 0.03})
 print(shader.name, #shader.uniforms)
 ```
 
-### assets.vectorImage(path)
+#### assets.vectorImage(path)
 
 Loads an `.svg` file at once and returns its [`VectorImage`](graphics.md#vectorimage), for [`graphics2d.drawVector`](graphics2d.md#graphics2ddrawvectorimage-x-y-options). A file that is not an SVG document with a size raises `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.`.
 
@@ -138,7 +140,7 @@ local icon = assets.vectorImage('icons/heart.svg')
 print(icon.width, icon.height)
 ```
 
-### assets.json(path)
+#### assets.json(path)
 
 Reads a JSON file and returns it as plain Lua values.
 
@@ -149,7 +151,7 @@ local config = assets.json('data/balance.json')
 print(config.player.speed)
 ```
 
-### assets.text(path)
+#### assets.text(path)
 
 Reads a file and returns its bytes as a Lua string, without caching it.
 
@@ -162,7 +164,7 @@ for line in credits:gmatch('[^\n]+') do
 end
 ```
 
-### assets.bytes(path, offset, count)
+#### assets.bytes(path, offset, count)
 
 Reads a file and returns its raw bytes as a Lua string, without caching it. Lua strings hold any bytes, so the result is the same as `assets.text()`. The name tells readers that the file is binary data, such as a level format of your own.
 
@@ -193,9 +195,9 @@ for index = 0, count - 1 do
 end
 ```
 
-## Loading in the background
+### Loading in the background
 
-### assets.loadAsync(path, type, options)
+#### assets.loadAsync(path, type, options)
 
 Starts loading an asset in the background and returns a promise. The `type` and `options` work as in [`assets.load`](#assetsloadpath-type-options), and the options also take two keys of the call, which `assets.load` does not take:
 
@@ -265,9 +267,9 @@ async.spawn(function()
 end)
 ```
 
-## Files
+### Files
 
-### assets.exists(path)
+#### assets.exists(path)
 
 Returns `true` when the file exists in the content folder.
 
@@ -279,7 +281,7 @@ if assets.exists('maps/bonus.tmj') then
 end
 ```
 
-### assets.bytesAsync(path, offset, count, options)
+#### assets.bytesAsync(path, offset, count, options)
 
 Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it. The promise rejects with the messages of `assets.bytes` and of `content.prefetchAsync`: for a file that does not exist, for a range that is too large and for a download that fails.
 
@@ -304,7 +306,7 @@ async.spawn(function()
 end)
 ```
 
-### assets.fileSize(path)
+#### assets.fileSize(path)
 
 Returns the size of a file in bytes, without reading it. A missing file raises `The package file "<file>" was not found.`.
 
@@ -314,7 +316,7 @@ local assets = require('haylen.assets')
 print(assets.fileSize('music/theme.ogg'))
 ```
 
-### assets.list(folder)
+#### assets.list(folder)
 
 Returns a sorted list of every file under a folder of the content folder, files in subfolders included, as paths relative to the content folder. Without a folder it lists every asset. A missing folder gives an empty list. A folder that leads out of the content folder, such as `'..'`, raises `The path "<folder>" must stay inside its root folder.`. An app that runs from a folder raises `The package folder "<folder>" could not be listed, and the file system reported "<reason>".` when a folder under it cannot be read, instead of listing part of its files.
 
@@ -328,7 +330,7 @@ for _, path in ipairs(assets.list('maps')) do
 end
 ```
 
-### assets.typeForPath(path)
+#### assets.typeForPath(path)
 
 Returns the name of the asset type that handles the file, picked by its extension without regard to case, as `assets.load()` picks it. A file whose extension no type handles raises `No asset type handles the file "<path>". Pass its type or use an extension that an asset type handles.`.
 
@@ -342,7 +344,7 @@ for _, path in ipairs(assets.list('sfx')) do
 end
 ```
 
-### assets.hasType(name)
+#### assets.hasType(name)
 
 Returns `true` when an asset type with that name is registered, such as `'texture'`, `'sound'` or a type that a C++ plugin added.
 
@@ -354,7 +356,7 @@ if assets.hasType('tiled') then
 end
 ```
 
-### assets.addExtensions(type, extensions, options)
+#### assets.addExtensions(type, extensions, options)
 
 Makes the files of more extensions load as an asset type when a load names no type, and returns a [`Connection`](signal.md#connection) that removes them. The list `extensions` holds each extension with its dot, such as `'.opus'`, and matches without regard to case. The extensions added last answer first, before the extensions of the types, until the connection is disconnected or the owner ends. The table `options` takes `owner`, and any other key raises `Unknown option "<key>".`. A type that does not exist raises `No asset type is named "<type>", so no extension can load as it.`, and an extension without its dot raises `The extension "<extension>" of the asset type "<type>" is not the end of a file name. Name it with its one dot, such as ".opus".`.
 
@@ -366,11 +368,11 @@ assets.addExtensions('json', {'.level'}, {owner = self})
 local forest = assets.load('levels/forest.level')
 ```
 
-## Asset types of scripts
+### Asset types of scripts
 
 A script adds an asset type of its own for the files of a format that the app reads itself, such as the levels of a game in a text format. The asset manager reads the file on the I/O pool, the functions of the type run on the frame thread, and the assets of the type share the cache, the preload groups and the delivery of every other asset.
 
-### assets.addType(type, options)
+#### assets.addType(type, options)
 
 Adds an asset type that the table `type` describes and returns a [`Connection`](signal.md#connection) that removes it. The type loads until the connection is disconnected or the owner ends, and its loads hand out an [`Asset`](#asset). The table `options` takes `owner`, which is the [default owner](events.md#owners) when it is left out, and any other key raises `Unknown option "<key>".`. The table `type` takes these keys, and any other key raises `Unknown option "<key>".`:
 
@@ -411,7 +413,7 @@ local forest = assets.load('levels/forest.level')
 print(#forest.value.rows)
 ```
 
-### assets.replaceType(type, options)
+#### assets.replaceType(type, options)
 
 Puts an asset type of the scripts in the place of the type of the same name, with the keys and the options of [`assets.addType`](#assetsaddtypetype-options), and returns a [`Connection`](signal.md#connection). The type it replaced loads again once the connection is disconnected or the owner ends. Only a type of the scripts can be replaced this way, so a name that no type has raises `No asset type is named "<name>", so there is none to replace.`, and the name of a type of the engine or of a plugin raises the error of `assets.addType`. Assets already in the cache stay as their type made them.
 
@@ -429,7 +431,7 @@ local editing = assets.replaceType({
 editing:disconnect()
 ```
 
-### Asset
+#### Asset
 
 The value that the loads of an asset type of the scripts hand out. Two loads of the same file with equal options hand out the same asset, and `==` compares them. The cache keeps the asset while a Lua value or a preload group holds it, and once nothing does it leaves memory and `assetUnloaded` is published.
 
@@ -446,7 +448,7 @@ local level = assets.load('levels/forest.level')
 print(level.type, level.path, #level.value.rows)
 ```
 
-### assets.reload(path)
+#### assets.reload(path)
 
 Reloads every live asset read from a file that changed, a path relative to the content folder, and returns the table `{inPlace = count, stale = count}`. The assets of types that reload change in place, so every holder sees the new content and `assetReloaded` is published. The assets of the other types leave the cache and count as stale, and `assetChanged` is published for them. Assets that nothing holds just leave the cache. Development reloads every changed file this way by itself, so an app calls it for files that it changes on its own, such as a mounted folder of a mod. A file that no longer reads raises the error of its type.
 
@@ -457,7 +459,7 @@ local reloaded = assets.reload('levels/forest.level')
 print(reloaded.inPlace, reloaded.stale)
 ```
 
-### assets.normalizeOptions(type, options)
+#### assets.normalizeOptions(type, options)
 
 Returns the options of a load of the type in the form that the cache compares, with the defaults of the type filled in where the type has them, so two tables that load the same asset return equal options. A type that does not exist raises `The asset type "<type>" does not exist. Load the asset with a type that the engine or a plugin of the app adds.`, and an option that the type does not take raises `Unknown option "<key>".`.
 
@@ -468,11 +470,11 @@ local options = assets.normalizeOptions('texture', {filter = 'linear'})
 print(options.filter, options.wrapU)
 ```
 
-## Sources
+### Sources
 
 A source tells the assets which files are on the device and brings the others, such as the files of a catalog that a script downloads from a server of the app. The content plugin is the source of every app, as [delivery](../content/loading.md#delivery) describes, and a source added later answers in its place while it lives.
 
-### assets.addSource(source, options)
+#### assets.addSource(source, options)
 
 Adds a source and returns a [`Connection`](signal.md#connection) that removes it. The last source added that lives answers, so once it ends the source before it answers again, and without any source every file is on the device. The table `source` holds two functions:
 
@@ -517,7 +519,7 @@ end
 return plugin
 ```
 
-### assets.acquireAsync(paths, options)
+#### assets.acquireAsync(paths, options)
 
 Brings the files of the list `paths` that are not on the device through the source, without loading them, such as the files that a loader of a plugin reads beside an asset. It returns a promise that resolves once every file is on the device, at once when they all are, and rejects with the code `download` and the reason of the source when a file did not come down. The table `options` takes the keys of the call, and any other key raises `Unknown option "<key>".`:
 
@@ -538,7 +540,7 @@ async.spawn(function()
 end)
 ```
 
-### assets.requireLocal(path)
+#### assets.requireLocal(path)
 
 Raises `The asset "<path>" is not on the device yet, since it downloads when the app asks for it. Load it with "loadAsync" or a preload group, which bring it first.` when the file of the path is not on the device, the error that a synchronous load raises for it, and does nothing otherwise. Use it before reading a file of the content folder with code of its own.
 
@@ -551,7 +553,7 @@ if not ok then
 end
 ```
 
-## Preload groups
+### Preload groups
 
 A preload group names a set of assets that load together in the background and are released together. Groups suit loading screens and levels: preload the group of the next level, show progress while it loads, and unload the group of the previous level. The [loading guide](../content/loading.md#preload-groups) shows groups at work with scenes.
 
@@ -571,7 +573,7 @@ A group manifest is a table or a JSON file with a `groups` object. Each group is
 }
 ```
 
-### assets.defineGroups(manifest)
+#### assets.defineGroups(manifest)
 
 Defines every group of a manifest, given as a table or as the path of a JSON file in the content folder. A group that already exists gets the new entries. An empty table counts as an empty list. A manifest that breaks the format raises one sentence that names the file, or the table of `assets.defineGroups`, with the key that is wrong and what it needs:
 
@@ -589,7 +591,7 @@ assets.defineGroups({groups = {
 }})
 ```
 
-### assets.defineGroup(name, entries)
+#### assets.defineGroup(name, entries)
 
 Defines one group from a list of entries in the manifest format. A list that breaks the format raises the sentences of `assets.defineGroups` for the table of `assets.defineGroup`, such as `The table of "assets.defineGroup" lacks the key "[0].path".`.
 
@@ -604,7 +606,7 @@ assets.defineGroup('forest', {
 })
 ```
 
-### assets.preloadAsync(name, progress, options)
+#### assets.preloadAsync(name, progress, options)
 
 Starts loading every asset of a group and returns a promise. The assets of the group that are not on the device yet download first, in one request that takes the first half of the progress. So a scene that preloads its groups in its `load` hook brings its content down without code of its own.
 
@@ -658,7 +660,7 @@ local loading = {
 scene.push(loading)
 ```
 
-### assets.unloadGroup(name)
+#### assets.unloadGroup(name)
 
 Releases the hold of a group on its assets. Assets that nothing else refers to leave memory, and assets still in use stay loaded. A group that is still loading stops, and the promises of its preloads resolve on a later frame with the one error `The asset group "<name>" was unloaded before it finished loading.`. The group stays defined and can be preloaded again. An unknown group raises `The asset group "<name>" is not defined.`.
 
@@ -673,7 +675,7 @@ scene.push({
 })
 ```
 
-### assets.groupProgress(name)
+#### assets.groupProgress(name)
 
 Returns the fraction of the group that finished loading, from `0` to `1`, the same fraction that the `progress` function of [`assets.preloadAsync`](#assetspreloadasyncname-progress-options) receives. A loaded group returns `1`, and a group that is not loading returns `0`. An unknown group raises `The asset group "<name>" is not defined.`.
 
@@ -693,7 +695,7 @@ scene.push({
 })
 ```
 
-### assets.groupLoaded(name)
+#### assets.groupLoaded(name)
 
 Returns `true` when the group finished loading. An unknown group returns `false`.
 
@@ -710,7 +712,7 @@ scene.push({
 })
 ```
 
-### assets.groups()
+#### assets.groups()
 
 Returns a sorted list of the names of every defined group.
 
@@ -722,7 +724,7 @@ for _, name in ipairs(assets.groups()) do
 end
 ```
 
-### assets.groupPaths(name)
+#### assets.groupPaths(name)
 
 Returns the paths of the assets of a group in the order of its definition, with every folder of the group expanded to the files under it. An unknown group raises `The asset group "<name>" is not defined.`.
 
@@ -734,9 +736,9 @@ for _, path in ipairs(assets.groupPaths('level')) do
 end
 ```
 
-## Memory
+### Memory
 
-### assets.releaseUnused()
+#### assets.releaseUnused()
 
 Removes the cache entries of assets that nothing holds anymore and returns how many it removed. The memory of those assets was already freed when their last holder let go, so this only trims the bookkeeping of the cache. The engine also calls it when the platform reports low memory.
 
@@ -747,7 +749,7 @@ collectgarbage()
 print(assets.releaseUnused())
 ```
 
-### assets.cachedCount()
+#### assets.cachedCount()
 
 Returns how many cached assets are still alive, which is how many distinct assets something holds.
 
@@ -757,7 +759,7 @@ local assets = require('haylen.assets')
 print('Assets in memory', assets.cachedCount())
 ```
 
-### assets.pendingCount()
+#### assets.pendingCount()
 
 Returns how many assets load in the background. Each asset counts once, however many `assets.loadAsync()` calls or preload groups wait for it.
 
@@ -772,7 +774,7 @@ scene.push({
 })
 ```
 
-### assets.setUploadBudget(seconds)
+#### assets.setUploadBudget(seconds)
 
 Sets how much time of each frame the asset manager spends creating the GPU resources of assets that finished decoding in the background, such as uploading textures or building font atlases. The budget is 4 milliseconds by default. Once it runs out, the rest waits for the next frame, and at least one asset finishes every frame. So a burst of loads spreads over frames instead of stalling one, and a transition that reveals a scene right after its load stays smooth. A budget of `0` finishes exactly one asset per frame, and a negative budget raises `The upload budget cannot be negative.`. An app in the background creates no GPU resources, so its decoded assets wait until it comes back.
 
@@ -784,7 +786,7 @@ assets.setUploadBudget(0.008)
 print(assets.uploadBudget())
 ```
 
-### assets.uploadBudget()
+#### assets.uploadBudget()
 
 Returns the upload budget of a frame in seconds.
 
@@ -794,7 +796,7 @@ local assets = require('haylen.assets')
 print(string.format('%.1f ms per frame', assets.uploadBudget() * 1000))
 ```
 
-### assets.uploadCount()
+#### assets.uploadCount()
 
 Returns how many decoded assets wait for the frame thread to create their GPU resources.
 
@@ -809,7 +811,7 @@ scene.push({
 })
 ```
 
-## Hot reload of assets
+### Hot reload of assets
 
 While an app runs in development, a changed file reloads the assets read from it.
 
@@ -832,28 +834,9 @@ events.on('assetReloaded', function(event)
 end, {owner = level})
 ```
 
-## Events
+### Asset types of other modules
 
-The asset manager publishes these events on [`haylen.events`](events.md#engine-events), queued for the end of the frame. Each one carries a table with the `type` and the `path` of the asset.
-
-| Event | When |
-| --- | --- |
-| `assetLoaded` | An asset entered the cache. |
-| `assetUnloaded` | The last holder of a cached asset let it go, such as the last preload group that held it. |
-| `assetReloaded` | A changed file updated a live asset in place during hot reload. |
-| `assetChanged` | A changed file left a live asset of a type that cannot update in place behind during hot reload, so the app loads the file again. |
-
-```lua
-local events = require('haylen.events')
-
-events.on('assetUnloaded', function(asset)
-    print('Released ' .. asset.type .. ' ' .. asset.path)
-end)
-```
-
-## Asset types of other modules
-
-### Sounds
+#### Sounds
 
 Sound files load as `haylen.Sound` for [`haylen.audio`](audio.md). Streaming suits music and long ambience, and decoding suits short effects that play often. A streamed sound never reads its file whole. Loading it reads only the header, and each voice reads the file in ranges while it plays and keeps only a bounded window of encoded bytes, which a protected release decrypts chunk by chunk. So a track of any length plays in bounded memory.
 
@@ -867,7 +850,7 @@ audio.play(coin)
 audio.playMusic(music)
 ```
 
-### Sprite atlases
+#### Sprite atlases
 
 Sprite atlases are JSON files in the hash or array layout, with frame tags and slices. They have no extension of their own, so pass the type `'spriteAtlas2d'`. The image path stored in the file is relative to the JSON file, and its frame tags become animations. [`haylen.animation2d`](animation2d.md) describes the atlas.
 
@@ -878,7 +861,7 @@ local hero = assets.load('sprites/hero.json', 'spriteAtlas2d', {filter = 'neares
 print(hero.texture.width, #hero:animationNames())
 ```
 
-### Bitmap fonts
+#### Bitmap fonts
 
 BMFont files load with `assets.font` or `assets.load`, in their text or binary format, and name their page images relative to the file. Images of equal cells load with the type `'gridFont'`. Both are fonts from [`haylen.graphics`](graphics.md) that draw text anywhere a TrueType font does.
 
@@ -890,7 +873,7 @@ local digits = assets.load('fonts/digits.png', 'gridFont', {characters = '012345
 print(pixel.nativeSize, digits:hasGlyph('7'))
 ```
 
-### Particle effects
+#### Particle effects
 
 A `.particles` file describes a particle effect, or a composite of several, and names its textures and the effect files it uses relative to the file. Pass the effect to `particles2d.newEmitter()` or `particles2d.newSystem()` from [`haylen.particles2d`](particles2d.md). The type `imageShape` reads the visible pixels of an image for emitters that spawn in the shape of a sprite.
 
@@ -908,7 +891,7 @@ scene.push({
 })
 ```
 
-### Tiled maps
+#### Tiled maps
 
 A `.tmj` file is a Tiled map in the JSON format. Its tilesets and images load with it. The asset is map data with a `path` property, and `tiled.newMap()` from [`haylen.tiled`](tiled.md) turns it into a map to query and edit, which `graphics2d.newTileMapRenderer()` from [`haylen.graphics2d`](graphics2d.md#tilemaprenderer2d) draws.
 
@@ -931,7 +914,7 @@ scene.push({
 })
 ```
 
-### Tiled worlds
+#### Tiled worlds
 
 A `.world` file is a Tiled world. It loads as a list of tables with the fields `path`, `x`, `y`, `width` and `height`, one for each map of the world, with the map path relative to the content folder.
 
@@ -943,6 +926,25 @@ local maps = {}
 for _, entry in ipairs(assets.load('maps/world/overworld.world')) do
     maps[#maps + 1] = {map = tiled.newMap(assets.load(entry.path)), x = entry.x, y = entry.y}
 end
+```
+
+## Events
+
+The asset manager publishes these events on [`haylen.events`](events.md#engine-events), queued for the end of the frame. Each one carries a table with the `type` and the `path` of the asset.
+
+| Event | When |
+| --- | --- |
+| `assetLoaded` | An asset entered the cache. |
+| `assetUnloaded` | The last holder of a cached asset let it go, such as the last preload group that held it. |
+| `assetReloaded` | A changed file updated a live asset in place during hot reload. |
+| `assetChanged` | A changed file left a live asset of a type that cannot update in place behind during hot reload, so the app loads the file again. |
+
+```lua
+local events = require('haylen.events')
+
+events.on('assetUnloaded', function(asset)
+    print('Released ' .. asset.type .. ' ' .. asset.path)
+end)
 ```
 
 ## Errors

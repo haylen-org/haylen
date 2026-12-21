@@ -225,4 +225,12 @@ The frame thread does little for a video: it picks a frame and uploads it to the
 
 ## From C++
 
-A video in C++ is a `graphics::Video`, which the `video` plugin creates with `VideoPlugin::create` and updates at the start of every frame. It plays a `haylen.platform.VideoDecoder` of the plugin contract, which the service `haylen.platform.VideoDecoders` of each platform opens. A decoder either decodes ahead of the playback on the task pool, or keeps a clock of its own and plays by itself, as the video element of a browser does. A port or a plugin brings the decoder of its platform by providing `haylen.platform.VideoDecoders`, as [ports](../platform/ports.md) describes, and the C++ section of the reference shows a video made from C++.
+A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the service `haylen.platform.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
+
+```cpp
+const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
+std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::graphics::VideoPlugin>().create(engine, file, {.autoplay = true});
+const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
+```
+
+The decoders of a platform are the service `haylen.platform.VideoDecoders` of the plugin contract, which the runtime of the platform provides, as [the services of a port](../platform/ports.md#the-services-of-a-port) describe. Its `open` takes the `haylen.io.PackageReader` of the file and returns a `haylen.platform.VideoDecoder`, which hands over its frames as RGBA8 pixels, its sound as interleaved samples and, for a decoder with a clock of its own, its time, and it fails with `failed` for a file that the platform cannot decode. A decoder either decodes ahead of the playback on the task pool, or keeps a clock of its own and plays by itself, as the video element of a browser does. A platform without the service, such as Linux, fails every video with the code `unsupported`, as [Formats and platforms](#formats-and-platforms) lists, so a port or a plugin brings the decoder of its platform through this service.

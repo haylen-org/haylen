@@ -6,13 +6,15 @@ The module `haylen.input` reads the keyboard, the mouse, touch screens, gestures
 local input = require('haylen.input')
 ```
 
-## Frame timing
+## Functions
+
+### Frame timing
 
 The engine updates the devices and the action map once at the start of every frame. A state such as `input.keyPressed` or `input.pressed` stays `true` for that whole frame, in every scene callback, and is `false` again on the next frame. Read these frame states in `update`. In `fixedUpdate`, read actions with [`input.stepPressed`](#inputsteppressedaction), [`input.stepReleased`](#inputstepreleasedaction) and [`input.stepDown`](#inputstepdownaction), which give each press to exactly one fixed step. Positions are in design coordinates, the space that `design` of `haylen.json` sets. The [input guide](../input/input.md#frame-timing) explains why.
 
-## Listening
+### Listening
 
-### input.on(type, fn, options)
+#### input.on(type, fn, options)
 
 Calls `fn(event)` for every input of the player of the kind `type`, such as `'keyDown'` or `'touchBegan'`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener. The listeners hear each input in the order it arrived, at the start of the frame after it arrived, before the scenes update. The table `options` is optional and takes one key.
 
@@ -31,7 +33,7 @@ input.on('mouseDown', function(event)
 end, {owner = hud})
 ```
 
-### input.addFilter(fn, options)
+#### input.addFilter(fn, options)
 
 Calls `fn(event)` for every input of the player as it arrives, before the state of the devices, the listeners of [`input.on`](#inputontype-fn-options), the UI and the action map read it, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The function returns `true` to take the input, which then reaches nothing else. The filters hear each input in the order they were added, and the first that takes it keeps it. A filter hears the kinds `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave` and the four kinds of touches, with the fields of the [events](#events), and a touch event holds one finger in `touches`. A filter that takes a key, a mouse button or a finger as it goes down keeps that press: its repeats, the moves of the mouse while the button is held and its release reach that filter alone, also once it was removed. The table `options` is optional and takes the key `owner`, which decides when the filter hears input the same way as for `input.on`. An error of the filter lets the input pass and shows the error screen. The [input guide](../input/input.md#the-order-of-the-input) explains the order of the input.
 
@@ -52,11 +54,11 @@ input.addFilter(function(event)
 end, {owner = overlay})
 ```
 
-## Keyboard
+### Keyboard
 
 Keys have the names that [Key names](#key-names) lists, such as `'space'`, `'leftShift'` or `'f3'`. An unknown name raises a bad argument error with `unknown value '<name>'`.
 
-### input.keyDown(key)
+#### input.keyDown(key)
 
 Returns `true` while the key is held.
 
@@ -71,7 +73,7 @@ scene.push({
 })
 ```
 
-### input.keyPressed(key)
+#### input.keyPressed(key)
 
 Returns `true` in the frame the key went down. The repeats of a held key are not new presses.
 
@@ -88,7 +90,7 @@ scene.push({
 })
 ```
 
-### input.keyReleased(key)
+#### input.keyReleased(key)
 
 Returns `true` in the frame the key went up. The keys held when the window loses the focus or the app is suspended are released in that frame.
 
@@ -105,7 +107,7 @@ scene.push({
 })
 ```
 
-### input.anyKeyPressed()
+#### input.anyKeyPressed()
 
 Returns `true` when any key went down in this frame. It suits title screens.
 
@@ -122,7 +124,7 @@ scene.push({
 })
 ```
 
-### input.modifiers()
+#### input.modifiers()
 
 Returns a table with the booleans `shift`, `control`, `alt` and `super`, taken from the latest key event. They all read `false` again from the frame the window loses the focus or the app is suspended.
 
@@ -139,7 +141,7 @@ scene.push({
 })
 ```
 
-### input.text()
+#### input.text()
 
 Returns the text typed in this frame as a UTF-8 string, or an empty string. It follows the keyboard layout and the input methods of the platform, so read it for text instead of key names. The text fields of [`haylen.ui`](ui.md) already handle typing. Text arrives only while the system takes text: while a text field edits, a field of `input.editText` edits, or the plain keyboard of [`window.setKeyboardVisible(true)`](window.md#windowsetkeyboardvisiblevisible) is open, as the [input guide](../input/input.md#keyboard) explains.
 
@@ -163,7 +165,7 @@ scene.push({
 })
 ```
 
-### input.keyCaptured(key)
+#### input.keyCaptured(key)
 
 Returns `true` while the current press of a key belongs to the UI of [`haylen.ui`](ui.md). Examples are the Escape that closes a combo list and a key typed into a text field. The press stays with the UI until the key is released. Meanwhile the `key:` bindings of the [action map](#action-map) read it as up, while the keyboard functions above keep reporting the key. The [input guide](../input/input.md#what-the-ui-captures) lists which presses the UI takes.
 
@@ -180,11 +182,11 @@ scene.push({
 })
 ```
 
-## Mouse
+### Mouse
 
 Mouse buttons are `'left'`, `'right'` and `'middle'`. The argument `button` is `'left'` when it is left out.
 
-### input.mouseDown(button)
+#### input.mouseDown(button)
 
 Returns `true` while the mouse button is held.
 
@@ -199,7 +201,7 @@ scene.push({
 })
 ```
 
-### input.mousePressed(button)
+#### input.mousePressed(button)
 
 Returns `true` in the frame the mouse button went down.
 
@@ -216,7 +218,7 @@ scene.push({
 })
 ```
 
-### input.mouseReleased(button)
+#### input.mouseReleased(button)
 
 Returns `true` in the frame the mouse button went up.
 
@@ -233,7 +235,7 @@ scene.push({
 })
 ```
 
-### input.mousePosition()
+#### input.mousePosition()
 
 Returns the position of the mouse in design coordinates, as two numbers. Turn it into a place in the world with `camera:screenToWorld` of [`haylen.graphics2d`](graphics2d.md), which takes design coordinates and counts the viewport of the camera.
 
@@ -253,7 +255,7 @@ scene.push({
 })
 ```
 
-### input.mouseFramebufferPosition()
+#### input.mouseFramebufferPosition()
 
 Returns the position of the mouse in pixels of the framebuffer, as two numbers, before any conversion to design coordinates. Use it for code that draws or reads the pixels of the window itself.
 
@@ -264,7 +266,7 @@ local x, y = input.mouseFramebufferPosition()
 print('Pixel ' .. x .. ', ' .. y .. '.')
 ```
 
-### input.mouseDelta()
+#### input.mouseDelta()
 
 Returns how far the mouse moved in this frame, in design units, as two numbers. It keeps reporting movement while the mode `locked` of [`window.setMouseModeAsync`](window.md#windowsetmousemodeasyncmode-options) locks the mouse. A pointer that comes into the window, or a finger that lands while it drives the mouse, arrives without moving, so the mouse never jumps from where it left.
 
@@ -287,7 +289,7 @@ scene.push({
 })
 ```
 
-### input.mouseScroll(display)
+#### input.mouseScroll(display)
 
 Returns the scroll of this frame as two numbers, horizontal and vertical, in steps of a wheel. Positive values scroll to the left and up. A step of a mouse wheel counts as `1`, and a trackpad counts every 40 points of the screen it moves as one step. Chromium and Safari report most mouse wheels to a page in points, about 100 for a step, so there a step counts as about `2.5`. The speed of [`input.setScrollSpeed`](#inputsetscrollspeedspeed) multiplies both numbers.
 
@@ -312,7 +314,7 @@ scene.push({
 })
 ```
 
-### input.mouseInside()
+#### input.mouseInside()
 
 Returns `true` while the mouse is inside the window. A finger that drives the mouse with `input.setTouchAsMouse` takes the mouse out of the window when it lifts, since a touch screen has no hover.
 
@@ -327,7 +329,7 @@ scene.push({
 })
 ```
 
-### input.pointerCaptured()
+#### input.pointerCaptured()
 
 Returns `true` while the UI of [`haylen.ui`](ui.md) owns the pointer, which is what `ui.usingPointer()` reported at the end of the frame before. A mouse button pressed meanwhile stays with the UI until it is released, and the `mouse:` bindings of the [action map](#action-map) read it as released. So a click on a menu button never swings a sword bound to `mouse:left`. A button pressed in the game stays with the game while the pointer passes over the UI.
 
@@ -346,7 +348,7 @@ scene.push({
 })
 ```
 
-### input.setScrollSpeed(speed)
+#### input.setScrollSpeed(speed)
 
 Multiplies every scroll of the wheels and the trackpads by `speed` before the UI, `input.mouseScroll` and the `mouseScroll` events see it. It is `1` by default, and it suits a setting of the player for how fast the wheel scrolls. The key `input.scrollSpeed` of `haylen.json` sets it at start. A value that is not positive raises `The scroll speed must be a positive number.` and keeps the current speed.
 
@@ -356,7 +358,7 @@ local input = require('haylen.input')
 input.setScrollSpeed(0.5)
 ```
 
-### input.scrollSpeed()
+#### input.scrollSpeed()
 
 Returns the speed of every scroll, as `input.setScrollSpeed` set it.
 
@@ -366,9 +368,9 @@ local input = require('haylen.input')
 print(input.scrollSpeed()) -- 1
 ```
 
-## Touch
+### Touch
 
-### input.touches()
+#### input.touches()
 
 Returns a list of the fingers of the app on the screen, with the fingers that lifted in this frame. A finger that lands on a [touch control](ui.md#touch-controls) belongs to the touch controls until it lifts, wherever it slides, so this list, the gestures and the mouse of `input.setTouchAsMouse` never show it, and [`input.controlTouches`](#inputcontroltouches) lists it instead. Each finger is a table with these fields.
 
@@ -402,7 +404,7 @@ scene.push({
 })
 ```
 
-### input.controlTouches()
+#### input.controlTouches()
 
 Returns a list of the fingers that landed on a [touch control](ui.md#touch-controls), such as a `touchStick`, with the fields of `input.touches`. They belong to the touch controls until they lift, so a camera that the fingers of the app turn never moves with the thumb on a virtual stick, while a second finger elsewhere still turns it, as [`ui.usingPointer(id)`](ui.md#uiusingpointerid) answers for each finger.
 
@@ -418,7 +420,7 @@ scene.push({
 })
 ```
 
-### input.findTouch(id)
+#### input.findTouch(id)
 
 Returns the finger of the app with the number `id`, as a table with the fields of `input.touches`, or `nil` when no such finger is on the screen. It suits code that follows one finger from the frame it landed. When a new finger takes the number of a finger that lifted in the same frame, it returns the lifted finger for that frame.
 
@@ -442,11 +444,11 @@ scene.push({
 })
 ```
 
-## Gestures
+### Gestures
 
 The engine recognizes taps, double taps, long presses, swipes and pinches from the touches of every frame. While no finger is down, the left mouse button acts as a finger too, so gestures also work on desktops. The app and plugins add recognizers of their own, whose gestures join the same list.
 
-### input.gestures()
+#### input.gestures()
 
 Returns a list of the gestures recognized in this frame. Each gesture is a table with these fields.
 
@@ -495,7 +497,7 @@ scene.push({
 })
 ```
 
-### input.addRecognizer(types, fn, options)
+#### input.addRecognizer(types, fn, options)
 
 Adds a recognizer of gestures of the app and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes it. The list `types` names the types of the gestures that it emits, each a word in camel case that no other recognizer names, such as `'shake'`. The function `fn(dt)` runs once in every frame, after the recognizer of the engine and in the order the recognizers were added, and emits gestures with `input.emitGesture`. The option `owner` ends the recognizer with its owner, and the recognizer runs only while its owner takes input, as `input.on` does. A recognizer added inside `fn` runs from the next frame on. These errors can happen:
 
@@ -526,7 +528,7 @@ scene.push({
 })
 ```
 
-### input.emitGesture(gesture)
+#### input.emitGesture(gesture)
 
 Adds a gesture to the gestures of the frame. The table `gesture` has the fields of [`input.gestures`](#inputgestures): a `type` that a recognizer names, and an optional `x`, `y`, `dx`, `dy`, `scale` and `rotation`, which default to `0`, `0`, `0`, `0`, `1` and `0`. A gesture emitted while the recognizers run joins the gestures of this frame, and one emitted at another time joins those of the next frame. A type that no recognizer names raises `No recognizer emits gestures of the type "<type>". Add a recognizer that names it first.`, and an unknown key raises `Unknown option "<key>".`.
 
@@ -540,7 +542,7 @@ input.addRecognizer({'shake'}, function(dt)
 end)
 ```
 
-### input.setGestureSettings(settings)
+#### input.setGestureSettings(settings)
 
 Changes the limits of gesture recognition. Only the keys that `settings` holds change. Distances are in design units and times in seconds. An unknown key raises `Unknown option "<key>".`, and a distance or a time that is negative or not finite raises `The gesture setting "<key>" must be a finite number from 0.`.
 
@@ -561,7 +563,7 @@ local input = require('haylen.input')
 input.setGestureSettings({longPressDuration = 0.8, swipeMinDistance = 60, mouse = false})
 ```
 
-### input.gestureSettings()
+#### input.gestureSettings()
 
 Returns every limit of gesture recognition, as a table with the keys that `input.setGestureSettings` takes. A settings screen can show and change them.
 
@@ -572,11 +574,11 @@ local settings = input.gestureSettings()
 input.setGestureSettings({longPressDuration = settings.longPressDuration * 1.5})
 ```
 
-## Gamepads
+### Gamepads
 
 The engine tracks up to eight gamepads. The argument `index` picks one from `1` to `8`, and it is `1` when it is left out. An index outside that range raises a bad argument error with `gamepad index out of range`. Buttons and axes have the names that [Gamepad names](#gamepad-names) lists.
 
-### input.gamepadConnected(index)
+#### input.gamepadConnected(index)
 
 Returns `true` when a gamepad is connected at the index. The events `gamepadConnected` and `gamepadDisconnected` of [`haylen.events`](events.md#engine-events) announce each change with the index and the name.
 
@@ -590,7 +592,7 @@ for index = 1, 4 do
 end
 ```
 
-### input.gamepadName(index)
+#### input.gamepadName(index)
 
 Returns the name that the platform reports for the gamepad, or an empty string when none is connected.
 
@@ -600,7 +602,7 @@ local input = require('haylen.input')
 print(input.gamepadName(1))
 ```
 
-### input.gamepadLabels(index)
+#### input.gamepadLabels(index)
 
 Returns how the gamepad labels its face buttons, so prompts show what the player sees on them.
 
@@ -620,7 +622,7 @@ local prompts = {letters = 'A', swappedLetters = 'B', shapes = 'Cross', unknown 
 print('Press ' .. prompts[input.gamepadLabels(1)] .. ' to jump.')
 ```
 
-### input.rumble(index, options)
+#### input.rumble(index, options)
 
 Runs the motors of a gamepad. The table `options` holds these keys.
 
@@ -647,7 +649,7 @@ local input = require('haylen.input')
 input.rumble(1, {low = 0.8, high = 0.3, seconds = 0.25})
 ```
 
-### input.gamepadDown(button, index)
+#### input.gamepadDown(button, index)
 
 Returns `true` while the button is held.
 
@@ -662,7 +664,7 @@ scene.push({
 })
 ```
 
-### input.gamepadPressed(button, index)
+#### input.gamepadPressed(button, index)
 
 Returns `true` in the frame the button went down.
 
@@ -679,7 +681,7 @@ scene.push({
 })
 ```
 
-### input.gamepadReleased(button, index)
+#### input.gamepadReleased(button, index)
 
 Returns `true` in the frame the button went up.
 
@@ -696,7 +698,7 @@ scene.push({
 })
 ```
 
-### input.gamepadButtonCaptured(button, index)
+#### input.gamepadButtonCaptured(button, index)
 
 Returns `true` while the current press of a gamepad button belongs to the UI, such as the east button that closes a popup. Meanwhile the `button:` bindings read it as up.
 
@@ -713,7 +715,7 @@ scene.push({
 })
 ```
 
-### input.gamepadAxis(axis, index)
+#### input.gamepadAxis(axis, index)
 
 Returns the value of one axis, with the dead zone removed and the rest stretched to the full range. Sticks go from `-1` to `1`, with positive y pointing down. Triggers go from `0` to `1`.
 
@@ -728,7 +730,7 @@ scene.push({
 })
 ```
 
-### input.gamepadStick(side, index)
+#### input.gamepadStick(side, index)
 
 Returns the position of the `'left'` or `'right'` stick as two numbers. The dead zone applies to the distance from the center, which keeps diagonals smooth, and the length never passes `1`. Another side raises a bad argument error with `expected left or right`.
 
@@ -747,7 +749,7 @@ scene.push({
 })
 ```
 
-### input.gamepadAxisCaptured(axis, index)
+#### input.gamepadAxisCaptured(axis, index)
 
 Returns `true` while the current lean of an axis past the press threshold belongs to the UI. An example is the left stick that moves the focus between the controls of a menu. Meanwhile the `axis:` and `stick:` bindings of that axis read it as `0`. The argument `axis` is one of `'leftX'`, `'leftY'`, `'rightX'`, `'rightY'`, `'leftTrigger'` or `'rightTrigger'`.
 
@@ -764,7 +766,7 @@ scene.push({
 })
 ```
 
-### input.setGamepadDeadzone(deadzone)
+#### input.setGamepadDeadzone(deadzone)
 
 Sets the dead zone of every axis and stick, from `0` to below `1`. It is `0.2` by default. Movement inside the dead zone reads as `0` and does not make the gamepad the last device used. Another value raises `The gamepad dead zone must be at least 0 and below 1.` and keeps the current dead zone.
 
@@ -774,7 +776,7 @@ local input = require('haylen.input')
 input.setGamepadDeadzone(0.12)
 ```
 
-### input.gamepadDeadzone()
+#### input.gamepadDeadzone()
 
 Returns the dead zone of every axis and stick, as `input.setGamepadDeadzone` set it.
 
@@ -784,7 +786,7 @@ local input = require('haylen.input')
 input.setGamepadDeadzone(input.gamepadDeadzone() + 0.05)
 ```
 
-### input.findGamepadPress(button)
+#### input.findGamepadPress(button)
 
 Returns the lowest index of a gamepad that pressed `button` in this frame, or `nil` when none did. When `button` is `nil`, any button counts. A screen where players join gives the player who pressed a button an [`ActionMap`](#actionmap) that reads that gamepad.
 
@@ -804,7 +806,7 @@ scene.push({
 })
 ```
 
-## Gamepad motion
+### Gamepad motion
 
 Some gamepads carry motion sensors: the accelerometer, the gyroscope and, on Apple platforms, the attitude that the system fuses from them, such as the Siri Remote of the Apple TV and the DualSense, DualShock 4 and Switch Pro controllers. Some also carry touchpads. The sensors spend battery, so they stay off until the app starts them with [`input.startGamepadMotion`](#inputstartgamepadmotionoptions). Gamepads need no permission, so the sensors run at once. The motion sensors of the device itself, of phones and tablets, belong to the `motion` plugin. The [input guide](../input/input.md#gamepad-motion) explains the tilt and what each platform reads.
 
@@ -825,7 +827,7 @@ Every reading follows the face of a gamepad that lies flat in the hands: x point
 | Android | None. Android hands apps the motion of a controller only through the sensor manager of its input device, which the engine does not read. |
 | Web | None, since the Gamepad API of browsers reports no motion. |
 
-### input.startGamepadMotion(options)
+#### input.startGamepadMotion(options)
 
 Starts the motion sensors of every gamepad that has them, also of those that connect later, and returns a [`GamepadMotionRequest`](#gamepadmotionrequest) that runs at once. The sensors run while a request wants them and the app is in the foreground. They stop in the background and start again when the app comes back, and they stop when the last request ends. The table `options` is optional and holds these keys.
 
@@ -851,7 +853,7 @@ scene.push({
 })
 ```
 
-### input.gamepadSensors(index)
+#### input.gamepadSensors(index)
 
 Returns the list of the motion sensors that the gamepad has, such as `{'accelerometer', 'gyroscope'}`, or an empty list. They report readings only while a request of [`input.startGamepadMotion`](#inputstartgamepadmotionoptions) runs them.
 
@@ -863,7 +865,7 @@ if #input.gamepadSensors(1) > 0 then
 end
 ```
 
-### input.gamepadAcceleration(index)
+#### input.gamepadAcceleration(index)
 
 Returns the `x`, `y` and `z` of the acceleration of the gamepad with gravity, in meters per second squared.
 
@@ -876,7 +878,7 @@ if math.sqrt(x * x + y * y + z * z) > 25 then
 end
 ```
 
-### input.gamepadRotationRate(index)
+#### input.gamepadRotationRate(index)
 
 Returns how fast the gamepad turns around its `x`, `y` and `z` axes, in radians per second, which aims a crosshair with small turns of the hands.
 
@@ -893,7 +895,7 @@ scene.push({
 })
 ```
 
-### input.gamepadAttitude(index)
+#### input.gamepadAttitude(index)
 
 Returns the `x`, `y`, `z` and `w` of the attitude of the gamepad, on the controllers of Apple platforms that report it, and `0, 0, 0, 1` elsewhere.
 
@@ -905,7 +907,7 @@ local heading = math.atan(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 print('Heading in radians: ' .. heading)
 ```
 
-### input.gamepadTilt(index)
+#### input.gamepadTilt(index)
 
 Returns how far the gamepad leans from lying flat, as the `x` and `y` of a vector up to `1` that follows design space like a stick: `x` grows as its right side goes down, and `y` as its near side goes down. A ball that rolls on the screen accelerates by the vector times gravity. The tilt is `0, 0` while the accelerometer of the gamepad does not run. The binding `stick:tilt` reads it in the action map, as [Bindings](#bindings) shows.
 
@@ -922,7 +924,7 @@ scene.push({
 })
 ```
 
-### input.gamepadTouches(index)
+#### input.gamepadTouches(index)
 
 Returns the fingers on the touchpads of a gamepad as a list of `{finger, touchpad, x, y, pressure}` tables, where `finger` and `touchpad` count from `1`, `x` and `y` run from `0` to `1` from the top left corner of the touchpad, and `pressure` runs from `0` to `1`. The fingers go with the gamepad when it disconnects. Touchpads need no request. SDL reads the touchpads of controllers such as the DualSense and the DualShock 4 on Windows, macOS and Linux, and GameController the touchpads it exposes on iOS, iPadOS, tvOS and Mac Catalyst. Android and browsers report none.
 
@@ -934,32 +936,9 @@ for _, finger in ipairs(input.gamepadTouches(1)) do
 end
 ```
 
-## GamepadMotionRequest
+### Devices
 
-A `GamepadMotionRequest`, named `haylen.GamepadMotionRequest` in messages, is a request of [`input.startGamepadMotion`](#inputstartgamepadmotionoptions).
-
-### request:stop()
-
-Ends the request. The sensors stop once no other request wants them.
-
-```lua
-local input = require('haylen.input')
-
-local request = input.startGamepadMotion({sensors = {'gyroscope'}})
-request:stop()
-print(request.running) -- false
-```
-
-### Properties
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `running` | boolean | Whether the request runs, until it stops or its owner ends. Read-only. |
-| `sensors` | list | The names of the sensors it asked for. Read-only. |
-
-## Devices
-
-### input.lastDevice()
+#### input.lastDevice()
 
 Returns the kind of device that the player used last: `'keyboardMouse'`, `'touch'` or `'gamepad'`. Use it to show matching button prompts or on-screen controls.
 
@@ -982,7 +961,7 @@ scene.push({
 })
 ```
 
-### input.glyph(binding, options)
+#### input.glyph(binding, options)
 
 Returns the path of the image asset of the glyph of a control, the picture that a prompt shows for it, or `nil` when no set of glyphs has one. The `binding` names the control in the forms of [Bindings](#bindings), such as `'button:south'`, `'key:space'` or `'<wheel>/horn'`. The option `gamepad`, from `1` and `1` by default, names the gamepad whose labels and name the sets read. The sets answer from the one added last, so a set of the app covers the glyphs of a plugin. A binding in another form raises the error of a bad binding of the action map, an unknown key raises `Unknown option "<key>".`, and another gamepad raises a bad argument error with `gamepad index out of range`.
 
@@ -994,7 +973,7 @@ local path = input.glyph(input.actionDefinition('jump').bindings[1])
 local picture = path and assets.texture(path)
 ```
 
-### input.addGlyphSet(fn, options)
+#### input.addGlyphSet(fn, options)
 
 Adds a set of glyphs of the app and returns a [`Connection`](signal.md#connection) of `haylen.signal` that removes it. The function `fn(request)` returns the path of the image asset of the glyph of a control, or `nil` when the set has none. The table `request` holds the `binding` of the control, the `gamepad` that the prompt names, its `labels`, one of the values of [`input.gamepadLabels`](#inputgamepadlabelsindex), and its `gamepadName`. The table `options` is optional and takes the key `owner`, which ends the set with its owner. Plugins add their sets through `haylen.input.GlyphSets` of the contract.
 
@@ -1009,7 +988,7 @@ input.addGlyphSet(function(request)
 end)
 ```
 
-### input.setMouseAsTouch(enabled)
+#### input.setMouseAsTouch(enabled)
 
 Makes the mouse act as a finger, so an app made for touch screens runs with a mouse. A desktop build that tests touch controls is the usual use. The key `input.mouseAsTouch` of `haylen.json` sets it at start.
 
@@ -1026,7 +1005,7 @@ input.setMouseAsTouch(true)
 print(input.mouseAsTouch()) -- true
 ```
 
-### input.mouseAsTouch()
+#### input.mouseAsTouch()
 
 Returns `true` while the mouse acts as a finger.
 
@@ -1038,7 +1017,7 @@ if input.mouseAsTouch() then
 end
 ```
 
-### input.setTouchAsMouse(enabled)
+#### input.setTouchAsMouse(enabled)
 
 Makes a finger act as the mouse too, so an app that reads the mouse runs on a touch screen. The key `input.touchAsMouse` of `haylen.json` sets it at start. The UI keeps following the finger itself, so a drag of the finger still scrolls the area under it.
 
@@ -1061,7 +1040,7 @@ scene.push({
 })
 ```
 
-### input.touchAsMouse()
+#### input.touchAsMouse()
 
 Returns `true` while a finger acts as the mouse.
 
@@ -1071,11 +1050,11 @@ local input = require('haylen.input')
 print(input.touchAsMouse())
 ```
 
-## Users
+### Users
 
 A user is one player of a local multiplayer app, paired with the devices that only that player uses: the keyboard, the mouse and one gamepad, which no other user holds, and the virtual controls under a prefix of its own. Each user reads its devices through an action map of its own. A user whose gamepad disconnects is lost until a gamepad connects at the same index again, and the events `userDeviceLost` and `userDeviceRegained` of [`haylen.events`](events.md#engine-events) tell of both. The [local multiplayer guide](../input/input.md#local-multiplayer) shows a whole join screen.
 
-### input.addUser(options)
+#### input.addUser(options)
 
 Adds a user that holds only the devices that `options` names and returns its [`User`](#user). The table `options` takes the keys of [`input.newActionMap`](#inputnewactionmapoptions) with other defaults, and `owner`.
 
@@ -1098,7 +1077,7 @@ local first = input.addUser({gamepad = 1, actions = 'input/fight.json'})
 local second = input.addUser({gamepad = 2, actions = 'input/fight.json'})
 ```
 
-### input.users()
+#### input.users()
 
 Returns the list of the users, in the order they were added.
 
@@ -1112,7 +1091,7 @@ for _, user in ipairs(input.users()) do
 end
 ```
 
-### input.gamepadUser(index)
+#### input.gamepadUser(index)
 
 Returns the user that holds the gamepad of `index`, from `1` to `8`, or `nil` while no user holds it.
 
@@ -1125,44 +1104,11 @@ if pad and not input.gamepadUser(pad) then
 end
 ```
 
-## User
-
-A `User`, named `haylen.User` in messages, is a user that [`input.addUser`](#inputadduseroptions) added. Every property but `id` raises `The user <id> was removed or its owner ended.` once the user is gone.
-
-### user:remove()
-
-Removes the user, which lets go of its devices.
-
-```lua
-local input = require('haylen.input')
-
-local user = input.addUser({gamepad = 1})
-user:remove()
-print(#input.users()) -- 0
-```
-
-### Properties
-
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `id` | integer | The number of the user, which the events of its gamepad carry. Read-only. |
-| `actions` | `ActionMap` | The action map of the user, which reads only its devices. Read-only. |
-| `devices` | table | The devices that the user holds, as the keys of `input.addUser` give them. Setting it pairs the user with the devices of the table, which replace every device it held, and raises the errors of `input.addUser` for a device that another user holds. |
-| `lost` | boolean | Whether the gamepad of the user is disconnected. Read-only. |
-
-```lua
-local input = require('haylen.input')
-
-local user = input.addUser({gamepad = 1})
-user.devices = {keyboard = true, mouse = true}
-print(user.devices.keyboard, user.lost) -- true false
-```
-
-## Devices of plugins
+### Devices of plugins
 
 Plugins add input devices that the engine does not know, such as a racing wheel or a pair of pedals, each under a layout, a word that names its kind, such as `wheel`. A path names one control of a layout, the layout in angle brackets and the name of the control, such as `<wheel>/steer`, and reads every device of that layout as one, with the value of the device that moves the control the most. A device that a plugin adds or writes to reaches these functions from the next frame on. The [input guide](../input/input.md#devices-of-plugins) explains how a plugin adds a device. A path that is not in this form raises `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".`.
 
-### input.devices()
+#### input.devices()
 
 Returns the list of the devices that plugins added, in the order they arrived. Each item is a table with these fields.
 
@@ -1181,7 +1127,7 @@ for _, device in ipairs(input.devices()) do
 end
 ```
 
-### input.control(path)
+#### input.control(path)
 
 Returns the value of a control as numbers by its kind: one for a `button` or an `axis`, two for a `vector2` and three for a `vector3`. It returns `nil` while no device of the layout has the control.
 
@@ -1192,15 +1138,15 @@ local steer = input.control('<wheel>/steer') or 0
 local x, y = input.control('<wheel>/shifter')
 ```
 
-### input.controlDown(path)
+#### input.controlDown(path)
 
 Returns `true` while the control is down, which is while the length of its value is at least `0.5`. A button is down while it is held, and an axis once it passes half its travel.
 
-### input.controlPressed(path)
+#### input.controlPressed(path)
 
 Returns `true` in the frame in which the control went down.
 
-### input.controlReleased(path)
+#### input.controlReleased(path)
 
 Returns `true` in the frame in which the control went up.
 
@@ -1217,7 +1163,7 @@ scene.push({
 })
 ```
 
-### input.rumbleDevice(id, options)
+#### input.rumbleDevice(id, options)
 
 Runs the motors of a device that a plugin added, through that plugin. The table `options` takes the keys `low`, `high` and `seconds` of [`input.rumble`](#inputrumbleindex-options) with the same defaults and ranges. A device without motors raises the error of its plugin, and a device that left raises `The device <id> was removed or its owner ended.`.
 
@@ -1231,11 +1177,11 @@ for _, device in ipairs(input.devices()) do
 end
 ```
 
-## Text fields of the app
+### Text fields of the app
 
 A GUI that the app draws itself, such as one written in Lua over `haylen.graphics2d`, can edit text through the native text input of the platform. It works as the text fields of `haylen.ui` do, and it gets the on-screen keyboard, autocorrection and the input methods that compose Japanese, Chinese or Korean text. The app keeps the text and draws it. The platform reports every edit as a `textEdited` event with the field id `4294967296`, and its actions as a `textAction` event. One field edits at a time, and a text field of `haylen.ui` that takes the focus takes the keyboard over. The [text input guide](../ui/text-input.md) describes what each platform does.
 
-### input.editText(options)
+#### input.editText(options)
 
 Starts editing the text field of the app, or follows it when it changes or moves. Call it again every frame, or whenever the text, the selection or the place change. The native field takes the text and the selection only when they differ from what the user typed last. So an app that shows the typed text back keeps a composition going.
 
@@ -1282,7 +1228,7 @@ scene.push({
 })
 ```
 
-### input.finishText()
+#### input.finishText()
 
 Ends editing the text field of the app and hides the on-screen keyboard.
 
@@ -1292,7 +1238,7 @@ local input = require('haylen.input')
 input.finishText()
 ```
 
-### input.editingText()
+#### input.editingText()
 
 Returns `true` while the text field of the app edits.
 
@@ -1302,11 +1248,11 @@ local input = require('haylen.input')
 print(input.editingText())
 ```
 
-## Action map
+### Action map
 
 The action map gives names to gameplay actions and binds each one to any number of keys, mouse buttons, gamepad controls and virtual controls. The functions of this section read and change the default map. Each player of a local multiplayer game can have a map of their own, an [`ActionMap`](#actionmap), with the same functions as methods. The [input guide](../input/input.md#the-action-map) explains how to design actions.
 
-### Action types
+#### Action types
 
 | Type | Binding lists | What it reports |
 | --- | --- | --- |
@@ -1316,7 +1262,7 @@ The action map gives names to gameplay actions and binds each one to any number 
 
 An action takes only the binding lists of its type. So a `positive` list on a button raises `The button action "<name>" does not read "positive".`. The `bindings` of a vector action hold only `stick:` and `virtualStick:` bindings, so a key there raises `The vector action "<name>" takes only sticks in "bindings", not "key:w".`.
 
-### Bindings
+#### Bindings
 
 Each binding is a string with a source and a name.
 
@@ -1359,7 +1305,7 @@ input.define({name = 'look', type = 'vector', bindings = {{binding = 'stick:righ
 input.define({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
 ```
 
-### Triggers
+#### Triggers
 
 A button action is down while its bindings are down, unless its `trigger` changes when it goes down. A trigger is a table with a `type` and the keys that its type takes. Only a button action takes a trigger. An action with a trigger other than `'press'` reads `0` while it is up.
 
@@ -1384,7 +1330,7 @@ input.defineAction({name = 'modifier', type = 'button', bindings = {'key:leftCon
 input.defineAction({name = 'quickSave', type = 'button', bindings = {'key:s'}, trigger = {type = 'chord', actions = {'modifier'}}})
 ```
 
-### Sequences
+#### Sequences
 
 A sequence action has no bindings. The map presses it in its step state alone, on the fixed step where the actions of its list were pressed in that order, the first and the last of them within its `seconds` of steps, with no other action that a sequence names pressed between them. A sequence of `seconds = 0` needs every press on one step, as a jump attack does. The action is down for that one step, released on the next one, and its press waits for [`consumePress`](#inputconsumepressaction) through its `buffer`. Read it with [`input.stepPressed`](#inputsteppressedaction) or `consumePress` in `fixedUpdate`, since it never goes down in a frame.
 
@@ -1409,7 +1355,7 @@ local fighter = input.newActionMap({gamepad = 1, actions = {
 }})
 ```
 
-### Contexts
+#### Contexts
 
 A context is a named group of actions with a `priority`, a whole number that is `0` by default, and an `enabled` flag, `true` by default. An action joins a context through its `context` key, and the map must have the context first. An action without a context has the priority `0` and is always enabled.
 
@@ -1429,7 +1375,7 @@ local function enterVehicle()
 end
 ```
 
-### Documents
+#### Documents
 
 An action map document is a table, or a JSON file, with an `actions` list, an optional `contexts` list and optional [`directions`](#mapdirections). Each action has a `name`, a `type`, the binding lists of its type, an optional [`trigger`](#triggers), an optional [`context`](#contexts), and an optional `buffer` in seconds, `0` by default. Each context has a `name` and an optional `priority` and `enabled`. The buffer keeps a press ready for [`input.consumePress`](#inputconsumepressaction) that long after the first fixed step that saw it. A buffer that is not a number from `0` raises `The buffer of an action must be a number of seconds from 0.`.
 
@@ -1445,7 +1391,7 @@ An action map document is a table, or a JSON file, with an `actions` list, an op
 }
 ```
 
-### input.loadActions(document)
+#### input.loadActions(document)
 
 Replaces the default map with a document, given as a table or as the path of a JSON file in the `content` folder. Nothing changes when the document is not valid. An empty Lua table counts as an empty list. These errors can happen:
 
@@ -1469,7 +1415,7 @@ input.loadActions({actions = {
 }})
 ```
 
-### input.saveActions()
+#### input.saveActions()
 
 Returns the default map as a document table, in the format that `input.loadActions` takes. Keep remapped controls with it, or let `preferences.capture()` of [`haylen.preferences`](preferences.md) store it under `input.actions`.
 
@@ -1482,7 +1428,7 @@ preferences.save()
 input.loadActions(preferences.get('controls'))
 ```
 
-### input.actionNames()
+#### input.actionNames()
 
 Returns the names of the actions of the default map, in the order they were defined.
 
@@ -1494,7 +1440,7 @@ for _, name in ipairs(input.actionNames()) do
 end
 ```
 
-### input.defineAction(action)
+#### input.defineAction(action)
 
 Adds one action, given as a table in the format of an action of a document. An action with the same name is replaced in its place, so the order stays. It raises the errors of `input.loadActions`, and nothing changes when the action is not valid.
 
@@ -1504,7 +1450,7 @@ local input = require('haylen.input')
 input.defineAction({name = 'dash', type = 'button', bindings = {'key:leftShift', 'button:east'}})
 ```
 
-### input.actionDefinition(name)
+#### input.actionDefinition(name)
 
 Returns the action with that name as a table in the format of a document, or `nil` when there is none. Empty binding lists are left out. A remapping screen reads an action, swaps one binding and defines it again.
 
@@ -1518,7 +1464,7 @@ if jump then
 end
 ```
 
-### input.removeAction(name)
+#### input.removeAction(name)
 
 Removes the action with that name. A name that was never defined changes nothing.
 
@@ -1528,7 +1474,7 @@ local input = require('haylen.input')
 input.removeAction('dash')
 ```
 
-### input.clearActions()
+#### input.clearActions()
 
 Removes every action of the default map.
 
@@ -1539,7 +1485,7 @@ input.clearActions()
 input.loadActions('input.json')
 ```
 
-### input.setPressThreshold(threshold)
+#### input.setPressThreshold(threshold)
 
 Sets the value at which every action of the default map counts as down, above `0` and at most `1`. It is `0.5` by default. A lower threshold lets light trigger pulls and small stick moves press actions. Another value raises `The press threshold must be above 0 and at most 1.` and keeps the current threshold.
 
@@ -1549,7 +1495,7 @@ local input = require('haylen.input')
 input.setPressThreshold(0.3)
 ```
 
-### input.setContext(name, options)
+#### input.setContext(name, options)
 
 Adds a [context](#contexts) to the default map, or changes the context with that name. The options are `priority`, a whole number that is `0` by default, and `enabled`, `true` by default, and a key left out takes its default. An empty name raises `A context of the action map needs a name.`.
 
@@ -1560,7 +1506,7 @@ input.setContext('menu', {priority = 10})
 input.setContext('menu', {priority = 10, enabled = false})
 ```
 
-### input.removeContext(name)
+#### input.removeContext(name)
 
 Removes the context with that name from the default map. A name that the map does not have changes nothing. A context that an action still joins raises `The context "<name>" still holds the action "<action>". Remove its actions first.`.
 
@@ -1571,7 +1517,7 @@ input.removeAction('confirm')
 input.removeContext('menu')
 ```
 
-### input.contexts()
+#### input.contexts()
 
 Returns the contexts of the default map as a list of tables with `name`, `priority` and `enabled`, in the order they were added.
 
@@ -1583,7 +1529,7 @@ for _, context in ipairs(input.contexts()) do
 end
 ```
 
-### input.down(action)
+#### input.down(action)
 
 Returns `true` while the action is down.
 
@@ -1598,7 +1544,7 @@ scene.push({
 })
 ```
 
-### input.pressed(action)
+#### input.pressed(action)
 
 Returns `true` in the frame the action went down.
 
@@ -1615,7 +1561,7 @@ scene.push({
 })
 ```
 
-### input.released(action)
+#### input.released(action)
 
 Returns `true` in the frame the action went up.
 
@@ -1632,7 +1578,7 @@ scene.push({
 })
 ```
 
-### input.value(action)
+#### input.value(action)
 
 Returns the value of the action, as [Action types](#action-types) describes.
 
@@ -1648,7 +1594,7 @@ scene.push({
 })
 ```
 
-### input.vector(action)
+#### input.vector(action)
 
 Returns the direction of a vector action as two numbers, with a length of at most `1`. Other types return `0, 0`.
 
@@ -1667,7 +1613,7 @@ scene.push({
 })
 ```
 
-### input.stepPressed(action)
+#### input.stepPressed(action)
 
 Returns `true` in the first fixed step after the action went down. Every press reaches exactly one step, also when its frame runs no step or several steps. So a simulation in `fixedUpdate` never misses a press or sees it twice. A press and a release that both arrive before the same step count as a press in that step and a release in the next one.
 
@@ -1685,7 +1631,7 @@ scene.push({
 })
 ```
 
-### input.stepReleased(action)
+#### input.stepReleased(action)
 
 Returns `true` in the first fixed step after the action went up.
 
@@ -1703,7 +1649,7 @@ scene.push({
 })
 ```
 
-### input.stepDown(action)
+#### input.stepDown(action)
 
 Returns `true` while the action is down in the current fixed step. It is also `true` in the step after a press that was released before any step saw it. So a tap shorter than a step still holds the action for one step.
 
@@ -1719,7 +1665,7 @@ scene.push({
 })
 ```
 
-### input.consumePress(action)
+#### input.consumePress(action)
 
 Returns `true` once for each press of the action, and takes the press. The next call returns `false` until the action goes down again. A press stays ready from its frame to the end of the first fixed step after it. The `buffer` of the action keeps it ready that much longer, counted in fixed steps. That is the usual jump buffer: a jump pressed just before landing still jumps. It works in `update` and in `fixedUpdate`. Input that a scene change holds back drops the press.
 
@@ -1737,6 +1683,161 @@ scene.push({
         end
     end,
 })
+```
+
+### Recordings
+
+A recording keeps the buttons of every player on every fixed step of a run. The buttons of one player on one step are a mask, an integer whose bit `n - 1` holds the button `n`. A recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as the states of its random generators. A playback hands the steps back in place of the devices. That makes replays, ghosts, attract modes, automated playtests on the headless player and the reproduction of bug reports. Steps that repeat the same masks cost one entry, so a minute of play takes a few hundred bytes. The [input guide](../input/input.md#recording-and-replay) explains how a run replays exactly.
+
+An [`InputRecording`](#inputrecording) writes and stores the steps, and an [`InputPlayback`](#inputplayback) plays them back.
+
+### Virtual controls
+
+Virtual buttons and sticks are named inputs that code or on-screen controls set, and that the action map reads through `virtual:` and `virtualStick:` bindings. The `touchButton` and `touchStick` controls of [`haylen.ui`](ui.md#touch-controls) set them from their `action` property. An app can also set them itself for controls of its own. A value set during a frame reaches the actions at the start of the next frame.
+
+#### input.setVirtualButton(name, down)
+
+Presses or releases a virtual button. It stays as it was set until it is set again.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {{name = 'jump', type = 'button', bindings = {'key:space', 'virtual:jump'}}}})
+
+-- A finger on the right part of the screen holds the jump.
+scene.push({
+    update = function(self, dt)
+        local down = false
+        for _, touch in ipairs(input.touches()) do
+            if touch.x > 1000 and touch.phase ~= 'ended' and touch.phase ~= 'cancelled' then
+                down = true
+            end
+        end
+        input.setVirtualButton('jump', down)
+    end,
+})
+```
+
+#### input.setVirtualStick(name, x, y)
+
+Sets the position of a virtual stick. A vector longer than `1` is cut to a length of `1`.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+input.loadActions({actions = {{name = 'move', type = 'vector', bindings = {'stick:left', 'virtualStick:move'}}}})
+
+-- A finger that drags on the left part of the screen steers.
+scene.push({
+    update = function(self, dt)
+        local x, y = 0, 0
+        for _, touch in ipairs(input.touches()) do
+            if touch.startX < 400 then
+                x = (touch.x - touch.startX) / 80
+                y = (touch.y - touch.startY) / 80
+            end
+        end
+        input.setVirtualStick('move', x, y)
+    end,
+})
+```
+
+#### input.clearVirtual()
+
+Releases every virtual button and centers every virtual stick.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    exit = function(self)
+        input.clearVirtual()
+    end,
+})
+```
+
+### Key names
+
+| Group | Names |
+| --- | --- |
+| Letters | `a` to `z` |
+| Digits | `digit0` to `digit9` |
+| Function keys | `f1` to `f25` |
+| Keypad | `keypad0` to `keypad9`, `keypadDecimal`, `keypadDivide`, `keypadMultiply`, `keypadSubtract`, `keypadAdd`, `keypadEnter`, `keypadEqual` |
+| Symbols | `space`, `apostrophe`, `comma`, `minus`, `period`, `slash`, `semicolon`, `equal`, `leftBracket`, `backslash`, `rightBracket`, `graveAccent`, `world1`, `world2` |
+| Editing and navigation | `escape`, `enter`, `tab`, `backspace`, `insert`, `delete`, `right`, `left`, `down`, `up`, `pageUp`, `pageDown`, `home`, `end` |
+| Locks and system | `capsLock`, `scrollLock`, `numLock`, `printScreen`, `pause`, `menu` |
+| Modifiers | `leftShift`, `leftControl`, `leftAlt`, `leftSuper`, `rightShift`, `rightControl`, `rightAlt`, `rightSuper` |
+
+### Gamepad names
+
+The face buttons are named by their place, so `south` is the bottom button whatever its label says.
+
+| Kind | Names |
+| --- | --- |
+| Face buttons | `south`, `east`, `west`, `north` |
+| Shoulders and sticks | `leftShoulder`, `rightShoulder`, `leftStick`, `rightStick` |
+| Menu buttons | `back`, `start`, `guide` |
+| Directional pad | `dpadUp`, `dpadDown`, `dpadLeft`, `dpadRight` |
+| Axes | `leftX`, `leftY`, `rightX`, `rightY`, `leftTrigger`, `rightTrigger` |
+
+## GamepadMotionRequest
+
+A `GamepadMotionRequest`, named `haylen.GamepadMotionRequest` in messages, is a request of [`input.startGamepadMotion`](#inputstartgamepadmotionoptions).
+
+### request:stop()
+
+Ends the request. The sensors stop once no other request wants them.
+
+```lua
+local input = require('haylen.input')
+
+local request = input.startGamepadMotion({sensors = {'gyroscope'}})
+request:stop()
+print(request.running) -- false
+```
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `running` | boolean | Whether the request runs, until it stops or its owner ends. Read-only. |
+| `sensors` | list | The names of the sensors it asked for. Read-only. |
+
+## User
+
+A `User`, named `haylen.User` in messages, is a user that [`input.addUser`](#inputadduseroptions) added. Every property but `id` raises `The user <id> was removed or its owner ended.` once the user is gone.
+
+### user:remove()
+
+Removes the user, which lets go of its devices.
+
+```lua
+local input = require('haylen.input')
+
+local user = input.addUser({gamepad = 1})
+user:remove()
+print(#input.users()) -- 0
+```
+
+### Properties
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `id` | integer | The number of the user, which the events of its gamepad carry. Read-only. |
+| `actions` | `ActionMap` | The action map of the user, which reads only its devices. Read-only. |
+| `devices` | table | The devices that the user holds, as the keys of `input.addUser` give them. Setting it pairs the user with the devices of the table, which replace every device it held, and raises the errors of `input.addUser` for a device that another user holds. |
+| `lost` | boolean | Whether the gamepad of the user is disconnected. Read-only. |
+
+```lua
+local input = require('haylen.input')
+
+local user = input.addUser({gamepad = 1})
+user.devices = {keyboard = true, mouse = true}
+print(user.devices.keyboard, user.lost) -- true false
 ```
 
 ## ActionMap
@@ -2068,7 +2169,9 @@ player:define({name = 'handbrake', type = 'button', bindings = {'button:south'},
 print(#player:contexts())
 ```
 
-### map.devices
+### Properties
+
+#### map.devices
 
 The devices that the map reads, as a table with the keys of the options of `input.newActionMap` except `actions`. The key `gamepad` is left out while the map reads every gamepad. Assigning a table replaces every device setting, and the keys it leaves out take their defaults. It raises the errors of `input.newActionMap`.
 
@@ -2080,7 +2183,7 @@ player.devices = {keyboard = false, mouse = false, gamepad = 3}
 print(player.devices.gamepad, player.devices.keyboard) -- 3 false
 ```
 
-### map.pressThreshold
+#### map.pressThreshold
 
 The value at which every action of the map counts as down, above `0` and at most `1`, `0.5` by default. Another value raises `The press threshold must be above 0 and at most 1.`.
 
@@ -2089,6 +2192,40 @@ local input = require('haylen.input')
 
 local player = input.newActionMap({gamepad = 1})
 player.pressThreshold = 0.3
+```
+
+#### map.directions
+
+The back and the forward actions of a character that faces right, as a table `{back, forward}` with their names, or `nil` for none. The [sequences](#sequences) read the two the other way round while [`facing`](#mapfacing) is negative. Directions without both names, or with the same name twice, raise `The directions of the action map name two different actions, the back and the forward one.`.
+
+```lua
+local input = require('haylen.input')
+
+local fighter = input.newActionMap({gamepad = 1})
+fighter.directions = {back = 'left', forward = 'right'}
+print(fighter.directions.forward) -- right
+```
+
+#### map.facing
+
+The side that the character faces, `1` for right and `-1` for left. Assigning a negative number turns it left and any other number turns it right, so the [sequences](#sequences) that name the forward action read the back one.
+
+```lua
+local input = require('haylen.input')
+
+local fighter = input.newActionMap({gamepad = 1})
+fighter.facing = -1
+```
+
+#### map.frozen
+
+Whether the buffered presses of the map keep their age, as the hit stop of a fighting game does, `false` by default. The press of an action without a `buffer` still lasts its one step.
+
+```lua
+local input = require('haylen.input')
+
+local fighter = input.newActionMap({gamepad = 1})
+fighter.frozen = true
 ```
 
 ### map:play(playback, options)
@@ -2126,46 +2263,6 @@ local input = require('haylen.input')
 local fighter = input.newActionMap({actions = 'input/fight.json'})
 fighter:stop()
 ```
-
-### map.directions
-
-The back and the forward actions of a character that faces right, as a table `{back, forward}` with their names, or `nil` for none. The [sequences](#sequences) read the two the other way round while [`facing`](#mapfacing) is negative. Directions without both names, or with the same name twice, raise `The directions of the action map name two different actions, the back and the forward one.`.
-
-```lua
-local input = require('haylen.input')
-
-local fighter = input.newActionMap({gamepad = 1})
-fighter.directions = {back = 'left', forward = 'right'}
-print(fighter.directions.forward) -- right
-```
-
-### map.facing
-
-The side that the character faces, `1` for right and `-1` for left. Assigning a negative number turns it left and any other number turns it right, so the [sequences](#sequences) that name the forward action read the back one.
-
-```lua
-local input = require('haylen.input')
-
-local fighter = input.newActionMap({gamepad = 1})
-fighter.facing = -1
-```
-
-### map.frozen
-
-Whether the buffered presses of the map keep their age, as the hit stop of a fighting game does, `false` by default. The press of an action without a `buffer` still lasts its one step.
-
-```lua
-local input = require('haylen.input')
-
-local fighter = input.newActionMap({gamepad = 1})
-fighter.frozen = true
-```
-
-## Recordings
-
-A recording keeps the buttons of every player on every fixed step of a run. The buttons of one player on one step are a mask, an integer whose bit `n - 1` holds the button `n`. A recording also keeps the identifier and the fixed rate of the app, and a string of the app, such as the states of its random generators. A playback hands the steps back in place of the devices. That makes replays, ghosts, attract modes, automated playtests on the headless player and the reproduction of bug reports. Steps that repeat the same masks cost one entry, so a minute of play takes a few hundred bytes. The [input guide](../input/input.md#recording-and-replay) explains how a run replays exactly.
-
-An [`InputRecording`](#inputrecording) writes and stores the steps, and an [`InputPlayback`](#inputplayback) plays them back.
 
 ## InputRecording
 
@@ -2378,74 +2475,6 @@ playback:advance()
 print(playback.step, playback.steps, playback.finished, playback.data) -- 1 1 true seed 9
 ```
 
-## Virtual controls
-
-Virtual buttons and sticks are named inputs that code or on-screen controls set, and that the action map reads through `virtual:` and `virtualStick:` bindings. The `touchButton` and `touchStick` controls of [`haylen.ui`](ui.md#touch-controls) set them from their `action` property. An app can also set them itself for controls of its own. A value set during a frame reaches the actions at the start of the next frame.
-
-### input.setVirtualButton(name, down)
-
-Presses or releases a virtual button. It stays as it was set until it is set again.
-
-```lua
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-input.loadActions({actions = {{name = 'jump', type = 'button', bindings = {'key:space', 'virtual:jump'}}}})
-
--- A finger on the right part of the screen holds the jump.
-scene.push({
-    update = function(self, dt)
-        local down = false
-        for _, touch in ipairs(input.touches()) do
-            if touch.x > 1000 and touch.phase ~= 'ended' and touch.phase ~= 'cancelled' then
-                down = true
-            end
-        end
-        input.setVirtualButton('jump', down)
-    end,
-})
-```
-
-### input.setVirtualStick(name, x, y)
-
-Sets the position of a virtual stick. A vector longer than `1` is cut to a length of `1`.
-
-```lua
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-input.loadActions({actions = {{name = 'move', type = 'vector', bindings = {'stick:left', 'virtualStick:move'}}}})
-
--- A finger that drags on the left part of the screen steers.
-scene.push({
-    update = function(self, dt)
-        local x, y = 0, 0
-        for _, touch in ipairs(input.touches()) do
-            if touch.startX < 400 then
-                x = (touch.x - touch.startX) / 80
-                y = (touch.y - touch.startY) / 80
-            end
-        end
-        input.setVirtualStick('move', x, y)
-    end,
-})
-```
-
-### input.clearVirtual()
-
-Releases every virtual button and centers every virtual stick.
-
-```lua
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-scene.push({
-    exit = function(self)
-        input.clearVirtual()
-    end,
-})
-```
-
 ## Events
 
 The listeners of [`input.on`](#inputontype-fn-options) receive every input of the player as a table, at the start of the frame after it arrived. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the kind of the input, and the other fields depend on the kind. Positions and movements are in design coordinates. An input of a display that a plugin provides, such as the car display of CarPlay, carries the id of that display in `display`, with its positions in the points of that display, as the [input guide](../input/input.md#input-of-other-displays) explains. Key, character, mouse and touch inputs also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the input happened.
@@ -2489,31 +2518,6 @@ scene.push({
     end,
 })
 ```
-
-## Key names
-
-| Group | Names |
-| --- | --- |
-| Letters | `a` to `z` |
-| Digits | `digit0` to `digit9` |
-| Function keys | `f1` to `f25` |
-| Keypad | `keypad0` to `keypad9`, `keypadDecimal`, `keypadDivide`, `keypadMultiply`, `keypadSubtract`, `keypadAdd`, `keypadEnter`, `keypadEqual` |
-| Symbols | `space`, `apostrophe`, `comma`, `minus`, `period`, `slash`, `semicolon`, `equal`, `leftBracket`, `backslash`, `rightBracket`, `graveAccent`, `world1`, `world2` |
-| Editing and navigation | `escape`, `enter`, `tab`, `backspace`, `insert`, `delete`, `right`, `left`, `down`, `up`, `pageUp`, `pageDown`, `home`, `end` |
-| Locks and system | `capsLock`, `scrollLock`, `numLock`, `printScreen`, `pause`, `menu` |
-| Modifiers | `leftShift`, `leftControl`, `leftAlt`, `leftSuper`, `rightShift`, `rightControl`, `rightAlt`, `rightSuper` |
-
-## Gamepad names
-
-The face buttons are named by their place, so `south` is the bottom button whatever its label says.
-
-| Kind | Names |
-| --- | --- |
-| Face buttons | `south`, `east`, `west`, `north` |
-| Shoulders and sticks | `leftShoulder`, `rightShoulder`, `leftStick`, `rightStick` |
-| Menu buttons | `back`, `start`, `guide` |
-| Directional pad | `dpadUp`, `dpadDown`, `dpadLeft`, `dpadRight` |
-| Axes | `leftX`, `leftY`, `rightX`, `rightY`, `leftTrigger`, `rightTrigger` |
 
 ## Errors
 

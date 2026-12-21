@@ -6,17 +6,6 @@ The module `haylen.events` is the event bus of the app. One part of the app publ
 local events = require('haylen.events')
 ```
 
-## Delivery
-
-An event of the app has a name and carries any number of Lua values. Every listener receives those values as its arguments. An event of the engine or of a plugin carries one table, as [engine events](#engine-events) describes, and only the engine or the plugin publishes it.
-
-- **Order.** Listeners with a higher priority run first. Listeners with the same priority run in the order they subscribed.
-- **Consuming.** A listener that returns `true` consumes the event. The listeners after it skip the event, and `events.emit` returns `true`.
-- **Now or at the end of the frame.** The function `events.emit` delivers the event at once, inside the call. The function `events.post` queues the event and delivers it at the end of the frame, after every scene has rendered. A queued event keeps its values until then. An event that a listener posts while the queued events run waits for the end of the next frame.
-- **Channels.** A channel is a name that narrows who hears an event, such as `'player'`. The functions `events.emitTo` and `events.postTo` publish an event on a channel. A listener with the option `channel` hears only the events of that channel. A listener without a channel hears every event, on any channel or on none. The engine publishes its events on no channel, so only listeners without a channel hear them.
-- **Changes during a delivery.** A listener may subscribe and unsubscribe listeners while an event is delivered. A listener that subscribes during a delivery first hears the next event. A listener that an earlier one unsubscribed is skipped.
-- **Errors.** An error raised by a listener of `events.emit` reaches the code that called `events.emit`, and the remaining listeners skip the event. An error raised by a listener of a queued event or of an engine event stops the app and shows the error screen with the message and its stack trace.
-
 ## Functions
 
 ### events.on(name, fn, options)
@@ -152,7 +141,18 @@ for _, topic in ipairs(events.topics()) do
 end
 ```
 
-## Owners
+### Delivery
+
+An event of the app has a name and carries any number of Lua values. Every listener receives those values as its arguments. An event of the engine or of a plugin carries one table, as [engine events](#engine-events) describes, and only the engine or the plugin publishes it.
+
+- **Order.** Listeners with a higher priority run first. Listeners with the same priority run in the order they subscribed.
+- **Consuming.** A listener that returns `true` consumes the event. The listeners after it skip the event, and `events.emit` returns `true`.
+- **Now or at the end of the frame.** The function `events.emit` delivers the event at once, inside the call. The function `events.post` queues the event and delivers it at the end of the frame, after every scene has rendered. A queued event keeps its values until then. An event that a listener posts while the queued events run waits for the end of the next frame.
+- **Channels.** A channel is a name that narrows who hears an event, such as `'player'`. The functions `events.emitTo` and `events.postTo` publish an event on a channel. A listener with the option `channel` hears only the events of that channel. A listener without a channel hears every event, on any channel or on none. The engine publishes its events on no channel, so only listeners without a channel hear them.
+- **Changes during a delivery.** A listener may subscribe and unsubscribe listeners while an event is delivered. A listener that subscribes during a delivery first hears the next event. A listener that an earlier one unsubscribed is skipped.
+- **Errors.** An error raised by a listener of `events.emit` reaches the code that called `events.emit`, and the remaining listeners skip the event. An error raised by a listener of a queued event or of an engine event stops the app and shows the error screen with the message and its stack trace.
+
+### Owners
 
 An owner is a table or a userdata, such as a scene, an autoload, a GUI or a game object, that ends a listener together with itself. Pass it as the option `owner`. The [subscription scopes](../core/lifecycle.md#subscription-scopes) of the lifecycle guide explain the idea. These are the API facts.
 
@@ -186,13 +186,13 @@ guard = nil
 collectgarbage()
 ```
 
-## Engine events
+### Engine events
 
-The engine publishes these events on the bus. Each one is a C++ type of the [type registry](../core/types.md), and an event with fields passes them to its listeners as one table, with the values of enums by their names and without the fields that hold nothing, so a later version can add fields without breaking the listeners that exist. An event without fields passes nothing. A number reaches Lua as the value its C++ field holds, so a field of a float shows the float exactly, such as `0.10000000149011612` for `0.1`. A plugin of the app publishes its own events the same way, as [C++](#c) shows. The plugins of the engine that act on a fact before the app hears it, such as the audio, run first, and those that act after it, such as the storage, run last. Every listener of an engine event hears it even when another one fails. Most events arrive at once, while the engine handles the change. The events marked as queued arrive at the end of the frame, like an event of `events.post`. The lifecycle guide explains [where each platform event comes from](../core/lifecycle.md#events-by-platform).
+The engine publishes these events on the bus. Each one is a C++ type of the [type registry](../core/types.md), and an event with fields passes them to its listeners as one table, with the values of enums by their names and without the fields that hold nothing, so a later version can add fields without breaking the listeners that exist. An event without fields passes nothing. A number reaches Lua as the value its C++ field holds, so a field of a float shows the float exactly, such as `0.10000000149011612` for `0.1`. A plugin of the app publishes its own events the same way, as [the bus from C++](../core/types.md#the-bus-from-c) shows. The plugins of the engine that act on a fact before the app hears it, such as the audio, run first, and those that act after it, such as the storage, run last. Every listener of an engine event hears it even when another one fails. Most events arrive at once, while the engine handles the change. The events marked as queued arrive at the end of the frame, like an event of `events.post`. The lifecycle guide explains [where each platform event comes from](../core/lifecycle.md#events-by-platform).
 
 A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` and `to`. A GUI that C++ code mounted leaves the field `gui` empty.
 
-### App and plugins
+#### App and plugins
 
 | Event | When | Value |
 | --- | --- | --- |
@@ -224,7 +224,7 @@ events.on('appErrorRaised', function(report)
 end)
 ```
 
-### Scenes and transitions
+#### Scenes and transitions
 
 The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) explains the order of these events.
 
@@ -257,7 +257,7 @@ end)
 scene.push({name = 'title'})
 ```
 
-### Window and screen
+#### Window and screen
 
 | Event | When | Value |
 | --- | --- | --- |
@@ -286,7 +286,7 @@ events.on('keyboardShown', function(area)
 end)
 ```
 
-### Devices and system
+#### Devices and system
 
 | Event | When | Value |
 | --- | --- | --- |
@@ -325,7 +325,7 @@ events.on('systemThemeChanged', function(change)
 end)
 ```
 
-### Network
+#### Network
 
 | Event | When | Value |
 | --- | --- | --- |
@@ -346,7 +346,7 @@ events.on('webSocketReconnecting', function(socket)
 end)
 ```
 
-### Assets, content and development
+#### Assets, content and development
 
 | Event | When | Value |
 | --- | --- | --- |
@@ -374,46 +374,6 @@ events.on('moduleReloaded', function(change)
     print('Reloaded the module ' .. change.module .. '.')
 end)
 ```
-
-## C++
-
-C++ code publishes and listens on the same bus through `Engine::getEvents()`. Every event is a value of a C++ type that the [type registry](../core/types.md) holds as an event, and C++ listens by that type and reads the value as it is, without converting anything. The engine events are nested in the class that publishes them, such as `Engine::AppBackground`, `SceneManager::SceneEntered`, `platform::System::BatteryChanged` and `assets::Manager::AssetLoaded`. Scripts hear an event of C++ by the name of its type with a lowercase first letter, as one table of the fields that its type registered. A `core::ConnectionScope` ends the listeners it holds when its owner is destroyed.
-
-```cpp
-#include "haylen/core/ConnectionScope.hpp"
-#include "haylen/core/Engine.hpp"
-#include "haylen/core/EventBus.hpp"
-#include "haylen/core/TypeBuilder.hpp"
-
-// The event of the app, which scripts hear as "levelFinished" with the table {level = 3} for the third level.
-struct LevelFinished {
-    int level = 0;
-
-    static void describe(haylen::core::TypeBuilder<LevelFinished>& type) {
-        type.name("LevelFinished").category(haylen::core::TypeDescriptor::Category::Event).field<&LevelFinished::level>("level");
-    }
-};
-
-// The listener ends with the tracker, since the scope disconnects it.
-class LevelTracker final {
-  public:
-    explicit LevelTracker(haylen::core::Engine& engine) : events(engine.getEvents()) {
-        engine.getTypes().add<LevelFinished>();
-        listeners.add(events.on<haylen::core::Engine::AppBackground>([this](const haylen::core::Engine::AppBackground&, haylen::core::EventBus::Event&) { ++backgroundVisits; }));
-    }
-
-    void finish(int level) {
-        events.emit(LevelFinished{.level = level});
-    }
-
-  private:
-    haylen::core::EventBus& events;
-    haylen::core::ConnectionScope listeners;
-    int backgroundVisits = 0;
-};
-```
-
-The type registers before anything listens to it or publishes it, usually in the `start` of the plugin that owns it, and before scripts run, since a script that listens to a name that no type has declares an event of scripts under that name. Emitting an event to C++ listeners allocates nothing. The function `EventBus::post` queues an event from any thread with a copy of its value, and a scripting layer listens and publishes through the descriptor of an event with `on(type, handler)` and `emit(type, value)`. A plugin of any language registers its event types through the service `haylen.core.Types` of the [plugin contract](../core/plugins.md#services), with the id of the plugin in front of the name, and scripts hear them by their event names, such as `events.on('maps.regionChanged', function(change) print(change.region) end)`.
 
 ## Errors
 

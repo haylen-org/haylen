@@ -199,28 +199,7 @@ async.spawn(function()
 end)
 ```
 
-## Events
-
-The engine publishes these changes on [`haylen.events`](events.md#engine-events), once per change, at the start of the frame after the system reported it. An app that starts reads the current values, and it hears only the later changes.
-
-| Event | When | Data |
-| --- | --- | --- |
-| `systemThemeChanged` | The system switched between light and dark colors. | `{theme}`, which is `'light'` or `'dark'`. |
-| `batteryChanged` | The level, the charging or the state of the battery changed. | The table that `system.battery()` returns. |
-| `powerSavingChanged` | The power saving mode of the system turned on or off. | `{enabled}`, the boolean that `system.powerSaving()` returns. |
-| `thermalStateChanged` | The device runs hotter or cooler. | `{state}`, the state that `system.thermalState()` returns. |
-| `timeZoneChanged` | The time zone of the device changed. | `{timeZone}`, the IANA name that `system.timeZone()` returns. |
-| `systemLanguagesChanged` | The languages that the person prefers changed, such as when the person picked another language in the settings of the device. | `{languages}`, the list that `system.languages()` returns. |
-
-```lua
-local events = require('haylen.events')
-
-events.on('batteryChanged', function(battery)
-    print(string.format('The battery is %s at %s.', battery.state, battery.level and math.floor(battery.level * 100) .. '%' or 'an unknown level'))
-end)
-```
-
-## Failures
+### Failures
 
 A promise of this module that a platform or the person refuses rejects with the message, and with a table that `await` returns as its third value. The table is `{code, message, data}`, and `code` is one of these.
 
@@ -241,7 +220,7 @@ async.spawn(function()
 end)
 ```
 
-## Platforms
+### Platforms
 
 This table tells where each platform reads the theme, the battery and what the device is. The [localization guide](../core/localization.md#where-the-languages-come-from) tells where each platform reads the languages.
 
@@ -267,7 +246,7 @@ This table tells where each platform reads the power saving mode, the thermal st
 | Windows | The battery saver of the power status, which Windows 11 calls the energy saver, with every change. | `'unknown'`, since Windows tells apps nothing about it. | The time zone of the system turned into its IANA name by the ICU of Windows, with every time change that the window hears. |
 | Linux | The power saver profile of the power profile monitor of GIO, from GLib 2.70 on, with every change, and `nil` without it. | `'unknown'`, since Linux offers apps no thermal state of the system. The thermal zones of the kernel give temperatures, but not how the system judges them. | The zone of `TZ`, which stays for the process, or else the zone that `/etc/localtime` links to, with every change of the link that GIO sees. |
 
-## Android permissions
+### Android permissions
 
 The engine library of Android declares no permission, so the manifest of the app declares the ones that its features need. The Android backend declares these three in the manifest of every app that it generates, and an app that does not use one names it in `platforms.android.manifest.removedPermissions` of `haylen.json`, which leaves it out of the merged manifest. The permissions that plugins use, such as `android.permission.CAMERA` or `android.permission.ACCESS_LOCAL_NETWORK`, come with the manifest of their module, and the plugins ask the person for them. A feature whose permission is missing never crashes the app. It logs once, with the tag `haylen`, what is missing, and goes on without it.
 
@@ -279,31 +258,29 @@ The engine library of Android declares no permission, so the manifest of the app
 
 The [plugin guide](../platform/plugins.md#requirements) describes how plugins check their own requirements the same way.
 
-## C++
+## Events
 
-The function `engine.getSystem()` returns the `haylen::platform::System` of the running app, declared in `haylen/platform/System.hpp`.
+The engine publishes these changes on [`haylen.events`](events.md#engine-events), once per change, at the start of the frame after the system reported it. An app that starts reads the current values, and it hears only the later changes.
 
-| Member | Meaning |
-| --- | --- |
-| `getInfo()` | The `haylen::platform::SystemInfo`. Its enums `Os` and `DeviceKind` name the operating system and the kind of device. Its empty strings and zeros are the values that the platform does not report. |
-| `getTheme()` | The `haylen::platform::Theme`, `Light` or `Dark`. |
-| `getBattery()` | The `haylen::platform::Battery`, with its optional `level`, `charging` and `State`. |
-| `getPowerSaving()` | A `std::optional<bool>`, empty where the platform does not tell. |
-| `getThermalState()` | The `haylen::platform::ThermalState` of `haylen/platform/ThermalState.hpp`, `Unknown` where the platform does not tell. |
-| `getTimeZone()` | The IANA name of the time zone, empty where the platform does not tell. |
-| `getLanguages()` | The languages that the person prefers, most preferred first, in their canonical form. |
-| `getClipboard()` | The text on the clipboard for a paste of the person into a field of the UI. |
-| `readClipboard(callback)` | Reads the text on the clipboard for the app and calls back on the frame thread, at a later frame, with a `haylen::platform::SystemAnswer` of `haylen/platform/SystemAnswer.hpp` and the text. The state of the answer is `Granted`, or `Denied` or `Unsupported` with the sentence in `message`. |
-| `setClipboard(text, callback)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
+| Event | When | Data |
+| --- | --- | --- |
+| `systemThemeChanged` | The system switched between light and dark colors. | `{theme}`, which is `'light'` or `'dark'`. |
+| `batteryChanged` | The level, the charging or the state of the battery changed. | The table that `system.battery()` returns. |
+| `powerSavingChanged` | The power saving mode of the system turned on or off. | `{enabled}`, the boolean that `system.powerSaving()` returns. |
+| `thermalStateChanged` | The device runs hotter or cooler. | `{state}`, the state that `system.thermalState()` returns. |
+| `timeZoneChanged` | The time zone of the device changed. | `{timeZone}`, the IANA name that `system.timeZone()` returns. |
+| `systemLanguagesChanged` | The languages that the person prefers changed, such as when the person picked another language in the settings of the device. | `{languages}`, the list that `system.languages()` returns. |
 
-Each callback may be empty when the caller does not want the answer, which then reaches nobody.
+```lua
+local events = require('haylen.events')
 
-The function `graphics::Device::getAdapterName()` names the GPU on its own.
-
-```cpp
-const haylen::platform::SystemInfo& info = engine.getSystem().getInfo();
-haylen::core::Log::info("Running on {} with {} cores", haylen::platform::SystemInfo::osName(info.os), info.cpuCores);
-engine.getSystem().setClipboard(info.deviceModel, [](haylen::platform::SystemAnswer answer) {
-    haylen::core::Log::info("The copy {}", answer.state == haylen::platform::SystemAnswer::State::Granted ? "landed" : answer.message);
-});
+events.on('batteryChanged', function(battery)
+    print(string.format('The battery is %s at %s.', battery.state, battery.level and math.floor(battery.level * 100) .. '%' or 'an unknown level'))
+end)
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `system.readClipboardAsync`, as its section explains. |

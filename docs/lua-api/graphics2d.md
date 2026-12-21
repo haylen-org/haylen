@@ -6,35 +6,6 @@ The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite 
 local graphics2d = require('haylen.graphics2d')
 ```
 
-## Values
-
-Functions accept these forms wherever the reference names the type:
-
-| Type | Accepted values |
-| --- | --- |
-| Color | A `Color` from [`haylen.math`](math.md), a `'#RRGGBB'` or `'#AARRGGBB'` string, or a table `{r, g, b, a}` or `{r = 1, g = 1, b = 1, a = 1}` with components from 0 to 1, where `a` is 1 by default. |
-| Vec2 | A `Vec2` from [`haylen.math`](math.md), or a table `{x, y}` or `{x = 0, y = 0}`. |
-| Rect | A `Rect2D` from [`haylen.math`](math.md), or a table `{x, y, width, height}` or `{x = 0, y = 0, width = 0, height = 0}`. |
-
-The y axis points down. Angles are in radians, and a positive rotation turns clockwise on the screen. Pivots are shares of a size, so `pivotX = 0.5, pivotY = 0.5` is the center and `0, 0` is the top-left corner.
-
-A malformed color string raises `invalid color text, expected #RRGGBB or #AARRGGBB`. Option tables reject keys they do not know with `Unknown option "<key>".` and keys that are not strings with `Option tables only accept string keys.`. An unknown name for an enum option raises an argument error that contains `unknown value '<name>'`. An option that must be a table or a function, such as the `data` of a sprite table, the `fonts` of rich text or the `zones` of a camera rig, raises `The option "<option>" of "<function>" is invalid: <reason>.` for another value, and a sprite of the list of `graphics2d.drawBatch` that is not a table raises `The item <n> of "sprites" of "drawBatch" is invalid: table expected, got <type>.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRect({40, 40, 200, 100}, '#FF2050A0')
-        graphics2d.drawRect(m.rect2d(260, 40, 200, 100), {r = 1, g = 0.5, b = 0})
-        graphics2d.drawCircle(600, 90, 50, m.color(0.2, 0.8, 0.4, 1))
-    end,
-})
-```
-
 ## Functions
 
 The module has these functions. Each one is described in the section of what it makes or does.
@@ -122,7 +93,36 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawn()`](#graphics2ddrawn) | The quads and text blocks of the open canvas | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.addCanvasOverlay(fn, options)`](#graphics2daddcanvasoverlayfn-options) | A connection | [Statistics and inspection](#statistics-and-inspection) |
 
-## Draw order
+### Values
+
+Functions accept these forms wherever the reference names the type:
+
+| Type | Accepted values |
+| --- | --- |
+| Color | A `Color` from [`haylen.math`](math.md), a `'#RRGGBB'` or `'#AARRGGBB'` string, or a table `{r, g, b, a}` or `{r = 1, g = 1, b = 1, a = 1}` with components from 0 to 1, where `a` is 1 by default. |
+| Vec2 | A `Vec2` from [`haylen.math`](math.md), or a table `{x, y}` or `{x = 0, y = 0}`. |
+| Rect | A `Rect2D` from [`haylen.math`](math.md), or a table `{x, y, width, height}` or `{x = 0, y = 0, width = 0, height = 0}`. |
+
+The y axis points down. Angles are in radians, and a positive rotation turns clockwise on the screen. Pivots are shares of a size, so `pivotX = 0.5, pivotY = 0.5` is the center and `0, 0` is the top-left corner.
+
+A malformed color string raises `invalid color text, expected #RRGGBB or #AARRGGBB`. Option tables reject keys they do not know with `Unknown option "<key>".` and keys that are not strings with `Option tables only accept string keys.`. An unknown name for an enum option raises an argument error that contains `unknown value '<name>'`. An option that must be a table or a function, such as the `data` of a sprite table, the `fonts` of rich text or the `zones` of a camera rig, raises `The option "<option>" of "<function>" is invalid: <reason>.` for another value, and a sprite of the list of `graphics2d.drawBatch` that is not a table raises `The item <n> of "sprites" of "drawBatch" is invalid: table expected, got <type>.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({40, 40, 200, 100}, '#FF2050A0')
+        graphics2d.drawRect(m.rect2d(260, 40, 200, 100), {r = 1, g = 0.5, b = 0})
+        graphics2d.drawCircle(600, 90, 50, m.color(0.2, 0.8, 0.4, 1))
+    end,
+})
+```
+
+### Draw order
 
 Every draw that takes an `order` table, and every options table that lists `layer`, `depth` and `blend`, places and shades the draw in its canvas with these keys. The [rendering guide](../2d/graphics.md#draw-order) explains how canvases sort them.
 
@@ -167,7 +167,7 @@ scene.push({
 })
 ```
 
-### Blend modes
+#### Blend modes
 
 | Name | Effect |
 | --- | --- |
@@ -199,11 +199,11 @@ scene.push({
 })
 ```
 
-## Canvases
+### Canvases
 
 Every draw goes into the open canvas. A scene opens a world, screen or render target canvas, and each new canvas closes the one before it. Drawing without an open canvas raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`. Canvases exist only while the engine renders a frame, so draws belong in `render` or `ui` and never in `update`. The [rendering guide](../2d/graphics.md#canvases) explains the kinds of canvas and the order they reach the screen.
 
-### graphics2d.beginWorld(camera, options)
+#### graphics2d.beginWorld(camera, options)
 
 Opens a world canvas that draws in world coordinates through `camera`. The view of the camera covers its `viewport`, or the current visible design area without one, divided by its zoom, and the canvas reaches only that part of the screen. This is how split screens and minimaps draw several cameras in one frame. The table `options` is optional and takes the [canvas options](#canvas-options).
 
@@ -228,7 +228,7 @@ scene.push({
 })
 ```
 
-### Canvas options
+#### Canvas options
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -240,7 +240,7 @@ scene.push({
 | `postProcess` | table | none | Adjustments of the whole image, applied when the canvas reaches its destination, with the [post-process options](#post-process-options). |
 | `debugDrawings` | boolean | `true` | Shows the [drawings of `haylen.debug`](debug.md#drawings) over the canvas, such as the physics shapes. A canvas of an interface in units of its own, such as a heads-up display, turns them off. |
 
-### Post-process options
+#### Post-process options
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -278,7 +278,7 @@ Units are design units for world canvases and pixels for render target canvases.
 | `The grain of post-processing must be from 0 to 1.` | The `grain` is out of range. |
 | `A post-processing material needs a shader.` | An entry of `materials` has no shader. |
 
-### graphics2d.beginScreen(options)
+#### graphics2d.beginScreen(options)
 
 Opens a screen canvas that draws in design coordinates, the space of `viewport.visibleRect()`. Use it for HUDs, menus and anything that does not move with the camera. The table `options` takes `sort`, `order` and `visibilityMask` of the [canvas options](#canvas-options). A screen canvas draws on top of what earlier canvases drew, so `ambientLight` or `postProcess` raises `Screen canvases do not support lighting or post-processing.`, and `clear` raises `Screen canvases do not support a clear color.`.
 
@@ -294,7 +294,7 @@ scene.push({
 })
 ```
 
-### graphics2d.beginTarget(target, camera, options)
+#### graphics2d.beginTarget(target, camera, options)
 
 Opens a canvas that draws into the first color of the render target `target` through `camera`, into its samples when it has several, which resolve into `target.texture`, and leaves its other colors and its depth as they are. The first color takes a format that the device blends into, or the call raises a sentence that names it. The view of the camera covers the size of the target, so a camera at `target.width / 2, target.height / 2` shows the region from 0, 0 to the size of the target. A camera `viewport` is a rectangle of the target in pixels. The table `options` takes the [canvas options](#canvas-options), and `clear` is transparent by default. With `ambientLight` or `postProcess`, the canvas renders lit and post-processed offscreen and then composites into the target, so a minimap, a portrait or a mirror can show a lit scene.
 
@@ -321,7 +321,7 @@ scene.push({
 })
 ```
 
-### graphics2d.canvasBounds()
+#### graphics2d.canvasBounds()
 
 Returns a `Rect2D` with the area that the open canvas shows, in its own coordinates. For a world canvas this is the part of the world the camera sees. Without an open canvas it returns an empty rectangle at 0, 0.
 
@@ -340,7 +340,7 @@ scene.push({
 })
 ```
 
-### graphics2d.canvasUnitSize()
+#### graphics2d.canvasUnitSize()
 
 Returns how long one unit of the destination is in the coordinates of the open canvas: a design unit for world canvases and a pixel for render target canvases. For a camera without rotation this is `1 / zoom`. Outlines and markers multiplied by it keep the same thickness at any zoom. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -361,7 +361,7 @@ scene.push({
 })
 ```
 
-### graphics2d.canvasLit()
+#### graphics2d.canvasLit()
 
 Returns `true` when the open canvas is lit: a world or render target canvas with `ambientLight`, which is the only kind of canvas that takes lights and occluders. Effects that bring their own light draw it only then. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -383,7 +383,7 @@ scene.push({
 })
 ```
 
-### graphics2d.canvasKind()
+#### graphics2d.canvasKind()
 
 Returns the kind of the open canvas: `world` for `graphics2d.beginWorld`, `screen` for `graphics2d.beginScreen` and `target` for `graphics2d.beginTarget`. A shared drawing, such as an overlay of `graphics2d.addCanvasOverlay`, uses it to draw only where it belongs. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -397,7 +397,7 @@ local function drawBadge(text)
 end
 ```
 
-### graphics2d.canvasOptions()
+#### graphics2d.canvasOptions()
 
 Returns a new table with the options the open canvas began with: `sort`, `order`, `visibilityMask` and `debugDrawings` always, `ambientLight` and `clear` when the canvas set them, and `postProcess` with every field of its effects when the canvas has them, where `colorLut` is present only when the effects name one. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -418,7 +418,7 @@ scene.push({
 })
 ```
 
-### graphics2d.pushTransform(transform)
+#### graphics2d.pushTransform(transform)
 
 Places the following draws of the open canvas through `transform`, a `Transform2D` of [`haylen.math`](math.md#transform2d), until `graphics2d.popTransform`. Every kind of draw takes it, and so do the clips, fades and masks pushed under it. Nested transforms compose, so the last one pushed applies first, and transforms end when a new canvas begins. Lights and occluders take the coordinates of the canvas, so `graphics2d.drawLight` and `graphics2d.drawOccluder` under a transform raise `Lights take the coordinates of the canvas. Draw them outside "pushTransform".` and `Occluders take the coordinates of the canvas. Draw them outside "pushTransform".`. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`. The [rendering guide](../2d/graphics.md#transforms-and-tints) explains how draws take transforms and tints.
 
@@ -439,7 +439,7 @@ scene.push({
 })
 ```
 
-### graphics2d.popTransform()
+#### graphics2d.popTransform()
 
 Removes the transform that the last `graphics2d.pushTransform` added. A call without a matching push raises `The "popTransform" call has no matching "pushTransform".`.
 
@@ -459,7 +459,7 @@ scene.push({
 })
 ```
 
-### graphics2d.pushTint(color)
+#### graphics2d.pushTint(color)
 
 Multiplies the color of the following draws of the open canvas, alpha included, by `color` until `graphics2d.popTint`. Nested tints multiply, and tints end when a new canvas begins. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -479,7 +479,7 @@ scene.push({
 })
 ```
 
-### graphics2d.popTint()
+#### graphics2d.popTint()
 
 Removes the tint that the last `graphics2d.pushTint` added. A call without a matching push raises `The "popTint" call has no matching "pushTint".`.
 
@@ -498,7 +498,7 @@ scene.push({
 })
 ```
 
-### graphics2d.pushClip(rect, radius)
+#### graphics2d.pushClip(rect, radius)
 
 Limits the following draws of the open canvas to `rect`, in the coordinates of the canvas and of the transforms pushed around the clip. The optional `radius`, `0` by default, rounds the corners of the clip. The clip keeps the pixels of the destination whose centers lie inside the rectangle. So a clip whose edges fall between pixels neither shows a row past them nor cuts one inside them. Nested clips intersect with the clip around them. Clips end with `graphics2d.popClip` or when a new canvas begins.
 
@@ -523,7 +523,7 @@ scene.push({
 })
 ```
 
-### graphics2d.popClip()
+#### graphics2d.popClip()
 
 Removes the clip that the last `graphics2d.pushClip` added. A call without a matching push raises `The "popClip" call has no matching "pushClip".`.
 
@@ -542,7 +542,7 @@ scene.push({
 })
 ```
 
-### graphics2d.pushFade(rect, options)
+#### graphics2d.pushFade(rect, options)
 
 Fades the alpha of the following draws of the open canvas out toward the edges of `rect`, in the coordinates of the canvas, so whatever lies below them shows through. The options give the `length` of the fade and the strength of each edge. A strength of `0` keeps the draws along that edge as they are, and `1` leaves nothing of them at the edge. From the edge, the alpha grows back to full over the length. The fade does not clip, and draws past an edge that fades fade further, down to nothing. Nested fades multiply, and fades end with `graphics2d.popFade` or when a new canvas begins. The [rendering guide](../2d/graphics.md#fades) explains how draws take a fade.
 
@@ -570,7 +570,7 @@ scene.push({
 })
 ```
 
-### graphics2d.popFade()
+#### graphics2d.popFade()
 
 Removes the fade that the last `graphics2d.pushFade` added. A call without a matching push raises `The "popFade" call has no matching "pushFade".`.
 
@@ -589,7 +589,7 @@ scene.push({
 })
 ```
 
-### graphics2d.pushLayerOffset(offset)
+#### graphics2d.pushLayerOffset(offset)
 
 Adds `offset` to the layer of every following draw of the open canvas until `graphics2d.popLayerOffset`. Nested offsets add up, and a new canvas starts without offsets. It lets a group of draws that sets its own layers, such as a character with its shadow and its name, move to another layer as a whole. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
 
@@ -614,7 +614,7 @@ scene.push({
 })
 ```
 
-### graphics2d.popLayerOffset()
+#### graphics2d.popLayerOffset()
 
 Removes the offset that the last `graphics2d.pushLayerOffset` added. A call without a matching push raises `The "popLayerOffset" call has no matching "pushLayerOffset".`.
 
@@ -629,6 +629,1277 @@ scene.push({
         graphics2d.drawRect({100, 100, 200, 200}, '#FFFF8040')
         graphics2d.popLayerOffset()
         graphics2d.drawRect({150, 150, 200, 200}, '#FF4080FF', {layer = 4})
+    end,
+})
+```
+
+### Sprite effects
+
+The `effect` of a sprite dissolves it into noise with a colored edge, and draws an outline and a glow around its visible pixels. It all runs on the GPU, so sprites of one texture share a draw call whatever their effects. The quad of the sprite grows by the outline and the glow, which spill past its frame. The [rendering guide](../2d/graphics.md#sprite-effects) explains how the effect draws. The table takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `dissolve` | number | `0` | How much of the sprite has dissolved, from 0 for none to 1 for all of it. The outline and the glow fade with it. |
+| `dissolveEdge` | number | `0.08` | The share of the noise along the dissolving border that takes the dissolve color, from 0 to 1. |
+| `dissolveSize` | number | `6` | The size of the cells of the noise in pixels of the texture, from 1, which dissolves pixel by pixel, to 64. |
+| `dissolveColor` | Color | `'#00000000'` | The color of the dissolving border, such as glowing embers. |
+| `outlineWidth` | number | `0` | The width of the outline in pixels of the texture, from 0 to 64. |
+| `outlineColor` | Color | `'#FFFFFFFF'` | The color of the outline. |
+| `glowSize` | number | `0` | How far the glow reaches in pixels of the texture, from 0 to 64. |
+| `glowColor` | Color | `'#FFFFFFFF'` | The color of the glow, whose alpha sets its strength. |
+
+The `color` and `flash` of the sprite apply to the sprite itself, before the outline and the glow. Sprite batches and baked batches draw without effects. These errors come from effects:
+
+| Error | Cause |
+| --- | --- |
+| `A sprite effect needs a dissolve and a dissolve edge from 0 to 1, a dissolve size from 1 to 64 and an outline width and a glow size from 0 to 64.` | A value is out of range. |
+| `A sprite takes a part mask or an effect, not both.` | The sprite also has a `partMask`. |
+| `A sprite with an effect does not take a material.` | The sprite also has a `material`. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local hero = graphics2d.newSprite(assets.texture('sprites/hero.png', {filter = 'linear'}), {x = -200, y = 0})
+local dissolve = 0
+
+scene.push({
+    update = function(self, dt)
+        dissolve = (dissolve + dt * 0.4) % 1
+        hero.effect = {dissolve = dissolve, dissolveColor = '#FFFF8020', dissolveEdge = 0.1, dissolveSize = 4}
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        hero:draw()
+        graphics2d.draw(hero.texture, 200, 0, {effect = {outlineWidth = 3, outlineColor = '#FFFFFFFF', glowSize = 16, glowColor = '#C040C0FF'}})
+    end,
+})
+```
+
+### Recoloring by parts
+
+A white or gray sprite drawn with a `partMask` takes a color for each part that the mask marks in red, green, blue or yellow. It keeps its shading, so one set of images makes every outfit of a character. The [rendering guide](../2d/graphics.md#recoloring-by-parts) explains how the colors mix. The `partColors` of a sprite, or of each sprite of a batch, name the color of each mask color, as `{red = Color, green = Color, blue = Color, yellow = Color}`.
+
+The keys `partMask` and `partColors` work with `sprite:draw()`, `graphics2d.draw`, `batch:draw` and `graphics2d.drawBatch` with sprite tables. A material with a part mask raises `A draw with a part mask does not take a material.`, `graphics2d.drawStatic` raises `A baked sprite batch draws without a part mask. Draw a sprite batch to recolor its sprites.`, and `graphics2d.drawVector` raises `A vector image draws without a part mask.`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local base = assets.texture('characters/villager.png', {filter = 'linear'})
+local mask = assets.texture('characters/villager-mask.png', {filter = 'linear'})
+local crowd = graphics2d.newSpriteBatch(base)
+local outfits = {
+    {red = '#FFC0392B', green = '#FF2E86C1', blue = '#FF1E8449', yellow = '#FF6E2C00'},
+    {red = '#FFF4D03F', green = '#FF8E44AD', blue = '#FF34495E', yellow = '#FF784212'},
+}
+for index = 1, 40 do
+    crowd:add({x = 60 + (index % 10) * 90, y = 120 + (index // 10) * 140, partColors = outfits[index % #outfits + 1]})
+end
+local hero = graphics2d.newSprite(base, {x = 960, y = 700, partMask = mask, partColors = {red = '#FFFFFFFF', green = '#FF000000'}})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        crowd:draw({partMask = mask})
+        hero:draw()
+    end,
+})
+```
+
+### Distortion
+
+A draw with a `distortion` above 0 bends the image of its canvas instead of drawing colors. Its coverage is the alpha of its texture times its color and the distortion. The coverage adds up in the distortion map of the canvas, and the composite moves every pixel down the slope of the map. The `distortion` of the [post-process options](#post-process-options) sets how far, at an edge where the coverage goes from nothing to full, and the bend fades smoothly around that edge, as [the rendering guide](../2d/graphics.md#distortion) explains. This makes these effects:
+
+- A ring pushes the image outward at its outer edge and inward at its inner edge, like a shock wave.
+- A soft dot bends the image around its edge, like a lens.
+- Soft blobs that rise and fade shimmer like heat above a fire. The [rendering guide](../2d/graphics.md#distortion) explains the map.
+
+Only world and render target canvases with lighting or post-processing have the map, and other canvases skip distortion draws. Only sprites, sprite batches, nine-slices, rectangles, lines, shapes and meshes make them, and particle emitters take the same `distortion` key. Other draws raise `Only sprites, sprite batches, nine-slices, shapes and meshes draw as distortion.`, and `graphics2d.drawStatic` raises `A baked sprite batch draws without a distortion. Draw a sprite batch to distort with its sprites.`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local ring = assets.texture('effects/ring.png', {filter = 'linear'})
+local background = assets.texture('backgrounds/town.png', {filter = 'linear'})
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = (time + dt) % 1
+    end,
+    render = function(self)
+        graphics2d.beginWorld(camera, {postProcess = {distortion = 32}})
+        graphics2d.draw(background, 0, 0)
+        local size = 100 + time * 900
+        graphics2d.draw(ring, 0, 0, {width = size, height = size, color = {1, 1, 1, 1 - time}, distortion = 1})
+    end,
+})
+```
+
+### Batches of several textures
+
+A sprite batch draws from up to 8 textures in one draw call. So sprites of separate images that mix in one layer, such as heroes, rocks and trees that a world sorted by y interleaves, need no atlas to share a batch. The functions `graphics2d.newSpriteBatch` and `graphics2d.drawBatch` take a list of textures. Each sprite names the one it draws from with its `texture` key, counted from 1, or with the `texture` field of a float buffer. A sprite without a size takes the size of its own texture.
+
+Every sprite also has `data`, four numbers that the [material](#material) of the draw reads in its shader as `haylen_data`. So one material and one draw call give every sprite its own phase, strength, color or frame, as the [shader guide](../graphics/shaders.md#sprite-data) describes. A batch with several textures, or with data and a material, draws with the batch program, which reads a second record for each sprite. The data of a batch of one texture without a material changes nothing and costs nothing.
+
+The textures of a batch draw with one sampler, so they share their filter, wrap and mipmaps. A batch with several textures draws without a part mask, a normal map or a distortion, and it does not bake. These errors stop such a batch:
+
+| Error | Cause |
+| --- | --- |
+| `A sprite batch draws from at most 8 textures.` | The list holds more than 8 textures. |
+| `The textures of a sprite batch share their filter, wrap and mipmaps, since they draw with one sampler.` | The textures sample differently. |
+| `A sprite draws from the texture <number> of its batch, which has <count> textures.` | A sprite table names a texture past the list. |
+| `A sprite of a batch names a texture past the <count> textures of the batch.` | A float buffer names a texture past the list. |
+| `The data of a sprite holds up to 4 numbers, and this one has <count>.` | The `data` of a sprite table holds more than four numbers. |
+| `A sprite batch with several textures draws without a part mask.` | The order has a `partMask`. |
+| `A sprite batch with several textures draws without a normal map.` | The order has a `normalMap` in a lit canvas. |
+| `A sprite batch with several textures or sprite data draws without a distortion.` | The order has a `distortion`. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+-- The shader `content/shaders/sway.glsl` bends each sprite by `haylen_data.x` as its phase and `haylen_data.y` as its strength.
+local sway = graphics2d.newMaterial(assets.shader('shaders/sway.shader'))
+local images = {assets.texture('meadow/grass.png'), assets.texture('meadow/flower.png'), assets.texture('meadow/bush.png')}
+local meadow = graphics2d.newSpriteBatch(images)
+for index = 1, 600 do
+    meadow:add({x = math.random(0, 1920), y = math.random(0, 1080), pivotY = 1, texture = index % 3 + 1, data = {math.random() * 6.28, 0.05}})
+end
+
+scene.push({
+    render = function(self)
+        sway:set('time', haylen.elapsed())
+        graphics2d.beginScreen()
+        meadow:draw({material = sway})
+    end,
+})
+```
+
+### Shapes and lines
+
+Rectangles and lines draw with the white texture and keep hard edges. Circles, ellipses, points, rings, arcs, shapes and boxes draw as one quad each, whose edge the shader covers exactly. So the edge fades over one pixel of the screen or of the render target at any radius, zoom and density. Polygons and strokes fade their edges over a fringe one pixel wide. The [rendering guide](../2d/graphics.md#shapes-and-smooth-edges) explains how. Every function here takes an optional [draw order](#draw-order).
+
+#### graphics2d.drawRect(rect, color, order)
+
+Fills `rect` with `color`. The `x` and `y` of the rectangle are its top-left corner.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({40, 40, 320, 24}, '#FF202020')
+        graphics2d.drawRect({40, 40, 240, 24}, '#FF40C060', {layer = 1})
+    end,
+})
+```
+
+#### graphics2d.drawRectOutline(rect, thickness, color, order)
+
+Draws the border of `rect` with lines `thickness` units wide, inside the rectangle. The border is one closed [stroke](#graphics2ddrawstrokepoints-options), so its corners meet in miters and its edges fade over one pixel of the destination. A border that fills the rectangle draws as one wide line. A thickness of 0 or less draws nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRectOutline({100, 100, 300, 200}, 4, '#FFFFFFFF')
+    end,
+})
+```
+
+#### graphics2d.drawLine(x1, y1, x2, y2, thickness, color, order)
+
+Draws a straight line from `x1`, `y1` to `x2`, `y2`, `thickness` units wide and centered on the segment. The line is a [stroke](#graphics2ddrawstrokepoints-options) with butt ends, so its edges fade over one pixel of the destination. A line thinner than a pixel fades by the share of the pixels it covers, so it never breaks into dashes. A line of zero length, or a thickness of 0 or less, draws nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawLine(100, 100, 500, 300, 3, '#FFFF4040')
+    end,
+})
+```
+
+#### graphics2d.drawCircle(x, y, radius, color, order)
+
+Fills a circle centered on `x`, `y`. A radius of 0 or less draws nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawCircle(300, 300, 80, '#FF4080FF')
+        graphics2d.drawCircle(500, 300, 3, '#FFFFFFFF')
+    end,
+})
+```
+
+#### graphics2d.drawEllipse(x, y, radiusX, radiusY, color, order)
+
+Fills an ellipse centered on `x`, `y` with the horizontal radius `radiusX` and the vertical radius `radiusY`. Its edge fades over one pixel like the edge of a circle. A radius of 0 or less draws nothing. A [shape](#graphics2ddrawshaperect-options) of the kind `'ellipse'` also turns and takes a border, a sector, a softness and a texture.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawEllipse(300, 300, 120, 50, '#FF4080FF')
+        graphics2d.drawEllipse(300, 420, 40, 12, '#60000000')
+    end,
+})
+```
+
+#### graphics2d.drawPoints(points, options)
+
+Fills a circle at every point of `points`, such as the stars of a sky, the dots of a chart or the sparks of a simulation. The points are a flat list `{x1, y1, x2, y2, ...}` or a [`FloatBuffer`](collections.md#float-buffers) of the same pairs. Every point is one quad with the smooth edge of a circle, and all of them go into one draw call with the other shapes. The table `options` is optional and also takes the keys of the [draw order](#draw-order):
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `radius` | number | `1` | The radius of every point. A radius of 0 or less draws nothing. |
+| `color` | Color | white | The color of every point. |
+| `colors` | list of Color | none | One color for each point, in place of `color`. |
+| `count` | integer | every point | The number of points to draw from the start, so a buffer of a fixed size holds points that grow. |
+
+Points with both `color` and `colors` raise `Points take either one "color" or "colors" for each point.`, and `colors` of another count raise `Points take one color for each of their <count> points.`. A `count` past the points given raises `The points draw <count> of the <total> they were given.`. The points raise the same errors as the points of [`graphics2d.drawStroke`](#graphics2ddrawstrokepoints-options).
+
+```lua
+local collections = require('haylen.collections')
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local random = m.random(7)
+local stars = collections.newFloatBuffer(400)
+for index = 1, 400, 2 do
+    stars[index], stars[index + 1] = random:range(0, 1280), random:range(0, 720)
+end
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawPoints(stars, {radius = 1.5, color = '#C0FFFFFF'})
+        graphics2d.drawPoints({200, 500, 260, 440, 320, 470}, {radius = 6, colors = {'#FFFF6060', '#FF60FF90', '#FF6090FF'}})
+    end,
+})
+```
+
+#### graphics2d.drawRing(x, y, radius, thickness, color, order)
+
+Draws a circle outline `thickness` units wide, whose middle line lies at `radius` from the center. A ring thicker than twice its radius fills the whole circle, and a thickness of 0 or less draws nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRing(300, 300, 64, 6, '#FFFFD040')
+    end,
+})
+```
+
+#### graphics2d.drawArc(x, y, radius, thickness, startAngle, endAngle, color, order)
+
+Draws the part of a ring that goes from `startAngle` to `endAngle`, in radians, with square ends. Angle 0 points right, and angles grow clockwise. A span of a full turn or more draws the whole ring.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local progress = 0.7
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        local start = -m.pi / 2
+        graphics2d.drawArc(300, 300, 48, 10, start, start + m.tau * progress, '#FF40E0A0')
+    end,
+})
+```
+
+#### graphics2d.drawShape(rect, options)
+
+Draws a rectangle with rounded corners or an ellipse, turned around its center, which also draws pills, capsules, circles, rings and arcs. It fills the shape and draws a border along its edge in the same quad, so the fill and the border meet without a seam. The argument `rect` is the area of the shape before it turns, and `options` is optional and also takes the keys of the [draw order](#draw-order):
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `kind` | string | `'rectangle'` | The kind `'rectangle'` rounds its corners by `radius`, and `'ellipse'` fills `rect` with an ellipse and leaves `radius` unused. |
+| `radius` | number or table | `0` | The radius of every corner, or four radii from the top-left corner clockwise. A radius past half the shorter side rounds the whole end, so a radius of half the height makes a pill. |
+| `rotation` | number | `0` | Turns the shape around the center of `rect`, in radians, clockwise. |
+| `startAngle` | number | `0` | Where the sector that the sweep keeps starts, in radians clockwise from the x axis of the shape after its rotation. |
+| `sweep` | number | `m.tau` | Keeps the sector that starts at `startAngle` and turns clockwise by this angle, with straight sides from the center, such as the part of a ring that shows progress or a triangle cut from a rectangle around its corners. A full turn keeps the whole shape. |
+| `color` | Color | `'#FFFFFFFF'` | The fill. |
+| `texture` | Texture | none | An image stretched over `rect` under the fill color, such as a portrait inside a circle or a [gradient](graphics.md#gradients), which turns with the shape. |
+| `borderWidth` | number | `0` | The width of the border, which runs inside the edge, at most half the shorter side. |
+| `borderColor` | Color | `'#00000000'` | The color of the border. A clear fill with a border draws an outline. |
+| `softness` | number | `0` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
+
+The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighbouring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
+
+A negative radius, border width or softness raises `A shape needs corner radii, a border width and a softness of zero or more.`. A radius table of another length raises `The option "radius" of a shape takes one radius for every corner or four, from the top-left corner clockwise.`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+local portrait = assets.texture('images/portrait.png', {filter = 'linear'})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawShape({200, 208, 320, 120}, {radius = 16, color = '#80000000', softness = 24})
+        graphics2d.drawShape({200, 200, 320, 120}, {radius = 16, color = '#FF232938', borderWidth = 3, borderColor = '#FF8FB0FF'})
+        graphics2d.drawShape({240, 360, 240, 32}, {radius = 16, rotation = math.sin(haylen.elapsed()) * 0.3, color = '#FFF2B23A'})
+        graphics2d.drawShape({600, 200, 120, 120}, {radius = 60, startAngle = -math.pi / 2, sweep = math.pi * 1.5, color = '#FF6FDCA0'})
+        graphics2d.drawShape({600, 360, 160, 100}, {kind = 'ellipse', rotation = 0.3, color = '#00000000', borderWidth = 4, borderColor = '#FFF2B23A'})
+        graphics2d.drawShape({800, 200, 96, 96}, {kind = 'ellipse', texture = portrait, borderWidth = 3, borderColor = '#FFFFFFFF'})
+    end,
+})
+```
+
+#### graphics2d.drawBox(rect, options)
+
+Draws a box of an interface over `rect`, such as a card, a button, a chip or a panel: a background, a border with a width and a color for each side, corners with two radii and a shape each, outer and inner shadows and an outline. The [rendering guide](../2d/graphics.md#boxes) explains how a box draws and what each feature costs. The argument `options` is optional and also takes the keys of the [draw order](#draw-order) but `material` and `distortion`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `background` | Color or table | `'#00000000'` | The fill inside the border, a color or a [gradient](graphics.md#gradients) table laid over `rect`. |
+| `border` | table | none | The border, with the keys of the next table. |
+| `radius` | number or table | `0` | One radius for both axes of every corner, a pair `{x, y}` of a horizontal and a vertical radius for every corner, or four corners from the top-left one clockwise, each a radius or a pair. Radii that do not fit a side shrink together, and a corner without a radius on one axis is sharp. |
+| `cornerShape` | string, number or table | `'round'` | The shape of every corner, or a list of four from the top-left corner clockwise. The shape `'round'` follows an ellipse, `'cut'` a straight line, `'superellipse'` the curve of exponent 4 and `'continuous'` a smooth curve that starts a little further along the sides. A number is the exponent of a superellipse from 1 to 32, where 2 is round and a larger one squarer. |
+| `shadows` | list | none | The shadows from the one on top, each a table with the keys of the shadow table below. |
+| `outline` | table | none | A line around the box outside the border, with the keys of the outline table below. |
+
+The table `border` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | `0` | The width of every side. |
+| `color` | Color or table | `'#FF000000'` | The color of every side, or a [gradient](graphics.md#gradients) table laid over `rect` that paints the whole border. |
+| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. Dashes and dots fit a whole number of times on every side, and their gaps show the background. |
+| `align` | string | `'inside'` | Where the border lies: `'inside'` the rectangle, `'center'` across its edge or `'outside'` it. A border across or outside the edge grows the box and its round corners by as much. |
+| `dash` | number | `0` | The length of a dash, 3 times the widest side when it is 0. |
+| `gap` | number | `0` | The length of a gap, 2 times the widest side for dashes and the widest side for dots when it is 0. |
+| `top`, `right`, `bottom`, `left` | number or table | none | One side with its own width, or a table with its `width` and `color`, which take the place of the ones of the border. |
+
+Each table of `shadows` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | The offset of the shadow. |
+| `blur` | number | `0` | The blur, a Gaussian whose deviation is half of it. A blur of 0 still fades over one pixel. |
+| `spread` | number | `0` | Grows an outer shadow on every side, or moves an inner one further in. A negative spread does the opposite. |
+| `color` | Color | `'#FF000000'` | The color of the shadow. |
+| `inset` | boolean | `false` | Draws the shadow inside the border over the background, as a pressed field shows, instead of under the box. |
+
+The table `outline` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | `0` | The width of the outline. |
+| `color` | Color | `'#FF000000'` | The color of the outline. |
+| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. |
+| `offset` | number | `0` | The room between the outer edge of the box and the outline, which follows the corners of the box. |
+| `dash` | number | `0` | The length of a dash, 3 times the width when it is 0. |
+| `gap` | number | `0` | The length of a gap, 2 times the width for dashes and the width for dots when it is 0. |
+
+A box that only rounds its corners alike and draws one solid border draws as a [shape](#graphics2ddrawshaperect-options) and merges with the shapes around it. Any other box and each of its shadows is one quad, and a box without a positive width and height draws nothing. The colors of a gradient come from a ramp of 256 colors, so two stops at one offset blend over one 255th of the gradient. A frame draws at most 128 different gradients on boxes. Boxes with gradients read their tables in every draw, which allocates, while a box without a gradient whose tables the app keeps draws every frame without allocating.
+
+These errors come from a wrong box:
+
+| Error | Cause |
+| --- | --- |
+| `A box needs corner radii of zero or more.` | A radius is negative or not finite. |
+| `A superellipse corner of a box needs an exponent from 1 to 32.` | The exponent of a corner is out of range. |
+| `A box needs border widths, a dash and a gap of zero or more.` | A width, the dash or the gap of the border is negative or not finite. |
+| `A shadow of a box needs a blur of zero or more and a finite offset and spread.` | The blur is negative, or a value of a shadow is not finite. |
+| `The outline of a box needs a width, a dash and a gap of zero or more and a finite offset.` | A value of the outline is negative or not finite. |
+| `The option "border" of a box takes a table, such as {width = 2, color = '#FF202020'}.` | The border is not a table. |
+| `The side "<side>" of the border of a box takes a width or a table, such as {width = 2, color = '#FFFF0000'}.` | A side is neither a number nor a table. |
+| `The option "radius" of a box takes one radius for every corner, a pair {x, y} for every corner or four corners from the top-left one clockwise, each a radius or a pair.` | The radius is a table of another length. |
+| `A corner of the option "radius" of a box takes a radius or a pair {x, y} of a horizontal and a vertical radius.` | A corner of the list is neither a number nor a pair. |
+| `The option "cornerShape" of a box takes one shape for every corner or four from the top-left one clockwise.` | The list of shapes has another length. |
+| `The option "shadows" of a box takes a list of shadows, such as {{y = 4, blur = 12, color = '#40000000'}}.` | The shadows are not a table. |
+| `The option "outline" of a box takes a table, such as {width = 2, color = '#FF3080FF', offset = 2}.` | The outline is not a table. |
+| `A box draws no distortion. Draw a shape with the distortion instead.` | The draw order has a `distortion`. |
+| `A box draws with the programs of the renderer and takes no material. Draw a shape with the material instead.` | The draw order has a `material`. |
+| `The boxes of one frame draw more than 128 different gradients, which is the most a frame draws. Share gradients between boxes or draw fewer of them.` | The frame drew too many different gradients on boxes. |
+| `Unknown option "<key>".` | A table has another key. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local button = {
+    background = {kind = 'linear', colors = {'#FF4FA3E0', '#FF2A9D8F'}, angle = math.pi / 2},
+    radius = 22,
+    cornerShape = 'continuous',
+    shadows = {{y = 6, blur = 16, color = '#50000000'}},
+    outline = {width = 2, color = '#FF8FB0FF', offset = 3},
+}
+
+local field = {
+    background = '#FFF4F6FA',
+    radius = 10,
+    border = {width = 1, color = '#FFB0BAC8', bottom = {width = 2, color = '#FF457B9D'}},
+    shadows = {{y = 2, blur = 6, color = '#30000000', inset = true}},
+}
+
+local ticket = {
+    background = '#FFFFF1D6',
+    radius = {{28, 14}, 0, {28, 14}, 0},
+    cornerShape = {'round', 'cut', 'round', 'cut'},
+    border = {width = 3, color = '#FFE76F51', style = 'dashed', align = 'center'},
+}
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawBox({100, 100, 240, 64}, button)
+        graphics2d.drawBox({100, 200, 320, 56}, field)
+        graphics2d.drawBox({100, 300, 280, 140}, ticket)
+    end,
+})
+```
+
+#### graphics2d.drawGlass(rect, options)
+
+Draws a surface of glass in a shape over what lies behind it: what the canvas drew before it and what the canvases before that canvas drew into the same destination this frame. The image behind the shape shows blurred, with its saturation and brightness changed, a tint mixed over it, a rim of light along the edge and a bend near the edge like the rim of a lens. A glass with only the defaults is a plain backdrop blur, such as the blurred bar behind a menu. The [effects guide](../graphics/effects.md) explains how glass works, what it costs and how to write effects of your own on it. The argument `rect` is the area of the shape before it turns, and `options` is optional and takes the options of the glass, the options of [`drawShape`](#graphics2ddrawshaperect-options) but `texture`, and the keys of the [draw order](#draw-order):
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `blur` | number | `16` | Blurs the image behind over this radius in units of the canvas. The value `0` keeps it sharp. |
+| `saturation` | number | `1` | Scales the colors away from their gray. The value `0` makes them gray and values above 1 make them richer. |
+| `brightness` | number | `1` | Multiplies the colors. Values above 1 make the glass lighter. |
+| `tint` | Color | `'#00000000'` | Mixed over the image behind by its alpha, such as a white haze of frosted glass. |
+| `rim` | number | `0` | Brightens a band along the edge as if light caught it, strongest where the edge faces the top-left, from 0 for none to 1. |
+| `rimWidth` | number | `2` | The width of the band of the rim, at least one pixel. |
+| `refraction` | number | `0` | Bends the image near the edge. The edge shows what lies this far past it, and the bend fades inward over three times the distance. |
+| `filter` | list | none | A [filter](#filters) for the image behind, such as `{{blur = 12}, {grayscale = 0.5}}`. Its colors grade the image after the saturation and the brightness, and its blur replaces `blur`. A glass takes no drop shadow. |
+
+The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
+
+A [material](#material) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
+
+Each glass ends the pass of its destination, renders what lies behind it into smaller images and draws in a new pass, so it costs a few passes over its own area whatever its blur, and nothing over the rest of the screen. A screen whose canvases hold glass draws into an image of its own, which reaches the swapchain at the end of the frame. A glass in a [group or mask](#groups-and-masks) reads what the group drew before it. A glass in a canvas with ambient light raises `A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.`.
+
+A shape with a `texture` raises `Unknown option "texture".`. A negative radius, border width or softness raises `A glass needs corner radii, a border width and a softness of zero or more.`. A negative `blur`, `saturation`, `brightness`, `rimWidth` or `refraction` raises `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.`, and a `rim` outside 0 to 1 raises `A glass needs a rim from 0 to 1.`. A filter with a drop shadow raises `The option "filter" of a glass takes no drop shadow, since a glass shows what lies behind it.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        for index = 0, 9 do
+            graphics2d.drawCircle(-450 + index * 100, math.sin(haylen.elapsed() + index) * 200, 60, '#FFE8A33D')
+        end
+    end,
+    ui = function(self)
+        graphics2d.beginScreen()
+        -- A bar of frosted glass with a rim of light and a bend at its edge.
+        graphics2d.drawGlass({60, 60, 1800, 140}, {radius = 40, blur = 24, saturation = 1.6, tint = '#33FFFFFF', rim = 0.6, refraction = 10})
+        -- A plain backdrop blur behind a panel.
+        graphics2d.drawGlass({60, 760, 600, 260}, {radius = 24, blur = 32})
+    end,
+})
+```
+
+#### graphics2d.drawPolygon(points, color, order)
+
+Fills a simple polygon, convex or concave, given as a list of points in either winding. The fill stops half a pixel of the destination inside the outline, and a fringe fades it out to half a pixel outside. So its edges cover the pixels they cross like the edges of shapes. Fewer than three points draw nothing.
+
+In place of the points it takes a shape of the [`m.polygon`](math.md#polygon-operations) functions: a list of outlines, each a list of points. An outline wound opposite to the outline around it cuts a hole, and the edge of the hole fades into the hole. Outlines that share an edge, such as the convex pieces of `m.polygon.decompose` or the outlines of a [terrain](physics2d.md#terrainoutlines), fill up to it without a fringe. So the whole shape fades only along its outer outline and its holes, and its pieces join without a seam. A table that is not a list of points or outlines raises the `bad argument` error of Lua.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local frame = m.polygon.subtract({{100, 100}, {400, 100}, {400, 300}, {100, 300}}, {{160, 160}, {340, 160}, {340, 240}, {160, 240}})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawPolygon(frame, '#FF4080FF')
+    end,
+})
+```
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawPolygon({{200, 100}, {300, 300}, {200, 220}, {100, 300}}, '#FFE0A030')
+    end,
+})
+```
+
+#### graphics2d.drawPolyline(points, thickness, color, closed, order)
+
+Draws line segments through `points`, `thickness` units wide. When `closed` is `true`, a last segment joins the final point to the first one. The segments are one [stroke](#graphics2ddrawstrokepoints-options) that turns in miters, which become bevels past four widths. So the edges fade over one pixel of the destination, and a translucent polyline covers each pixel once, also at its turns. A thickness of 0 or less draws nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawPolyline({{100, 100}, {300, 120}, {260, 300}}, 2, '#FFFFFFFF', true)
+    end,
+})
+```
+
+#### graphics2d.drawStroke(points, options)
+
+Draws a line through `points`, with joins, caps, a width and a color for each point, a texture along its length and dashes. The points are a flat list `{x1, y1, x2, y2, ...}` or a [`FloatBuffer`](collections.md#float-buffers) of the same pairs. Points that repeat the point before them are dropped. In place of the points it takes a [`Spline2D`](math.md#spline2d), such as a Bézier curve. It flattens the spline so the curve stays within a quarter pixel of the destination at any zoom, closed when the spline is, with one `width` and one `color` and without `count`. The table `options` is optional and also takes the keys of the [draw order](#draw-order):
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `count` | integer | every point | The number of points to draw from the start, so a buffer of a fixed size holds a line that grows. |
+| `width` | number | `1` | The width of the stroke. |
+| `widths` | list or FloatBuffer | none | One width for each point, which replaces `width` and blends along each segment, such as a brush stroke or a tapered rope. |
+| `color` | Color | white | The color of the stroke. |
+| `colors` | list of Color | none | One color for each point, blended along each segment. |
+| `join` | string | `'miter'` | How segments meet: `'miter'`, `'round'` or `'bevel'`. |
+| `cap` | string | `'butt'` | How the ends look: `'butt'`, `'round'` or `'square'`, which reaches half the width past the end. |
+| `miterLimit` | number | `4` | A miter longer than this many widths becomes a bevel. It must be 1 or more. |
+| `closed` | boolean | `false` | Joins the last point to the first, without caps. A stroke of two points never closes. |
+| `texture` | Texture | white | The image drawn along the stroke, from its left edge at the top of the image to its right edge at the bottom. |
+| `textureMode` | string | `'stretch'` | The value `'stretch'` spans the image once over the whole length, and `'tile'` repeats it every `textureLength`, which takes a texture whose `wrap` is `'repeat'`. |
+| `textureLength` | number | `0` | The length that one copy of the image covers in tile mode, or the width times the aspect of the image when 0. |
+| `dashes` | list or FloatBuffer | none | Lengths drawn and left out in turn, repeated along the stroke, where a list of an odd count repeats twice. A dash of length 0 draws the dot of a round or square cap. |
+| `dashOffset` | number | `0` | The distance into the dash pattern where the stroke starts. |
+
+These errors come from strokes:
+
+| Error | Cause |
+| --- | --- |
+| `A stroke along a spline draws the whole curve, without "count".` | A spline has a `count`. |
+| `A stroke along a spline takes one width and one color, without widths or colors for each point.` | A spline has `widths` or `colors`. |
+| `A stroke needs at least two points.` | Fewer than two points draw. |
+| `The stroke draws <count> points of the <total> it was given.` | The `count` is past the points given. |
+| `The points are x and y pairs, and <count> numbers leave one alone.` | The list holds an odd count of numbers. |
+| `The points are a list of numbers or a float buffer.` | The points are another type. The same message names the `widths` or the `dashes`. |
+| `The points are a list of numbers, and entry <index> is not a number.` | An entry of the list is not a number. The same message names the `widths` or the `dashes`. |
+| `A stroke has one width for each of its <count> points, or none.` | The `widths` have another count. |
+| `A stroke has one color for each of its <count> points, or none.` | The `colors` have another count. |
+| `A stroke needs finite widths and a texture length of zero or more and a miter limit of 1 or more.` | A width is negative or infinite, the texture length is negative, or the miter limit is under 1. |
+| `A dash pattern needs lengths of zero or more that add up to more than zero, and a finite offset.` | The pattern has no length. |
+| `A dash pattern makes more than 65536 dashes along the stroke.` | The pattern cuts the stroke too finely. |
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local rope = assets.texture('effects/rope.png', {wrap = 'repeat'})
+local curve = m.spline2d({{100, 640}, {300, 520}, {500, 700}, {700, 580}}, {kind = 'bezier'})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawStroke({100, 500, 300, 420, 500, 520, 700, 440}, {width = 12, join = 'round', cap = 'round', color = '#FF40C0FF'})
+        graphics2d.drawStroke({100, 200, 400, 120, 700, 200}, {width = 16, texture = rope, textureMode = 'tile', layer = 1})
+        graphics2d.drawStroke({100, 300, 700, 300}, {widths = {2, 20}, colors = {'#FFFFFF00', '#FFFFFFFF'}, dashes = {24, 12}, cap = 'round'})
+        graphics2d.drawStroke(curve, {width = 6, cap = 'round', color = '#FFF2B23A'})
+    end,
+})
+```
+
+### Text
+
+Plain text draws with a font or a font family, shaped in every script and ordered in its direction, as the [text guide](../graphics/text.md#scripts-and-directions) explains.
+
+#### graphics2d.drawText(font, text, x, y, style)
+
+Draws the UTF-8 `text` with `font`, a `Font` or a `FontFamily`, or with the default font of the engine when `font` is `nil`. The anchor point of the text block sits at `x`, `y`, and the rotation turns the block around that point. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order).
+
+- A family draws every character its regular face lacks with the first fallback that has it, which is how one string mixes Latin, Arabic, Devanagari or CJK text.
+- A TrueType font is shaped by HarfBuzz and drawn from a signed distance field, so it stays sharp at any size, with the ligatures, joining forms, conjuncts and marks of every script. A bitmap font draws its own images, pixel for pixel at its native size.
+- Every line is ordered for display by the Unicode bidirectional algorithm, so right-to-left text reads from the right and keeps numbers and Latin words in their own order.
+- The character `\n` starts a new line, and so do `\r`, `\r\n`, which counts as one, and the other paragraph separators of Unicode, such as U+2029. Tabs and other control characters draw nothing and take no room.
+- Lines wrap where the Unicode line breaking rules allow, which includes between Chinese and Japanese characters and between Thai phrases.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Victory!', 960, 300, {
+            size = 96,
+            color = '#FFFFE070',
+            outlineWidth = 4,
+            outlineColor = '#FF402000',
+            shadowOffset = {6, 6},
+            shadowColor = '#80000000',
+            anchor = {0.5, 0.5},
+        })
+        graphics2d.drawText(nil, 'A long message that wraps inside the panel.', 960, 420, {size = 32, maxWidth = 400, align = 'center', anchor = {0.5, 0}})
+        -- A name that runs long shrinks to fit its plate, and a long story shrinks until it fits its box.
+        graphics2d.drawText(nil, 'Captain Marigold of the Northern Sea', 960, 560, {size = 48, maxWidth = 360, wrap = false, minScale = 0.5, anchor = {0.5, 0.5}})
+        graphics2d.drawText(nil, 'The tide rose over the reef while the crew counted the coins of the old wreck.', 960, 640, {size = 40, maxWidth = 420, maxHeight = 120, minScale = 0.4, anchor = {0.5, 0}})
+    end,
+})
+```
+
+A family with fallbacks for other scripts draws them in the same call:
+
+```lua
+local assets = require('haylen.assets')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local family = graphics.newFontFamily({
+    regular = graphics2d.defaultFont(),
+    fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')},
+})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(family, 'مرحبا بالعالم، رقم 42 (Harbor)', 1200, 200, {size = 40, maxWidth = 600, language = 'ar'})
+        graphics2d.drawText(family, 'Order 7: السعر 42', 100, 300, {size = 40, direction = 'leftToRight'})
+        graphics2d.drawText(family, 'नमस्ते दुनिया', 100, 400, {size = 40, language = 'hi', bold = true, italic = true, underline = true, strike = false, rotation = 0.05, scale = {1.1, 1}, lineSpacing = 1.4, lineHeight = 'natural', outlineWidth = 0, shadowBlur = 0, pixelSnap = false})
+    end,
+})
+```
+
+#### graphics2d.drawText(layout, x, y, style)
+
+Draws a `TextLayout` that [`text.layout`](text.md#textlayoutfont-text-style) shaped, without shaping it again. The anchor point of the text block sits at `x`, `y`. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order). The style of the layout gave its size, wrap and alignment, so the style of the draw gives only the paint: `color`, `outlineWidth`, `outlineColor`, `shadowOffset`, `shadowColor`, `shadowBlur`, `gradient`, `anchor`, `scale`, `rotation` and `pixelSnap`. A frame that draws the same layouts as the frame before it allocates nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local score = text.layout(nil, 'Score 1200', {size = 48})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(score, 42, 42, {color = '#80000000'})
+        graphics2d.drawText(score, 40, 40, {color = '#FFFFD166', outlineWidth = 2})
+    end,
+})
+```
+
+#### Text style
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | number | `32` | The font size in canvas units: the height of the em square of a TrueType font. |
+| `color` | Color | `'#FFFFFFFF'` | The text color. |
+| `outlineWidth` | number | `0` | The outline width in canvas units, where 0 draws no outline. Every outline of the text draws under every fill, so an outline never covers the letters beside it. Outlines, blurs and glows reach at most the spread of the distance field of the font, less the smoothing of small text, and bitmap fonts have none. |
+| `outlineColor` | Color | `'#FF000000'` | The outline color. |
+| `shadowOffset` | Vec2 | `{0, 0}` | The offset of the drop shadow. |
+| `shadowColor` | Color | `'#00000000'` | The shadow color. The shadow draws only when its alpha is above 0. The shadow of a bitmap font is the silhouette of its glyphs. |
+| `shadowBlur` | number | `0` | Softens the shadow over this many canvas units. |
+| `gradient` | table | none | Fills the glyphs with colors that blend from stop to stop across each line of the text, as [gradient text](../graphics/text.md#gradient-text) explains. The table takes `colors`, a list of 1 to 4 colors spread evenly, or `stops`, a list of 1 to 4 pairs of an offset from 0 to 1 and a color in increasing order, such as `{{0, '#FFFFF4C2'}, {0.5, '#FFF6C26B'}, {1, '#FF7A4A10'}}`, and `angle`, the direction in radians clockwise from the x axis, `math.pi / 2` by default, which runs from the top of each line down. The colors multiply `color`, so its alpha still fades the text. A draw with a gradient takes no `material`. |
+| `align` | string | `'start'` | The alignment of each line inside the block. The values `'start'` and `'end'` are the sides where the lines of the paragraph begin and end: left and right for left-to-right text and the other way around for right-to-left text. The values `'left'`, `'center'` and `'right'` are fixed sides, and `'fill'` stretches the spaces of every wrapped line to reach both edges and leaves the last line of a paragraph at its start. |
+| `maxWidth` | number | `0` | Wraps whole words at this width, where 0 never wraps. |
+| `wrap` | boolean | `true` | Whether lines wrap at `maxWidth`. Without wrapping every line stays whole, and `maxWidth` only bounds the box that `minScale` fits the text into. |
+| `balance` | string | `'lastLine'` | How the wrapped lines of a paragraph share its words: `'lastLine'` moves a word down so the last line never holds one word alone, `'allLines'` gives every line about the same width and `'none'` fills every line as far as it goes, as [balanced lines](../graphics/text.md#balanced-lines) explains. |
+| `maxHeight` | number | `0` | The height of the box that `minScale` fits the text into, where 0 bounds no height. |
+| `minScale` | number above 0, at most 1 | `1` | Draws text that does not fit its box smaller, down to this share of `size`, at the largest size where it fits: wrapped lines until they fit `maxHeight`, and text that does not wrap until its widest line fits `maxWidth` and its lines fit `maxHeight`. Text that fits at `size` keeps it, and text that never fits draws at the smallest size. The fitted layout is cached like any other, so text that stays the same fits once. |
+| `lineSpacing` | number | `1.2` | The distance between lines as a multiple of the line height. |
+| `lineHeight` | string | `'natural'` | How tall the lines are: `'natural'` gives each line its own height, which also grows with glyphs whose ink reaches past the metrics of their font, such as stacked marks, and `'uniform'` gives every line the height of the tallest, so the baselines keep one step. The [text guide](../graphics/text.md#line-heights) explains both. |
+| `direction` | string | `'auto'` | The direction of every paragraph: `'auto'` takes the direction of its first strong letter, and `'leftToRight'` and `'rightToLeft'` force it. It decides the order of mixed runs and the side of `'start'`. |
+| `language` | string | `''` | The BCP 47 language tag of the text, such as `'ar'`, `'fa'`, `'ur'` or `'sr'`, which the shaper uses to pick the forms a language prefers. |
+| `bold`, `italic` | boolean | `false` | With a `FontFamily`, pick its bold and italic faces or synthesize them. A `Font` synthesizes them. |
+| `underline`, `strike` | boolean | `false` | Draw a line under the text or through it, in its color, across every line it wraps into. |
+| `anchor` | Vec2 | `{0, 0}` | The point of the block placed at `x`, `y`, as a share of its size. The value `{0.5, 0.5}` centers the text. |
+| `rotation` | number | `0` | The rotation in radians. |
+| `scale` | Vec2 | `{1, 1}` | Stretches the drawn block from its anchor point on each axis, without laying the text out again. The function `graphics2d.measureText` returns the stretched size for the same style. |
+| `pixelSnap` | boolean | `false` | Moves every line so its left edge lands on a whole pixel of the destination, centered and right-aligned lines included, and puts its baseline on a whole pixel row. This keeps small text crisp and stops it from shimmering as it moves. It applies when neither the text nor the view of its canvas turns, and it never changes the layout. |
+| `ligatures` | boolean | `true` | Joins letters such as f and i into one glyph where the font has a ligature for them, which suits prose. The value `false` keeps a glyph for every letter, which code, file names and the names of functions need. |
+| `code` | boolean | `false` | Lays the text out as code, which keeps a glyph for every letter and breaks lines only between tokens, never inside a string that fits on a line or after the indentation of a line, as [code](../graphics/text.md#code) explains. |
+
+A wrong `gradient` raises one of these errors:
+
+| Error | Cause |
+| --- | --- |
+| `A text gradient is a table with "stops" or "colors", such as {colors = {'#FFFFE9A0', '#FFC8861E'}}.` | The value is not a table. |
+| `A gradient takes its colors from either "stops" or "colors".` | The table has both keys, or neither. |
+| `A text gradient holds at most 4 color stops.` | The list has more than 4 entries. |
+| `A gradient needs at least one color stop.` | The list is empty. |
+| `The stops of a gradient are a list of offset and color pairs, such as {{0, '#FF000000'}, {1, '#FFFFFFFF'}}.` | A stop is not a pair. |
+| `The stops of a gradient need offsets from 0 to 1 in increasing order.` | An offset is out of range or out of order. |
+| `The angle of a text gradient must be a finite number of radians.` | The angle is infinite or not a number. |
+| `A text with a gradient does not take a material.` | The draw also has a `material`. |
+| `Unknown option "<key>".` | The table has another key. |
+
+A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`. A `minScale` out of range raises `The "minScale" of a text style is a share of its size above 0 and at most 1.`.
+
+#### graphics2d.measureText(font, text, style)
+
+Returns the width and height of the text block that `graphics2d.drawText` would draw with the same arguments. The argument `font` can be a `Font`, a `FontFamily` or `nil` for the default font. Only the layout keys of `style` and its `scale` change the result, and its draw order keys change nothing.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        local width, height = graphics2d.measureText(nil, 'Paused', {size = 64})
+        graphics2d.drawRect({960 - width / 2 - 20, 500 - 10, width + 40, height + 20}, '#C0000000')
+        graphics2d.drawText(nil, 'Paused', 960 - width / 2, 500, {size = 64, layer = 1})
+    end,
+})
+```
+
+#### graphics2d.defaultFont()
+
+Returns the `Font` that the engine uses when a text function receives `nil` as its font.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local font = graphics2d.defaultFont()
+print(font:lineHeight(24))
+```
+
+### Vector images
+
+A [`VectorImage`](graphics.md#vectorimage) of `haylen.graphics` draws sharp at any size and zoom. The [rendering guide](../2d/graphics.md#vector-images) explains how the engine rasterizes it at the scale it covers and keeps the rasters in a vector atlas.
+
+#### graphics2d.drawVector(image, x, y, options)
+
+Draws a vector image with its pivot at `x`, `y`, at its own size unless the options give one. The table `options` takes the keys of [`graphics2d.draw`](#graphics2ddrawtexture-x-y-options) but `source`, `partColors` and `effect`. A `partMask` raises `A vector image draws without a part mask.`, and an image without a document raises `Cannot draw a vector image without a document.`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+local heart = assets.vectorImage('icons/heart.svg')
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        for index = 1, 8 do
+            local size = 16 * index
+            graphics2d.drawVector(heart, 40 + index * index * 12, 200, {width = size, height = size, color = '#FFFF8080', rotation = math.sin(haylen.elapsed()) * 0.2})
+        end
+    end,
+})
+```
+
+### Groups and masks
+
+A group draws everything between its two calls into an image, which then draws as one. So the parts of a character, a panel or an effect that overlap fade together instead of showing each other through. A mask draws its content only inside, or outside, a shape drawn with any draws. It goes through the coverage of the shape, so soft and smooth edges stay soft. The [rendering guide](../2d/graphics.md#groups-and-masks) explains what they cost. Groups and masks nest, and a canvas that ends, or a frame, closes the groups and masks it left open.
+
+#### graphics2d.beginGroup(options)
+
+Starts a group in the open canvas. The group sorts its draws among themselves like a canvas of its own. It draws its image at the place its options give among the draws of the canvas. The image is unlit and has no post-processing of its own, even in a canvas that has them. The clips of the canvas apply to the image and not to the draws inside, which start without clips. The table `options` is optional and also takes the keys of the [draw order](#draw-order) but `material`:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `opacity` | number | `1` | The opacity of the whole image, from 0 to 1. |
+| `dither` | number | `0` | Shows the opacity as a pattern of square cells of this size in units of the canvas, each of which shows whole or not at all, in the ordered pattern of four by four cells. The pattern stays put on what the canvas shows, so it moves with the world. The value `0` blends the opacity smoothly. |
+| `filter` | list | none | A [filter](#filters) of the image, such as `{{blur = 4}, {saturate = 0.5}}`. |
+| `mask` | table | none | A [mask](#group-masks) that cuts the image by a gradient or a texture. |
+
+The image composites with the `blend` of the options, plain transparency by default. A blend from `'overlay'` on mixes the image with what the canvas drew below the group, as a layer of a drawing program does. A canvas with ambient light cannot do that and raises `A group that blends with what lies below draws in a canvas without ambient light.`. A group with `'opaque'` replaces everything below it with its image, transparent parts included. An opacity outside 0 to 1 raises `A group needs an opacity from 0 to 1.`, and a negative dither raises `A group needs a dither of zero or more.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local fade = 1
+
+scene.push({
+    update = function(self, dt)
+        fade = math.max(0, fade - dt * 0.2)
+    end,
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.beginGroup({opacity = fade, layer = 1})
+        graphics2d.drawCircle(300, 120, 50, '#FFFF8040')
+        graphics2d.drawCircle(340, 120, 50, '#FFFF8040')
+        graphics2d.endGroup()
+    end,
+})
+```
+
+#### Filters
+
+A filter changes what a group shows of what it drew. It is a list of functions, each a table with one key that names it, and they apply in their order, as the filters of a drawing program do:
+
+| Function | Value | Meaning |
+| --- | --- | --- |
+| `blur` | number | Blurs the image over this radius in units of the canvas. |
+| `brightness` | number | Multiplies the colors. The value `1` keeps them, `0` makes them black and values above 1 make them lighter. |
+| `contrast` | number | Moves the colors away from the middle gray. The value `1` keeps them and `0` makes them all gray. |
+| `saturate` | number | Scales the colors away from their gray. The value `1` keeps them, `0` makes them gray and values above 1 make them richer. |
+| `grayscale` | number | Turns the colors gray, from `0`, which keeps them, to `1`. |
+| `sepia` | number | Turns the colors brown like an old photograph, from `0` to `1`. |
+| `invert` | number | Inverts the colors, from `0` to `1`, where `0.5` makes them all gray. |
+| `hueRotate` | number | Turns every hue by an angle in radians. |
+| `colorMatrix` | list | Twenty numbers, four rows of five. Each row gives the red, green, blue or alpha of the result as the sum of the red, green, blue and alpha of the color, each by its number, and the fifth number. |
+| `dropShadow` | table | A shadow of the shape of the image under it, with `x` and `y`, the offset in units of the canvas, `blur`, its radius, and `color`, black by default. |
+
+The color functions fold into one color matrix, blurs add up into one blur and the shadow stays apart, so a long list costs as much as one function of each kind. The colors grade the image first, the blur blurs the graded image and the shadow falls under the blurred one. A filter takes one drop shadow, so a second shadow is a group inside another group with a shadow of its own. A group with only colors costs nothing more than a plain group. A blur and a blurred shadow each render the image into smaller images over the area the group drew, as a [glass](#graphics2ddrawglassrect-options) does, so their cost follows that area and not the blur. The [rendering guide](../2d/graphics.md#filters-and-masks-of-groups) explains the cost on modest GPUs.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local photo = require('haylen.assets').texture('images/photo.png')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.beginGroup({filter = {{sepia = 0.6}, {contrast = 1.2}, {dropShadow = {y = 8, blur = 16, color = '#66000000'}}}})
+        graphics2d.drawShape({40, 40, 320, 200}, {radius = 16, texture = photo})
+        graphics2d.endGroup()
+    end,
+})
+```
+
+An item that is not a table raises the error of a wrong item type. A table that names no function, or more than one, raises `Item <n> of the option "filter" must name one filter function, such as {blur = 4}.` or `Item <n> of the option "filter" must name one filter function, and it names more.`, and an unknown name raises `Item <n> of the option "filter" names the unknown filter function "<name>".` with the names. A filter that is no list, such as `{blur = 4}`, raises `The option "filter" takes a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}.`. A negative amount raises `The filter function "<name>" needs an amount of zero or more.`, and an amount of `grayscale`, `invert` or `sepia` past 1 adds `, up to 1`. A shadow with a negative blur raises `A drop shadow needs a finite offset and a blur of zero or more.`, a second shadow raises `A filter takes one drop shadow. Draw the group inside another group to give it a second one.`, and a color matrix of another length raises `The filter function "colorMatrix" takes a list of 20 numbers, four rows of five for the red, green, blue and alpha of the result.`.
+
+#### Group masks
+
+The `mask` of a group cuts its image by a gradient or a texture over an area, without a shape function of [`graphics2d.pushMask`](#graphics2dpushmaskdrawshape-options). The alpha of the gradient or the texture covers the image, so a gradient from white to transparent fades a list out at its end. The mask cuts the image before its filter, so a blurred and masked group blurs the cut edge too. The table takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | `{0, 0, 0, 0}` | Where the gradient or the texture lies, in units of the canvas. |
+| `gradient` | table | none | A gradient table, as [`image:fillGradient`](graphics.md#imagefillgradientgradient-area) takes it, laid over the area. |
+| `image` | Texture | none | A texture stretched over the area. |
+| `mode` | string | `'inside'` | `'inside'` shows the image where the mask covers, and `'outside'` where it does not. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.beginGroup({mask = {area = {40, 40, 300, 400}, gradient = {angle = math.pi / 2, colors = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}}}})
+        for row = 0, 9 do
+            graphics2d.drawText(nil, 'Row ' .. row, 60, 60 + row * 40, {size = 24})
+        end
+        graphics2d.endGroup()
+    end,
+})
+```
+
+A mask that is not a table raises `The option "mask" of a group takes a table, such as {area = rect, gradient = {colors = {'#FFFFFFFF', '#00FFFFFF'}}}.`, and a mask with both a gradient and a texture, or with neither, raises `The mask of a group needs a gradient or an image, and only one of them.`.
+
+#### graphics2d.endGroup()
+
+Ends the group that the last `graphics2d.beginGroup` began and draws its image. A call without an open group raises `The "endGroup" call has no matching "beginGroup".`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({100, 100, 400, 300}, '#FF3A7D44')
+        graphics2d.beginGroup({blend = 'overlay'})
+        graphics2d.drawCircle(300, 250, 120, '#FFFFC080')
+        graphics2d.endGroup()
+    end,
+})
+```
+
+#### graphics2d.pushMask(drawShape, options)
+
+Calls the function `drawShape` at once to draw the shape of a mask with any draws, such as circles, sprites, text or meshes. Then everything until `graphics2d.popMask()` draws only inside that shape, or outside it with `mode = 'outside'`, as for round avatars, reveals, fog of war and shaped panels. The masked draws composite as one image like a group. The table `options` is optional and takes `mode`, `'inside'` by default or `'outside'`, `dither` and the keys of the [draw order](#draw-order) but `material`. A `dither` above 0 shows the coverage of the shape as a pattern of square cells of that size in units of the canvas, like the `dither` of a group, so the soft edge of a shape turns into a pattern of whole pixels, such as a tree that dissolves into a dither around a character behind it. A negative dither raises `A mask needs a dither of zero or more.`. In C++, `Renderer2D::pushMask(options)` begins the shape with a `Renderer2D::MaskOptions`, `Renderer2D::endMaskShape()` ends it and `Renderer2D::popMask()` ends the content.
+
+The function `drawShape` cannot yield. An error that it raises goes on with its whole stack, and the mask it began ends with empty content as the error leaves `pushMask`, so the draws after a protected call that catches the error draw as they would without the mask. Inside a coroutine that the error ends, the mask ends when the coroutine closes.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local portrait = assets.texture('ui/portrait.png')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.pushMask(function()
+            graphics2d.drawCircle(120, 120, 64, '#FFFFFFFF')
+        end)
+        graphics2d.draw(portrait, 120, 120)
+        graphics2d.popMask()
+    end,
+})
+```
+
+#### graphics2d.popMask()
+
+Ends the content of the mask that the last `graphics2d.pushMask` began and draws it. A call without an open mask raises `The "popMask" call has no matching "pushMask" whose shape ended with "endMaskShape".`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({0, 0, 1920, 1080}, '#FF3A7D44')
+        -- Fog of war covers everything outside the circle the player sees.
+        graphics2d.pushMask(function()
+            graphics2d.drawCircle(960, 540, 300, '#FFFFFFFF')
+        end, {mode = 'outside', layer = 5})
+        graphics2d.drawRect({0, 0, 1920, 1080}, '#E0000000')
+        graphics2d.popMask()
+    end,
+})
+```
+
+### Components of nodes
+
+The components `sprite2d`, `text2d` and `frame2d` of [2D nodes](nodes2d.md#components-of-2d-nodes) name their textures and fonts by their package paths. These functions hand them what code made, such as a texture drawn into a render target, a font that the app built or a sprite with an effect, which a saved description leaves out. A component of another type raises `This call needs a component of the type "<type>".`.
+
+#### graphics2d.sprite(component)
+
+Returns a copy of the [`Sprite`](#sprite) that a `sprite2d` component shows.
+
+#### graphics2d.setSprite(component, sprite)
+
+Shows a copy of the [`Sprite`](#sprite) in a `sprite2d` component, with what its properties do not describe, such as its effect or its material.
+
+#### graphics2d.setTexture(component, texture)
+
+Shows a texture in a `sprite2d` or a `frame2d` component. The `texture` property of the component then names the package path of the texture, or nothing for a texture made in code, and a new path in it loads that texture instead.
+
+#### graphics2d.setFont(component, font)
+
+Draws the text of a `text2d` component in a font. No font raises `A text component needs a font.`.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local nodes2d = require('haylen.nodes2d')
+
+local tree = nodes2d.newTree()
+local card = tree:add({components = {sprite2d = {size = {64, 96}}}})
+local sprite = card:component('sprite2d')
+graphics2d.setTexture(sprite, graphics.whiteTexture())
+local copy = graphics2d.sprite(sprite)
+copy.flash = '#80FFFFFF'
+graphics2d.setSprite(sprite, copy)
+local title = tree:add({y = -60, components = {text2d = {text = 'Ace'}}})
+graphics2d.setFont(title:component('text2d'), graphics2d.defaultFont())
+```
+
+### Image blends
+
+An image blend mixes two textures through a pattern, such as the shader-based scene transitions do. Custom transitions and effects can use it too.
+
+#### graphics2d.drawImageBlend(from, to, rect, options)
+
+Draws the textures `from` and `to` over `rect`, mixed through a pattern that `progress` advances from `from` at 0 to `to` at 1. The textures of render targets sample upright on every graphics API. Both textures are required, and one that is missing raises `An image blend needs a texture to blend from and one to blend to.`. The table `options` also takes the keys of the [draw order](#draw-order) but `material`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `pattern` | string | `'dissolve'` | The pattern `'dissolve'` switches cells in random order with a soft edge, `'pixelate'` breaks `from` into growing blocks and brings `to` back out of them, and `'radial'` sweeps a hand clockwise from twelve o'clock. The pattern `'iris'` closes a circle on `from` to the color and opens it on `to`, and `'pageTurn'` curls `from` away like a page. The pattern `'mask'` shows `from` where `to` is opaque, or where it is transparent when `reversed`, going from `from` whole at 0 to masked at 1. |
+| `progress` | number | `0` | From 0 to 1. |
+| `center` | Vec2 | `{0.5, 0.5}` | The center of `'radial'` and `'iris'`, from `{0, 0}` at the top-left of the rectangle to `{1, 1}` at its bottom-right. |
+| `cellSize` | number | `1` | The size of the dissolve cells in pixels of `from`. |
+| `blockSize` | number | `48` | The size of the largest pixelate blocks in pixels of `from`. |
+| `color` | Color | `'#FF000000'` | The color the iris passes through. |
+| `reversed` | boolean | `false` | Sweeps the radial pattern counterclockwise, and shows `from` outside the mask of the `'mask'` pattern. |
+| `angle` | number | `0` | The direction in radians that the page turn moves toward, where 0 points right and `math.pi / 2` points down. |
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local day = graphics.newRenderTarget(320, 180)
+local night = graphics.newRenderTarget(320, 180)
+local camera = graphics2d.newCamera()
+camera.position = {160, 90}
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+    end,
+    render = function(self)
+        graphics2d.beginTarget(day, camera, {clear = '#FF87CEEB'})
+        graphics2d.drawCircle(100, 60, 30, '#FFFFE060')
+        graphics2d.beginTarget(night, camera, {clear = '#FF101830'})
+        graphics2d.drawCircle(220, 50, 20, '#FFE0E0FF')
+
+        graphics2d.beginScreen()
+        local progress = (math.sin(time) + 1) / 2
+        graphics2d.drawImageBlend(day.texture, night.texture, {100, 100, 640, 360}, {pattern = 'radial', progress = progress})
+        graphics2d.drawImageBlend(day.texture, night.texture, {800, 100, 640, 360}, {pattern = 'dissolve', progress = progress, cellSize = 4})
+        graphics2d.drawImageBlend(day.texture, night.texture, {100, 560, 640, 360}, {pattern = 'iris', progress = progress, center = {0.3, 0.4}, color = '#FFFFFFFF'})
+        graphics2d.drawImageBlend(day.texture, night.texture, {800, 560, 640, 360}, {pattern = 'pageTurn', progress = progress, angle = math.pi})
+    end,
+})
+```
+
+### Metaballs
+
+Metaballs merge nearby soft circles into one smooth shape, such as a liquid made of particles. The [rendering guide](../2d/graphics.md#metaballs) explains how the field draws.
+
+#### graphics2d.drawMetaballs(points, radius, options)
+
+Adds up a soft circle of `radius` around every point into a field, and draws the surface where the field reaches the threshold. The argument `points` is a flat list of positions, `{x1, y1, x2, y2, ...}`, so thousands of points need no table each, and the `positions` of a [`physics2d`](physics2d.md) fluid fill it directly. A lone circle shows exactly its radius at the default threshold, and two circles join when they come closer than about two and a half radii. The field of each call is a render target at half the resolution of the canvas, drawn with one instanced pass. The table `options` is optional and also takes the keys of the [draw order](#draw-order) but `material`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `color` | Color | `'#FFFFFFFF'` | The fill of the surface. |
+| `outlineColor` | Color | `'#00000000'` | The color of the band of the field just above the threshold. |
+| `outlineWidth` | number | `0` | The width of that band in field units, where a lone circle is 1 at its center. |
+| `threshold` | number | `0.5` | The field value where the surface starts, between 0 and 1. Lower values make the shapes rounder and merge them sooner. |
+
+A radius that is not positive raises `A metaball radius must be positive.`, and a threshold outside 0 to 1 raises `A metaball threshold must be between 0 and 1.`. A negative outline width, or one that takes the threshold past 1, raises `A metaball outline width must be zero or more and keep the threshold plus the width below 1.`. An odd number of values raises a `bad argument` error that ends with `metaball positions need two numbers per point`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local drops = {}
+
+scene.push({
+    render = function(self)
+        local time = haylen.elapsed()
+        for index = 0, 199 do
+            drops[index * 2 + 1] = math.cos(index * 2.4 + time) * math.sqrt(index) * 12
+            drops[index * 2 + 2] = math.sin(index * 2.4 + time) * math.sqrt(index) * 9
+        end
+        graphics2d.beginWorld(camera)
+        graphics2d.drawMetaballs(drops, 14, {color = '#E02080FF', outlineColor = '#FFA0E0FF', outlineWidth = 0.15, threshold = 0.5, layer = 1})
+    end,
+})
+```
+
+### Lights
+
+Lights and occluders draw only in lit canvases, world or render target canvases with `ambientLight`. The module [`haylen.lighting2d`](lighting2d.md) explains the kinds of light, blend modes, masks and shadows, and the [rendering guide](../2d/graphics.md#lighting) explains the passes.
+
+#### graphics2d.drawLight(light)
+
+Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light`](lighting2d.md#light) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerAngle`, `outerAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. Disabled lights draw nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
+
+Drawing a light in any other canvas raises `Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.`. A value out of its range raises an error such as `A light intensity must be zero or positive.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local lighting2d = require('haylen.lighting2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+local beam = lighting2d.newLight({type = 'spot', x = 150, y = 50, radius = 400, rotation = 2.5, innerAngle = 0.3, outerAngle = 0.6, color = '#FF60A0FF', intensity = 1.5})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF202040'})
+        graphics2d.drawRect({-400, -300, 800, 600}, '#FF5A8A50')
+        graphics2d.drawLight({x = -100, y = 0, radius = 200, color = '#FFFFB060', intensity = 0.85 * lighting2d.flicker(haylen.elapsed())})
+        graphics2d.drawLight(beam)
+    end,
+})
+```
+
+#### graphics2d.drawOccluder(occluder)
+
+Draws an outline that blocks the lights with shadows of the open lit canvas. The argument `occluder` is an [`Occluder`](lighting2d.md#occluder) from `lighting2d.newOccluder`, or a table with its keys `points`, `closed`, `cull`, `mask`, `x`, `y`, `rotation`, `scaleX` and `scaleY`. Drawing an occluder outside a lit canvas raises `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.`, and too few points raise `An occluder needs at least 2 points, and 3 when it is closed.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera, {ambientLight = '#FF101018'})
+        graphics2d.drawRect({-400, -300, 800, 600}, '#FF707070')
+        graphics2d.drawRect({40, -30, 60, 60}, '#FF403028', {layer = 1})
+        graphics2d.drawOccluder({points = {40, -30, 100, -30, 100, 30, 40, 30}, cull = 'counterClockwise'})
+        graphics2d.drawOccluder({points = {{-200, 100}, {-100, 140}}, closed = false})
+        graphics2d.drawLight({x = -150, y = 0, radius = 500, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
+    end,
+})
+```
+
+#### graphics2d.lightTexture()
+
+Returns the radial falloff `Texture`, 128 by 128 pixels, that `graphics2d.drawLight` uses when a light has no texture of its own. It is white, with an alpha that fades from the center to the edge, which also suits glows and soft shadows.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local glow = graphics2d.newSprite(graphics2d.lightTexture(), {x = 960, y = 540, width = 400, height = 400, color = '#80FFD080', blend = 'additive'})
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        glow:draw()
+    end,
+})
+```
+
+#### graphics2d.hdrLighting()
+
+Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders, blends and filters floating-point targets, and otherwise light stops at 1.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local glare = graphics2d.hdrLighting() and 3 or 1
+print('The sun shines with intensity ' .. glare)
+```
+
+### Statistics and inspection
+
+#### graphics2d.stats()
+
+Returns a table with the counters of the renderer for the current frame. The draw counters grow while the frame is recorded, and the GPU counters are filled when the frame is submitted. So read them in `update` to see the totals of the frame before.
+
+| Key | Meaning |
+| --- | --- |
+| `canvases` | Canvases begun. |
+| `passes` | GPU render passes. |
+| `drawCalls` | GPU draw calls. |
+| `sprites` | Quads submitted: sprites, batch sprites, glyphs and particles. |
+| `instances` | Sprite instances uploaded to the GPU. |
+| `vertices` | Mesh and polygon vertices uploaded. |
+| `indices` | Mesh and polygon indices uploaded. |
+| `lights` | Lights drawn. |
+| `occluders` | Occluders drawn. |
+| `shadows` | Shadow maps cast, one per light with shadows. |
+| `textureSwitches` | Texture changes between draw calls. |
+| `uploadedBytes` | Bytes uploaded to GPU buffers and to the textures that change in place, such as the atlases of fonts and of the UI and dynamic textures. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local log = require('haylen.log')
+local scene = require('haylen.scene')
+
+scene.push({
+    update = function(self, dt)
+        local stats = graphics2d.stats()
+        log.debug(stats.drawCalls .. ' draw calls, ' .. stats.sprites .. ' sprites')
+    end,
+})
+```
+
+#### graphics2d.drawn()
+
+Returns the textured quads and blocks of text that the open canvas holds so far, in the order they were drawn. Each entry is a table with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `x`, `y`, `width`, `height` | The bounds in the coordinates of the canvas. |
+| `text` | The value `true` for a block of text. |
+| `label` | The path of the texture of a sprite, on the first quad of each draw. |
+
+- Every sprite and every quad of a batch or a nine-slice is one entry, a baked batch is one entry, and every text draw is one block.
+- Plain shapes, such as rectangles and lines, the sprites and batches drawn with `graphics.whiteTexture()` and the draws with a distortion are left out.
+- The bounds of a block of text reach a little past its letters, by the spread of the distance field of its glyphs.
+
+It suits checks and tools that need to know where things draw, such as the bounds that the debug drawings outline. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local log = require('haylen.log')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
+        for _, item in ipairs(graphics2d.drawn()) do
+            log.debug(string.format('%s at %.0f, %.0f', item.text and 'Text' or item.label, item.x, item.y))
+        end
+    end,
+})
+```
+
+#### graphics2d.addCanvasOverlay(fn, options)
+
+Draws over every canvas just before it closes and returns a [`Connection`](signal.md), which ends the overlay with its `owner` too. The function `fn(kind)` runs once for each canvas of the frame, the canvases of the UI included, with the kind of the canvas, `'world'`, `'screen'` or `'target'`, and draws in the coordinates of that canvas with the clips, the tints and the layer offsets of the canvas cleared. It suits a tool that marks every canvas, such as a grid of the world or the outline of what each canvas covers, the way the debug drawings of the engine do. An overlay never runs while another overlay draws.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | The default owner | The table or userdata whose end ends the overlay. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+-- Every world canvas shows the axes of the world through its own camera.
+local axes = {}
+graphics2d.addCanvasOverlay(function(kind)
+    if kind == 'world' then
+        graphics2d.drawLine(-1000, 0, 1000, 0, 2, '#FFFF4040')
+        graphics2d.drawLine(0, -1000, 0, 1000, 2, '#FF40FF40')
+    end
+end, {owner = axes})
+```
+
+#### Picks of the inspector
+
+In development, a press on the screen picks what the app draws under it for the inspector of [`haylen.debug`](debug.md), which then shows it under its root `selected` and moves, scales and turns it with its handles. Sprites and the nodes of trees offer themselves, and any other draw takes part through its option `pick`, which names the table or the userdata that the pick selects, such as the object of the app that the draw shows. The functions [`draw`](#graphics2ddrawtexture-x-y-options), [`drawVector`](#graphics2ddrawvectorimage-x-y-options), [`drawShape`](#graphics2ddrawshaperect-options) and [`drawRect`](#graphics2ddrawrectrect-color-order), in its `order` table, take the option. The draw offers the rectangle that it covers, and the inspector edits the fields of the value, such as `x`, `y`, `rotation`, `scaleX` and `scaleY`, the way it edits a sprite. The option costs nothing while no pick runs, so a shipped app keeps it. Another type than a table or a userdata raises `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` while a pick runs.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local door = {x = 300, y = 200, width = 60, height = 120}
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({door.x, door.y, door.width, door.height}, '#FF8A5A30', {pick = door})
     end,
 })
 ```
@@ -1840,116 +3111,6 @@ scene.push({
 })
 ```
 
-## Sprite effects
-
-The `effect` of a sprite dissolves it into noise with a colored edge, and draws an outline and a glow around its visible pixels. It all runs on the GPU, so sprites of one texture share a draw call whatever their effects. The quad of the sprite grows by the outline and the glow, which spill past its frame. The [rendering guide](../2d/graphics.md#sprite-effects) explains how the effect draws. The table takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `dissolve` | number | `0` | How much of the sprite has dissolved, from 0 for none to 1 for all of it. The outline and the glow fade with it. |
-| `dissolveEdge` | number | `0.08` | The share of the noise along the dissolving border that takes the dissolve color, from 0 to 1. |
-| `dissolveSize` | number | `6` | The size of the cells of the noise in pixels of the texture, from 1, which dissolves pixel by pixel, to 64. |
-| `dissolveColor` | Color | `'#00000000'` | The color of the dissolving border, such as glowing embers. |
-| `outlineWidth` | number | `0` | The width of the outline in pixels of the texture, from 0 to 64. |
-| `outlineColor` | Color | `'#FFFFFFFF'` | The color of the outline. |
-| `glowSize` | number | `0` | How far the glow reaches in pixels of the texture, from 0 to 64. |
-| `glowColor` | Color | `'#FFFFFFFF'` | The color of the glow, whose alpha sets its strength. |
-
-The `color` and `flash` of the sprite apply to the sprite itself, before the outline and the glow. Sprite batches and baked batches draw without effects. These errors come from effects:
-
-| Error | Cause |
-| --- | --- |
-| `A sprite effect needs a dissolve and a dissolve edge from 0 to 1, a dissolve size from 1 to 64 and an outline width and a glow size from 0 to 64.` | A value is out of range. |
-| `A sprite takes a part mask or an effect, not both.` | The sprite also has a `partMask`. |
-| `A sprite with an effect does not take a material.` | The sprite also has a `material`. |
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-local hero = graphics2d.newSprite(assets.texture('sprites/hero.png', {filter = 'linear'}), {x = -200, y = 0})
-local dissolve = 0
-
-scene.push({
-    update = function(self, dt)
-        dissolve = (dissolve + dt * 0.4) % 1
-        hero.effect = {dissolve = dissolve, dissolveColor = '#FFFF8020', dissolveEdge = 0.1, dissolveSize = 4}
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        hero:draw()
-        graphics2d.draw(hero.texture, 200, 0, {effect = {outlineWidth = 3, outlineColor = '#FFFFFFFF', glowSize = 16, glowColor = '#C040C0FF'}})
-    end,
-})
-```
-
-## Recoloring by parts
-
-A white or gray sprite drawn with a `partMask` takes a color for each part that the mask marks in red, green, blue or yellow. It keeps its shading, so one set of images makes every outfit of a character. The [rendering guide](../2d/graphics.md#recoloring-by-parts) explains how the colors mix. The `partColors` of a sprite, or of each sprite of a batch, name the color of each mask color, as `{red = Color, green = Color, blue = Color, yellow = Color}`.
-
-The keys `partMask` and `partColors` work with `sprite:draw()`, `graphics2d.draw`, `batch:draw` and `graphics2d.drawBatch` with sprite tables. A material with a part mask raises `A draw with a part mask does not take a material.`, `graphics2d.drawStatic` raises `A baked sprite batch draws without a part mask. Draw a sprite batch to recolor its sprites.`, and `graphics2d.drawVector` raises `A vector image draws without a part mask.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local base = assets.texture('characters/villager.png', {filter = 'linear'})
-local mask = assets.texture('characters/villager-mask.png', {filter = 'linear'})
-local crowd = graphics2d.newSpriteBatch(base)
-local outfits = {
-    {red = '#FFC0392B', green = '#FF2E86C1', blue = '#FF1E8449', yellow = '#FF6E2C00'},
-    {red = '#FFF4D03F', green = '#FF8E44AD', blue = '#FF34495E', yellow = '#FF784212'},
-}
-for index = 1, 40 do
-    crowd:add({x = 60 + (index % 10) * 90, y = 120 + (index // 10) * 140, partColors = outfits[index % #outfits + 1]})
-end
-local hero = graphics2d.newSprite(base, {x = 960, y = 700, partMask = mask, partColors = {red = '#FFFFFFFF', green = '#FF000000'}})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        crowd:draw({partMask = mask})
-        hero:draw()
-    end,
-})
-```
-
-## Distortion
-
-A draw with a `distortion` above 0 bends the image of its canvas instead of drawing colors. Its coverage is the alpha of its texture times its color and the distortion. The coverage adds up in the distortion map of the canvas, and the composite moves every pixel down the slope of the map. The `distortion` of the [post-process options](#post-process-options) sets how far, at an edge where the coverage goes from nothing to full, and the bend fades smoothly around that edge, as [the rendering guide](../2d/graphics.md#distortion) explains. This makes these effects:
-
-- A ring pushes the image outward at its outer edge and inward at its inner edge, like a shock wave.
-- A soft dot bends the image around its edge, like a lens.
-- Soft blobs that rise and fade shimmer like heat above a fire. The [rendering guide](../2d/graphics.md#distortion) explains the map.
-
-Only world and render target canvases with lighting or post-processing have the map, and other canvases skip distortion draws. Only sprites, sprite batches, nine-slices, rectangles, lines, shapes and meshes make them, and particle emitters take the same `distortion` key. Other draws raise `Only sprites, sprite batches, nine-slices, shapes and meshes draw as distortion.`, and `graphics2d.drawStatic` raises `A baked sprite batch draws without a distortion. Draw a sprite batch to distort with its sprites.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-local ring = assets.texture('effects/ring.png', {filter = 'linear'})
-local background = assets.texture('backgrounds/town.png', {filter = 'linear'})
-local time = 0
-
-scene.push({
-    update = function(self, dt)
-        time = (time + dt) % 1
-    end,
-    render = function(self)
-        graphics2d.beginWorld(camera, {postProcess = {distortion = 32}})
-        graphics2d.draw(background, 0, 0)
-        local size = 100 + time * 900
-        graphics2d.draw(ring, 0, 0, {width = size, height = size, color = {1, 1, 1, 1 - time}, distortion = 1})
-    end,
-})
-```
-
 ## SpriteBatch
 
 A `SpriteBatch` holds many sprites that share one texture, or up to 8 textures, and draws them in one call. The sprites live in C++, and scripts change only the sprites that move. Indices count from 1. The [rendering guide](../2d/graphics.md#sprites-sprite-batches-and-static-batches) compares batches with single sprites and static batches.
@@ -2264,48 +3425,6 @@ scene.push({
     render = function(self)
         graphics2d.beginScreen()
         graphics2d.drawStatic(baked)
-    end,
-})
-```
-
-## Batches of several textures
-
-A sprite batch draws from up to 8 textures in one draw call. So sprites of separate images that mix in one layer, such as heroes, rocks and trees that a world sorted by y interleaves, need no atlas to share a batch. The functions `graphics2d.newSpriteBatch` and `graphics2d.drawBatch` take a list of textures. Each sprite names the one it draws from with its `texture` key, counted from 1, or with the `texture` field of a float buffer. A sprite without a size takes the size of its own texture.
-
-Every sprite also has `data`, four numbers that the [material](#material) of the draw reads in its shader as `haylen_data`. So one material and one draw call give every sprite its own phase, strength, color or frame, as the [shader guide](../graphics/shaders.md#sprite-data) describes. A batch with several textures, or with data and a material, draws with the batch program, which reads a second record for each sprite. The data of a batch of one texture without a material changes nothing and costs nothing.
-
-The textures of a batch draw with one sampler, so they share their filter, wrap and mipmaps. A batch with several textures draws without a part mask, a normal map or a distortion, and it does not bake. These errors stop such a batch:
-
-| Error | Cause |
-| --- | --- |
-| `A sprite batch draws from at most 8 textures.` | The list holds more than 8 textures. |
-| `The textures of a sprite batch share their filter, wrap and mipmaps, since they draw with one sampler.` | The textures sample differently. |
-| `A sprite draws from the texture <number> of its batch, which has <count> textures.` | A sprite table names a texture past the list. |
-| `A sprite of a batch names a texture past the <count> textures of the batch.` | A float buffer names a texture past the list. |
-| `The data of a sprite holds up to 4 numbers, and this one has <count>.` | The `data` of a sprite table holds more than four numbers. |
-| `A sprite batch with several textures draws without a part mask.` | The order has a `partMask`. |
-| `A sprite batch with several textures draws without a normal map.` | The order has a `normalMap` in a lit canvas. |
-| `A sprite batch with several textures or sprite data draws without a distortion.` | The order has a `distortion`. |
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-
--- The shader `content/shaders/sway.glsl` bends each sprite by `haylen_data.x` as its phase and `haylen_data.y` as its strength.
-local sway = graphics2d.newMaterial(assets.shader('shaders/sway.shader'))
-local images = {assets.texture('meadow/grass.png'), assets.texture('meadow/flower.png'), assets.texture('meadow/bush.png')}
-local meadow = graphics2d.newSpriteBatch(images)
-for index = 1, 600 do
-    meadow:add({x = math.random(0, 1920), y = math.random(0, 1080), pivotY = 1, texture = index % 3 + 1, data = {math.random() * 6.28, 0.05}})
-end
-
-scene.push({
-    render = function(self)
-        sway:set('time', haylen.elapsed())
-        graphics2d.beginScreen()
-        meadow:draw({material = sway})
     end,
 })
 ```
@@ -2674,464 +3793,6 @@ scene.push({
 })
 ```
 
-## Shapes and lines
-
-Rectangles and lines draw with the white texture and keep hard edges. Circles, ellipses, points, rings, arcs, shapes and boxes draw as one quad each, whose edge the shader covers exactly. So the edge fades over one pixel of the screen or of the render target at any radius, zoom and density. Polygons and strokes fade their edges over a fringe one pixel wide. The [rendering guide](../2d/graphics.md#shapes-and-smooth-edges) explains how. Every function here takes an optional [draw order](#draw-order).
-
-### graphics2d.drawRect(rect, color, order)
-
-Fills `rect` with `color`. The `x` and `y` of the rectangle are its top-left corner.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRect({40, 40, 320, 24}, '#FF202020')
-        graphics2d.drawRect({40, 40, 240, 24}, '#FF40C060', {layer = 1})
-    end,
-})
-```
-
-### graphics2d.drawRectOutline(rect, thickness, color, order)
-
-Draws the border of `rect` with lines `thickness` units wide, inside the rectangle. The border is one closed [stroke](#graphics2ddrawstrokepoints-options), so its corners meet in miters and its edges fade over one pixel of the destination. A border that fills the rectangle draws as one wide line. A thickness of 0 or less draws nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRectOutline({100, 100, 300, 200}, 4, '#FFFFFFFF')
-    end,
-})
-```
-
-### graphics2d.drawLine(x1, y1, x2, y2, thickness, color, order)
-
-Draws a straight line from `x1`, `y1` to `x2`, `y2`, `thickness` units wide and centered on the segment. The line is a [stroke](#graphics2ddrawstrokepoints-options) with butt ends, so its edges fade over one pixel of the destination. A line thinner than a pixel fades by the share of the pixels it covers, so it never breaks into dashes. A line of zero length, or a thickness of 0 or less, draws nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawLine(100, 100, 500, 300, 3, '#FFFF4040')
-    end,
-})
-```
-
-### graphics2d.drawCircle(x, y, radius, color, order)
-
-Fills a circle centered on `x`, `y`. A radius of 0 or less draws nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawCircle(300, 300, 80, '#FF4080FF')
-        graphics2d.drawCircle(500, 300, 3, '#FFFFFFFF')
-    end,
-})
-```
-
-### graphics2d.drawEllipse(x, y, radiusX, radiusY, color, order)
-
-Fills an ellipse centered on `x`, `y` with the horizontal radius `radiusX` and the vertical radius `radiusY`. Its edge fades over one pixel like the edge of a circle. A radius of 0 or less draws nothing. A [shape](#graphics2ddrawshaperect-options) of the kind `'ellipse'` also turns and takes a border, a sector, a softness and a texture.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawEllipse(300, 300, 120, 50, '#FF4080FF')
-        graphics2d.drawEllipse(300, 420, 40, 12, '#60000000')
-    end,
-})
-```
-
-### graphics2d.drawPoints(points, options)
-
-Fills a circle at every point of `points`, such as the stars of a sky, the dots of a chart or the sparks of a simulation. The points are a flat list `{x1, y1, x2, y2, ...}` or a [`FloatBuffer`](collections.md#float-buffers) of the same pairs. Every point is one quad with the smooth edge of a circle, and all of them go into one draw call with the other shapes. The table `options` is optional and also takes the keys of the [draw order](#draw-order):
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `radius` | number | `1` | The radius of every point. A radius of 0 or less draws nothing. |
-| `color` | Color | white | The color of every point. |
-| `colors` | list of Color | none | One color for each point, in place of `color`. |
-| `count` | integer | every point | The number of points to draw from the start, so a buffer of a fixed size holds points that grow. |
-
-Points with both `color` and `colors` raise `Points take either one "color" or "colors" for each point.`, and `colors` of another count raise `Points take one color for each of their <count> points.`. A `count` past the points given raises `The points draw <count> of the <total> they were given.`. The points raise the same errors as the points of [`graphics2d.drawStroke`](#graphics2ddrawstrokepoints-options).
-
-```lua
-local collections = require('haylen.collections')
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local random = m.random(7)
-local stars = collections.newFloatBuffer(400)
-for index = 1, 400, 2 do
-    stars[index], stars[index + 1] = random:range(0, 1280), random:range(0, 720)
-end
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawPoints(stars, {radius = 1.5, color = '#C0FFFFFF'})
-        graphics2d.drawPoints({200, 500, 260, 440, 320, 470}, {radius = 6, colors = {'#FFFF6060', '#FF60FF90', '#FF6090FF'}})
-    end,
-})
-```
-
-### graphics2d.drawRing(x, y, radius, thickness, color, order)
-
-Draws a circle outline `thickness` units wide, whose middle line lies at `radius` from the center. A ring thicker than twice its radius fills the whole circle, and a thickness of 0 or less draws nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRing(300, 300, 64, 6, '#FFFFD040')
-    end,
-})
-```
-
-### graphics2d.drawArc(x, y, radius, thickness, startAngle, endAngle, color, order)
-
-Draws the part of a ring that goes from `startAngle` to `endAngle`, in radians, with square ends. Angle 0 points right, and angles grow clockwise. A span of a full turn or more draws the whole ring.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local progress = 0.7
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        local start = -m.pi / 2
-        graphics2d.drawArc(300, 300, 48, 10, start, start + m.tau * progress, '#FF40E0A0')
-    end,
-})
-```
-
-### graphics2d.drawShape(rect, options)
-
-Draws a rectangle with rounded corners or an ellipse, turned around its center, which also draws pills, capsules, circles, rings and arcs. It fills the shape and draws a border along its edge in the same quad, so the fill and the border meet without a seam. The argument `rect` is the area of the shape before it turns, and `options` is optional and also takes the keys of the [draw order](#draw-order):
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `kind` | string | `'rectangle'` | The kind `'rectangle'` rounds its corners by `radius`, and `'ellipse'` fills `rect` with an ellipse and leaves `radius` unused. |
-| `radius` | number or table | `0` | The radius of every corner, or four radii from the top-left corner clockwise. A radius past half the shorter side rounds the whole end, so a radius of half the height makes a pill. |
-| `rotation` | number | `0` | Turns the shape around the center of `rect`, in radians, clockwise. |
-| `startAngle` | number | `0` | Where the sector that the sweep keeps starts, in radians clockwise from the x axis of the shape after its rotation. |
-| `sweep` | number | `m.tau` | Keeps the sector that starts at `startAngle` and turns clockwise by this angle, with straight sides from the center, such as the part of a ring that shows progress or a triangle cut from a rectangle around its corners. A full turn keeps the whole shape. |
-| `color` | Color | `'#FFFFFFFF'` | The fill. |
-| `texture` | Texture | none | An image stretched over `rect` under the fill color, such as a portrait inside a circle or a [gradient](graphics.md#gradients), which turns with the shape. |
-| `borderWidth` | number | `0` | The width of the border, which runs inside the edge, at most half the shorter side. |
-| `borderColor` | Color | `'#00000000'` | The color of the border. A clear fill with a border draws an outline. |
-| `softness` | number | `0` | Widens the fade of the edge to this many units, centered on the edge, such as for a soft shadow. |
-
-The edge fades over one pixel of the destination, or over the softness when it is wider. A shape thinner than a pixel covers only the share of the pixels it crosses. A shape without a positive width and height draws nothing. The border of an ellipse follows its edge closely: it stays as wide as `borderWidth` on a round ellipse and within a few percent of it on a flat one. Shapes draw with the white texture through their own program, so neighbouring shapes merge into one draw call, and a shape with a `texture` draws in a call of that texture. A [material](#material) shades them through its `shape` program, where `uv` goes from 0 to 1 across the rectangle of the shape.
-
-A negative radius, border width or softness raises `A shape needs corner radii, a border width and a softness of zero or more.`. A radius table of another length raises `The option "radius" of a shape takes one radius for every corner or four, from the top-left corner clockwise.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-
-local portrait = assets.texture('images/portrait.png', {filter = 'linear'})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawShape({200, 208, 320, 120}, {radius = 16, color = '#80000000', softness = 24})
-        graphics2d.drawShape({200, 200, 320, 120}, {radius = 16, color = '#FF232938', borderWidth = 3, borderColor = '#FF8FB0FF'})
-        graphics2d.drawShape({240, 360, 240, 32}, {radius = 16, rotation = math.sin(haylen.elapsed()) * 0.3, color = '#FFF2B23A'})
-        graphics2d.drawShape({600, 200, 120, 120}, {radius = 60, startAngle = -math.pi / 2, sweep = math.pi * 1.5, color = '#FF6FDCA0'})
-        graphics2d.drawShape({600, 360, 160, 100}, {kind = 'ellipse', rotation = 0.3, color = '#00000000', borderWidth = 4, borderColor = '#FFF2B23A'})
-        graphics2d.drawShape({800, 200, 96, 96}, {kind = 'ellipse', texture = portrait, borderWidth = 3, borderColor = '#FFFFFFFF'})
-    end,
-})
-```
-
-### graphics2d.drawBox(rect, options)
-
-Draws a box of an interface over `rect`, such as a card, a button, a chip or a panel: a background, a border with a width and a color for each side, corners with two radii and a shape each, outer and inner shadows and an outline. The [rendering guide](../2d/graphics.md#boxes) explains how a box draws and what each feature costs. The argument `options` is optional and also takes the keys of the [draw order](#draw-order) but `material` and `distortion`:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `background` | Color or table | `'#00000000'` | The fill inside the border, a color or a [gradient](graphics.md#gradients) table laid over `rect`. |
-| `border` | table | none | The border, with the keys of the next table. |
-| `radius` | number or table | `0` | One radius for both axes of every corner, a pair `{x, y}` of a horizontal and a vertical radius for every corner, or four corners from the top-left one clockwise, each a radius or a pair. Radii that do not fit a side shrink together, and a corner without a radius on one axis is sharp. |
-| `cornerShape` | string, number or table | `'round'` | The shape of every corner, or a list of four from the top-left corner clockwise. The shape `'round'` follows an ellipse, `'cut'` a straight line, `'superellipse'` the curve of exponent 4 and `'continuous'` a smooth curve that starts a little further along the sides. A number is the exponent of a superellipse from 1 to 32, where 2 is round and a larger one squarer. |
-| `shadows` | list | none | The shadows from the one on top, each a table with the keys of the shadow table below. |
-| `outline` | table | none | A line around the box outside the border, with the keys of the outline table below. |
-
-The table `border` takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `width` | number | `0` | The width of every side. |
-| `color` | Color or table | `'#FF000000'` | The color of every side, or a [gradient](graphics.md#gradients) table laid over `rect` that paints the whole border. |
-| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. Dashes and dots fit a whole number of times on every side, and their gaps show the background. |
-| `align` | string | `'inside'` | Where the border lies: `'inside'` the rectangle, `'center'` across its edge or `'outside'` it. A border across or outside the edge grows the box and its round corners by as much. |
-| `dash` | number | `0` | The length of a dash, 3 times the widest side when it is 0. |
-| `gap` | number | `0` | The length of a gap, 2 times the widest side for dashes and the widest side for dots when it is 0. |
-| `top`, `right`, `bottom`, `left` | number or table | none | One side with its own width, or a table with its `width` and `color`, which take the place of the ones of the border. |
-
-Each table of `shadows` takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `x`, `y` | number | `0` | The offset of the shadow. |
-| `blur` | number | `0` | The blur, a Gaussian whose deviation is half of it. A blur of 0 still fades over one pixel. |
-| `spread` | number | `0` | Grows an outer shadow on every side, or moves an inner one further in. A negative spread does the opposite. |
-| `color` | Color | `'#FF000000'` | The color of the shadow. |
-| `inset` | boolean | `false` | Draws the shadow inside the border over the background, as a pressed field shows, instead of under the box. |
-
-The table `outline` takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `width` | number | `0` | The width of the outline. |
-| `color` | Color | `'#FF000000'` | The color of the outline. |
-| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. |
-| `offset` | number | `0` | The room between the outer edge of the box and the outline, which follows the corners of the box. |
-| `dash` | number | `0` | The length of a dash, 3 times the width when it is 0. |
-| `gap` | number | `0` | The length of a gap, 2 times the width for dashes and the width for dots when it is 0. |
-
-A box that only rounds its corners alike and draws one solid border draws as a [shape](#graphics2ddrawshaperect-options) and merges with the shapes around it. Any other box and each of its shadows is one quad, and a box without a positive width and height draws nothing. The colors of a gradient come from a ramp of 256 colors, so two stops at one offset blend over one 255th of the gradient. A frame draws at most 128 different gradients on boxes. Boxes with gradients read their tables in every draw, which allocates, while a box without a gradient whose tables the app keeps draws every frame without allocating.
-
-These errors come from a wrong box:
-
-| Error | Cause |
-| --- | --- |
-| `A box needs corner radii of zero or more.` | A radius is negative or not finite. |
-| `A superellipse corner of a box needs an exponent from 1 to 32.` | The exponent of a corner is out of range. |
-| `A box needs border widths, a dash and a gap of zero or more.` | A width, the dash or the gap of the border is negative or not finite. |
-| `A shadow of a box needs a blur of zero or more and a finite offset and spread.` | The blur is negative, or a value of a shadow is not finite. |
-| `The outline of a box needs a width, a dash and a gap of zero or more and a finite offset.` | A value of the outline is negative or not finite. |
-| `The option "border" of a box takes a table, such as {width = 2, color = '#FF202020'}.` | The border is not a table. |
-| `The side "<side>" of the border of a box takes a width or a table, such as {width = 2, color = '#FFFF0000'}.` | A side is neither a number nor a table. |
-| `The option "radius" of a box takes one radius for every corner, a pair {x, y} for every corner or four corners from the top-left one clockwise, each a radius or a pair.` | The radius is a table of another length. |
-| `A corner of the option "radius" of a box takes a radius or a pair {x, y} of a horizontal and a vertical radius.` | A corner of the list is neither a number nor a pair. |
-| `The option "cornerShape" of a box takes one shape for every corner or four from the top-left one clockwise.` | The list of shapes has another length. |
-| `The option "shadows" of a box takes a list of shadows, such as {{y = 4, blur = 12, color = '#40000000'}}.` | The shadows are not a table. |
-| `The option "outline" of a box takes a table, such as {width = 2, color = '#FF3080FF', offset = 2}.` | The outline is not a table. |
-| `A box draws no distortion. Draw a shape with the distortion instead.` | The draw order has a `distortion`. |
-| `A box draws with the programs of the renderer and takes no material. Draw a shape with the material instead.` | The draw order has a `material`. |
-| `The boxes of one frame draw more than 128 different gradients, which is the most a frame draws. Share gradients between boxes or draw fewer of them.` | The frame drew too many different gradients on boxes. |
-| `Unknown option "<key>".` | A table has another key. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local button = {
-    background = {kind = 'linear', colors = {'#FF4FA3E0', '#FF2A9D8F'}, angle = math.pi / 2},
-    radius = 22,
-    cornerShape = 'continuous',
-    shadows = {{y = 6, blur = 16, color = '#50000000'}},
-    outline = {width = 2, color = '#FF8FB0FF', offset = 3},
-}
-
-local field = {
-    background = '#FFF4F6FA',
-    radius = 10,
-    border = {width = 1, color = '#FFB0BAC8', bottom = {width = 2, color = '#FF457B9D'}},
-    shadows = {{y = 2, blur = 6, color = '#30000000', inset = true}},
-}
-
-local ticket = {
-    background = '#FFFFF1D6',
-    radius = {{28, 14}, 0, {28, 14}, 0},
-    cornerShape = {'round', 'cut', 'round', 'cut'},
-    border = {width = 3, color = '#FFE76F51', style = 'dashed', align = 'center'},
-}
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawBox({100, 100, 240, 64}, button)
-        graphics2d.drawBox({100, 200, 320, 56}, field)
-        graphics2d.drawBox({100, 300, 280, 140}, ticket)
-    end,
-})
-```
-
-### graphics2d.drawGlass(rect, options)
-
-Draws a surface of glass in a shape over what lies behind it: what the canvas drew before it and what the canvases before that canvas drew into the same destination this frame. The image behind the shape shows blurred, with its saturation and brightness changed, a tint mixed over it, a rim of light along the edge and a bend near the edge like the rim of a lens. A glass with only the defaults is a plain backdrop blur, such as the blurred bar behind a menu. The [effects guide](../graphics/effects.md) explains how glass works, what it costs and how to write effects of your own on it. The argument `rect` is the area of the shape before it turns, and `options` is optional and takes the options of the glass, the options of [`drawShape`](#graphics2ddrawshaperect-options) but `texture`, and the keys of the [draw order](#draw-order):
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `blur` | number | `16` | Blurs the image behind over this radius in units of the canvas. The value `0` keeps it sharp. |
-| `saturation` | number | `1` | Scales the colors away from their gray. The value `0` makes them gray and values above 1 make them richer. |
-| `brightness` | number | `1` | Multiplies the colors. Values above 1 make the glass lighter. |
-| `tint` | Color | `'#00000000'` | Mixed over the image behind by its alpha, such as a white haze of frosted glass. |
-| `rim` | number | `0` | Brightens a band along the edge as if light caught it, strongest where the edge faces the top-left, from 0 for none to 1. |
-| `rimWidth` | number | `2` | The width of the band of the rim, at least one pixel. |
-| `refraction` | number | `0` | Bends the image near the edge. The edge shows what lies this far past it, and the bend fades inward over three times the distance. |
-| `filter` | list | none | A [filter](#filters) for the image behind, such as `{{blur = 12}, {grayscale = 0.5}}`. Its colors grade the image after the saturation and the brightness, and its blur replaces `blur`. A glass takes no drop shadow. |
-
-The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
-
-A [material](#material) in the options replaces the look of the glass with a shader of the app. The shader runs as its `shape` program and reads the image behind the glass with `haylen_backdrop(shift)`, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The image behind is ready up to `refraction` units past the edge of the shape, so a material that reads farther sets `refraction` to how far it reads.
-
-Each glass ends the pass of its destination, renders what lies behind it into smaller images and draws in a new pass, so it costs a few passes over its own area whatever its blur, and nothing over the rest of the screen. A screen whose canvases hold glass draws into an image of its own, which reaches the swapchain at the end of the frame. A glass in a [group or mask](#groups-and-masks) reads what the group drew before it. A glass in a canvas with ambient light raises `A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.`.
-
-A shape with a `texture` raises `Unknown option "texture".`. A negative radius, border width or softness raises `A glass needs corner radii, a border width and a softness of zero or more.`. A negative `blur`, `saturation`, `brightness`, `rimWidth` or `refraction` raises `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.`, and a `rim` outside 0 to 1 raises `A glass needs a rim from 0 to 1.`. A filter with a drop shadow raises `The option "filter" of a glass takes no drop shadow, since a glass shows what lies behind it.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        for index = 0, 9 do
-            graphics2d.drawCircle(-450 + index * 100, math.sin(haylen.elapsed() + index) * 200, 60, '#FFE8A33D')
-        end
-    end,
-    ui = function(self)
-        graphics2d.beginScreen()
-        -- A bar of frosted glass with a rim of light and a bend at its edge.
-        graphics2d.drawGlass({60, 60, 1800, 140}, {radius = 40, blur = 24, saturation = 1.6, tint = '#33FFFFFF', rim = 0.6, refraction = 10})
-        -- A plain backdrop blur behind a panel.
-        graphics2d.drawGlass({60, 760, 600, 260}, {radius = 24, blur = 32})
-    end,
-})
-```
-
-### graphics2d.drawPolygon(points, color, order)
-
-Fills a simple polygon, convex or concave, given as a list of points in either winding. The fill stops half a pixel of the destination inside the outline, and a fringe fades it out to half a pixel outside. So its edges cover the pixels they cross like the edges of shapes. Fewer than three points draw nothing.
-
-In place of the points it takes a shape of the [`m.polygon`](math.md#polygon-operations) functions: a list of outlines, each a list of points. An outline wound opposite to the outline around it cuts a hole, and the edge of the hole fades into the hole. Outlines that share an edge, such as the convex pieces of `m.polygon.decompose` or the outlines of a [terrain](physics2d.md#terrainoutlines), fill up to it without a fringe. So the whole shape fades only along its outer outline and its holes, and its pieces join without a seam. A table that is not a list of points or outlines raises the `bad argument` error of Lua.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local frame = m.polygon.subtract({{100, 100}, {400, 100}, {400, 300}, {100, 300}}, {{160, 160}, {340, 160}, {340, 240}, {160, 240}})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawPolygon(frame, '#FF4080FF')
-    end,
-})
-```
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawPolygon({{200, 100}, {300, 300}, {200, 220}, {100, 300}}, '#FFE0A030')
-    end,
-})
-```
-
-### graphics2d.drawPolyline(points, thickness, color, closed, order)
-
-Draws line segments through `points`, `thickness` units wide. When `closed` is `true`, a last segment joins the final point to the first one. The segments are one [stroke](#graphics2ddrawstrokepoints-options) that turns in miters, which become bevels past four widths. So the edges fade over one pixel of the destination, and a translucent polyline covers each pixel once, also at its turns. A thickness of 0 or less draws nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawPolyline({{100, 100}, {300, 120}, {260, 300}}, 2, '#FFFFFFFF', true)
-    end,
-})
-```
-
-### graphics2d.drawStroke(points, options)
-
-Draws a line through `points`, with joins, caps, a width and a color for each point, a texture along its length and dashes. The points are a flat list `{x1, y1, x2, y2, ...}` or a [`FloatBuffer`](collections.md#float-buffers) of the same pairs. Points that repeat the point before them are dropped. In place of the points it takes a [`Spline2D`](math.md#spline2d), such as a Bézier curve. It flattens the spline so the curve stays within a quarter pixel of the destination at any zoom, closed when the spline is, with one `width` and one `color` and without `count`. The table `options` is optional and also takes the keys of the [draw order](#draw-order):
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `count` | integer | every point | The number of points to draw from the start, so a buffer of a fixed size holds a line that grows. |
-| `width` | number | `1` | The width of the stroke. |
-| `widths` | list or FloatBuffer | none | One width for each point, which replaces `width` and blends along each segment, such as a brush stroke or a tapered rope. |
-| `color` | Color | white | The color of the stroke. |
-| `colors` | list of Color | none | One color for each point, blended along each segment. |
-| `join` | string | `'miter'` | How segments meet: `'miter'`, `'round'` or `'bevel'`. |
-| `cap` | string | `'butt'` | How the ends look: `'butt'`, `'round'` or `'square'`, which reaches half the width past the end. |
-| `miterLimit` | number | `4` | A miter longer than this many widths becomes a bevel. It must be 1 or more. |
-| `closed` | boolean | `false` | Joins the last point to the first, without caps. A stroke of two points never closes. |
-| `texture` | Texture | white | The image drawn along the stroke, from its left edge at the top of the image to its right edge at the bottom. |
-| `textureMode` | string | `'stretch'` | The value `'stretch'` spans the image once over the whole length, and `'tile'` repeats it every `textureLength`, which takes a texture whose `wrap` is `'repeat'`. |
-| `textureLength` | number | `0` | The length that one copy of the image covers in tile mode, or the width times the aspect of the image when 0. |
-| `dashes` | list or FloatBuffer | none | Lengths drawn and left out in turn, repeated along the stroke, where a list of an odd count repeats twice. A dash of length 0 draws the dot of a round or square cap. |
-| `dashOffset` | number | `0` | The distance into the dash pattern where the stroke starts. |
-
-These errors come from strokes:
-
-| Error | Cause |
-| --- | --- |
-| `A stroke along a spline draws the whole curve, without "count".` | A spline has a `count`. |
-| `A stroke along a spline takes one width and one color, without widths or colors for each point.` | A spline has `widths` or `colors`. |
-| `A stroke needs at least two points.` | Fewer than two points draw. |
-| `The stroke draws <count> points of the <total> it was given.` | The `count` is past the points given. |
-| `The points are x and y pairs, and <count> numbers leave one alone.` | The list holds an odd count of numbers. |
-| `The points are a list of numbers or a float buffer.` | The points are another type. The same message names the `widths` or the `dashes`. |
-| `The points are a list of numbers, and entry <index> is not a number.` | An entry of the list is not a number. The same message names the `widths` or the `dashes`. |
-| `A stroke has one width for each of its <count> points, or none.` | The `widths` have another count. |
-| `A stroke has one color for each of its <count> points, or none.` | The `colors` have another count. |
-| `A stroke needs finite widths and a texture length of zero or more and a miter limit of 1 or more.` | A width is negative or infinite, the texture length is negative, or the miter limit is under 1. |
-| `A dash pattern needs lengths of zero or more that add up to more than zero, and a finite offset.` | The pattern has no length. |
-| `A dash pattern makes more than 65536 dashes along the stroke.` | The pattern cuts the stroke too finely. |
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local rope = assets.texture('effects/rope.png', {wrap = 'repeat'})
-local curve = m.spline2d({{100, 640}, {300, 520}, {500, 700}, {700, 580}}, {kind = 'bezier'})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawStroke({100, 500, 300, 420, 500, 520, 700, 440}, {width = 12, join = 'round', cap = 'round', color = '#FF40C0FF'})
-        graphics2d.drawStroke({100, 200, 400, 120, 700, 200}, {width = 16, texture = rope, textureMode = 'tile', layer = 1})
-        graphics2d.drawStroke({100, 300, 700, 300}, {widths = {2, 20}, colors = {'#FFFFFF00', '#FFFFFFFF'}, dashes = {24, 12}, cap = 'round'})
-        graphics2d.drawStroke(curve, {width = 6, cap = 'round', color = '#FFF2B23A'})
-    end,
-})
-```
-
 ## Mesh
 
 A mesh is a set of textured triangles. Draw triangles once with `graphics2d.drawMesh`, or keep a `Mesh` with its texture, its vertices and its triangles between draws. A deformation reads the rest positions once with `mesh:readPositions`. Then it writes the moved ones every frame with `mesh:setPositions`, one call each across the Lua boundary. A draw copies the vertices into the streaming buffer of the renderer without building anything again.
@@ -3473,163 +4134,6 @@ local leaf = graphics2d.newPath()
 leaf:moveTo(0, 0):quadraticTo(60, -50, 120, 0):quadraticTo(60, 50, 0, 0):close()
 local shape, closed = leaf:outlines(0.5)
 print(#shape, closed[1], m.polygon.area(shape))
-```
-
-## Text
-
-Plain text draws with a font or a font family, shaped in every script and ordered in its direction, as the [text guide](../graphics/text.md#scripts-and-directions) explains.
-
-### graphics2d.drawText(font, text, x, y, style)
-
-Draws the UTF-8 `text` with `font`, a `Font` or a `FontFamily`, or with the default font of the engine when `font` is `nil`. The anchor point of the text block sits at `x`, `y`, and the rotation turns the block around that point. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order).
-
-- A family draws every character its regular face lacks with the first fallback that has it, which is how one string mixes Latin, Arabic, Devanagari or CJK text.
-- A TrueType font is shaped by HarfBuzz and drawn from a signed distance field, so it stays sharp at any size, with the ligatures, joining forms, conjuncts and marks of every script. A bitmap font draws its own images, pixel for pixel at its native size.
-- Every line is ordered for display by the Unicode bidirectional algorithm, so right-to-left text reads from the right and keeps numbers and Latin words in their own order.
-- The character `\n` starts a new line, and so do `\r`, `\r\n`, which counts as one, and the other paragraph separators of Unicode, such as U+2029. Tabs and other control characters draw nothing and take no room.
-- Lines wrap where the Unicode line breaking rules allow, which includes between Chinese and Japanese characters and between Thai phrases.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Victory!', 960, 300, {
-            size = 96,
-            color = '#FFFFE070',
-            outlineWidth = 4,
-            outlineColor = '#FF402000',
-            shadowOffset = {6, 6},
-            shadowColor = '#80000000',
-            anchor = {0.5, 0.5},
-        })
-        graphics2d.drawText(nil, 'A long message that wraps inside the panel.', 960, 420, {size = 32, maxWidth = 400, align = 'center', anchor = {0.5, 0}})
-        -- A name that runs long shrinks to fit its plate, and a long story shrinks until it fits its box.
-        graphics2d.drawText(nil, 'Captain Marigold of the Northern Sea', 960, 560, {size = 48, maxWidth = 360, wrap = false, minScale = 0.5, anchor = {0.5, 0.5}})
-        graphics2d.drawText(nil, 'The tide rose over the reef while the crew counted the coins of the old wreck.', 960, 640, {size = 40, maxWidth = 420, maxHeight = 120, minScale = 0.4, anchor = {0.5, 0}})
-    end,
-})
-```
-
-A family with fallbacks for other scripts draws them in the same call:
-
-```lua
-local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local family = graphics.newFontFamily({
-    regular = graphics2d.defaultFont(),
-    fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')},
-})
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawText(family, 'مرحبا بالعالم، رقم 42 (Harbor)', 1200, 200, {size = 40, maxWidth = 600, language = 'ar'})
-        graphics2d.drawText(family, 'Order 7: السعر 42', 100, 300, {size = 40, direction = 'leftToRight'})
-        graphics2d.drawText(family, 'नमस्ते दुनिया', 100, 400, {size = 40, language = 'hi', bold = true, italic = true, underline = true, strike = false, rotation = 0.05, scale = {1.1, 1}, lineSpacing = 1.4, lineHeight = 'natural', outlineWidth = 0, shadowBlur = 0, pixelSnap = false})
-    end,
-})
-```
-
-### graphics2d.drawText(layout, x, y, style)
-
-Draws a `TextLayout` that [`text.layout`](text.md#textlayoutfont-text-style) shaped, without shaping it again. The anchor point of the text block sits at `x`, `y`. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order). The style of the layout gave its size, wrap and alignment, so the style of the draw gives only the paint: `color`, `outlineWidth`, `outlineColor`, `shadowOffset`, `shadowColor`, `shadowBlur`, `gradient`, `anchor`, `scale`, `rotation` and `pixelSnap`. A frame that draws the same layouts as the frame before it allocates nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-local text = require('haylen.text')
-
-local score = text.layout(nil, 'Score 1200', {size = 48})
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawText(score, 42, 42, {color = '#80000000'})
-        graphics2d.drawText(score, 40, 40, {color = '#FFFFD166', outlineWidth = 2})
-    end,
-})
-```
-
-### Text style
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `size` | number | `32` | The font size in canvas units: the height of the em square of a TrueType font. |
-| `color` | Color | `'#FFFFFFFF'` | The text color. |
-| `outlineWidth` | number | `0` | The outline width in canvas units, where 0 draws no outline. Every outline of the text draws under every fill, so an outline never covers the letters beside it. Outlines, blurs and glows reach at most the spread of the distance field of the font, less the smoothing of small text, and bitmap fonts have none. |
-| `outlineColor` | Color | `'#FF000000'` | The outline color. |
-| `shadowOffset` | Vec2 | `{0, 0}` | The offset of the drop shadow. |
-| `shadowColor` | Color | `'#00000000'` | The shadow color. The shadow draws only when its alpha is above 0. The shadow of a bitmap font is the silhouette of its glyphs. |
-| `shadowBlur` | number | `0` | Softens the shadow over this many canvas units. |
-| `gradient` | table | none | Fills the glyphs with colors that blend from stop to stop across each line of the text, as [gradient text](../graphics/text.md#gradient-text) explains. The table takes `colors`, a list of 1 to 4 colors spread evenly, or `stops`, a list of 1 to 4 pairs of an offset from 0 to 1 and a color in increasing order, such as `{{0, '#FFFFF4C2'}, {0.5, '#FFF6C26B'}, {1, '#FF7A4A10'}}`, and `angle`, the direction in radians clockwise from the x axis, `math.pi / 2` by default, which runs from the top of each line down. The colors multiply `color`, so its alpha still fades the text. A draw with a gradient takes no `material`. |
-| `align` | string | `'start'` | The alignment of each line inside the block. The values `'start'` and `'end'` are the sides where the lines of the paragraph begin and end: left and right for left-to-right text and the other way around for right-to-left text. The values `'left'`, `'center'` and `'right'` are fixed sides, and `'fill'` stretches the spaces of every wrapped line to reach both edges and leaves the last line of a paragraph at its start. |
-| `maxWidth` | number | `0` | Wraps whole words at this width, where 0 never wraps. |
-| `wrap` | boolean | `true` | Whether lines wrap at `maxWidth`. Without wrapping every line stays whole, and `maxWidth` only bounds the box that `minScale` fits the text into. |
-| `balance` | string | `'lastLine'` | How the wrapped lines of a paragraph share its words: `'lastLine'` moves a word down so the last line never holds one word alone, `'allLines'` gives every line about the same width and `'none'` fills every line as far as it goes, as [balanced lines](../graphics/text.md#balanced-lines) explains. |
-| `maxHeight` | number | `0` | The height of the box that `minScale` fits the text into, where 0 bounds no height. |
-| `minScale` | number above 0, at most 1 | `1` | Draws text that does not fit its box smaller, down to this share of `size`, at the largest size where it fits: wrapped lines until they fit `maxHeight`, and text that does not wrap until its widest line fits `maxWidth` and its lines fit `maxHeight`. Text that fits at `size` keeps it, and text that never fits draws at the smallest size. The fitted layout is cached like any other, so text that stays the same fits once. |
-| `lineSpacing` | number | `1.2` | The distance between lines as a multiple of the line height. |
-| `lineHeight` | string | `'natural'` | How tall the lines are: `'natural'` gives each line its own height, which also grows with glyphs whose ink reaches past the metrics of their font, such as stacked marks, and `'uniform'` gives every line the height of the tallest, so the baselines keep one step. The [text guide](../graphics/text.md#line-heights) explains both. |
-| `direction` | string | `'auto'` | The direction of every paragraph: `'auto'` takes the direction of its first strong letter, and `'leftToRight'` and `'rightToLeft'` force it. It decides the order of mixed runs and the side of `'start'`. |
-| `language` | string | `''` | The BCP 47 language tag of the text, such as `'ar'`, `'fa'`, `'ur'` or `'sr'`, which the shaper uses to pick the forms a language prefers. |
-| `bold`, `italic` | boolean | `false` | With a `FontFamily`, pick its bold and italic faces or synthesize them. A `Font` synthesizes them. |
-| `underline`, `strike` | boolean | `false` | Draw a line under the text or through it, in its color, across every line it wraps into. |
-| `anchor` | Vec2 | `{0, 0}` | The point of the block placed at `x`, `y`, as a share of its size. The value `{0.5, 0.5}` centers the text. |
-| `rotation` | number | `0` | The rotation in radians. |
-| `scale` | Vec2 | `{1, 1}` | Stretches the drawn block from its anchor point on each axis, without laying the text out again. The function `graphics2d.measureText` returns the stretched size for the same style. |
-| `pixelSnap` | boolean | `false` | Moves every line so its left edge lands on a whole pixel of the destination, centered and right-aligned lines included, and puts its baseline on a whole pixel row. This keeps small text crisp and stops it from shimmering as it moves. It applies when neither the text nor the view of its canvas turns, and it never changes the layout. |
-| `ligatures` | boolean | `true` | Joins letters such as f and i into one glyph where the font has a ligature for them, which suits prose. The value `false` keeps a glyph for every letter, which code, file names and the names of functions need. |
-| `code` | boolean | `false` | Lays the text out as code, which keeps a glyph for every letter and breaks lines only between tokens, never inside a string that fits on a line or after the indentation of a line, as [code](../graphics/text.md#code) explains. |
-
-A wrong `gradient` raises one of these errors:
-
-| Error | Cause |
-| --- | --- |
-| `A text gradient is a table with "stops" or "colors", such as {colors = {'#FFFFE9A0', '#FFC8861E'}}.` | The value is not a table. |
-| `A gradient takes its colors from either "stops" or "colors".` | The table has both keys, or neither. |
-| `A text gradient holds at most 4 color stops.` | The list has more than 4 entries. |
-| `A gradient needs at least one color stop.` | The list is empty. |
-| `The stops of a gradient are a list of offset and color pairs, such as {{0, '#FF000000'}, {1, '#FFFFFFFF'}}.` | A stop is not a pair. |
-| `The stops of a gradient need offsets from 0 to 1 in increasing order.` | An offset is out of range or out of order. |
-| `The angle of a text gradient must be a finite number of radians.` | The angle is infinite or not a number. |
-| `A text with a gradient does not take a material.` | The draw also has a `material`. |
-| `Unknown option "<key>".` | The table has another key. |
-
-A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`. A `minScale` out of range raises `The "minScale" of a text style is a share of its size above 0 and at most 1.`.
-
-### graphics2d.measureText(font, text, style)
-
-Returns the width and height of the text block that `graphics2d.drawText` would draw with the same arguments. The argument `font` can be a `Font`, a `FontFamily` or `nil` for the default font. Only the layout keys of `style` and its `scale` change the result, and its draw order keys change nothing.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        local width, height = graphics2d.measureText(nil, 'Paused', {size = 64})
-        graphics2d.drawRect({960 - width / 2 - 20, 500 - 10, width + 40, height + 20}, '#C0000000')
-        graphics2d.drawText(nil, 'Paused', 960 - width / 2, 500, {size = 64, layer = 1})
-    end,
-})
-```
-
-### graphics2d.defaultFont()
-
-Returns the `Font` that the engine uses when a text function receives `nil` as its font.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local font = graphics2d.defaultFont()
-print(font:lineHeight(24))
 ```
 
 ## RichText
@@ -4065,406 +4569,6 @@ for _, patch in ipairs(panel:layout({0, 0, 300, 120}, 0.5)) do
 end
 ```
 
-## Vector images
-
-A [`VectorImage`](graphics.md#vectorimage) of `haylen.graphics` draws sharp at any size and zoom. The [rendering guide](../2d/graphics.md#vector-images) explains how the engine rasterizes it at the scale it covers and keeps the rasters in a vector atlas.
-
-### graphics2d.drawVector(image, x, y, options)
-
-Draws a vector image with its pivot at `x`, `y`, at its own size unless the options give one. The table `options` takes the keys of [`graphics2d.draw`](#graphics2ddrawtexture-x-y-options) but `source`, `partColors` and `effect`. A `partMask` raises `A vector image draws without a part mask.`, and an image without a document raises `Cannot draw a vector image without a document.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-
-local heart = assets.vectorImage('icons/heart.svg')
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        for index = 1, 8 do
-            local size = 16 * index
-            graphics2d.drawVector(heart, 40 + index * index * 12, 200, {width = size, height = size, color = '#FFFF8080', rotation = math.sin(haylen.elapsed()) * 0.2})
-        end
-    end,
-})
-```
-
-## Groups and masks
-
-A group draws everything between its two calls into an image, which then draws as one. So the parts of a character, a panel or an effect that overlap fade together instead of showing each other through. A mask draws its content only inside, or outside, a shape drawn with any draws. It goes through the coverage of the shape, so soft and smooth edges stay soft. The [rendering guide](../2d/graphics.md#groups-and-masks) explains what they cost. Groups and masks nest, and a canvas that ends, or a frame, closes the groups and masks it left open.
-
-### graphics2d.beginGroup(options)
-
-Starts a group in the open canvas. The group sorts its draws among themselves like a canvas of its own. It draws its image at the place its options give among the draws of the canvas. The image is unlit and has no post-processing of its own, even in a canvas that has them. The clips of the canvas apply to the image and not to the draws inside, which start without clips. The table `options` is optional and also takes the keys of the [draw order](#draw-order) but `material`:
-
-| Option | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `opacity` | number | `1` | The opacity of the whole image, from 0 to 1. |
-| `dither` | number | `0` | Shows the opacity as a pattern of square cells of this size in units of the canvas, each of which shows whole or not at all, in the ordered pattern of four by four cells. The pattern stays put on what the canvas shows, so it moves with the world. The value `0` blends the opacity smoothly. |
-| `filter` | list | none | A [filter](#filters) of the image, such as `{{blur = 4}, {saturate = 0.5}}`. |
-| `mask` | table | none | A [mask](#group-masks) that cuts the image by a gradient or a texture. |
-
-The image composites with the `blend` of the options, plain transparency by default. A blend from `'overlay'` on mixes the image with what the canvas drew below the group, as a layer of a drawing program does. A canvas with ambient light cannot do that and raises `A group that blends with what lies below draws in a canvas without ambient light.`. A group with `'opaque'` replaces everything below it with its image, transparent parts included. An opacity outside 0 to 1 raises `A group needs an opacity from 0 to 1.`, and a negative dither raises `A group needs a dither of zero or more.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local fade = 1
-
-scene.push({
-    update = function(self, dt)
-        fade = math.max(0, fade - dt * 0.2)
-    end,
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.beginGroup({opacity = fade, layer = 1})
-        graphics2d.drawCircle(300, 120, 50, '#FFFF8040')
-        graphics2d.drawCircle(340, 120, 50, '#FFFF8040')
-        graphics2d.endGroup()
-    end,
-})
-```
-
-### Filters
-
-A filter changes what a group shows of what it drew. It is a list of functions, each a table with one key that names it, and they apply in their order, as the filters of a drawing program do:
-
-| Function | Value | Meaning |
-| --- | --- | --- |
-| `blur` | number | Blurs the image over this radius in units of the canvas. |
-| `brightness` | number | Multiplies the colors. The value `1` keeps them, `0` makes them black and values above 1 make them lighter. |
-| `contrast` | number | Moves the colors away from the middle gray. The value `1` keeps them and `0` makes them all gray. |
-| `saturate` | number | Scales the colors away from their gray. The value `1` keeps them, `0` makes them gray and values above 1 make them richer. |
-| `grayscale` | number | Turns the colors gray, from `0`, which keeps them, to `1`. |
-| `sepia` | number | Turns the colors brown like an old photograph, from `0` to `1`. |
-| `invert` | number | Inverts the colors, from `0` to `1`, where `0.5` makes them all gray. |
-| `hueRotate` | number | Turns every hue by an angle in radians. |
-| `colorMatrix` | list | Twenty numbers, four rows of five. Each row gives the red, green, blue or alpha of the result as the sum of the red, green, blue and alpha of the color, each by its number, and the fifth number. |
-| `dropShadow` | table | A shadow of the shape of the image under it, with `x` and `y`, the offset in units of the canvas, `blur`, its radius, and `color`, black by default. |
-
-The color functions fold into one color matrix, blurs add up into one blur and the shadow stays apart, so a long list costs as much as one function of each kind. The colors grade the image first, the blur blurs the graded image and the shadow falls under the blurred one. A filter takes one drop shadow, so a second shadow is a group inside another group with a shadow of its own. A group with only colors costs nothing more than a plain group. A blur and a blurred shadow each render the image into smaller images over the area the group drew, as a [glass](#graphics2ddrawglassrect-options) does, so their cost follows that area and not the blur. The [rendering guide](../2d/graphics.md#filters-and-masks-of-groups) explains the cost on modest GPUs.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local photo = require('haylen.assets').texture('images/photo.png')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.beginGroup({filter = {{sepia = 0.6}, {contrast = 1.2}, {dropShadow = {y = 8, blur = 16, color = '#66000000'}}}})
-        graphics2d.drawShape({40, 40, 320, 200}, {radius = 16, texture = photo})
-        graphics2d.endGroup()
-    end,
-})
-```
-
-An item that is not a table raises the error of a wrong item type. A table that names no function, or more than one, raises `Item <n> of the option "filter" must name one filter function, such as {blur = 4}.` or `Item <n> of the option "filter" must name one filter function, and it names more.`, and an unknown name raises `Item <n> of the option "filter" names the unknown filter function "<name>".` with the names. A filter that is no list, such as `{blur = 4}`, raises `The option "filter" takes a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}.`. A negative amount raises `The filter function "<name>" needs an amount of zero or more.`, and an amount of `grayscale`, `invert` or `sepia` past 1 adds `, up to 1`. A shadow with a negative blur raises `A drop shadow needs a finite offset and a blur of zero or more.`, a second shadow raises `A filter takes one drop shadow. Draw the group inside another group to give it a second one.`, and a color matrix of another length raises `The filter function "colorMatrix" takes a list of 20 numbers, four rows of five for the red, green, blue and alpha of the result.`.
-
-### Group masks
-
-The `mask` of a group cuts its image by a gradient or a texture over an area, without a shape function of [`graphics2d.pushMask`](#graphics2dpushmaskdrawshape-options). The alpha of the gradient or the texture covers the image, so a gradient from white to transparent fades a list out at its end. The mask cuts the image before its filter, so a blurred and masked group blurs the cut edge too. The table takes these keys:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `area` | Rect | `{0, 0, 0, 0}` | Where the gradient or the texture lies, in units of the canvas. |
-| `gradient` | table | none | A gradient table, as [`image:fillGradient`](graphics.md#imagefillgradientgradient-area) takes it, laid over the area. |
-| `image` | Texture | none | A texture stretched over the area. |
-| `mode` | string | `'inside'` | `'inside'` shows the image where the mask covers, and `'outside'` where it does not. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.beginGroup({mask = {area = {40, 40, 300, 400}, gradient = {angle = math.pi / 2, colors = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}}}})
-        for row = 0, 9 do
-            graphics2d.drawText(nil, 'Row ' .. row, 60, 60 + row * 40, {size = 24})
-        end
-        graphics2d.endGroup()
-    end,
-})
-```
-
-A mask that is not a table raises `The option "mask" of a group takes a table, such as {area = rect, gradient = {colors = {'#FFFFFFFF', '#00FFFFFF'}}}.`, and a mask with both a gradient and a texture, or with neither, raises `The mask of a group needs a gradient or an image, and only one of them.`.
-
-### graphics2d.endGroup()
-
-Ends the group that the last `graphics2d.beginGroup` began and draws its image. A call without an open group raises `The "endGroup" call has no matching "beginGroup".`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRect({100, 100, 400, 300}, '#FF3A7D44')
-        graphics2d.beginGroup({blend = 'overlay'})
-        graphics2d.drawCircle(300, 250, 120, '#FFFFC080')
-        graphics2d.endGroup()
-    end,
-})
-```
-
-### graphics2d.pushMask(drawShape, options)
-
-Calls the function `drawShape` at once to draw the shape of a mask with any draws, such as circles, sprites, text or meshes. Then everything until `graphics2d.popMask()` draws only inside that shape, or outside it with `mode = 'outside'`, as for round avatars, reveals, fog of war and shaped panels. The masked draws composite as one image like a group. The table `options` is optional and takes `mode`, `'inside'` by default or `'outside'`, `dither` and the keys of the [draw order](#draw-order) but `material`. A `dither` above 0 shows the coverage of the shape as a pattern of square cells of that size in units of the canvas, like the `dither` of a group, so the soft edge of a shape turns into a pattern of whole pixels, such as a tree that dissolves into a dither around a character behind it. A negative dither raises `A mask needs a dither of zero or more.`. In C++, `Renderer2D::pushMask(options)` begins the shape with a `Renderer2D::MaskOptions`, `Renderer2D::endMaskShape()` ends it and `Renderer2D::popMask()` ends the content.
-
-The function `drawShape` cannot yield. An error that it raises goes on with its whole stack, and the mask it began ends with empty content as the error leaves `pushMask`, so the draws after a protected call that catches the error draw as they would without the mask. Inside a coroutine that the error ends, the mask ends when the coroutine closes.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local portrait = assets.texture('ui/portrait.png')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.pushMask(function()
-            graphics2d.drawCircle(120, 120, 64, '#FFFFFFFF')
-        end)
-        graphics2d.draw(portrait, 120, 120)
-        graphics2d.popMask()
-    end,
-})
-```
-
-### graphics2d.popMask()
-
-Ends the content of the mask that the last `graphics2d.pushMask` began and draws it. A call without an open mask raises `The "popMask" call has no matching "pushMask" whose shape ended with "endMaskShape".`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRect({0, 0, 1920, 1080}, '#FF3A7D44')
-        -- Fog of war covers everything outside the circle the player sees.
-        graphics2d.pushMask(function()
-            graphics2d.drawCircle(960, 540, 300, '#FFFFFFFF')
-        end, {mode = 'outside', layer = 5})
-        graphics2d.drawRect({0, 0, 1920, 1080}, '#E0000000')
-        graphics2d.popMask()
-    end,
-})
-```
-
-## Components of nodes
-
-The components `sprite2d`, `text2d` and `frame2d` of [2D nodes](nodes2d.md#components-of-2d-nodes) name their textures and fonts by their package paths. These functions hand them what code made, such as a texture drawn into a render target, a font that the app built or a sprite with an effect, which a saved description leaves out. A component of another type raises `This call needs a component of the type "<type>".`.
-
-### graphics2d.sprite(component)
-
-Returns a copy of the [`Sprite`](#sprite) that a `sprite2d` component shows.
-
-### graphics2d.setSprite(component, sprite)
-
-Shows a copy of the [`Sprite`](#sprite) in a `sprite2d` component, with what its properties do not describe, such as its effect or its material.
-
-### graphics2d.setTexture(component, texture)
-
-Shows a texture in a `sprite2d` or a `frame2d` component. The `texture` property of the component then names the package path of the texture, or nothing for a texture made in code, and a new path in it loads that texture instead.
-
-### graphics2d.setFont(component, font)
-
-Draws the text of a `text2d` component in a font. No font raises `A text component needs a font.`.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local nodes2d = require('haylen.nodes2d')
-
-local tree = nodes2d.newTree()
-local card = tree:add({components = {sprite2d = {size = {64, 96}}}})
-local sprite = card:component('sprite2d')
-graphics2d.setTexture(sprite, graphics.whiteTexture())
-local copy = graphics2d.sprite(sprite)
-copy.flash = '#80FFFFFF'
-graphics2d.setSprite(sprite, copy)
-local title = tree:add({y = -60, components = {text2d = {text = 'Ace'}}})
-graphics2d.setFont(title:component('text2d'), graphics2d.defaultFont())
-```
-
-## Image blends
-
-An image blend mixes two textures through a pattern, such as the shader-based scene transitions do. Custom transitions and effects can use it too.
-
-### graphics2d.drawImageBlend(from, to, rect, options)
-
-Draws the textures `from` and `to` over `rect`, mixed through a pattern that `progress` advances from `from` at 0 to `to` at 1. The textures of render targets sample upright on every graphics API. Both textures are required, and one that is missing raises `An image blend needs a texture to blend from and one to blend to.`. The table `options` also takes the keys of the [draw order](#draw-order) but `material`:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `pattern` | string | `'dissolve'` | The pattern `'dissolve'` switches cells in random order with a soft edge, `'pixelate'` breaks `from` into growing blocks and brings `to` back out of them, and `'radial'` sweeps a hand clockwise from twelve o'clock. The pattern `'iris'` closes a circle on `from` to the color and opens it on `to`, and `'pageTurn'` curls `from` away like a page. The pattern `'mask'` shows `from` where `to` is opaque, or where it is transparent when `reversed`, going from `from` whole at 0 to masked at 1. |
-| `progress` | number | `0` | From 0 to 1. |
-| `center` | Vec2 | `{0.5, 0.5}` | The center of `'radial'` and `'iris'`, from `{0, 0}` at the top-left of the rectangle to `{1, 1}` at its bottom-right. |
-| `cellSize` | number | `1` | The size of the dissolve cells in pixels of `from`. |
-| `blockSize` | number | `48` | The size of the largest pixelate blocks in pixels of `from`. |
-| `color` | Color | `'#FF000000'` | The color the iris passes through. |
-| `reversed` | boolean | `false` | Sweeps the radial pattern counterclockwise, and shows `from` outside the mask of the `'mask'` pattern. |
-| `angle` | number | `0` | The direction in radians that the page turn moves toward, where 0 points right and `math.pi / 2` points down. |
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local day = graphics.newRenderTarget(320, 180)
-local night = graphics.newRenderTarget(320, 180)
-local camera = graphics2d.newCamera()
-camera.position = {160, 90}
-local time = 0
-
-scene.push({
-    update = function(self, dt)
-        time = time + dt
-    end,
-    render = function(self)
-        graphics2d.beginTarget(day, camera, {clear = '#FF87CEEB'})
-        graphics2d.drawCircle(100, 60, 30, '#FFFFE060')
-        graphics2d.beginTarget(night, camera, {clear = '#FF101830'})
-        graphics2d.drawCircle(220, 50, 20, '#FFE0E0FF')
-
-        graphics2d.beginScreen()
-        local progress = (math.sin(time) + 1) / 2
-        graphics2d.drawImageBlend(day.texture, night.texture, {100, 100, 640, 360}, {pattern = 'radial', progress = progress})
-        graphics2d.drawImageBlend(day.texture, night.texture, {800, 100, 640, 360}, {pattern = 'dissolve', progress = progress, cellSize = 4})
-        graphics2d.drawImageBlend(day.texture, night.texture, {100, 560, 640, 360}, {pattern = 'iris', progress = progress, center = {0.3, 0.4}, color = '#FFFFFFFF'})
-        graphics2d.drawImageBlend(day.texture, night.texture, {800, 560, 640, 360}, {pattern = 'pageTurn', progress = progress, angle = math.pi})
-    end,
-})
-```
-
-## Metaballs
-
-Metaballs merge nearby soft circles into one smooth shape, such as a liquid made of particles. The [rendering guide](../2d/graphics.md#metaballs) explains how the field draws.
-
-### graphics2d.drawMetaballs(points, radius, options)
-
-Adds up a soft circle of `radius` around every point into a field, and draws the surface where the field reaches the threshold. The argument `points` is a flat list of positions, `{x1, y1, x2, y2, ...}`, so thousands of points need no table each, and the `positions` of a [`physics2d`](physics2d.md) fluid fill it directly. A lone circle shows exactly its radius at the default threshold, and two circles join when they come closer than about two and a half radii. The field of each call is a render target at half the resolution of the canvas, drawn with one instanced pass. The table `options` is optional and also takes the keys of the [draw order](#draw-order) but `material`:
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `color` | Color | `'#FFFFFFFF'` | The fill of the surface. |
-| `outlineColor` | Color | `'#00000000'` | The color of the band of the field just above the threshold. |
-| `outlineWidth` | number | `0` | The width of that band in field units, where a lone circle is 1 at its center. |
-| `threshold` | number | `0.5` | The field value where the surface starts, between 0 and 1. Lower values make the shapes rounder and merge them sooner. |
-
-A radius that is not positive raises `A metaball radius must be positive.`, and a threshold outside 0 to 1 raises `A metaball threshold must be between 0 and 1.`. A negative outline width, or one that takes the threshold past 1, raises `A metaball outline width must be zero or more and keep the threshold plus the width below 1.`. An odd number of values raises a `bad argument` error that ends with `metaball positions need two numbers per point`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-local drops = {}
-
-scene.push({
-    render = function(self)
-        local time = haylen.elapsed()
-        for index = 0, 199 do
-            drops[index * 2 + 1] = math.cos(index * 2.4 + time) * math.sqrt(index) * 12
-            drops[index * 2 + 2] = math.sin(index * 2.4 + time) * math.sqrt(index) * 9
-        end
-        graphics2d.beginWorld(camera)
-        graphics2d.drawMetaballs(drops, 14, {color = '#E02080FF', outlineColor = '#FFA0E0FF', outlineWidth = 0.15, threshold = 0.5, layer = 1})
-    end,
-})
-```
-
-## Lights
-
-Lights and occluders draw only in lit canvases, world or render target canvases with `ambientLight`. The module [`haylen.lighting2d`](lighting2d.md) explains the kinds of light, blend modes, masks and shadows, and the [rendering guide](../2d/graphics.md#lighting) explains the passes.
-
-### graphics2d.drawLight(light)
-
-Draws a light into the light map of the open lit canvas, over the lights drawn before it. The argument `light` is a [`Light`](lighting2d.md#light) from `lighting2d.newLight`, which a scene makes once, or a table with the same keys. The keys are such as `type`, `x`, `y`, `radius`, `color`, `intensity`, `rotation`, `innerAngle`, `outerAngle`, `height`, `blend`, `itemMask`, `layerMin`, `layerMax` and the shadow settings. Disabled lights draw nothing. Lights drawn one after another with the same blend mode and texture draw in one call, so draw the lights of one kind together.
-
-Drawing a light in any other canvas raises `Lights can only be drawn in a lit canvas, a world or render target canvas with ambient light.`. A value out of its range raises an error such as `A light intensity must be zero or positive.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local haylen = require('haylen')
-local lighting2d = require('haylen.lighting2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-local beam = lighting2d.newLight({type = 'spot', x = 150, y = 50, radius = 400, rotation = 2.5, innerAngle = 0.3, outerAngle = 0.6, color = '#FF60A0FF', intensity = 1.5})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera, {ambientLight = '#FF202040'})
-        graphics2d.drawRect({-400, -300, 800, 600}, '#FF5A8A50')
-        graphics2d.drawLight({x = -100, y = 0, radius = 200, color = '#FFFFB060', intensity = 0.85 * lighting2d.flicker(haylen.elapsed())})
-        graphics2d.drawLight(beam)
-    end,
-})
-```
-
-### graphics2d.drawOccluder(occluder)
-
-Draws an outline that blocks the lights with shadows of the open lit canvas. The argument `occluder` is an [`Occluder`](lighting2d.md#occluder) from `lighting2d.newOccluder`, or a table with its keys `points`, `closed`, `cull`, `mask`, `x`, `y`, `rotation`, `scaleX` and `scaleY`. Drawing an occluder outside a lit canvas raises `Occluders can only be drawn in a lit canvas, a world or render target canvas with ambient light.`, and too few points raise `An occluder needs at least 2 points, and 3 when it is closed.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera, {ambientLight = '#FF101018'})
-        graphics2d.drawRect({-400, -300, 800, 600}, '#FF707070')
-        graphics2d.drawRect({40, -30, 60, 60}, '#FF403028', {layer = 1})
-        graphics2d.drawOccluder({points = {40, -30, 100, -30, 100, 30, 40, 30}, cull = 'counterClockwise'})
-        graphics2d.drawOccluder({points = {{-200, 100}, {-100, 140}}, closed = false})
-        graphics2d.drawLight({x = -150, y = 0, radius = 500, shadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})
-    end,
-})
-```
-
-### graphics2d.lightTexture()
-
-Returns the radial falloff `Texture`, 128 by 128 pixels, that `graphics2d.drawLight` uses when a light has no texture of its own. It is white, with an alpha that fades from the center to the edge, which also suits glows and soft shadows.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local glow = graphics2d.newSprite(graphics2d.lightTexture(), {x = 960, y = 540, width = 400, height = 400, color = '#80FFD080', blend = 'additive'})
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        glow:draw()
-    end,
-})
-```
-
-### graphics2d.hdrLighting()
-
-Tells whether light maps hold light in floating point, which lets lights brighter than 1 brighten the scene beyond its unlit colors. It is `true` where the GPU device renders, blends and filters floating-point targets, and otherwise light stops at 1.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local glare = graphics2d.hdrLighting() and 3 or 1
-print('The sun shines with intensity ' .. glare)
-```
-
 ## Material
 
 A `Material` shades draws with a custom shader and holds values for the uniforms and textures of the shader, which it sets by the names the shader declares them with. The `material` key of a [draw order](#draw-order), of a sprite and of the `materials` of a post-process applies it. A draw copies the values when it is made. The [shader guide](../graphics/shaders.md) explains how to write and compile shaders. Materials compare equal with `==` when they are the same material.
@@ -4553,110 +4657,6 @@ local graphics2d = require('haylen.graphics2d')
 
 local shine = graphics2d.newMaterial(assets.shader('shaders/shine.shader'), {speed = 3})
 print(shine:get('speed'), shine:get('glint'), shine.shader.name)
-```
-
-## Statistics and inspection
-
-### graphics2d.stats()
-
-Returns a table with the counters of the renderer for the current frame. The draw counters grow while the frame is recorded, and the GPU counters are filled when the frame is submitted. So read them in `update` to see the totals of the frame before.
-
-| Key | Meaning |
-| --- | --- |
-| `canvases` | Canvases begun. |
-| `passes` | GPU render passes. |
-| `drawCalls` | GPU draw calls. |
-| `sprites` | Quads submitted: sprites, batch sprites, glyphs and particles. |
-| `instances` | Sprite instances uploaded to the GPU. |
-| `vertices` | Mesh and polygon vertices uploaded. |
-| `indices` | Mesh and polygon indices uploaded. |
-| `lights` | Lights drawn. |
-| `occluders` | Occluders drawn. |
-| `shadows` | Shadow maps cast, one per light with shadows. |
-| `textureSwitches` | Texture changes between draw calls. |
-| `uploadedBytes` | Bytes uploaded to GPU buffers and to the textures that change in place, such as the atlases of fonts and of the UI and dynamic textures. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local log = require('haylen.log')
-local scene = require('haylen.scene')
-
-scene.push({
-    update = function(self, dt)
-        local stats = graphics2d.stats()
-        log.debug(stats.drawCalls .. ' draw calls, ' .. stats.sprites .. ' sprites')
-    end,
-})
-```
-
-### graphics2d.drawn()
-
-Returns the textured quads and blocks of text that the open canvas holds so far, in the order they were drawn. Each entry is a table with these fields:
-
-| Field | Meaning |
-| --- | --- |
-| `x`, `y`, `width`, `height` | The bounds in the coordinates of the canvas. |
-| `text` | The value `true` for a block of text. |
-| `label` | The path of the texture of a sprite, on the first quad of each draw. |
-
-- Every sprite and every quad of a batch or a nine-slice is one entry, a baked batch is one entry, and every text draw is one block.
-- Plain shapes, such as rectangles and lines, the sprites and batches drawn with `graphics.whiteTexture()` and the draws with a distortion are left out.
-- The bounds of a block of text reach a little past its letters, by the spread of the distance field of its glyphs.
-
-It suits checks and tools that need to know where things draw, such as the bounds that the debug drawings outline. Without an open canvas it raises `No canvas is active. Call "beginWorld", "beginScreen" or "beginTarget" before drawing.`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local log = require('haylen.log')
-local scene = require('haylen.scene')
-
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawText(nil, 'Score 120', 40, 40, {size = 48})
-        for _, item in ipairs(graphics2d.drawn()) do
-            log.debug(string.format('%s at %.0f, %.0f', item.text and 'Text' or item.label, item.x, item.y))
-        end
-    end,
-})
-```
-
-### graphics2d.addCanvasOverlay(fn, options)
-
-Draws over every canvas just before it closes and returns a [`Connection`](signal.md), which ends the overlay with its `owner` too. The function `fn(kind)` runs once for each canvas of the frame, the canvases of the UI included, with the kind of the canvas, `'world'`, `'screen'` or `'target'`, and draws in the coordinates of that canvas with the clips, the tints and the layer offsets of the canvas cleared. It suits a tool that marks every canvas, such as a grid of the world or the outline of what each canvas covers, the way the debug drawings of the engine do. An overlay never runs while another overlay draws.
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `owner` | The default owner | The table or userdata whose end ends the overlay. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
--- Every world canvas shows the axes of the world through its own camera.
-local axes = {}
-graphics2d.addCanvasOverlay(function(kind)
-    if kind == 'world' then
-        graphics2d.drawLine(-1000, 0, 1000, 0, 2, '#FFFF4040')
-        graphics2d.drawLine(0, -1000, 0, 1000, 2, '#FF40FF40')
-    end
-end, {owner = axes})
-```
-
-### Picks of the inspector
-
-In development, a press on the screen picks what the app draws under it for the inspector of [`haylen.debug`](debug.md), which then shows it under its root `selected` and moves, scales and turns it with its handles. Sprites and the nodes of trees offer themselves, and any other draw takes part through its option `pick`, which names the table or the userdata that the pick selects, such as the object of the app that the draw shows. The functions [`draw`](#graphics2ddrawtexture-x-y-options), [`drawVector`](#graphics2ddrawvectorimage-x-y-options), [`drawShape`](#graphics2ddrawshaperect-options) and [`drawRect`](#graphics2ddrawrectrect-color-order), in its `order` table, take the option. The draw offers the rectangle that it covers, and the inspector edits the fields of the value, such as `x`, `y`, `rotation`, `scaleX` and `scaleY`, the way it edits a sprite. The option costs nothing while no pick runs, so a shipped app keeps it. Another type than a table or a userdata raises `The option "pick" takes the table or the userdata that the inspector selects when a press on the screen picks the draw.` while a pick runs.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local door = {x = 300, y = 200, width = 60, height = 120}
-scene.push({
-    render = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRect({door.x, door.y, door.width, door.height}, '#FF8A5A30', {pick = door})
-    end,
-})
 ```
 
 ## Errors

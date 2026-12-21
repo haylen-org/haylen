@@ -8,9 +8,11 @@ local content = require('haylen.content')
 
 In development the app plays its folder, without downloads or updates, while the delivery rules of `haylen.json` still apply, as [development](../content/loading.md#development) describes.
 
-## State
+## Functions
 
-### content.isProtected()
+### State
+
+#### content.isProtected()
 
 Returns `true` when the app plays a protected release, as a release build does, and `false` in development.
 
@@ -20,7 +22,7 @@ local content = require('haylen.content')
 print(content.isProtected() and 'A release.' or 'Development.')
 ```
 
-### content.generation()
+#### content.generation()
 
 Returns the generation of the content that plays: `1` for the content that ships with a release, the generation of its channel for an update that the app installed, and `0` in development.
 
@@ -30,7 +32,7 @@ local content = require('haylen.content')
 print('Content generation ' .. content.generation() .. '.')
 ```
 
-### content.channel()
+#### content.channel()
 
 Returns the update channel that `content.updates` of `haylen.json` names, such as `'stable'`, or `nil` for an app without a content server.
 
@@ -42,7 +44,7 @@ if content.channel() == 'beta' then
 end
 ```
 
-### content.status()
+#### content.status()
 
 Returns what the content does now:
 
@@ -65,7 +67,7 @@ scene.push({
 })
 ```
 
-### content.progress()
+#### content.progress()
 
 Returns the progress of the download of the required content or of an update, as a table with `receivedBytes` and `totalBytes`.
 
@@ -76,7 +78,7 @@ local progress = content.progress()
 print(string.format('%d of %d bytes', progress.receivedBytes, progress.totalBytes))
 ```
 
-### content.error()
+#### content.error()
 
 Returns the last failure as a table, or `nil`.
 
@@ -111,7 +113,7 @@ async.spawn(function()
 end)
 ```
 
-### content.update()
+#### content.update()
 
 Returns the update that the last check found, or `nil`. The update is a table:
 
@@ -130,7 +132,7 @@ if update then
 end
 ```
 
-### content.isLocal(path)
+#### content.isLocal(path)
 
 Returns whether every byte of an asset is on the device, by its path relative to the `content` folder, so loading it never waits for a download. An asset that does not exist counts as on the device, and loading it reports that it is missing.
 
@@ -144,7 +146,7 @@ if not content.isLocal('world/asia/maps/tokyo.tmj') then
 end
 ```
 
-### content.isGroupLocal(name)
+#### content.isGroupLocal(name)
 
 Returns whether every asset of the [preload group](assets.md#preload-groups) `name` is on the device, so preloading it reads the bytes from the device at once and never waits for a download. A group that is not defined raises `The asset group "<name>" is not defined.`.
 
@@ -158,7 +160,7 @@ if not content.isGroupLocal('asia') then
 end
 ```
 
-### content.stats()
+#### content.stats()
 
 Returns counters of the content for debugging, which the Content section of the [debug overlay](debug.md) shows too.
 
@@ -192,9 +194,9 @@ local stats = content.stats()
 print(string.format('%d files, %d shards open, %.1f KiB/s', stats.catalogFiles, stats.openShards, stats.downloadRate / 1024))
 ```
 
-## Bringing assets
+### Bringing assets
 
-### content.prefetchAsync(groupOrPaths, progress, options)
+#### content.prefetchAsync(groupOrPaths, progress, options)
 
 Brings assets onto the device without loading them, and returns a promise that resolves to `true` once every one of them is there. A later `assets.load`, `assets.loadAsync` or preload of the group reads the bytes from the device at once and only then decodes the assets into memory, so prefetching costs storage and no memory.
 
@@ -223,7 +225,7 @@ async.spawn(function()
 end)
 ```
 
-### content.addPackFolder(path)
+#### content.addPackFolder(path)
 
 Reads the shards of a pack from a folder where a store installed them, while the app runs. The assets of the pack load from then on, without a restart. A native plugin of a store that delivers packs on request, such as an asset pack that a store downloads when the player buys an expansion, calls it with the folder that the store reports. Every shard is checked against the signed manifest of the release, so a folder never brings content that the release does not name. In a release, a path that is no folder raises `The pack folder "<path>" does not exist.`. In development the folder of the app holds every pack, so the call does nothing.
 
@@ -237,7 +239,7 @@ local function packInstalled(folder)
 end
 ```
 
-### content.addPackSource(fn, options)
+#### content.addPackSource(fn, options)
 
 Adds a source of packs and returns a [`Connection`](signal.md#connection) that removes it. When the app loads an asset of a pack that the device lacks, with `assets.loadAsync`, `assets.preloadAsync` or `content.prefetchAsync`, the engine asks each source for the pack before the content server, in the order the sources were added. So the code that loads the asset never knows which store delivers it. In development the folder of the app holds every pack, so no source is asked.
 
@@ -265,11 +267,11 @@ end
 return plugin
 ```
 
-## Updates
+### Updates
 
 An app with a content server and `enabled` updates checks its channel when it starts, downloads newer content in the background and plays it from its next start, so most apps never call these functions. An app whose `content.updates` sets `enabled` to `false` decides itself when to check and download, as [updates](../content/loading.md#updates) describes.
 
-### content.checkAsync(options)
+#### content.checkAsync(options)
 
 Asks the channel for newer content and returns a promise. It resolves to a table with `generation` and `downloadBytes`, or to `nil` when the app plays the newest content. It rejects with the failure, its message and the table of [`content.error`](#contenterror), such as `manifestRollbackRejected` for a server that offers an older generation, or `manifestIncompatible` for content that needs a newer build of the app.
 
@@ -296,7 +298,7 @@ async.spawn(function()
 end)
 ```
 
-### content.downloadAsync(progress, options)
+#### content.downloadAsync(progress, options)
 
 Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits.
 
@@ -318,7 +320,7 @@ async.spawn(function()
 end)
 ```
 
-### content.apply()
+#### content.apply()
 
 Starts the app again on the update that `content.downloadAsync` installed, at the end of the frame. It raises `No content update is ready to apply. Download one first.` when none is ready.
 
@@ -337,7 +339,7 @@ async.spawn(function()
 end)
 ```
 
-### content.cancel()
+#### content.cancel()
 
 Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt.
 

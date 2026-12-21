@@ -6,7 +6,9 @@ The module `haylen.localization` translates the texts of an app, so it can ship 
 local localization = require('haylen.localization')
 ```
 
-## How translation works
+## Functions
+
+### How translation works
 
 The module keeps a catalog of texts. Each language adds a table that maps keys, such as `menu.play`, to texts. The app asks for a key with `localization.text`, and the catalog answers with the text of the current language. The [localization guide](../core/localization.md) explains the whole system, from the files to the languages of each platform.
 
@@ -18,7 +20,7 @@ GUIs of [`haylen.ui`](ui.md) translate any text given as `{key = 'menu.play'}` o
 
 Every language tag may be written with `-` or `_` and in any case, such as `pt-BR`, `pt_BR` or `PT_br`. The module keeps it in its canonical form, as [`localization.normalizeTag`](#localizationnormalizetagtag) writes it, and returns it that way.
 
-## Language tables
+### Language tables
 
 A language table maps keys to texts. Nested tables become dotted keys, so the table below defines `menu.play`, `menu.quit`, `hud.day` and `hud.wood`. A text may hold placeholders such as `{day}`, which [`localization.text`](#localizationtextkey-arguments) fills.
 
@@ -51,9 +53,9 @@ The usual layout keeps one JSON file per language in a folder of the content, na
 }
 ```
 
-## Languages
+### Languages
 
-### localization.loadFolder(folder)
+#### localization.loadFolder(folder)
 
 Adds every `.json` file under `folder` of the content, subfolders included, as the language that its file is named after. So `locale/pt-BR.json` and `locale/pt_BR.json` both add the language `pt-BR`. Returns the list of languages in their canonical form, in the order of the sorted file paths. Other files are ignored. Each file loads as an asset of the type [`catalog`](assets.md#asset-types), so a changed file reloads its texts in development.
 
@@ -68,7 +70,7 @@ local languages = localization.loadFolder('dialogue')
 print('Loaded ' .. table.concat(languages, ', ') .. '.')
 ```
 
-### localization.loadFolderAsync(folder, options)
+#### localization.loadFolderAsync(folder, options)
 
 Loads a folder like [`localization.loadFolder`](#localizationloadfolderfolder), but first brings the files that are not on the device, as [`haylen.content`](content.md) brings assets, and returns a promise. The promise resolves with the list of languages once every file is added. A download that fails, or a file that `localization.loadFolder` refuses, rejects the promise with its message, and no file of the folder joins the catalog. A folder whose files are all on the device loads in the next frame.
 
@@ -94,7 +96,7 @@ async.spawn(function()
 end)
 ```
 
-### localization.add(language, table)
+#### localization.add(language, table)
 
 Adds a language table for `language`, a language tag in any form. When the language already exists, the table merges into it: its keys replace the same keys and add the new ones. A later table without `@direction` keeps the direction that the language already declared. A table with a wrong entry changes nothing. A language that is closer to the wanted one than the current language becomes current at once.
 
@@ -111,7 +113,7 @@ localization.add('fr', {menu = {play = 'Jouer', quit = 'Quitter'}})
 localization.add('en', {menu = {settings = 'Settings'}})
 ```
 
-### localization.languages()
+#### localization.languages()
 
 Returns the list of every language added, in the order in which each was first added. The folder of `haylen.json` adds its languages first, in the order of their file names.
 
@@ -123,7 +125,7 @@ for _, language in ipairs(localization.languages()) do
 end
 ```
 
-### localization.direction(language)
+#### localization.direction(language)
 
 Returns `'rightToLeft'` when `language` declares with `@direction` that it reads right to left, and `'leftToRight'` otherwise. Without `language`, it answers for the current language.
 
@@ -137,7 +139,7 @@ localization.add('ar', {['@direction'] = 'rightToLeft', hello = 'مرحبا'})
 print(localization.direction(), localization.direction('ar')) -- leftToRight rightToLeft
 ```
 
-## Choosing the language
+### Choosing the language
 
 The current language is the added language closest to what is wanted. While the app follows the system, what is wanted is each language of [`system.languages()`](system.md#systemlanguages) in turn, most preferred first, and the first one with a close language wins. Once the app picks a language with `localization.setLanguage`, what is wanted is that language alone, and it stays wanted when the system changes or the app adds languages. For each wanted tag the engine tries these steps in order:
 
@@ -147,7 +149,7 @@ The current language is the added language closest to what is wanted. While the 
 
 When no wanted tag finds a language, the current language is the fallback language, which is the first language added until [`localization.setFallback`](#localizationsetfallbacklanguage) or `haylen.json` names another. The event [`languageChanged`](#events) tells the app of every change of the current language.
 
-### localization.setLanguage(tag)
+#### localization.setLanguage(tag)
 
 Picks the language of the app, so the current language stops following the system. The tag may be any language tag, and the current language becomes the added language closest to it, or the fallback language. So `localization.setLanguage('pt_PT')` makes `pt-BR` current in an app that has only `pt-BR` and `en`. The choice stays while languages are added, and a language added later that is closer takes over. A text that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag).
 
@@ -161,7 +163,7 @@ if chosen then
 end
 ```
 
-### localization.followSystem()
+#### localization.followSystem()
 
 Lets the current language follow the languages of the system again, after a call of `localization.setLanguage`. Every app starts this way, unless the field `localization.language` of `haylen.json` names a language.
 
@@ -174,7 +176,7 @@ preferences.remove('game.language')
 localization.followSystem()
 ```
 
-### localization.followingSystem()
+#### localization.followingSystem()
 
 Returns `true` while the current language follows the languages of the system, and `false` once the app picked one.
 
@@ -184,7 +186,7 @@ local localization = require('haylen.localization')
 print(localization.followingSystem() and 'The language follows the device.' or 'The player picked the language.')
 ```
 
-### localization.language()
+#### localization.language()
 
 Returns the current language, or an empty string before any language is added.
 
@@ -194,7 +196,7 @@ local localization = require('haylen.localization')
 print('The language is ' .. localization.language() .. '.')
 ```
 
-### localization.setFallback(language)
+#### localization.setFallback(language)
 
 Makes `language` the fallback language, which gives the keys that the current language lacks and becomes current when no added language is close to the one wanted. A language that was never added raises `No localization table was added for "<language>".`.
 
@@ -204,7 +206,7 @@ local localization = require('haylen.localization')
 localization.setFallback('en')
 ```
 
-### localization.fallback()
+#### localization.fallback()
 
 Returns the fallback language, or an empty string before any language is added.
 
@@ -214,7 +216,7 @@ local localization = require('haylen.localization')
 print('The fallback is ' .. localization.fallback() .. '.')
 ```
 
-### localization.findBestMatch(tag)
+#### localization.findBestMatch(tag)
 
 Returns the added language closest to `tag` by the three steps of [choosing the language](#choosing-the-language), or `nil` when none matches. It never returns the fallback language for a tag that matches nothing. A text that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag).
 
@@ -226,7 +228,7 @@ localization.add('pt-BR', {})
 print(localization.findBestMatch('pt_PT'), localization.findBestMatch('de')) -- pt-BR nil
 ```
 
-### localization.normalizeTag(tag)
+#### localization.normalizeTag(tag)
 
 Returns `tag` in the canonical form of BCP 47 language tags: the language in lowercase, the script with a capital, the region in uppercase and the variants in lowercase. So `pt_br` is `pt-BR` and `ZH_hans_cn` is `zh-Hans-CN`. A tag takes `-` or `_` between its subtags.
 
@@ -244,9 +246,9 @@ local localization = require('haylen.localization')
 print(localization.normalizeTag('PT_br')) -- pt-BR
 ```
 
-## Texts
+### Texts
 
-### localization.text(key, arguments)
+#### localization.text(key, arguments)
 
 Returns the translated text of `key`, or `key` itself when neither the current nor the fallback language has it. The table `arguments` is optional, and arguments given as a list raise `Localization arguments must be a JSON object.`.
 
@@ -288,7 +290,7 @@ scene.push({
 })
 ```
 
-### localization.has(key)
+#### localization.has(key)
 
 Returns `true` when the current or the fallback language has a text or a plural form for `key`. A group, such as `menu`, is not a key.
 
@@ -301,7 +303,7 @@ if localization.has('tutorial.jump') then
 end
 ```
 
-### localization.format(text, arguments)
+#### localization.format(text, arguments)
 
 Fills the placeholders of `text`, a text that is not a key of the catalog. Use it for a text written in the code or in a data file before it is translated. It fills the placeholders the same way as [`localization.text`](#localizationtextkey-arguments). The text never goes through the catalog, so it shows without the pseudo translation. Arguments given as a list raise `Localization arguments must be a JSON object.`.
 
@@ -311,7 +313,7 @@ local localization = require('haylen.localization')
 print(localization.format('Wave {wave} of {waves}.', {wave = 2, waves = 5})) -- Wave 2 of 5.
 ```
 
-### localization.setPseudo(enabled)
+#### localization.setPseudo(enabled)
 
 Turns every text of the catalog into a pseudo translation while `enabled` is `true`. Use it to test the layout of the app before you translate it.
 
@@ -329,7 +331,7 @@ localization.setPseudo(true)
 print(localization.text('menu.play')) -- « Pláý .. »
 ```
 
-### localization.pseudo()
+#### localization.pseudo()
 
 Returns `true` while the catalog gives pseudo translations.
 
@@ -341,7 +343,7 @@ if localization.pseudo() then
 end
 ```
 
-### localization.assetPath(path)
+#### localization.assetPath(path)
 
 Returns the path of the asset `path` for the current language. So voiced lines and pictures with text can come in each language, with a common fallback. It tries these paths in order and returns the first that the package holds:
 
@@ -358,13 +360,13 @@ local localization = require('haylen.localization')
 local intro = assets.load(localization.assetPath('voice/intro.ogg'))
 ```
 
-## Plurals, numbers, dates and lists
+### Plurals, numbers, dates and lists
 
 These functions follow the current language, or the language of the option `language`, a language tag in any form, such as `pt-BR`, `pt_BR` or `PT_br`. A `language` that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag). An unknown option raises `Unknown option "<key>".`.
 
 Numbers, dates and lists know the marks and the words of these languages: `en`, `en-GB`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `sv`, `da`, `nb`, `fi`, `pl`, `cs`, `ru`, `uk`, `tr`, `ja`, `zh`, `ko`, `ar`, `he`, `hi`, `id`, `vi`, `th`, `el`, `ro` and `hu`. Another tag takes the data of its base language, so `pt-BR` uses `pt`. A language outside the list, or no language at all, uses English.
 
-### localization.pluralCategory(count, options)
+#### localization.pluralCategory(count, options)
 
 Returns the plural category of `count`: `'zero'`, `'one'`, `'two'`, `'few'`, `'many'` or `'other'`. The rules of plurals of the language pick it. The option `ordinal = true` picks it by the ordinal rules instead, for ranks such as `1st` and `2nd`.
 
@@ -382,7 +384,7 @@ print(localization.pluralCategory(3, {language = 'ru'})) -- few
 print(localization.pluralCategory(22, {ordinal = true, language = 'en'})) -- two
 ```
 
-### localization.formatNumber(value, options)
+#### localization.formatNumber(value, options)
 
 Writes the number `value` with the decimal mark, the grouping and the signs of the language. A negative number starts with `-`, unless it rounds to zero. Hindi groups by the Indian system, such as `1,23,45,678`.
 
@@ -418,7 +420,7 @@ print(localization.formatNumber(9.99, {style = 'currency', currency = 'EUR', lan
 print(localization.formatNumber(1500000, {style = 'compact', language = 'en'})) -- 1.5M
 ```
 
-### localization.formatDate(seconds, options)
+#### localization.formatDate(seconds, options)
 
 Writes a moment in Unix seconds, such as the value of `os.time()`, as a date, a time or both. A fraction of a second is dropped.
 
@@ -441,7 +443,7 @@ print(localization.formatDate(os.time(), {date = 'short', language = 'en-GB'}))
 print(localization.formatDate(os.time(), {date = false, time = true}))
 ```
 
-### localization.formatList(items, options)
+#### localization.formatList(items, options)
 
 Joins the list of strings `items` with the words and separators of the language. Two items join with the word, such as `red or blue`. Longer lists put separators between the items and the word before the last one. English writes a comma before the word, as in `apples, pears, and plums`, while British English writes `apples, pears and plums` and Japanese writes `apples、pears、plums`. One item comes back as it is, and an empty list gives an empty string.
 
@@ -459,23 +461,23 @@ print(localization.formatList({'Ada', 'Grace', 'Hedy'}, {language = 'en'})) -- A
 print(localization.formatList({'red', 'blue'}, {type = 'or', language = 'es'})) -- red o blue
 ```
 
-## Calendars
+### Calendars
 
 The calendar of a language lays out date and time pickers, such as the [`datePicker` and `timePicker`](ui.md#uidatepickerproperties) of `haylen.ui`. The Gregorian calendar is the one calendar the engine supports, and each language brings the day that starts its weeks, the names of its days and months and its clock. A language that the tables lack takes the calendar of its base language, or of English.
 
-### localization.firstDay(options)
+#### localization.firstDay(options)
 
 Returns the day that starts the weeks of a language as its name, `'sunday'` to `'saturday'`, such as `'sunday'` in English, `'monday'` in German and `'saturday'` in Arabic. The option `language` picks another language than the current one.
 
-### localization.dayNames(options)
+#### localization.dayNames(options)
 
 Returns the seven names of the days of a language from Sunday. The option `width` is `'long'`, the default, for names such as `Monday`, or `'short'` for names such as `Mon`, and `language` picks another language than the current one.
 
-### localization.monthNames(options)
+#### localization.monthNames(options)
 
 Returns the twelve names of the months of a language from January, with the options of `dayNames`.
 
-### localization.hourCycle(options)
+#### localization.hourCycle(options)
 
 Returns `'h12'` for a language whose clock counts twelve hours with a period before and after noon, such as English, or `'h23'` for a clock of twenty-four hours, such as French. The option `language` picks another language than the current one.
 
@@ -505,10 +507,6 @@ events.on('languageChanged', function(change)
     print('The language went from ' .. change.previous .. ' to ' .. change.language .. '.')
 end)
 ```
-
-## C++
-
-The class `haylen::localization::Catalog` of `haylen/localization/Catalog.hpp` holds the catalog, and `engine.getService<haylen::localization::Catalog>()` returns the one of the running app. Its methods carry the names of the Lua functions: `add`, `setLanguage`, `followSystem`, `isFollowingSystem`, `getLanguage`, `setFallback`, `getFallback`, `getLanguages`, `findBestMatch`, the static `normalizeTag`, `getDirection`, `has`, `getText`, the static `format` and `setPseudo`. The method `setSystemLanguages` hands it the languages of the system, which the plugin does at every change. The plugin `haylen::localization::LocalizationPlugin` of `haylen/localization/LocalizationPlugin.hpp` offers `loadFolder`, `loadFolderAsync`, which answers on the frame thread with the languages or the `assets::LoadError` of the first file that failed, and `getAssetPath`, and the assets of the type `catalog` hand out a `std::shared_ptr<haylen::localization::LanguageFile>` of `haylen/localization/LanguageFile.hpp` with the `language` and the `texts` of the file, and plugins of every language reach the catalog through `haylen.localization.Catalogs` and add sources of texts through `haylen.localization.CatalogSources`, as [texts from plugins](../core/localization.md#texts-from-plugins) describes. The class `haylen::localization::Calendar` of `haylen/localization/Calendar.hpp` answers the calendar functions with `getFirstDay`, `getDayName`, `getMonthName`, `getHourCycle` and `getDayPeriodName`, and adds `getDaysInMonth`, `getWeekday` and `isLeapYear`. They throw `std::invalid_argument` or `std::runtime_error` with the messages of Lua.
 
 ## Errors
 

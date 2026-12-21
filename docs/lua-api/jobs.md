@@ -6,16 +6,6 @@ The module `haylen.jobs` spreads long Lua work over several frames, so the app k
 local jobs = require('haylen.jobs')
 ```
 
-## How jobs run
-
-Every frame, during the engine update, the jobs take turns in the order they were spawned until the budget is used up.
-
-- A job runs until it calls [`jobs.checkpoint()`](#jobscheckpoint) after the budget is spent, or until it ends or fails. The checkpoint is the only place where a job may pause.
-- A job that paused goes to the back of the line, so several jobs move on fairly.
-- The first job in line always gets its turn, even in a frame that started late, so the jobs always move on.
-- A job that never calls `jobs.checkpoint()` runs to its end in a single turn.
-- The engine drops every job when the app stops or restarts.
-
 ## Functions
 
 ### jobs.spawn(fn, options)
@@ -159,6 +149,16 @@ scene.push({
     end,
 })
 ```
+
+### How jobs run
+
+Every frame, during the engine update, the jobs take turns in the order they were spawned until the budget is used up.
+
+- A job runs until it calls [`jobs.checkpoint()`](#jobscheckpoint) after the budget is spent, or until it ends or fails. The checkpoint is the only place where a job may pause.
+- A job that paused goes to the back of the line, so several jobs move on fairly.
+- The first job in line always gets its turn, even in a frame that started late, so the jobs always move on.
+- A job that never calls `jobs.checkpoint()` runs to its end in a single turn.
+- The engine drops every job when the app stops or restarts.
 
 ## Errors
 

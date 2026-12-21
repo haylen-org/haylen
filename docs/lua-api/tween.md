@@ -6,7 +6,63 @@ The module `haylen.tween` changes values smoothly over time. A tween moves field
 local tween = require('haylen.tween')
 ```
 
-## How tweens run
+## Functions
+
+### tween.to(target, seconds, values, options)
+
+Animates the fields of `target` from their current values to the values of `values` over `seconds`, and returns a [`Tween`](#tween). The `target` is a table or a userdata, such as an engine object. The table `values` maps field names to end values, as [Values](#values) describes. The table `options` is optional and takes the keys of [Options](#options).
+
+A target of another type raises `A tween target must be a table or a userdata, not <type>.`, and a `seconds` that is not above `0` raises `A tween needs a positive duration.`. A key of `values` that is not a string raises `bad argument #3 to 'to' (tween fields are named by strings)`. A missing field, or a field of another type, raises `Cannot tween the field "<name>" because it is not a number, a "Vec2", a "Color" or a text.`.
+
+```lua
+local tween = require('haylen.tween')
+local graphics2d = require('haylen.graphics2d')
+
+local panel = {x = -600, alpha = 0}
+tween.to(panel, 0.4, {x = 80, alpha = 1}, {ease = 'backOut'})
+
+-- The camera is an engine object, so its zoom and position animate without running Lua.
+local camera = graphics2d.newCamera()
+tween.to(camera, 2, {zoom = {1.5, 1.5}, ['position.x'] = 320}, {ease = 'sineInOut', delay = 0.4})
+```
+
+### tween.from(target, seconds, values, options)
+
+Animates the fields of `target` from the values of `values` back to the values they have now. The fields take the values of `values` at once, even while the delay runs, so the target never shows its end values first. It takes the same arguments and raises the same errors as [`tween.to`](#tweentotarget-seconds-values-options).
+
+```lua
+local tween = require('haylen.tween')
+
+local title = {y = 200, alpha = 1}
+tween.from(title, 0.8, {y = -150, alpha = 0}, {ease = 'bounceOut', delay = 0.2})
+print(title.y, title.alpha) -- -150.0 0.0
+```
+
+### tween.by(target, seconds, offsets, options)
+
+Animates the fields of `target` by the offsets of `offsets`, from their current values to those values plus the offsets. With `loopMode = 'incremental'`, every loop moves by the offsets again. A text cannot move by an offset, so a text field raises `A text cannot be tweened by an offset.` when the tween starts.
+
+```lua
+local tween = require('haylen.tween')
+
+local conveyor = {x = 0}
+tween.by(conveyor, 0.5, {x = 64}, {repeatCount = 3, loopMode = 'incremental'})
+
+require('haylen.timer').after(2.1, function() print(conveyor.x) end) -- 256.0
+```
+
+### tween.fromTo(target, seconds, from, to, options)
+
+Animates the fields of `target` from the values of `from` to the values of `to`, whatever the fields hold before. Every field of `from` needs an end value in `to`, or the call raises `A "tween.fromTo" call needs an end value for the field "<name>".`. A field that only `to` names is left alone.
+
+```lua
+local tween = require('haylen.tween')
+
+local meter = {fill = 0.8}
+tween.fromTo(meter, 1, {fill = 0}, {fill = 1}, {ease = 'quadOut'})
+```
+
+### How tweens run
 
 - The engine advances tweens once per frame, after timers and before the scene update. A tween with `fixedStep = true` advances with each fixed step of physics instead. The [lifecycle guide](../core/lifecycle.md#start-frames-and-stop) shows the whole frame.
 - A tween counts scaled time by default, so [`haylen.setTimeScale`](haylen.md) slows it down. With `unscaled = true` it counts real time.
@@ -17,7 +73,7 @@ local tween = require('haylen.tween')
 - An error raised by a callback, or by a target that refuses an assignment, stops the app and shows the error screen, as [errors](../core/lua.md#errors-and-stack-traces) describes.
 - Updating thousands of tweens allocates nothing.
 
-## Native properties
+### Native properties
 
 A native property is a number, `Vec2`, `Vec3`, `Quat` or `Color` property of an engine type that C++ reads and writes directly. A tween writes native properties without calling Lua, so thousands of them cost no script time. Sprites, cameras, lights, particle emitters, the nodes of [`haylen.nodes2d`](nodes2d.md), audio effects, the values of [`haylen.math`](math.md) such as `Vec2`, `Color` and the `position`, `rotation` and `scale` of a `Transform3D`, and the transforms of UI nodes have them, among others.
 
@@ -36,7 +92,7 @@ combo.scale = math2d.vec2(1.6, 1.6)
 tween.to(combo, 0.3, {scale = math2d.vec2(1, 1), opacity = 0.8, tint = '#FFFFD040'}, {ease = 'quadOut'})
 ```
 
-## Values
+### Values
 
 A tween animates six kinds of values. It finds the kind from the current value of the field, and it reads the end value as the same kind.
 
@@ -78,7 +134,7 @@ require('haylen.timer').after(0.5, function()
 end)
 ```
 
-## Options
+### Options
 
 Every tween and timeline takes an optional `options` table as its last argument. An unknown key raises `Unknown option "<key>".`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`, such as `The option "loopMode" of "to" is invalid: unknown value 'bounce'.`.
 
@@ -140,7 +196,7 @@ The tweens of values, which are [`tween.to`](#tweentotarget-seconds-values-optio
 
 A speed-based tween measures numbers and `Vec2` values in units, colors by the largest change of a channel from `0` to `1`, texts in characters, and paths and Bézier curves by their length. A tween whose values go nowhere ends at once. A speed that is not positive raises `A speed-based tween needs a positive speed.`. A speed-based tween cannot join a timeline, because its duration is only known when it starts.
 
-## Easing
+### Easing
 
 The `ease` option takes a curve in one of these forms, the same forms that [`m.ease`](math.md#measecurve-t) of `haylen.math` accepts.
 
@@ -168,7 +224,7 @@ tween.to(card, 0.6, {y = 200}, {ease = {cubicBezier = {0.68, -0.6, 0.32, 1.6}}})
 tween.to(card, 0.6, {scale = 2}, {ease = function(t) return math.sin(t * math.pi / 2) end})
 ```
 
-### tween.addEasing(name, curve, options)
+#### tween.addEasing(name, curve, options)
 
 Adds an easing curve under a name, so tweens, [`m.ease`](math.md#measecurve-t) and the transitions of scenes take it by its name like a standard curve. The `curve` takes any form of the table above, and the curve stays until its owner ends or [`tween.removeEasing`](#tweenremoveeasingname) removes it. A tween that already eases with the curve keeps it until the tween ends. Give the curves of an app names with a prefix of their own, such as `game.`, since a plugin adds its curves under its id.
 
@@ -187,7 +243,7 @@ local panel = {y = 0}
 tween.to(panel, 0.4, {y = 120}, {ease = 'game.soft'})
 ```
 
-### tween.removeEasing(name)
+#### tween.removeEasing(name)
 
 Removes a curve that `tween.addEasing` added. A name that no added curve has raises `No easing curve named "<name>" was added.`.
 
@@ -198,69 +254,13 @@ tween.addEasing('game.snap', {steps = 4})
 tween.removeEasing('game.snap')
 ```
 
-## Functions
-
-### tween.to(target, seconds, values, options)
-
-Animates the fields of `target` from their current values to the values of `values` over `seconds`, and returns a [`Tween`](#tween). The `target` is a table or a userdata, such as an engine object. The table `values` maps field names to end values, as [Values](#values) describes. The table `options` is optional and takes the keys of [Options](#options).
-
-A target of another type raises `A tween target must be a table or a userdata, not <type>.`, and a `seconds` that is not above `0` raises `A tween needs a positive duration.`. A key of `values` that is not a string raises `bad argument #3 to 'to' (tween fields are named by strings)`. A missing field, or a field of another type, raises `Cannot tween the field "<name>" because it is not a number, a "Vec2", a "Color" or a text.`.
-
-```lua
-local tween = require('haylen.tween')
-local graphics2d = require('haylen.graphics2d')
-
-local panel = {x = -600, alpha = 0}
-tween.to(panel, 0.4, {x = 80, alpha = 1}, {ease = 'backOut'})
-
--- The camera is an engine object, so its zoom and position animate without running Lua.
-local camera = graphics2d.newCamera()
-tween.to(camera, 2, {zoom = {1.5, 1.5}, ['position.x'] = 320}, {ease = 'sineInOut', delay = 0.4})
-```
-
-### tween.from(target, seconds, values, options)
-
-Animates the fields of `target` from the values of `values` back to the values they have now. The fields take the values of `values` at once, even while the delay runs, so the target never shows its end values first. It takes the same arguments and raises the same errors as [`tween.to`](#tweentotarget-seconds-values-options).
-
-```lua
-local tween = require('haylen.tween')
-
-local title = {y = 200, alpha = 1}
-tween.from(title, 0.8, {y = -150, alpha = 0}, {ease = 'bounceOut', delay = 0.2})
-print(title.y, title.alpha) -- -150.0 0.0
-```
-
-### tween.by(target, seconds, offsets, options)
-
-Animates the fields of `target` by the offsets of `offsets`, from their current values to those values plus the offsets. With `loopMode = 'incremental'`, every loop moves by the offsets again. A text cannot move by an offset, so a text field raises `A text cannot be tweened by an offset.` when the tween starts.
-
-```lua
-local tween = require('haylen.tween')
-
-local conveyor = {x = 0}
-tween.by(conveyor, 0.5, {x = 64}, {repeatCount = 3, loopMode = 'incremental'})
-
-require('haylen.timer').after(2.1, function() print(conveyor.x) end) -- 256.0
-```
-
-### tween.fromTo(target, seconds, from, to, options)
-
-Animates the fields of `target` from the values of `from` to the values of `to`, whatever the fields hold before. Every field of `from` needs an end value in `to`, or the call raises `A "tween.fromTo" call needs an end value for the field "<name>".`. A field that only `to` names is left alone.
-
-```lua
-local tween = require('haylen.tween')
-
-local meter = {fill = 0.8}
-tween.fromTo(meter, 1, {fill = 0}, {fill = 1}, {ease = 'quadOut'})
-```
-
-## Ready-made tweens
+### Ready-made tweens
 
 A ready-made tween takes the target, the seconds, one value of its own and the options, and returns a [`Tween`](#tween). Each one animates default fields, such as `x` and `y` for a position. The option `field` names other fields: one field name, such as `'position'` for a `Vec2` field, or a list of two number fields that act as one `Vec2`, such as `{'left', 'top'}`. Another `field` raises `The tween option "field" must be a field name or a list of two number field names.`.
 
 Every ready-made tween takes the keys of [Options](#options), the options of the tweens of values and the options of its own motion. Its value follows [Values](#values), so a value of the wrong kind raises an error that names it, such as `The tween value of "alpha" must be a number.`. A jump, a path or a Bézier curve needs a `Vec2` field or a pair of number fields, or it raises `A jump tween needs a "Vec2" field or a pair of number fields.`, with `path` or `Bézier` in place of `jump`.
 
-### tween.move(target, seconds, position, options)
+#### tween.move(target, seconds, position, options)
 
 Moves the fields `x` and `y` to `position`: a `Vec2`, `{x = 10, y = 20}` or `{10, 20}`.
 
@@ -271,7 +271,7 @@ local coin = {x = 100, y = 500}
 tween.move(coin, 0.6, {400, 300}, {ease = 'quadOut'})
 ```
 
-### tween.scale(target, seconds, scale, options)
+#### tween.scale(target, seconds, scale, options)
 
 Scales the fields `scaleX` and `scaleY` to `scale`. One number scales both axes, and a `Vec2` or a pair scales each axis on its own. On a single number field, `scale` is a number.
 
@@ -286,7 +286,7 @@ local banner = {size = m.vec2(1, 1)}
 tween.scale(banner, 0.3, {2, 1}, {field = 'size'})
 ```
 
-### tween.rotate(target, seconds, angle, options)
+#### tween.rotate(target, seconds, angle, options)
 
 Turns the field `rotation` to `angle` in radians. It always takes the shorter way around the circle.
 
@@ -297,7 +297,7 @@ local wheel = {rotation = 0}
 tween.rotate(wheel, 0.6, math.pi)
 ```
 
-### tween.fade(target, seconds, alpha, options)
+#### tween.fade(target, seconds, alpha, options)
 
 Fades the field `color.a`, the alpha of the color, to `alpha`.
 
@@ -312,7 +312,7 @@ local hint = {alpha = 1}
 tween.fade(hint, 0.5, 0, {field = 'alpha'})
 ```
 
-### tween.tint(target, seconds, color, options)
+#### tween.tint(target, seconds, color, options)
 
 Changes the field `color` to `color`: a `Color`, a text `'#RRGGBB'` or `'#AARRGGBB'`, or a color table.
 
@@ -324,7 +324,7 @@ local gem = {color = m.color('#FFFFFFFF')}
 tween.tint(gem, 0.6, '#FFFFD166', {colorSpace = 'hsv'})
 ```
 
-### tween.jump(target, seconds, position, options)
+#### tween.jump(target, seconds, position, options)
 
 Moves the fields `x` and `y` to `position` in hops, and lands on it.
 
@@ -340,7 +340,7 @@ local frog = {x = 100, y = 500}
 tween.jump(frog, 0.6, {400, 500}, {power = 120, jumps = 2})
 ```
 
-### tween.path(target, seconds, points, options)
+#### tween.path(target, seconds, points, options)
 
 Moves the fields `x` and `y` through the list `points`, starting where the target is. It travels at a constant speed and ends on the last point. An empty list raises `A path needs at least one point.`.
 
@@ -359,7 +359,7 @@ local boat = {position = m.vec2(0, 0), rotation = 0}
 tween.path(boat, 4, {{200, 0}, {200, 200}, {0, 200}}, {field = 'position', closed = true, orient = true, repeatCount = -1})
 ```
 
-### tween.bezier(target, seconds, points, options)
+#### tween.bezier(target, seconds, points, options)
 
 Moves the fields `x` and `y` along a Bézier curve. The list `points` holds one or two control points followed by the end point. One control point makes a quadratic curve, and two make a cubic one. Another number of points raises `A Bézier tween needs one or two control points followed by the end point.`.
 
@@ -370,7 +370,7 @@ local comet = {x = 0, y = 0}
 tween.bezier(comet, 1.5, {{300, -200}, {600, 400}, {900, 0}})
 ```
 
-### tween.blink(target, seconds, count, options)
+#### tween.blink(target, seconds, count, options)
 
 Switches the field `color.a` between its current value and a hidden value `count` times, and ends on the current value. A count below `1` raises `A blink needs at least one blink.`, a count that is not an integer raises `bad argument #3 to 'blink' (number has no integer representation)`, and a count above `2147483647` raises `bad argument #3 to 'blink' (integer out of range)`.
 
@@ -386,7 +386,7 @@ local portal = {color = m.color('#FF66CCFF')}
 tween.blink(portal, 1, 4, {field = 'color', hidden = '#0066CCFF'})
 ```
 
-### tween.shake(target, seconds, strength, options)
+#### tween.shake(target, seconds, strength, options)
 
 Shakes the fields `x` and `y` around their current values with a strength that fades out, and ends where they started. The `strength` is how far it shakes: one number for both axes, or a pair for each axis. On a number field, it is a number. The field is a number, a `Vec2` or a pair of number fields, and another field raises `A shake tween needs a number field, a "Vec2" field or a pair of number fields.`.
 
@@ -404,7 +404,7 @@ local camera = graphics2d.newCamera()
 tween.shake(camera, 0.4, 12, {field = 'position', vibrato = 20, seed = 7})
 ```
 
-### tween.punch(target, seconds, offset, options)
+#### tween.punch(target, seconds, offset, options)
 
 Springs the fields `x` and `y` toward `offset` and back, swinging less each time, and ends where they started. The `offset` is a `Vec2` or a pair, or a number on a number field. The field is a number, a `Vec2` or a pair of number fields, and another field raises `A punch tween needs a number field, a "Vec2" field or a pair of number fields.`.
 
@@ -420,9 +420,9 @@ local button = {offsetY = 0}
 tween.punch(button, 0.5, -16, {field = 'offsetY', vibrato = 6, elasticity = 0.5})
 ```
 
-## Timelines and staggers
+### Timelines and staggers
 
-### tween.timeline(options)
+#### tween.timeline(options)
 
 Creates an empty [`Timeline`](#timeline) and returns it. A timeline is a tween that plays other tweens, pauses and calls at their places in time. It repeats, yoyos, seeks and reverses like any tween, and everything inside it moves with it. The table `options` is optional and takes the keys of [Options](#options) and `onStep`, but not the options of the tweens of values.
 
@@ -445,7 +445,7 @@ cutscene:append(tween.to(door, 0.5, {angle = 90}))
     :append(function() print('The hero waves.') end)
 ```
 
-### tween.stagger(targets, seconds, make, options)
+#### tween.stagger(targets, seconds, make, options)
 
 Builds one tween for each element of the sequence `targets` with `make(target, index)`, which returns that tween. Then it plays them in a new [`Timeline`](#timeline) as one step, each one `seconds` after the one before, and returns the timeline. The table `options` is optional and takes the keys of [`tween.timeline`](#tweentimelineoptions) and `origin`, which picks the order.
 
@@ -470,11 +470,11 @@ tween.stagger(tiles, 0.08, function(tile, index)
 end, {origin = 'center', tag = 'board'})
 ```
 
-## Groups
+### Groups
 
 These functions act on many tweens at once. A tag puts tweens in a group, which the tag functions control together. Tags reach only tweens that play on their own, since a tween inside a timeline follows its timeline. Tweens without a tag share the empty tag `''`, so `tween.cancelTag('')` cancels them all.
 
-### tween.cancelTag(tag)
+#### tween.cancelTag(tag)
 
 Cancels every tween with the tag, which runs their `onCancel`. The fields keep their current values.
 
@@ -487,7 +487,7 @@ tween.cancelTag('world')
 print(tween.size()) -- 0
 ```
 
-### tween.completeTag(tag, withCallbacks)
+#### tween.completeTag(tag, withCallbacks)
 
 Jumps every tween with the tag to its end. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`. Tweens that repeat forever do not complete.
 
@@ -503,7 +503,7 @@ tween.completeTag('menu')
 print(menu.x, menu.alpha) -- 300.0 0.0
 ```
 
-### tween.pauseTag(tag)
+#### tween.pauseTag(tag)
 
 Pauses every tween with the tag.
 
@@ -515,7 +515,7 @@ tween.to(clouds, 30, {x = 1920}, {repeatCount = -1, tag = 'world'})
 tween.pauseTag('world')
 ```
 
-### tween.resumeTag(tag)
+#### tween.resumeTag(tag)
 
 Resumes every tween with the tag.
 
@@ -527,7 +527,7 @@ tween.to(clouds, 30, {x = 1920}, {repeatCount = -1, tag = 'world', paused = true
 tween.resumeTag('world')
 ```
 
-### tween.setTimeScale(tag, scale)
+#### tween.setTimeScale(tag, scale)
 
 Scales the time of every tween with the tag, also of tweens created later with that tag. The scale multiplies the own `timeScale` of each tween. A scale that is negative or not finite raises `A tween time scale must be a finite number of 0 or more.`.
 
@@ -541,7 +541,7 @@ tween.to(enemy, 2, {x = 500}, {tag = 'enemies'})
 tween.setTimeScale('enemies', 0.25)
 ```
 
-### tween.timeScale(tag)
+#### tween.timeScale(tag)
 
 Returns the time scale of the tag, which is `1` unless `tween.setTimeScale` changed it.
 
@@ -552,7 +552,7 @@ tween.setTimeScale('ui', 2)
 print(tween.timeScale('ui'), tween.timeScale('world')) -- 2.0 1.0
 ```
 
-### tween.cancelTarget(target)
+#### tween.cancelTarget(target)
 
 Cancels every tween that animates `target`, also tweens inside timelines. A tween that animates other targets too is cancelled as a whole.
 
@@ -571,7 +571,7 @@ defeat()
 print(tween.size()) -- 0
 ```
 
-### tween.cancelAll()
+#### tween.cancelAll()
 
 Cancels every tween at once, which runs their `onCancel`. A timeline cancels the tweens inside it too. The fields keep their current values, and every pending `waitAsync` promise rejects with the code `cancelled`.
 
@@ -588,7 +588,7 @@ end
 restartLevel({})
 ```
 
-### tween.size()
+#### tween.size()
 
 Returns the number of tweens that the engine plays. It counts delayed and paused tweens, and finished tweens without `autoRemove`. A timeline counts as one, whatever it holds.
 
@@ -857,7 +857,9 @@ intro:seek('fight')
 print(hero.x) -- 100.0
 ```
 
-### timeline.size
+### Properties
+
+#### timeline.size
 
 Read-only number of items in the timeline, with its pauses and calls.
 

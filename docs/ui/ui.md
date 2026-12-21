@@ -1432,6 +1432,32 @@ local ui = require('haylen.ui')
 ui.setTextScale(preferences.get('textScale', 'system'))
 ```
 
+### From C++
+
+The class `platform::Accessibility`, which `engine.getAccessibility()` returns, holds the settings and the tree.
+
+| Member | Meaning |
+| --- | --- |
+| `getSettings()` | The settings, as `platform::AccessibilitySettings`. The class publishes `accessibilitySettingsChanged` when they change. Its `textCurve` is the `platform::TextCurve` of `scaleText`, whose `apply(family, points)` gives the size of text, and its `forcedColors` holds the `platform::SystemColors` of the forced colors, whose `get(role)` gives the color of a role, or nothing while they are off. |
+| `getElements()`, `getFocused()` | The last tree of `platform::AccessibilityElement` records, and the id of the element with the focus. |
+| `announce(text, interrupt)` | Says an announcement. |
+| `perform(request)` | Queues an action of a screen reader, from any thread, as a `platform::Accessibility::Request` with the element, the action, the selection in characters and the text of `replaceText`. |
+| `setTreeEnabled(enabled)` | Turns the building of the tree on or off. |
+
+The platform reports the settings through the service `haylen.platform.SystemState` from any thread, and the engine reads the last report once per frame. The UI builds the tree in `ui::AccessibilityTree`. Components join it through `Component::describe`, and parts of components through `addPart`. A part that holds others, such as a menu around its items, wraps them in `beginGroup` and `endGroup`, so they become its children. A part that is one element whose descendants' labels merge into its own, such as a row of a collection, wraps them in `beginMerged` and `endMerged`, so the texts inside it make no elements of their own. A kind built on the collection core adds states to its cells through `Collection::describeCellAccessibility`. The engine hands the tree to the screen reader of the platform through the service `haylen.platform.Accessibility` of the [plugin contract](../reference/contract.md), whole once and then only the elements that changed and the ids of those that left, each with its bounds in the content of its parent, its live setting and the `TextRuns` of its text. The host of each platform hands its screen reader only those changes and places each element on the screen through its ancestors when the screen reader asks, so a window that moves sends only itself and its children follow it. The screen reader answers with the actions of `performAccessibility` of `haylen.platform.SystemState`. The hosts of Android and the web take the changes as little-endian records instead of a text format, with the start of each character in the UTF-16 units that Java and JavaScript count, and a host whose screen reader has no live regions says the changes of live elements as announcements.
+
+```cpp
+const haylen::platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
+if (settings.reducedMotion) {
+    skipIntroAnimation();
+}
+
+const float titleSize = settings.textCurve.apply(haylen::platform::TextCurve::Family::Display, 34.0F);
+if (settings.forcedColors) {
+    drawBackground(settings.forcedColors->get(haylen::platform::SystemColors::Role::Canvas));
+}
+```
+
 ## Design guidelines
 
 These guidelines keep the interfaces of Haylen apps calm and familiar. The defaults of the engine follow them, and so do the samples.

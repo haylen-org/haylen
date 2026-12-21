@@ -196,7 +196,7 @@ local accessibility = require('haylen.accessibility')
 print('The tree is on:', accessibility.treeEnabled())
 ```
 
-## Screen readers
+### Screen readers
 
 The UI of [`haylen.ui`](ui.md) draws itself, so the engine describes it to screen readers. While a screen reader asks for it, the GUIs build a tree of elements as they draw. The engine hands the platform the whole tree once and then only the elements that changed and the ids of those that went away, so a menu that stays as it is costs nothing beyond the drawing and a window that moves sends only itself, since every element lies in the content of its parent.
 
@@ -237,7 +237,7 @@ ARIA makes the children of a button, a check box, a switch, a radio button, a ta
 
 On the web, the mirror moves an element among its siblings or to another parent with `moveBefore` of the DOM, which keeps the focus of the page on an element that moves. Chrome and Edge from version 133 and Firefox from version 144 have it. Safari on macOS and iOS and older versions of the other browsers lack it, so there the mirror moves the other siblings around the element with the focus, which keeps it, while an element with the focus that moves to another parent loses the focus of the page, which goes back to the body of the page. The mirror never gives the focus back by itself, since a focus that the page moves on its own would make the screen reader speak again.
 
-## What follows the settings
+### What follows the settings
 
 The engine follows the settings on its own where it can, and leaves the rest to the app.
 
@@ -254,6 +254,20 @@ tween.to(logo, 0.6, {y = 200}, {ease = 'outBack', reducedMotion = 'skip'})
 scene.replace(require('scenes.menu'), {duration = 0.5, effect = 'slideIn', reducedMotion = 'shorten'})
 ```
 
+### Platforms
+
+| Platform | Text scale | Reduced motion | High contrast | Reduced transparency | Screen reader | Forced colors |
+| --- | --- | --- | --- | --- | --- | --- |
+| macOS | Always `1`, since macOS has no text size for apps. | The display options of the accessibility settings. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, since macOS forces no colors on apps. |
+| iOS, iPadOS, visionOS and Mac Catalyst | Each family follows the `UIFontMetrics` of a text style at the preferred content size of the app: `display` the large title, `headline` the first title, `title` the third title, `body` the body, `label` the subheadline and `caption` the first caption. The engine reads the metrics without the rounding to the pixels of the screen that they give a value of a layout, since text takes any size. | Reduce motion. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, since Increase Contrast forces no colors and turns on `highContrast` instead. |
+| tvOS | As on iOS, where `display` follows the first title, since tvOS has no large title. | Reduce motion. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, as on iOS. |
+| Android | The size that `TypedValue.applyDimension` gives text in scaled pixels at the font scale of the configuration, which grows large text less than small text from Android 14 and grows every size alike before, for every family. The activity handles its changes itself, because the manifest of the template lists `fontScale` in its `configChanges`. | The animator duration scale of the global settings, whose `0` means the user removed animations. | The contrast of the UI mode on Android 14 and later, and `false` before. | Always `false`, since Android has no such setting. | Touch exploration, which TalkBack and other screen readers turn on. | Always `false`, since the contrast of Android forces no colors and turns on `highContrast` instead. |
+| Web | The default font size of the browser, over its usual 16 pixels, for every size alike. The zoom of the page needs no scale of its own, since it scales the whole canvas. | The media query `prefers-reduced-motion`. | The media query `prefers-contrast: more`. | The media query `prefers-reduced-transparency` where the browser has it, and `false` elsewhere. | Always `false`, since browsers never tell it. | The system colors of CSS while the media query `forced-colors: active` matches, such as with a contrast theme of Windows. |
+| Windows | The text size of the accessibility settings, for every size alike. | The animation effects of the accessibility settings. | The contrast themes. | The transparency effects of the personalization settings. | The screen reader flag that screen readers set. Narrator leaves that flag off, and Windows offers no other documented sign of it, so `screenReader` stays `false` while only Narrator runs. Narrator still reads the UI, because the engine builds the tree once a client of UI Automation asks for it. | The system colors of `GetSysColor` while a contrast theme is on. |
+| Linux | The text scaling factor of the GNOME interface settings, through the settings portal, for every size alike. | The reduced motion of the appearance settings of the portal, which recent portals have. | The contrast of the appearance settings of the portal. | Always `false`, since Linux has no such setting. | The status `ScreenReaderEnabled` of the accessibility bus, which screen readers such as Orca turn on. | Always `false`, since the higher contrast of the portal forces no colors. |
+
+Every platform reports every change while the app runs. A browser announces no change of its default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it. On Linux the engine reaches the settings portal and the accessibility bus through GIO, which it loads at run time. Without GIO, the portal or the bus the settings keep their defaults.
+
 ## Events
 
 | Event | When | Data |
@@ -268,42 +282,12 @@ events.on('accessibilitySettingsChanged', function(settings)
 end)
 ```
 
-## Platforms
+## Errors
 
-| Platform | Text scale | Reduced motion | High contrast | Reduced transparency | Screen reader | Forced colors |
-| --- | --- | --- | --- | --- | --- | --- |
-| macOS | Always `1`, since macOS has no text size for apps. | The display options of the accessibility settings. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, since macOS forces no colors on apps. |
-| iOS, iPadOS, visionOS and Mac Catalyst | Each family follows the `UIFontMetrics` of a text style at the preferred content size of the app: `display` the large title, `headline` the first title, `title` the third title, `body` the body, `label` the subheadline and `caption` the first caption. The engine reads the metrics without the rounding to the pixels of the screen that they give a value of a layout, since text takes any size. | Reduce motion. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, since Increase Contrast forces no colors and turns on `highContrast` instead. |
-| tvOS | As on iOS, where `display` follows the first title, since tvOS has no large title. | Reduce motion. | Increase contrast. | Reduce transparency. | VoiceOver. | Always `false`, as on iOS. |
-| Android | The size that `TypedValue.applyDimension` gives text in scaled pixels at the font scale of the configuration, which grows large text less than small text from Android 14 and grows every size alike before, for every family. The activity handles its changes itself, because the manifest of the template lists `fontScale` in its `configChanges`. | The animator duration scale of the global settings, whose `0` means the user removed animations. | The contrast of the UI mode on Android 14 and later, and `false` before. | Always `false`, since Android has no such setting. | Touch exploration, which TalkBack and other screen readers turn on. | Always `false`, since the contrast of Android forces no colors and turns on `highContrast` instead. |
-| Web | The default font size of the browser, over its usual 16 pixels, for every size alike. The zoom of the page needs no scale of its own, since it scales the whole canvas. | The media query `prefers-reduced-motion`. | The media query `prefers-contrast: more`. | The media query `prefers-reduced-transparency` where the browser has it, and `false` elsewhere. | Always `false`, since browsers never tell it. | The system colors of CSS while the media query `forced-colors: active` matches, such as with a contrast theme of Windows. |
-| Windows | The text size of the accessibility settings, for every size alike. | The animation effects of the accessibility settings. | The contrast themes. | The transparency effects of the personalization settings. | The screen reader flag that screen readers set. Narrator leaves that flag off, and Windows offers no other documented sign of it, so `screenReader` stays `false` while only Narrator runs. Narrator still reads the UI, because the engine builds the tree once a client of UI Automation asks for it. | The system colors of `GetSysColor` while a contrast theme is on. |
-| Linux | The text scaling factor of the GNOME interface settings, through the settings portal, for every size alike. | The reduced motion of the appearance settings of the portal, which recent portals have. | The contrast of the appearance settings of the portal. | Always `false`, since Linux has no such setting. | The status `ScreenReaderEnabled` of the accessibility bus, which screen readers such as Orca turn on. | Always `false`, since the higher contrast of the portal forces no colors. |
-
-Every platform reports every change while the app runs. A browser announces no change of its default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it. On Linux the engine reaches the settings portal and the accessibility bus through GIO, which it loads at run time. Without GIO, the portal or the bus the settings keep their defaults.
-
-## C++
-
-The class `platform::Accessibility`, which `engine.getAccessibility()` returns, holds the settings and the tree.
-
-| Member | Meaning |
+| Message | Cause |
 | --- | --- |
-| `getSettings()` | The settings, as `platform::AccessibilitySettings`. The class publishes `accessibilitySettingsChanged` when they change. Its `textCurve` is the `platform::TextCurve` of `scaleText`, whose `apply(family, points)` gives the size of text, and its `forcedColors` holds the `platform::SystemColors` of the forced colors, whose `get(role)` gives the color of a role, or nothing while they are off. |
-| `getElements()`, `getFocused()` | The last tree of `platform::AccessibilityElement` records, and the id of the element with the focus. |
-| `announce(text, interrupt)` | Says an announcement. |
-| `perform(request)` | Queues an action of a screen reader, from any thread, as a `platform::Accessibility::Request` with the element, the action, the selection in characters and the text of `replaceText`. |
-| `setTreeEnabled(enabled)` | Turns the building of the tree on or off. |
-
-The platform reports the settings through the service `haylen.platform.SystemState` from any thread, and the engine reads the last report once per frame. The UI builds the tree in `ui::AccessibilityTree`. Components join it through `Component::describe`, and parts of components through `addPart`. A part that holds others, such as a menu around its items, wraps them in `beginGroup` and `endGroup`, so they become its children. A part that is one element whose descendants' labels merge into its own, such as a row of a collection, wraps them in `beginMerged` and `endMerged`, so the texts inside it make no elements of their own. A kind built on the collection core adds states to its cells through `Collection::describeCellAccessibility`. The engine hands the tree to the screen reader of the platform through the service `haylen.platform.Accessibility` of the [plugin contract](../reference/contract.md), whole once and then only the elements that changed and the ids of those that left, each with its bounds in the content of its parent, its live setting and the `TextRuns` of its text. The host of each platform hands its screen reader only those changes and places each element on the screen through its ancestors when the screen reader asks, so a window that moves sends only itself and its children follow it. The screen reader answers with the actions of `performAccessibility` of `haylen.platform.SystemState`. The hosts of Android and the web take the changes as little-endian records instead of a text format, with the start of each character in the UTF-16 units that Java and JavaScript count, and a host whose screen reader has no live regions says the changes of live elements as announcements.
-
-```cpp
-const haylen::platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
-if (settings.reducedMotion) {
-    skipIntroAnimation();
-}
-
-const float titleSize = settings.textCurve.apply(haylen::platform::TextCurve::Family::Display, 34.0F);
-if (settings.forcedColors) {
-    drawBackground(settings.forcedColors->get(haylen::platform::SystemColors::Role::Canvas));
-}
-```
+| `The text size is not a number of points that is 0 or larger. Pass the size of the text in points, such as 16.` | Raised by `accessibility.scaleText`, as its section explains. |
+| `An announcement needs a text.` | Raised by `accessibility.announce`, as its section explains. |
+| `Unknown option "<key>".` | Raised by `accessibility.announce`, as its section explains. |
+| `The accessibility action "<action>" is unknown. It is "focus", "activate", "increment", "decrement", "setSelection" or "replaceText".` | Raised by `accessibility.perform`, as its section explains. |
+| `The selection of an accessibility action starts after it ends. Pass a "selectionStart" that is not past "selectionEnd".` | Raised by `accessibility.perform`, as its section explains. |

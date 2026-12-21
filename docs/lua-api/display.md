@@ -6,9 +6,11 @@ The module `haylen.display` lists the displays of the device: the monitors of a 
 local display = require('haylen.display')
 ```
 
-## Displays
+## Functions
 
-### display.list()
+### Displays
+
+#### display.list()
 
 Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasyncoptions) asks for.
 
@@ -39,7 +41,7 @@ for _, shown in ipairs(display.list()) do
 end
 ```
 
-### display.current()
+#### display.current()
 
 Returns the display that shows the window, as a table like those of `display.list()`. On desktops it is the display that holds most of the window. While the window is on a display that the platform has not reported yet, it returns the primary display.
 
@@ -50,7 +52,7 @@ local shown = display.current()
 print('The window is on', shown.name, 'at', shown.refreshRate, 'frames per second.')
 ```
 
-### display.unlisted()
+#### display.unlisted()
 
 Returns `true` when the device has displays that `display.list()` leaves out until the person lets the app see every screen. A browser tells that the device has more screens than the page sees before the person lets the page see them, so the app asks with [`display.requestEveryScreenAsync()`](#displayrequesteveryscreenasyncoptions) instead of telling the person that there is a single display. Every other platform lists all of its displays and returns `false`. An iPhone or an iPad without [`window.externalDisplays`](../reference/haylen-json.md#window) in `haylen.json` mirrors the app on an external display and tells nothing of it, so it returns `false` too.
 
@@ -62,7 +64,7 @@ if #display.list() == 1 and display.unlisted() then
 end
 ```
 
-### display.requestEveryScreenAsync(options)
+#### display.requestEveryScreenAsync(options)
 
 Asks to list every display of the device and returns a Varn promise that resolves on a later frame, with nothing, once `display.list()` holds them. Only a browser asks: it shows every screen to a page once the person allows it through the Window Management API, which Chrome and Edge offer, and it asks the person only shortly after a click or a key, so an app asks from a button. The screens that the answer adds reach the app as `displayConnected` events too. A refusal of the person rejects with the code `'denied'`, and a browser without the API, outside a secure context or without the feature `window-management` of the permissions policy of the page rejects with the code `'unsupported'`, whose `data.missing` names what the page lacks. Every other platform lists every display already and resolves at once.
 
@@ -93,7 +95,7 @@ async.spawn(function()
 end)
 ```
 
-### display.open(id, options)
+#### display.open(id, options)
 
 Opens an output on the display with the id and returns it as an [`Output`](#output). An output is what the app shows on a display other than the one of its window. The app draws into the render target of the output with any canvas, and the engine shows the target on the display at the end of every frame, as large as it fits, with bars of the clear color around it. The [displays guide](../platform/displays.md#content-on-another-display) explains where outputs work and how they fit the engine.
 
@@ -130,7 +132,7 @@ scene.push({
 })
 ```
 
-### Output
+#### Output
 
 An output of the app on another display, which `display.open` returns.
 
@@ -148,7 +150,7 @@ An output of the app on another display, which `display.open` returns.
 | `target` | `RenderTarget` or `nil` | The render target that the app draws into, `nil` before the output first shows. It changes when the display changes its size. |
 | `clearColor` | `Color` | The color of the bars around the target. It can be set. |
 
-### output:close()
+#### output:close()
 
 Closes the output, which publishes `outputClosed` with the ending `'app'`. Closing a closed output does nothing.
 
@@ -189,10 +191,6 @@ events.on('windowDisplayChanged', function(info)
     print('The window moved to', info.display)
 end)
 ```
-
-## C++
-
-C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and a plugin adds its displays through its static `add`, `update`, `remove`, `setForeground` and `postInput`, or through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreenAsync()` does. The platform reports its displays through the service `haylen.platform.SystemDisplays` of the plugin contract.
 
 ## Errors
 

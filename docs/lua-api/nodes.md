@@ -16,7 +16,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`nodes.addComponentType(type, options)`](#nodesaddcomponenttypetype-options) | A `Connection` that removes the type | [Component](#component) |
 | [`nodes.componentTypes()`](#nodescomponenttypes) | The registered component types | [Component](#component) |
 
-## Descriptions
+### Descriptions
 
 A description is a table, or the JSON of a `.prefab` file, with the local state of a node, its components and its `children`. The root names the `dimension` of its nodes, `2` or `3`, and the other keys are the same for every node:
 
@@ -45,7 +45,7 @@ The local state of a node takes the keys of its dimension: the [keys of 2D nodes
 }
 ```
 
-### tree:load(description, options)
+#### tree:load(description, options)
 
 Builds the node of a description table and its descendants and returns it, on a tree of either dimension. The optional table `options` takes `parent`, a node of the tree, and the node goes at the root without one. The assets of the components load through `haylen.assets` and its cache. A build that fails, such as on an asset that does not load, raises its error and leaves none of the subtree in the tree.
 
@@ -57,7 +57,7 @@ local board = tree:load({dimension = 2, name = 'board', children = {{name = 'tit
 print(board:find('title').path)
 ```
 
-### tree:instantiate(prefab, options)
+#### tree:instantiate(prefab, options)
 
 Builds the subtree of a [`Prefab`](#prefab) and returns its root, as `tree:load` does. The optional table `options` takes `parent` and `overrides`, a table of keys of a description that replace those keys of the root, such as its place and its name. Overrides that are not a table of keys raise `The overrides of a prefab must be an object of the keys of a description.`.
 
@@ -72,7 +72,7 @@ for index = 1, 5 do
 end
 ```
 
-### node:save()
+#### node:save()
 
 Returns the description of a node and its descendants as a table, with the `dimension` at its root. The methods `tree:load` and `nodes.newPrefab` read it back, and the `json` module of Varn writes it to a file. Values equal to their defaults are left out. A node whose subtree is more than 64 levels deep raises `The description of the node "<path>" nests deeper than 64 levels.`, which names the first node too deep.
 
@@ -86,7 +86,7 @@ local crate = tree:add({name = 'crate', position = m.vec3(0, 0.5, 0), children =
 print(json.encode(crate:save()))
 ```
 
-### Errors of descriptions
+#### Errors of descriptions
 
 Every error names the node by its path of names, written here as `<path>`, and the key at fault, written as `<key>`.
 
@@ -246,3 +246,22 @@ Returns the properties of the component as a table, as `node:saveComponents` wri
 ### component:remove()
 
 Takes the component off its node.
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `The overrides of a prefab must be an object of the keys of a description.` | Raised by `tree:instantiate`, as its section explains. |
+| `The description of the node "<path>" nests deeper than 64 levels.` | Raised by `node:save`, as its section explains. |
+| `The key "rotation" of the node "<path>" must be a rotation with a length.` | Raised by [Errors of descriptions](#errors-of-descriptions), as its section explains. |
+| `A component type of Lua needs a "name" of letters and digits that starts with a lowercase letter, such as "spinner".` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The component type "<name>" needs the function "run", which receives the nodes of its components once for each phase.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The property "<property>" of the component type "<name>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `The component type "<name>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component type.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `A component type named "<name>" is registered already.` | Raised by `nodes.addComponentType`, as its section explains. |
+| `Unknown option "<key>".` | Raised by `nodes.addComponentType`, as its section explains. |
+| `No component type is named "<type>". Register it in the component types of the nodes plugin.` | Raised by `node:addComponent`, as its section explains. |
+| `The "<type>" component does not go on 2D nodes.` | Raised by `node:addComponent`, as its section explains. |
+| `The node "<path>" holds a "<type>" component already.` | Raised by `node:addComponent`, as its section explains. |
+| `The node "<path>" holds a "<other>" component, and a node holds one component of the group "<group>".` | Raised by `node:addComponent`, as its section explains. |
+| `The node "<path>" holds no "<type>" component.` | Raised by `component:get`, as its section explains. |

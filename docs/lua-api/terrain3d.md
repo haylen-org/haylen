@@ -448,3 +448,24 @@ surface:setOptions({farScale = 6})
 ```lua
 print(terrain3d.newSurface().lowWeights) -- nil
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `A terrain of resolution <resolution> takes <count> heights, but it was given <count>.` | Raised by `terrain:setHeights`, as its section explains. |
+| `A terrain of resolution <resolution> has samples from 0 to <last> on each side, so it has no sample at column <column> and row <row>.` | Raised by `terrain:sample`, as its section explains. |
+| `A brush paints one of the paint layers of the terrain, and this terrain has <count>.` | Raised by `terrain:applyBrush`, as its section explains. |
+| `The edit does not fit the samples, paint layers and density maps of this terrain. Undo an edit only on the terrain that made it.` | Raised by `terrain:undo`, as its section explains. |
+| `The terrain has no chunk of level <level> at column <column> and row <row>. Pass a chunk that "selectChunks" returned.` | Raised by `terrain:newChunkMesh`, as its section explains. |
+| `A scatter covers at most 16777216 cells, and this one covers <count>. Scatter a smaller region or with a larger "spacing".` | Raised by `terrain:scatter`, as its section explains. |
+| `The "loadRadius" of terrain tiles is a finite number of meters from 0 on, and their "unloadRadius" is at least as large.` | Raised by `terrain3d.newTiles`, as its section explains. |
+| `The terrain tiles do not wait for the tile at column <column> and row <row>, which is placed or was let go while it loaded.` | Raised by `tiles:newTile`, as its section explains. |
+| `Unknown option "<key>".` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `A terrain surface describes from 1 to 8 paint layers.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `A layer of a terrain surface needs a tile above 0 meters and a roughness, a metallic share and a normal strength from 0 to 1.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `The numbers of a terrain surface must be finite.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `A terrain surface needs a blend depth of 0 or more, far distances of 0 or more with the finish at or above the start, a far scale of 1 or more and a stochastic cell of 0 or more.` | Raised by `terrain3d.newSurface`, as its section explains. |
+| `Only a material with the terrain surface shader of "graphics3d.getShader" takes a terrain surface.` | Raised by `surface:update`, as its section explains. |
+| `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.` | Raised by `surface:update`, as its section explains. |

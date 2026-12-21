@@ -6,9 +6,11 @@ The root module `haylen` tells an app about the engine and the device it runs on
 local haylen = require('haylen')
 ```
 
-## The engine and the app
+## Functions
 
-### haylen.version
+### The engine and the app
+
+#### haylen.version
 
 The version of the engine, as a string such as `'0.0.1'`.
 
@@ -18,7 +20,7 @@ local haylen = require('haylen')
 print('Running on Haylen ' .. haylen.version .. '.')
 ```
 
-### haylen.platform
+#### haylen.platform
 
 The platform that the app runs on, as a string. It is `'windows'`, `'macos'`, `'linux'`, `'ios'`, `'tvos'`, `'android'` or `'web'`. iPhones, iPads, Mac Catalyst apps and visionOS apps report `'ios'`. The headless platform that the engine tests use reports `'headless'`, and a [port](../platform/ports.md) to another platform reports the name of its platform. The module [`haylen.system`](system.md) tells more about the device.
 
@@ -29,7 +31,7 @@ local touchFirst = haylen.platform == 'ios' or haylen.platform == 'android'
 print('Show the touch controls: ' .. tostring(touchFirst) .. '.')
 ```
 
-### haylen.graphicsApi
+#### haylen.graphicsApi
 
 The graphics API that the GPU device draws through, as a string: `'metal'`, `'direct3D12'`, `'direct3D11'`, `'vulkan'`, `'openGl'`, `'openGlEs'`, `'webGl2'`, `'webGpu'`, `'port'` or `'none'`. The window takes the first API that starts, in the order of [`window.graphicsApis`](../reference/haylen-json.md#window) and then in the order of the platform.
 
@@ -53,7 +55,7 @@ local web = haylen.graphicsApi == 'webGpu' or haylen.graphicsApi == 'webGl2'
 print('Runs in a browser: ' .. tostring(web) .. '.')
 ```
 
-### haylen.config
+#### haylen.config
 
 A table with the settings of `haylen.json`, with the default filled in for every field that the file leaves out. The table is a copy, so changing it changes nothing in the engine. The [Lua guide](../core/lua.md#haylenjson) explains what `haylen.json` is for. The tables below list every field of `haylen.json`, which is also every key of `haylen.config`.
 
@@ -84,7 +86,7 @@ print('Halts in the background: ' .. tostring(config.lifecycle.pauseOnBackground
 
 The [reference of `haylen.json`](../reference/haylen-json.md) lists every key with its type, its default and its meaning, and the messages of every value that the engine refuses.
 
-### haylen.plugins()
+#### haylen.plugins()
 
 Returns a new list of the plugins of the engine of the app, in the order of the [plugin set](../core/plugins.md). The plugins that the `engine.remove` of `haylen.json` leaves out are not in it. Each entry is a table with these fields.
 
@@ -104,9 +106,9 @@ for _, plugin in ipairs(haylen.plugins()) do
 end
 ```
 
-## Time
+### Time
 
-### haylen.elapsed()
+#### haylen.elapsed()
 
 Returns the app time: the seconds since the app started. It is the sum of every scaled frame time, so it stands still while the time scale is zero and while the app is halted.
 
@@ -124,7 +126,7 @@ scene.push({
 })
 ```
 
-### haylen.delta()
+#### haylen.delta()
 
 Returns the scaled length of the current frame in seconds. The engine takes the real frame time, cuts it to `config.maxFrameTime`, and multiplies it by the time scale. A frame that owes more than `config.maxFixedSteps` fixed steps drops the time beyond them, so its scaled length shrinks with the steps it ran. It is the same value that the `update` hook of a scene receives as `dt`, so code outside a hook can read it too.
 
@@ -145,7 +147,7 @@ scene.push({
 })
 ```
 
-### haylen.unscaledDelta()
+#### haylen.unscaledDelta()
 
 Returns the real length of the current frame in seconds, cut to `config.maxFrameTime`. The time scale does not change it. Use it for things that keep moving while the game runs slowly or stands still, such as the animations of a menu.
 
@@ -163,7 +165,7 @@ scene.push({
 })
 ```
 
-### haylen.frameIndex()
+#### haylen.frameIndex()
 
 Returns how many frames the engine has started, as an integer. It is `0` while `source/main.lua` runs and `1` during the first frame.
 
@@ -181,7 +183,7 @@ scene.push({
 })
 ```
 
-### haylen.timeScale()
+#### haylen.timeScale()
 
 Returns the current time scale. The value `1` is normal speed.
 
@@ -191,7 +193,7 @@ local haylen = require('haylen')
 print('Frozen: ' .. tostring(haylen.timeScale() == 0) .. '.')
 ```
 
-### haylen.setTimeScale(scale)
+#### haylen.setTimeScale(scale)
 
 Sets the speed of app time. A `scale` of `0.5` plays at half speed, `0` freezes app time and values above `1` speed the app up. A negative value counts as `0`. A value that is not finite, such as `math.huge`, raises `The time scale must be a finite number.`.
 
@@ -212,7 +214,7 @@ end
 slowMotion(1)
 ```
 
-### haylen.fixedStep()
+#### haylen.fixedStep()
 
 Returns the length of one fixed step in seconds, which is `1 / config.fixedRate`. It is the same value that the `fixedUpdate` hook of a scene receives. The time scale does not change it.
 
@@ -234,7 +236,7 @@ scene.push({
 print('A dash lasts ' .. dashSteps .. ' fixed steps.')
 ```
 
-### haylen.interpolation()
+#### haylen.interpolation()
 
 Returns how far app time has moved from the last fixed step toward the next one, from `0` up to, but not including, `1`. Draw a position between its value before and after the last fixed step with this factor. Motion then stays smooth when the frame rate and the fixed rate differ.
 
@@ -258,9 +260,9 @@ scene.push({
 })
 ```
 
-## The pause and the app state
+### The pause and the app state
 
-### haylen.paused()
+#### haylen.paused()
 
 Returns `true` while the game is paused.
 
@@ -270,7 +272,7 @@ local haylen = require('haylen')
 print('Paused: ' .. tostring(haylen.paused()) .. '.')
 ```
 
-### haylen.setPaused(paused)
+#### haylen.setPaused(paused)
 
 Pauses the game with `true` and lets it run again with `false`. Scenes, autoloads, timers and tweens in the process mode `'pausable'` stop, and those in `'whenPaused'` start. Fixed steps stop piling up while the game is paused. The scenes that the change stops or starts get their `paused` or `unpaused` hook, and the change publishes the event `paused` or `unpaused` of [`haylen.events`](events.md#engine-events). The [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains the process modes.
 
@@ -291,7 +293,7 @@ scene.push(menu)
 timer.after(0.5, function() print('Paused: ' .. tostring(haylen.paused()) .. '.') end, {processMode = 'always'})
 ```
 
-### haylen.appState()
+#### haylen.appState()
 
 Returns where the app stands with the platform, as one of these names.
 
@@ -311,7 +313,7 @@ if haylen.appState() == 'active' then
 end
 ```
 
-### haylen.appCovered()
+#### haylen.appCovered()
 
 Returns `true` while native UI of a plugin covers the app. Such UI is a full screen ad, a consent form, a sign-in sheet, a purchase dialog or a [screen](bridge.md#screens) of a plugin. A covered app is `'inactive'`, halted and muted, whatever the lifecycle options say. It comes back as it was once the last cover ends, as the [lifecycle guide](../core/lifecycle.md#covered-by-native-ui) explains.
 
@@ -326,7 +328,7 @@ events.on('appInactive', function()
 end)
 ```
 
-### haylen.halted()
+#### haylen.halted()
 
 Returns `true` while no time passes for scenes, autoloads, timers and tweens. That happens while the lifecycle options halt the app in its current state, and while native UI covers it.
 
@@ -336,7 +338,7 @@ local haylen = require('haylen')
 print('Halted: ' .. tostring(haylen.halted()) .. '.')
 ```
 
-### haylen.drawing()
+#### haylen.drawing()
 
 Returns `true` while the current frame draws the app. A frame draws nothing while the app is in the background and while an opaque screen of a plugin hides it, a covered app draws one frame once the cover began, which stays on screen, and no more while the cover lasts, and an app that [redraws on change](window.md#windowsetredrawvalue) draws only the frames that something changed in. Work that only prepares what a frame shows can skip the frames that draw nothing.
 
@@ -346,7 +348,7 @@ local haylen = require('haylen')
 print('Drawing: ' .. tostring(haylen.drawing()) .. '.')
 ```
 
-### haylen.lifecycle()
+#### haylen.lifecycle()
 
 Returns a new table with the current lifecycle options: `pauseOnBackground`, `pauseOnFocusLoss` and `muteOnFocusLoss`. They start with the `lifecycle` section of `haylen.json`, whose [table](../reference/haylen-json.md#lifecycle) says what each one does.
 
@@ -357,7 +359,7 @@ local options = haylen.lifecycle()
 print(options.pauseOnBackground, options.pauseOnFocusLoss, options.muteOnFocusLoss) -- true false false
 ```
 
-### haylen.setLifecycle(options)
+#### haylen.setLifecycle(options)
 
 Changes the lifecycle options that the table `options` names, and keeps the others. The keys are those of [`haylen.lifecycle()`](#haylenlifecycle), each a boolean. An unknown key raises `Unknown option "<key>".`.
 
@@ -374,7 +376,7 @@ local haylen = require('haylen')
 haylen.setLifecycle({pauseOnFocusLoss = false, muteOnFocusLoss = false})
 ```
 
-### haylen.networkState()
+#### haylen.networkState()
 
 Returns whether the device reaches the network, as the platform last reported it: `'online'`, `'offline'`, or `'unknown'` until a report arrives. Browsers, Android, Apple platforms, Windows and Linux report the network from the start, usually by the first frame. Then they publish every change as the events `networkOnline` and `networkOffline` of [`haylen.events`](events.md#engine-events). The [lifecycle guide](../core/lifecycle.md#events-by-platform) lists where each platform reads it.
 
@@ -393,9 +395,9 @@ events.on('networkOnline', function() show('online') end)
 events.on('networkOffline', function() show('offline') end)
 ```
 
-## Autoloads and classes
+### Autoloads and classes
 
-### haylen.autoloads
+#### haylen.autoloads
 
 A table that maps the name of every autoload to its table. It is empty when the app has no autoloads. [`haylen.autoload`](#haylenautoloadname-module) adds to it.
 
@@ -407,7 +409,7 @@ for name in pairs(haylen.autoloads) do
 end
 ```
 
-### haylen.autoload(name, module)
+#### haylen.autoload(name, module)
 
 Loads the Lua module `module` as an autoload, calls its `start` hook and returns its table. An autoload is a module whose table lives for the whole app and receives the hooks that the [lifecycle guide](../core/lifecycle.md#autoloads) lists. The table is kept in `haylen.autoloads` under `name`.
 
@@ -435,7 +437,7 @@ local music = haylen.autoload('soundtrack', 'systems.music')
 print(haylen.autoloads.soundtrack == music, require('systems.music') == music) -- true true
 ```
 
-### haylen.class(name, parent, ...)
+#### haylen.class(name, parent, ...)
 
 Builds a class: a table of methods that creates objects which share those methods. Use it for the types of an app, such as units, items or scenes. The [Lua guide](../core/lua.md#classes) explains when classes help.
 
@@ -496,11 +498,11 @@ print(ana:is(Hero), ana:is(Unit), ana:is(Walker), Hero:is(Unit)) -- true true tr
 print(ana == Hero.new('Ana'), tostring(Hero)) -- true class Hero
 ```
 
-## Tasks and cancellation
+### Tasks and cancellation
 
 Asynchronous calls of the engine, such as [`bridge.callAsync`](bridge.md#bridgecallasyncmethod-payload-options), return a promise that a coroutine awaits. A task runs such a coroutine for an owner, and a cancellation gives up the calls that take it. The [asynchronous code guide](../core/lua.md#asynchronous-code) explains promises and owners.
 
-### haylen.spawn(fn, options)
+#### haylen.spawn(fn, options)
 
 Runs `fn` in a coroutine of its own, which may await promises, and returns its [`Task`](#task). The table `options` may hold an `owner`, such as a scene, and the task ends with it. A task without an owner, which a module starts at its top level in development, belongs to that module. A task that ends cancels the coroutine at the point where it waits, so no line of `fn` runs once the owner is gone.
 
@@ -520,7 +522,7 @@ function Profile:load()
 end
 ```
 
-### haylen.newCancellation()
+#### haylen.newCancellation()
 
 Returns a new [`Cancellation`](#cancellation), which gives up every call that takes it in its option `cancel` once the app cancels it.
 
@@ -536,7 +538,7 @@ bridge.callAsync('store.downloadLevels', {pack = 3}, {cancel = downloads})
 downloads:cancel()
 ```
 
-### Task
+#### Task
 
 A `Task`, named `haylen.Task` in messages, is work that the app started and may end early: a coroutine that [`haylen.spawn`](#haylenspawnfn-options) runs, or a job that [`jobs.spawn`](jobs.md#jobsspawnfn-options) runs within the time budget of each frame. Both answer the same members, and the [jobs reference](jobs.md#jobsspawnfn-options) tells how a job settles its promise. The table describes a task of `haylen.spawn`.
 
@@ -563,7 +565,7 @@ end)
 task:cancel()
 ```
 
-### Cancellation
+#### Cancellation
 
 A `Cancellation`, named `haylen.Cancellation` in messages, gives up the asynchronous calls that take it in their option `cancel`, such as [bridge calls](bridge.md#bridgecallasyncmethod-payload-options) and [plugin screens](bridge.md#screens).
 
@@ -581,9 +583,9 @@ cancellation:cancel()
 print(cancellation.cancelled) -- true
 ```
 
-## Quitting, launching and restarting
+### Quitting, launching and restarting
 
-### haylen.canQuit()
+#### haylen.canQuit()
 
 Returns whether [`haylen.quit`](#haylenquitoptions) closes the app. It does on macOS, Windows, Linux, Android and the headless player. iPhones, iPads, Apple TVs, Mac Catalyst windows and web pages close only through the system or the browser. There the function returns `false`, and a quit only stops the app. An app that [another app launched](#haylenlaunchpath-options) is the exception: its quit goes back to that app everywhere. Show a Quit button only where this returns `true`.
 
@@ -596,7 +598,7 @@ if haylen.canQuit() then
 end
 ```
 
-### haylen.quit(options)
+#### haylen.quit(options)
 
 Stops the app and asks the platform to close it. No more frames run. On Android the activity of the app finishes. Where [`haylen.canQuit`](#haylencanquit) returns `false`, the app only stops.
 
@@ -642,7 +644,7 @@ end
 haylen.quit({status = broken == 0 and 0 or 1})
 ```
 
-### haylen.launch(path, options)
+#### haylen.launch(path, options)
 
 Runs another app package in place of this app, once the current frame ends. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. The launched app starts with a new engine and a new Lua state. Use it for an app that opens other apps, such as one that downloads a package and plays it.
 
@@ -720,7 +722,7 @@ local storage = require('haylen.storage')
 haylen.launch(storage.root() .. '/downloaded.zip', {nativeAccess = false})
 ```
 
-### haylen.launched()
+#### haylen.launched()
 
 Returns `true` when another app [launched](#haylenlaunchpath-options) this one, so quitting it starts that app again. Use it to offer a way back only when something launched the app.
 
@@ -733,7 +735,7 @@ if haylen.launched() then
 end
 ```
 
-### haylen.launchArguments()
+#### haylen.launchArguments()
 
 Returns the launch arguments of the app as a new list of strings, empty when the launch gave none. They are the arguments after `--` on the command line of the player or of the executable of a desktop app, the launch arguments of the process on Apple platforms, such as those of a UI test, the list of strings in the extra `dev.haylen.arguments` of the intent that started the activity on Android, and each `?argument=` of the address of a web page. Only the app that the process plays first has them, so an app that another app [launched](#haylenlaunchpath-options) gets an empty list, and the app that launched it gets them again once it starts again. Any program that starts the app chooses them, so read them as input that an app checks before it trusts it.
 
@@ -750,7 +752,7 @@ for index = 1, #arguments - 1 do
 end
 ```
 
-### haylen.launchReason()
+#### haylen.launchReason()
 
 Returns why the engine of the app started, as a string: `'window'` for the window of the app, or the reason of the hold that started it without a window, such as `'car'` for the car display of CarPlay, `'mediaBrowser'` for a media service that a car connects to or `'companion'` for a message from a watch. The plugin that holds the engine names the reason, as the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) describes. A window that comes later leaves the reason as it was.
 
@@ -764,7 +766,7 @@ if haylen.launchReason() == 'car' then
 end
 ```
 
-### haylen.packageInfoAsync(path, options)
+#### haylen.packageInfoAsync(path, options)
 
 Reads what an app package says about itself, such as the name and the logo that a list of downloaded apps shows, without running it. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. It returns a Varn promise that resolves on a later frame with a table, since it opens the package on the I/O pool.
 
@@ -807,7 +809,7 @@ async.spawn(function()
 end)
 ```
 
-### haylen.requestRestart()
+#### haylen.requestRestart()
 
 Starts the app again from its package once the current frame ends, the way a hot reload of an edited `haylen.json` does. The scenes, the autoloads and the plugins stop, and a new Lua state runs `source/main.lua`. What belongs to the platform outlives the restart: the covers of native UI, the edges that native views reserve, the streams of plugins, and a [screen](bridge.md#screens) that shows. The end of that screen reaches the restarted app as `screenRestored`.
 
@@ -828,11 +830,11 @@ scene.push({
 })
 ```
 
-## The error screen
+### The error screen
 
 An error that nobody catches stops the app and shows the error screen, as the [Lua guide](../core/lua.md#errors-and-stack-traces) explains. These functions report errors and leave the error screen.
 
-### haylen.reportError(message)
+#### haylen.reportError(message)
 
 Stops the app with an error of your own. The engine logs the report of the error at the error level, stops the updates of the app and the drawing of its scenes, and shows the error screen. The screen shows the string `message` with the stack of the code that called `reportError`. It stays until the app restarts or, in a [recoverable](#haylensetrecoverablerecoverable) app, until the player goes back to the app.
 
@@ -848,7 +850,7 @@ if not ok and storage.exists('levels/custom.json') then
 end
 ```
 
-### haylen.recoverable()
+#### haylen.recoverable()
 
 Returns whether the error screen offers to go back to the app, as [`haylen.setRecoverable`](#haylensetrecoverablerecoverable) set it. An app starts not recoverable.
 
@@ -858,7 +860,7 @@ local haylen = require('haylen')
 print('Recoverable: ' .. tostring(haylen.recoverable()) .. '.')
 ```
 
-### haylen.setRecoverable(recoverable)
+#### haylen.setRecoverable(recoverable)
 
 With `true`, the error screen offers to go back to the app, next to copying the report and restarting the app. Use it in an app that can return to a safe screen after an error, such as a menu or a list of levels.
 
@@ -877,7 +879,7 @@ events.on('appRecovered', function(error)
 end)
 ```
 
-### haylen.recover()
+#### haylen.recover()
 
 Goes back to the app from the error screen at the start of the next frame, the way the button `Back to the app` does. It works whether the app is recoverable or not, so it suits an app that runs on by itself after an error, such as one that lists the failures of a test run. It publishes `appRecovered` before the app updates again. It does nothing while no error stops the app.
 
@@ -911,4 +913,3 @@ These messages are raised by the functions of the module.
 | `bad argument #1 to 'class' (string expected, got <type>)` | The name of `haylen.class` is not a string. |
 | `bad argument #2 to 'class' (class expected, got <type>)` | The parent of `haylen.class` is not a class. |
 | `bad argument #1 to 'include' (table expected, got <type>)` | The mixin of `Class:include` is not a table. |
-

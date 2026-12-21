@@ -6,14 +6,6 @@ The module `haylen.signal` creates signals. A signal is a value that an object k
 local signal = require('haylen.signal')
 ```
 
-## Delivery
-
-- **Order.** Listeners with a higher priority run first. Listeners with the same priority run in the order they connected.
-- **Changes during an emit.** A listener may connect and disconnect listeners while the signal emits. A listener connected during an emit is first called by the next emit. A listener that an earlier one disconnected is skipped.
-- **Errors.** An error raised by a listener stops the emit. The remaining listeners are skipped, and the error reaches the code that called `emit`.
-- **Deferred listeners.** A listener connected with the option `deferred` runs at the end of the frame instead, after every scene has rendered, with the values of the emit. An error raised there stops the app and shows the error screen.
-- **Blocking.** The property `blocked` of a signal silences all its listeners, and the property `blocked` of a connection silences one listener. Neither disconnects anything.
-
 ## Functions
 
 ### signal.newSignal(name)
@@ -63,6 +55,14 @@ for _, entry in ipairs(signal.list()) do
     print(entry.name .. ': ' .. entry.listeners .. ' listeners, ' .. entry.emissions .. ' emits, ' .. entry.stale .. ' stale.')
 end
 ```
+
+### Delivery
+
+- **Order.** Listeners with a higher priority run first. Listeners with the same priority run in the order they connected.
+- **Changes during an emit.** A listener may connect and disconnect listeners while the signal emits. A listener connected during an emit is first called by the next emit. A listener that an earlier one disconnected is skipped.
+- **Errors.** An error raised by a listener stops the emit. The remaining listeners are skipped, and the error reaches the code that called `emit`.
+- **Deferred listeners.** A listener connected with the option `deferred` runs at the end of the frame instead, after every scene has rendered, with the values of the emit. An error raised there stops the app and shows the error screen.
+- **Blocking.** The property `blocked` of a signal silences all its listeners, and the property `blocked` of a connection silences one listener. Neither disconnects anything.
 
 ## Signal
 
@@ -182,7 +182,9 @@ end
 print(count) -- 3
 ```
 
-### connection.connected
+### Properties
+
+#### connection.connected
 
 Read-only boolean that is `true` while the listener is connected. It becomes `false` once the listener disconnects, runs as a `once` listener or loses its owner, and once its signal is cleared or garbage collected.
 
@@ -195,7 +197,7 @@ opened:emit()
 print(connection.connected) -- false
 ```
 
-### connection.blocked
+#### connection.blocked
 
 Readable and writable boolean, `false` at first. While it is `true`, the listener stays connected but is skipped.
 
@@ -214,30 +216,6 @@ jumped:emit()
 ## ObjectEvents
 
 An `ObjectEvents`, named `haylen.ObjectEvents` in messages, holds the listeners of the events of a bound object, which its method `on(event, listener, options)` connects, such as [`world:on`](physics3d.md#worldonevent-listener-options) of a 3D physics world. The object keeps it for itself, so an app never holds one. It has no methods or properties, and each listener ends with the `Connection` that `on` returns or with its owner.
-
-## C++
-
-C++ code uses the typed `core::Signal` template, which has the same priorities, `once` listeners, owners and blocking. A slot whose option `queue` is the frame queue of the engine runs at the end of the frame, like a deferred listener. A `core::ScopedConnection`, which code makes from a connection only explicitly, disconnects its listener when it is destroyed, and a `core::ConnectionScope` disconnects every connection it holds.
-
-```cpp
-#include "haylen/core/ScopedConnection.hpp"
-#include "haylen/core/Signal.hpp"
-
-class Player final {
-  public:
-    haylen::core::Signal<int> healthChanged;
-};
-
-// The bar stops listening when it is destroyed, so the player never calls a bar that is gone.
-class HealthBar final {
-  public:
-    explicit HealthBar(Player& player) : connection(player.healthChanged.connect([this](int health) { shown = health; }, {.priority = 10})) {}
-
-  private:
-    int shown = 100;
-    haylen::core::ScopedConnection connection;
-};
-```
 
 ## Errors
 

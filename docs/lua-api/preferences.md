@@ -6,7 +6,9 @@ The module `haylen.preferences` keeps the choices of the player between sessions
 local preferences = require('haylen.preferences')
 ```
 
-## How preferences are kept
+## Functions
+
+### How preferences are kept
 
 The preferences are one table of values, which the engine keeps as the JSON file `preferences.json` in the [storage folder](storage.md#the-storage-folder) of the app. You read and change them in memory, and they reach the disk when you save them.
 
@@ -16,9 +18,9 @@ The preferences are one table of values, which the engine keeps as the JSON file
 
 The engine loads the preferences when it starts. A damaged file leaves the preferences empty, and the log shows the warning `The preferences file "preferences.json" is damaged. The app starts with default preferences, and the next save replaces the file.`. The engine also saves unsaved changes on its own in two cases. It saves them when the app stops. It saves them when the app goes to the background, after the listeners of the `appBackground` event of [`haylen.events`](events.md) have run, so what they change is saved too.
 
-## Values
+### Values
 
-### preferences.get(key, default)
+#### preferences.get(key, default)
 
 Returns the value stored under `key`, or `default` when nothing is stored there. The argument `default` is optional and `nil` by default. A table that it returns is a copy, so change it and store it again with `preferences.set`.
 
@@ -31,7 +33,7 @@ print('The difficulty is ' .. difficulty .. '.')
 print(volumes.music)
 ```
 
-### preferences.set(key, value)
+#### preferences.set(key, value)
 
 Stores `value` under `key` and marks the preferences as changed. Missing tables along the path are created. Storing `nil` removes the key the same way as `preferences.remove`, so `preferences.has` returns `false` and `preferences.get` returns the default again.
 
@@ -47,7 +49,7 @@ preferences.set('recent', {'slot-1', 'slot-3'})
 preferences.set('video.scale', nil)
 ```
 
-### preferences.has(key)
+#### preferences.has(key)
 
 Returns `true` when a value or a group is stored under `key`.
 
@@ -59,7 +61,7 @@ if not preferences.has('game.language') then
 end
 ```
 
-### preferences.remove(key)
+#### preferences.remove(key)
 
 Removes the value or the group stored under `key` and returns `true`. Returns `false` when nothing was stored there. Only a removal marks the preferences as changed.
 
@@ -71,7 +73,7 @@ if preferences.remove('video') then
 end
 ```
 
-### preferences.clear()
+#### preferences.clear()
 
 Removes every preference and marks the preferences as changed. Call `preferences.save` to erase them from the disk too.
 
@@ -82,7 +84,7 @@ preferences.clear()
 preferences.save()
 ```
 
-### preferences.values()
+#### preferences.values()
 
 Returns every preference as one table. The table is a copy.
 
@@ -94,9 +96,9 @@ for group, values in pairs(preferences.values()) do
 end
 ```
 
-## Saving and loading
+### Saving and loading
 
-### preferences.save()
+#### preferences.save()
 
 Writes the preferences to `preferences.json` at once, with an indentation of two spaces, and clears the changed flag. On the web it also makes the file durable, as `storage.flush` does.
 
@@ -107,7 +109,7 @@ preferences.set('game.difficulty', 'easy')
 preferences.save()
 ```
 
-### preferences.load()
+#### preferences.load()
 
 Replaces the preferences in memory with the stored file and drops unsaved changes. When no file exists yet, the preferences become empty.
 
@@ -122,7 +124,7 @@ preferences.load()
 print(preferences.get('game.difficulty'))
 ```
 
-### preferences.dirty()
+#### preferences.dirty()
 
 Returns `true` when the preferences changed since they were last loaded or saved.
 
@@ -139,7 +141,7 @@ scene.push({
 })
 ```
 
-## Engine preferences
+### Engine preferences
 
 Some choices of the player live in the engine itself: the volumes of the audio buses, the full screen and the action map. These two functions copy them into the preferences and back. Each subsystem keeps its choices in a section of its own, an object under one key, and a plugin adds its section the same way, as the [storage guide](../core/storage.md#settings-of-the-subsystems) shows.
 
@@ -150,7 +152,7 @@ Some choices of the player live in the engine itself: the volumes of the audio b
 | `window.fullscreen` | Whether the window is in full screen. |
 | `input.actions` | The action map, in the format of [`input.saveActions`](input.md#inputsaveactions). |
 
-### preferences.capture()
+#### preferences.capture()
 
 Stores the engine preferences under the keys of the table above, and the settings of the sections that plugins add through `haylen.storage.SettingsSections`. Buses that the app has not created keep the values stored for them, and the keys that the app stores in a section, such as `audio.ambience`, stay. It does not write the file, so call `preferences.save` after it. A stored `audio`, `window` or `input` that is not a table, and a stored `audio.volume` or `audio.muted` that is not a table, raise `The preference "<key>" has a value of the wrong type.`, the first ones with the sentence `It holds settings of the engine, which are an object.` after it.
 
@@ -166,7 +168,7 @@ preferences.capture()
 preferences.save()
 ```
 
-### preferences.apply()
+#### preferences.apply()
 
 Applies the engine preferences that are stored under the keys of the table above, and hands the sections that plugins add what the preferences hold under their keys. Call it at startup, after you create your own buses and load the default action map, so the stored choices override the defaults.
 
@@ -186,7 +188,7 @@ input.loadActions('input.json')
 preferences.apply()
 ```
 
-## Options menu example
+### Options menu example
 
 ```lua
 local audio = require('haylen.audio')

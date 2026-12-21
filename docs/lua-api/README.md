@@ -4,6 +4,8 @@ The reference lists every Lua module of Haylen: each function, type, method, pro
 
 Every module of the engine is a `lua::Module` that the `lua::ScriptPlugin` installs, and a C++ project adds a module of its own for its engine plugin the same way, as [a module of your own](../core/lua.md#a-module-of-your-own) shows.
 
+Every page reads the same way. It lists the functions of its module under Functions, then gives each type of the module a section named after the type, with its properties under a heading of their own, and ends with the events of the module under Events and the messages of its errors under Errors. What C++ code does lives in the guides that each page links.
+
 ## Modules
 
 | Name | Description | Link |

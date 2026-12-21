@@ -8,7 +8,9 @@ local debug = require('haylen.debug')
 
 The name `debug` hides the standard Lua library `debug` in the file that requires the module. Pick another local name, such as `debugging`, in a file that also needs the standard one.
 
-## Shortcuts
+## Functions
+
+### Shortcuts
 
 The keys of the keyboard of the app reach three tools. The keys of the statistics and the drawings work in every build, development and release alike, so a shipped app turns them off with `debug.setToggleKey(nil)` and `debug.setDrawKey(nil)` unless it wants them. The key of the inspector works only while the console is on, which a development run or `"debug": {"console": true}` in `haylen.json` decides, as [`debug.consoleEnabled`](#debugconsoleenabled) reports.
 
@@ -20,7 +22,7 @@ The keys of the keyboard of the app reach three tools. The keys of the statistic
 
 When two of them share a key, the statistics take it first and then the inspector. The keys of the terminal of `haylen app run`, such as `s`, `p` and `i`, reach only an app in a development run, since they travel through its development connection.
 
-## Statistics
+### Statistics
 
 The engine shows its statistics in one of three modes:
 
@@ -47,7 +49,7 @@ The statistics window shows:
 
 The key F3 cycles through `off`, `compact` and `full`, and so does the key `s` in the terminal of `haylen app run`, which reaches a phone or a TV too. So they also open the statistics window, where the player ticks the drawings that draw over the app. The window moves by its title bar and resizes by its corner, with the mouse or a finger, stays inside the safe area, and scrolls under a finger that drags its content. The function `debug.setToggleKey` picks another key, and `debug.setStatsMode` picks a mode from Lua. The setting `"debug": {"stats": "compact"}` in `haylen.json` starts the app in a mode, as the [Lua guide](../core/lua.md#haylenjson) lists. The statistics describe the frame before, because the renderer knows its numbers only once it has submitted a frame.
 
-### Compact items
+#### Compact items
 
 The compact mode shows one line for each item that is on, in this order:
 
@@ -64,7 +66,7 @@ The compact mode shows one line for each item that is on, in this order:
 
 The first three are on, unless the list `"debug": {"statsItems": ["frameRate", "physics2d"]}` of `haylen.json` picks others. The functions below change them while the app runs.
 
-### debug.setStatsMode(mode)
+#### debug.setStatsMode(mode)
 
 Shows the statistics in `mode`, which is `'off'`, `'compact'` or `'full'`. An unknown name raises an error that ends with `(unknown value '<name>')`.
 
@@ -74,7 +76,7 @@ local debug = require('haylen.debug')
 debug.setStatsMode('compact')
 ```
 
-### debug.statsMode()
+#### debug.statsMode()
 
 Returns the current mode, `'off'`, `'compact'` or `'full'`.
 
@@ -92,7 +94,7 @@ scene.push({
 })
 ```
 
-### debug.setStatsItem(item, enabled)
+#### debug.setStatsItem(item, enabled)
 
 Shows or hides a [compact item](#compact-items). The argument `enabled` is a boolean. An unknown name raises an error that ends with `(unknown value '<name>')`.
 
@@ -104,7 +106,7 @@ debug.setStatsItem('physics2d', true)
 debug.setStatsItem('geometry', false)
 ```
 
-### debug.statsItem(item)
+#### debug.statsItem(item)
 
 Returns whether a [compact item](#compact-items) shows. An unknown name raises an error that ends with `(unknown value '<name>')`.
 
@@ -114,7 +116,7 @@ local debug = require('haylen.debug')
 print(debug.statsItem('memory')) -- false
 ```
 
-### debug.statsItems()
+#### debug.statsItems()
 
 Returns the names of the compact items that show, in the order they draw.
 
@@ -126,7 +128,7 @@ debug.setStatsItem('geometry', false)
 print(table.concat(debug.statsItems(), ', ')) -- frameRate, drawCalls, physics2d
 ```
 
-### debug.setToggleKey(key)
+#### debug.setToggleKey(key)
 
 Picks the key that cycles the statistics through `off`, `compact` and `full`, by the [key names](input.md#key-names) of `haylen.input`, such as `'f3'`, `'f5'` or `'graveAccent'`. The default key is `'f3'`. The value `nil` turns the shortcut off, which suits release builds, since the shortcut works in every build. An unknown name raises an error that ends with `(unknown value '<name>')`.
 
@@ -141,7 +143,7 @@ if release then
 end
 ```
 
-### debug.toggleKey()
+#### debug.toggleKey()
 
 Returns the name of the key that cycles the statistics, or `nil` when the shortcut is off.
 
@@ -152,7 +154,7 @@ local key = debug.toggleKey()
 print(key and ('Press ' .. key .. ' for the debug statistics.') or 'The debug statistics have no shortcut.')
 ```
 
-### debug.stats()
+#### debug.stats()
 
 Returns a snapshot of the statistics of the engine as a table. The numbers of rendering describe the last frame that the frame composer finished, and before the first one they hold the counters of the frame composer at zero.
 
@@ -192,7 +194,7 @@ timer.every(5, function()
 end)
 ```
 
-## Drawings
+### Drawings
 
 Drawings show what the app draws and simulates. They draw over every canvas that the app draws, in the coordinates of that canvas, on top of everything else and unlit, and over every view of 3D in meters, as [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) describes. The canvas of the UI, whose units are not those of the app, gets none, and so does a canvas that the app begins with the [canvas option](graphics2d.md#canvas-options) `debugDrawings = false`. Each drawing has a name:
 
@@ -205,7 +207,7 @@ Drawings show what the app draws and simulates. They draw over every canvas that
 
 The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics2d", "bounds2d"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.
 
-### debug.setDrawing(name, enabled)
+#### debug.setDrawing(name, enabled)
 
 Turns the drawing named `name` on or off. A name that no drawer has yet stays on, and shows once a drawer of that name is added.
 
@@ -215,7 +217,7 @@ local debug = require('haylen.debug')
 debug.setDrawing('bounds2d', true)
 ```
 
-### debug.drawing(name)
+#### debug.drawing(name)
 
 Returns `true` while the drawing named `name` is on.
 
@@ -225,7 +227,7 @@ local debug = require('haylen.debug')
 print(debug.drawing('physics2d'))
 ```
 
-### debug.drawings()
+#### debug.drawings()
 
 Returns the names of the drawings that are on, in the order of their names.
 
@@ -235,7 +237,7 @@ local debug = require('haylen.debug')
 print(table.concat(debug.drawings(), ', '))
 ```
 
-### debug.drawingNames()
+#### debug.drawingNames()
 
 Returns the names of every drawing that the engine and the app know, `bounds2d`, `physics2d` and the names of the drawers added with `debug.addDrawer`, in the order of their names.
 
@@ -247,7 +249,7 @@ for _, name in ipairs(debug.drawingNames()) do
 end
 ```
 
-### debug.setDrawKey(key)
+#### debug.setDrawKey(key)
 
 Picks the key that turns every drawing on or off, by the [key names](input.md#key-names) of `haylen.input`. The default key is `'f4'`. The value `nil` turns the shortcut off.
 
@@ -257,7 +259,7 @@ local debug = require('haylen.debug')
 debug.setDrawKey('f6')
 ```
 
-### debug.drawKey()
+#### debug.drawKey()
 
 Returns the name of the key that switches the drawings, or `nil` when the shortcut is off.
 
@@ -267,7 +269,7 @@ local debug = require('haylen.debug')
 print(debug.drawKey()) -- f4
 ```
 
-### debug.addDrawer(name, fn, options)
+#### debug.addDrawer(name, fn, options)
 
 Adds a drawer to the drawing named `name`. While the drawing is on, the drawer calls `fn(kind)` in every canvas of 2D just before the canvas closes, where `kind` is `'world'`, `'screen'` or `'target'`. The function draws with [`haylen.graphics2d`](graphics2d.md) in the coordinates of the canvas, such as the path of an enemy or the cells of a navigation grid.
 
@@ -294,7 +296,7 @@ end
 scene.push(level)
 ```
 
-## Object counts and events
+### Object counts and events
 
 The statistics count the objects of every type that were created, are alive and were destroyed:
 
@@ -304,7 +306,7 @@ The statistics count the objects of every type that were created, are alive and 
 
 [`debug.stats`](#debugstats) returns the counts in `objects`. The events `objectCreated` and `objectDestroyed` report each object as it comes and goes, as [events](#events) describe. They cost time in an app that creates many objects every frame, so they start off.
 
-### debug.setObjectEvents(enabled)
+#### debug.setObjectEvents(enabled)
 
 Turns the events `objectCreated` and `objectDestroyed` on or off. The setting `"debug": {"objectEvents": true}` in `haylen.json` turns them on from the start.
 
@@ -318,7 +320,7 @@ events.on('objectDestroyed', function(object)
 end)
 ```
 
-### debug.objectEvents()
+#### debug.objectEvents()
 
 Returns `true` while object events are on.
 
@@ -330,11 +332,11 @@ if debug.objectEvents() then
 end
 ```
 
-## Monitors
+### Monitors
 
 A monitor is a function that the engine calls once per frame to sample a number the app cares about, such as the enemies alive or the size of a queue. The statistics window shows every monitor with its value and a graph of its last 240 samples, and `debug.monitors()` returns them.
 
-### debug.addMonitor(name, fn, options)
+#### debug.addMonitor(name, fn, options)
 
 Adds a monitor named `name`, which calls `fn` once per frame and shows the number it returns in the statistics window. It returns the [`Connection`](signal.md#connection) of the monitor. A monitor with the same name is replaced, which ends the connection of the old one. The method `connection:disconnect()` removes the monitor. While `connection.blocked` is `true`, the monitor keeps its value and history without calling `fn`.
 
@@ -365,7 +367,7 @@ end
 scene.push(level)
 ```
 
-### debug.removeMonitor(name)
+#### debug.removeMonitor(name)
 
 Removes the monitor named `name` and returns whether there was one.
 
@@ -377,7 +379,7 @@ print(debug.removeMonitor('score')) -- true
 print(debug.removeMonitor('score')) -- false
 ```
 
-### debug.monitors()
+#### debug.monitors()
 
 Returns every monitor as a table with `name`, the last `value` and `history`, the recent samples oldest first.
 
@@ -392,11 +394,11 @@ timer.every(2, function()
 end)
 ```
 
-## Windows
+### Windows
 
 The debug tools draw their windows, such as the statistics and the inspector, as GUIs of [`haylen.ui`](ui.md) in the theme `debug`, dark and translucent in the default font whatever the theme of the app. They show above every GUI of the app and inside the safe area, and the person moves each one by its title bar, scrolls its body with a finger, the wheel or the trackpad and closes it with its close button. A script adds a window of its own, such as a panel of the state of a level, with `debug.addWindow`.
 
-### debug.addWindow(description, options)
+#### debug.addWindow(description, options)
 
 Adds a window to the debug tools and shows it at once. It returns the [`DebugWindow`](#debugwindow) of the window. The table `description` takes these fields.
 
@@ -439,7 +441,7 @@ end
 scene.push(level)
 ```
 
-### DebugWindow
+#### DebugWindow
 
 The handle of a window that `debug.addWindow` added. The debug tools own the window, so the handle reads as released once the window left them, through `remove` or the end of its owner.
 
@@ -450,7 +452,7 @@ The handle of a window that `debug.addWindow` added. The debug tools own the win
 | `window.shown` | Whether the window shows. Set it to `false` to hide the window and to `true` to show it again, and the close button sets it to `false`. |
 | `window.title` | The title of the window, read only. |
 
-## Profiler
+### Profiler
 
 The engine measures every frame in named scopes: `scripts` for promises, coroutines and platform replies, `fixedUpdate`, `update`, `render` with `ui` inside it for the layout and drawing of the GUIs, and `submit`. These rules hold:
 
@@ -459,7 +461,7 @@ The engine measures every frame in named scopes: `scripts` for promises, corouti
 - Scopes left open, such as by an error, close with the scope around them, or at the end of the frame.
 - Scopes opened outside a frame, such as at the top level of `source/main.lua`, are not recorded.
 
-### debug.frame()
+#### debug.frame()
 
 Returns the measurements of the last finished frame as a table. Before the first frame every number is `0`, and `scopes` is empty.
 
@@ -493,7 +495,7 @@ timer.every(1, function()
 end)
 ```
 
-### debug.frameHistory()
+#### debug.frameHistory()
 
 Returns the durations of the recent frames in milliseconds, oldest first. The history holds up to 240 frames.
 
@@ -510,7 +512,7 @@ timer.every(5, function()
 end)
 ```
 
-### debug.beginScope(name)
+#### debug.beginScope(name)
 
 Opens a profiler scope named `name` inside the scope that is running. Every `beginScope` needs a matching [`debug.endScope`](#debugendscope).
 
@@ -530,7 +532,7 @@ scene.push({
 })
 ```
 
-### debug.endScope()
+#### debug.endScope()
 
 Closes the scope that the last `beginScope` opened. Closing a scope while no scope of `beginScope` is open, such as the scope of the engine that the code runs in, raises `A profiler scope was closed without being opened.`.
 
@@ -550,7 +552,7 @@ scene.push({
 })
 ```
 
-### debug.profile(name, fn, ...)
+#### debug.profile(name, fn, ...)
 
 Calls `fn` with the remaining arguments inside a scope named `name`, and returns everything that `fn` returns. An error that `fn` raises reaches the caller unchanged, and the scope still closes by the end of the frame. The function `fn` cannot yield, so it cannot await a promise, and a yield raises `attempt to yield across a C-call boundary`. An error of the [execution budget](../core/lua.md#the-execution-budget) inside it names the step of the engine that runs it, such as `update`, not the scope.
 
@@ -569,11 +571,11 @@ scene.push({
 })
 ```
 
-## Log
+### Log
 
 The engine keeps the last 200 lines that the app, the engine and Varn logged, from any thread.
 
-### debug.recentLog(count)
+#### debug.recentLog(count)
 
 Returns up to `count` of the most recent log lines, oldest first, or every kept line when `count` is left out. A negative `count` raises a bad argument error with `expected a non-negative integer`. Every line is a table with these fields:
 
@@ -594,7 +596,7 @@ for _, line in ipairs(debug.recentLog(5)) do
 end
 ```
 
-## Traces
+### Traces
 
 A trace records a span of frames into a file in the trace event JSON format, which the profilers of browsers and trace viewers open. So the work of each frame shows on a timeline. A trace has a lane for each thread:
 
@@ -605,7 +607,7 @@ A trace records a span of frames into a file in the trace event JSON format, whi
 
 A trace keeps at most 262144 spans in memory by default, and counts the spans it drops once it is full. Recording costs a lock per span, so a trace measures a little more than the frames take without one.
 
-### debug.startTrace(options)
+#### debug.startTrace(options)
 
 Starts recording a trace. The table `options` is optional:
 
@@ -626,7 +628,7 @@ timer.after(6, function()
 end)
 ```
 
-### debug.tracing()
+#### debug.tracing()
 
 Returns whether a trace records. It turns `false` once a trace with `frames` recorded them.
 
@@ -636,7 +638,7 @@ local debug = require('haylen.debug')
 print(debug.tracing())
 ```
 
-### debug.stopTraceAsync(path, options)
+#### debug.stopTraceAsync(path, options)
 
 Stops the trace and writes it to the file `path` of [user storage](storage.md), on the I/O pool. It returns a promise that resolves with `{path, spans, dropped}`, the number of spans written and the number that the full trace dropped, or rejects with the error of the write. Calling it without a trace raises `No trace is recording. Start one with "debug.startTrace".`. The table `options` is optional, and an unknown option raises `Unknown option "<key>".`:
 
@@ -660,7 +662,7 @@ async.spawn(function()
 end)
 ```
 
-## GPU captures
+### GPU captures
 
 A GPU capture records every command that the GPU device of the app runs during a few frames into a file of the capture tool of its graphics API. The debugger of that tool opens the file and replays each draw with its pipeline, its bindings and its textures. So a frame that draws wrong on one device is captured there and studied on a computer. The capture tool must be in the app before its GPU device starts, which the [capture tools section of the RHI guide](../graphics/rhi.md#frame-captures) explains for each graphics API:
 
@@ -675,7 +677,7 @@ Captures go to the folder `gpu-captures` of the [storage folder](storage.md#the-
 
 Besides this function, the console command `gpuCapture`, the key `g` of [`haylen app run`](../reference/commands.md) and the command [`haylen app capture`](../reference/commands.md) ask the app for a capture.
 
-### debug.gpuCaptureTool()
+#### debug.gpuCaptureTool()
 
 Returns the capture tool of the GPU device: `'metalFrameCapture'`, `'renderDoc'`, `'pix'` or `'none'` when the device has none.
 
@@ -685,7 +687,7 @@ local debug = require('haylen.debug')
 print(debug.gpuCaptureTool())
 ```
 
-### debug.captureGpuAsync(options)
+#### debug.captureGpuAsync(options)
 
 Captures the next frames of the GPU. It returns a promise that resolves with `{path, tool, frames}` once the capture tool wrote the file: its absolute path, the name of the tool and the number of frames. The table `options` is optional:
 
@@ -720,7 +722,7 @@ async.spawn(function()
 end)
 ```
 
-## Crashes and breadcrumbs
+### Crashes and breadcrumbs
 
 A breadcrumb is a step of the app that a crash report shows, such as opening a screen or buying an item, with data of the app. The engine keeps the last 100 breadcrumbs. Each one publishes the event `breadcrumbAdded`, so a plugin of crash reports or analytics forwards it to its service. The engine itself sends nothing anywhere.
 
@@ -730,7 +732,7 @@ The report holds the reason of the crash, the last 30 breadcrumbs, the last 20 l
 
 Browsers have no native crashes, since a fault of WebAssembly ends as a JavaScript error, which reaches the page through `onError`. So the web never has a report. Errors of Lua scripts go to the [error screen](../core/lua.md#errors-and-stack-traces), not to crash reports.
 
-### debug.addBreadcrumb(message, data)
+#### debug.addBreadcrumb(message, data)
 
 Adds a breadcrumb with the string `message` and an optional table `data` of JSON values, and publishes `breadcrumbAdded`. Data that JSON cannot hold, such as a function, raises an error.
 
@@ -740,7 +742,7 @@ local debug = require('haylen.debug')
 debug.addBreadcrumb('Opened the shop.', {items = 12})
 ```
 
-### debug.breadcrumbs()
+#### debug.breadcrumbs()
 
 Returns the kept breadcrumbs, oldest first, each as `{time, message, data}`, where `time` is the seconds since 1970.
 
@@ -752,7 +754,7 @@ for _, crumb in ipairs(debug.breadcrumbs()) do
 end
 ```
 
-### debug.lastCrash()
+#### debug.lastCrash()
 
 Returns the report of the native crash that ended the last run of the app, or `nil`. A report is `{reason, context}`:
 
@@ -770,7 +772,7 @@ if crash then
 end
 ```
 
-## Console
+### Console
 
 The developer console runs commands that the engine, plugins and the app register, typed as one line, such as `gold 50` or `say "Hello there"`. Spaces separate the words, double quotes keep spaces inside one word, and a backslash keeps the next character as it is. Each command declares the kinds of its arguments, and the console checks and converts them before the command runs. So a command receives integers, numbers, booleans and strings, never text it has to parse.
 
@@ -803,7 +805,7 @@ The engine registers these commands:
 | `gpuCapture [integer]` | Captures the next frames of the GPU, 1 unless the line names more, with the capture tool of the graphics API, as [GPU captures](#gpu-captures) describes, and prints the path of the file once it ends. |
 | `lua <text>` | Runs Lua code in the app and prints what it returns, such as `lua player.speed`. Only development runs have it. |
 
-### debug.addCommand(name, fn, options)
+#### debug.addCommand(name, fn, options)
 
 Adds a command to the console and returns its [`Connection`](signal.md#connection). It replaces a command with the same name. The argument `name` is one word without spaces or quotes. When the command runs, `fn` receives its arguments converted to their kinds. It returns the text to print as a string or a number, or nothing.
 
@@ -843,7 +845,7 @@ scene.push({
 })
 ```
 
-### debug.removeCommand(name)
+#### debug.removeCommand(name)
 
 Removes a command and returns whether it existed.
 
@@ -853,7 +855,7 @@ local debug = require('haylen.debug')
 debug.removeCommand('gold')
 ```
 
-### debug.runCommand(line)
+#### debug.runCommand(line)
 
 Runs a line as the console does. It returns whether it worked and what the command printed. A line that names no command returns `false` and `There is no command "silver". Type "help" to list the commands.`. A quote that is not closed returns `false` and `The line has a quote that is not closed.`. The app runs its commands this way whether the console is on or off, such as from a cheat menu of its own.
 
@@ -864,7 +866,7 @@ local ok, output = debug.runCommand('gold 50')
 print(ok, output)
 ```
 
-### debug.commands()
+#### debug.commands()
 
 Returns every command in the order of their names, each as `{name, help, usage}`. The `usage` shows how to type the command, such as `gold <integer> [word]`.
 
@@ -876,7 +878,7 @@ for _, command in ipairs(debug.commands()) do
 end
 ```
 
-### debug.consoleEnabled()
+#### debug.consoleEnabled()
 
 Returns whether the console takes lines from outside the app and the inspector opens, which a development run or `debug.console` in `haylen.json` decides.
 
@@ -886,7 +888,7 @@ local debug = require('haylen.debug')
 print(debug.consoleEnabled())
 ```
 
-## Inspector
+### Inspector
 
 The inspector lists the values of the running app by paths of keys from its roots, and edits them while the app runs:
 
@@ -905,7 +907,7 @@ The inspector window shows the roots as rows of a table, with the scenes open. A
 
 The window opens with F2, which `debug.setInspectorKey` changes, with the key `i` in the terminal of `haylen app run`, which reaches a phone or a TV too, with the console command `inspector` or with `debug.setInspectorVisible(true)`. It moves by its title bar and resizes by its corner, with the mouse or a finger, stays inside the safe area, and scrolls under a finger that drags its rows. It follows the console: it is on in development runs and with `"debug": {"console": true}` in `haylen.json`. The console commands `inspect` and `set` reach the same values as text. Nothing of the inspector runs while its window is closed.
 
-### debug.watch(name, value)
+#### debug.watch(name, value)
 
 Exposes a value under the root `watched` of the inspector, replacing the value with the same name. The inspector holds it weakly, so it disappears once nothing else holds it.
 
@@ -924,7 +926,7 @@ scene.push({
 })
 ```
 
-### debug.unwatch(name)
+#### debug.unwatch(name)
 
 Removes a value from the root `watched`.
 
@@ -934,7 +936,7 @@ local debug = require('haylen.debug')
 debug.unwatch('player')
 ```
 
-### debug.inspect(path)
+#### debug.inspect(path)
 
 Returns the values at a path of the inspector, such as `'watched.player'`, or its roots without a path. Each value is a table `{key, type, value, editable, expandable}`:
 
@@ -957,7 +959,7 @@ for _, entry in ipairs(debug.inspect('watched.player')) do
 end
 ```
 
-### debug.setInspectorVisible(visible)
+#### debug.setInspectorVisible(visible)
 
 Shows or hides the inspector window. Showing it while the console is off raises `The inspector is off outside development runs. Set "debug.console" to true in "haylen.json" to turn it on.`.
 
@@ -969,7 +971,7 @@ if debug.consoleEnabled() then
 end
 ```
 
-### debug.inspectorVisible()
+#### debug.inspectorVisible()
 
 Returns whether the inspector window shows.
 
@@ -979,7 +981,7 @@ local debug = require('haylen.debug')
 print(debug.inspectorVisible())
 ```
 
-### debug.setInspectorKey(key)
+#### debug.setInspectorKey(key)
 
 Picks the [key](input.md#key-names) that shows and hides the inspector, or turns the shortcut off with `nil`. It is `'f2'` by default. An unknown name raises an error that ends with `(unknown value '<name>')`.
 
@@ -989,7 +991,7 @@ local debug = require('haylen.debug')
 debug.setInspectorKey('f6')
 ```
 
-### debug.inspectorKey()
+#### debug.inspectorKey()
 
 Returns the key that shows the inspector, or `nil` when the shortcut is off.
 
@@ -999,7 +1001,7 @@ local debug = require('haylen.debug')
 print(debug.inspectorKey()) -- f2
 ```
 
-### Picking on the screen
+#### Picking on the screen
 
 In development, the inspector picks what the app draws. Its check box `Pick on the screen`, or `debug.setPicking(true)`, turns the pick on while the window shows. A tap or a click on the app then selects the sprite, the node or the mesh instance that draws on top under it, instead of reaching the app, and the root `selected` of the inspector shows it, with the values of its properties. A press where nothing draws clears the selection. The windows of the tools stay above, and they take their presses as before.
 
@@ -1026,7 +1028,7 @@ debug.setInspectorVisible(true)
 debug.setPicking(true)
 ```
 
-### debug.setPicking(enabled)
+#### debug.setPicking(enabled)
 
 Turns the [pick on the screen](#picking-on-the-screen) on or off. Turning it on outside development raises `The pick on the screen works only in development runs, such as the runs of "haylen app run".`.
 
@@ -1036,7 +1038,7 @@ local debug = require('haylen.debug')
 debug.setPicking(true)
 ```
 
-### debug.picking()
+#### debug.picking()
 
 Returns whether the pick on the screen is on.
 
@@ -1046,7 +1048,7 @@ local debug = require('haylen.debug')
 print(debug.picking())
 ```
 
-### debug.selected()
+#### debug.selected()
 
 Returns what the pick on the screen selected, the value of the root `selected`, or `nil`.
 
@@ -1064,11 +1066,11 @@ scene.push({
 })
 ```
 
-## Debugger
+### Debugger
 
 An editor attaches to the debugger of an app in development with the Debug Adapter Protocol, as the [debugger guide](../tools/debugger.md) explains, and sets its breakpoints there. The app can also halt itself.
 
-### debug.breakpoint()
+#### debug.breakpoint()
 
 Halts the app at the line that calls it while an editor is attached to its debugger, as a breakpoint of the editor does, and returns once the editor lets the app go on. Without an attached editor, in an app that ships and on a web page, which cannot halt, it does nothing.
 

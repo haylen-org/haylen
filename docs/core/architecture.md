@@ -342,8 +342,37 @@ The target `haylen-headless-runtime` holds the headless platform, which runs app
 
 - **The bridge.** Platform services such as sign-in or purchases go through `platform::Bridge`, with JSON requests and replies that carry byte buffers next to their JSON, as the [platform bridge guide](../platform/platform-bridge.md) describes.
 - **Streams.** Video and audio that native code produces all the time, such as a camera or a microphone, go through the streams of `platform::PluginStreams`, which belong to the process: the process keeps the one registry, which native code reaches through the process and the app through `PlatformPlugin::getStreams`. A `VideoStream` pushes the frames of any thread into its `graphics::ExternalTexture`, which keeps the newest one. An `AudioStream` holds a lock-free ring that one thread writes and the voice that plays it reads, as the [plugin guide](../platform/plugins.md#streams) describes.
-- **System.** What the device is, its theme and battery and the clipboard are engine services of `platform::System`, reached with `engine.getSystem()`. It delivers every answer on the frame thread, as the reference of [`haylen.system`](../lua-api/system.md#c) describes.
+- **System.** What the device is, its theme and battery and the clipboard are engine services of `platform::System`, reached with `engine.getSystem()`. It delivers every answer on the frame thread, as [the system from C++](#the-system-from-c) describes.
 - **Screens.** The screens of plugins, such as a paywall or a sign-in page, go through `platform::Screens`, reached with `engine.getScreens()`. It opens one screen at a time while the app is active, and covers the app before the platform shows the screen. It routes the end of the screen to the call, or to the next app when the app that opened it is gone, as the [plugin guide](../platform/plugins.md#plugin-screens) describes.
+
+### The system from C++
+
+The function `engine.getSystem()` returns the `haylen::platform::System` of the running app, declared in `haylen/platform/System.hpp`.
+
+| Member | Meaning |
+| --- | --- |
+| `getInfo()` | The `haylen::platform::SystemInfo`. Its enums `Os` and `DeviceKind` name the operating system and the kind of device. Its empty strings and zeros are the values that the platform does not report. |
+| `getTheme()` | The `haylen::platform::Theme`, `Light` or `Dark`. |
+| `getBattery()` | The `haylen::platform::Battery`, with its optional `level`, `charging` and `State`. |
+| `getPowerSaving()` | A `std::optional<bool>`, empty where the platform does not tell. |
+| `getThermalState()` | The `haylen::platform::ThermalState` of `haylen/platform/ThermalState.hpp`, `Unknown` where the platform does not tell. |
+| `getTimeZone()` | The IANA name of the time zone, empty where the platform does not tell. |
+| `getLanguages()` | The languages that the person prefers, most preferred first, in their canonical form. |
+| `getClipboard()` | The text on the clipboard for a paste of the person into a field of the UI. |
+| `readClipboard(callback)` | Reads the text on the clipboard for the app and calls back on the frame thread, at a later frame, with a `haylen::platform::SystemAnswer` of `haylen/platform/SystemAnswer.hpp` and the text. The state of the answer is `Granted`, or `Denied` or `Unsupported` with the sentence in `message`. |
+| `setClipboard(text, callback)` | Puts the text on the clipboard and calls back at a later frame with a `SystemAnswer`. |
+
+Each callback may be empty when the caller does not want the answer, which then reaches nobody.
+
+The function `graphics::Device::getAdapterName()` names the GPU on its own.
+
+```cpp
+const haylen::platform::SystemInfo& info = engine.getSystem().getInfo();
+haylen::core::Log::info("Running on {} with {} cores", haylen::platform::SystemInfo::osName(info.os), info.cpuCores);
+engine.getSystem().setClipboard(info.deviceModel, [](haylen::platform::SystemAnswer answer) {
+    haylen::core::Log::info("The copy {}", answer.state == haylen::platform::SystemAnswer::State::Granted ? "landed" : answer.message);
+});
+```
 
 ## Layers
 
@@ -576,6 +605,23 @@ The engine leaves the error screen in three ways:
 - `Engine::clearError` leaves the error screen of an error that is not of the lifecycle at once. Hot reload calls it once a reload fixed the code.
 - `Engine::recover` leaves the error screen at the start of the next frame. The error screen of an app that `Engine::setRecoverable` made recoverable calls it. The engine publishes `appRecovered` with the error before the updates, and the app runs on.
 - `Engine::requestRestart` asks for a restart from a hook. The runtime replaces the engine after the frame, when no engine code is on the stack.
+
+### The log
+
+C++ code writes to the same log through `haylen::core::Log`. Its methods `debug`, `info`, `warning` and `error` format the message with `std::format`, and `Log::setLevel` is the same level as `log.setLevel`. The method `Log::addListener` receives every line that the log writes, from any thread.
+
+```cpp
+#include <cstddef>
+
+#include "haylen/core/Log.hpp"
+
+class MapLoader final {
+  public:
+    void finish(std::size_t tiles) {
+        haylen::core::Log::info("The map has {} tiles.", tiles);
+    }
+};
+```
 
 ### Reading JSON files
 

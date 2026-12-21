@@ -358,3 +358,21 @@ scene.push({
     end,
 })
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `Unknown option "<key>".` | Raised by `tree:add`, as its section explains. |
+| `The quaternion holds no rotation, because its length is zero or not a finite number.` | Raised by `tree:add`, as its section explains. |
+| `A 3D node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
+| `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
+| `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `The node belongs to another tree.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `The transforms of 3D nodes take seven floats for each node.` | Raised by `tree:writeTransforms`, as its section explains. |
+| `A node under a parent scaled to nothing has no local position for a world position.` | Raised by [Properties](#properties), as its section explains. |
+| `A node cannot move under itself or under one of its descendants.` | Raised by `node:reparent`, as its section explains. |
+| `A node cannot keep its place in the world under a parent scaled to nothing.` | Raised by `node:reparent`, as its section explains. |
+| `A node scaled to nothing has no local space to convert a point into.` | Raised by `node:toLocal`, as its section explains. |
+| `A node cannot look at a target at its own place in the world. Give it a target away from the node.` | Raised by `node:lookAt`, as its section explains. |
+| `The node has no event "<event>". Its events are "destroyed", "parentChanged", "childAdded", "childRemoved" and "enabledChanged".` | Raised by `node:on`, as its section explains. |

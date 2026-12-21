@@ -6,30 +6,6 @@ The module `haylen.hotReload` tells whether the app runs in development, where a
 local hotReload = require('haylen.hotReload')
 ```
 
-## How a module reloads
-
-In development, a saved Lua module that the app already loaded runs again, in a staging environment with an owner of its own.
-
-A module whose new code fails to compile, or raises an error while it runs, changes nothing. The other modules of the same save still reload, and the error screen shows the error until a fix is saved.
-
-A module that ran without errors joins its new code to the state of the app:
-
-- Its functions are replaced everywhere: in the module table, in other modules that copied them, in callbacks that the engine holds, such as timers and listeners, and in the methods that classes copied. So the next call runs the new code.
-- The variables that its functions capture, such as `local count = 0`, keep their values. The old and new functions share them from then on.
-- A field or a variable that holds a number, a string, a boolean or `nil` takes the edited literal, as long as the app never changed it. Otherwise it keeps the value that the app gave it. A field that the new source no longer has goes away, unless the app changed it.
-- Tables of the module and classes of `haylen.class` keep their identity and merge field by field, so every instance sees the new methods.
-- Arrays that `json.decode` of Varn returns, and tables of `json.array` and `json.object`, are tables of data like any other, although Varn marks them with a metatable of its own.
-- A field keyed by a table of the module, such as `labels[Kind]`, merges under the live table of its key, whatever the order of the fields.
-- Engine objects, such as signals, worlds and GUIs, and instances of classes keep their identity. The ones that the new load created are dropped.
-- The globals that the module writes merge into the globals by the same rules.
-
-What the module registered at its top level without an `owner` belongs to the module. So its new load replaces those things and nothing runs twice. That covers listeners of `haylen.events`, listeners of the sockets of `haylen.net`, connections of `haylen.signal`, timers, tweens, GUIs of `haylen.ui` and monitors of `haylen.debug`. Two things outlive the reload, because neither runs again:
-
-- What the `create` of [`hotReload.keep`](#hotreloadkeepkey-create) registers belongs to the kept value.
-- What the `start` of an autoload that the module adds with `haylen.autoload` registers lives as long as the autoload.
-
-Once every module of a save reloaded, these tables hear the [`reloaded` hook](#the-reloaded-hook), each table once: the reloaded modules and the modules that require them, the autoloads, the scenes from the bottom of the stack to the top, and the instances of the reloaded classes. The event [`moduleReloaded`](#events) reaches the event bus for every module.
-
 ## Functions
 
 ### hotReload.active()
@@ -105,7 +81,31 @@ hotReload.restartOnChange()
 return {seed = 42}
 ```
 
-## The reloaded hook
+### How a module reloads
+
+In development, a saved Lua module that the app already loaded runs again, in a staging environment with an owner of its own.
+
+A module whose new code fails to compile, or raises an error while it runs, changes nothing. The other modules of the same save still reload, and the error screen shows the error until a fix is saved.
+
+A module that ran without errors joins its new code to the state of the app:
+
+- Its functions are replaced everywhere: in the module table, in other modules that copied them, in callbacks that the engine holds, such as timers and listeners, and in the methods that classes copied. So the next call runs the new code.
+- The variables that its functions capture, such as `local count = 0`, keep their values. The old and new functions share them from then on.
+- A field or a variable that holds a number, a string, a boolean or `nil` takes the edited literal, as long as the app never changed it. Otherwise it keeps the value that the app gave it. A field that the new source no longer has goes away, unless the app changed it.
+- Tables of the module and classes of `haylen.class` keep their identity and merge field by field, so every instance sees the new methods.
+- Arrays that `json.decode` of Varn returns, and tables of `json.array` and `json.object`, are tables of data like any other, although Varn marks them with a metatable of its own.
+- A field keyed by a table of the module, such as `labels[Kind]`, merges under the live table of its key, whatever the order of the fields.
+- Engine objects, such as signals, worlds and GUIs, and instances of classes keep their identity. The ones that the new load created are dropped.
+- The globals that the module writes merge into the globals by the same rules.
+
+What the module registered at its top level without an `owner` belongs to the module. So its new load replaces those things and nothing runs twice. That covers listeners of `haylen.events`, listeners of the sockets of `haylen.net`, connections of `haylen.signal`, timers, tweens, GUIs of `haylen.ui` and monitors of `haylen.debug`. Two things outlive the reload, because neither runs again:
+
+- What the `create` of [`hotReload.keep`](#hotreloadkeepkey-create) registers belongs to the kept value.
+- What the `start` of an autoload that the module adds with `haylen.autoload` registers lives as long as the autoload.
+
+Once every module of a save reloaded, these tables hear the [`reloaded` hook](#the-reloaded-hook), each table once: the reloaded modules and the modules that require them, the autoloads, the scenes from the bottom of the stack to the top, and the instances of the reloaded classes. The event [`moduleReloaded`](#events) reaches the event bus for every module.
+
+### The reloaded hook
 
 A table that defines `reloaded(self, info)` hears it after every save that reloaded modules in place. The table `info` holds `modules`, the names of the reloaded modules, and `paths`, their files.
 
@@ -153,3 +153,12 @@ events.on('moduleReloaded', function(reload)
     print('Reloaded ' .. reload.module .. ' from ' .. reload.path)
 end)
 ```
+
+## Errors
+
+| Message | Cause |
+| --- | --- |
+| `bad argument #1 to 'keep' (string expected, got <type>)` | Raised by `hotReload.keep`, as its section explains. |
+| `bad argument #2 to 'keep' (function expected, got <type>)` | Raised by `hotReload.keep`, as its section explains. |
+| `The function "keep" works only while a module loads.` | Raised by `hotReload.keep`, as its section explains. |
+| `The function "restartOnChange" works only while a module loads.` | Raised by `hotReload.restartOnChange`, as its section explains. |

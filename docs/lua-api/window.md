@@ -8,9 +8,11 @@ local window = require('haylen.window')
 
 A function that takes a boolean needs a real `true` or `false`. Any other value raises a bad argument error, such as `bad argument #1 to 'setFullscreen' (boolean expected, got number)`.
 
-## Size and title
+## Functions
 
-### window.attached()
+### Size and title
+
+#### window.attached()
 
 Returns `true` while the app has a window, and `false` while the engine runs without one because a plugin holds it, such as for a car display or a media service that a car connects to. Without a window the app runs `source/main.lua`, its frames, its sound and the [outputs](display.md) of other displays, and lays its GUIs out at the size of its design. The events `windowAttached` and `windowDetached` tell each change, and the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) explains when it happens.
 
@@ -23,7 +25,7 @@ events.on('windowAttached', function()
 end)
 ```
 
-### window.framebufferSize()
+#### window.framebufferSize()
 
 Returns the width and the height of the framebuffer in pixels, as two numbers. On screens of high density these are physical pixels, not window points, and fewer under the [pixel density cap](#windowsetmaxpixeldensitycap) of the app. A window without area, such as a canvas that its page hides with `display: none`, returns `0, 0`, and the app runs on without drawing a frame or laying out its UI until the window has an area again.
 
@@ -34,7 +36,7 @@ local width, height = window.framebufferSize()
 print(string.format('Rendering at %dx%d pixels.', width, height))
 ```
 
-### window.dpiScale()
+#### window.dpiScale()
 
 Returns how many framebuffer pixels fit in one window point. It is `2.0` on a Retina display and `1.0` on a standard one. On Android a point is a density-independent pixel, so a phone of 420 dots per inch reports `2.625`. On the web a point is a CSS pixel. A window without area, such as a canvas that its page hides with `display: none`, keeps the value it had until it has an area again.
 
@@ -46,7 +48,7 @@ if window.dpiScale() >= 2 then
 end
 ```
 
-### window.maxPixelDensity()
+#### window.maxPixelDensity()
 
 Returns the most framebuffer pixels that the app draws in each window point, or `0` when it draws every pixel of the display. It starts as `window.maxPixelDensity` of `haylen.json` says, `0` by default.
 
@@ -56,7 +58,7 @@ local window = require('haylen.window')
 print('Pixel density cap:', window.maxPixelDensity())
 ```
 
-### window.setMaxPixelDensity(cap)
+#### window.setMaxPixelDensity(cap)
 
 Draws at most `cap` framebuffer pixels in each window point, or every pixel of the display with `0`. On a display denser than the cap, such as a phone of 3 pixels in each point or a 4K monitor, the framebuffer shrinks to the cap and is stretched over the window, so the GPU fills fewer pixels at the price of sharpness. A cap of `2` keeps text and art sharp on almost every screen and fills less than half the pixels of a phone of 3 pixels in each point, and a cap below `1` draws fewer pixels than points for the slowest devices. The [rendering guide](../graphics/rendering.md#pixel-density) explains where the stretch happens on each platform.
 
@@ -78,7 +80,7 @@ startBattle()
 openMenu()
 ```
 
-### window.fullscreen()
+#### window.fullscreen()
 
 Returns `true` when the window is fullscreen. The window of an Android app always fills the screen, so it always returns `true` there.
 
@@ -88,7 +90,7 @@ local window = require('haylen.window')
 print('Fullscreen:', window.fullscreen())
 ```
 
-### window.setFullscreenAsync(enabled, options)
+#### window.setFullscreenAsync(enabled, options)
 
 Switches between fullscreen and a window, and returns a Varn promise that resolves on a later frame, with nothing once the window is in that mode, so `window.fullscreen()` reports the new mode from then on. A desktop such as macOS animates the window into its mode, and the promise waits for the end of that animation. Nothing changes when the window already is in that mode on that display. A call that comes while the window has not finished the change of an earlier call replaces it, and the promise of the earlier call rejects with the code `'denied'`. Every change, from the app or from the player, publishes the event `windowFullscreenChanged` on the next frame. A platform that refuses the change rejects the promise with a [failure](system.md#failures) of the code `'denied'`, such as a browser without a click, a tap or a key of the person shortly before, or of the code `'unsupported'` with the reason, such as a phone that cannot move its window to another display. The engine logs each reason once, and a rejection that nothing awaits never stops the app.
 
@@ -129,7 +131,7 @@ toggleFullscreen()
 playOnSecondDisplay()
 ```
 
-### window.resizable()
+#### window.resizable()
 
 Returns `true` when the player can resize the window. It starts as `window.resizable` of `haylen.json`.
 
@@ -139,7 +141,7 @@ local window = require('haylen.window')
 print('Resizable:', window.resizable())
 ```
 
-### window.setResizable(enabled)
+#### window.setResizable(enabled)
 
 Lets the player resize the window, or keeps it at its current size. The setting survives a switch to fullscreen and back. Windows that always fill the screen, on Android, iOS, tvOS and the web, ignore it and keep reporting the value that was set.
 
@@ -150,7 +152,7 @@ local window = require('haylen.window')
 window.setResizable(false)
 ```
 
-### window.setTitle(title)
+#### window.setTitle(title)
 
 Sets the title of the window. On the web it sets the title of the document. Bytes of `title` that are not UTF-8 show as U+FFFD, the character that the UI draws for them too.
 
@@ -160,9 +162,9 @@ local window = require('haylen.window')
 window.setTitle('Haylen Island - Day 3')
 ```
 
-## Mouse and cursor
+### Mouse and cursor
 
-### window.setCursor(name)
+#### window.setCursor(name)
 
 Sets the shape of the mouse cursor over the window. An unknown name raises a bad argument error, such as `bad argument #1 to 'setCursor' (unknown value 'spinning')`.
 
@@ -190,7 +192,7 @@ end
 hoverButton(true)
 ```
 
-### window.mouseMode()
+#### window.mouseMode()
 
 Returns the mode of the mouse over the window, one of the names of [`window.setMouseModeAsync`](#windowsetmousemodeasyncmode-options). It is `'normal'` until the platform grants another mode.
 
@@ -200,7 +202,7 @@ local window = require('haylen.window')
 print(window.mouseMode())
 ```
 
-### window.setMouseModeAsync(mode, options)
+#### window.setMouseModeAsync(mode, options)
 
 Puts the mouse in a mode and returns a Varn promise that resolves on a later frame, with nothing once the mouse is in the mode. When the platform cannot keep the mode, the promise rejects with a [failure](system.md#failures) of the code `'denied'` or `'unsupported'` and the sentence that says why, and the mouse keeps the mode it had. An unknown name raises a bad argument error, such as `bad argument #1 to 'setMouseMode' (unknown value 'captured')`. When the platform grants an older request after a newer one, the mouse keeps the mode of the newer one.
 
@@ -254,7 +256,7 @@ scene.push({
 })
 ```
 
-### window.hasPointerDevice()
+#### window.hasPointerDevice()
 
 Returns `false` on a device that the player cannot point at, an Apple TV or an Android TV, where a remote or a gamepad moves the focus instead. It returns `true` everywhere else. On such a device the UI shows its focus ring from the start.
 
@@ -265,7 +267,7 @@ local hint = window.hasPointerDevice() and 'Click to start' or 'Press select to 
 print(hint)
 ```
 
-### window.hasKeyRepeats()
+#### window.hasKeyRepeats()
 
 Returns `true` where a held key of the keyboard repeats as `keyDown` events whose `repeat` is `true`, at the delay and the rate of the settings of the system: on macOS, Windows, Linux, the web and Android. The UI applies each repeat once, so a held Backspace deletes at the pace of the system at any frame rate. It returns `false` on iPhones, iPads, Mac Catalyst windows, the Apple TV and Apple Vision Pro, whose hardware keyboards report presses and releases alone, so the UI repeats a held key itself there.
 
@@ -275,9 +277,9 @@ local window = require('haylen.window')
 print(window.hasKeyRepeats())
 ```
 
-## Keyboard
+### Keyboard
 
-### window.setKeyboardVisible(visible)
+#### window.setKeyboardVisible(visible)
 
 Shows or hides the plain on-screen keyboard. Use it for an app that takes typing without a text field of the UI, such as a typing game. The keyboard opens through the same native text input as the text fields of [`haylen.ui`](ui.md), with an empty field of its own. So phones, tablets, TVs and browsers show their keyboard, and input methods work. The system takes text only while a text field edits or this keyboard is open, so an app that reads typing itself opens it, also on desktops.
 
@@ -308,9 +310,9 @@ beginEditing()
 endEditing()
 ```
 
-## Orientation and status bar
+### Orientation and status bar
 
-### window.orientation()
+#### window.orientation()
 
 Returns the orientation of the screen, `'landscape'` or `'portrait'`. Phones, tablets and mobile browsers report the way the screen is turned. Desktop windows, Mac Catalyst windows and TVs always count as landscape. The event `windowOrientationChanged` announces every change.
 
@@ -322,7 +324,7 @@ if window.orientation() == 'portrait' then
 end
 ```
 
-### window.lockOrientationAsync(orientation, options)
+#### window.lockOrientationAsync(orientation, options)
 
 Keeps the screen in `'landscape'` or `'portrait'`, or lets it turn freely again with `'any'`. The file `haylen.json` sets the orientations an app starts with, and this function changes them while it runs. It returns a Varn promise that resolves on a later frame, with nothing once the window turned to an orientation of the lock, or at once for `'any'`. A platform that keeps the orientation of the window itself rejects the promise with a [failure](system.md#failures) of the code `'unsupported'` and the reason, and the engine logs each reason once, so a rejection that nothing awaits never stops the app. An unknown name raises a bad argument error.
 
@@ -352,7 +354,7 @@ end)
 window.lockOrientationAsync('any')
 ```
 
-### window.statusBar()
+#### window.statusBar()
 
 Returns how the status bar of a phone or a tablet shows over the top of the app. The value `'hidden'` hides it. The values `'auto'`, `'light'` and `'dark'` show it with the content color of the system theme, with light content or with dark content. The key `window.statusBar` of `haylen.json` sets it when the app starts, and it is `'hidden'` by default. Platforms without a status bar keep reporting the value that was set.
 
@@ -364,7 +366,7 @@ if window.statusBar() ~= 'hidden' then
 end
 ```
 
-### window.setStatusBar(value)
+#### window.setStatusBar(value)
 
 Hides the status bar with `'hidden'`, or shows it with `'auto'`, `'light'` or `'dark'` content. The value `'auto'` takes dark content in the light theme of the system and light content in its dark theme. Light content suits a dark background, and dark content suits a light one. An unknown name raises a bad argument error.
 
@@ -382,7 +384,7 @@ window.setStatusBar('dark')
 window.setStatusBar('hidden')
 ```
 
-### window.statusBarColor()
+#### window.statusBarColor()
 
 Returns the color that the engine paints behind the status bar, as a `Color`, or `nil` while it paints none and the app shows what it draws there. The key `window.statusBarColor` of `haylen.json` sets it when the app starts.
 
@@ -392,7 +394,7 @@ local window = require('haylen.window')
 print(window.statusBarColor())
 ```
 
-### window.setStatusBarColor(color)
+#### window.setStatusBarColor(color)
 
 Paints `color` behind the status bar while the status bar shows, over everything the app drew there. The value `nil` stops the painting. The status bar of current iPhones, iPads and Android devices has no background of its own, since the app draws under it. So on every platform with a status bar, the engine paints the color over the part of the visible area that the status bar covers. Where the letterbox bars of the [design scaling](viewport.md) cover the top of the screen, the clear color of the bars shows behind the status bar instead.
 
@@ -404,11 +406,11 @@ window.setStatusBarColor('#FF1E2A44')
 window.setStatusBarColor(nil)
 ```
 
-## System gestures
+### System gestures
 
 Phones and tablets take some swipes that start at an edge of the screen for the system. A swipe up from the bottom edge goes to the home screen, and on Android a swipe in from a side edge goes back. A game with controls near the edges loses the game when a thumb slides off a control. The [input guide](../input/input.md#system-gestures-at-the-edges) explains when to use each choice.
 
-### window.systemGestures()
+#### window.systemGestures()
 
 Returns how the system gestures at the edges of the screen answer a swipe. The key `window.systemGestures` of `haylen.json` sets it when the app starts, and it is `'system'` by default. Platforms without such gestures keep reporting the value that was set.
 
@@ -418,7 +420,7 @@ local window = require('haylen.window')
 print('System gestures:', window.systemGestures())
 ```
 
-### window.setSystemGestures(value)
+#### window.setSystemGestures(value)
 
 Decides how the system gestures at the edges of the screen answer a swipe. An unknown name raises a bad argument error.
 
@@ -443,9 +445,9 @@ window.setSystemGestures('system')
 window.setSystemGestures('autoHideIndicator')
 ```
 
-## Back button
+### Back button
 
-### window.backLeavesApp()
+#### window.backLeavesApp()
 
 Returns whether the back button of the platform leaves the app. It is `true` when the app starts.
 
@@ -455,7 +457,7 @@ local window = require('haylen.window')
 print(window.backLeavesApp())
 ```
 
-### window.setBackLeavesApp(enabled)
+#### window.setBackLeavesApp(enabled)
 
 Decides whether the back button of the platform leaves the app. That button is the Menu button of the Apple TV remote and the Back button of Android. Other platforms have no such button, so the setting changes nothing there.
 
@@ -482,9 +484,9 @@ end
 scene.push(setmetatable({}, Shop))
 ```
 
-## Screen saver and sleep
+### Screen saver and sleep
 
-### window.keepScreenOn()
+#### window.keepScreenOn()
 
 Returns whether the app keeps the screen on. It starts as `window.keepScreenOn` of `haylen.json` says, `false` by default.
 
@@ -494,7 +496,7 @@ local window = require('haylen.window')
 print('Screen kept on:', window.keepScreenOn())
 ```
 
-### window.setKeepScreenOnAsync(enabled, options)
+#### window.setKeepScreenOnAsync(enabled, options)
 
 Keeps the screen on while the app shows, or leaves it to the settings of the system again. While it is `true`, the screen saver of a desktop or an Apple TV does not start, an iPhone or an iPad does not lock and an Android device does not turn its screen off. The input of game controllers does not count as activity for iOS, tvOS and desktops, so an app that players drive with them keeps the screen on while they play, and so does an app that plays a cutscene or runs a long task without input. iOS, tvOS and Mac Catalyst turn the idle timer of the app off, macOS, Windows and Linux hold off the screen saver of the desktop, Android keeps the screen of the activity on, and a browser keeps it on through its Screen Wake Lock API while the page shows. The browser releases that lock whenever the page hides, and the page takes it again each time it shows while the app keeps the screen on. The function returns a Varn promise that resolves on a later frame, with nothing once the screen stays on or follows the system again. A browser that refuses the lock, such as for a page that hides or a device that saves battery, rejects it with a [failure](system.md#failures) of the code `'denied'`, and a browser without the API rejects it with the code `'unsupported'`, while the app runs on with the screen of the system. The setting ends with the app, and a restarted app starts with the value of `haylen.json` again.
 
@@ -521,9 +523,9 @@ startRace()
 endRace()
 ```
 
-## Frame rate
+### Frame rate
 
-### window.frameRate()
+#### window.frameRate()
 
 Returns the frames per second that the app aims for, or `0` for a frame at every refresh of the display. It starts as `window.frameRate` of `haylen.json` says, `0` by default.
 
@@ -533,7 +535,7 @@ local window = require('haylen.window')
 print('Frame rate:', window.frameRate())
 ```
 
-### window.setFrameRate(framesPerSecond)
+#### window.setFrameRate(framesPerSecond)
 
 Aims for `framesPerSecond` frames per second, from 1 to 1000, or for a frame at every refresh of the display with `0`, at the highest refresh the display has. A calm screen, such as a menu, a card game or a puzzle, saves battery at 30 frames per second, and a fast game takes every refresh of a display of 120 hertz. The [frame rate guide](../core/architecture.md#frame-rate) explains how each platform paces the frames:
 
@@ -562,9 +564,9 @@ openMenu()
 startRace()
 ```
 
-## Redraw
+### Redraw
 
-### window.redraw()
+#### window.redraw()
 
 Returns when the app updates and draws, `'always'` or `'onChange'`. It starts as `window.redraw` of `haylen.json` says, `'always'` by default.
 
@@ -574,7 +576,7 @@ local window = require('haylen.window')
 print('Redraw:', window.redraw())
 ```
 
-### window.setRedraw(value)
+#### window.setRedraw(value)
 
 Decides when the app updates and draws. An unknown name raises a bad argument error.
 
@@ -601,7 +603,7 @@ openShop()
 startLevel()
 ```
 
-### window.requestRedraw()
+#### window.requestRedraw()
 
 Asks an app that redraws on change to update and draw the next frame, for a change that the engine cannot see, such as a value that code of the app moves by itself. An app that redraws always draws every frame anyway.
 
@@ -619,7 +621,7 @@ end
 tick(1 / 60)
 ```
 
-## Folds and dual screens
+### Folds and dual screens
 
 Foldable phones and tablets fold their screen along a line, and dual-screen devices join two screens with a hinge. The window reports that fold, the posture the device is held in and the segments of the window on each side of the fold. An app uses them to lay its content out around the fold. It may put a map on one side and its controls on the other, or a game on the top half and its buttons on the bottom half of a tabletop. Positions are in design units, like [`viewport.safeRect`](viewport.md#viewportsaferect). The event `windowFoldChanged` announces every change, such as when the device folds, unfolds or turns, or the window moves across the hinge.
 
@@ -630,7 +632,7 @@ Foldable phones and tablets fold their screen along a line, and dual-screen devi
 | iOS | The foldable iPhone from iOS 27.1 on. The division region that UIKit reserves in the view of the window gives the bounds of the fold, and a hinge interaction gives its state: `'halfOpened'` while the hinge is partly open, and `'flat'` otherwise. A region with an area hides what lies under it. |
 | iPadOS, Mac Catalyst, tvOS, macOS, Windows, Linux | None. No iPad, Mac or TV folds, and the desktops give apps no API for the fold or the hinge of a device. The posture is always `'flat'`, and the window is one segment, unless a [simulation](#windowsetfoldsimulationvalue) replaces the fold. |
 
-### window.fold()
+#### window.fold()
 
 Returns the fold across the window as a table, or `nil` when no fold crosses it.
 
@@ -651,7 +653,7 @@ if fold and fold.occluding then
 end
 ```
 
-### window.posture()
+#### window.posture()
 
 Returns how the device is held: `'tabletop'` with a horizontal fold half opened, `'book'` with a vertical fold half opened, and `'flat'` with a fold opened flat or without a fold.
 
@@ -663,7 +665,7 @@ if window.posture() == 'tabletop' then
 end
 ```
 
-### window.segments()
+#### window.segments()
 
 Returns the areas of the window on each side of a separating fold, as a list of two `Rect2D` values in design units. The left or top area comes first, and neither holds the bounds of the fold. When the fold does not separate the window, or there is no fold, the list holds the whole window.
 
@@ -681,7 +683,7 @@ layOut()
 events.on('windowFoldChanged', layOut)
 ```
 
-### window.foldSimulation()
+#### window.foldSimulation()
 
 Returns the simulated fold as a preset name or a table with `axis`, `state` and `hinge`, or `nil` while the device reports its own fold.
 
@@ -691,7 +693,7 @@ local window = require('haylen.window')
 print(window.foldSimulation())
 ```
 
-### window.setFoldSimulation(value)
+#### window.setFoldSimulation(value)
 
 Replaces the fold that the device reports, to test a layout for foldable and dual-screen devices on any screen. The simulated fold lies across the middle of the window. The value `nil` goes back to the fold of the device. The option `debug.fold` of `haylen.json` sets a simulation when the app starts.
 
@@ -722,7 +724,7 @@ window.setFoldSimulation(nil)
 
 C++ code reads the fold in framebuffer pixels with `core::Engine::getFold()`. It returns a `platform::Fold` of `haylen/platform/Fold.hpp`, whose `getPosture()` and `getSegments(size)` give the posture and the segments. The function `Engine::setFoldSimulation` takes a `platform::FoldSimulation`. The platform reports its own fold through `platform::Window::getFold()`.
 
-## Desktop windows
+### Desktop windows
 
 On Windows, macOS and Linux a window can drop its title bar, float above other windows, stay out of the taskbar, refuse the focus, let clicks pass through and move with the mouse. The [desktop guide](../platform/desktop.md) shows how these fit together and what each system allows.
 
@@ -730,8 +732,7 @@ Phones, tablets, TVs and browsers run apps in a window that fills the screen or 
 
 Frames use desktop points, from the top left corner of the primary display, as the [desktop guide](../platform/desktop.md#desktop-points) explains.
 
-
-### window.canBeTransparent()
+#### window.canBeTransparent()
 
 Returns `true` when the window opened able to be transparent. The key `window.transparent` of `haylen.json` decides it before the window opens, because it chooses how the system composes the window.
 
@@ -741,7 +742,7 @@ local window = require('haylen.window')
 print('Can be transparent:', window.canBeTransparent())
 ```
 
-### window.transparent()
+#### window.transparent()
 
 Returns `true` while the desktop shows through the transparent pixels of the window. A window that opens transparent clears to `#00000000` unless `clearColor` says otherwise, so the desktop shows wherever the app draws nothing.
 
@@ -753,7 +754,7 @@ if window.transparent() then
 end
 ```
 
-### window.setTransparent(enabled)
+#### window.setTransparent(enabled)
 
 Makes the window opaque, or transparent again. An opaque window shows alpha 1 everywhere, whatever the clear color and the blend modes of the app. On macOS it also gets the background and the shadow of a normal window. So a window mode that needs a regular window turns transparency off together with `window.setDecorated(true)`.
 
@@ -778,7 +779,7 @@ showNormalWindow()
 showStrip()
 ```
 
-### window.decorated()
+#### window.decorated()
 
 Returns `true` while the window has a title bar and a border.
 
@@ -788,7 +789,7 @@ local window = require('haylen.window')
 print('Decorated:', window.decorated())
 ```
 
-### window.setDecorated(enabled)
+#### window.setDecorated(enabled)
 
 Gives the window a title bar and a border, or takes them away. The content area keeps its place and its size. A window without decorations moves through `window.startDrag()`, `window.setFrame` or `window.place`. On Windows the player cannot resize it with the mouse.
 
@@ -798,7 +799,7 @@ local window = require('haylen.window')
 window.setDecorated(false)
 ```
 
-### window.alwaysOnTop()
+#### window.alwaysOnTop()
 
 Returns `true` while the window stays above normal windows.
 
@@ -808,7 +809,7 @@ local window = require('haylen.window')
 print('Always on top:', window.alwaysOnTop())
 ```
 
-### window.setAlwaysOnTop(enabled)
+#### window.setAlwaysOnTop(enabled)
 
 Keeps the window above normal windows, or lets other windows cover it again. On macOS the window also shows on every space while it is on top.
 
@@ -818,7 +819,7 @@ local window = require('haylen.window')
 window.setAlwaysOnTop(true)
 ```
 
-### window.showInTaskbar()
+#### window.showInTaskbar()
 
 Returns `true` while the window has a taskbar button, and on macOS while the app has a Dock icon.
 
@@ -828,7 +829,7 @@ local window = require('haylen.window')
 print('In the taskbar:', window.showInTaskbar())
 ```
 
-### window.setShowInTaskbar(enabled)
+#### window.setShowInTaskbar(enabled)
 
 Shows the window in the taskbar and the window switcher, or leaves it out. On macOS it shows or hides the Dock icon and the menu bar of the app. A packaged macOS app that never wants a Dock icon also sets `showInTaskbar` to `false` in `haylen.json`, which keeps the icon from flashing while the app starts.
 
@@ -838,7 +839,7 @@ local window = require('haylen.window')
 window.setShowInTaskbar(false)
 ```
 
-### window.focusable()
+#### window.focusable()
 
 Returns `true` while a click on the window activates the app and gives it the keyboard.
 
@@ -848,7 +849,7 @@ local window = require('haylen.window')
 print('Focusable:', window.focusable())
 ```
 
-### window.setFocusable(enabled)
+#### window.setFocusable(enabled)
 
 With `false`, the window never activates the app or takes the keyboard, not even when clicked. The player keeps typing in the app they were using, while the game takes clicks. Mouse buttons and moves still reach the app, and key presses go to the other app.
 
@@ -858,7 +859,7 @@ local window = require('haylen.window')
 window.setFocusable(false)
 ```
 
-### window.frame()
+#### window.frame()
 
 Returns the content area of the window, without its title bar and border, as a `Rect2D` in desktop points.
 
@@ -869,7 +870,7 @@ local frame = window.frame()
 print(string.format('The window is at %d, %d.', frame.x, frame.y))
 ```
 
-### window.setFrame(x, y, width, height)
+#### window.setFrame(x, y, width, height)
 
 Moves the content area of the window to `x`, `y` and resizes it to `width` by `height`, all in desktop points. The change reaches the app as the events `windowMoved` and `windowResized` when the window lands there. On visionOS the person places the window, so it asks the system for the size alone, which the system keeps within the sizes it allows, and the window, which is the one display of the app there, also publishes `displayChanged`. A width that is not positive raises `bad argument #3 to 'setFrame' (positive width expected)`, and a height that is not positive raises `bad argument #4 to 'setFrame' (positive height expected)`.
 
@@ -880,7 +881,7 @@ local area = require('haylen.display').current().workArea
 window.setFrame(area.x, area:bottom() - 180, area.width, 180)
 ```
 
-### window.place(position)
+#### window.place(position)
 
 Moves the window to a position that reads like `window.position` of `haylen.json`. It keeps the size of the window, unless the position fills the area. The position is one of these:
 
@@ -906,7 +907,7 @@ window.place({anchor = 'bottom', fill = 'width'})
 window.place({anchor = 'topRight', display = 2, offset = {-16, 16}})
 ```
 
-### window.startDrag()
+#### window.startDrag()
 
 Moves the window with the mouse for as long as the left button that just went down stays down. So the player drags a window without a title bar by its content. Call it while the button is still down, such as from a `mouseDown` listener of [`input.on`](input.md#inputontype-fn-options) or from the `onPress` of a touch button of [`haylen.ui`](ui.md). Do not call it from `onClick`, which runs once the button is up. The system moves the window, and the app hears the release of the button once the drag ends. In a Wayland session without X11 the compositor moves the window with that press, which it takes only while the button stays down. The function does nothing when the button is already up.
 
@@ -928,7 +929,7 @@ end
 scene.push(Strip)
 ```
 
-### window.mousePassthrough()
+#### window.mousePassthrough()
 
 Returns where clicks pass through the window: `'off'`, `'whole'` or `'regions'`.
 
@@ -938,7 +939,7 @@ local window = require('haylen.window')
 print('Passthrough:', window.mousePassthrough())
 ```
 
-### window.setMousePassthrough(value, units)
+#### window.setMousePassthrough(value, units)
 
 Lets clicks pass through the window to the desktop and the windows behind it. The argument `value` is one of these:
 

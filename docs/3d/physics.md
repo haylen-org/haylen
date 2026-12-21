@@ -710,7 +710,18 @@ A contact tells where the bodies touch, up to four points, the normal from the f
 
 The threads of a step find the contacts at once, so the world records them under a lock into lists that it reuses, and hands them to Lua on the thread of the frames once the step ends, sorted by their bodies. No listener of Lua ever runs on another thread, and two runs that step alike report the same events in the same order. Once the lists grew to the most events of a step, the steps that report events allocate nothing.
 
-A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world. Its `validate` decides whether two bodies may touch, and its `adjust` changes the friction and the restitution of a contact. They run on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own and never calls the bodies or the world.
+A C++ plugin that must act inside a step, such as one that lets bodies pass through one-way platforms or makes some surfaces slippery for some bodies, adds a `physics3d::ContactListener3D` to the world with `World::addContactListener`. Its `validate` decides whether a pair whose filters collide may touch in a step, and its `adjust` changes the friction and the restitution of a contact that begins or continues. The world calls its listeners on the threads of its step, many at once, while the bodies move, so a listener only compares the handles it receives and reads data of its own that no step changes, and never calls a method of a body or of the world.
+
+```cpp
+class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
+  public:
+    bool validate(const haylen::physics3d::Body& first, const haylen::physics3d::Body& second) override {
+        return !dropping.contains(first.getId()) && !dropping.contains(second.getId());
+    }
+
+    std::unordered_set<std::uint32_t> dropping;
+};
+```
 
 ## Finding bodies
 

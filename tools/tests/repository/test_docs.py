@@ -8,13 +8,17 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DocsTest:
-    """The documentation is one tree that a reader walks from the main page: every page starts with its title, which alone carries an emoji, names the language of its code blocks and keeps each paragraph on one line, every row of a table has as many cells as its header, every relative link reaches its page and heading, the indexes list their pages in tables of name, description and link that never mix guides with reference pages, and no long sentence repeats in another page. The docs mirror the code: every Lua module has its reference page in both indexes, every folder of 2D and 3D has its guide, every guide shows code, every folder of Lua bindings has its tests, and no semicolon joins sentences."""
+    """The documentation is one tree that a reader walks from the main page: every page starts with its title, which alone carries an emoji, names the language of its code blocks and keeps each paragraph on one line, every row of a table has as many cells as its header, every relative link reaches its page and heading, the indexes list their pages in tables of name, description and link that never mix guides with reference pages, and no long sentence repeats in another page. The docs mirror the code: every Lua module has its reference page in both indexes, whose sections list its functions, its types, its events and its errors in that order, every folder of 2D and 3D has its guide, every guide shows code, every folder of Lua bindings has its tests, and no semicolon joins sentences."""
 
     DOCS = Repository.ROOT / "docs"
     HEADER = "| Name | Description | Link |"
     # The blocks that hold reference pages: the Lua API, and the manifests with the commands.
     REFERENCE_BLOCKS = frozenset({"lua-api", "reference"})
     PRELOAD = re.compile(r'\bBinding::preload\(\s*\w+\s*,\s*"(haylen(?:\.\w+)?)"')
+    TYPE_NAME = re.compile(r'\bkName = "haylen\.([A-Za-z0-9]+)"')
+    HEADING = re.compile(r"^(#{2,4}) (.+)$")
+    # A heading of a property, such as `### body.mass`, which a type keeps under the heading of its properties.
+    PROPERTY = re.compile(r"^\w+\.\w+$")
     # A semicolon of prose, outside code and the entities of HTML such as `&lt;`.
     SEMICOLON = re.compile(r"(?<!&[a-z]{2})(?<!&[a-z]{3})(?<!&[a-z]{4});")
 
@@ -204,6 +208,42 @@ class DocsTest:
         in_blocks = set().union(*(DocsTest.listed(index, reference) for index in DocsTest.DOCS.glob("*/README.md") if index.parent != reference))
         assert sorted(pages - in_reference) == []
         assert sorted(pages - in_blocks) == []
+
+    def test_every_reference_page_of_a_lua_module_follows_one_skeleton(self):
+        # A page lists its functions, then one section for each type of the module, then its events and its errors, and every property of a type sits under the heading of its properties, while C++ lives in the guides.
+        types = set()
+        for name in TrackedFiles.names("engine/lua"):
+            if name.endswith((".cpp", ".hpp")):
+                types.update(DocsTest.TYPE_NAME.findall((Repository.ROOT / name).read_text(encoding="utf-8")))
+        assert types
+        wrong = []
+        for path in sorted((DocsTest.DOCS / "lua-api").glob("*.md")):
+            if path.name == "README.md":
+                continue
+            shown = DocsTest.shown(path)
+            sections: list[str] = []
+            properties = False
+            for number, line in MarkdownPage(path).prose():
+                heading = DocsTest.HEADING.match(line)
+                if not heading:
+                    continue
+                level, text = len(heading.group(1)), heading.group(2)
+                if "C++" in text:
+                    wrong.append(f"{shown}:{number}: The heading {text} belongs in a guide.")
+                if level == 2:
+                    sections.append(text)
+                    properties = False
+                elif level == 3:
+                    properties = text.lower().endswith("properties")
+                if sections and sections[-1] in types and DocsTest.PROPERTY.match(text) and not (level == 4 and properties):
+                    wrong.append(f"{shown}:{number}: The property {text} sits outside the heading of the properties of its type.")
+            middle = sections[1:-1]
+            if middle and middle[-1] == "Events":
+                middle = middle[:-1]
+            if sections[:1] != ["Functions"] or sections[-1:] != ["Errors"]:
+                wrong.append(f"{shown}: The page opens with Functions and closes with Errors, not {sections}.")
+            wrong += [f"{shown}: The section {section} names no type of the module." for section in middle if section not in types]
+        assert wrong == []
 
     def test_every_folder_of_2d_and_3d_has_its_guide(self):
         missing = []
