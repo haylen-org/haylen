@@ -586,7 +586,7 @@ int NodeBinding::treeOn(lua_State* L) {
     NodeTree& tree = checkTree(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     if (name != "destroyed") {
-        return luaL_error(L, "Unknown node tree event \"%s\". Node trees report \"destroyed\".", std::string(name).c_str());
+        return luaL_error(L, "The node tree has no event \"%s\". Its only event is \"destroyed\".", std::string(name).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
@@ -607,7 +607,7 @@ int NodeBinding::nodeOn(lua_State* L) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<haylen::nodes::NodeEvent> event = haylen::core::EnumNames<haylen::nodes::NodeEvent>::fromName(name);
     if (!event) {
-        return luaL_error(L, "Unknown node event \"%s\". Nodes report \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".", std::string(name).c_str());
+        return luaL_error(L, "The node has no event \"%s\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".", std::string(name).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

@@ -295,7 +295,7 @@ Writes the values of every track as of the last update into a `FloatBuffer`, lai
 
 ### player:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown clip player event "<event>". Clip players report "event" and "complete".`.
+Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the player passes, or to `'complete'`, which calls it once a player of `'once'` reaches its end, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The clip player has no event "<event>". Its events are "event" and "complete".`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -402,7 +402,7 @@ Returns the `Mat4` of a bone of the pose in the space of the skeleton as of the 
 
 ### animator:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown animator event "<event>". Animators report "event" and "complete".`.
+Listens to `'event'`, which calls the listener with the table `{name, time, data}` of every event the clip passes, or to `'complete'`, which calls it once a clip of `'once'` reaches its end, and returns a `Connection`. The listeners run once the update phase of the frame ends, after every animator moved. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animator has no event "<event>". Its events are "event" and "complete".`.
 
 ```lua
 local animation3d = require('haylen.animation3d')

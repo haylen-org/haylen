@@ -48,7 +48,7 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
 
     // A stream sounds from a place in the world of a 3D scene like any voice, here to the right of the listener.
     EXPECT_EQ(fixture.lua("local placed = mic:play({position = {2, 0, 0}, cone = {outerGain = 0.5}}) return string.format('%.2f %s', audio.spatialMix(placed).pan, audio.emitter(placed).space)"), "1.00 world");
-    EXPECT_NE(fixture.lua("preview:on('ended', print)").find("Unknown external texture event \"ended\". External textures report \"frame\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("preview:on('ended', print)").find("The external texture has no event \"ended\". Its only event is \"frame\"."), std::string::npos);
 
     // An app that stops lets go of the texture and the listeners of the streams it drew.
     fixture.restart();

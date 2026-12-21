@@ -44,7 +44,7 @@ TEST_F(NetLuaTest, TalksThroughWebSocketsFromLua) {
     EXPECT_EQ(fixture.lua("return net.openSocketCount()"), "0");
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 
-    EXPECT_NE(fixture.lua("net.connectWebSocket('" + server.getUrl() + "'):on('data', print)").find("Unknown WebSocket event \"data\""), std::string::npos);
+    EXPECT_NE(fixture.lua("net.connectWebSocket('" + server.getUrl() + "'):on('data', print)").find("The WebSocket has no event \"data\"."), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectWebSocket('" + server.getUrl() + "'):ping()").find("is not open"), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectWebSocket('" + server.getUrl() + "', {protocol = 'x'})").find("Unknown option \"protocol\""), std::string::npos);
     EXPECT_NE(fixture.lua("net.connectWebSocket('ftp://nowhere')").find("\"ws://\" or \"wss://\""), std::string::npos);

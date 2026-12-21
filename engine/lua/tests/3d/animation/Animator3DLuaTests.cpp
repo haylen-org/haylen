@@ -71,7 +71,7 @@ TEST_F(Animator3DLuaTest, ReportsEventsToOwnedListeners) {
     fixture.runLua("heard = {} owner = nil collectgarbage() collectgarbage() animator.time = 0");
     fixture.frames(30);
     EXPECT_EQ(lua("return #heard"), "0");
-    EXPECT_NE(lua("animator:on('loop', function() end)").find("Unknown animator event \"loop\". Animators report \"event\" and \"complete\"."), std::string::npos);
+    EXPECT_NE(lua("animator:on('loop', function() end)").find("The animator has no event \"loop\". Its events are \"event\" and \"complete\"."), std::string::npos);
 }
 
 // Layers go over the clip of an animator with their weights and masks, and fade between weights over seconds.

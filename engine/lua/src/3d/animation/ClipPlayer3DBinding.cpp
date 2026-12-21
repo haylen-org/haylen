@@ -197,7 +197,7 @@ int ClipPlayer3DBinding::on(lua_State* L) {
     ClipPlayer3D& player = check(L);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "event" && event != "complete") {
-        return luaL_error(L, "Unknown clip player event \"%s\". Clip players report \"event\" and \"complete\".", std::string(event).c_str());
+        return luaL_error(L, "The clip player has no event \"%s\". Its events are \"event\" and \"complete\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

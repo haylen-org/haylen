@@ -275,7 +275,7 @@ Destroys every node, deepest first, and calls their listeners.
 
 ### tree:on(event, listener, options)
 
-Listens to the event `'destroyed'` of every node of the tree, which calls the listener with each node right before it goes, descendants before their parents and before the listeners of the node itself, and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner. Another event raises `Unknown node tree event "<event>". Node trees report "destroyed".`.
+Listens to the event `'destroyed'` of every node of the tree, which calls the listener with each node right before it goes, descendants before their parents and before the listeners of the node itself, and returns a `Connection`. The optional table `options` takes `owner`, which ends the listener with its owner. Without one, the listener takes the default owner. Another event raises `The node tree has no event "<event>". Its only event is "destroyed".`.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')

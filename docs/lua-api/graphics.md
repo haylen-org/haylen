@@ -392,7 +392,7 @@ The properties are read-only.
 
 ### external:on(event, listener, options)
 
-Calls `listener(timestamp)` whenever the texture receives a frame, and returns a connection. The only event is `'frame'`, and any other name raises `Unknown external texture event "<name>". External textures report "frame".`. The table `options` may hold an `owner`, like the listeners of [`haylen.events`](events.md#owners). A listener without one belongs to the module that adds it at its top level.
+Calls `listener(timestamp)` whenever the texture receives a frame, and returns a connection. The only event is `'frame'`, and any other name raises `The external texture has no event "<name>". Its only event is "frame".`. The table `options` may hold an `owner`, like the listeners of [`haylen.events`](events.md#owners). A listener without one belongs to the module that adds it at its top level.
 
 ```lua
 local haylen = require('haylen')
@@ -1803,7 +1803,7 @@ These messages come from the functions and methods of the module.
 | `Texture dimensions exceed the device limit.` | A texture or render target is larger than `graphics.maxTextureSize()`. |
 | `Image dimensions cannot be negative.` | The size of `graphics.newTexture` with `pixels` is negative. |
 | `Image pixel data does not match its dimensions.` | The `pixels` of `graphics.newTexture` have another length than `width * height * 4`. |
-| `Unknown external texture event "<name>". External textures report "frame".` | The method `external:on` of an external texture names another event. |
+| `The external texture has no event "<name>". Its only event is "frame".` | The method `external:on` of an external texture names another event. |
 | `A texture that changes in place has no mipmaps.` | A dynamic texture asked for mipmaps. |
 | `A render target has no mipmaps.` | A render target asked for mipmaps. |
 | `A render target has from 1 to 4 colors, not <count>.` | The list `colors` of a render target is empty or holds more than four formats. |

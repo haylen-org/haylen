@@ -115,7 +115,7 @@ TEST_F(Animation3DLuaTest, PlayersReportEventsToOwnedListeners) {
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(lua("heard = {} player:update(0.25) return #heard"), "0");
-    EXPECT_NE(lua("player:on('loop', function() end)").find("Unknown clip player event \"loop\". Clip players report \"event\" and \"complete\"."), std::string::npos);
+    EXPECT_NE(lua("player:on('loop', function() end)").find("The clip player has no event \"loop\". Its events are \"event\" and \"complete\"."), std::string::npos);
     EXPECT_NE(lua("player.time = 4").find("The time 4 lies outside the clip \"walk\", which lasts 1 seconds."), std::string::npos);
 }
 

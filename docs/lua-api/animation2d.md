@@ -696,7 +696,7 @@ Returns the numbers of the sprites whose one-shot animation ended in the last up
 
 ### batch:on(event, listener, options)
 
-Listens to `'complete'`, which calls the listener once per update with the list of the sprites whose one-shot animation ended in it, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown animated batch event "<event>". Animated batches report "complete".`
+Listens to `'complete'`, which calls the listener once per update with the list of the sprites whose one-shot animation ended in it, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animated batch has no event "<event>". Its only event is "complete".`
 
 ### batch:draw(order)
 
@@ -835,7 +835,7 @@ Enters a state at once, from its start. A state the graph lacks raises `The stat
 
 ### player:on(event, listener, options)
 
-Listens to an event of the player and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown state graph player event "<event>". Players report "stateChanged" and "update".`
+Listens to an event of the player and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The state graph player has no event "<event>". Its events are "stateChanged" and "update".`
 
 | Event | Listener | When |
 | --- | --- | --- |
@@ -1044,7 +1044,7 @@ Draws the slots in draw order, with the [draw order](graphics2d.md#draw-order) k
 
 ### skeleton:on(event, listener, options)
 
-Listens to `'event'`, which calls the listener with the table `{name, track, animation, text, number}` of every event the tracks pass, where `track` counts from 1, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `Unknown skeleton event "<event>". Skeletons report "event".`
+Listens to `'event'`, which calls the listener with the table `{name, track, animation, text, number}` of every event the tracks pass, where `track` counts from 1, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The skeleton has no event "<event>". Its only event is "event".`
 
 ```lua
 local animation2d = require('haylen.animation2d')

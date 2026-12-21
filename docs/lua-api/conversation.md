@@ -464,7 +464,7 @@ A listener runs at the end of the call that ran the command, such as `state:adva
 
 The table `options` may hold an `owner`, a table or a userdata such as a scene, and the listener ends with it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module ends it. Any other listener without an `owner` belongs to the state, so it ends with the state, and a listener that refers to the state never keeps it alive.
 
-An unknown event raises `Unknown conversation event "<event>". Conversations report "command".`. An unknown option raises `Unknown option "<key>".`, and an owner of another type raises `An owner must be a table or a userdata, not <type>.`.
+An unknown event raises `The conversation has no event "<event>". Its only event is "command".`. An unknown option raises `Unknown option "<key>".`, and an owner of another type raises `An owner must be a table or a userdata, not <type>.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -543,7 +543,7 @@ These messages are raised by the functions and methods. The [file errors](#file-
 | `bad argument #1 to 'choose' (expected a choice from 1)` | The position of `state:choose` is below 1. |
 | `The conversation ran 10000 steps without a line in the node "<node>", which looks like a loop of jumps.` | The walk ran in a circle without a line. |
 | `The expression "<text>" uses "<operator>" with a value that is not a number.` | An expression did arithmetic or an order comparison on a value that is not a number. |
-| `Unknown conversation event "<event>". Conversations report "command".` | The method `state:on` names another event. |
+| `The conversation has no event "<event>". Its only event is "command".` | The method `state:on` names another event. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` of `state:on` is another type. |
 | `A <type> cannot be converted to JSON.` | A document, the variables or a value holds something that JSON cannot hold, such as a function. |
 | `Unknown option "<key>".` | The options of `talk:start`, `state:on` or the load of the asset hold a key that they do not take. |

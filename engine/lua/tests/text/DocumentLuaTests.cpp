@@ -45,7 +45,7 @@ TEST_F(DocumentLuaTest, EditsBuffersAndTellsListeners) {
     EXPECT_EQ(lua("connection:disconnect() buffer:reset('new') return #heard .. ' ' .. buffer.text .. ' ' .. tostring(buffer.canUndo)"), "8 new false");
     EXPECT_NE(lua("buffer:apply({changes = {{from = 2, to = 1, text = ''}}})").find("error"), std::string::npos);
     EXPECT_NE(lua("buffer:apply({changes = {{from = 0}}, selection = {ranges = {{anchor = 9}}}})").find("The selection after an edit must lie inside the edited text"), std::string::npos);
-    EXPECT_NE(lua("buffer:on('edit', function() end)").find("Unknown text buffer event \"edit\". Text buffers report \"change\"."), std::string::npos);
+    EXPECT_NE(lua("buffer:on('edit', function() end)").find("The text buffer has no event \"edit\". Its only event is \"change\"."), std::string::npos);
     EXPECT_NE(lua("buffer:apply({changes = {}, kind = 'typed'})").find("error"), std::string::npos);
 }
 

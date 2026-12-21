@@ -39,7 +39,7 @@ TEST(Nodes3DLuaTest, BuildsFindsAndPlacesNodesFromLua) {
 
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank.parent = tank end) return message:match('A node.*')"), "A node cannot move under itself or under one of its descendants.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('Unknown node.*')"), "Unknown node event \"moved\". Nodes report \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(tank.on, tank, 'moved', function() end) return message:match('The node .*')"), "The node has no event \"moved\". Its events are \"destroyed\", \"parentChanged\", \"childAdded\", \"childRemoved\" and \"enabledChanged\".");
 }
 
 TEST(Nodes3DLuaTest, CallsListenersWithTheirOwnersAndRefusesGoneNodes) {

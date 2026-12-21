@@ -195,7 +195,7 @@ int NetBinding::on(lua_State* L) {
         }, {.owner = lifetime});
         // clang-format on
     } else {
-        return luaL_error(L, "Unknown WebSocket event \"%s\". Sockets report \"open\", \"message\", \"pong\", \"disconnect\", \"reconnecting\", \"close\" and \"error\".", std::string(event).c_str());
+        return luaL_error(L, "The WebSocket has no event \"%s\". Its events are \"open\", \"message\", \"pong\", \"disconnect\", \"reconnecting\", \"close\" and \"error\".", std::string(event).c_str());
     }
 
     if (owner != 0) {

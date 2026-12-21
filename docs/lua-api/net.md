@@ -110,7 +110,7 @@ A `WebSocket`, named `haylen.WebSocket` in messages, is the socket that [`net.co
 
 Calls `listener` every time the socket reports `event`, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. Its method `disconnect()` stops the listener, and its property `connected` is `true` until then. The [events](#events) section lists each event with the arguments of its listener.
 
-The table `options` may hold an `owner`, a table or a userdata such as a scene, and the listener ends with it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<name>".`, and an unknown event raises `Unknown WebSocket event "<event>". Sockets report "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
+The table `options` may hold an `owner`, a table or a userdata such as a scene, and the listener ends with it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. Without an `owner`, a listener that a module adds at its top level in development belongs to that module, so a [reload](hot-reload.md) of the module ends it. An unknown option raises `Unknown option "<name>".`, and an unknown event raises `The WebSocket has no event "<event>". Its events are "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".`. An error raised inside a listener stops the app and shows the error screen with the message and its stack trace.
 
 ```lua
 local net = require('haylen.net')
@@ -389,7 +389,7 @@ These messages are raised by the functions and methods.
 | `WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.` | A key of `reconnect` is out of its range or is not a finite number. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` of `net.connectWebSocket` is another type. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
-| `Unknown WebSocket event "<event>". Sockets report "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".` | The method `socket:on` names another event. |
+| `The WebSocket has no event "<event>". Its events are "open", "message", "pong", "disconnect", "reconnecting", "close" and "error".` | The method `socket:on` names another event. |
 | `The WebSocket to "<url>" is not open.` | The methods `send`, `sendBinary` or `ping` ran while the socket was not open. |
 | `A WebSocket ping carries at most 125 bytes.` | The payload of `socket:ping` is longer. |
 | `The WebSockets of this platform cannot send ping frames.` | The method `socket:ping` ran in the browser build, or on a port whose WebSockets the platform carries. |

@@ -256,7 +256,7 @@ int Animator3DBinding::on(lua_State* L) {
     Animator3D& animator = check(L);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "event" && event != "complete") {
-        return luaL_error(L, "Unknown animator event \"%s\". Animators report \"event\" and \"complete\".", std::string(event).c_str());
+        return luaL_error(L, "The animator has no event \"%s\". Its events are \"event\" and \"complete\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

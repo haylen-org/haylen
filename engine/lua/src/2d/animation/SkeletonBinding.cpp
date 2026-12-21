@@ -357,7 +357,7 @@ int SkeletonBinding::on(lua_State* L) {
     haylen::animation2d::Skeleton& skeleton = check(L);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "event") {
-        return luaL_error(L, "Unknown skeleton event \"%s\". Skeletons report \"event\".", std::string(event).c_str());
+        return luaL_error(L, "The skeleton has no event \"%s\". Its only event is \"event\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

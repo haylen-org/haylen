@@ -44,7 +44,7 @@ TEST(Nodes2DLuaTest, BuildsSavesAndDestroysTreesFromLua) {
     )"), "tree:tip,tip,tree:gun,gun,tree:hull false 4");
     // clang-format on
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return gun.x end) return message:match('The node.*')"), "The node was destroyed.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.on, tree, 'added', function() end) return message:match('Unknown.*')"), "Unknown node tree event \"added\". Node trees report \"destroyed\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.on, tree, 'added', function() end) return message:match('The .*')"), "The node tree has no event \"added\". Its only event is \"destroyed\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(tree.add, tree, {speed = 2}) return message:match('Unknown option.*')"), "Unknown option \"speed\".");
     EXPECT_EQ(fixture.lua("local size = tree.size local ok, message = pcall(tree.add, tree, {name = 'both', components = {sprite2d = {texture = 'units/tank.png'}, text2d = {text = 'Hi'}}}) return tostring(tree.size == size) .. ' ' .. message:match('The node.*')"), "true The node \"both\" holds a \"sprite2d\" component, and a node holds one component of the group \"drawable2d\".");
 

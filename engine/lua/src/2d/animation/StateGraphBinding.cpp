@@ -191,7 +191,7 @@ int StateGraphBinding::on(lua_State* L) {
     haylen::animation2d::StateGraphPlayer& player = lua::Userdata::check<haylen::animation2d::StateGraphPlayer>(L, 1);
     const std::string_view event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "stateChanged" && event != "update") {
-        return luaL_error(L, "Unknown state graph player event \"%s\". Players report \"stateChanged\" and \"update\".", std::string(event).c_str());
+        return luaL_error(L, "The state graph player has no event \"%s\". Its events are \"stateChanged\" and \"update\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);

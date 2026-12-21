@@ -226,7 +226,7 @@ TEST_F(StateGraphTest, RunsTheSourcesOfParametersOfLuaOncePerUpdate) {
         return first .. ' ' .. second .. ' ' .. player.state .. ' ' .. calls
     )"), "idle rest rest 2");
     // clang-format on
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.on, player, 'tick', function() end) return message:match('Unknown.*')"), "Unknown state graph player event \"tick\". Players report \"stateChanged\" and \"update\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(player.on, player, 'tick', function() end) return message:match('The .*')"), "The state graph player has no event \"tick\". Its events are \"stateChanged\" and \"update\".");
     EXPECT_NE(fixture.lua("player:on('update', function() error('The source failed.') end, {owner = player}) player:update(0.1)").find("The source failed."), std::string::npos);
 }
 

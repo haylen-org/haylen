@@ -173,7 +173,7 @@ int BufferBinding::on(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
     const auto event = lua::Stack::read<std::string_view>(L, 2);
     if (event != "change") {
-        return luaL_error(L, "Unknown text buffer event \"%s\". Text buffers report \"change\".", std::string(event).c_str());
+        return luaL_error(L, "The text buffer has no event \"%s\". Its only event is \"change\".", std::string(event).c_str());
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
