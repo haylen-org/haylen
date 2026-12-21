@@ -7,14 +7,14 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #include "platform/SystemStateService.hpp"
-#import "platform/apple/AppleAccessibility.hpp"
+#import "platform/apple/AppleAccessibilitySettings.hpp"
 #import "platform/apple/ApplePlugins.hpp"
 #import "platform/apple/AppleTheme.hpp"
 #import "platform/apple/HaylenAccessibilityView.h"
 #import "platform/apple/HaylenOverlayLayer.h"
 #include "platform/sdl/Runtime.hpp"
 
-using haylen::platform::AppleAccessibility;
+using haylen::platform::AppleAccessibilitySettings;
 using haylen::platform::ApplePlugins;
 using haylen::platform::AppleTheme;
 using haylen::platform::BoundaryGuard;
@@ -46,7 +46,7 @@ using haylen::platform::sdl::Runtime;
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         if (object == NSWorkspace.sharedWorkspace) {
-            AppleAccessibility::report();
+            AppleAccessibilitySettings::report();
             return;
         }
 

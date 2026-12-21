@@ -1396,7 +1396,7 @@ if(HAYLEN_PORT_PLATFORM)
   list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Process.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
 elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
-    src/platform/apple/AppleAccessibility.mm
+    src/platform/apple/AppleAccessibilitySettings.mm
     src/platform/apple/AppleBackgroundAudio.mm
     src/platform/apple/AppleBackgroundTime.mm
     src/platform/apple/AppleBattery.mm

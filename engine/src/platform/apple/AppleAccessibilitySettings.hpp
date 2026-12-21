@@ -12,7 +12,7 @@
 namespace haylen::platform {
 
 // Reports the accessibility settings of the system to the engine: the display options of `NSWorkspace` on macOS, whose VoiceOver state the application delegate follows with key-value observing, and the settings of `UIAccessibility` with the preferred content size of the app on iOS, iPadOS, tvOS, visionOS and Mac Catalyst. No Apple platform forces the colors of apps, so Increase Contrast reports only the higher contrast.
-class AppleAccessibility final {
+class AppleAccessibilitySettings final {
   public:
     // Reports the settings now and after every change that the system announces.
     static void observe();

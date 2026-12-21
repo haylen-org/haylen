@@ -38,7 +38,7 @@
 #include "platform/TextInputService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
-#import "platform/apple/AppleAccessibility.hpp"
+#import "platform/apple/AppleAccessibilitySettings.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleBattery.hpp"
 #import "platform/apple/AppleBridge.hpp"
@@ -169,7 +169,7 @@ void AppleServices::launchPlatform() {
     ApplePowerSaving::observe();
     AppleThermalState::observe();
     AppleTimeZone::observe();
-    AppleAccessibility::observe();
+    AppleAccessibilitySettings::observe();
     AppleLanguages::observe();
 #if TARGET_OS_OSX
     // AppKit sends apps no memory warnings, so the runtime follows the memory pressure of the system with its level.
