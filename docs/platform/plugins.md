@@ -285,13 +285,13 @@ A module of the app whose first name part is the id of a plugin could never load
 
 ### The plugin file
 
-A plugin that runs Lua of its own as the app starts keeps it in `source/plugin.lua`, which returns the table of the plugin. The engine runs the file of every plugin that has one before the autoloads and `source/main.lua`, each after the plugins that the `dependencies` of its `plugin.json` name, and otherwise in the order of the ids. A C++ app that runs Lua starts them with `ScriptPlugin::startPlugins` before its own scripts. The table takes these keys, and its other keys stay its own, such as its helpers.
+A plugin that runs Lua of its own keeps it in `source/plugin.lua`, which returns the table of the plugin. The file is the Lua part of the plugin, which joins the [plugin set](../core/plugins.md) of the engine in every app that runs Lua, a C++ app with Lua included, as a plugin with the id of the plugin, or with `.lua` after the id when the engine part of the plugin holds that id, such as `maps.lua`. It starts after the Lua layer, the tools of development, so the debugger halts in it, and the plugins that the `dependencies` of its `plugin.json` name, otherwise in the order of the ids, before the autoloads and `source/main.lua` run, and it stops in the reverse order after the scripts of the app stopped. The table takes these keys, and its other keys stay its own, such as its helpers.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `start` | function | Runs as a method once the hooks and services of the plugin are in place. What it registers without an `owner`, such as a listener or a timer, belongs to the plugin. |
-| `stop` | function | Runs as a method when the app stops, the last plugin first, after the autoloads stopped and the services of the plugin left. Then everything that the plugin owns ends. |
-| `hooks` | list of tables | Functions in the stages of the frame, each a table with the name of its `stage`, its function `run`, which receives the seconds of the step as [`stages.add`](../lua-api/stages.md) describes, and its `before` and `after`. They belong to the id of the plugin, so other plugins and scripts order themselves around them by that id. |
+| `stop` | function | Runs as a method when the plugin stops, the last plugin first, after the autoloads stopped and the services of the plugin left. Then everything that the plugin owns ends. |
+| `hooks` | list of tables | Functions in the stages of the frame, each a table with the name of its `stage`, its function `run`, which receives the seconds of the step as [`stages.add`](../lua-api/stages.md) describes, and its `before` and `after`. They belong to the id that the plugin takes in the set, so other plugins and scripts order themselves around them by that id. |
 | `provides` | table | Tables or objects that scripts reach with [`plugins.service(name)`](../lua-api/plugins.md#pluginsservicename), by names that start with the id of the plugin, such as `maps.Geocoder`. |
 
 ```lua

@@ -213,7 +213,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/WindowLuaTests.cpp
   platform/WindowTests.cpp
   runtime/ConfigTests.cpp
-  runtime/PluginScriptsTests.cpp
+  runtime/ScriptedPluginTests.cpp
   runtime/YieldTests.cpp
   storage/StorageTests.cpp
   support/ContentAppFixture.cpp

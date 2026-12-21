@@ -21,7 +21,6 @@
 #include "runtime/Autoloads.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/ErrorReader.hpp"
-#include "runtime/PluginScripts.hpp"
 
 namespace haylen::lua::development {
 
@@ -38,6 +37,15 @@ bool ModuleHotReload::isLoaded(std::string_view path) const {
     return graph.find(path) != nullptr;
 }
 
+bool ModuleHotReload::isPluginFile(const haylen::core::Engine& engine, std::string_view module) {
+    if (!module.ends_with(kPluginFile)) {
+        return false;
+    }
+
+    const std::string id(module.substr(0, module.size() - kPluginFile.size()));
+    return engine.getConfig().plugins.contains(id);
+}
+
 // A module that started a plugin of the app restarts the app, and a removed module leaves the app in place only while no code of the app requires it: no other module, no file that is no module, such as `source/main.lua`, and no autoload.
 std::string ModuleHotReload::findRestartReason(haylen::core::Engine& engine, const std::string& path) const {
     const ModuleGraph::Module* module = graph.find(path);
@@ -49,8 +57,7 @@ std::string ModuleHotReload::findRestartReason(haylen::core::Engine& engine, con
         return "The module \"" + module->names.front() + "\" changed while \"lua.reload\" of \"haylen.json\" is \"restart\", so the app restarts.";
     }
 
-    const PluginScripts& plugins = engine.getService<ScriptPlugin>().getPluginScripts();
-    const auto plugin = std::ranges::find_if(module->names, [&plugins](const std::string& name) { return plugins.hasModule(name); });
+    const auto plugin = std::ranges::find_if(module->names, [&engine](const std::string& name) { return isPluginFile(engine, name); });
     if (plugin != module->names.end()) {
         return "The module \"" + *plugin + "\" of a plugin of the app changed, and the plugin started with it, so the app restarts.";
     }

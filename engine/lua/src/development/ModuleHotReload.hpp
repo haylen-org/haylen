@@ -47,6 +47,11 @@ class ModuleHotReload final : public haylen::platform::HotReloadPlugin::Scripts 
     // Calls the `reloaded` hooks and returns the error of the first one that failed.
     [[nodiscard]] std::optional<haylen::core::AppError> callHooks(haylen::core::Engine& engine, const std::vector<std::string>& paths, int instances) const;
 
+    // Whether the module is the plugin file `source/plugin.lua` of a plugin of the app, such as `maps.plugin`, whose Lua part started with it.
+    [[nodiscard]] static bool isPluginFile(const haylen::core::Engine& engine, std::string_view module);
+
+    static constexpr std::string_view kPluginFile = ".plugin";
+
     lua_State* state;
     ModuleGraph graph;
 };

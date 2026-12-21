@@ -391,7 +391,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         app.package = std::move(source);
         app.application = Process::getCurrent().createApplication();
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
-        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, enginePlugins, Process::getCurrent().getAppPlugins()));
+        app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, enginePlugins, Process::getCurrent().getAppPlugins(), app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
         app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);

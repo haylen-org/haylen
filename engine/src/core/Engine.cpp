@@ -77,8 +77,9 @@ std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
     return claimed;
 }
 
-PluginSet Engine::createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins) {
+PluginSet Engine::createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine, std::span<const AppPlugins::Entry> appPlugins, std::shared_ptr<const io::Package> package) {
     PluginSet set(setup.kernel);
+    set.setPackage(std::move(package));
     plugins::BuiltInPlugins::addAll(set, setup);
     for (const AppPlugins::Entry& plugin : appPlugins) {
         set.add(plugin.id, plugin.entry);

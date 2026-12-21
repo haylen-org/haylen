@@ -446,8 +446,8 @@ class Engine final {
         bool audioDevice = false;
     };
 
-    // Makes the plugin set of an engine of an app: the built-ins, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold, and `PluginSet::Error` for an entry that fails.
-    [[nodiscard]] static PluginSet createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {});
+    // Makes the plugin set of an engine of an app: the built-ins, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold, and `PluginSet::Error` for an entry that fails.
+    [[nodiscard]] static PluginSet createPlugins(const Setup& setup, Application& application, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {}, std::shared_ptr<const io::Package> package = nullptr);
 
     // Whether every engine provides the service to the plugins of its set, such as `haylen.core.Types`, which no plugin of the process reaches since it starts before any engine.
     [[nodiscard]] static bool provides(std::string_view service) noexcept;

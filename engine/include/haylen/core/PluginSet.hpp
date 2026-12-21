@@ -12,6 +12,10 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 
+namespace haylen::io {
+class Package;
+}
+
 namespace haylen::core {
 
 class Kernel;
@@ -85,6 +89,14 @@ class PluginSet final {
         return *kernel;
     }
 
+    // The package of the app whose engine the set starts, which an application reads in `Application::configurePlugins` for the plugins that the package carries, such as the plugin files that the Lua layer runs, or null for the set of an app that did not load.
+    [[nodiscard]] const io::Package* findPackage() const noexcept {
+        return package.get();
+    }
+    void setPackage(std::shared_ptr<const io::Package> value) noexcept {
+        package = std::move(value);
+    }
+
   private:
     friend class PluginScope;
 
@@ -129,6 +141,7 @@ class PluginSet final {
     [[nodiscard]] static std::string quote(const std::vector<Entry*>& plugins);
 
     Kernel* kernel;
+    std::shared_ptr<const io::Package> package;
     std::vector<std::unique_ptr<Entry>> entries;
     std::vector<std::pair<std::string, std::string>> choices;
 };

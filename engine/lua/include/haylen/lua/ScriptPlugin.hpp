@@ -24,7 +24,6 @@ namespace haylen::lua {
 class Autoloads;
 class Jobs;
 class ModulesService;
-class PluginScripts;
 class PublishedServices;
 class Warnings;
 struct Config;
@@ -75,14 +74,8 @@ class ScriptPlugin final : public haylen::core::Plugin {
     [[nodiscard]] Autoloads& getAutoloads() noexcept;
     [[nodiscard]] Jobs& getJobs() noexcept;
 
-    // The scripts of the plugins of the app that started.
-    [[nodiscard]] const PluginScripts& getPluginScripts() const noexcept;
-
-    // Runs the file `source/plugin.lua` of every plugin of the app that has one, each after the plugins it depends on, which the application calls before the scripts of the app run, as the Lua application does before its autoloads and `source/main.lua`.
-    void startPlugins(haylen::core::Engine& engine);
-
     // The services that plugins publish for scripts, which `haylen.plugins.service` returns by name.
-    [[nodiscard]] const PublishedServices& getPublishedServices() const noexcept;
+    [[nodiscard]] PublishedServices& getPublishedServices() noexcept;
 
     // The plugins of the engine of the app, in the order of the plugin set.
     [[nodiscard]] haylen::core::PluginsClient getPlugins() const noexcept;
@@ -112,7 +105,6 @@ class ScriptPlugin final : public haylen::core::Plugin {
     // The modules that plugins add through the contract, whose loaders live in the Lua state while it runs.
     std::unique_ptr<ModulesService> addedModules;
     std::unique_ptr<PublishedServices> publishedServices;
-    std::unique_ptr<PluginScripts> pluginScripts;
 
     // The modules that installed, in order, which stop in reverse.
     std::vector<Module*> installed;
