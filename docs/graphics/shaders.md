@@ -76,18 +76,7 @@ A source is GLSL 4.50 in the dialect that SPIR-V compilers read. It uses separat
 
 The compiler gives inputs and outputs their locations, so a stage declares them without `layout(location=N)`. Every input of the fragment stage reads the output of the vertex stage with the same name. A texture and a sampler combine where the stage samples, such as `texture(sampler2D(sprite_texture, sprite_sampler), uv)`. The repository of the compiler, [haylen-shader-compiler](https://github.com/haylen-org/haylen-shader-compiler), holds the complete reference of the [language](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/language.md), its errors and its command line, and of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md).
 
-A loop ends through its condition or a `break` and skips work inside an `if`, never through `continue` or a `return` inside the loop, since some compilers of OpenGL ES compile those wrong, as the [driver issues](rhi.md#driver-issues) describe. The loops of the shaders of the engine follow this style:
-
-```glsl
-bool marching = true;
-for (int index = 0; index < kSteps && marching; ++index) {
-    float seen = read_depth(step_texel(index));
-    if (seen != far_depth) {
-        hits += 1.0;
-    }
-    marching = hits < 1.0;
-}
-```
+Some compilers of OpenGL ES compile a `continue` or a `return` inside a loop wrong, as the [driver issues](rhi.md#driver-issues) describe. So for `glsl300es` and `glsl310es` the compiler rewrites each one into a flag and a `break` with the same meaning, and a shader keeps every form of loop that GLSL has.
 
 ### Storage buffers
 
