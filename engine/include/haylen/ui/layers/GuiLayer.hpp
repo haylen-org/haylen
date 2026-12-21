@@ -134,7 +134,7 @@ class GuiLayer final : public Layer {
         [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer: the targets of the members of its arena, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it is now. The pointer frame of the UI hears every other pointer.
+    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it is now. The pointer frame of the UI hears every other pointer.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -142,6 +142,7 @@ class GuiLayer final : public Layer {
         std::weak_ptr<Gui> gui{};
         std::array<Target, GestureArena::kMaxMembers> members{};
         std::size_t memberCount = 0;
+        std::optional<std::size_t> pinchMember{};
         Target holder{};
         bool slides = false;
         Target pressed{};
@@ -201,6 +202,7 @@ class GuiLayer final : public Layer {
 
     bool press(const PointerEvent& event);
     bool holdFocused(Press& record, const PointerEvent& event);
+    bool startPinch(Press& record, const PointerEvent& down, std::size_t count);
     bool move(const PointerEvent& event);
     bool end(const PointerEvent& event);
     bool wheel(const PointerEvent& event);

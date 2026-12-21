@@ -1240,6 +1240,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/NodeStateStore.cpp
   src/ui/NodeTable.cpp
   src/ui/OverlayCollector.cpp
+  src/ui/PixelReads.cpp
   src/ui/Popup.cpp
   src/ui/PopupPlacement.cpp
   src/ui/Presentation.cpp

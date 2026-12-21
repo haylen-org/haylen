@@ -22,6 +22,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/debug/ProfileScope.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -61,6 +62,7 @@
 #include "haylen/ui/style/TextStyle.hpp"
 #include "ui/GuiHost.hpp"
 #include "ui/MessageView.hpp"
+#include "ui/PixelReads.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -139,6 +141,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     // clang-format off
     images = std::make_unique<ui::ImageLibrary>(engine.getAssets(), engine.getGraphics(), engine.getJobs());
     sounds = std::make_unique<ui::SoundLibrary>(engine.getAssets(), engine.getService<haylen::audio::Audio>().getMixer());
+    pixelReads = std::make_unique<ui::PixelReads>();
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     ui::Context::Sources sources{
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
@@ -149,6 +152,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->getTexture(path, options.filter, 1.0F); },
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
+        .pixels = [this](std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) { readPixel(path, x, y, std::move(done), std::move(lifetime)); },
     };
     context = std::make_unique<ui::Context>(*backend, focus, drag, items, engine.getService<localization::Catalog>(), engine.getService<input::Input>(), engine.getJobs(), std::move(sources), engine.getService<haylen::text::TextPlugin>().getRegistry());
     // clang-format on
@@ -547,6 +551,7 @@ void Ui::renderUi(core::Engine& engine, const core::Plugin::StageContext& stage)
 
     if (!drawBegun) {
         drawBegun = true;
+        pixelReads->render(engine.getService<haylen::graphics2d::Graphics2DPlugin>().getRenderer(), engine.getGraphics());
         drawing.noticeSafeArea(engine.getService<graphics::Viewport>());
         nativeViews->beginFrame();
         host->beginDraw();
@@ -572,6 +577,34 @@ void Ui::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     engine.getService<input::Input>().setPointerCaptured(isUsingPointer());
     engine.getService<input::Input>().setControlAreas(drawing.getTouchControls());
     engine.getService<input::ActionMaps>().setCapture(getCapture());
+}
+
+// A picture whose pixels the app keeps as an `image` asset answers from them at once, and any other picture reads its pixel back from the texture that the UI draws it with at its natural size.
+void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) {
+    const math::Vec2 natural = images->getSize(path, getTheme().getImageFilter());
+    if (x < 0 || y < 0 || static_cast<float>(x) >= natural.x || static_cast<float>(y) >= natural.y) {
+        done(std::nullopt, false);
+        return;
+    }
+
+    const bool file = !ui::ImageLibrary::isNamed(path) && !ui::ImageLibrary::isVector(path);
+    const std::optional<std::shared_ptr<graphics::Image>> kept = file ? owner->getAssets().find<std::shared_ptr<graphics::Image>>("image", path) : std::nullopt;
+    if (kept && *kept && x < (*kept)->getWidth() && y < (*kept)->getHeight()) {
+        done((*kept)->getPixel(x, y), false);
+        return;
+    }
+
+    const graphics::Texture texture = images->getTexture(path, getTheme().getImageFilter(), 1.0F);
+    if (!texture.isValid()) {
+        done(std::nullopt, false);
+        return;
+    }
+
+    // clang-format off
+    pixelReads->add(texture, {static_cast<float>(x), static_cast<float>(y), 1.0F, 1.0F}, [done = std::move(done)](std::optional<math::Color> color) {
+        done(color, true);
+    }, std::move(lifetime));
+    // clang-format on
 }
 
 // A text field that edits takes every key, and a control that listens for a binding takes every key and gamepad button. A control with the focus takes every navigation action and Tab, a play area with the focus leaves the directions, accept and menu to the game, and the UI otherwise takes the presses it answers itself.

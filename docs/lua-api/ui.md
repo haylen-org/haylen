@@ -65,7 +65,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`grid`](#uigridproperties) | [Containers](#containers) | Children in cells of equal width. |
 | [`icon`](#uiiconproperties) | [Indicators](#indicators) | A small square picture that a theme color can tint. |
 | [`image`](#uiimageproperties) | [Indicators](#indicators) | A picture that fits its bounds. |
-| [`imageView`](#uiimageviewproperties) | [Media](#media) | An image to look at closely, with zoom, a drag that moves it, the pixel under the pointer and its channels. |
+| [`imageView`](#uiimageviewproperties) | [Media](#media) | An image to look at closely, with zoom, a pinch, a drag that moves it, the pixel under the pointer with its color and its channels. |
 | [`imageButton`](#uiimagebuttonproperties) | [Buttons](#buttons) | A picture that works as a button. |
 | [`inspector`](#uiinspectorproperties) | [Tools](#tools) | The properties of an object in groups, each in the editor of its type, with undo and redo. |
 | [`keyCapture`](#uikeycaptureproperties) | [Inputs](#inputs) | A field that records the next key or button as a binding. |
@@ -2281,22 +2281,23 @@ The media views show what a tool or an app looks at closely, as the [media views
 
 #### ui.imageView(properties)
 
-An image view shows an image to look at closely, such as a picture of the package, a texture or a render target that [`ui.setImage`](#uisetimagename-source) names. At a `zoom` of 1 the image fits the view, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a larger zoom makes it that many times larger. The vertical wheel and the trackpad zoom in and out around the place under the pointer, a press drags the image while it is larger than the view, and the image always covers the view along each axis it is larger than the view and stays in its middle along the others. Without a size of its own, the view takes the natural size of its image.
+An image view shows an image to look at closely, such as a picture of the package, a texture or a render target that [`ui.setImage`](#uisetimagename-source) names. At a `zoom` of 1 the image fits the view, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a larger zoom makes it that many times larger. The vertical wheel and the trackpad zoom in and out around the place under the pointer, and two fingers that pinch the view zoom around the middle between them and move the image with it. While the image is larger than the view, the mouse drags it and a finger moves it along each axis it spills over, while a finger that drags along another axis scrolls the area around the view. The image always covers the view along each axis it is larger than the view and stays in its middle along the others. Without a size of its own, the view takes the natural size of its image.
 
-The view takes the focus as a whole, and while the image is larger than the view the arrow keys move it by a tenth of the view. It reports the pixel of the image under the mouse, or under the pointer that holds it, each time the pointer moves onto another one. A `channel` of `'red'`, `'green'` or `'blue'` shows that channel of the image alone. Screen readers read the view as an image, with its `text` as the label and the zoom as the value.
+The view takes the focus as a whole, and while the image is larger than the view the arrow keys move it by a tenth of the view. It reports the pixel of the image under the mouse, or under the pointer that holds it, each time the pointer moves onto another one, with its color. The color comes from the pixels on the CPU in the same frame while the app keeps the image loaded as an `image` asset, which [`assets.loaded`](assets.md#assetsloadedtype-path) tells, and otherwise back from the GPU a frame or more later, which the field `delayed` of the event marks. A checkerboard shows through the transparent parts of the image, or the `background` color when the app gives one. A `channel` of `'red'`, `'green'`, `'blue'` or `'alpha'` shows that channel of the image alone as gray, where the alpha shows the opaque parts white over the checkerboard or the background. Screen readers read the view as an image, with its `text` as the label and the zoom as the value.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `image` | string | `''` | The image, as `image` takes it. |
 | `fit` | string | `'contain'` | How the image fits the view at a zoom of 1: `'contain'` or `'cover'`. |
 | `zoom` | number from 1 to 64 | `1` | How many times larger than its fit the image shows. The person zooms afterwards, and tweens animate it. |
-| `channel` | string | `'all'` | The channels that show: `'all'`, `'red'`, `'green'` or `'blue'`. |
+| `channel` | string | `'all'` | The channels that show: `'all'`, `'red'`, `'green'`, `'blue'` or `'alpha'`. |
+| `background` | color | none | The color behind the image, in place of the checkerboard. |
 | `text` | text | none | What the image shows, which screen readers read. |
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `zoom` | `zoom` | The person zoomed with the wheel or the trackpad. |
-| `pixel` | `x`, `y` | The pointer moved onto another pixel of the image, counted from 0 at its top left corner. |
+| `zoom` | `zoom` | The person zoomed with the wheel, the trackpad or two fingers. |
+| `pixel` | `x`, `y`, `color`, `delayed` | The pointer moved onto another pixel of the image, counted from 0 at its top left corner. The `color` is straight and written as `'#AARRGGBB'`, or `''` when the device could not read it back, and `delayed` is `true` when it came back from the GPU a frame or more later. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -2304,10 +2305,10 @@ local ui = require('haylen.ui')
 local gui
 gui = ui.mount(ui.column{
     ui.imageView{id = 'texture', image = 'art/tiles.png', width = 480, height = 320, text = 'Tiles', onPixel = function(event)
-        gui:set('where', {text = 'Pixel ' .. event.x .. ', ' .. event.y})
+        gui:set('where', {text = 'Pixel ' .. event.x .. ', ' .. event.y .. ' is ' .. event.color})
     end},
     ui.segmentedControl{id = 'channel', selected = 'all', items = {
-        {id = 'all', text = 'All'}, {id = 'red', text = 'Red'}, {id = 'green', text = 'Green'}, {id = 'blue', text = 'Blue'},
+        {id = 'all', text = 'All'}, {id = 'red', text = 'Red'}, {id = 'green', text = 'Green'}, {id = 'blue', text = 'Blue'}, {id = 'alpha', text = 'Alpha'},
     }, onChange = function(event)
         gui:set('texture', {channel = event.value})
     end},

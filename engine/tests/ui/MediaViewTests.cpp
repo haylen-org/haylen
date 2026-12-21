@@ -1,14 +1,21 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/Filter2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
 
@@ -28,6 +35,15 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
         return gui;
     }
 
+    // Runs frames until the view reported a pixel, which a read from the GPU hands over a frame or more later.
+    const test::RecordedEvent& waitForPixel() {
+        for (int frame = 0; frame < 10 && std::ranges::count(getEventNames(), "pixel") == 0; ++frame) {
+            frames();
+        }
+
+        return findLastEvent("pixel");
+    }
+
     [[nodiscard]] DrawList::Image getDrawn() {
         const std::vector<DrawList::Image> images = inspect(getUi()).images;
         EXPECT_EQ(images.size(), 1U);
@@ -35,7 +51,7 @@ class MediaViewTest : public ::testing::Test, public test::UiFixture {
     }
 };
 
-// The image fits the view, the wheel zooms in around the place under the pointer, a drag moves the zoomed image, and the view reports the pixel under the pointer.
+// The image fits the view, the wheel zooms in around the place under the pointer, a drag moves the zoomed image, and the view reports the pixel under the pointer with its color, which the GPU hands back later for an image whose pixels the CPU does not keep.
 TEST_F(MediaViewTest, ZoomsAroundThePointerDragsAndReportsThePixel) {
     auto gui = mountView("");
     const math::Rect2D view = getBounds(*gui, "view");
@@ -55,21 +71,71 @@ TEST_F(MediaViewTest, ZoomsAroundThePointerDragsAndReportsThePixel) {
     EXPECT_NEAR(getDrawn().area.x, view.x - 20.0F, 0.5F);
 
     pointer(platform::Event::Type::MouseMove, view.getCenter() + math::Vec2{1.0F, 1.0F});
-    frames(2);
-    const test::RecordedEvent& pixel = findLastEvent("pixel");
+    frames();
+    const test::RecordedEvent& pixel = waitForPixel();
     EXPECT_EQ(pixel.value.at("x").get<int>(), 12);
     EXPECT_EQ(pixel.value.at("y").get<int>(), 10);
+    EXPECT_EQ(pixel.value.at("color").get<std::string>().size(), 9U);
+    EXPECT_TRUE(pixel.value.at("delayed").get<bool>());
 }
 
-// The fit "cover" fills the view and keeps the image in the middle along the axis it spills over, and a channel tints the image to that channel alone.
-TEST_F(MediaViewTest, CoversTheViewAndShowsOneChannel) {
-    auto gui = mountView(R"(, "fit": "cover", "channel": "red")");
+// The color of a pixel comes from the CPU in the same frame while the app keeps the image loaded as an `image` asset.
+TEST_F(MediaViewTest, ReadsTheColorOfAPixelThatTheAppKeepsOnTheCpu) {
+    const auto kept = getEngine().getAssets().load<std::shared_ptr<graphics::Image>>("image", "art/wide.png");
+    auto gui = mountView("");
     const math::Rect2D view = getBounds(*gui, "view");
-    const DrawList::Image drawn = getDrawn();
-    EXPECT_EQ(drawn.area, math::Rect2D(view.x - 100.0F, view.y, 400.0F, 200.0F));
-    EXPECT_EQ(drawn.tint.r, 1.0F);
-    EXPECT_EQ(drawn.tint.g, 0.0F);
-    EXPECT_EQ(drawn.tint.b, 0.0F);
+    pointer(platform::Event::Type::MouseMove, view.getCenter());
+    frames(2);
+    const test::RecordedEvent& pixel = findLastEvent("pixel");
+    EXPECT_EQ(pixel.value.at("x").get<int>(), 20);
+    EXPECT_EQ(pixel.value.at("color").get<std::string>(), "#FFFFFFFF");
+    EXPECT_FALSE(pixel.value.at("delayed").get<bool>());
+    EXPECT_NE(kept, nullptr);
+}
+
+// Two fingers that move apart scale the image around the middle between them, and a finger moves the image that is larger than the view.
+TEST_F(MediaViewTest, PinchesWithTwoFingersAndMovesWithOne) {
+    auto gui = mountView("");
+    const math::Rect2D view = getBounds(*gui, "view");
+    const math::Vec2 middle = view.getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, middle - math::Vec2{20.0F, 0.0F});
+    frames();
+    touch(platform::Event::Type::TouchBegan, 2, middle + math::Vec2{20.0F, 0.0F});
+    frames();
+    touch(platform::Event::Type::TouchMoved, 1, middle - math::Vec2{40.0F, 0.0F});
+    touch(platform::Event::Type::TouchMoved, 2, middle + math::Vec2{40.0F, 0.0F});
+    frames(2);
+    EXPECT_NEAR(findLastEvent("zoom").value.at("zoom").get<double>(), 2.0, 0.01);
+    EXPECT_NEAR(getDrawn().area.width, 400.0F, 0.5F);
+    EXPECT_NEAR(getDrawn().area.getCenter().x, middle.x, 0.5F);
+
+    touch(platform::Event::Type::TouchEnded, 2, middle + math::Vec2{40.0F, 0.0F});
+    touch(platform::Event::Type::TouchEnded, 1, middle - math::Vec2{40.0F, 0.0F});
+    frames();
+    swipe(middle, middle + math::Vec2{60.0F, 0.0F});
+    EXPECT_GT(getDrawn().area.getCenter().x, middle.x + 30.0F);
+}
+
+// The fit "cover" fills the view and keeps the image in the middle along the axis it spills over, the alpha shows as gray through a filter, and a background takes the place of the checkerboard.
+TEST_F(MediaViewTest, CoversTheViewAndShowsTheAlphaOverTheBackground) {
+    auto gui = mountView(R"(, "fit": "cover", "channel": "alpha")");
+    const math::Rect2D view = getBounds(*gui, "view");
+    EXPECT_EQ(getDrawn().area, math::Rect2D(view.x - 100.0F, view.y, 400.0F, 200.0F));
+    EXPECT_GT(inspect(getUi()).shapes.size(), 100U);
+
+    const std::vector<graphics2d::Filter2D::ColorMatrix> filters = inspect(getUi()).filters;
+    ASSERT_EQ(filters.size(), 1U);
+    EXPECT_EQ(filters.front().values[3], 1.0F);
+    EXPECT_EQ(filters.front().values[0], 0.0F);
+    EXPECT_EQ(filters.front().values[18], 1.0F);
+
+    gui->set("view", {{"background", "#FF000000"}, {"channel", "all"}});
+    frames(2);
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    const auto black = std::ranges::count_if(drawn.shapes, [](const graphics2d::Shape& shape) { return shape.color == math::Color::black(); });
+    EXPECT_EQ(black, 1);
+    EXPECT_LT(drawn.shapes.size(), 10U);
+    EXPECT_TRUE(drawn.filters.empty());
 }
 
 } // namespace haylen::ui

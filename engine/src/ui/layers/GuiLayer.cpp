@@ -400,6 +400,7 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
         {interest.scrollsVertically, Gesture::ScrollVertical},
         {interest.pansHorizontally, Gesture::PanHorizontal},
         {interest.pansVertically, Gesture::PanVertical},
+        {interest.pinches, Gesture::Pinch},
     }};
 
     for (const auto& [wants, gesture] : wanted) {
@@ -460,6 +461,16 @@ bool GuiLayer::press(const PointerEvent& event) {
     const PointerEvent down = withPrecision(event, record);
     std::copy_n(memberTargets.begin(), count, record.members.begin());
     record.memberCount = count;
+    const auto pinching = std::ranges::find_if(members.begin(), members.begin() + static_cast<std::ptrdiff_t>(count), [](const GestureArena::Member& member) { return member.gesture == GestureArena::Gesture::Pinch; });
+    if (pinching != members.begin() + static_cast<std::ptrdiff_t>(count)) {
+        record.pinchMember = static_cast<std::size_t>(pinching - members.begin());
+    }
+
+    if (startPinch(record, down, count)) {
+        collectDecisions(event.time);
+        return true;
+    }
+
     arena.open(down, std::span(members.data(), count));
 
     const std::optional<std::size_t> winner = arena.getWinner(event.device, event.id);
@@ -514,6 +525,39 @@ bool GuiLayer::holdFocused(Press& record, const PointerEvent& event) {
     }
 
     win(record.holder, GestureArena::Gesture::Claim);
+    return true;
+}
+
+// A finger that lands on a node that pinches while another finger holds a press on the same node makes a pinch: the node holds both fingers and wins both arenas, so no other node presses or scrolls with them.
+bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t count) {
+    if (down.device != PointerEvent::Device::Touch || !record.pinchMember) {
+        return false;
+    }
+
+    const Target& target = record.members[*record.pinchMember];
+    const Press* partner = nullptr;
+    for (const Press& other : presses) {
+        const bool finger = other.active && &other != &record && other.device == PointerEvent::Device::Touch;
+        if (finger && other.pinchMember && other.members[*other.pinchMember].isSame(target) && (other.holder.isSame(target) || other.pressed.isSame(target))) {
+            partner = &other;
+            break;
+        }
+    }
+
+    if (partner == nullptr) {
+        return false;
+    }
+
+    record.taken = true;
+    record.native = true;
+    record.holder = target;
+    arena.pinch(down, std::span(members.data(), count), *record.pinchMember, partner->id, *partner->pinchMember);
+    if (!deliver(record.holder, down, 0)) {
+        record.holder = {};
+        return true;
+    }
+
+    win(record.holder, GestureArena::Gesture::Pinch);
     return true;
 }
 

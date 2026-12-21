@@ -16,7 +16,7 @@
 
 namespace haylen::ui {
 
-// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger, or a pen that touches the screen where no area turns the scrolling of pens off, travels past the slop along an axis to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a precise pen drag a source of drag and drop past the slop. Any pointer that travels past the slop along an axis goes to the innermost surface that pans along that axis, such as a sheet or a message that a swipe sends away. A second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to a long press, or for a finger to a source of drag and drop. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
+// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger, or a pen that touches the screen where no area turns the scrolling of pens off, travels past the slop along an axis to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a precise pen drag a source of drag and drop past the slop. Any pointer that travels past the slop along an axis goes to the innermost surface that pans along that axis, such as a sheet or a message that a swipe sends away. A second finger that lands on a node that pinches while the first finger holds a press on that node makes a pinch, which takes both fingers from every other node. Otherwise a second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to a long press, or for a finger to a source of drag and drop. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
 class GestureArena final {
   public:
     enum class Gesture : std::uint8_t {
@@ -28,11 +28,12 @@ class GestureArena final {
         ScrollVertical,
         PanHorizontal,
         PanVertical,
+        Pinch,
     };
 
-    static constexpr std::size_t kGestureCount = 8;
+    static constexpr std::size_t kGestureCount = 9;
 
-    // Why an arena ended: a member claimed the pointer, a finger caught gliding content, the pointer travelled past the slop, it was held for a long press, it was released, the presses were cancelled or the pointer ended, or no member wanted the pointer.
+    // Why an arena ended: a member claimed the pointer, a finger caught gliding content, the pointer travelled past the slop, it was held for a long press, it was released, the presses were cancelled or the pointer ended, no member wanted the pointer, or a second finger made a pinch with it.
     enum class Reason : std::uint8_t {
         Claimed,
         Caught,
@@ -41,9 +42,10 @@ class GestureArena final {
         Released,
         Cancelled,
         Unwanted,
+        Pinched,
     };
 
-    static constexpr std::size_t kReasonCount = 7;
+    static constexpr std::size_t kReasonCount = 8;
 
     // A gesture that a node wants, and for an area that scrolls whether its content glides now.
     struct Member {
@@ -80,6 +82,9 @@ class GestureArena final {
 
     // Opens the arena of a pointer that went down with the members of the nodes under it, from the innermost node out, and ends the arena of the same pointer that was still open. A decision names its winner by its place among these members.
     void open(const PointerEvent& down, std::span<const Member> members);
+
+    // Opens the arena of a finger that went down with the members of the nodes under it, decided for the pinch member at `member`, and decides the arena of the finger `partner` that is already down for its pinch member at `partnerMember` while no member won it yet. Both members are the pinch of one node.
+    void pinch(const PointerEvent& down, std::span<const Member> members, std::size_t member, std::uint64_t partner, std::size_t partnerMember);
 
     // Follows a pointer that moved, and ends its arena once a member wins by the slop.
     void move(const PointerEvent& event);
@@ -124,6 +129,8 @@ class GestureArena final {
         std::array<bool, kMaxMembers> alive{};
     };
 
+    // Fills a free arena for a pointer that went down, after the arena of the same pointer that was still open ends, or returns null when every arena is in use.
+    [[nodiscard]] Arena* start(const PointerEvent& down, std::span<const Member> members);
     [[nodiscard]] Arena* find(PointerEvent::Device device, std::uint64_t pointer) noexcept;
     [[nodiscard]] const Arena* find(PointerEvent::Device device, std::uint64_t pointer) const noexcept;
 
@@ -161,6 +168,7 @@ template <> struct EnumNames<haylen::ui::GestureArena::Gesture> : EnumTable<hayl
         {"scrollVertical", Value::ScrollVertical},
         {"panHorizontal", Value::PanHorizontal},
         {"panVertical", Value::PanVertical},
+        {"pinch", Value::Pinch},
     }};
 };
 
@@ -173,6 +181,7 @@ template <> struct EnumNames<haylen::ui::GestureArena::Reason> : EnumTable<hayle
         {"released", Value::Released},
         {"cancelled", Value::Cancelled},
         {"unwanted", Value::Unwanted},
+        {"pinched", Value::Pinched},
     }};
 };
 

@@ -42,7 +42,7 @@ The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests 
 
 ## The gesture arena
 
-A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, and the pan of a surface that moves along an axis, such as a sheet or a message. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
+A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, the pan of a surface that moves along an axis, such as a sheet or a message, and the pinch of a view that two fingers scale, such as an image view. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
 
 - A control that claims the pointer wins at once, such as a touch stick or a touch button. The pointer stays with it until it lifts, wherever it moves.
 - A finger that lands on content that glides catches it. The area wins at once, the content stops, and nothing is pressed.
@@ -51,7 +51,8 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
 - A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the long press.
-- A second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
+- A second finger that lands on a view that pinches while the first finger holds a press on that view makes a pinch. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
+- Any other second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
 - A release before any of these makes the press a tap. A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
 
 The slop is 12 points of the screen, so a finger travels the same distance on every display, whatever the scale of the UI.

@@ -62,6 +62,7 @@ class GuiLayer;
 class ImageLibrary;
 class MessageView;
 class NativeViewCompositor;
+class PixelReads;
 class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
@@ -336,6 +337,9 @@ class Ui final {
 
     // Draws the GUIs and the layers of the current view through the host, and hands the game what the UI took of the input.
     void drawCurrent(core::Engine& engine, const core::SceneView& view);
+
+    // Answers a read of a pixel of a picture from the pixels of the `image` asset that the app keeps, or reads it back from the texture that the UI draws.
+    void readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime);
     [[nodiscard]] input::ActionMap::Capture getCapture() const;
 
     // Whether the focus or the navigation answers a press of a navigation action itself.
@@ -392,6 +396,7 @@ class Ui final {
     std::vector<platform::Accessibility::Request> accessibilityRequests;
     std::unique_ptr<ui::ImageLibrary> images;
     std::unique_ptr<ui::SoundLibrary> sounds;
+    std::unique_ptr<ui::PixelReads> pixelReads;
 
     // The theme assets that `loadTheme` loaded, which reload in place as their files change.
     std::vector<std::shared_ptr<const ui::Theme>> themeAssets;

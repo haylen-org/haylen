@@ -15,6 +15,7 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/ScrollArbiter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -29,6 +30,7 @@ void ImageView::describe(KindBuilder<ImageView>& builder) {
     builder.choice<&ImageView::fit>("fit", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&ImageView::channel>("channel", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&ImageView::zoom>("zoom", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&ImageView::background>("background", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&ImageView::text>("text", {.invalidation = Invalidation::kAccessibility});
 }
 
@@ -36,10 +38,20 @@ math::Vec2 ImageView::measureContent(LayoutContext& layout, const Constraints&) 
     return layout.getContext().getImageSize(image);
 }
 
-// A press drags the image while it is larger than the view, and is a tap otherwise.
-GestureInterest ImageView::getGestureInterest(const PointerEvent&) const {
-    const math::Rect2D shown = getShown(drawnBounds);
-    return {.tap = true, .claim = shown.width > drawnBounds.width + 0.5F || shown.height > drawnBounds.height + 0.5F};
+// Two fingers pinch the view. The mouse and a precise pen drag the image while it is larger than the view, and a finger moves it along the axes it spills over, as it scrolls an area, so a drag along another axis scrolls the area around the view.
+GestureInterest ImageView::getGestureInterest(const PointerEvent& down) const {
+    const bool finger = down.isFingerLike();
+    const bool across = isLargerAcross(drawnBounds);
+    const bool along = isLargerDown(drawnBounds);
+    return {.tap = true, .claim = !finger && (across || along), .scrollsHorizontally = finger && across, .scrollsVertically = finger && along, .pinches = true};
+}
+
+bool ImageView::isLargerAcross(const math::Rect2D& bounds) const noexcept {
+    return getShown(bounds).width > bounds.width + 0.5F;
+}
+
+bool ImageView::isLargerDown(const math::Rect2D& bounds) const noexcept {
+    return getShown(bounds).height > bounds.height + 0.5F;
 }
 
 void ImageView::render(Context& context, const math::Rect2D& bounds) {
@@ -51,6 +63,8 @@ void ImageView::render(Context& context, const math::Rect2D& bounds) {
 
     const Widgets::Interaction state = Widgets::interact(context, bounds, 0.0F, "##imageView");
     followZoom(context, bounds);
+    followPinch(context, bounds);
+    followFinger(context, bounds);
     followDrag(bounds);
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
         followKeys(context, bounds, *direction);
@@ -62,6 +76,8 @@ void ImageView::render(Context& context, const math::Rect2D& bounds) {
 
     keepInView(bounds);
     followPointer(context, bounds);
+    reportPixel(context);
+
     const math::Vec2 shownCenter = center.value_or(natural * 0.5F);
     if (zoom != paintedZoom || shownCenter != paintedCenter) {
         paintedZoom = zoom;
@@ -128,10 +144,82 @@ void ImageView::followZoom(Context& context, const math::Rect2D& bounds) {
     }
 }
 
-// The image follows the pointer that holds it by the distance the pointer moved since the last frame.
+// Two fingers scale the image by how much farther apart they are than in the last frame, around the middle between them, and move it with that middle. They hold the drag of the first finger along both axes, so no area around the view scrolls while they pinch.
+void ImageView::followPinch(Context& context, const math::Rect2D& bounds) {
+    const PointerState& state = getPointerState();
+    if (!state.isPinched()) {
+        pinched.reset();
+        return;
+    }
+
+    const ItemStack::Id id = context.getId("##pan");
+    static_cast<void>(context.takeDrag(id, bounds, true));
+    static_cast<void>(context.takeDrag(id, bounds, false));
+
+    const std::array<math::Vec2, 2> fingers{state.getPress()->position, state.getPartner()->position};
+    const std::optional<std::array<math::Vec2, 2>> last = pinched;
+    pinched = fingers;
+    if (!last) {
+        return;
+    }
+
+    const float before = ((*last)[1] - (*last)[0]).getLength();
+    const float after = (fingers[1] - fingers[0]).getLength();
+    if (before <= 0.0F || after <= 0.0F) {
+        return;
+    }
+
+    const math::Vec2 held = toImage(bounds, ((*last)[0] + (*last)[1]) * 0.5F);
+    const double scaled = std::clamp(zoom * static_cast<double>(after / before), 1.0, kMaxZoom);
+    const bool changed = scaled != zoom;
+    zoom = scaled;
+    placeAt(bounds, held, (fingers[0] + fingers[1]) * 0.5F);
+    if (changed) {
+        context.emit(*this, Zoomed{.zoom = zoom});
+    }
+}
+
+// A finger that landed on the view moves the image once it travels past the slop along an axis that the image spills over, catching up with everything it travelled past the slop, and then follows the finger one to one.
+void ImageView::followFinger(Context& context, const math::Rect2D& bounds) {
+    const ScrollArbiter::Press& press = context.getBackend().getScrollArbiter().getPress();
+    if (press.began) {
+        fingerPressed = getPointerState().isOver();
+        fingerDragging = false;
+    }
+
+    if (!press.down || !press.touch) {
+        fingerPressed = false;
+        fingerDragging = false;
+        return;
+    }
+
+    const float scale = getScale(bounds);
+    if (!fingerPressed || getPointerState().isPinched() || scale <= 0.0F) {
+        return;
+    }
+
+    const math::Vec2 middle = center.value_or(natural * 0.5F);
+    if (fingerDragging) {
+        center = middle - press.motion / scale;
+        return;
+    }
+
+    const ItemStack::Id id = context.getId("##pan");
+    const bool across = isLargerAcross(bounds) && context.takeDrag(id, bounds, true);
+    const bool along = isLargerDown(bounds) && context.takeDrag(id, bounds, false);
+    if (!across && !along) {
+        return;
+    }
+
+    fingerDragging = true;
+    const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    center = middle - math::Vec2{arbiter.getDragTravel(true), arbiter.getDragTravel(false)} / scale;
+}
+
+// The image follows the mouse or the precise pen that holds it by the distance it moved since the last frame.
 void ImageView::followDrag(const math::Rect2D& bounds) {
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    if (!press || !press->isHeld()) {
+    if (!press || !press->isHeld() || press->fingerLike) {
         grabbed.reset();
         return;
     }
@@ -171,7 +259,22 @@ void ImageView::followPointer(Context& context, const math::Rect2D& bounds) {
     }
 
     pointed = pixel;
-    context.emit(*this, Pointed{.x = static_cast<int>(pixel.x), .y = static_cast<int>(pixel.y)});
+    const int x = static_cast<int>(pixel.x);
+    const int y = static_cast<int>(pixel.y);
+    // clang-format off
+    context.readPixel(image, x, y, [this, &context, x, y](std::optional<math::Color> color, bool delayed) {
+        answered = Pointed{.x = x, .y = y, .color = color ? color->toHex() : std::string(), .delayed = delayed};
+        context.requestFrame();
+    }, getLifetime());
+    // clang-format on
+}
+
+// The color of a pixel that the CPU answered at once reports in the frame that reached the pixel, and one that the GPU answered later reports in the next frame that draws the view.
+void ImageView::reportPixel(Context& context) {
+    if (answered) {
+        context.emit(*this, *answered);
+        answered.reset();
+    }
 }
 
 // The arrows move the image by a share of the view in their direction.
@@ -196,9 +299,13 @@ void ImageView::followKeys(Context& context, const math::Rect2D& bounds, FocusDi
 void ImageView::zoomAround(const math::Rect2D& bounds, double value, math::Vec2 anchor) {
     const math::Vec2 held = toImage(bounds, anchor);
     zoom = std::clamp(value, 1.0, kMaxZoom);
+    placeAt(bounds, held, anchor);
+}
+
+void ImageView::placeAt(const math::Rect2D& bounds, math::Vec2 point, math::Vec2 place) {
     const float scale = getScale(bounds);
     if (scale > 0.0F) {
-        center = held - (anchor - bounds.getCenter()) / scale;
+        center = point - (place - bounds.getCenter()) / scale;
     }
 }
 
@@ -223,7 +330,7 @@ bool ImageView::describeAccessibility(Context& context, platform::AccessibilityE
     return true;
 }
 
-// The image draws clipped to the view, at most as large as `kMaxRaster` pixels for a vector image, and one channel tints it to that channel alone.
+// The image draws clipped to the view over the checkerboard or the background, at most as large as `kMaxRaster` pixels for a vector image, and one channel draws as gray through a filter.
 void ImageView::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     const math::Rect2D& bounds = paintContext.getContent();
@@ -232,15 +339,51 @@ void ImageView::paint(PaintContext& paintContext, Painter& painter) {
         return;
     }
 
+    const math::Rect2D seen = shown.intersection(bounds);
     const float raster = std::min(1.0F, kMaxRaster / std::max(shown.width, shown.height));
     const graphics::Texture texture = context.getImage(image, shown.getSize() * raster);
-    math::Color tint = math::Color::white();
-    tint.r = channel == Channel::All || channel == Channel::Red ? 1.0F : 0.0F;
-    tint.g = channel == Channel::All || channel == Channel::Green ? 1.0F : 0.0F;
-    tint.b = channel == Channel::All || channel == Channel::Blue ? 1.0F : 0.0F;
     painter.pushClip(bounds);
-    painter.drawImage(texture, shown, tint);
+    if (background) {
+        painter.drawShape({.bounds = seen, .color = *background});
+    } else {
+        paintChecker(painter, bounds.getMin(), seen);
+    }
+
+    if (channel == Channel::All) {
+        painter.drawImage(texture, shown);
+    } else {
+        painter.pushFilter(getChannelMatrix());
+        painter.drawImage(texture, shown);
+        painter.popFilter();
+    }
+
     painter.popClip();
+}
+
+// The squares keep their place in the view while the image moves under them, and the dark squares of each row sit one square over from those of the row above.
+void ImageView::paintChecker(Painter& painter, math::Vec2 origin, const math::Rect2D& area) {
+    painter.drawShape({.bounds = area, .color = math::Color::white()});
+    const int firstColumn = static_cast<int>((area.x - origin.x) / kCheckerSize);
+    const int firstRow = static_cast<int>((area.y - origin.y) / kCheckerSize);
+    for (int row = firstRow; origin.y + static_cast<float>(row) * kCheckerSize < area.getBottom(); ++row) {
+        for (int column = firstColumn + (firstColumn + row) % 2; origin.x + static_cast<float>(column) * kCheckerSize < area.getRight(); column += 2) {
+            const math::Rect2D square{origin.x + static_cast<float>(column) * kCheckerSize, origin.y + static_cast<float>(row) * kCheckerSize, kCheckerSize, kCheckerSize};
+            painter.drawShape({.bounds = square.intersection(area), .color = math::Color::fromHex(0xCCCCCCFFU)});
+        }
+    }
+}
+
+// Each row of the matrix gives the red, green, blue and alpha of the result from the red, green, blue and alpha of the image. A color channel keeps the alpha of the image, so what shows through stays, and the alpha shows white as opaque as the image.
+graphics2d::Filter2D::ColorMatrix ImageView::getChannelMatrix() const noexcept {
+    const std::size_t source = channel == Channel::Red ? 0U : channel == Channel::Green ? 1U : channel == Channel::Blue ? 2U : 3U;
+    graphics2d::Filter2D::ColorMatrix matrix;
+    matrix.values.fill(0.0F);
+    for (std::size_t row = 0; row < 3; ++row) {
+        matrix.values[row * 5U + source] = 1.0F;
+    }
+
+    matrix.values[3U * 5U + 3U] = 1.0F;
+    return matrix;
 }
 
 } // namespace haylen::ui

@@ -447,10 +447,10 @@ TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
-TEST_F(ComponentTest, TakesTheFitChannelAndZoomOfAnImageViewFromLua) {
-    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.imageView{id = 'photo', image = 'art/photo.png', height = 200, fit = 'cover', channel = 'green', zoom = 3, text = 'Photo'}}, {placement = 'screen'})");
+TEST_F(ComponentTest, TakesTheFitChannelBackgroundAndZoomOfAnImageViewFromLua) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.imageView{id = 'photo', image = 'art/photo.png', height = 200, fit = 'cover', channel = 'alpha', zoom = 3, background = '#FF102030', text = 'Photo'}}, {placement = 'screen'})");
     frames(2);
-    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.fit .. ' ' .. photo.channel .. ' ' .. tostring(photo.zoom == 3) .. ' ' .. photo.text"), "cover green true Photo");
+    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.fit .. ' ' .. photo.channel .. ' ' .. tostring(photo.zoom == 3) .. ' ' .. photo.background .. ' ' .. photo.text"), "cover alpha true #FF102030 Photo");
     getLuaFixture().runLua("gui:set('photo', {zoom = 1.5, channel = 'all'})");
     frames(2);
     EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.channel .. ' ' .. photo.zoom"), "all 1.5");

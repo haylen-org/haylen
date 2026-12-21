@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/NineSlice.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -113,6 +114,13 @@ class DrawList final {
 
     struct PopFade {};
 
+    // Grades the colors of what draws until the filter pops through one color matrix, as one group.
+    struct PushFilter {
+        graphics2d::Filter2D::ColorMatrix colors;
+    };
+
+    struct PopFilter {};
+
     // Where the children of the node draw, between what the node paints under them and what it paints over them.
     struct Children {};
 
@@ -121,7 +129,7 @@ class DrawList final {
         PaintLayer layer = PaintLayer::Highlight;
     };
 
-    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
+    using Command = std::variant<Shape, Glass, Box, Polygon, Polyline, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Children, Layer>;
 
     // Forgets the commands and keeps the storage they used.
     void clear() noexcept {

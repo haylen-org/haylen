@@ -109,26 +109,38 @@ void GestureArena::shareFingers() {
     }
 }
 
-void GestureArena::open(const PointerEvent& down, std::span<const Member> members) {
+// Only a finger and a pen that scrolls as one drag the content of an area, so the areas are out of the arena of the mouse and a precise pen from the start, and a pinch wins only through `pinch`, while every member keeps its place among the members the arena opened with.
+GestureArena::Arena* GestureArena::start(const PointerEvent& down, std::span<const Member> members) {
     if (Arena* stale = find(down.device, down.id)) {
         stale->open = false;
     }
 
     const auto free = std::ranges::find_if(arenas, [](const Arena& arena) { return !arena.open; });
     if (free == arenas.end()) {
-        return;
+        return nullptr;
     }
 
-    // Only a finger and a pen that scrolls as one drag the content of an area, so the areas are out of the arena of the mouse and a precise pen from the start, and every member keeps its place among the members the arena opened with.
     Arena& arena = *free;
     const bool finger = down.isFingerLike();
     arena = Arena{.open = true, .finger = finger, .pointer = down.id, .device = down.device, .start = down.position, .started = down.time};
     for (const Member& member : members.first(std::min(members.size(), kMaxMembers))) {
         const bool scroll = member.gesture == Gesture::ScrollHorizontal || member.gesture == Gesture::ScrollVertical;
         arena.members[arena.count] = member;
-        arena.alive[arena.count] = finger || !scroll;
+        arena.alive[arena.count] = (finger || !scroll) && member.gesture != Gesture::Pinch;
         ++arena.count;
     }
+
+    return &arena;
+}
+
+void GestureArena::open(const PointerEvent& down, std::span<const Member> members) {
+    Arena* started = start(down, members);
+    if (started == nullptr) {
+        return;
+    }
+
+    Arena& arena = *started;
+    const bool finger = arena.finger;
 
     // A control that claims the finger takes it before it shares the screen with the others, so it never cancels their presses.
     if (const std::optional<std::size_t> claim = findAlive(arena, {Gesture::Claim})) {
@@ -153,6 +165,19 @@ void GestureArena::open(const PointerEvent& down, std::span<const Member> member
 
     if (!std::ranges::any_of(std::span(arena.alive.data(), arena.count), std::identity{})) {
         decide(arena, std::nullopt, Reason::Unwanted);
+    }
+}
+
+void GestureArena::pinch(const PointerEvent& down, std::span<const Member> members, std::size_t member, std::uint64_t partner, std::size_t partnerMember) {
+    Arena* started = start(down, members);
+    if (started == nullptr || member >= started->count) {
+        return;
+    }
+
+    decide(*started, member, Reason::Pinched);
+    Arena* held = find(PointerEvent::Device::Touch, partner);
+    if (held != nullptr && !held->decided && partnerMember < held->count) {
+        decide(*held, partnerMember, Reason::Pinched);
     }
 }
 

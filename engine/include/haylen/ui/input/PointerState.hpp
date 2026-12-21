@@ -10,7 +10,7 @@
 
 namespace haylen::ui {
 
-// What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, and the press that went down on it, from the frame it went down to the frame it ended. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
+// What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, the press that went down on it, from the frame it went down to the frame it ended, and the second finger of a pinch on it. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
 class PointerState final {
   public:
     // A press in UI units: the pointer that holds it, where it went down and where it is, the part it went down on and the part under it now, whether it went down since the owner last drew, whether it is still down, whether it ended as a tap, whether it was cancelled, such as by a drag that scrolls the area around the owner, and the gesture of the arena that the owner won with it, such as a claim or a long press.
@@ -40,10 +40,10 @@ class PointerState final {
         }
     };
 
-    // Takes an event of a pointer that the GUI layer hands the owner with the part of the owner under the pointer. A press that ends with an up that nothing cancelled is a tap, unless the owner won it with another gesture, such as a long press, a claim or a scroll. A press that goes down while another one holds the owner leaves the first one in place, so a second finger on the same control never takes it over.
+    // Takes an event of a pointer that the GUI layer hands the owner with the part of the owner under the pointer. A press that ends with an up that nothing cancelled is a tap, unless the owner won it with another gesture, such as a long press, a claim or a scroll. A press that goes down while another one holds the owner leaves the first one in place, so a second finger on the same control never takes it over, and a second finger becomes the partner of the first, which a pinch reads.
     void apply(const PointerEvent& event, std::uint32_t part = 0) noexcept;
 
-    // Records that the owner won the arena of the pointer of its press with a gesture.
+    // Records that the owner won the arena of the pointer of its press with a gesture, and for a pinch the arenas of both fingers.
     void win(GestureArena::Gesture gesture) noexcept;
 
     // Whether the mouse or a pen hovers the owner, from the hover path of the GUI layer.
@@ -71,19 +71,32 @@ class PointerState final {
         return press;
     }
 
+    // The second finger down while the first one holds the owner.
+    [[nodiscard]] const std::optional<Press>& getPartner() const noexcept {
+        return partner;
+    }
+
+    // Whether two fingers pinch the owner: both hold it and the owner won them with a pinch.
+    [[nodiscard]] bool isPinched() const noexcept {
+        return press && partner && press->isHeld() && partner->isHeld() && partner->won == GestureArena::Gesture::Pinch;
+    }
+
     // Whether a press holds the owner, and the press of a pointer while it does.
     [[nodiscard]] bool isPressed() const noexcept {
         return press && press->isHeld();
     }
 
-    // Ends the frame of the owner once it drew: the press no longer counts as new, and a press that ended or was cancelled leaves.
+    // Ends the frame of the owner once it drew: the presses no longer count as new, a press that ended or was cancelled leaves, and the partner of a first finger that lifted becomes the press.
     void settle() noexcept;
 
     // Forgets every pointer, such as when the owner stops drawing.
     void clear() noexcept;
 
   private:
+    [[nodiscard]] Press* findPress(const PointerEvent& event) noexcept;
+
     std::optional<Press> press;
+    std::optional<Press> partner;
     int hoverCount = 0;
     std::uint32_t hoveredPart = 0;
     bool over = false;

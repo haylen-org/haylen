@@ -399,6 +399,10 @@ math::Vec2 Context::getImageSize(std::string_view path) const {
     return sources.imageSizes(path);
 }
 
+void Context::readPixel(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner) const {
+    sources.pixels(path, x, y, std::move(done), std::move(owner));
+}
+
 std::shared_ptr<text::FontFamily> Context::getFontFamily(Theme::Font role) const {
     return getFontFamily(getFontName(role));
 }

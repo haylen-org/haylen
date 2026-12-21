@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -77,6 +78,9 @@ class DrawListPlayer final {
         // The clips of the places of the segments and the clips their lists push.
         std::vector<math::Rect2D> clips;
         std::vector<DrawnFade> fades;
+
+        // The color matrices of the filters that the lists push.
+        std::vector<graphics2d::Filter2D::ColorMatrix> filters;
     };
 
     // Forgets the segments of the last frame, letting go of the lists they kept alive, and keeps their storage.

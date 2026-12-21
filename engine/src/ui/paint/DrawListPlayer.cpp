@@ -141,6 +141,10 @@ void DrawListPlayer::playCommand(Replay& replay, const DrawList::Command& comman
             renderer.pushFade(drawn.rect, drawn.fade);
         } else if constexpr (std::is_same_v<Kind, DrawList::PopFade>) {
             renderer.popFade();
+        } else if constexpr (std::is_same_v<Kind, DrawList::PushFilter>) {
+            renderer.beginGroup({.filter = {.colors = drawn.colors}});
+        } else if constexpr (std::is_same_v<Kind, DrawList::PopFilter>) {
+            renderer.endGroup();
         } else if constexpr (std::is_same_v<Kind, DrawList::Layer>) {
             playLayer(replay, drawn.layer);
         }
@@ -267,6 +271,8 @@ void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Range
             drawn.clips.push_back(transformRect(segment.transform, clip->rect));
         } else if (const auto* fade = std::get_if<DrawList::PushFade>(&command)) {
             drawn.fades.push_back({.area = transformRect(segment.transform, fade->rect), .edges = transformFade(segment.transform, fade->fade)});
+        } else if (const auto* filter = std::get_if<DrawList::PushFilter>(&command)) {
+            drawn.filters.push_back(filter->colors);
         } else if (const auto* layer = std::get_if<DrawList::Layer>(&command)) {
             const auto slot = static_cast<std::size_t>(layer->layer);
             if (slot < segment.layers.size()) {

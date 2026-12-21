@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -157,6 +158,12 @@ class Context final {
     // Returns the natural size of a UI image path, the pixels of an image file or the size an SVG document gives itself, or zero while it is still loading.
     using ImageSizeSource = std::function<math::Vec2(std::string_view path)>;
 
+    // Takes the straight color of a pixel of a picture, or nothing when the device could not read it back, and whether it came back from the GPU a frame or more after the read.
+    using PixelRead = std::function<void(std::optional<math::Color> color, bool delayed)>;
+
+    // Reads the color of a pixel of a UI image path, counted from 0 at the top left corner of the picture at its natural size, and hands it to the callback unless the owner ended first.
+    using PixelSource = std::function<void(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner)>;
+
     // Returns the family of a font name of the font library, which `graphics.addFontFamily` adds and themes name, or null for a name that no family answers.
     using FontSource = std::function<std::shared_ptr<text::FontFamily>(std::string_view name)>;
 
@@ -180,6 +187,7 @@ class Context final {
         Theme::TextureLoader textures;
         SoundPlayer sounds;
         SoundLoader soundFiles;
+        PixelSource pixels;
     };
 
     Context(Backend& uiBackend, FocusNavigator& focusNavigator, DragSession& dragSession, ItemStack& itemStack, const localization::Catalog& textCatalog, const input::Input& devices, core::JobSystem& jobSystem, Sources sources, std::shared_ptr<text::RichTextRegistry> registry);
@@ -360,6 +368,9 @@ class Context final {
 
     // The natural size of a picture in UI units, zero while it loads.
     [[nodiscard]] math::Vec2 getImageSize(std::string_view path) const;
+
+    // Reads the color of a pixel of a picture, from the pixels on the CPU at once while the app keeps the picture loaded as an `image` asset, and otherwise from the GPU as the UI draws its next frame, which hands the color over a frame or more later as delayed. A pixel outside the picture, or of a picture that still loads, has no color.
+    void readPixel(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner) const;
 
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;

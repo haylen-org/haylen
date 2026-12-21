@@ -276,13 +276,13 @@ Media views show what a tool or an app looks at closely with the engine itself, 
 
 ### Image views
 
-An [`imageView`](../lua-api/ui.md#uiimageviewproperties) shows an image of the package or one that [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) names, such as a texture or a render target that the app draws into, so the view follows what the target renders every frame. At a `zoom` of 1 the image fits the view, and the wheel and the trackpad zoom in around the place under the pointer, up to 64 times, while a press drags the image once it is larger than the view and the arrow keys move it. The view reports the pixel under the pointer with the event `pixel`, which a tool shows next to the view, and `channel` shows the red, the green or the blue channel alone.
+An [`imageView`](../lua-api/ui.md#uiimageviewproperties) shows an image of the package or one that [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) names, such as a texture or a render target that the app draws into, so the view follows what the target renders every frame. At a `zoom` of 1 the image fits the view, and the wheel, the trackpad and two fingers that pinch zoom in, up to 64 times, while the mouse drags the image once it is larger than the view, a finger moves it as it scrolls an area and the arrow keys move it. The view reports the pixel under the pointer and its color with the event `pixel`, which a tool shows next to the view. The color comes from the CPU at once when the app keeps the image loaded as an `image` asset, and otherwise from a read of the one pixel back from the GPU, which arrives a frame or more later with `delayed` set. A checkerboard, or the `background` color, shows through the transparent parts, and `channel` shows the red, the green, the blue or the alpha channel alone as gray, as a texture inspector does.
 
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.imageView{image = 'art/hero.png', width = 400, height = 400, zoom = 4, onPixel = function(event)
-    print('Pixel ' .. event.x .. ', ' .. event.y)
+ui.mount(ui.imageView{image = 'art/hero.png', width = 400, height = 400, zoom = 4, channel = 'alpha', onPixel = function(event)
+    print('Pixel ' .. event.x .. ', ' .. event.y .. ' is ' .. event.color)
 end})
 ```
 

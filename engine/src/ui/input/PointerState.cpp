@@ -5,35 +5,40 @@ namespace haylen::ui {
 void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept {
     using Kind = PointerEvent::Kind;
     switch (event.kind) {
-    case Kind::Down:
-        if (isPressed()) {
-            return;
+    case Kind::Down: {
+        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .fingerLike = event.isFingerLike()};
+        if (!isPressed()) {
+            press = pressed;
+        } else if (event.device == PointerEvent::Device::Touch && press->device == PointerEvent::Device::Touch && !press->isFrom(event)) {
+            partner = pressed;
         }
 
-        press = Press{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .fingerLike = event.isFingerLike()};
         return;
+    }
     case Kind::Move:
-        if (press && press->isFrom(event) && press->down) {
-            press->position = event.position;
-            press->over = part;
+        if (Press* moved = findPress(event); moved != nullptr && moved->down) {
+            moved->position = event.position;
+            moved->over = part;
         }
 
         return;
     case Kind::Up:
-    case Kind::Cancel:
-        if (!press || !press->isFrom(event) || !press->down) {
+    case Kind::Cancel: {
+        Press* ended = findPress(event);
+        if (ended == nullptr || !ended->down) {
             return;
         }
 
         if (event.kind == Kind::Up) {
-            press->position = event.position;
-            press->over = part;
+            ended->position = event.position;
+            ended->over = part;
         }
 
-        press->down = false;
-        press->cancelled = press->cancelled || event.kind == Kind::Cancel;
-        press->tapped = !press->cancelled && (!press->won || press->won == GestureArena::Gesture::Tap);
+        ended->down = false;
+        ended->cancelled = ended->cancelled || event.kind == Kind::Cancel;
+        ended->tapped = !ended->cancelled && (!ended->won || ended->won == GestureArena::Gesture::Tap);
         return;
+    }
     case Kind::Enter:
         ++hoverCount;
         return;
@@ -46,27 +51,51 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
     }
 }
 
+PointerState::Press* PointerState::findPress(const PointerEvent& event) noexcept {
+    if (press && press->isFrom(event)) {
+        return &*press;
+    }
+
+    if (partner && partner->isFrom(event)) {
+        return &*partner;
+    }
+
+    return nullptr;
+}
+
 void PointerState::win(GestureArena::Gesture gesture) noexcept {
     if (press && press->down) {
         press->won = gesture;
     }
+
+    if (gesture == GestureArena::Gesture::Pinch && partner && partner->down) {
+        partner->won = gesture;
+    }
 }
 
+// The finger that stays once the first finger of a pinch lifts holds the owner on its own, still won by the pinch, so it never taps.
 void PointerState::settle() noexcept {
-    if (!press) {
-        return;
+    if (partner && !partner->down) {
+        partner.reset();
     }
 
-    if (!press->down) {
-        press.reset();
-        return;
+    if (press && !press->down) {
+        press = partner;
+        partner.reset();
     }
 
-    press->began = false;
+    if (press) {
+        press->began = false;
+    }
+
+    if (partner) {
+        partner->began = false;
+    }
 }
 
 void PointerState::clear() noexcept {
     press.reset();
+    partner.reset();
     hoverCount = 0;
     hoveredPart = 0;
     over = false;

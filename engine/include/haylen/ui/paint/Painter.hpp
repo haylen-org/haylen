@@ -105,7 +105,11 @@ class Painter final {
     void pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::Fade& edges);
     void popFade();
 
-    // Marks where the children of the node draw. Throws `std::logic_error` while a clip or a fade of the list is open or when the children already have their place.
+    // Grades the colors of what draws until `popFilter` through the color matrix, such as one that shows one channel of an image as gray. What a filter holds takes no clip, fade or children of its own and opens none around it.
+    void pushFilter(const graphics2d::Filter2D::ColorMatrix& colors);
+    void popFilter();
+
+    // Marks where the children of the node draw. Throws `std::logic_error` while a clip, a fade or a filter of the list is open or when the children already have their place.
     void drawChildren();
 
     // Marks where a layer of the node draws. Without a mark, the highlight draws under the paint of the node, and the selection, the caret and the focus ring over it, before its children.
@@ -119,6 +123,7 @@ class Painter final {
     }
 
     void recordShape(const graphics2d::Shape& shape, graphics::BlendMode::Type blend);
+    void requireNoFilter() const;
 
     DrawList& list;
     std::array<float, kMaxOpacities> opacities{};
@@ -126,6 +131,7 @@ class Painter final {
     float opacity = 1.0F;
     std::size_t openClips = 0;
     std::size_t openFades = 0;
+    std::size_t openFilters = 0;
     bool childrenPlaced = false;
 };
 

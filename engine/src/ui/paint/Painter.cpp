@@ -176,6 +176,7 @@ void Painter::drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect
 }
 
 void Painter::pushClip(const math::Rect2D& rect, float radius, ClipMode mode) {
+    requireNoFilter();
     const bool replace = mode == ClipMode::Replace;
     if (replace && (openClips > 0 || openFades > 0)) {
         throw std::logic_error("A clip that replaces the clips around it opens only while no clip or fade of the list is open.");
@@ -189,6 +190,7 @@ void Painter::pushClip(const math::Rect2D& rect, float radius, ClipMode mode) {
 }
 
 void Painter::popClip() {
+    requireNoFilter();
     if (openClips == 0) {
         throw std::logic_error("The \"popClip\" call has no matching \"pushClip\".");
     }
@@ -198,6 +200,7 @@ void Painter::popClip() {
 }
 
 void Painter::pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::Fade& edges) {
+    requireNoFilter();
     DrawList::PushFade& recorded = list.add<DrawList::PushFade>();
     recorded.rect = rect;
     recorded.fade = edges;
@@ -205,6 +208,7 @@ void Painter::pushFade(const math::Rect2D& rect, const graphics2d::Renderer2D::F
 }
 
 void Painter::popFade() {
+    requireNoFilter();
     if (openFades == 0) {
         throw std::logic_error("The \"popFade\" call has no matching \"pushFade\".");
     }
@@ -213,9 +217,29 @@ void Painter::popFade() {
     --openFades;
 }
 
+void Painter::pushFilter(const graphics2d::Filter2D::ColorMatrix& colors) {
+    list.add<DrawList::PushFilter>().colors = colors;
+    ++openFilters;
+}
+
+void Painter::popFilter() {
+    if (openFilters == 0) {
+        throw std::logic_error("The \"popFilter\" call has no matching \"pushFilter\".");
+    }
+
+    static_cast<void>(list.add<DrawList::PopFilter>());
+    --openFilters;
+}
+
+void Painter::requireNoFilter() const {
+    if (openFilters > 0) {
+        throw std::logic_error("The draws inside a filter take no clip or fade. Close the filter first.");
+    }
+}
+
 void Painter::drawChildren() {
-    if (openClips > 0 || openFades > 0) {
-        throw std::logic_error("Close the clips and fades of a node before its children draw.");
+    if (openClips > 0 || openFades > 0 || openFilters > 0) {
+        throw std::logic_error("Close the clips, fades and filters of a node before its children draw.");
     }
 
     if (childrenPlaced) {
