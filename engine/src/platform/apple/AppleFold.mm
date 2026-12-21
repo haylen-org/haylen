@@ -7,10 +7,6 @@
 
 namespace haylen::platform {
 
-std::optional<Fold> AppleFold::fold;
-bool AppleFold::halfOpened = false;
-UIView* AppleFold::followed = nil;
-
 // A device without a hinge never calls the handler, and a release before iOS 27.1 has neither the interaction nor the regions.
 void AppleFold::attach(UIView* view) {
     if (@available(iOS 27.1, *)) {
@@ -22,7 +18,7 @@ void AppleFold::attach(UIView* view) {
         // clang-format off
         UIHingeInteraction* hinge = [[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction*, UIHingeInteractionUpdate* update) {
             halfOpened = update.hinge != nil && update.hinge.status == UIHingeStatusPartiallyOpen;
-            BoundaryGuard::run("UIHingeInteraction", [] { refresh(followed); });
+            BoundaryGuard::run("UIHingeInteraction", [this] { refresh(followed); });
         }];
         // clang-format on
         [view addInteraction:hinge];
@@ -48,7 +44,7 @@ void AppleFold::refresh(UIView* view) {
     }
 }
 
-std::optional<Fold> AppleFold::get() noexcept {
+std::optional<Fold> AppleFold::get() const noexcept {
     if (!fold) {
         return std::nullopt;
     }

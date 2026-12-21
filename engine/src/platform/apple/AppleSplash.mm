@@ -3,8 +3,6 @@
 #if !TARGET_OS_OSX
 namespace haylen::platform {
 
-UIViewController* AppleSplash::launch = nil;
-
 // The system of visionOS shows no launch screen, so nothing covers its window.
 void AppleSplash::cover(UIViewController* root) {
 #if TARGET_OS_VISION

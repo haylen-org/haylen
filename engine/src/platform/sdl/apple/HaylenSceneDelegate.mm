@@ -7,6 +7,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/SystemStateService.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
 #import "platform/apple/AppleDisplayFrames.hpp"
@@ -34,6 +35,7 @@ using haylen::platform::BoundaryGuard;
 using haylen::platform::Event;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
+using haylen::platform::Process;
 using haylen::platform::sdl::AppleApplication;
 
 @implementation HaylenSceneDelegate {
@@ -74,7 +76,7 @@ using haylen::platform::sdl::AppleApplication;
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 // UIKit reads which questions the application delegate answers once, as the app launches, so the delegate answers this one from the start with the orientations that the Info.plist lists, those of `haylen.json` on an iPhone and every orientation on an iPad, and with those of the lock once the app locks the orientation.
 - (UIInterfaceOrientationMask)application:(UIApplication*)application supportedInterfaceOrientationsForWindow:(UIWindow*)window {
-    return AppleOrientation::getSupported();
+    return BoundaryGuard::run(__func__, UIInterfaceOrientationMaskAll, [] { return Process::getCurrent().getCapabilities().get<AppleOrientation>().getSupported(); });
 }
 #endif
 

@@ -19,23 +19,25 @@ class AppleOrientation final {
     [[nodiscard]] static Orientation get();
 
     // Keeps the window in the orientations of the lock and answers once the window turned to one of them, or with `Unsupported` and the reason of the system when it keeps the orientation of the window, as iPadOS does for the windows that it turns and resizes. A newer lock answers the one that waits with `Denied`.
-    static void lock(Orientation value, std::function<void(SystemAnswer answer)> callback);
+    void lock(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
     // Answers the lock that waits once the window turned to one of its orientations, which the view controller of the window calls at the end of every turn.
-    static void settle();
+    void settle();
 
     // Takes the orientation of `haylen.json` before the window of an app opens.
-    static void prepare(Orientation value);
+    void prepare(Orientation value);
 
     // The orientations the app allows now, which the application delegate and the view controller of the window answer UIKit with.
-    [[nodiscard]] static UIInterfaceOrientationMask getSupported() noexcept;
+    [[nodiscard]] UIInterfaceOrientationMask getSupported() const noexcept {
+        return orientations.get();
+    }
 
   private:
-    [[nodiscard]] static SupportedOrientations& getOrientations();
     [[nodiscard]] static bool isPad();
-    static void answer(SystemAnswer value);
+    void answer(SystemAnswer value);
 
-    static std::function<void(SystemAnswer answer)> pending;
+    SupportedOrientations orientations;
+    std::function<void(SystemAnswer answer)> pending;
 };
 
 } // namespace haylen::platform

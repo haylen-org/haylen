@@ -2,10 +2,13 @@
 
 #if (TARGET_OS_IOS && !TARGET_OS_MACCATALYST) || TARGET_OS_VISION
 #include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
 #import "platform/apple/AppleDisplays.hpp"
 
 using haylen::platform::AppleDisplays;
 using haylen::platform::BoundaryGuard;
+using haylen::platform::Process;
+using haylen::platform::RuntimeCapabilities;
 
 #if !TARGET_OS_VISION
 #import "platform/apple/AppleCutouts.hpp"
@@ -30,9 +33,11 @@ using haylen::platform::Window;
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
 #if !TARGET_OS_VISION
-        AppleFold::attach(self.view);
-        AppleFold::refresh(self.view);
-        AppleCutouts::refresh(self.view);
+        const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
+        AppleFold& fold = capabilities.get<AppleFold>();
+        fold.attach(self.view);
+        fold.refresh(self.view);
+        capabilities.get<AppleCutouts>().refresh(self.view);
 #endif
         AppleDisplays::followWindow();
     });
@@ -42,30 +47,30 @@ using haylen::platform::Window;
 #if !TARGET_OS_VISION
 
 - (BOOL)prefersStatusBarHidden {
-    return AppleStatusBar::get() == Window::StatusBar::Hidden;
+    return BoundaryGuard::run(__func__, NO, [] { return Process::getCurrent().getCapabilities().get<AppleStatusBar>().get() == Window::StatusBar::Hidden; });
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
-    return AppleStatusBar::getStyle();
+    return BoundaryGuard::run(__func__, UIStatusBarStyleDefault, [] { return Process::getCurrent().getCapabilities().get<AppleStatusBar>().getStyle(); });
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
-    return AppleSystemGestures::isHomeIndicatorAutoHidden();
+    return BoundaryGuard::run(__func__, NO, [] { return Process::getCurrent().getCapabilities().get<AppleSystemGestures>().isHomeIndicatorAutoHidden(); });
 }
 
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures {
-    return AppleSystemGestures::getDeferredEdges();
+    return BoundaryGuard::run(__func__, UIRectEdgeNone, [] { return Process::getCurrent().getCapabilities().get<AppleSystemGestures>().getDeferredEdges(); });
 }
 
 // The view controller allows the orientations that the application delegate allows, so UIKit never lays the window out in an orientation the app refuses, such as for the lock screen or a snapshot of the app in the background.
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
-    return AppleOrientation::getSupported();
+    return BoundaryGuard::run(__func__, UIInterfaceOrientationMaskAll, [] { return Process::getCurrent().getCapabilities().get<AppleOrientation>().getSupported(); });
 }
 
 // A lock of the orientation that waits for the window to turn hears the end of every turn.
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
     [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext>) { AppleOrientation::settle(); }];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext>) { BoundaryGuard::run("viewWillTransitionToSize", [] { Process::getCurrent().getCapabilities().get<AppleOrientation>().settle(); }); }];
 }
 #endif
 

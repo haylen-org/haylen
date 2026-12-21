@@ -5,8 +5,6 @@
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 namespace haylen::platform {
 
-std::vector<math::Rect>& AppleCutouts::regions = *new std::vector<math::Rect>();
-
 // The regions are in the points of the view, which covers the window, and stay so until `get` turns them into framebuffer pixels at the scale of the window then, since the pixel density cap changes that scale without a layout. A release before iOS 27.1 reports none.
 void AppleCutouts::refresh(UIView* view) {
     regions.clear();
@@ -20,7 +18,7 @@ void AppleCutouts::refresh(UIView* view) {
     }
 }
 
-void AppleCutouts::get(std::vector<math::Rect>& cutouts) {
+void AppleCutouts::get(std::vector<math::Rect>& cutouts) const {
     const float scale = NativeWindow::getScale();
     cutouts.clear();
     for (const math::Rect& region : regions) {

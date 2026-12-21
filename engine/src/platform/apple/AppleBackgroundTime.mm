@@ -7,8 +7,6 @@
 
 namespace haylen::platform {
 
-UIBackgroundTaskIdentifier AppleBackgroundTime::task = UIBackgroundTaskInvalid;
-
 // UIKit answers an invalid task when it gives the app no more time in the background.
 bool AppleBackgroundTime::begin(std::function<void()> expired) {
     NSString* name = AppleStrings::toNSString(BackgroundHoldsClient::kName);

@@ -103,7 +103,7 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     const auto screens = std::make_shared<ScreensService>(&AppleScreens::open, &AppleScreens::cancel);
     // UIKit tells nothing of an external display whose scene it does not connect, so an iPhone or an iPad without `window.externalDisplays` of `haylen.json` cannot tell that one is there, and lists every display that it knows.
     const auto displays = std::make_shared<SystemDisplaysService>(&AppleServices::getDisplays, &AppleServices::getWindowDisplayId, &AppleServices::getWindowFrame);
-    const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AppleServices::getSafeAreaInsets, .orientation = &AppleServices::getOrientation, .lockOrientation = &AppleServices::lockOrientation, .statusBar = &AppleServices::setStatusBar, .statusBarHeight = &AppleServices::getStatusBarHeight, .systemGestures = &AppleServices::setSystemGestures, .fold = &AppleServices::getFold, .cutouts = &AppleServices::getCutouts});
+    const auto deviceScreen = std::make_shared<DeviceScreenService>(describeScreen(runtime));
     // The pasteboards of Apple platforms may ask the person before the app reads them, while the clipboard that an Apple TV keeps inside the app answers during the call.
 #if TARGET_OS_TV
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &sdl::Clipboard::write, .text = &sdl::Clipboard::getText, .read = &sdl::Clipboard::read});
@@ -131,10 +131,12 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
     // UIKit keeps a launch screen over the window until the app drew, and its apps never end themselves. Only an iPad, and an iPad app on a Mac, has a pointer that the app may lock, which UIKit settles once the scene of the app may keep it.
+    const auto splash = std::make_shared<AppleSplash>();
+    runtime.addCapability(splash);
 #if TARGET_OS_IOS
-    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .awaitMouseLock = &ApplePointer::awaitLock, .refreshPointer = &ApplePointer::refreshStyle, .endSplashScreen = &AppleSplash::end, .canQuit = false};
+    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .awaitMouseLock = &ApplePointer::awaitLock, .refreshPointer = &ApplePointer::refreshStyle, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
 #else
-    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = &AppleSplash::end, .canQuit = false};
+    sdl::WindowService::Parts parts{.refuseMouseMode = &AppleServices::refuseMouseMode, .endSplashScreen = [splash](float seconds) { splash->end(seconds); }, .canQuit = false};
 #endif
     runtime.provide(port::Provision::of(std::make_shared<sdl::WindowService>(std::move(parts))));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
@@ -147,7 +149,14 @@ void AppleServices::provide(RuntimePlugin& runtime) {
     // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
     // UIKit suspends an app soon after it goes to the background, so what the app started there, such as the writes of its storage, holds the time that UIKit gives it to finish.
-    runtime.provide(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{.lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); }, .begin = &AppleBackgroundTime::begin, .end = &AppleBackgroundTime::end, .post = &AppleServices::postToFrameThread})));
+    const auto backgroundTime = std::make_shared<AppleBackgroundTime>();
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<BackgroundHoldsService>(BackgroundHoldsService::Functions{
+        .lifetimes = []() -> core::LifetimesService& { return Player::getKernel().getLifetimes(); },
+        .begin = [backgroundTime](std::function<void()> expired) { return backgroundTime->begin(std::move(expired)); },
+        .end = [backgroundTime] { backgroundTime->end(); },
+        .post = &AppleServices::postToFrameThread})));
+    // clang-format on
 #endif
 #if TARGET_OS_VISION
     runtime.provide(port::Provision::of(std::make_shared<AppleWindowSize>()));
@@ -287,6 +296,49 @@ std::string AppleServices::getWindowDisplayId() {
 #endif
 }
 
+// Only iPhones and iPads turn their screen, show a status bar, take swipes at the edges of the screen and have a fold and cutouts, while the windows of Macs, Mac Catalyst apps, TVs and headsets count as landscape and do not turn. A Mac reports the housing of its camera, and every other Apple device has neither fold nor cutouts.
+DeviceScreenService::Functions AppleServices::describeScreen([[maybe_unused]] RuntimePlugin& runtime) {
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    const auto orientation = std::make_shared<AppleOrientation>();
+    const auto statusBar = std::make_shared<AppleStatusBar>();
+    const auto gestures = std::make_shared<AppleSystemGestures>();
+    const auto fold = std::make_shared<AppleFold>();
+    const auto cutouts = std::make_shared<AppleCutouts>();
+    runtime.addCapability(orientation);
+    runtime.addCapability(statusBar);
+    runtime.addCapability(gestures);
+    runtime.addCapability(fold);
+    runtime.addCapability(cutouts);
+    // clang-format off
+    return {
+        .safeArea = &AppleServices::getSafeAreaInsets,
+        .orientation = &AppleOrientation::get,
+        .lockOrientation = [orientation](Orientation value, std::function<void(SystemAnswer answer)> callback) { orientation->lock(value, std::move(callback)); },
+        .statusBar = [statusBar](Window::StatusBar value) { statusBar->set(value); },
+        .statusBarHeight = &AppleStatusBar::getHeight,
+        .systemGestures = [gestures](Window::SystemGestures value) { gestures->set(value); },
+        .fold = [fold] { return fold->get(); },
+        .cutouts = [cutouts](std::vector<math::Rect>& value) { cutouts->get(value); }};
+    // clang-format on
+#else
+    // clang-format off
+    return {
+        .safeArea = &AppleServices::getSafeAreaInsets,
+        .orientation = [] { return Orientation::Landscape; },
+        .lockOrientation = [](Orientation, std::function<void(SystemAnswer answer)> callback) { callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform does not turn, so it takes no lock of its orientation."}); },
+        .statusBar = [](Window::StatusBar) {},
+        .statusBarHeight = [] { return 0.0F; },
+        .systemGestures = [](Window::SystemGestures) {},
+        .fold = [] { return std::optional<Fold>(); },
+#if TARGET_OS_OSX
+        .cutouts = &AppleServices::getCutouts};
+#else
+        .cutouts = [](std::vector<math::Rect>& value) { value.clear(); }};
+#endif
+    // clang-format on
+#endif
+}
+
 math::Insets AppleServices::getSafeAreaInsets() {
     const float scale = NativeWindow::getScale();
 #if TARGET_OS_OSX
@@ -316,59 +368,10 @@ math::Insets AppleServices::getSafeAreaInsets() {
 #endif
 }
 
-// Only iPhones and iPads turn their screen, while Macs, Mac Catalyst windows and TVs count as landscape.
-Orientation AppleServices::getOrientation() {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    return AppleOrientation::get();
-#else
-    return Orientation::Landscape;
-#endif
-}
-
-// The window of a Mac Catalyst app, of a TV and of a headset does not turn with the device.
-void AppleServices::lockOrientation([[maybe_unused]] Orientation value, std::function<void(SystemAnswer answer)> callback) {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOrientation::lock(value, std::move(callback));
-#else
-    callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform does not turn, so it takes no lock of its orientation."});
-#endif
-}
-
-// Only iPhones and iPads show a status bar, while Macs, Mac Catalyst windows and TVs have none over the app.
-void AppleServices::setStatusBar([[maybe_unused]] Window::StatusBar value) {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleStatusBar::set(value);
-#endif
-}
-
-// Only iPhones and iPads take swipes at the edges of the screen and show a home indicator, while Macs, Mac Catalyst windows, TVs and Apple Vision Pro have neither.
-void AppleServices::setSystemGestures([[maybe_unused]] Window::SystemGestures value) {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleSystemGestures::set(value);
-#endif
-}
-
-float AppleServices::getStatusBarHeight() {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    return AppleStatusBar::getHeight();
-#else
-    return 0.0F;
-#endif
-}
-
-// A foldable iPhone reports its fold from iOS 27.1 on, and every other Apple device has none.
-std::optional<Fold> AppleServices::getFold() {
-#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    return AppleFold::get();
-#else
-    return std::nullopt;
-#endif
-}
-
-// A notched Mac reports the areas beside the housing of its camera, which lies between them along the top of the screen, and a window that reaches the top of the screen has it over its content. iPhones report the regions that elements of the screen occlude, which `AppleCutouts` follows.
+#if TARGET_OS_OSX
+// A notched Mac reports the areas beside the housing of its camera, which lies between them along the top of the screen, and a window that reaches the top of the screen has it over its content.
 void AppleServices::getCutouts(std::vector<math::Rect>& cutouts) {
     cutouts.clear();
-#if TARGET_OS_OSX
     NSWindow* window = (__bridge NSWindow*)NativeWindow::getHandle();
     NSScreen* screen = window.screen;
     if (screen == nil || screen.safeAreaInsets.top <= 0.0) {
@@ -388,10 +391,8 @@ void AppleServices::getCutouts(std::vector<math::Rect>& cutouts) {
     const auto x = static_cast<float>(NSMinX(covered) - NSMinX(content));
     const auto y = static_cast<float>(NSMaxY(content) - NSMaxY(covered));
     cutouts.push_back({x * scale, y * scale, static_cast<float>(NSWidth(covered)) * scale, static_cast<float>(NSHeight(covered)) * scale});
-#elif TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleCutouts::get(cutouts);
-#endif
 }
+#endif
 
 // The parameters reach the handler with a VarnDataView of their own for every view, which the decode takes while the bridge still holds the views.
 void AppleServices::dispatch(std::uint64_t call, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView>) {

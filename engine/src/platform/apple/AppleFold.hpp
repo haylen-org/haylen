@@ -15,17 +15,17 @@ namespace haylen::platform {
 class AppleFold final {
   public:
     // Follows the hinge of the device from the view of the window of the app.
-    static void attach(UIView* view);
+    void attach(UIView* view);
 
     // Reads the division region of the view again, once its layout changed.
-    static void refresh(UIView* view);
+    void refresh(UIView* view);
 
-    [[nodiscard]] static std::optional<Fold> get() noexcept;
+    [[nodiscard]] std::optional<Fold> get() const noexcept;
 
   private:
-    static std::optional<Fold> fold;
-    static bool halfOpened;
-    static UIView* followed;
+    std::optional<Fold> fold;
+    bool halfOpened = false;
+    UIView* followed = nil;
 };
 
 } // namespace haylen::platform

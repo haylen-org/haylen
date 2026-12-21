@@ -24,6 +24,7 @@
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/AccessibilityElements.hpp"
+#include "platform/DeviceScreenService.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "varn/dataview/DataView.h"
@@ -41,14 +42,12 @@ class AppleServices final {
   private:
     static void launchPlatform();
     static void endProcess();
+    // The screen of the device: its safe area, and on iPhones and iPads its orientation, status bar, gestures, fold and cutouts, whose instances the runtime keeps for the view controller of the window.
+    [[nodiscard]] static DeviceScreenService::Functions describeScreen(RuntimePlugin& runtime);
     [[nodiscard]] static math::Insets getSafeAreaInsets();
-    [[nodiscard]] static Orientation getOrientation();
-    static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
-    static void setStatusBar(Window::StatusBar value);
-    [[nodiscard]] static float getStatusBarHeight();
-    static void setSystemGestures(Window::SystemGestures value);
-    [[nodiscard]] static std::optional<Fold> getFold();
+#if TARGET_OS_OSX
     static void getCutouts(std::vector<math::Rect>& cutouts);
+#endif
 #if !TARGET_OS_OSX
     [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);
 #endif

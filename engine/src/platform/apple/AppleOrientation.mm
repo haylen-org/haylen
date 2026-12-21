@@ -9,8 +9,6 @@
 
 namespace haylen::platform {
 
-std::function<void(SystemAnswer answer)> AppleOrientation::pending;
-
 Orientation AppleOrientation::get() {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     const UIInterfaceOrientation orientation = window.windowScene.interfaceOrientation;
@@ -26,9 +24,9 @@ Orientation AppleOrientation::get() {
 void AppleOrientation::lock(Orientation value, std::function<void(SystemAnswer answer)> callback) {
     answer({.state = SystemAnswer::State::Denied, .message = "A newer lock of the orientation replaced this one before the window turned."});
 
-    const SupportedOrientations previous = getOrientations();
-    getOrientations().lock(value, isPad());
-    const UIInterfaceOrientationMask mask = getOrientations().get();
+    const SupportedOrientations previous = orientations;
+    orientations.lock(value, isPad());
+    const UIInterfaceOrientationMask mask = orientations.get();
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
     pending = std::move(callback);
@@ -42,7 +40,7 @@ void AppleOrientation::lock(Orientation value, std::function<void(SystemAnswer a
     // clang-format off
     [window.windowScene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError* error) {
         BoundaryGuard::run("requestGeometryUpdateWithPreferences", [&] {
-            getOrientations() = previous;
+            orientations = previous;
             [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
             answer({.state = SystemAnswer::State::Unsupported, .message = std::format("The system keeps the orientation of the window. {}", error.localizedDescription.UTF8String)});
         });
@@ -60,24 +58,15 @@ void AppleOrientation::settle() {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     const UIInterfaceOrientation orientation = window.windowScene.interfaceOrientation;
     const UIInterfaceOrientationMask turned = static_cast<UIInterfaceOrientationMask>(1U << static_cast<unsigned>(orientation));
-    if (orientation != UIInterfaceOrientationUnknown && (getOrientations().get() & turned) != 0) {
+    if (orientation != UIInterfaceOrientationUnknown && (orientations.get() & turned) != 0) {
         answer({.state = SystemAnswer::State::Granted});
     }
-}
-
-UIInterfaceOrientationMask AppleOrientation::getSupported() noexcept {
-    return getOrientations().get();
 }
 
 // An iPad lists every orientation, as its Info.plist does, since its system turns and resizes the window of every app.
 void AppleOrientation::prepare(Orientation value) {
     answer({.state = SystemAnswer::State::Denied, .message = "The app stopped before the window turned."});
-    getOrientations().prepare(isPad() ? Orientation::Any : value, isPad());
-}
-
-SupportedOrientations& AppleOrientation::getOrientations() {
-    static SupportedOrientations orientations;
-    return orientations;
+    orientations.prepare(isPad() ? Orientation::Any : value, isPad());
 }
 
 bool AppleOrientation::isPad() {

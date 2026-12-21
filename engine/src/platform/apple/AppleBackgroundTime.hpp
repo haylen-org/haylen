@@ -12,11 +12,11 @@ namespace haylen::platform {
 // The time that UIKit gives an app to finish what it started once it goes to the background, as one background task of `UIApplication` that lasts while any hold of `BackgroundHoldsService` lasts. The system ends that time through the expiration handler on the main thread, which runs the expiry before the task ends, as UIKit requires. A Mac keeps every app running in the background, so it takes no such time.
 class AppleBackgroundTime final {
   public:
-    [[nodiscard]] static bool begin(std::function<void()> expired);
-    static void end();
+    [[nodiscard]] bool begin(std::function<void()> expired);
+    void end();
 
   private:
-    static UIBackgroundTaskIdentifier task;
+    UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
 };
 
 } // namespace haylen::platform

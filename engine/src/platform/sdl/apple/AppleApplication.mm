@@ -25,6 +25,7 @@
 #include "haylen/core/EngineHolds.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 
 #import "platform/apple/AppleGamepads.hpp"
 #import "platform/apple/AppleOrientation.hpp"
@@ -122,7 +123,7 @@ void AppleApplication::startForHold() {
 
 void AppleApplication::prepareWindow([[maybe_unused]] const core::AppConfig& config) {
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
-    AppleOrientation::prepare(config.orientation);
+    platform::Process::getCurrent().getCapabilities().get<AppleOrientation>().prepare(config.orientation);
 #endif
 }
 
@@ -140,7 +141,7 @@ void AppleApplication::finishLaunching(Runtime& runtime) {
     UIView* content = window.rootViewController.view;
     [HaylenAccessibilityView.shared attachToView:content];
     [HaylenOverlayLayer.shared attachToView:content];
-    AppleSplash::cover(window.rootViewController);
+    platform::Process::getCurrent().getCapabilities().get<AppleSplash>().cover(window.rootViewController);
     AppleTheme::observe(window);
 #if !TARGET_OS_TV
     HaylenScrollGesture* scrolls = [[HaylenScrollGesture alloc] initWithDelivery:[&runtime](const Event& event) { runtime.post(event); }];
