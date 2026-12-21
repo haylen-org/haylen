@@ -175,7 +175,7 @@ TEST_F(InputLuaTest, RecognizesTheGesturesOfTheApp) {
 
 // A set of glyphs of the app answers the pictures of the controls that it knows, with the labels of the gamepad that the prompt names.
 TEST_F(InputLuaTest, FindsTheGlyphsOfTheControls) {
-    fixture.host().setGamepad(1, {.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes});
+    fixture.device().setGamepad(1, {.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes});
     fixture.frames(1);
     // clang-format off
     lua(R"(
@@ -224,8 +224,8 @@ TEST_F(InputLuaTest, ActionsTakeTriggersAndContexts) {
 
 // Two users pair with two gamepads, each reads the presses of its own gamepad alone, and each hears when its gamepad leaves and comes back.
 TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
-    fixture.host().setGamepad(0, {.connected = true});
-    fixture.host().setGamepad(1, {.connected = true});
+    fixture.device().setGamepad(0, {.connected = true});
+    fixture.device().setGamepad(1, {.connected = true});
     fixture.frames(1);
     // clang-format off
     lua(R"(
@@ -239,7 +239,7 @@ TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
     // clang-format on
     haylen::input::GamepadState pad{.connected = true};
     pad.buttons[static_cast<std::size_t>(haylen::input::GamepadButton::South)] = true;
-    fixture.host().setGamepad(1, pad);
+    fixture.device().setGamepad(1, pad);
     fixture.frames(1);
 
     const std::string number = lua("return second.id");
@@ -250,10 +250,10 @@ TEST_F(InputLuaTest, PairsTwoUsersWithTwoGamepads) {
     EXPECT_NE(lua("first.devices = {gamepad = 2}").find("The gamepad 2 is paired with user"), std::string::npos);
     EXPECT_NE(lua("input.addUser({gamepads = 2})").find("Unknown option \"gamepads\"."), std::string::npos);
 
-    fixture.host().setGamepad(1, {});
+    fixture.device().setGamepad(1, {});
     fixture.frames(2);
     EXPECT_EQ(lua("return second.lost"), "true");
-    fixture.host().setGamepad(1, {.connected = true});
+    fixture.device().setGamepad(1, {.connected = true});
     fixture.frames(2);
     EXPECT_EQ(lua("return table.concat(heard, ', ')"), "lost " + number + " 2, regained " + number + " 2");
 

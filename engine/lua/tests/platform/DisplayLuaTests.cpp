@@ -114,9 +114,9 @@ TEST_F(DisplayLuaTest, AsksForEveryScreen) {
 // A request for every screen that its owner or its cancellation gives up rejects as cancelled, while the answer still lists every screen.
 TEST_F(DisplayLuaTest, TheOwnerOrTheCancellationGivesUpARequestForEveryScreen) {
     test::LuaFixture fixture;
-    fixture.host().setUnlistedDisplays(true);
-    fixture.host().setDisplays(twoDisplays());
-    fixture.host().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
+    fixture.device().setUnlistedDisplays(true);
+    fixture.device().setDisplays(twoDisplays());
+    fixture.device().setEveryScreenAnswer({.state = haylen::platform::SystemAnswer::State::Granted});
     // clang-format off
     fixture.runLua(R"(
         display, async, haylen = require('haylen.display'), require('async'), require('haylen')

@@ -12,7 +12,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/platform/Bridge.hpp"
-#include "platform/headless/HeadlessHost.hpp"
+#include "platform/headless/HeadlessDevice.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
 #include "varn/dataview/DataViewJson.h"
@@ -37,11 +37,11 @@ TEST(BridgeLuaTest, CallsNativeMethodsAndAwaitsTheirPromises) {
     )");
     // clang-format on
 
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 2; }));
-    EXPECT_EQ(fixture.host().getPlatformCalls()[1].paramsJson, R"({"provider":"email"})");
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[1].id, false, R"({"message": "No.", "code": "denied", "data": {"provider": "email"}})");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, R"({"model": "phone"})");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 2; }));
+    EXPECT_EQ(fixture.device().getPlatformCalls()[1].paramsJson, R"({"provider":"email"})");
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[1].id, false, R"({"message": "No.", "code": "denied", "data": {"provider": "email"}})");
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return summary"), "42 phone nil No. No. denied email");
@@ -52,8 +52,8 @@ TEST(BridgeLuaTest, CallsNativeMethodsAndAwaitsTheirPromises) {
 TEST(BridgeLuaTest, ResumesAnAwaitedCallInTheFrameItsReplyReaches) {
     test::LuaFixture fixture;
     fixture.runLua("bridge = require('haylen.bridge') async = require('async') async.spawn(function() bridge.callAsync('native.echo'):await() resumed = true end)");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.host().getPlatformCalls().size() == 1; }));
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, true, "1");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.device().getPlatformCalls().size() == 1; }));
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, true, "1");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return resumed"), "true");
 }
@@ -116,7 +116,7 @@ TEST(BridgeLuaTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
         end)
     )");
     // clang-format on
-    const std::vector<haylen::platform::HeadlessHost::PlatformCall>& calls = fixture.host().getPlatformCalls();
+    const std::vector<haylen::platform::HeadlessDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
     ASSERT_EQ(calls.size(), 3U);
     fixture.engine().getPlatform().resolve(calls[1].id, false, R"({"message": "The store is closed.", "code": "closed", "data": {"retry": 30}})");
     EXPECT_EQ(fixture.lua("return tostring(cancellation.cancelled)"), "false");
@@ -125,13 +125,13 @@ TEST(BridgeLuaTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return summary ~= nil") == "true"; }));
     EXPECT_EQ(fixture.lua("return summary"), "timeout|The platform call \"store.slow\" timed out.|closed|The store is closed.|30|cancelled|Island|7");
-    EXPECT_EQ(fixture.host().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id}));
+    EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id}));
 
     // A cancellation that was cancelled gives up a new call at once, the end of the owner of a call gives it up, and neither stops the app while nothing awaits them.
     fixture.runLua("late = bridge.callAsync('store.late', nil, {cancel = cancellation}) owned = {} bridge.callAsync('store.owned', nil, {owner = owned}) owned = nil collectgarbage()");
     ASSERT_EQ(calls.size(), 5U);
     fixture.frames(2);
-    EXPECT_EQ(fixture.host().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id, calls[3].id, calls[4].id}));
+    EXPECT_EQ(fixture.device().getCancelledCalls(), (std::vector<std::uint64_t>{calls[2].id, calls[0].id, calls[3].id, calls[4].id}));
     EXPECT_EQ(fixture.lua("return late:isDone()"), "true");
     EXPECT_EQ(fixture.engine().getPlatform().getPendingCallCount(), 0U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -146,8 +146,8 @@ TEST(BridgeLuaTest, FailsCallsWithTypedErrorsTimeoutsAndCancellation) {
 TEST(BridgeLuaTest, StopsTheAppForAnUnobservedFailureThatIsNoCancellation) {
     test::LuaFixture fixture;
     fixture.runLua("bridge = require('haylen.bridge') bridge.callAsync('store.buy')");
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls()[0].id, false, R"({"message": "The card was declined.", "code": "declined"})");
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls()[0].id, false, R"({"message": "The card was declined.", "code": "declined"})");
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.engine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("The card was declined."), std::string::npos);
@@ -167,10 +167,10 @@ TEST(BridgeLuaTest, SendsCallsWithoutPromises) {
     EXPECT_EQ(fixture.lua("return returned"), "0");
     EXPECT_EQ(fixture.engine().getPlatform().getPendingCallCount(), 0U);
 
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().method, "store.restore");
-    EXPECT_EQ(fixture.host().getPlatformCalls().front().paramsJson, "{}");
-    fixture.engine().getPlatform().resolve(fixture.host().getPlatformCalls().front().id, false, R"("The store is closed.")");
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().method, "store.restore");
+    EXPECT_EQ(fixture.device().getPlatformCalls().front().paramsJson, "{}");
+    fixture.engine().getPlatform().resolve(fixture.device().getPlatformCalls().front().id, false, R"("The store is closed.")");
     fixture.frames(1);
 
     // A retained event waits for the listener that connects after it, and a plain one is dropped.
@@ -216,8 +216,8 @@ TEST(BridgeLuaTest, SendsAndReceivesBytesNextToJson) {
     EXPECT_EQ(echoed->buffers[0], bytesOf(std::string("\x89PNG\r\n\x1A\n\0\xFF", 10)));
     EXPECT_TRUE(echoed->json.at("caption").is_string());
 
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    const haylen::platform::HeadlessHost::PlatformCall& stored = fixture.host().getPlatformCalls()[0];
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    const haylen::platform::HeadlessDevice::PlatformCall& stored = fixture.device().getPlatformCalls()[0];
     const haylen::core::Json params = haylen::core::Json::parse(stored.paramsJson);
     ASSERT_EQ(stored.buffers.size(), 2U);
     const std::optional<std::size_t> photo = haylen::core::JsonBytes::findReference(params.at("photo"));
@@ -263,8 +263,8 @@ TEST(BridgeLuaTest, SharesDataViewsWithNativeCodeWithoutCopies) {
     // clang-format on
 
     // Native code reads the bytes of Lua in place and writes into them, and Lua sees the change in its own view.
-    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
-    const haylen::platform::HeadlessHost::PlatformCall& shown = fixture.host().getPlatformCalls()[0];
+    ASSERT_EQ(fixture.device().getPlatformCalls().size(), 1U);
+    const haylen::platform::HeadlessDevice::PlatformCall& shown = fixture.device().getPlatformCalls()[0];
     ASSERT_EQ(shown.views.size(), 1U);
     EXPECT_EQ(haylen::core::Json::parse(shown.paramsJson).at("frame").at("size"), 5);
     std::memcpy(shown.views[0].data(), "FRAME", 5);
@@ -306,12 +306,12 @@ TEST(BridgeLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     // clang-format off
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {"parameters": {"testMode": true}}, "sign-in": {}}})"},
-        {"plugins/ads-kit/plugin.json", R"({"id": "ads-kit", "version": "1.2.0", "implementations": {"ios": "lua"}, "parameters": {"testMode": {"type": "boolean", "default": false}, "placement": {"type": "string", "default": "bottom"}, "appId": {"type": "string"}}})"},
-        {"plugins/sign-in/plugin.json", R"({"id": "sign-in", "version": "2.0", "implementations": {"ios": "lua"}})"},
+        {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.2.0", "platforms": ["ios"], "parameters": {"testMode": {"type": "boolean", "default": false}, "placement": {"type": "string", "default": "bottom"}, "appId": {"type": "string"}}})"},
+        {"plugins/sign-in/plugin.json", R"({"contract": 1, "id": "sign-in", "version": "2.0", "platforms": ["ios"]})"},
         {"plugins/ads-kit/source/init.lua", "local handle = require('haylen.bridge').plugin('ads-kit') return {handle = handle}"},
     });
     // clang-format on
-    fixture.host().setNativePlugins({"ads-kit"});
+    fixture.device().setNativePlugins({"ads-kit"});
     // clang-format off
     fixture.runLua(R"(
         bridge = require('haylen.bridge')
@@ -328,7 +328,7 @@ TEST(BridgeLuaTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     EXPECT_EQ(fixture.lua("return tostring(bridge.plugin('sign-in').native)"), "false");
 
     // Calls, sends and events of the handle carry the id of the plugin in front of their names, and a send creates no pending call.
-    const std::vector<haylen::platform::HeadlessHost::PlatformCall>& calls = fixture.host().getPlatformCalls();
+    const std::vector<haylen::platform::HeadlessDevice::PlatformCall>& calls = fixture.device().getPlatformCalls();
     ASSERT_EQ(calls.size(), 2U);
     EXPECT_EQ(calls[0].method, "ads-kit.show");
     EXPECT_EQ(calls[0].paramsJson, R"({"format":"banner"})");
@@ -353,13 +353,13 @@ TEST(BridgeLuaTest, ExplainsPluginManifestsItCannotRead) {
     test::LuaFixture fixture({
         {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"broken": {}, "unversioned": {}}})"},
         {"plugins/broken/plugin.json", "{"},
-        {"plugins/unversioned/plugin.json", R"({"id": "unversioned"})"},
+        {"plugins/unversioned/plugin.json", R"({"contract": 1, "id": "unversioned", "platforms": ["ios"]})"},
     });
     // clang-format on
     fixture.runLua("bridge = require('haylen.bridge')");
     EXPECT_NE(fixture.lua("bridge.plugin('broken')").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
     EXPECT_NE(fixture.lua("bridge.plugins()").find("The file \"plugins/broken/plugin.json\" is not valid JSON, since it ends before its last value is complete."), std::string::npos);
-    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(R"({"id": "broken", "version": "1", "implementations": {"ios": "lua"}})"));
+    fixture.package().setFile("plugins/broken/plugin.json", test::TestFiles::bytes(R"({"contract": 1, "id": "broken", "version": "1", "platforms": ["ios"]})"));
     EXPECT_NE(fixture.lua("bridge.plugin('unversioned')").find("The file \"plugins/unversioned/plugin.json\" of the package has no version."), std::string::npos);
 }
 

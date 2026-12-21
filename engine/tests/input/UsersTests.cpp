@@ -32,8 +32,8 @@ class UsersTest : public ::testing::Test {
   protected:
     void SetUp() override {
         engine = &fixture.engine();
-        fixture.host().setGamepad(0, GamepadState{.connected = true});
-        fixture.host().setGamepad(1, GamepadState{.connected = true});
+        fixture.device().setGamepad(0, GamepadState{.connected = true});
+        fixture.device().setGamepad(1, GamepadState{.connected = true});
         fixture.frames(1);
     }
 
@@ -77,7 +77,7 @@ class UsersTest : public ::testing::Test {
     void press(std::size_t gamepad) {
         GamepadState state{.connected = true};
         state.buttons[static_cast<std::size_t>(GamepadButton::South)] = true;
-        fixture.host().setGamepad(gamepad, state);
+        fixture.device().setGamepad(gamepad, state);
     }
 
     test::EngineFixture fixture;
@@ -127,11 +127,11 @@ TEST_F(UsersTest, TellsAPluginThatTheGamepadOfItsUserLeftAndCameBack) {
     listen<UsersClient::UserDeviceLost, HaylenInputUsersUserDeviceLost>(heard, "lost", plugin);
     listen<UsersClient::UserDeviceRegained, HaylenInputUsersUserDeviceRegained>(heard, "regained", plugin);
 
-    fixture.host().setGamepad(1, GamepadState{});
+    fixture.device().setGamepad(1, GamepadState{});
     fixture.frames(2);
     EXPECT_TRUE(service.isLost(id));
 
-    fixture.host().setGamepad(1, GamepadState{.connected = true});
+    fixture.device().setGamepad(1, GamepadState{.connected = true});
     fixture.frames(2);
     const std::string number = std::to_string(id);
     EXPECT_EQ(heard, (std::vector<std::string>{"lost " + number + " 2", "regained " + number + " 2"}));
