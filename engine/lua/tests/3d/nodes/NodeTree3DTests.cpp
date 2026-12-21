@@ -129,4 +129,27 @@ TEST(Nodes3DLuaTest, JoinsTheSnapshotsAsAPartThatRollsBackItsNodes) {
     EXPECT_EQ(fixture.lua("local again = base:add({name = 'made'}) return tostring(again.key == madeKey) .. ' ' .. tree.size"), "true 3");
 }
 
+TEST(Nodes3DLuaTest, RollsBackTheDataTablesOfItsNodesThroughTheSnapshots) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        nodes3d = require('haylen.nodes3d')
+        snapshots = require('haylen.snapshots')
+        tree = nodes3d.newTree()
+        base = tree:add({name = 'base', data = {health = 10}})
+        crate = tree:add({name = 'crate'})
+        crate.data.coins = 3
+        crate.data.bag = {gem = 1}
+        held = base.data
+        snapshots.add('nodes', tree)
+        saved = snapshots.save(0)
+        held.health = 2
+        held.poisoned = true
+        crate:destroy()
+        snapshots.restore(0)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(rawequal(base.data, held)) .. ' ' .. held.health .. ' ' .. tostring(held.poisoned) .. ' ' .. crate.data.coins .. ' ' .. crate.data.bag.gem .. ' ' .. tostring(snapshots.save(0) == saved)"), "true 10 nil 3 1 true");
+}
+
 } // namespace haylen::lua::nodes3d

@@ -324,6 +324,7 @@ set(HAYLEN_LUA_SOURCES
   src/net/SignInBinding.cpp
   src/nodes/ComponentBinding.cpp
   src/nodes/ScriptedComponentType.cpp
+  src/nodes/ScriptedTreePart.cpp
   src/nodes/NodeBinding.cpp
   src/nodes/NodesBinding.cpp
   src/platform/AccessibilityBinding.cpp

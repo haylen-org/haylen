@@ -548,7 +548,7 @@ void MatchPlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
-An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself.
+An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself. A binding whose part keeps more than the object, such as a tree of nodes that also keeps the `data` tables of its nodes, hands `add<T>` the function that makes its part.
 
 ```cpp
 #include "haylen/core/StatePart.hpp"

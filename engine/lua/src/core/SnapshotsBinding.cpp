@@ -37,7 +37,7 @@ int SnapshotsBinding::addPart(lua_State* L, std::unique_ptr<haylen::core::Snapsh
 int SnapshotsBinding::add(lua_State* L) {
     const auto name = lua::Stack::read<std::string>(L, 1);
     if (lua_type(L, 2) == LUA_TUSERDATA) {
-        std::unique_ptr<haylen::core::SnapshotPartProvider> part = lua::SnapshotSubjects::find(L, 2);
+        std::unique_ptr<haylen::core::SnapshotPartProvider> part = lua::SnapshotSubjects::find(L, 2, name);
         luaL_argexpected(L, part != nullptr, 2, "a table of methods or an object that keeps its own states");
         return addPart(L, std::move(part));
     }

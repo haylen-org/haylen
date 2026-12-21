@@ -279,7 +279,7 @@ particles2d.setEmitter(sparks:component('particles2d'), {rate = 40})
 
 ## Rolling a tree back
 
-A 2D tree joins the [snapshots](../lua-api/snapshots.md) as a part with `snapshots.add(name, tree)`, the same way a 3D tree does: a restore takes the nodes, their keys, their components and their local state back to a step, as [rolling a 3D tree back](../3d/nodes.md#rolling-a-tree-back) explains. The local state of a 2D node is its position, rotation, scale, color, layer, depth, sort offset and visibility.
+A 2D tree joins the [snapshots](../lua-api/snapshots.md) as a part with `snapshots.add(name, tree)`, the same way a 3D tree does: a restore takes the nodes, their keys, their components, their `data` tables and their local state back to a step, as [rolling a 3D tree back](../3d/nodes.md#rolling-a-tree-back) explains. The local state of a 2D node is its position, rotation, scale, color, layer, depth, sort offset and visibility.
 
 ```lua
 local nodes2d = require('haylen.nodes2d')

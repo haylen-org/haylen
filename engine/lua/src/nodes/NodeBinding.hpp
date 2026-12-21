@@ -3,9 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/SnapshotPartProvider.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -43,6 +45,9 @@ class NodeBinding final {
     // Return the tree or the node of either dimension at the index, and throw `std::invalid_argument` for another value.
     [[nodiscard]] static haylen::nodes::NodeTree& checkTree(lua_State* L, int index);
     [[nodiscard]] static haylen::nodes::Node& checkNode(lua_State* L, int index);
+
+    // Makes the part of the snapshots of the tree at the index, which keeps its states with the data tables of its nodes, for `snapshots.add`.
+    [[nodiscard]] static std::unique_ptr<haylen::core::SnapshotPartProvider> makeSnapshotPart(lua_State* L, int index, std::string_view name);
 
     // Pushes the userdata of a node in the class of its dimension, or nil for a node that is gone.
     static void pushNode(lua_State* L, const haylen::nodes::Node& node);

@@ -244,7 +244,7 @@ print(saved.position[1], saved.children[1].name)
 A tree joins the [snapshots](../lua-api/snapshots.md) of a simulation as a part, so a network model takes the whole tree back to a step and plays the steps from there again. The tree saves every node with its key, its parent, its place among its siblings, whether it is on, its name, tags and data, its local transform and visibility, and the properties marked `serialize` of every component. A restore takes away the nodes that came after the step, through the `destroyed` events of their going, brings back the nodes that went with their keys, and gives every other node its state without events. The tree also takes back the slots it hands out, so the nodes that the steps add again take the same keys as before, on every machine.
 
 - A component that went, or that moved in the list of its type, comes back from the defaults of its type with the saved values of its properties. The state that a component keeps beyond its properties joins the snapshots through a part of its own, such as an animator, and the state that a component of Lua keeps in tables joins through `snapshots.addTable`.
-- The `data` tables of Lua of the nodes that come back start empty, so the state of the game lives in tables of `snapshots.addTable`.
+- A tree that joins from Lua also keeps the `data` table of every node under the key of the node, so a node that comes back finds its table again and a table that changed after the step takes its values back in place. A `data` table holds what a table of `snapshots.addTable` holds, so a value that a restore cannot make again, such as a node or a function, fails the save with the error of `snapshots.addTable`, whose path starts with the key of the node.
 - A tree whose nodes and components stay the same saves and restores without allocating, once its states grew.
 
 ```lua
@@ -253,14 +253,15 @@ local nodes3d = require('haylen.nodes3d')
 local snapshots = require('haylen.snapshots')
 
 local tree = nodes3d.newTree()
-local crate = tree:add({name = 'crate'})
+local crate = tree:add({name = 'crate', data = {coins = 3}})
 snapshots.add('nodes', tree)
 snapshots.save(0)
 
 local spark = tree:add({name = 'spark'})
 crate.position = m.vec3(0, 2, 0)
+crate.data.coins = 0
 snapshots.restore(0)
-print(spark.valid, crate.position.y)
+print(spark.valid, crate.position.y, crate.data.coins)
 ```
 
 ## Moving many nodes at once

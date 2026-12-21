@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 #include <memory>
+#include <string_view>
 
 #include "haylen/core/SnapshotPartProvider.hpp"
 #include "haylen/core/StatePart.hpp"
@@ -14,14 +15,20 @@ namespace haylen::lua {
 // The types of userdata that `snapshots.add` of `haylen.snapshots` takes as parts, each an object that keeps its states through a `core::StatePart`, such as a timer scheduler. A binding adds its type when it installs, and the part of an object keeps the object alive while the part lives.
 class SnapshotSubjects final {
   public:
-    using Maker = std::unique_ptr<haylen::core::SnapshotPartProvider> (*)(lua_State* L, int index);
+    // Makes the part of the userdata at the index, which the snapshots keep under the name.
+    using Maker = std::unique_ptr<haylen::core::SnapshotPartProvider> (*)(lua_State* L, int index, std::string_view name);
 
     template <typename T> static void add(lua_State* L) {
         addMaker(L, Type<T>::kName, &make<T>);
     }
 
+    // Adds a type whose part keeps more than the states of its object, such as a tree of nodes that also keeps the data tables of its nodes.
+    template <typename T> static void add(lua_State* L, Maker maker) {
+        addMaker(L, Type<T>::kName, maker);
+    }
+
     // Returns the part of the userdata at index, or nothing when no binding added its type.
-    [[nodiscard]] static std::unique_ptr<haylen::core::SnapshotPartProvider> find(lua_State* L, int index);
+    [[nodiscard]] static std::unique_ptr<haylen::core::SnapshotPartProvider> find(lua_State* L, int index, std::string_view name);
 
   private:
     static constexpr const char* kRegistryKey = "haylen.snapshotSubjects";
@@ -34,7 +41,7 @@ class SnapshotSubjects final {
         Reference object;
     };
 
-    template <typename T> static std::unique_ptr<haylen::core::SnapshotPartProvider> make(lua_State* L, int index) {
+    template <typename T> static std::unique_ptr<haylen::core::SnapshotPartProvider> make(lua_State* L, int index, std::string_view) {
         return std::make_unique<Part<T>>(L, index);
     }
 

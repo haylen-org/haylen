@@ -11,7 +11,7 @@ void SnapshotSubjects::addMaker(lua_State* L, const char* name, Maker maker) {
 }
 
 // The name of the metatable of a userdata names its type, and the metatable is read raw, since the metatables of the engine hide themselves from scripts.
-std::unique_ptr<haylen::core::SnapshotPartProvider> SnapshotSubjects::find(lua_State* L, int index) {
+std::unique_ptr<haylen::core::SnapshotPartProvider> SnapshotSubjects::find(lua_State* L, int index, std::string_view name) {
     const int object = lua_absindex(L, index);
     if (lua_type(L, object) != LUA_TUSERDATA || lua_getmetatable(L, object) == 0) {
         return nullptr;
@@ -24,7 +24,7 @@ std::unique_ptr<haylen::core::SnapshotPartProvider> SnapshotSubjects::find(lua_S
     const auto* stored = static_cast<const Maker*>(lua_touserdata(L, -1));
     const Maker maker = stored != nullptr ? *stored : nullptr;
     lua_pop(L, 4);
-    return maker != nullptr ? maker(L, object) : nullptr;
+    return maker != nullptr ? maker(L, object, name) : nullptr;
 }
 
 } // namespace haylen::lua

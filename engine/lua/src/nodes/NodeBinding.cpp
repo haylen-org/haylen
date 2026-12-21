@@ -19,6 +19,7 @@
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "nodes/NodesBinding.hpp"
+#include "nodes/ScriptedTreePart.hpp"
 
 namespace haylen::lua::nodes {
 
@@ -95,6 +96,15 @@ bool NodeBinding::pushTree(lua_State* L, const NodeTree* tree) {
     }
 
     return true;
+}
+
+// The data tables of the tree exist from here on, so the part keeps the one table that every later read of the data of a node fills. Every tree of Lua joins the registry as it is made, so its tables can always be made.
+std::unique_ptr<haylen::core::SnapshotPartProvider> NodeBinding::makeSnapshotPart(lua_State* L, int index, std::string_view name) {
+    const int tree = lua_absindex(L, index);
+    static_cast<void>(pushDataTables(L, &checkTree(L, tree), true));
+    std::unique_ptr<haylen::core::SnapshotPartProvider> part = std::make_unique<ScriptedTreePart>(L, tree, lua_gettop(L), name);
+    lua_pop(L, 1);
+    return part;
 }
 
 // A node keeps the userdata of its tree as its user value, where the tree keeps the data tables of its nodes.
