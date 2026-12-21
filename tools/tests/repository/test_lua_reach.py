@@ -33,6 +33,7 @@ class LuaReachTest:
             "haylen/2d/graphics/DrawablePool2D.hpp": "A C++ plugin adds a kind of drawable to the 2D node drawer with it, and Lua draws through the components of its nodes.",
             "haylen/2d/graphics/SceneTransition.hpp": "The 2D renderer offers its transitions to the scene manager by name, which Lua names in the options of a change of scene.",
             "haylen/2d/nodes/Placement2D.hpp": "The 2D node drawer splits the transforms of nodes with it, and Lua reads the transforms of the nodes.",
+            "haylen/2d/physics/StateBytes2D.hpp": "The simulations and the helpers of a 2D world write their saved state through it, and Lua saves and restores the world as a subject of the snapshots.",
             "haylen/2d/tiled/MapWriter.hpp": "A map writes its Tiled JSON through it, which Lua asks the map for.",
             "haylen/2d/tiled/ObjectFactories.hpp": "C++ apps spawn the objects of a map by their class, and Lua reads the objects of a map as tables.",
             "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",
