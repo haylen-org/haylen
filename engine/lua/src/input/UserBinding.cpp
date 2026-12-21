@@ -1,6 +1,7 @@
 #include "input/UserBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <format>
 #include <memory>
@@ -43,22 +44,12 @@ void UserBinding::push(lua_State* L, std::uint32_t id) {
 // Adds a user with `addUser({keyboard, mouse, gamepad, virtual, virtualPrefix, actions, owner})`, which pairs only the devices that the options name and reads its actions from the document or file of `actions`.
 int UserBinding::addUser(lua_State* L) {
     haylen::input::ActionMap::Devices devices{.keyboard = false, .mouse = false, .gamepads = haylen::input::ActionMap::Devices::Gamepads::None, .gamepad = 0, .virtualControls = false, .virtualPrefix = {}};
-    int owner = 0;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        const lua::Options fields(L, 1, {ActionMapBinding::kDeviceOptions, kUserOptions});
-        ActionMapBinding::readDevices(L, fields, 1, devices);
-        if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        } else {
-            lua_pop(L, 1);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {ActionMapBinding::kDeviceOptions, kUserOptions});
+    if (fields) {
+        ActionMapBinding::readDevices(L, *fields, 1, devices);
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const std::shared_ptr<haylen::input::ActionMap> map = engine.getService<haylen::input::ActionMaps>().create(devices);

@@ -10,9 +10,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -53,18 +53,7 @@ int ExternalTextureBinding::on(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 4)) {
-        luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kListenerOptions});
-        if (lua_getfield(L, 4, "owner") != LUA_TNIL) {
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 4, {kListenerOptions}));
 
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     auto function = std::make_shared<lua::Owners::Function>(L, 3, owner);

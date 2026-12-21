@@ -1,6 +1,7 @@
 #include "input/GamepadMotionBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <memory>
 
@@ -9,9 +10,9 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -81,22 +82,12 @@ int GamepadMotionBinding::pushVector(lua_State* L, const std::array<float, 3>& v
 int GamepadMotionBinding::startGamepadMotion(lua_State* L) {
     haylen::input::GamepadMotion::Sensors sensors;
     sensors.set(static_cast<std::size_t>(haylen::input::MotionSensor::Accelerometer));
-    int owner = 0;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        lua::Table::checkFields(L, 1, {kStartOptions});
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kStartOptions});
+    if (fields) {
         readSensors(L, 1, sensors);
-        if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        } else {
-            lua_pop(L, 1);
-        }
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     haylen::input::GamepadMotion& motion = lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>();
     const std::uint64_t id = motion.start(sensors);

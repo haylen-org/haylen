@@ -38,14 +38,7 @@ int PropertyEditorBinding::add(lua_State* L) {
     editor.cell = UiBinding::convertTemplate(L, -1);
     lua_pop(L, 1);
 
-    int owner = 0;
-    if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
-        lua::Owners::checkOwner(L, -1);
-        owner = lua_gettop(L);
-    } else {
-        lua_pop(L, 1);
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, optionFields);
 
     auto functions = std::make_shared<Functions>();
     functions->main = lua::Runtime::getMainThread(L);

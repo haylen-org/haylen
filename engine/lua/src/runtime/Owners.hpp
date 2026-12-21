@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Reference.hpp"
 
 namespace haylen::core {
@@ -72,6 +74,15 @@ class Owners final {
 
     // Reads the owner of a registration without a Lua function from the optional `{owner = owner}` table at `options` the way `readListener` does, and leaves the function of the listener empty.
     [[nodiscard]] static Listener readOwner(lua_State* L, int options, int fallback = 0);
+
+    // Reads the owner of a registration whose options hold more than `owner`, read by `fields`, the way `readOwner` does.
+    [[nodiscard]] static Listener readOwner(lua_State* L, const std::optional<Options>& fields, int fallback = 0);
+
+    // Pushes the owner that the `owner` option names, which it checks, or the default owner when the options name none or there are no options, and returns its index, or returns 0 and pushes nothing when there is neither.
+    static int pushOwner(lua_State* L, const std::optional<Options>& fields);
+
+    // Pushes the owner that the `owner` option names, which it checks, and returns its index, or returns 0 and pushes nothing when the options name none, for what belongs to no owner unless the app names one.
+    static int pushNamedOwner(lua_State* L, const std::optional<Options>& fields);
 
     // Ends the connection of the listener with its owner and pushes the connection, which the binding returns.
     static void pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection);

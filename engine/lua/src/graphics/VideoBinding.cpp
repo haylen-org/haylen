@@ -1,6 +1,7 @@
 #include "graphics/VideoBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <string>
 #include <string_view>
@@ -16,7 +17,6 @@
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -34,25 +34,18 @@ void VideoBinding::Release::disconnect() {
 // Ties the video to its owner, which releases it when it ends.
 std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool background, std::span<const std::string_view> extraFields) {
     haylen::graphics::Video::Options options;
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kLoadOptions, extraFields});
-        fields.read("bus", options.bus);
-        fields.read("volume", options.volume);
-        fields.read("muted", options.muted);
-        fields.read("loop", options.loop);
-        fields.read("rate", options.rate);
-        fields.read("autoplay", options.autoplay);
-        fields.read("processMode", options.processMode);
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            owner = lua_gettop(L);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kLoadOptions, extraFields});
+    if (fields) {
+        fields->read("bus", options.bus);
+        fields->read("volume", options.volume);
+        fields->read("muted", options.muted);
+        fields->read("loop", options.loop);
+        fields->read("rate", options.rate);
+        fields->read("autoplay", options.autoplay);
+        fields->read("processMode", options.processMode);
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     haylen::graphics::VideoPlugin& videos = engine.getService<haylen::graphics::VideoPlugin>();
@@ -136,18 +129,7 @@ int VideoBinding::on(lua_State* L) {
     }
 
     luaL_checktype(L, 3, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 4)) {
-        luaL_checktype(L, 4, LUA_TTABLE);
-        lua::Table::checkFields(L, 4, {kListenerOptions});
-        if (lua_getfield(L, 4, "owner") != LUA_TNIL) {
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 4, {kListenerOptions}));
 
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     auto function = std::make_shared<lua::Owners::Function>(L, 3, owner);

@@ -12,6 +12,15 @@ Options Options::unchecked(lua_State* L, int index) {
     return Options(L, index);
 }
 
+bool Options::push(const char* field) const {
+    if (lua_getfield(state, table, field) != LUA_TNIL) {
+        return true;
+    }
+
+    lua_pop(state, 1);
+    return false;
+}
+
 std::optional<Options> Options::find(lua_State* L, int index, std::span<const Table::FieldNames> accepted) {
     if (lua_isnoneornil(L, index)) {
         return std::nullopt;

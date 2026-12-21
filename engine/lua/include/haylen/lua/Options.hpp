@@ -30,6 +30,9 @@ class Options final {
         Table::readField(state, table, field, target);
     }
 
+    // Pushes the field and returns `true`, or pushes nothing and returns `false` when the table lacks it, for a value that the caller keeps on the stack, such as an owner.
+    [[nodiscard]] bool push(const char* field) const;
+
   private:
     Options(lua_State* L, int index);
 

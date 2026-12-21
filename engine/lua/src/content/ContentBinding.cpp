@@ -1,6 +1,7 @@
 #include "content/ContentBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <filesystem>
 #include <format>
@@ -14,11 +15,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -93,23 +94,12 @@ haylen::content::ContentManager::ProgressCallback ContentBinding::readProgress(l
         luaL_checktype(L, index, LUA_TFUNCTION);
     }
 
-    int owner = 0;
-    if (!lua_isnoneornil(L, index + 1)) {
-        luaL_checktype(L, index + 1, LUA_TTABLE);
-        lua::Table::checkFields(L, index + 1, {lua::Promise::kTieOptions});
-        if (lua_getfield(L, index + 1, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
+    const std::optional<lua::Options> fields = lua::Options::find(L, index + 1, {lua::Promise::kTieOptions});
     if (!lua_isfunction(L, index)) {
         return {};
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     auto function = std::make_shared<lua::Owners::Function>(L, index, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
@@ -198,19 +188,7 @@ int ContentBinding::addPackFolder(lua_State* L) {
 
 int ContentBinding::addPackSource(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOptions});
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 2, {kOptions}));
 
     haylen::core::Connection connection = getManager(L).addPackSource(std::make_shared<ScriptedPackSource>(L, 1, owner));
     if (owner != 0) {

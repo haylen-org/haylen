@@ -405,11 +405,9 @@ haylen::ui::Gui& UiBinding::checkGui(lua_State* L) {
 int UiBinding::mount(lua_State* L) {
     haylen::ui::Placement placement = haylen::ui::Placement::Safe;
     int layer = 0;
-    int owner = 0;
     bool sharedFocus = false;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kMountFields});
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kMountFields});
+    if (fields) {
         const int kind = lua_getfield(L, 2, "placement");
         if (kind != LUA_TNIL) {
             const std::optional<haylen::ui::Placement> named = kind == LUA_TSTRING ? haylen::core::EnumNames<haylen::ui::Placement>::fromName(lua::Stack::read<std::string_view>(L, -1)) : std::nullopt;
@@ -421,18 +419,11 @@ int UiBinding::mount(lua_State* L) {
         }
 
         lua_pop(L, 1);
-        fields.read("layer", layer);
-        fields.read("sharedFocus", sharedFocus);
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
+        fields->read("layer", layer);
+        fields->read("sharedFocus", sharedFocus);
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
+    const int owner = lua::Owners::pushOwner(L, fields);
     std::shared_ptr<haylen::ui::Gui> created = buildGui(L, 1, placement, sharedFocus);
     const int userdata = lua_gettop(L);
 
@@ -1207,19 +1198,7 @@ int UiBinding::on(lua_State* L) {
     }
 
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kEventFields});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kEventFields}));
 
     haylen::core::Signal<haylen::ui::Gui&, const haylen::ui::NodeEvent&>::Options options;
     if (owner != 0) {

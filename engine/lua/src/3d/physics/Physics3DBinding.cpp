@@ -2,6 +2,7 @@
 #include "3d/physics/Chain3DBinding.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,39 +44,29 @@ namespace haylen::lua::physics3d {
 int Physics3DBinding::newWorld(lua_State* L) {
     haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
-    int owner = 0;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        const lua::Options fields(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
-        fields.read("gravity", settings.gravity);
-        fields.read("collisionSteps", settings.collisionSteps);
-        fields.read("velocitySteps", settings.velocitySteps);
-        fields.read("positionSteps", settings.positionSteps);
-        fields.read("sleepEnabled", settings.sleepEnabled);
-        fields.read("timeBeforeSleep", settings.timeBeforeSleep);
-        fields.read("sleepVelocity", settings.sleepVelocity);
-        fields.read("speculativeContactDistance", settings.speculativeContactDistance);
-        fields.read("penetrationSlop", settings.penetrationSlop);
-        fields.read("restitutionThreshold", settings.restitutionThreshold);
-        fields.read("hitThreshold", settings.hitThreshold);
-        fields.read("maxBodies", settings.maxBodies);
-        fields.read("maxBodyPairs", settings.maxBodyPairs);
-        fields.read("maxContactConstraints", settings.maxContactConstraints);
-        fields.read("threads", settings.threads);
-        fields.read("interpolate", settings.interpolate);
-        fields.read("enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
-        if (lua_getfield(L, 1, "owner") == LUA_TNIL) {
-            lua_pop(L, 1);
-        } else {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {haylen::physics3d::WorldSettings::kKeys, kWorldFields});
+    if (fields) {
+        fields->read("gravity", settings.gravity);
+        fields->read("collisionSteps", settings.collisionSteps);
+        fields->read("velocitySteps", settings.velocitySteps);
+        fields->read("positionSteps", settings.positionSteps);
+        fields->read("sleepEnabled", settings.sleepEnabled);
+        fields->read("timeBeforeSleep", settings.timeBeforeSleep);
+        fields->read("sleepVelocity", settings.sleepVelocity);
+        fields->read("speculativeContactDistance", settings.speculativeContactDistance);
+        fields->read("penetrationSlop", settings.penetrationSlop);
+        fields->read("restitutionThreshold", settings.restitutionThreshold);
+        fields->read("hitThreshold", settings.hitThreshold);
+        fields->read("maxBodies", settings.maxBodies);
+        fields->read("maxBodyPairs", settings.maxBodyPairs);
+        fields->read("maxContactConstraints", settings.maxContactConstraints);
+        fields->read("threads", settings.threads);
+        fields->read("interpolate", settings.interpolate);
+        fields->read("enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
     }
 
     haylen::physics3d::Backend& backend = readBackend(L, 1);
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     const std::shared_ptr<haylen::physics3d::World> world = plugin.createWorld(settings, backend);
     if (owner != 0) {

@@ -34,7 +34,7 @@ int TimerBinding::start(lua_State* L, bool repeating) {
         fields->read("count", count);
     }
 
-    const int owner = pushOwner(L, fields, 3, options);
+    const int owner = pushOwner(L, fields, options);
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
@@ -57,21 +57,13 @@ int TimerBinding::start(lua_State* L, bool repeating) {
 }
 
 // Reads the `processMode` and `unscaled` of the options table at index and gives the timer the `owner` of the table, or the default owner, whose index on the stack it returns, or 0 without one. A timer that inherits its process mode follows the mode of its owner.
-int TimerBinding::pushOwner(lua_State* L, const std::optional<lua::Options>& fields, int options, haylen::core::TimerScheduler::Options& timerOptions) {
-    int owner = 0;
+int TimerBinding::pushOwner(lua_State* L, const std::optional<lua::Options>& fields, haylen::core::TimerScheduler::Options& timerOptions) {
     if (fields) {
         fields->read("processMode", timerOptions.processMode);
         fields->read("unscaled", timerOptions.unscaled);
-        if (lua_getfield(L, options, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
-
+    const int owner = lua::Owners::pushOwner(L, fields);
     if (owner == 0) {
         return 0;
     }
@@ -89,7 +81,7 @@ int TimerBinding::waitAsync(lua_State* L) {
     const auto seconds = lua::Stack::read<float>(L, 1);
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kWaitFields, kCancelFields});
     haylen::core::TimerScheduler::Options options;
-    static_cast<void>(pushOwner(L, fields, 2, options));
+    static_cast<void>(pushOwner(L, fields, options));
     const lua::Promise promise(lua::Runtime::getEngine(L));
     // clang-format off
     auto settle = [promise] {

@@ -27,9 +27,9 @@
 #include "haylen/debug/Stats.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
@@ -118,19 +118,7 @@ int DebugBinding::addDrawer(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     luaL_argcheck(L, !name.empty(), 1, "a drawing needs a name");
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOwnerFields});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
 
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);
@@ -327,19 +315,7 @@ int DebugBinding::stats(lua_State* L) {
 int DebugBinding::addMonitor(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kOwnerFields});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
 
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);

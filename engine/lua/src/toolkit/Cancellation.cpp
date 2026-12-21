@@ -1,8 +1,10 @@
 #include "haylen/lua/Cancellation.hpp"
 
+#include <optional>
 #include <string_view>
 #include <utility>
 
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -62,11 +64,10 @@ void Cancellation::check(lua_State* L, int options) {
     }
 
     const int table = lua_absindex(L, options);
-    if (lua_getfield(L, table, "owner") != LUA_TNIL) {
-        Owners::checkOwner(L, -1);
+    if (Owners::pushNamedOwner(L, Options::unchecked(L, table)) != 0) {
+        lua_pop(L, 1);
     }
 
-    lua_pop(L, 1);
     if (lua_getfield(L, table, "cancel") != LUA_TNIL) {
         if (luaL_testudata(L, -1, Type<Cancellation>::kName) == nullptr) {
             luaL_error(L, "The option \"cancel\" takes a \"%s\", which \"haylen.newCancellation\" makes, not a %s.", Type<Cancellation>::kName, luaL_typename(L, -1));
@@ -83,15 +84,8 @@ void Cancellation::tie(lua_State* L, int options, const std::shared_ptr<Call>& c
     check(L, options);
     const int table = lua_absindex(L, options);
     const int top = lua_gettop(L);
-    int owner = 0;
-    if (lua_istable(L, table) && lua_getfield(L, table, "owner") != LUA_TNIL) {
-        owner = lua_gettop(L);
-    }
-
-    if (owner == 0) {
-        owner = Owners::pushDefault(L);
-    }
-
+    const std::optional<Options> fields = lua_istable(L, table) ? std::optional<Options>(Options::unchecked(L, table)) : std::nullopt;
+    const int owner = Owners::pushOwner(L, fields);
     if (owner != 0) {
         call->setOwner(Owners::getLifetime(L, owner));
         Owners::add(L, owner, call);

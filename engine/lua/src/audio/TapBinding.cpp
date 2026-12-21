@@ -1,6 +1,7 @@
 #include "audio/TapBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <array>
@@ -39,24 +40,16 @@ bool TapBinding::OwnerLink::isConnected() const noexcept {
 
 int TapBinding::tapMaster(lua_State* L) {
     float seconds = kDefaultSeconds;
-    int owner = 0;
-    if (!lua_isnoneornil(L, 1)) {
-        luaL_checktype(L, 1, LUA_TTABLE);
-        const lua::Options fields(L, 1, {kTapFields});
-        fields.read("seconds", seconds);
-        if (lua_getfield(L, 1, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTapFields});
+    if (fields) {
+        fields->read("seconds", seconds);
     }
 
     if (!(seconds > 0.0F && seconds <= kMaxSeconds)) {
         throw std::invalid_argument("A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.");
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     haylen::audio::Mixer& mixer = lua::Runtime::getEngine(L).getService<haylen::audio::Audio>().getMixer();
     const auto frames = static_cast<std::size_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getSampleRate())));

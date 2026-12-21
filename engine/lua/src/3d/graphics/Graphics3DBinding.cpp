@@ -429,18 +429,7 @@ int Graphics3DBinding::addDebugDrawer(lua_State* L) {
 
 // The options at the index name the owner, or the default owner takes its place, which is pushed and whose index returns, or 0 when there is none.
 int Graphics3DBinding::pushOwner(lua_State* L, int index) {
-    if (!lua_isnoneornil(L, index)) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kConnectionFields});
-        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            return lua_gettop(L);
-        }
-
-        lua_pop(L, 1);
-    }
-
-    return lua::Owners::pushDefault(L);
+    return lua::Owners::pushOwner(L, lua::Options::find(L, index, {kConnectionFields}));
 }
 
 haylen::core::Lifetime Graphics3DBinding::getLifetime(lua_State* L, int owner) {

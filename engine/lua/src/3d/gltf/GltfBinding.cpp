@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -24,10 +25,10 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
@@ -184,24 +185,16 @@ int GltfBinding::addExtension(lua_State* L) {
 }
 
 int GltfBinding::pushOwner(lua_State* L, int index) {
-    if (!lua_isnoneornil(L, index)) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kExtensionFields});
+    const std::optional<lua::Options> fields = lua::Options::find(L, index, {kExtensionFields});
+    if (fields) {
         const int read = lua_getfield(L, index, "read");
         lua_pop(L, 1);
         if (read != LUA_TNIL && read != LUA_TFUNCTION) {
             luaL_error(L, "The option \"read\" of \"gltf.addExtension\" takes a function.");
         }
-
-        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            return lua_gettop(L);
-        }
-
-        lua_pop(L, 1);
     }
 
-    return lua::Owners::pushDefault(L);
+    return lua::Owners::pushOwner(L, fields);
 }
 
 // A reader stays with the name while the extension is blocked, the readers run only for the names that are added and not blocked, and an extension added again without a reader drops the reader that it had before.

@@ -21,7 +21,6 @@
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/text/BidiParagraph.hpp"
@@ -126,18 +125,7 @@ int FontBinding::addFontFamily(lua_State* L) {
 }
 
 int FontBinding::pushOwner(lua_State* L, int index) {
-    if (!lua_isnoneornil(L, index)) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kOwnerFields});
-        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            return lua_gettop(L);
-        }
-
-        lua_pop(L, 1);
-    }
-
-    return lua::Owners::pushDefault(L);
+    return lua::Owners::pushOwner(L, lua::Options::find(L, index, {kOwnerFields}));
 }
 
 // Returns the family that a name of the font library answers with, `default` and `monospace` included, or `nil`.

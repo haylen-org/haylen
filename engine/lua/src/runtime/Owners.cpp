@@ -2,12 +2,13 @@
 
 #include <memory>
 #include <new>
+#include <optional>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameQueue.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Task.hpp"
@@ -158,23 +159,12 @@ Owners::Listener Owners::readListener(lua_State* L, int function, int options, i
 }
 
 Owners::Listener Owners::readOwner(lua_State* L, int options, int fallback) {
+    return readOwner(L, Options::find(L, options, {kListenerFields}), fallback);
+}
+
+Owners::Listener Owners::readOwner(lua_State* L, const std::optional<Options>& fields, int fallback) {
     Listener listener;
-    if (!lua_isnoneornil(L, options)) {
-        luaL_checktype(L, options, LUA_TTABLE);
-        Table::checkFields(L, options, {kListenerFields});
-
-        if (lua_getfield(L, options, "owner") != LUA_TNIL) {
-            checkOwner(L, -1);
-            listener.owner = lua_gettop(L);
-        } else {
-            lua_pop(L, 1);
-        }
-    }
-
-    if (listener.owner == 0) {
-        listener.owner = pushDefault(L);
-    }
-
+    listener.owner = pushOwner(L, fields);
     if (listener.owner == 0) {
         listener.owner = fallback;
     }
@@ -184,6 +174,20 @@ Owners::Listener Owners::readOwner(lua_State* L, int options, int fallback) {
     }
 
     return listener;
+}
+
+int Owners::pushOwner(lua_State* L, const std::optional<Options>& fields) {
+    const int named = pushNamedOwner(L, fields);
+    return named != 0 ? named : pushDefault(L);
+}
+
+int Owners::pushNamedOwner(lua_State* L, const std::optional<Options>& fields) {
+    if (!fields || !fields->push("owner")) {
+        return 0;
+    }
+
+    checkOwner(L, -1);
+    return lua_gettop(L);
 }
 
 void Owners::pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection) {

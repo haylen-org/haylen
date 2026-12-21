@@ -116,7 +116,7 @@ int MessagePackBinding::addMessagePackExtension(lua_State* L) {
     }
 
     luaL_checktype(L, 2, LUA_TTABLE);
-    lua::Table::checkFields(L, 2, {kExtensionOptions});
+    const lua::Options fields(L, 2, {kExtensionOptions});
     const int decode = lua_getfield(L, 2, "decode") != LUA_TNIL ? lua_gettop(L) : 0;
     if (decode != 0) {
         lua::Table::requireType(L, "decode", LUA_TFUNCTION);
@@ -140,19 +140,8 @@ int MessagePackBinding::addMessagePackExtension(lua_State* L) {
         throw std::invalid_argument("A MessagePack extension takes a \"decode\" function, an \"encode\" function with its \"metatable\", or both.");
     }
 
-    int owner = 0;
-    if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-        lua::Owners::checkOwner(L, -1);
-        owner = lua_gettop(L);
-    } else {
-        lua_pop(L, 1);
-        owner = lua::Owners::pushDefault(L);
-    }
-
-    lua::Owners::Listener listener{.owner = owner};
-    if (owner != 0) {
-        listener.lifetime = lua::Owners::getLifetime(L, owner);
-    }
+    const lua::Owners::Listener listener = lua::Owners::readOwner(L, fields);
+    const int owner = listener.owner;
 
     MessagePackExtensions::Functions functions{.metatable = metatable};
     if (decode != 0) {

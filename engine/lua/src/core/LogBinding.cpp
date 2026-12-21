@@ -1,6 +1,7 @@
 #include "core/LogBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <cstddef>
 #include <memory>
@@ -45,22 +46,12 @@ template <haylen::core::Log::Level Level> int LogBinding::logMessage(lua_State* 
 int LogBinding::addSink(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
     haylen::core::Log::Level level = haylen::core::Log::Level::Debug;
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kSinkFields});
-        fields.read("level", level);
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        } else {
-            lua_pop(L, 1);
-        }
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kSinkFields});
+    if (fields) {
+        fields->read("level", level);
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     lua::Owners::Listener listener{.owner = owner};
     if (owner != 0) {

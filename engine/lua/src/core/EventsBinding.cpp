@@ -1,6 +1,7 @@
 #include "core/EventsBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <cctype>
@@ -147,28 +148,19 @@ haylen::core::Connection EventsBinding::subscribe(lua_State* L, int name, int fu
     const haylen::core::TypeDescriptor& type = findEvent(L, eventName);
     const int top = lua_gettop(L);
     haylen::core::EventBus::Options settings;
-    int ownerIndex = owner;
     int filterIndex = 0;
-    if (options != 0) {
-        luaL_checktype(L, options, LUA_TTABLE);
-        const lua::Options fields(L, options, {kListenFields});
-        fields.read("channel", settings.channel);
-        fields.read("priority", settings.priority);
-        fields.read("once", settings.once);
-
-        if (ownerIndex == 0 && lua_getfield(L, options, "owner") != LUA_TNIL) {
-            ownerIndex = lua_gettop(L);
-        }
-
-        if (lua_getfield(L, options, "filter") != LUA_TNIL) {
+    const std::optional<lua::Options> fields = options != 0 ? lua::Options::find(L, options, {kListenFields}) : std::nullopt;
+    if (fields) {
+        fields->read("channel", settings.channel);
+        fields->read("priority", settings.priority);
+        fields->read("once", settings.once);
+        if (fields->push("filter")) {
             lua::Table::requireType(L, "filter", LUA_TFUNCTION);
             filterIndex = lua_gettop(L);
         }
     }
 
-    if (ownerIndex == 0) {
-        ownerIndex = lua::Owners::pushDefault(L);
-    }
+    const int ownerIndex = owner != 0 ? owner : lua::Owners::pushOwner(L, fields);
 
     if (ownerIndex != 0) {
         settings.owner = lua::Owners::getLifetime(L, ownerIndex);

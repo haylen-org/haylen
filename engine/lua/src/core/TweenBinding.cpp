@@ -70,20 +70,6 @@ void TweenBinding::pushHandle(lua_State* L, const std::shared_ptr<haylen::core::
     lua::Userdata::emplace<haylen::core::Tween>(L, tween);
 }
 
-int TweenBinding::readOwner(lua_State* L, int options) {
-    if (options == 0) {
-        return lua::Owners::pushDefault(L);
-    }
-
-    if (lua_getfield(L, options, "owner") == LUA_TNIL) {
-        lua_pop(L, 1);
-        return lua::Owners::pushDefault(L);
-    }
-
-    lua::Owners::checkOwner(L, -1);
-    return lua_gettop(L);
-}
-
 void TweenBinding::call(const lua::Owners::Function& function, lua_State* main) {
     if (function.push(main)) {
         lua::Runtime::protectedCall(main, 0, 0);
@@ -534,7 +520,7 @@ int TweenBinding::startValues(lua_State* L, haylen::core::TweenProperty::Mode mo
         options = optionsArgument;
     }
 
-    const int owner = readOwner(L, options);
+    const int owner = lua::Owners::pushOwner(L, fields);
     const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, fields, options, owner);
 
     Builder builder{.state = L, .target = 1, .options = options, .fields = fields, .tween = tween.get()};
@@ -640,7 +626,7 @@ int TweenBinding::startReadyMade(lua_State* L, std::initializer_list<lua::Table:
         options = 4;
     }
 
-    const int owner = readOwner(L, options);
+    const int owner = lua::Owners::pushOwner(L, fields);
     const std::shared_ptr<haylen::core::PropertyTween> tween = createTween(L, seconds, fields, options, owner);
 
     Builder builder{.state = L, .target = 1, .options = options, .fields = fields, .tween = tween.get()};
@@ -871,7 +857,7 @@ int TweenBinding::timeline(lua_State* L) {
         options = 1;
     }
 
-    const int owner = readOwner(L, options);
+    const int owner = lua::Owners::pushOwner(L, fields);
     const auto created = std::make_shared<haylen::core::Timeline>();
     configure(L, fields, options, owner, *created);
     start(L, created, fields, owner);
@@ -905,7 +891,7 @@ int TweenBinding::stagger(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    const int owner = readOwner(L, options);
+    const int owner = lua::Owners::pushOwner(L, fields);
     const auto created = std::make_shared<haylen::core::Timeline>();
     created->stagger(std::move(tweens), each, origin);
     configure(L, fields, options, owner, *created);
@@ -969,14 +955,8 @@ int TweenBinding::size(lua_State* L) {
 int TweenBinding::addEasing(lua_State* L) {
     const std::string name(lua::Stack::read<std::string_view>(L, 1));
     luaL_checkany(L, 2);
-    int options = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kEasingFields});
-        options = 3;
-    }
-
-    const int owner = readOwner(L, options);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kEasingFields});
+    const int owner = lua::Owners::pushOwner(L, fields);
     haylen::math::EasingCurve curve = lua_isfunction(L, 2) ? lua::Converter<haylen::math::EasingCurve>::readFunction(L, 2, owner) : lua::Stack::read<haylen::math::EasingCurve>(L, 2);
     const haylen::core::Lifetime lifetime = owner == 0 ? haylen::core::Lifetime() : lua::Owners::getLifetime(L, owner);
     lua::Runtime::getEngine(L).getService<haylen::core::EasingRegistry>().add(name, std::move(curve), lifetime);

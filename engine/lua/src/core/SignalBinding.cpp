@@ -1,6 +1,7 @@
 #include "core/SignalBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <memory>
 #include <string>
@@ -75,21 +76,14 @@ haylen::core::Connection SignalBinding::connect(lua_State* L, int signal, int fu
     const int top = lua_gettop(L);
     haylen::core::Signal<const ScriptedSignal::Arguments&>::Options settings;
     bool deferred = false;
-    int ownerIndex = owner;
-    if (options != 0) {
-        luaL_checktype(L, options, LUA_TTABLE);
-        const lua::Options fields(L, options, {kConnectFields});
-        fields.read("priority", settings.priority);
-        fields.read("once", settings.once);
-        fields.read("deferred", deferred);
-        if (ownerIndex == 0 && lua_getfield(L, options, "owner") != LUA_TNIL) {
-            ownerIndex = lua_gettop(L);
-        }
+    const std::optional<lua::Options> fields = options != 0 ? lua::Options::find(L, options, {kConnectFields}) : std::nullopt;
+    if (fields) {
+        fields->read("priority", settings.priority);
+        fields->read("once", settings.once);
+        fields->read("deferred", deferred);
     }
 
-    if (ownerIndex == 0) {
-        ownerIndex = lua::Owners::pushDefault(L);
-    }
+    const int ownerIndex = owner != 0 ? owner : lua::Owners::pushOwner(L, fields);
 
     if (ownerIndex != 0) {
         settings.owner = lua::Owners::getLifetime(L, ownerIndex);

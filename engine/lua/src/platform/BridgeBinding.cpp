@@ -19,7 +19,6 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "platform/StreamsBinding.hpp"
@@ -119,18 +118,7 @@ void BridgeBinding::reject(haylen::core::Engine& engine, const lua::Promise& pro
 void BridgeBinding::pushConnection(lua_State* L, const std::string& event, int listenerIndex) {
     luaL_checktype(L, listenerIndex, LUA_TFUNCTION);
     const int optionsIndex = listenerIndex + 1;
-    int owner = 0;
-    if (!lua_isnoneornil(L, optionsIndex)) {
-        luaL_checktype(L, optionsIndex, LUA_TTABLE);
-        lua::Table::checkFields(L, optionsIndex, {kListenerOptions});
-        if (lua_getfield(L, optionsIndex, "owner") != LUA_TNIL) {
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, optionsIndex, {kListenerOptions}));
 
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     auto function = std::make_shared<lua::Owners::Function>(L, listenerIndex, owner);

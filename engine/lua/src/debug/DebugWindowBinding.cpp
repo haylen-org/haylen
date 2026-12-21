@@ -13,6 +13,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -46,19 +47,7 @@ std::shared_ptr<lua::Owners::Function> DebugWindowBinding::readFunction(lua_Stat
 int DebugWindowBinding::addWindow(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kWindowFields});
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kOwnerFields});
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 2, {kOwnerFields}));
 
     lua_getfield(L, 1, "title");
     std::string title = lua::Stack::read<std::string>(L, -1);

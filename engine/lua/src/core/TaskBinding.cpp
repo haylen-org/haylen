@@ -8,9 +8,9 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
-#include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Task.hpp"
@@ -20,19 +20,7 @@ namespace haylen::lua::core {
 // Runs `fn` as a task with `spawn(fn, {owner})` and returns the task. A task without an `owner` belongs to the default owner, and its errors reach the error screen with their stack while its promise rejects with them too.
 int TaskBinding::spawn(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        lua::Table::checkFields(L, 2, {kSpawnFields});
-        if (lua_getfield(L, 2, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 2, {kSpawnFields}));
 
     lua_State* main = lua::Runtime::getMainThread(L);
     const lua::Promise promise(lua::Runtime::getEngine(L));

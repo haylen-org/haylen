@@ -1,6 +1,7 @@
 #include "debug/ConsoleBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <format>
@@ -13,6 +14,7 @@
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
@@ -46,15 +48,10 @@ haylen::debug::Console::Parameter ConsoleBinding::readParameter(lua_State* L, in
 int ConsoleBinding::addCommand(lua_State* L) {
     haylen::debug::Console::Command command{.name = lua::Stack::read<std::string>(L, 1), .help = {}, .parameters = {}, .handler = {}};
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {kCommandFields});
-        if (lua_getfield(L, 3, "help") != LUA_TNIL) {
-            command.help = lua::Stack::read<std::string>(L, -1);
-        }
-
-        if (lua_getfield(L, 3, "args") != LUA_TNIL) {
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kCommandFields});
+    if (fields) {
+        fields->read("help", command.help);
+        if (fields->push("args")) {
             lua::Table::requireType(L, "args", LUA_TTABLE);
             const int args = lua_gettop(L);
             for (lua_Integer index = 1; lua_rawgeti(L, args, index) != LUA_TNIL; ++index) {
@@ -64,16 +61,9 @@ int ConsoleBinding::addCommand(lua_State* L) {
 
             lua_pop(L, 1);
         }
-
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
     }
 
-    if (owner == 0) {
-        owner = lua::Owners::pushDefault(L);
-    }
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
     lua_State* main = lua::Runtime::getMainThread(L);

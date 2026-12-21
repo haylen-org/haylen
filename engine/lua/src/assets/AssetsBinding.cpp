@@ -1,6 +1,7 @@
 #include "assets/AssetsBinding.hpp"
 
 #include <lua.hpp>
+#include <optional>
 
 #include <algorithm>
 #include <cstdint>
@@ -30,6 +31,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/JsonConverter.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -238,22 +240,10 @@ int AssetsBinding::preload(lua_State* L) {
         luaL_checktype(L, 2, LUA_TFUNCTION);
     }
 
-    int owner = 0;
-    if (!lua_isnoneornil(L, 3)) {
-        luaL_checktype(L, 3, LUA_TTABLE);
-        lua::Table::checkFields(L, 3, {lua::Promise::kTieOptions});
-        if (lua_getfield(L, 3, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            owner = lua_gettop(L);
-        }
-    }
-
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {lua::Promise::kTieOptions});
     haylen::assets::Manager::GroupProgress onProgress;
     if (lua_isfunction(L, 2)) {
-        if (owner == 0) {
-            owner = lua::Owners::pushDefault(L);
-        }
-
+        const int owner = lua::Owners::pushOwner(L, fields);
         auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
         lua_State* main = lua::Runtime::getMainThread(L);
         // clang-format off
@@ -436,16 +426,7 @@ int AssetsBinding::requireLocal(lua_State* L) {
 }
 
 int AssetsBinding::pushOwner(lua_State* L, int index) {
-    if (!lua_isnoneornil(L, index)) {
-        luaL_checktype(L, index, LUA_TTABLE);
-        lua::Table::checkFields(L, index, {kOwnerOptions});
-        if (lua_getfield(L, index, "owner") != LUA_TNIL) {
-            lua::Owners::checkOwner(L, -1);
-            return lua_gettop(L);
-        }
-    }
-
-    return lua::Owners::pushDefault(L);
+    return lua::Owners::pushOwner(L, lua::Options::find(L, index, {kOwnerOptions}));
 }
 
 int AssetsBinding::releaseUnused(lua_State* L) {

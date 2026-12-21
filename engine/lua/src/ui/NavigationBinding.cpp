@@ -184,13 +184,7 @@ std::function<std::shared_ptr<haylen::ui::Screen>()> NavigationBinding::readFact
 }
 
 int NavigationBinding::pushOwner(lua_State* L, int options) {
-    if (lua_getfield(L, options, "owner") != LUA_TNIL) {
-        lua::Owners::checkOwner(L, -1);
-        return lua_gettop(L);
-    }
-
-    lua_pop(L, 1);
-    return lua::Owners::pushDefault(L);
+    return lua::Owners::pushOwner(L, lua::Options::unchecked(L, options));
 }
 
 // Creates a stack with `ui.newNavigationStack{gui = frame, id = 'middle', root = screen, owner = scene, onChange = function(event) end}`.

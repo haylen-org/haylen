@@ -73,7 +73,6 @@ class TweenBinding final {
     [[nodiscard]] static haylen::core::Timeline& checkTimeline(lua_State* L, int index);
     static void pushHandle(lua_State* L, const std::shared_ptr<haylen::core::Tween>& tween);
 
-    [[nodiscard]] static int readOwner(lua_State* L, int options);
     static void configure(lua_State* L, const std::optional<lua::Options>& fields, int options, int owner, haylen::core::Tween& tween);
     static void readCallbacks(lua_State* L, int options, int owner, haylen::core::Tween::Callbacks& callbacks);
     static void call(const lua::Owners::Function& function, lua_State* main);
