@@ -77,6 +77,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/Camera3DBinding.cpp
   src/3d/graphics/CameraControl3DBinding.cpp
   src/3d/graphics/CameraEffects3DBinding.cpp
+  src/3d/graphics/DebugDraw3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
   src/3d/graphics/Fxaa3DBinding.cpp
   src/3d/graphics/Gizmo3DBinding.cpp

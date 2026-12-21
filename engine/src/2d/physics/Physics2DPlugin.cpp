@@ -95,7 +95,8 @@ bool Physics2DPlugin::isMoving() const {
 }
 
 void Physics2DPlugin::draw(debug::DebugDrawClient target) {
-    if (target.getDestination() == debug::DrawingDestination::Screen) {
+    const debug::DrawingDestination destination = target.getDestination();
+    if (destination != debug::DrawingDestination::World && destination != debug::DrawingDestination::Target) {
         return;
     }
 

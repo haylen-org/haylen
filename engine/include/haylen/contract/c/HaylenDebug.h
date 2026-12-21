@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `448def923470935264ac1e8c71b5e3af9a3998e507997158a76b9e5f95de9c47`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `2172c012482ee17983d3420013f39f35671a977d833b733c0473b6114036f16e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,7 +11,7 @@ extern "C" {
 // The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
 
 // The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.
-enum HaylenDebugDrawingDestination { HAYLEN_DEBUG_DRAWING_DESTINATION_WORLD = 0, HAYLEN_DEBUG_DRAWING_DESTINATION_SCREEN = 1, HAYLEN_DEBUG_DRAWING_DESTINATION_TARGET = 2 };
+enum HaylenDebugDrawingDestination { HAYLEN_DEBUG_DRAWING_DESTINATION_WORLD = 0, HAYLEN_DEBUG_DRAWING_DESTINATION_SCREEN = 1, HAYLEN_DEBUG_DRAWING_DESTINATION_TARGET = 2, HAYLEN_DEBUG_DRAWING_DESTINATION_VIEW = 3 };
 
 // What a line of the console did.
 typedef struct HaylenDebugConsoleResult {
@@ -41,6 +41,8 @@ typedef struct HaylenDebugDebugDrawTable {
     void (*drawRing)(void* self, HaylenVec3 center, float radius, float thickness, HaylenColor color);
     // Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws.
     void (*drawArc)(void* self, HaylenVec3 center, float radius, float thickness, float startAngle, float endAngle, HaylenColor color);
+    // Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it.
+    void (*setDepthTest)(void* self, bool enabled);
 } HaylenDebugDebugDrawTable;
 
 // A part of a debug drawing, such as the shapes of the physics worlds, which draws while its drawing is on.
@@ -80,7 +82,7 @@ typedef struct HaylenDebugDebugWindowTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugDrawingsTable`.
 static const char HAYLEN_DEBUG_DRAWINGS_SERVICE[] = "haylen.debug.Drawings";
 
-// The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it.
+// The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it.
 typedef struct HaylenDebugDrawingsTable {
     // Adds a drawer to a drawing by name, which several drawers may share, under an owner whose end removes it.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject drawer, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
@@ -94,6 +96,8 @@ typedef struct HaylenDebugDrawingsTable {
     bool (*isEnabled)(void* self, HaylenString name);
     // Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does.
     void (*toggle)(void* self);
+    // Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too.
+    HaylenResult (*draw)(void* self, HaylenObject target, HaylenError* error);
 } HaylenDebugDrawingsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugMonitorsTable`.

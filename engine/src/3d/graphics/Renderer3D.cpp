@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -23,6 +24,7 @@
 #include <vector>
 
 #include "3d/graphics/AnchorProbes3D.hpp"
+#include "3d/graphics/DebugLines3D.hpp"
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
@@ -53,6 +55,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/debug/Counters.hpp"
+#include "haylen/debug/DrawerProvider.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -322,6 +325,28 @@ struct Renderer3D::State {
         std::array<float, 4> up{};
     };
 
+    // A drawer of a debug drawing of the views and the link of its connection, which joins the drawings of the debug plugin under the name of its drawing and draws only into the drawing of a view of its renderer, the one that `filling` names while the drawings fill it. It leaves the drawings once it disconnects or its owner ends, and a drawer that disconnects while it draws lives until its call returns.
+    struct DebugDrawerEntry final : core::Connection::Link, debug::DrawerProvider, std::enable_shared_from_this<DebugDrawerEntry> {
+        State* state = nullptr;
+        std::string name;
+        DebugDrawer drawer;
+        core::Lifetime owner;
+        HaylenHandle handle = 0;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return state != nullptr && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+        void draw(debug::DebugDrawClient target) override;
+    };
+
     // A value that views take by its name, an effect or a tone mapping, and the link of its connection, which ends once the value leaves its registry.
     template <typename Value> struct Registration final : core::Connection::Link {
         using Registry = std::map<std::string, std::shared_ptr<Registration>, std::less<>>;
@@ -582,6 +607,11 @@ struct Renderer3D::State {
 
         // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
         Outline3D outline;
+
+        // The debug drawing of the view in the frame, which keeps its place while the views grow, the place of its first line among the lines of the frame, and whether its lines test the depth of its G-buffer.
+        std::unique_ptr<DebugDraw3D> debug = std::make_unique<DebugDraw3D>();
+        std::size_t debugFirst = 0;
+        bool debugTests = false;
         std::vector<Draw> outlineDraws;
         std::vector<float> outlineStyles;
 
@@ -1129,6 +1159,10 @@ struct Renderer3D::State {
     void collectOutlines(View& view);
     [[nodiscard]] static math::Rect2D getPixelBounds(const math::Mat4& viewProjection, const math::Sphere3D& sphere, int width, int height) noexcept;
     [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
+    void prepareDebug(View& view);
+    void drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
+    void drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip);
+    void removeDebugDrawers();
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
     void drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied);
@@ -1249,6 +1283,15 @@ struct Renderer3D::State {
     bool reducedMotion = false;
     float pixelsPerPoint = 1.0F;
     std::optional<graphics::Shader> outlineShader;
+
+    // The drawers of the debug drawings of the views, the drawings of the debug plugin that they join, the drawing of the view that the drawings fill, the lines of the views of the frame with their shader, and whether the log told that lines draw over every surface or that a view left lines out.
+    std::vector<std::shared_ptr<DebugDrawerEntry>> debugDrawers;
+    debug::DrawingsClient drawings;
+    DebugDraw3D* filling = nullptr;
+    DebugLines3D debugLines;
+    std::optional<graphics::Shader> debugShader;
+    bool debugDepthWarned = false;
+    bool debugFullWarned = false;
     bool outlinesWarned = false;
     bool exposureWarned = false;
     bool eightBitsNoted = false;
@@ -2361,7 +2404,7 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
 
 // A view draws a G-buffer when its effects read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty();
+    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty() || view.debugTests;
 }
 
 // Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
@@ -5637,6 +5680,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.slotFrame = view.drawnFrame == 0 ? 0 : view.slotFrame + 1;
     view.cuts = camera.cuts;
     view.capture = sight.capture;
+    const std::array<float, 16>& rows = sight.viewMatrix.values;
+    view.debug->begin({rows[0], rows[4], rows[8]}, {rows[1], rows[5], rows[9]});
     view.tileFrame = sight.tileFrame;
     view.lockedExposure = sight.lockedExposure;
     view.measuresWhole = sight.measuresWhole;
@@ -6071,7 +6116,9 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     }
 }
 
-Renderer3D::~Renderer3D() = default;
+Renderer3D::~Renderer3D() {
+    state->removeDebugDrawers();
+}
 
 // The view takes everything from its camera before it joins the frame, so a camera that cannot draw leaves no entry behind. A stereo camera draws a view for each eye, which lay out on its area by the layout of its stereo, and both eyes are checked before either joins the frame.
 // The checks of a camera that every view of it takes, which return the format of its light and the samples of its pixels.
@@ -6768,6 +6815,7 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.collectOutlines(current.views[index]);
         current.collectPostMasks(current.views[index]);
+        current.prepareDebug(current.views[index]);
         current.prepareSurfaces(current.views[index]);
         current.prepareOutlines(current.views[index]);
         current.preparePostMasks(current.views[index]);
@@ -6823,6 +6871,14 @@ void Renderer3D::upload(graphics::FrameComposer&) {
     for (State::WorldBuffer& buffer : current.buffers) {
         current.writeStream(buffer.shadowStream, buffer);
     }
+
+    current.debugLines.begin();
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        State::View& view = current.views[index];
+        view.debugFirst = current.debugLines.add(view.debug->getLines());
+    }
+
+    current.debugLines.upload(current.device);
 
     // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
@@ -6991,24 +7047,216 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     }
 
     ++current.stats.drawCalls;
-    if (view.outlineDraws.empty()) {
-        return;
+    if (!view.outlineDraws.empty()) {
+        current.drawOutlineEdge(view, pass, clip);
     }
 
+    if (!view.debug->getLines().empty()) {
+        current.drawDebugLines(view, pass, clip);
+    }
+}
+
+// The outlines of the view draw over its image in its destination.
+void Renderer3D::State::drawOutlineEdge(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
     const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     const Outline3D::Edge edge{
         .pass = pass,
         .area = view.area,
         .clip = clip,
-        .pixelsPerPoint = current.getViewPixelsPerPoint(view),
+        .pixelsPerPoint = getViewPixelsPerPoint(view),
         .lines = static_cast<float>(view.lines),
         .parity = static_cast<float>(view.parity),
-        .toOutput = State::getOutputSpace(view.camera.outputColorSpace).toOutput,
+        .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
         .encodes = encodes,
         .channels = view.channels,
     };
-    if (view.outline.drawEdge(current.device, *current.outlineShader, edge)) {
-        ++current.stats.drawCalls;
+    if (view.outline.drawEdge(device, *outlineShader, edge)) {
+        ++stats.drawCalls;
+    }
+}
+
+// The lines of the debug drawing of the view draw over its image and its outlines in its destination, through its camera without jitter, so they hold still while its antialiasing moves the view.
+void Renderer3D::State::drawDebugLines(const View& view, const graphics::FramePass& pass, const math::Rect2D& clip) {
+    if (!debugShader) {
+        debugShader = shaders.get("debug3d");
+    }
+
+    const DebugLines3D::Edge edge{
+        .pass = pass,
+        .area = view.area,
+        .clip = clip,
+        .viewMatrix = view.viewMatrix,
+        .projection = view.steadyProjection,
+        .pixelsPerPoint = pixelsPerPoint,
+        .depth = view.debugTests ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
+        .reconstruction = makeReconstruction(view),
+        .lines = static_cast<float>(view.lines),
+        .parity = static_cast<float>(view.parity),
+        .toOutput = getOutputSpace(view.camera.outputColorSpace).toOutput,
+        .encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear,
+        .channels = view.channels,
+    };
+    debugLines.draw(device, *debugShader, edge, view.debugFirst, view.debug->getLines().size());
+    ++stats.drawCalls;
+}
+
+// A view whose lines test their depth keeps the depth of its surfaces in a G-buffer, where the device samples the depth images of the views and the app keeps the variants of the surfaces that draw a G-buffer.
+void Renderer3D::State::prepareDebug(View& view) {
+    view.debugTests = false;
+    if (view.debug->isFull() && !debugFullWarned) {
+        debugFullWarned = true;
+        core::Log::warning("A 3D view drew more than {} lines of debug drawings in a frame, so it left the rest out. Draw fewer lines in the drawers of the debug drawings.", DebugDraw3D::kMaxLines);
+    }
+
+    const std::span<const DebugDraw3D::Line> lines = view.debug->getLines();
+    if (std::ranges::none_of(lines, [](const DebugDraw3D::Line& line) { return line.style.depthTest; })) {
+        return;
+    }
+
+    constexpr std::array<std::string_view, 1> kGBuffer{"gbuffer"};
+    const bool samples = device.getGpu().getCapabilities().getFormat(depthFormat).sample;
+    const bool kept = !shaders.getFeatures().findMissing(kGBuffer).has_value();
+    if (samples && kept) {
+        view.debugTests = true;
+        return;
+    }
+
+    if (debugDepthWarned) {
+        return;
+    }
+
+    debugDepthWarned = true;
+    if (samples) {
+        core::Log::warning("The app leaves out both \"screenEffects\" and \"transmission\" in \"graphics3d.features\" of \"haylen.json\", which keep the depth of the surfaces of 3D views, so the lines of the debug drawings of 3D draw over every surface. Add one of them to hide the lines behind surfaces.");
+        return;
+    }
+
+    core::Log::warning("This device samples no depth image of 3D views, so the lines of the debug drawings of 3D draw over every surface.");
+}
+
+void Renderer3D::State::DebugDrawerEntry::disconnect() {
+    if (state == nullptr) {
+        return;
+    }
+
+    State& owning = *std::exchange(state, nullptr);
+    if (handle != 0 && owning.drawings.isPresent()) {
+        owning.drawings.remove(std::exchange(handle, 0));
+    }
+
+    std::erase_if(owning.debugDrawers, [this](const std::shared_ptr<DebugDrawerEntry>& entry) { return entry.get() == this; });
+}
+
+// The drawings of the debug plugin hand every drawer each drawing they fill, so the drawer draws only into the drawing of the view of its renderer that they fill now.
+void Renderer3D::State::DebugDrawerEntry::draw(debug::DebugDrawClient target) {
+    if (state == nullptr || blocked || owner.isEnded() || state->filling == nullptr) {
+        return;
+    }
+
+    DebugDraw3D& filled = *state->filling;
+    if (target.getObject().self != static_cast<void*>(static_cast<debug::DebugDrawProvider*>(&filled))) {
+        return;
+    }
+
+    const std::shared_ptr<DebugDrawerEntry> alive = shared_from_this();
+    drawer(filled);
+}
+
+void Renderer3D::State::removeDebugDrawers() {
+    for (const std::shared_ptr<DebugDrawerEntry>& entry : debugDrawers) {
+        if (entry->handle != 0 && drawings.isPresent()) {
+            drawings.remove(std::exchange(entry->handle, 0));
+        }
+
+        entry->state = nullptr;
+    }
+
+    debugDrawers.clear();
+}
+
+core::Connection Renderer3D::addDebugDrawer(std::string name, DebugDrawer drawer, core::Lifetime owner) {
+    if (name.empty()) {
+        throw std::invalid_argument("A debug drawing of 3D views needs a name, such as \"navigation3d\".");
+    }
+
+    if (!drawer) {
+        throw std::invalid_argument(std::format("The debug drawing of 3D views \"{}\" needs a drawer.", name));
+    }
+
+    State& current = *state;
+    auto entry = std::make_shared<State::DebugDrawerEntry>();
+    entry->state = &current;
+    entry->name = std::move(name);
+    entry->drawer = std::move(drawer);
+    entry->owner = std::move(owner);
+    if (current.drawings.isPresent()) {
+        entry->handle = current.drawings.add(entry->name, entry->getClient(), 0);
+    }
+
+    current.debugDrawers.push_back(entry);
+    return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
+}
+
+// The drawers leave the drawings they joined and join the new ones.
+void Renderer3D::setDrawings(debug::DrawingsClient value) {
+    State& current = *state;
+    for (const std::shared_ptr<State::DebugDrawerEntry>& entry : current.debugDrawers) {
+        if (entry->handle != 0 && current.drawings.isPresent()) {
+            current.drawings.remove(std::exchange(entry->handle, 0));
+        }
+    }
+
+    current.drawings = value;
+    if (!current.drawings.isPresent()) {
+        return;
+    }
+
+    for (const std::shared_ptr<State::DebugDrawerEntry>& entry : current.debugDrawers) {
+        entry->handle = current.drawings.add(entry->name, entry->getClient(), 0);
+    }
+}
+
+// A drawer whose owner ended leaves the drawings before they fill the views of the frame, and a capture draws no debug drawing.
+void Renderer3D::drawDebug() {
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("The debug drawings of 3D views draw only while the frame draws.");
+    }
+
+    // clang-format off
+    std::erase_if(current.debugDrawers, [&current](const std::shared_ptr<State::DebugDrawerEntry>& entry) {
+        if (!entry->owner.isEnded()) {
+            return false;
+        }
+
+        if (entry->handle != 0 && current.drawings.isPresent()) {
+            current.drawings.remove(std::exchange(entry->handle, 0));
+        }
+
+        entry->state = nullptr;
+        return true;
+    });
+    // clang-format on
+
+    if (!current.drawings.isPresent()) {
+        return;
+    }
+
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        State::View& view = current.views[index];
+        if (view.capture != 0) {
+            continue;
+        }
+
+        current.filling = view.debug.get();
+        try {
+            current.drawings.draw(view.debug->getClient());
+        } catch (...) {
+            current.filling = nullptr;
+            throw;
+        }
+
+        current.filling = nullptr;
     }
 }
 

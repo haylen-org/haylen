@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 73 of the contract.
+The engine follows version 74 of the contract.
 
 ## The context content
 
@@ -627,9 +627,10 @@ The kind of the canvas or view that a debug drawing draws into, which a drawer r
 
 | Value | Description |
 | --- | --- |
-| `world` | A canvas or a view of a world, in the coordinates of the world. |
+| `world` | A canvas of a world of 2D, in the coordinates of the world. |
 | `screen` | The screen, in design units. |
 | `target` | A render target, in its pixels. |
+| `view` | A view of 3D, in meters, whose lines keep their thickness in points of the screen at every distance. |
 
 ### `haylen.debug.DebugDraw`
 
@@ -645,6 +646,7 @@ An interface. Where a debug drawing draws, which knows no dimension: the canvas 
 | `drawCircle(center: vec3, radius: f32, color: color)` | Nothing | `frame` | None | Draws a filled circle. |
 | `drawRing(center: vec3, radius: f32, thickness: f32, color: color)` | Nothing | `frame` | None | Draws the outline of a circle. |
 | `drawArc(center: vec3, radius: f32, thickness: f32, startAngle: f32, endAngle: f32, color: color)` | Nothing | `frame` | None | Draws the part of a ring from one angle to the other, in radians, in the plane where the ring draws. |
+| `setDepthTest(enabled: bool)` | Nothing | `frame` | None | Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it. |
 
 ### `haylen.debug.Drawer`
 
@@ -685,7 +687,7 @@ An interface. A window of the debug tools, which shows in the debug layer of the
 
 ### `haylen.debug.Drawings`
 
-A registry service. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it. The C++ layer calls it through `debug::DrawingsClient` and implements it through `debug::DrawingsProvider`.
+A registry service. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it. The C++ layer calls it through `debug::DrawingsClient` and implements it through `debug::DrawingsProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -695,6 +697,7 @@ A registry service. The debug drawings, which draw over every canvas and view of
 | `disable(name: string)` | Nothing | `frame` | None | Turns a drawing off by its name. |
 | `isEnabled(name: string)` | `bool` | `frame` | None | Returns whether a drawing is on. |
 | `toggle()` | Nothing | `frame` | None | Turns every drawing off while any is on, and otherwise turns on every drawing that has a drawer, as the key of the drawings does. |
+| `draw(target: object<DebugDraw>)` | Nothing | `frame` | `failed` | Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too. |
 
 ### `haylen.debug.Monitors`
 

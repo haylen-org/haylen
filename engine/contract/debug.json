@@ -7,9 +7,10 @@
       "name": "DrawingDestination",
       "documentation": "The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.",
       "values": [
-        {"name": "world", "documentation": "A canvas or a view of a world, in the coordinates of the world."},
+        {"name": "world", "documentation": "A canvas of a world of 2D, in the coordinates of the world."},
         {"name": "screen", "documentation": "The screen, in design units."},
-        {"name": "target", "documentation": "A render target, in its pixels."}
+        {"name": "target", "documentation": "A render target, in its pixels."},
+        {"name": "view", "documentation": "A view of 3D, in meters, whose lines keep their thickness in points of the screen at every distance."}
       ]
     }
   ],
@@ -103,6 +104,15 @@
             {"name": "startAngle", "type": "f32", "documentation": "The angle where the arc starts, in radians."},
             {"name": "endAngle", "type": "f32", "documentation": "The angle where the arc ends, in radians."},
             {"name": "color", "type": "color", "documentation": "The color of the drawing."}
+          ]
+        },
+        {
+          "name": "setDepthTest",
+          "documentation": "Sets whether what the drawer draws after the call hides behind the surfaces of a view of 3D, which starts on for every drawer. A canvas of 2D draws over everything it holds and ignores it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "enabled", "type": "bool", "documentation": "Whether the surfaces hide what draws behind them."}
           ]
         }
       ]
@@ -212,7 +222,7 @@
     {
       "name": "Drawings",
       "kind": "registry",
-      "documentation": "The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it.",
+      "documentation": "The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it.",
       "functions": [
         {
           "name": "add",
@@ -269,6 +279,15 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        },
+        {
+          "name": "draw",
+          "documentation": "Hands a debug drawing that a renderer opens, such as the one of a view of 3D, to every drawer of every drawing that is on, as the debug plugin does for each canvas of 2D, so a renderer of a plugin shows the drawings too.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "target", "type": "object<DebugDraw>", "documentation": "Where the drawings draw, which the renderer keeps valid during the call."}
+          ]
         }
       ]
     },

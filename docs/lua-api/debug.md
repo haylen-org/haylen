@@ -59,7 +59,6 @@ The compact mode shows one line for each item that is on, in this order:
 | `'memory'` | The memory of Lua and of textures. |
 | `'counters'` | The scenes on the stack, the tweens and the timers. |
 | `'physics2d'` | The bodies and contacts of the 2D physics worlds. |
-| `'physics3d'` | The bodies of the 3D physics worlds. |
 | `'particles2d'` | The live 2D particles. |
 | `'audio'` | The voices that play. |
 
@@ -195,13 +194,13 @@ end)
 
 ## Drawings
 
-Drawings show what the app draws and simulates. They draw over every canvas that the app draws, in the coordinates of that canvas, on top of everything else and unlit. The canvas of the UI, whose units are not those of the app, gets none, and so does a canvas that the app begins with the [canvas option](graphics2d.md#canvas-options) `debugDrawings = false`. Each drawing has a name:
+Drawings show what the app draws and simulates. They draw over every canvas that the app draws, in the coordinates of that canvas, on top of everything else and unlit, and over every view of 3D in meters, as [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) describes. The canvas of the UI, whose units are not those of the app, gets none, and so does a canvas that the app begins with the [canvas option](graphics2d.md#canvas-options) `debugDrawings = false`. Each drawing has a name:
 
 | Drawing | What shows |
 | --- | --- |
 | `'physics2d'` | The bodies, shapes, joints and contact points of every live physics world that [`physics2d.newWorld`](physics2d.md) made, in world and render target canvases. A world whose `owner` ended, such as the world of a scene that unloaded, never draws again, even before the collector frees it. The lines keep the same width on the screen at any zoom. Bodies take the colors of their state: awake, sleeping, static or kinematic. |
 | `'bounds2d'` | An outline around every sprite, sprite of a batch, nine-slice piece and baked batch, named after the path of the texture that the assets loaded it from, and a fainter outline around every text block, in every canvas. |
-| Any other name | The drawers that the app or a plugin adds with [`debug.addDrawer`](#debugadddrawername-fn-options). |
+| Any other name | The drawers that the app or a plugin adds with [`debug.addDrawer`](#debugadddrawername-fn-options) for the canvases of 2D and with [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) for the views of 3D. |
 
 The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics2d", "bounds2d"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.
 
@@ -269,7 +268,7 @@ print(debug.drawKey()) -- f4
 
 ### debug.addDrawer(name, fn, options)
 
-Adds a drawer to the drawing named `name`. While the drawing is on, the drawer calls `fn(kind)` in every canvas just before the canvas closes, where `kind` is `'world'`, `'screen'` or `'target'`. The function draws with [`haylen.graphics2d`](graphics2d.md) in the coordinates of the canvas, such as the path of an enemy or the cells of a navigation grid.
+Adds a drawer to the drawing named `name`. While the drawing is on, the drawer calls `fn(kind)` in every canvas of 2D just before the canvas closes, where `kind` is `'world'`, `'screen'` or `'target'`. The function draws with [`haylen.graphics2d`](graphics2d.md) in the coordinates of the canvas, such as the path of an enemy or the cells of a navigation grid.
 
 It returns the [`Connection`](signal.md#connection) of the drawer. Its method `disconnect` removes the drawer, and its property `blocked` holds it. The argument `options` is an optional table whose `owner`, a table or a userdata such as a scene, removes the drawer when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the drawer takes the default owner.
 

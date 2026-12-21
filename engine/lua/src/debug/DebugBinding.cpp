@@ -113,7 +113,7 @@ int DebugBinding::drawKey(lua_State* L) {
     return 1;
 }
 
-// Adds a drawer with `addDrawer(name, function(kind) ... end[, {owner = owner}])`, which draws into every canvas while the drawing is on, and receives the kind of the canvas.
+// Adds a drawer with `addDrawer(name, function(kind) ... end[, {owner = owner}])`, which draws into every canvas of 2D while the drawing is on, and receives the kind of the canvas. The views of 3D take the drawers of `graphics3d.addDebugDrawer`.
 int DebugBinding::addDrawer(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     luaL_argcheck(L, !name.empty(), 1, "a drawing needs a name");
@@ -136,8 +136,9 @@ int DebugBinding::addDrawer(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
     haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](const haylen::debug::DebugDrawClient& target) {
-        if (function->push(main)) {
-            lua::Stack::push(main, haylen::core::EnumNames<haylen::debug::DrawingDestination>::name(target.getDestination()));
+        const haylen::debug::DrawingDestination destination = target.getDestination();
+        if (destination != haylen::debug::DrawingDestination::View && function->push(main)) {
+            lua::Stack::push(main, haylen::core::EnumNames<haylen::debug::DrawingDestination>::name(destination));
             lua::Runtime::protectedCall(main, 1, 0);
         }
     });

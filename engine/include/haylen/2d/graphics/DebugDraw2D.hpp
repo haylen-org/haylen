@@ -29,6 +29,9 @@ class DebugDraw2D final : public debug::DebugDrawProvider {
     void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) noexcept override;
     void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept override;
 
+    // A canvas draws its debug drawings over everything it holds, so it has no depth to test.
+    void setDepthTest(bool) noexcept override {}
+
   private:
     Renderer2D& renderer;
     DrawOrder order;

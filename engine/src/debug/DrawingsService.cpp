@@ -47,4 +47,8 @@ void DrawingsService::toggle() noexcept {
     plugin.toggleDrawings();
 }
 
+void DrawingsService::draw(DebugDrawClient target) {
+    plugin.draw(target);
+}
+
 } // namespace haylen::debug

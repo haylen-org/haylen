@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `351be2aa065a8a9e4b35c1debf1168d1d022c873aab06295c72648ba8e826877`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `c87b8a6d568076ac1e655b2d184ea1ef0a32494ca1192f414339deb0538028c8`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class DebugDrawProvider {
     virtual void drawCircle(math::Vec3 center, float radius, math::Color color) noexcept = 0;
     virtual void drawRing(math::Vec3 center, float radius, float thickness, math::Color color) noexcept = 0;
     virtual void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept = 0;
+    virtual void setDepthTest(bool enabled) noexcept = 0;
 
   protected:
     DebugDrawProvider() = default;
@@ -82,8 +83,12 @@ class DebugDrawProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, DebugDrawClient::kName, "drawArc", {}}, [&]() noexcept { static_cast<DebugDrawProvider*>(self)->drawArc(core::ContractValues::fromC(center), radius, thickness, startAngle, endAngle, core::ContractValues::fromC(color)); });
     }
 
+    static void setDepthTestEntry(void* self, bool enabled) noexcept {
+        core::ContractGuard::call({core::ContractChecks::Thread::Frame, DebugDrawClient::kName, "setDepthTest", {}}, [&]() noexcept { static_cast<DebugDrawProvider*>(self)->setDepthTest(enabled); });
+    }
+
     [[nodiscard]] static const HaylenDebugDebugDrawTable& getTable() noexcept {
-        static constexpr HaylenDebugDebugDrawTable table{.getDestination = &DebugDrawProvider::getDestinationEntry, .getUnitSize = &DebugDrawProvider::getUnitSizeEntry, .drawLine = &DebugDrawProvider::drawLineEntry, .drawPolyline = &DebugDrawProvider::drawPolylineEntry, .drawOutline = &DebugDrawProvider::drawOutlineEntry, .drawCircle = &DebugDrawProvider::drawCircleEntry, .drawRing = &DebugDrawProvider::drawRingEntry, .drawArc = &DebugDrawProvider::drawArcEntry};
+        static constexpr HaylenDebugDebugDrawTable table{.getDestination = &DebugDrawProvider::getDestinationEntry, .getUnitSize = &DebugDrawProvider::getUnitSizeEntry, .drawLine = &DebugDrawProvider::drawLineEntry, .drawPolyline = &DebugDrawProvider::drawPolylineEntry, .drawOutline = &DebugDrawProvider::drawOutlineEntry, .drawCircle = &DebugDrawProvider::drawCircleEntry, .drawRing = &DebugDrawProvider::drawRingEntry, .drawArc = &DebugDrawProvider::drawArcEntry, .setDepthTest = &DebugDrawProvider::setDepthTestEntry};
         return table;
     }
 };

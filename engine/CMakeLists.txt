@@ -278,6 +278,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/CameraShake3D.cpp
   src/3d/graphics/CameraTransition3D.cpp
   src/3d/graphics/ContactShadows3D.cpp
+  src/3d/graphics/DebugDraw3D.cpp
+  src/3d/graphics/DebugLines3D.cpp
   src/3d/graphics/Deformations3D.cpp
   src/3d/graphics/DepthOfField3D.cpp
   src/3d/graphics/Denoiser3D.cpp
@@ -1300,6 +1302,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/present3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/debug3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")

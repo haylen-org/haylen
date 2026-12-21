@@ -306,6 +306,59 @@ TEST_F(Renderer3DLuaTest, DrawsTheInstancesOfThePassesOfTheViews) {
     EXPECT_NE(lua("graphics3d.addPass('shell', {material = graphics3d.newMaterial()})").find("The pass of 3D views \"shell\" needs at least one layer of the mesh instances it draws."), std::string::npos);
 }
 
+// A debug drawer draws its shapes as lines of one draw while its drawing is on, until its owner ends, its drawing draws only during its call, and its options take their checks.
+TEST_F(Renderer3DLuaTest, DrawsTheShapesOfTheDebugDrawers) {
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    const std::size_t plain = getStats().drawCalls;
+
+    // clang-format off
+    fixture.runLua(R"(
+        debugging = require('haylen.debug')
+        owner = {}
+        calls = 0
+        connection = graphics3d.addDebugDrawer('shapes', function(draw)
+            calls = calls + 1
+            kept = draw
+            draw:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 0, 0, 1))
+            draw:box(m.vec3(0, 0, 0), m.vec3(1, 1, 1), m.color(0, 1, 0, 1), {rotation = m.quat(), depthTest = false})
+            draw:sphere(m.vec3(0, 0, 0), 1, m.color(0, 0, 1, 1), {thickness = 3})
+            draw:circle(m.vec3(0, 0, 0), m.vec3(0, 1, 0), 1, m.color(1, 1, 1, 1))
+            draw:capsule(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
+            draw:cylinder(m.vec3(0, 0, 0), m.vec3(0, 2, 0), 0.5, m.color(1, 1, 1, 1))
+            draw:arrow(m.vec3(0, 0, 0), m.vec3(0, 0, -2), m.color(1, 1, 1, 1))
+        end, {owner = owner})
+    )");
+    // clang-format on
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("return tostring(calls)"), "0");
+
+    fixture.runLua("debugging.setDrawing('shapes', true)");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("return tostring(calls)"), "1");
+    EXPECT_EQ(getStats().drawCalls, plain + 1);
+    EXPECT_NE(lua("kept:line(m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1))").find("A debug drawing of 3D draws only during the call of its drawer."), std::string::npos);
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    EXPECT_EQ(lua("return tostring(calls) .. ' ' .. tostring(connection.connected)"), "1 false");
+    EXPECT_EQ(getStats().drawCalls, plain);
+
+    // clang-format off
+    fixture.runLua(R"(
+        graphics3d.addDebugDrawer('options', function(draw)
+            local _, rotation = pcall(draw.sphere, draw, m.vec3(0, 0, 0), 1, m.color(1, 1, 1, 1), {rotation = m.quat()})
+            local _, thickness = pcall(draw.line, draw, m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.color(1, 1, 1, 1), {thickness = 0})
+            optionErrors = rotation .. ' ' .. thickness
+        end)
+        debugging.setDrawing('options', true)
+    )");
+    // clang-format on
+    EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
+    const std::string errors = lua("return optionErrors");
+    EXPECT_NE(errors.find("Unknown option \"rotation\"."), std::string::npos);
+    EXPECT_NE(errors.find("The option \"thickness\" of a debug drawing of 3D must be a number of points above 0."), std::string::npos);
+}
+
 // A camera names its tone mapping, which a shader of the app adds under a name of its own and which leaves with its owner, reads the settings of its tone mapping and writes its colors in its output color space, and a shader that is no tone mapping or a name that one holds are refused.
 TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
     // clang-format off

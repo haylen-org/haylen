@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `de017f3a8d679bd5608aa3a108b6239ce1223cca1acc89608fde77f53be8fbf1`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8d4d6f7aa1b29c91cec2528155eb16115858c21c605d04b3460abade8ec76f95`.
 #pragma once
 
 #include <cstdint>
@@ -8,11 +8,12 @@
 #include "haylen/contract/c/HaylenDebug.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerClient.hpp"
 
 namespace haylen::debug {
 
-// The client of the service `haylen.debug.Drawings`, which calls the table of its provider. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds and `bounds2d` for the outlines of the sprites. A drawing is on or off by its name, and the drawers that plugins add draw it.
+// The client of the service `haylen.debug.Drawings`, which calls the table of its provider. The debug drawings, which draw over every canvas and view of the app by name while they are on, such as `physics2d` for the bodies of the physics worlds of 2D, `bounds2d` for the outlines of the sprites and `navigation3d` for the navigation meshes of 3D. A drawing is on or off by its name, and the drawers that plugins add draw it.
 class DrawingsClient final {
   public:
     static constexpr std::string_view kName = "haylen.debug.Drawings";
@@ -55,6 +56,12 @@ class DrawingsClient final {
 
     void toggle() const noexcept {
         table->toggle(self);
+    }
+
+    void draw(DebugDrawClient target) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->draw(self, target.getObject(), failure.getError());
+        failure.check(code, kName, "draw");
     }
 
   private:

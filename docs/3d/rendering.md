@@ -1036,6 +1036,24 @@ hero.layers = hero.layers | kSelected
 
 Each submesh of an instance draws with the material of the pass in place of its own, with the mesh, the transform, the tint, the level of detail, the skin and the morphs of the instance. The draws of a pass cast no shadow and take no outline and no mask of the post chain, and the draws of a pass that share a mesh join in one draw as the draws of the instances do. A view takes the passes in the order of their names, and a blocked connection keeps every view from drawing its pass.
 
+## Debug drawings
+
+A debug drawing shows what a system knows over the views of 3D while it is on, such as the navigation mesh and the paths of `navigation3d`, the bodies and contacts of `physics3d` or the targets that an app tracks. Each drawing has a name and drawers, and the renderer calls every drawer of a drawing that is on once for each view of the frame with the `DebugDraw3D` of that view. A drawer draws lines, boxes, spheres, circles, capsules, cylinders and arrows in meters, and each line keeps its thickness in points of the screen at every distance, so a far box reads as clearly as a near one. The drawings of 3D join the drawings of the debug plugin, so the key of the drawings, the console and [`debug.setDrawing`](../lua-api/debug.md#drawings) turn the drawings of 2D and 3D on together, by name. The function [`graphics3d.addDebugDrawer`](../lua-api/graphics3d.md#graphics3dadddebugdrawername-fn-options) adds a drawer in Lua, and `Renderer3D::addDebugDrawer` adds one in C++.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+graphics3d.addDebugDrawer('sensors', function(draw)
+    for _, sensor in ipairs(sensors) do
+        draw:circle(sensor.position, m.vec3(0, 1, 0), sensor.range, m.color(0.2, 1, 0.4, 1))
+        draw:line(sensor.position, sensor.target, m.color(1, 0.3, 0.2, 1), {thickness = 3, depthTest = false})
+    end
+end, {owner = self})
+```
+
+The lines draw unlit in one draw for each view, after the outlines and over the image of the view, through the camera without the jitter of its antialiasing, so they hold still. A line that tests its depth hides behind the surfaces in front of it, which needs the depth of the surfaces, so a line tests its depth only where the app keeps `screenEffects` or `transmission` in `graphics3d.features` and the device samples depth images, and otherwise draws over every surface, which the log says once. A line with `depthTest = false` always draws over every surface, as a marker that must stay in sight does. Captures draw no debug drawing. A frame that draws as many lines as the frame before it allocates nothing.
+
 ## Depth
 
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.

@@ -77,6 +77,7 @@ class Graphics3DPlugin final : public core::Plugin {
     std::shared_ptr<MeshComponent3D> mesh;
     core::Connection meshPicks;
     HaylenObject nodesObject{};
+    HaylenObject drawingsObject{};
 };
 
 } // namespace haylen::graphics3d

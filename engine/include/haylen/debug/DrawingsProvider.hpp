@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `f2899b9142a17d7027c031987eed9f8ad6a4fca2aaa1a8f92b40fe8065a4350d`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `045c6ae0454514106ef07ebcb695981f235237438ff23851627677b24b98ddd1`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DrawerClient.hpp"
 #include "haylen/debug/DrawingsClient.hpp"
 
@@ -42,6 +43,7 @@ class DrawingsProvider {
     virtual void disable(std::string_view name) noexcept = 0;
     [[nodiscard]] virtual bool isEnabled(std::string_view name) noexcept = 0;
     virtual void toggle() noexcept = 0;
+    virtual void draw(DebugDrawClient target) = 0;
 
   protected:
     DrawingsProvider() = default;
@@ -71,8 +73,12 @@ class DrawingsProvider {
         core::ContractGuard::call({core::ContractChecks::Thread::Frame, DrawingsClient::kName, "toggle", {}}, [&]() noexcept { static_cast<DrawingsProvider*>(self)->toggle(); });
     }
 
+    static HaylenResult drawEntry(void* self, HaylenObject target, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, DrawingsClient::kName, "draw", {}}, [&] { static_cast<DrawingsProvider*>(self)->draw(DebugDrawClient(target)); });
+    }
+
     [[nodiscard]] static const HaylenDebugDrawingsTable& getTable() noexcept {
-        static constexpr HaylenDebugDrawingsTable table{.add = &DrawingsProvider::addEntry, .remove = &DrawingsProvider::removeEntry, .enable = &DrawingsProvider::enableEntry, .disable = &DrawingsProvider::disableEntry, .isEnabled = &DrawingsProvider::isEnabledEntry, .toggle = &DrawingsProvider::toggleEntry};
+        static constexpr HaylenDebugDrawingsTable table{.add = &DrawingsProvider::addEntry, .remove = &DrawingsProvider::removeEntry, .enable = &DrawingsProvider::enableEntry, .disable = &DrawingsProvider::disableEntry, .isEnabled = &DrawingsProvider::isEnabledEntry, .toggle = &DrawingsProvider::toggleEntry, .draw = &DrawingsProvider::drawEntry};
         return table;
     }
 };

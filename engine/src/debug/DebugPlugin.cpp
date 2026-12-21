@@ -228,7 +228,7 @@ core::Connection DebugPlugin::addDrawer(std::string name, Drawer drawer, core::L
     return core::Connection(std::weak_ptr<core::Connection::Link>(entry));
 }
 
-// A drawer may add or remove drawers while it draws, so the loop walks a copy and skips the ones removed meanwhile, and the bounds come last, around everything the canvas holds. The copy goes back into a member, which keeps its capacity for the next canvas. A canvas that turns its debug drawings off, such as the one of the UI, gets none.
+// The bounds come last, around everything the canvas holds. A canvas that turns its debug drawings off, such as the one of the UI, gets none.
 void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& renderer) {
     if (drawings.empty() || !renderer.getCanvasOptions().debugDrawings) {
         return;
@@ -236,11 +236,24 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
 
     // The debug drawings draw over everything else the canvas holds and take no light.
     graphics2d::DebugDraw2D target(renderer, {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
+    draw(target.getClient());
+    if (drawings.contains(kBoundsDrawing)) {
+        renderer.drawBounds(*engine.getService<text::FontLibrary>().getDefaultFont(), kBoundsColor, kBoundsLabelSize);
+    }
+}
+
+// A drawer may add or remove drawers while it draws, so the loop walks a copy and skips the ones removed meanwhile. The copy goes back into a member, which keeps its capacity for the next drawing. Each drawer starts with the depth test of a view of 3D on.
+void DebugPlugin::draw(const debug::DebugDrawClient& target) {
+    if (drawings.empty()) {
+        return;
+    }
+
     std::vector<std::shared_ptr<DrawerEntry>> snapshot = std::exchange(drawerSnapshot, {});
     snapshot.assign(drawers.begin(), drawers.end());
     for (const std::shared_ptr<DrawerEntry>& entry : snapshot) {
         if (entry->isConnected() && !entry->blocked && drawings.contains(entry->name)) {
-            entry->drawer(target.getClient());
+            target.setDepthTest(true);
+            entry->drawer(target);
         }
     }
 
@@ -257,10 +270,6 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
         return true;
     });
     // clang-format on
-
-    if (drawings.contains(kBoundsDrawing)) {
-        renderer.drawBounds(*engine.getService<text::FontLibrary>().getDefaultFont(), kBoundsColor, kBoundsLabelSize);
-    }
 }
 
 void DebugPlugin::toggleDrawings() {

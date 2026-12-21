@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d5aa6102eee0f5716589f77f124cedc544fc4fc97135e91757c6e5c761591e2a`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `0c2664005933366145b10f38e35330684bed2367c45aa9725dbaeae6d6eae96e`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@ enum class DrawingDestination : std::uint32_t {
     World,
     Screen,
     Target,
+    View,
 };
 
 } // namespace haylen::debug
@@ -19,7 +20,7 @@ enum class DrawingDestination : std::uint32_t {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::debug::DrawingDestination> : EnumTable<haylen::debug::DrawingDestination> {
-    static constexpr std::array<Entry, 3> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}}};
+    static constexpr std::array<Entry, 4> kNames{{{"world", Value::World}, {"screen", Value::Screen}, {"target", Value::Target}, {"view", Value::View}}};
 };
 
 } // namespace haylen::core

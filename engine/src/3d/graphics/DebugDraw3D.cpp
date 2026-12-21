@@ -1,0 +1,188 @@
+#include "haylen/3d/graphics/DebugDraw3D.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <utility>
+
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Math.hpp"
+
+namespace haylen::graphics3d {
+
+void DebugDraw3D::begin(math::Vec3 cameraRight, math::Vec3 cameraUp) noexcept {
+    lines.clear();
+    right = cameraRight;
+    up = cameraUp;
+    depthTest = true;
+    full = false;
+}
+
+// A line with an end that is not a finite number has no place in the view, so it draws nothing.
+void DebugDraw3D::drawLine(math::Vec3 from, math::Vec3 to, math::Color color, const Style& style) noexcept {
+    if (!from.isFinite() || !to.isFinite() || !std::isfinite(style.thickness) || style.thickness <= 0.0F) {
+        return;
+    }
+
+    if (lines.size() == kMaxLines) {
+        full = true;
+        return;
+    }
+
+    lines.push_back({.from = from, .to = to, .color = color, .style = style});
+}
+
+void DebugDraw3D::drawBox(const math::Box3D& box, math::Color color, const Style& style) noexcept {
+    const math::Vec3 center = (box.min + box.max) * 0.5F;
+    drawBox(center, (box.max - box.min) * 0.5F, math::Quat::identity(), color, style);
+}
+
+// The corners count the sign of each half size in the bits of their index, so two corners share an edge when their indices differ in one bit.
+void DebugDraw3D::drawBox(math::Vec3 center, math::Vec3 halfExtents, const math::Quat& rotation, math::Color color, const Style& style) noexcept {
+    std::array<math::Vec3, 8> corners{};
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        const math::Vec3 corner{(index & 1U) != 0 ? halfExtents.x : -halfExtents.x, (index & 2U) != 0 ? halfExtents.y : -halfExtents.y, (index & 4U) != 0 ? halfExtents.z : -halfExtents.z};
+        corners[index] = center + rotation.rotate(corner);
+    }
+
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        for (std::size_t bit = 1; bit < corners.size(); bit <<= 1U) {
+            if ((index & bit) == 0) {
+                drawLine(corners[index], corners[index | bit], color, style);
+            }
+        }
+    }
+}
+
+void DebugDraw3D::drawSphere(math::Vec3 center, float radius, math::Color color, const Style& style) noexcept {
+    drawArcLines(center, math::Vec3::right(), math::Vec3::up(), radius, 0.0F, math::Math::kTau, color, style);
+    drawArcLines(center, math::Vec3::up(), math::Vec3{0.0F, 0.0F, 1.0F}, radius, 0.0F, math::Math::kTau, color, style);
+    drawArcLines(center, math::Vec3{0.0F, 0.0F, 1.0F}, math::Vec3::right(), radius, 0.0F, math::Math::kTau, color, style);
+}
+
+void DebugDraw3D::drawCircle(math::Vec3 center, math::Vec3 normal, float radius, math::Color color, const Style& style) noexcept {
+    const auto [first, second] = getAcross(normal);
+    drawArcLines(center, first, second, radius, 0.0F, math::Math::kTau, color, style);
+}
+
+void DebugDraw3D::drawCapsule(math::Vec3 from, math::Vec3 to, float radius, math::Color color, const Style& style) noexcept {
+    drawRound(from, to, radius, true, color, style);
+}
+
+void DebugDraw3D::drawCylinder(math::Vec3 from, math::Vec3 to, float radius, math::Color color, const Style& style) noexcept {
+    drawRound(from, to, radius, false, color, style);
+}
+
+// The caps of a capsule are two half circles across each end, which turn away from the other end.
+void DebugDraw3D::drawRound(math::Vec3 from, math::Vec3 to, float radius, bool caps, math::Color color, const Style& style) noexcept {
+    const math::Vec3 axis = to - from;
+    const auto [first, second] = getAcross(axis);
+    drawArcLines(from, first, second, radius, 0.0F, math::Math::kTau, color, style);
+    drawArcLines(to, first, second, radius, 0.0F, math::Math::kTau, color, style);
+    for (const math::Vec3 side : {first, second, first * -1.0F, second * -1.0F}) {
+        drawLine(from + side * radius, to + side * radius, color, style);
+    }
+
+    if (!caps) {
+        return;
+    }
+
+    const float length = axis.getLength();
+    const math::Vec3 along = length > 0.0F ? axis / length : math::Vec3::up();
+    drawArcLines(to, first, along, radius, 0.0F, math::Math::kPi, color, style);
+    drawArcLines(to, second, along, radius, 0.0F, math::Math::kPi, color, style);
+    drawArcLines(from, first, along * -1.0F, radius, 0.0F, math::Math::kPi, color, style);
+    drawArcLines(from, second, along * -1.0F, radius, 0.0F, math::Math::kPi, color, style);
+}
+
+void DebugDraw3D::drawArrow(math::Vec3 from, math::Vec3 to, math::Color color, const Style& style) noexcept {
+    drawLine(from, to, color, style);
+    const math::Vec3 axis = to - from;
+    const float length = axis.getLength();
+    if (!(length > 0.0F)) {
+        return;
+    }
+
+    const float head = std::min(length * 0.2F, kArrowHead);
+    const math::Vec3 back = to - axis * (head / length);
+    const auto [first, second] = getAcross(axis);
+    for (const math::Vec3 side : {first, second, first * -1.0F, second * -1.0F}) {
+        drawLine(to, back + side * (head * 0.5F), color, style);
+    }
+}
+
+void DebugDraw3D::drawArcLines(math::Vec3 center, math::Vec3 first, math::Vec3 second, float radius, float startAngle, float endAngle, math::Color color, const Style& style) noexcept {
+    if (!std::isfinite(radius) || radius <= 0.0F || !std::isfinite(startAngle) || !std::isfinite(endAngle)) {
+        return;
+    }
+
+    const float sweep = endAngle - startAngle;
+    const int count = std::clamp(static_cast<int>(std::ceil(std::fabs(sweep) / math::Math::kTau * static_cast<float>(kCircleLines))), 1, kCircleLines);
+    math::Vec3 previous = center + (first * math::Math::cos(startAngle) + second * math::Math::sin(startAngle)) * radius;
+    for (int step = 1; step <= count; ++step) {
+        const float angle = startAngle + sweep * static_cast<float>(step) / static_cast<float>(count);
+        const math::Vec3 next = center + (first * math::Math::cos(angle) + second * math::Math::sin(angle)) * radius;
+        drawLine(previous, next, color, style);
+        previous = next;
+    }
+}
+
+std::pair<math::Vec3, math::Vec3> DebugDraw3D::getAcross(math::Vec3 direction) noexcept {
+    const float length = direction.getLength();
+    const math::Vec3 normal = length > 0.0F && std::isfinite(length) ? direction / length : math::Vec3::up();
+    const math::Vec3 helper = std::fabs(normal.y) < 0.9F ? math::Vec3::up() : math::Vec3::right();
+    const math::Vec3 first = math::Vec3::cross(helper, normal);
+    const math::Vec3 unit = first / first.getLength();
+    return {unit, math::Vec3::cross(normal, unit)};
+}
+
+debug::DrawingDestination DebugDraw3D::getDestination() noexcept {
+    return debug::DrawingDestination::View;
+}
+
+// The thicknesses of a view are points of the screen, which hold one unit each.
+float DebugDraw3D::getUnitSize() noexcept {
+    return 1.0F;
+}
+
+void DebugDraw3D::drawLine(math::Vec3 from, math::Vec3 to, float thickness, math::Color color) noexcept {
+    drawLine(from, to, color, {.thickness = thickness, .depthTest = depthTest});
+}
+
+void DebugDraw3D::drawPolyline(std::span<const HaylenVec3> points, float thickness, math::Color color) noexcept {
+    drawPoints(points, false, thickness, color);
+}
+
+void DebugDraw3D::drawOutline(std::span<const HaylenVec3> points, float thickness, math::Color color) noexcept {
+    drawPoints(points, true, thickness, color);
+}
+
+void DebugDraw3D::drawPoints(std::span<const HaylenVec3> points, bool closed, float thickness, math::Color color) noexcept {
+    const Style style{.thickness = thickness, .depthTest = depthTest};
+    for (std::size_t index = 1; index < points.size(); ++index) {
+        drawLine(core::ContractValues::fromC(points[index - 1]), core::ContractValues::fromC(points[index]), color, style);
+    }
+
+    if (closed && points.size() > 2) {
+        drawLine(core::ContractValues::fromC(points.back()), core::ContractValues::fromC(points.front()), color, style);
+    }
+}
+
+// A view of 3D draws no filled shape, so a filled circle draws its edge.
+void DebugDraw3D::drawCircle(math::Vec3 center, float radius, math::Color color) noexcept {
+    drawArcLines(center, right, up, radius, 0.0F, math::Math::kTau, color, {.depthTest = depthTest});
+}
+
+void DebugDraw3D::drawRing(math::Vec3 center, float radius, float thickness, math::Color color) noexcept {
+    drawArcLines(center, right, up, radius, 0.0F, math::Math::kTau, color, {.thickness = thickness, .depthTest = depthTest});
+}
+
+void DebugDraw3D::drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) noexcept {
+    drawArcLines(center, right, up, radius, startAngle, endAngle, color, {.thickness = thickness, .depthTest = depthTest});
+}
+
+void DebugDraw3D::setDepthTest(bool enabled) noexcept {
+    depthTest = enabled;
+}
+
+} // namespace haylen::graphics3d

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `de4a1ec8f7a12a8bdad1460f55c6b4fe077171bebea59042e2f432d6db13c5f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `2b28735c99c1b6cdf786b51a8e4e0e6249028ccde4144c847c0f8092c4fcd616`.
 #pragma once
 
 #include <cstdint>
@@ -60,6 +60,10 @@ class DebugDrawClient final {
 
     void drawArc(math::Vec3 center, float radius, float thickness, float startAngle, float endAngle, math::Color color) const noexcept {
         table->drawArc(self, core::ContractValues::toC(center), radius, thickness, startAngle, endAngle, core::ContractValues::toC(color));
+    }
+
+    void setDepthTest(bool enabled) const noexcept {
+        table->setDepthTest(self, enabled);
     }
 
   private:

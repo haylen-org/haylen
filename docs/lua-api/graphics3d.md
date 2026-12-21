@@ -60,6 +60,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.tier()`](#graphics3dtier) | A string | [Effects](#effects) |
 | [`graphics3d.addEffect(name, effect, options)`](#graphics3daddeffectname-effect-options) | A `Connection` | [Effects](#effects) |
 | [`graphics3d.addPass(name, pass, options)`](#graphics3daddpassname-pass-options) | A `Connection` | [Passes](#passes) |
+| [`graphics3d.addDebugDrawer(name, fn, options)`](#graphics3dadddebugdrawername-fn-options) | A `Connection` | [Debug drawings](#debug-drawings) |
 | [`graphics3d.addToneMapping(name, shader, options)`](#graphics3daddtonemappingname-shader-options) | A `Connection` | [Tone mappings](#tone-mappings) |
 | [`graphics3d.addAntialiasing(name, antialiasing, options)`](#graphics3daddantialiasingname-antialiasing-options) | A `Connection` | [Antialiasing](#antialiasing) |
 | [`graphics3d.newTemporalAntialiasing(options)`](#graphics3dnewtemporalantialiasingoptions) | A new temporal antialiasing | [TemporalAntialiasing3D](#temporalantialiasing3d) |
@@ -2486,6 +2487,59 @@ local shell = graphics3d.newMaterial({model = 'unlit', baseColor = m.color(1, 0.
 local connection = graphics3d.addPass('selection', {material = shell, layers = 8}, {owner = self})
 crate.layers = 1 | 8
 ```
+
+## Debug drawings
+
+A debug drawing shows lines, boxes, spheres and arrows in meters over every 3D view while its drawing is on, such as the navigation mesh of `navigation3d` and the bodies of `physics3d`, as the [rendering guide](../3d/rendering.md#debug-drawings) explains. The drawings of 3D join the drawings of [`haylen.debug`](debug.md#drawings), so `debug.setDrawing`, the key of the drawings and the console turn them on and off by name.
+
+### graphics3d.addDebugDrawer(name, fn, options)
+
+Adds the function as a drawer of the drawing of the name and returns the `Connection` that removes it, while a blocked connection keeps it from drawing. While the drawing is on, the renderer calls `fn(draw)` once for each 3D view of the frame with the `DebugDraw3D` of that view. The drawer leaves with its owner, and without one it takes the default owner of the code that adds it.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the default owner | The owner that the drawer ends with. |
+
+An empty name raises `A debug drawing of 3D views needs a name, such as "navigation3d".`, and an unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local debugging = require('haylen.debug')
+local m = require('haylen.math')
+
+graphics3d.addDebugDrawer('targets', function(draw)
+    for _, target in ipairs(targets) do
+        draw:sphere(target.position, target.radius, m.color(1, 0.8, 0.2, 1))
+        draw:arrow(target.position, target.position + target.velocity, m.color(0.2, 0.8, 1, 1), {depthTest = false})
+    end
+end, {owner = self})
+debugging.setDrawing('targets', true)
+```
+
+## DebugDraw3D
+
+The drawing of one 3D view, which a drawer receives and which draws only during the call of its drawer. Every position is in meters in the world, and every shape draws as lines that keep their thickness in points of the screen at every distance. A drawing outside the call of its drawer raises `A debug drawing of 3D draws only during the call of its drawer. Draw in the function that "graphics3d.addDebugDrawer" calls.`
+
+Every method takes a last table of options, which every shape reads:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `thickness` | number | `2` | The thickness of the lines in points of the screen, above 0. |
+| `depthTest` | boolean | `true` | Whether the surfaces in front of a line hide it. A line that tests its depth needs the depth of the surfaces, which the features `screenEffects` or `transmission` of `graphics3d.features` keep, and without them the lines draw over every surface, which the log says once. |
+
+A thickness that is not above 0 raises `The option "thickness" of a debug drawing of 3D must be a number of points above 0.`, and an unknown option raises `Unknown option "<key>".`
+
+| Method | Draws |
+| --- | --- |
+| `draw:line(from, to, color, options)` | A line between two points. |
+| `draw:box(center, halfExtents, color, options)` | The twelve edges of a box, along the axes of the world unless the option `rotation`, a `Quat`, turns it. |
+| `draw:sphere(center, radius, color, options)` | Three circles of a sphere around its axes. |
+| `draw:circle(center, normal, radius, color, options)` | A circle in the plane that the normal faces. |
+| `draw:capsule(from, to, radius, color, options)` | A capsule between the centers of its caps, with a circle at each cap, four sides and the half circles of the caps. |
+| `draw:cylinder(from, to, radius, color, options)` | A cylinder between the centers of its ends, with a circle at each end and four sides. |
+| `draw:arrow(from, to, color, options)` | A line with a head at its end. |
+
+A view draws at most a million lines in a frame, leaves the rest out and says so once in the log. A line with an end that is not a finite number draws nothing.
 
 ## Tone mappings
 

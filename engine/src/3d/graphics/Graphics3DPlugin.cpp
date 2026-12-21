@@ -29,6 +29,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setName("3D graphics");
     definition.provide(*this);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
+    definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Graphics3DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Graphics3DPlugin::beginFrame>(core::Stages::kPreUpdate, {.before = {"haylen.text", "haylen.video"}, .after = {}});
     definition.hook<&Graphics3DPlugin::syncMeshes>(core::Stages::kPrepareRender);
@@ -41,6 +42,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer = std::make_unique<Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
+    renderer->setDrawings(debug::DrawingsClient(drawingsObject));
 
     // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
     const gpu::Device::PixelFormat format = renderer->getDepthFormat();
@@ -83,8 +85,9 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer->setPixelsPerPoint(engine.getWindow().getDpiScale());
 }
 
-// A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
+// The debug drawings fill the views that the app drew before the captures add views of their own. A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
 void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
+    renderer->drawDebug();
     renderer->drawCaptures();
     if (renderer->isReadingShaders()) {
         engine.getFrames().markIncomplete();

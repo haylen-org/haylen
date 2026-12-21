@@ -61,6 +61,9 @@ class Graphics3DBinding final {
     // Adds a pass that every 3D view draws under a name with `addPass(name, {material, point, layers}, {owner})`, which draws the mesh instances whose layers share a bit with `layers` once more with `material`, at the `point` `'surfaces'` or `'overlay'`, and returns the connection that removes it. The pass ends with its owner, and without one it takes the default owner.
     static int addPass(lua_State* L);
     static constexpr std::array<std::string_view, 3> kPassFields{"material", "point", "layers"};
+
+    // Adds a drawer to the debug drawing of a name for every 3D view with `addDebugDrawer(name, function(draw) ... end, {owner})`, which calls the function with the `DebugDraw3D` of each view while the drawing is on and returns the connection that removes it. The drawer ends with its owner, and without one it takes the default owner.
+    static int addDebugDrawer(lua_State* L);
     [[nodiscard]] static int pushOwner(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
