@@ -9,6 +9,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -22,8 +23,8 @@ class DatePickerTest : public ::testing::Test, public test::UiFixture {
     void SetUp() override {
         getFixture().device().setAccessibilityTreeWanted(true);
         localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-        catalog.add("en", core::Json::object());
-        catalog.add("de", core::Json::object());
+        catalog.add("en", core::JsonReader(core::Json::object(), "locale/texts.json"));
+        catalog.add("de", core::JsonReader(core::Json::object(), "locale/texts.json"));
         catalog.setLanguage("en");
     }
 

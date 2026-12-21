@@ -13,10 +13,14 @@ namespace haylen::core {
 
 JsonReader::JsonReader(const Json& root, std::string_view name) : value(&root), document(name) {}
 
-JsonReader::JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromScript) : value(&item), document(std::move(documentName)), path(std::move(itemPath)), table(fromScript) {}
+JsonReader::JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromFile) : value(&item), document(std::move(documentName)), path(std::move(itemPath)), file(fromFile) {}
+
+JsonReader JsonReader::fromSubject(const Json& root, std::string subject) {
+    return {root, std::move(subject), "", false};
+}
 
 JsonReader JsonReader::fromTable(const Json& root, std::string_view function) {
-    return {root, std::string(function), "", true};
+    return fromSubject(root, "table of \"" + std::string(function) + "\"");
 }
 
 Json JsonReader::parse(std::string_view text, std::string_view name) {
@@ -82,7 +86,7 @@ std::optional<JsonReader> JsonReader::find(std::string_view key) const {
         return std::nullopt;
     }
 
-    return JsonReader(*found, document, joinPath(key), table);
+    return JsonReader(*found, document, joinPath(key), file);
 }
 
 JsonReader JsonReader::item(std::size_t index) const {
@@ -91,7 +95,7 @@ JsonReader JsonReader::item(std::size_t index) const {
         throw std::invalid_argument(describeSubject() + " holds " + std::to_string(value->size()) + " items, so it has no item " + std::to_string(index) + ".");
     }
 
-    return {(*value)[index], document, path + "[" + std::to_string(index) + "]", table};
+    return {(*value)[index], document, path + "[" + std::to_string(index) + "]", file};
 }
 
 std::size_t JsonReader::size() const {
@@ -206,6 +210,10 @@ void JsonReader::fail(std::string_view needs) const {
     throw std::invalid_argument(describeSubject() + " needs " + std::string(needs) + ", not " + JsonValidator::quote(*value) + ".");
 }
 
+void JsonReader::failBecause(std::string_view reason) const {
+    throw std::invalid_argument(describeSubject() + " " + std::string(reason) + ".");
+}
+
 void JsonReader::failUnknownKey(std::string_view key) const {
     throw std::invalid_argument(describeSubject() + " has the unknown key \"" + std::string(key) + "\".");
 }
@@ -223,15 +231,15 @@ std::string JsonReader::describeSubject() const {
         return describeDocument();
     }
 
-    if (table) {
-        return "The key \"" + path + "\" of the table of \"" + document + "\"";
+    if (!file) {
+        return "The key \"" + path + "\" of the " + document;
     }
 
     return "The key \"" + path + "\" of \"" + document + "\"";
 }
 
 std::string JsonReader::describeDocument() const {
-    return (table ? "The table of \"" : "The file \"") + document + "\"";
+    return file ? "The file \"" + document + "\"" : "The " + document;
 }
 
 std::string JsonReader::joinPath(std::string_view key) const {

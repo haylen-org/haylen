@@ -18,6 +18,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/EventsClient.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Stages.hpp"
@@ -74,7 +75,7 @@ void LocalizationPlugin::addCatalogType(core::Engine& engine) {
         .reload = [this](const File& file, assets::Manager::Request& request) {
             LanguageFile fresh = LanguageFile::read(request.path, std::string_view(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size()));
             if (loadedFiles.contains(request.path)) {
-                catalog.add(fresh.language, fresh.texts);
+                catalog.add(fresh.language, core::JsonReader(fresh.texts, request.path));
             }
 
             *file = std::move(fresh);
@@ -220,7 +221,7 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
 std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> loaded) {
     std::vector<std::string> languages;
     for (std::size_t index = 0; index < loaded.size(); ++index) {
-        catalog.add(loaded[index]->language, loaded[index]->texts);
+        catalog.add(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
         loadedFiles.insert_or_assign(paths[index], loaded[index]);
         languages.push_back(loaded[index]->language);
     }

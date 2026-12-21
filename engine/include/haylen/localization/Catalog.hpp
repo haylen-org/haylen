@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
@@ -25,10 +26,10 @@ class Catalog final {
     static constexpr std::string_view kDirectionKey = "@direction";
 
     // Adds or merges a language table. Nested objects become dotted keys, and an object whose keys are only plural categories, `zero`, `one`, `two`, `few`, `many` and `other`, with always `other`, is a plural form. The `@direction` entry declares the direction of the language, which is left to right until a table declares otherwise. The first language added is the fallback language until the app names another.
-    void add(const std::string& name, const core::Json& table);
+    void add(const std::string& name, const core::JsonReader& table);
 
     // Replaces the texts of a language in a layer, such as the layer of a source of texts that a plugin added, which lies over the tables that `add` merged, key by key, while a layer of a higher number lies over one of a lower number. The table is read as `add` reads it, and it adds no language, so its texts show only while its language is the current or the fallback language.
-    void setLayer(std::uint64_t layer, const std::string& name, const core::Json& table);
+    void setLayer(std::uint64_t layer, const std::string& name, const core::JsonReader& table);
 
     // Removes every text of a layer, so the texts under it show again.
     void removeLayer(std::uint64_t layer);
@@ -106,10 +107,10 @@ class Catalog final {
 
     // A plural form holds only texts of plural categories, and always `other`.
     [[nodiscard]] static bool isPlural(const core::Json& value);
-    static void flatten(const std::string& path, const core::Json& value, std::size_t depth, Table& entries);
+    static void flatten(const core::JsonReader& value, std::size_t depth, Table& entries);
 
     // Adds the entries of a language table to the table of its language, and returns the direction that the table declares.
-    [[nodiscard]] static std::optional<text::Direction> read(const std::string& tag, const core::Json& table, Table& entries);
+    [[nodiscard]] static std::optional<text::Direction> read(const core::JsonReader& table, Table& entries);
     static void checkArguments(const core::Json& arguments);
     static void appendFormatted(std::string& text, std::string_view pattern, const core::Json& arguments);
     static void appendArgument(std::string& text, const core::Json& value);

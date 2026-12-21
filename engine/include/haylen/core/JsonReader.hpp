@@ -26,7 +26,10 @@ class JsonReader final {
     // A reader of the whole document, which must outlive the reader and every reader made from it. The name is how people know the document, such as its path in the package.
     JsonReader(const Json& root, std::string_view name);
 
-    // A reader of the table that a script hands the function, such as `assets.defineGroups`, whose sentences name the table, such as `The key "groups.ui[0]" of the table of "assets.defineGroups" needs a text, not 3.`.
+    // A reader of a document that is no file, whose sentences name it by the subject, the words after `the`, such as `The key "menu.play" of the localization table of "pt-BR" from the catalog source "remote-texts.Server" needs a text, not 3.`.
+    [[nodiscard]] static JsonReader fromSubject(const Json& root, std::string subject);
+
+    // A reader of the table that a script hands the function, such as `assets.defineGroups`, whose subject is `table of "assets.defineGroups"`.
     [[nodiscard]] static JsonReader fromTable(const Json& root, std::string_view function);
 
     // Parses the text of the document as `JsonValidator::parse` does, so a mistake of syntax names the document with its line and column.
@@ -150,6 +153,9 @@ class JsonReader final {
     // Throws `std::invalid_argument` with the sentence that says what the value needs, such as `a number between 0 and 1`, and shows the value that was given.
     [[noreturn]] void fail(std::string_view needs) const;
 
+    // Throws `std::invalid_argument` with the sentence that names the value and what is wrong with it, such as `nests deeper than 32 levels`.
+    [[noreturn]] void failBecause(std::string_view reason) const;
+
     // Throws `std::invalid_argument` with the sentence that names a key that the object does not take.
     [[noreturn]] void failUnknownKey(std::string_view key) const;
 
@@ -157,7 +163,7 @@ class JsonReader final {
     // The most keys that the sentence of an unknown key lists, beyond which a list would hide the key that was wrong.
     static constexpr std::size_t kListedKeys = 8;
 
-    JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromScript);
+    JsonReader(const Json& item, std::string documentName, std::string itemPath, bool fromFile);
 
     // The word that joins the item at index of a list of choices to the ones before it: nothing, a comma or `or`.
     [[nodiscard]] static std::string joiner(std::size_t index, std::size_t count);
@@ -171,8 +177,8 @@ class JsonReader final {
     std::string document;
     std::string path;
 
-    // Whether the document is a table of a script, which `document` names by the function it was handed to, instead of a file.
-    bool table = false;
+    // Whether the document is a file, which `document` names by its path, or a document that `document` names by its subject.
+    bool file = true;
 };
 
 } // namespace haylen::core

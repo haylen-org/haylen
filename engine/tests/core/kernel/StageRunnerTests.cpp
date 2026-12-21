@@ -14,6 +14,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
@@ -86,7 +87,7 @@ class StageRunnerTest : public ::testing::Test {
             }
 
             localization::Catalog& catalog = engine.getService<localization::Catalog>();
-            catalog.add("pt", Json{{"hello", "Olá"}});
+            catalog.add("pt", JsonReader(Json{{"hello", "Olá"}}, "locale/texts.json"));
             catalog.setLanguage("pt");
         }
 

@@ -52,8 +52,11 @@ class CatalogSourcesService final : public CatalogSourcesProvider {
     void forget(HaylenHandle source);
     [[nodiscard]] const Entry& find(HaylenHandle source) const;
 
+    // Names the texts of a language from a source after `the`, as the sentences of their mistakes do.
+    [[nodiscard]] static std::string describe(std::string_view tag, std::string_view name);
+
     // Reads the texts of a language as a language file of the package is read.
-    [[nodiscard]] static core::Json parse(std::string_view texts, std::string_view tag, std::string_view name);
+    [[nodiscard]] static core::Json parse(std::string_view texts, std::string_view subject);
 
     Catalog& catalog;
     core::LifetimesService* lifetimes = nullptr;

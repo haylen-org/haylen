@@ -31,22 +31,22 @@ bool Catalog::isPlural(const core::Json& value) {
 }
 
 // The depth is that of the entry, from 1 for the keys of the table itself, and the bound keeps a file that nests without end from exhausting the stack.
-void Catalog::flatten(const std::string& path, const core::Json& value, std::size_t depth, Table& entries) {
+void Catalog::flatten(const core::JsonReader& value, std::size_t depth, Table& entries) {
     if (depth > kMaxDepth) {
-        throw std::invalid_argument("The localization entry \"" + path + "\" nests deeper than " + std::to_string(kMaxDepth) + " levels.");
+        value.failBecause("nests deeper than " + std::to_string(kMaxDepth) + " levels");
     }
 
-    if (value.is_string() || isPlural(value)) {
-        entries[path] = value;
+    if (value.getValue().is_string() || isPlural(value.getValue())) {
+        entries[value.getPath()] = value.getValue();
         return;
     }
 
-    if (!value.is_object()) {
-        throw std::invalid_argument("The localization entry \"" + path + "\" must be text, a plural form or a group of entries.");
+    if (!value.isObject()) {
+        value.fail("a text, a plural form or a group of entries");
     }
 
-    for (const auto& [key, child] : value.items()) {
-        flatten(path + "." + key, child, depth + 1, entries);
+    for (const auto& [key, child] : value.getValue().items()) {
+        flatten(value.at(key), depth + 1, entries);
     }
 }
 
@@ -146,36 +146,33 @@ std::string Catalog::translatePseudo(std::string_view pattern) {
     return result;
 }
 
-std::optional<text::Direction> Catalog::read(const std::string& tag, const core::Json& table, Table& entries) {
-    if (!table.is_object()) {
-        throw std::invalid_argument("The localization table of \"" + tag + "\" must be a JSON object.");
-    }
-
+std::optional<text::Direction> Catalog::read(const core::JsonReader& table, Table& entries) {
+    table.requireObject();
     std::optional<text::Direction> direction;
-    if (const auto declared = table.find(kDirectionKey); declared != table.end()) {
-        direction = declared->is_string() ? core::EnumNames<text::Direction>::fromName(declared->get<std::string>()) : std::nullopt;
+    if (const std::optional<core::JsonReader> declared = table.find(kDirectionKey)) {
+        direction = core::EnumNames<text::Direction>::fromName(declared->readText());
         if (!direction || *direction == text::Direction::Auto) {
-            throw std::invalid_argument("The \"@direction\" of the localization table of \"" + tag + "\" must be \"leftToRight\" or \"rightToLeft\".");
+            declared->fail("\"leftToRight\" or \"rightToLeft\"");
         }
     }
 
-    for (const auto& [key, value] : table.items()) {
+    for (const auto& [key, value] : table.getValue().items()) {
         if (key != kDirectionKey) {
-            flatten(key, value, 1, entries);
+            flatten(table.at(key), 1, entries);
         }
     }
 
     return direction;
 }
 
-void Catalog::add(const std::string& name, const core::Json& table) {
+void Catalog::add(const std::string& name, const core::JsonReader& table) {
     if (name.empty()) {
         throw std::invalid_argument("A localization table needs a language.");
     }
 
     const std::string tag = LanguageTag::normalize(name);
     Table entries = tables.contains(tag) ? tables.find(tag)->second : Table{};
-    const std::optional<text::Direction> direction = read(tag, table, entries);
+    const std::optional<text::Direction> direction = read(table, entries);
     tables[tag] = std::move(entries);
 
     if (direction) {
@@ -193,14 +190,14 @@ void Catalog::add(const std::string& name, const core::Json& table) {
     resolveLanguage();
 }
 
-void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core::Json& table) {
+void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core::JsonReader& table) {
     if (name.empty()) {
         throw std::invalid_argument("A localization table needs a language.");
     }
 
     const std::string tag = LanguageTag::normalize(name);
     Table entries;
-    const std::optional<text::Direction> direction = read(tag, table, entries);
+    const std::optional<text::Direction> direction = read(table, entries);
 
     auto place = std::ranges::lower_bound(layers, layer, {}, &Layer::number);
     if (place == layers.end() || place->number != layer) {

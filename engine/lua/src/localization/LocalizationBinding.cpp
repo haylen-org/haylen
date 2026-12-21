@@ -12,6 +12,8 @@
 
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/DateFormat.hpp"
 #include "haylen/localization/LanguageTag.hpp"
@@ -34,7 +36,9 @@ haylen::localization::Catalog& LocalizationBinding::getCatalog(lua_State* L) {
 }
 
 int LocalizationBinding::add(lua_State* L) {
-    getCatalog(L).add(lua::Stack::read<std::string>(L, 1), lua::JsonConverter::read(L, 2));
+    const std::string language = lua::Stack::read<std::string>(L, 1);
+    const haylen::core::Json table = lua::JsonConverter::read(L, 2);
+    getCatalog(L).add(language, haylen::core::JsonReader::fromTable(table, "localization.add"));
     return 0;
 }
 
