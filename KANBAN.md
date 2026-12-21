@@ -13621,7 +13621,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** Dois passos no `main`: o serviço `haylen.platform.NativeViews` do contrato e o tipo de nó `nativeView` da UI, com o espaço reservado, a vida que atravessa as reconstruções, o compositor que envia o quadro, o recorte, a opacidade e as regiões de toque, a opção `exclusive`, `node:callAsync` e os testes com um provedor falso, e `docs/ui/native-views.md`. As margens e as capas dos plugins ficam na classe `platform::NativeOverlays`. Faltam o modo de stream, as faixas sobrepostas do compositor, o raio do recorte e o teste PLG-032.
+- **Progress:** Escrito no `main`: o serviço `haylen.platform.NativeViews` do contrato (versão 99) com o empilhamento `overlays` ou `above`, as camadas de sobreposição que recebem a GUI desenhada por cima de uma vista nativa, o tipo de nó `nativeView` com o espaço reservado, a vida que atravessa as reconstruções, o compositor com o quadro, o recorte com raios, a opacidade, a camada e as regiões de toque, os modos de textura e de stream com o ponteiro, as teclas e o texto, `node:callAsync`, os testes com um provedor falso, o teste PLG-032 e `docs/ui/native-views.md`. Falta as camadas de UI de plugins entrarem nas sobreposições pelos mesmos painéis das GUIs. Os provedores de cada plataforma estão nos [KB-502](#kb-502) a [KB-505](#kb-505).
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-495](#kb-495), [KB-499](#kb-499), [KB-500](#kb-500), Bloco 10 do contrato de plugins
 
