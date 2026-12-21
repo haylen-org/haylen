@@ -828,7 +828,7 @@ scene.push({
 
 ## Animator2D
 
-An `Animator2D` plays the clips of a skeleton on a [`Pose2D`](#pose2d) in layers. Each layer plays one clip with a weight, crossfades from the clip it played before, and mixes over the layers under it, so a walk on one layer and a wave on another mix. Every update advances the layers, poses the pose from its rest pose, solves the constraints and computes the world transforms, then reports the events the layers passed, in layer order. Layers are numbered from 1 to 32, and a layer below 1 raises an argument error that says `layers are numbered from one`.
+An `Animator2D` plays the clips of a skeleton on a [`Pose2D`](#pose2d) in layers. Each layer plays one clip with a weight, crossfades from the clip it played before, and mixes over the layers under it, so a walk on one layer and a wave on another mix. Every update advances the layers, poses the pose from its rest pose, solves the constraints and computes the world transforms, then reports the events the layers passed, in layer order. Layers are numbered from 1 to 32, and a layer below 1 raises an argument error that says `layers are numbered from one`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which keeps its layers by step and poses the pose when it restores one.
 
 ### animation2d.newAnimator(pose)
 

@@ -11,6 +11,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -148,6 +149,7 @@ std::shared_ptr<haylen::animation::StateGraphPlayer::Target> Animator2DBinding::
 void Animator2DBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::animation2d::Animator2D>(L).property("pose", &lua::Binding::native<&pose>).property("playing", &lua::Binding::native<&playing>).function("play", &lua::Binding::native<&play>).function("stop", &lua::Binding::native<&stop>).function("setLayerWeight", &lua::Binding::native<&setLayerWeight>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("layerClip", &lua::Binding::native<&layerClip>).function("layerTime", &lua::Binding::native<&layerTime>).function("setLayerTime", &lua::Binding::native<&setLayerTime>).function("update", &lua::Binding::native<&update>).function("sample", &lua::Binding::native<&sample>).function("on", &lua::Binding::native<&on>).install();
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<haylen::animation2d::Animator2D>::kName, &makeTarget);
+    lua::SnapshotSubjects::add<haylen::animation2d::Animator2D>(L);
 }
 
 } // namespace haylen::lua::animation2d

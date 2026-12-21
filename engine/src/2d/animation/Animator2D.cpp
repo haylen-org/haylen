@@ -1,6 +1,8 @@
 #include "haylen/2d/animation/Animator2D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -36,6 +38,79 @@ void Animator2D::play(std::string_view clip, const PlayOptions& options) {
     layer.current = std::move(player);
     layer.fade = 0.0F;
     layer.fadeDuration = options.fade;
+}
+
+void Animator2D::save(State& state) const {
+    state.layers.resize(layers.size());
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+        const Layer& layer = layers[index];
+        State::Layer& saved = state.layers[index];
+        savePlayer(layer.current, saved.current, saved.currentPlayer);
+        savePlayer(layer.previous, saved.previous, saved.previousPlayer);
+        saved.fade = layer.fade;
+        saved.fadeDuration = layer.fadeDuration;
+        saved.weight = layer.weight;
+    }
+}
+
+void Animator2D::savePlayer(const std::unique_ptr<ClipPlayer2D>& player, std::string& clip, std::optional<ClipPlayer2D::State>& saved) {
+    if (!player) {
+        clip.clear();
+        saved.reset();
+        return;
+    }
+
+    clip = player->getClip().name;
+    saved = player->save();
+}
+
+// The players of the clips that the layers play already keep playing, so a restore makes a player only for a clip that changed since the save.
+void Animator2D::restore(const State& state) {
+    layers.resize(state.layers.size());
+    for (std::size_t index = 0; index < layers.size(); ++index) {
+        const State::Layer& saved = state.layers[index];
+        Layer& layer = layers[index];
+        restorePlayer(layer.current, saved.current, saved.currentPlayer);
+        restorePlayer(layer.previous, saved.previous, saved.previousPlayer);
+        layer.fade = saved.fade;
+        layer.fadeDuration = saved.fadeDuration;
+        layer.weight = saved.weight;
+    }
+
+    sample();
+}
+
+void Animator2D::restorePlayer(std::unique_ptr<ClipPlayer2D>& player, const std::string& clip, const std::optional<ClipPlayer2D::State>& saved) const {
+    if (!saved) {
+        player.reset();
+        return;
+    }
+
+    if (!player || player->getClip().name != clip) {
+        player = std::make_unique<ClipPlayer2D>(pose->getSkeletonPointer(), clip, ClipPlayer2D::Options{});
+    }
+
+    player->restore(*saved);
+}
+
+std::uint64_t Animator2D::computeStateHash() const {
+    core::Fnv1a<std::uint64_t> hash;
+    for (const Layer& layer : layers) {
+        for (const ClipPlayer2D* player : {layer.current.get(), layer.previous.get()}) {
+            hash.mix(player != nullptr ? 1U : 0U);
+            if (player != nullptr) {
+                hash.mix(static_cast<std::uint64_t>(player->getClip().name.size()));
+                hash.mix(player->getClip().name);
+                player->save().mix(hash);
+            }
+        }
+
+        hash.mix(std::bit_cast<std::uint32_t>(layer.fade));
+        hash.mix(std::bit_cast<std::uint32_t>(layer.fadeDuration));
+        hash.mix(std::bit_cast<std::uint32_t>(layer.weight));
+    }
+
+    return hash.getValue();
 }
 
 void Animator2D::stop(std::size_t layer) {

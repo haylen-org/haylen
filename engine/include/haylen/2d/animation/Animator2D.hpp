@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,6 +27,21 @@ class Animator2D final {
         std::size_t layer = 0;
         animation::Loop loop = animation::Loop::Loop;
         float fade = 0.0F;
+    };
+
+    // The state of the layers for the snapshots of a simulation: the clip that each layer plays and the clip it fades from, by name, with the place of their players, the fade and the weight.
+    struct State {
+        struct Layer {
+            std::string current{};
+            std::optional<ClipPlayer2D::State> currentPlayer{};
+            std::string previous{};
+            std::optional<ClipPlayer2D::State> previousPlayer{};
+            float fade = 0.0F;
+            float fadeDuration = 0.0F;
+            float weight = 1.0F;
+        };
+
+        std::vector<Layer> layers{};
     };
 
     class StateGraphTarget;
@@ -61,6 +78,15 @@ class Animator2D final {
     // Poses the pose from the rest pose and the layers at their current times, without advancing them.
     void sample();
 
+    // Copies the state of the layers into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
+    void save(State& state) const;
+
+    // Takes the layers back to a state that `save` copied, playing again by name the clips that it names, and poses the pose at it, without the events between. Throws `std::invalid_argument` for a clip that the skeleton lacks.
+    void restore(const State& state);
+
+    // Hashes the state of the layers in a fixed order, the numbers by their bits.
+    [[nodiscard]] std::uint64_t computeStateHash() const;
+
     // Whether a layer plays a clip that loops or has not reached its end, or still fades out the one before.
     [[nodiscard]] bool isPlaying() const noexcept;
 
@@ -86,6 +112,10 @@ class Animator2D final {
     };
 
     [[nodiscard]] Layer& getLayer(std::size_t index);
+
+    // Saves a player of a layer, or nothing for no player.
+    static void savePlayer(const std::unique_ptr<ClipPlayer2D>& player, std::string& clip, std::optional<ClipPlayer2D::State>& saved);
+    void restorePlayer(std::unique_ptr<ClipPlayer2D>& player, const std::string& clip, const std::optional<ClipPlayer2D::State>& saved) const;
 
     std::shared_ptr<Pose2D> pose;
     std::vector<Layer> layers;

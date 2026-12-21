@@ -327,6 +327,18 @@ animator:addScriptNode('gait', {
 
 A node costs one Lua call in every frame, so a crowd of characters sets the weights of its layers with `animator:fadeLayer` only when what drives them changes, or poses its characters with a [pose batch](#crowds), instead of a script node for each one. C++ adds the same node with `Animation3DPlugin::addScriptNode` and an `animation3d::ScriptNode3D`, whose function writes the weights into a span, without Lua.
 
+## Rolling an animator back
+
+A simulation that rolls back, such as a game of rollback over the network, adds each animator to the [snapshots](../lua-api/snapshots.md) as a part. The snapshots keep, for every step, the clip that the animator names, how the next clip starts, the time of its clip and the weight, the fade and the time of each layer, and a restore takes them back without the events between, starting the clip again only when another one plays. The next update writes the pose and the nodes of that state, and the steps after the restore pass the same events as the first time. A restore takes back the weights and players of the layers that the app added and never adds or removes one, so an animator with other layers refuses the state.
+
+```lua
+local snapshots = require('haylen.snapshots')
+
+snapshots.add('hero', animator, {owner = self})
+```
+
+C++ joins an animator through `core::StatePart<animation3d::Animator3D>`, which keeps the states of the steps without allocating once each one grew to its size.
+
 ## Nodes that follow a bone
 
 A bone attachment is a component of the type `boneAttachment` that places its node at a bone of a pose, so a sword follows a hand or a hat follows a head. In the late phase of the frame, after every animator moved, it finds the nearest animator above its node and places the node where the bone of the pose of that animator stands, moved and turned by its offset in the space of the bone. The node may lie anywhere under the animator, since the attachment works through the space of its parent.

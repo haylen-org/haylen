@@ -1,6 +1,7 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <memory>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "3d/animation/AnimatorComponent3D.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::animation3d {
 
@@ -190,6 +192,95 @@ void Animator3D::fadeLayer(std::string_view name, float weight, float seconds) {
     }
 
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
+}
+
+void Animator3D::save(State& state) const {
+    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    state.clip = animator.clip;
+    state.options = animator.options;
+    state.player = animator.player ? std::optional(animator.player->save()) : std::nullopt;
+    state.layers.resize(animator.layers.size());
+    for (std::size_t index = 0; index < animator.layers.size(); ++index) {
+        const AnimatorComponent3D::Layer& layer = animator.layers[index];
+        State::Layer& saved = state.layers[index];
+        saved.name = layer.name;
+        saved.weight = layer.settings.weight;
+        saved.target = layer.target;
+        saved.rate = layer.rate;
+        saved.player = layer.player ? std::optional(layer.player->save()) : std::nullopt;
+    }
+}
+
+// The layers are what the app set up, so a restore takes back their weights and players and never adds or removes one.
+void Animator3D::restore(const State& state) {
+    AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    const bool sameLayers = std::ranges::equal(animator.layers, state.layers, [](const AnimatorComponent3D::Layer& layer, const State::Layer& saved) { return layer.name == saved.name; });
+    if (!sameLayers) {
+        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.");
+    }
+
+    // Every clip that plays in the state, of the layers and then of the animator, must be one the animator holds.
+    for (std::size_t index = 0; index <= animator.layers.size(); ++index) {
+        const bool ofLayer = index < animator.layers.size();
+        const std::string& clip = ofLayer ? animator.layers[index].settings.clip : state.clip;
+        const bool plays = ofLayer ? state.layers[index].player.has_value() : state.player.has_value();
+        if (plays && !animator.findClip(clip)) {
+            throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + clip + "\", which plays in the state it restores. Add the clip to the animator first.");
+        }
+    }
+
+    animator.options = state.options;
+    const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
+    if (animator.clip != state.clip || (state.player && playsAnother)) {
+        animator.clip = state.clip;
+        animator.start();
+    }
+    if (state.player) {
+        animator.player->restore(*state.player);
+    }
+
+    for (std::size_t index = 0; index < animator.layers.size(); ++index) {
+        AnimatorComponent3D::Layer& layer = animator.layers[index];
+        const State::Layer& saved = state.layers[index];
+        layer.settings.weight = saved.weight;
+        layer.target = saved.target;
+        layer.rate = saved.rate;
+        if (saved.player) {
+            if (!layer.player) {
+                animator.startLayer(layer);
+            }
+
+            layer.player->restore(*saved.player);
+        }
+    }
+}
+
+std::uint64_t Animator3D::computeStateHash() const {
+    const AnimatorComponent3D::Animator& animator = AnimatorComponent3D::find(component).animator;
+    core::Fnv1a<std::uint64_t> hash;
+    hash.mix(static_cast<std::uint64_t>(animator.clip.size()));
+    hash.mix(animator.clip);
+    hash.mix(std::bit_cast<std::uint32_t>(animator.options.speed));
+    hash.mix(static_cast<std::uint64_t>(animator.options.loop));
+    hash.mix(animator.options.paused ? 1U : 0U);
+    hash.mix(animator.options.time ? 1U : 0U);
+    hash.mix(std::bit_cast<std::uint32_t>(animator.options.time.value_or(0.0F)));
+    hash.mix(animator.player ? 1U : 0U);
+    if (animator.player) {
+        animator.player->save().mix(hash);
+    }
+
+    for (const AnimatorComponent3D::Layer& layer : animator.layers) {
+        hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));
+        hash.mix(std::bit_cast<std::uint32_t>(layer.target));
+        hash.mix(std::bit_cast<std::uint32_t>(layer.rate));
+        hash.mix(layer.player ? 1U : 0U);
+        if (layer.player) {
+            layer.player->save().mix(hash);
+        }
+    }
+
+    return hash.getValue();
 }
 
 core::Connection Animator3D::onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options) {

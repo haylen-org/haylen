@@ -272,6 +272,8 @@ Events fire as the layers pass them, and reach the listeners of `animator:on('ev
 
 A draw sends the slots in draw order as meshes of the atlas texture, through the skeleton renderer of the [graphics guide](graphics.md#skeletons). Neighbouring slots of one blend mode share a draw call, and lit canvases light them like other meshes. Posing and skinning run in C++ on the frame thread, and nothing allocates once the buffers of a pose, an animator and the renderer have grown.
 
+A game that rolls back its simulation, such as a fighting game over the network, adds the animator to the [snapshots](../lua-api/snapshots.md) with `snapshots.add('fighter', animator)`. The snapshots then keep, for every step, the clip of each layer and the clip it fades from by name, with their times, the fade and the weight, and a restore plays those clips again and poses the pose at once, without the events between, so the steps after it pass the same events as the first time. C++ joins an animator through `core::StatePart<animation2d::Animator2D>`.
+
 ```lua
 local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')

@@ -50,6 +50,12 @@ void ClipPlayer3D::setSpeed(float value) {
     playhead.setSpeed(value);
 }
 
+void ClipPlayer3D::restore(const State& state) {
+    playhead.restore(state.playhead);
+    paused = state.paused;
+    resample();
+}
+
 void ClipPlayer3D::update(float deltaSeconds) {
     if (emitting) {
         throw std::logic_error("A clip player cannot update from a listener of its own events.");

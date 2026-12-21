@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -11,6 +12,7 @@
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/Playhead.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::animation3d {
@@ -25,6 +27,17 @@ class ClipPlayer3D final {
 
         // The time to start at, which is the start of the clip, or its end while the speed is negative, without one.
         std::optional<float> time{};
+    };
+
+    // The time of the player and whether it is paused, which `save` copies and `restore` takes back for the snapshots of a simulation.
+    struct State {
+        animation::Playhead::State playhead{};
+        bool paused = false;
+
+        void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept {
+            playhead.mix(hash);
+            hash.mix(paused ? 1U : 0U);
+        }
     };
 
     // Throws `std::invalid_argument` for no clip, a speed that is not finite and a time outside the clip.
@@ -85,6 +98,13 @@ class ClipPlayer3D final {
     [[nodiscard]] std::span<const float> getValues() const noexcept {
         return values;
     }
+
+    [[nodiscard]] State save() const noexcept {
+        return {.playhead = playhead.save(), .paused = paused};
+    }
+
+    // Takes back a state that a player of the same clip saved and samples the clip at its time, without the events between.
+    void restore(const State& state);
 
     // Moves the time by `deltaSeconds` times the speed unless paused, samples the clip and then reports the events passed and the end of a clip that plays once. Allocates nothing once the events of one update fit what earlier updates held. Throws `std::invalid_argument` for a time step that is not finite or below zero, and `std::logic_error` when a listener of the player updates it.
     void update(float deltaSeconds);

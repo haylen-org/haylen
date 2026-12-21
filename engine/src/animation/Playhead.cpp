@@ -1,6 +1,7 @@
 #include "haylen/animation/Playhead.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace haylen::animation {
@@ -11,6 +12,31 @@ void Playhead::start(float clipDuration) noexcept {
     elapsed = 0.0F;
     finished = false;
     fresh = true;
+}
+
+Playhead::State Playhead::save() const noexcept {
+    return {.duration = duration, .loop = loop, .speed = speed, .finished = finished, .fresh = fresh, .phase = phase, .elapsed = elapsed};
+}
+
+void Playhead::restore(const State& state) noexcept {
+    duration = state.duration;
+    loop = state.loop;
+    speed = state.speed;
+    finished = state.finished;
+    fresh = state.fresh;
+    phase = state.phase;
+    elapsed = state.elapsed;
+    passed.clear();
+}
+
+void Playhead::State::mix(core::Fnv1a<std::uint64_t>& hash) const noexcept {
+    hash.mix(std::bit_cast<std::uint32_t>(duration));
+    hash.mix(static_cast<std::uint64_t>(loop));
+    hash.mix(std::bit_cast<std::uint32_t>(speed));
+    hash.mix(finished ? 1U : 0U);
+    hash.mix(fresh ? 1U : 0U);
+    hash.mix(std::bit_cast<std::uint32_t>(phase));
+    hash.mix(std::bit_cast<std::uint32_t>(elapsed));
 }
 
 float Playhead::getPeriod() const noexcept {

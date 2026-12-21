@@ -352,7 +352,7 @@ scene.push({
 
 ## Animator3D
 
-An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, over the rest pose of the bones that no clip moves, then its layers go over the pose in order, and the tracks of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
+An `Animator3D` is the handle of the `animator` component of a 3D node, which plays one of its clips by name in the update phase of the node trees. The tracks of the `position`, `rotation` and `scale` of bones of its skeleton move its pose, over the rest pose of the bones that no clip moves, then its layers go over the pose in order, and the tracks of nodes of its subtree, its own node included, move those nodes, found by their names when the clip starts. The [3D animation guide](../3d/animation.md#animators-on-nodes) explains how it works with the tree. Two handles of one animator compare equal with `==`. An animator joins [`haylen.snapshots`](snapshots.md) as a part with `snapshots.add(name, animator)`, which the [guide](../3d/animation.md#rolling-an-animator-back) explains. Once its component is removed, `valid` is `false` and every other member raises `The node "<path>" holds no "animator" component.`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -754,6 +754,8 @@ Keys that break the rules of a track raise a sentence that names the track and t
 | --- | --- |
 | `Unknown option "<key>".` | A table holds a key that its function does not take. |
 | `A track needs the property it animates, such as "position".` | A track has no `property`. |
+| `The animator of "<path>" holds other layers than the state it restores. Restore a state into an animator with the same layers, added in the same order.` | `snapshots.restore` takes an animator to a step when it held other layers. |
+| `The animator of "<path>" holds no clip named "<name>", which plays in the state it restores. Add the clip to the animator first.` | `snapshots.restore` takes an animator to a step that played a clip it no longer holds. |
 | `The "<property>" track of "<target>" has no keys, while a track needs at least one key.` | A track has no times. |
 | `The "<property>" track of "<target>" has key <key> at <time> seconds, before the key before it, while the times of a track never go back.` | The times of a track go back. |
 | `The "<property>" track of "<target>" holds <count> values, while its <keys> keys of <components> components need <needed>.` | The values do not fill the keys. |

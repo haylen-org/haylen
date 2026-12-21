@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -47,6 +48,22 @@ class Animator3D final {
         std::map<std::string, float, std::less<>> mask{};
         animation::Loop loop = animation::Loop::Loop;
         float speed = 1.0F;
+    };
+
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the place of the player of its clip, and the weight, the fade and the place of the player of each layer, in their order.
+    struct State {
+        struct Layer {
+            std::string name{};
+            float weight = 0.0F;
+            float target = 0.0F;
+            float rate = 0.0F;
+            std::optional<ClipPlayer3D::State> player{};
+        };
+
+        std::string clip{};
+        ClipPlayer3D::Options options{};
+        std::optional<ClipPlayer3D::State> player{};
+        std::vector<Layer> layers{};
     };
 
     class StateGraphTarget;
@@ -117,6 +134,15 @@ class Animator3D final {
 
     // Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a layer comes in and goes out without a jump. Throws `std::invalid_argument` for a name of no layer, a weight outside 0 to 1 and seconds that are not finite or below zero.
     void fadeLayer(std::string_view name, float weight, float seconds = 0.0F);
+
+    // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
+    void save(State& state) const;
+
+    // Takes the animator back to a state that `save` copied, starting again the clip that it names when another one plays, without the events between, and the next update writes the pose and the nodes of that state. Throws `std::invalid_argument` for a state of an animator with other layers, or that plays a clip that the animator no longer holds.
+    void restore(const State& state);
+
+    // Hashes the state of the animator in a fixed order, the numbers by their bits.
+    [[nodiscard]] std::uint64_t computeStateHash() const;
 
     // Calls the slot for each event that the playing clip or a clip of a layer passes and for the end of such a clip that plays once, after the update phase of the frame.
     core::Connection onEvent(core::Signal<const animation::Event&>::Slot slot, core::Signal<const animation::Event&>::Options options = {});

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/Playhead.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
 
 namespace haylen::animation2d {
@@ -28,6 +30,17 @@ class ClipPlayer2D final {
 
         // The time to start at, which is the start of the clip, or its end while the speed is negative, without one.
         std::optional<float> time{};
+    };
+
+    // The time of the player and whether it is paused, which `save` copies and `restore` takes back for the snapshots of a simulation.
+    struct State {
+        animation::Playhead::State playhead{};
+        bool paused = false;
+
+        void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept {
+            playhead.mix(hash);
+            hash.mix(paused ? 1U : 0U);
+        }
     };
 
     // Throws `std::invalid_argument` for no skeleton, a clip the skeleton lacks, a speed that is not finite and a time outside the clip.
@@ -81,6 +94,16 @@ class ClipPlayer2D final {
     }
 
     // Whether an update moves its time: it is not paused, not at the end of a clip that plays once, and its speed is not zero.
+    [[nodiscard]] State save() const noexcept {
+        return {.playhead = playhead.save(), .paused = paused};
+    }
+
+    // Takes back a state that a player of the same clip saved, without the events between.
+    void restore(const State& state) noexcept {
+        playhead.restore(state.playhead);
+        paused = state.paused;
+    }
+
     [[nodiscard]] bool isMoving() const noexcept {
         return !paused && !playhead.isFinished() && playhead.getSpeed() != 0.0F;
     }

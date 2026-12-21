@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -17,6 +18,7 @@
 #include "haylen/3d/animation/Track3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/StatePart.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
@@ -268,6 +270,61 @@ TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     }
 
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A simulation that rolls back takes the clip, the layers and their fades back to a step through the part of the animator, and the steps after it reach the same state as the first time, while the part allocates nothing once it kept a state of every step.
+TEST_F(Animator3DTest, RollsBackItsClipLayersAndFadesThroughAPartOfTheSnapshots) {
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = createTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    animator.addClip(hold("lift", {0.0F, 1.0F, 0.0F}));
+    animator.setClip("reach");
+    animator.addLayer("lift", {.clip = "lift", .weight = 0.0F});
+    core::StatePart<Animator3D> part(animator);
+
+    constexpr float kStep = 1.0F / 60.0F;
+    // clang-format off
+    const auto run = [&](std::uint64_t first, std::uint64_t last) {
+        for (std::uint64_t step = first; step < last; ++step) {
+            part.save(step);
+            if (step == 5) {
+                animator.fadeLayer("lift", 1.0F, 0.25F);
+            }
+            if (step == 12) {
+                animator.setClip("lift");
+            }
+
+            tree->getComponents().run(nodes::ComponentType::Phase::Update, kStep);
+        }
+    };
+    // clang-format on
+
+    run(0, 20);
+    const std::uint64_t ahead = animator.computeStateHash();
+    const float time = animator.getTime();
+    const float weight = animator.getLayerWeight("lift");
+    EXPECT_EQ(animator.getClip(), "lift");
+
+    part.restore(3);
+    EXPECT_EQ(animator.getClip(), "reach");
+    EXPECT_EQ(animator.getLayerWeight("lift"), 0.0F);
+    run(3, 20);
+    EXPECT_EQ(animator.computeStateHash(), ahead);
+    EXPECT_EQ(animator.getTime(), time);
+    EXPECT_EQ(animator.getLayerWeight("lift"), weight);
+
+    const test::AllocationTracker tracker;
+    for (std::uint64_t step = 14; step < 20; ++step) {
+        part.restore(step);
+        part.save(step);
+    }
+    EXPECT_EQ(tracker.getTotal(), 0U);
+
+    // A state keeps the layers of its animator, so an animator with other layers refuses it.
+    animator.removeLayer("lift");
+    EXPECT_THROW(part.restore(19), std::invalid_argument);
 }
 
 TEST_F(Animator3DTest, RefusesLayersItCannotPlay) {

@@ -57,6 +57,22 @@ TEST_F(Animator3DLuaTest, PlaysItsClipOnNodesAndBones) {
     EXPECT_EQ(lua("animator.clip = nil return tostring(animator.clip)"), "nil");
 }
 
+// An animator joins the snapshots as a part, which takes its clip and its time back to a step.
+TEST_F(Animator3DLuaTest, RollsBackItsClipAndTimeThroughTheSnapshots) {
+    // clang-format off
+    fixture.runLua(R"(
+        snapshots = require('haylen.snapshots')
+        snapshots.add('animator', animator)
+        animator:addClip(walk)
+        animator.loop = 'loop'
+    )");
+    // clang-format on
+    fixture.frames(10);
+    fixture.runLua("saved = snapshots.save(0) time = animator.time");
+    fixture.frames(20);
+    EXPECT_EQ(lua("snapshots.restore(0) return tostring(animator.time == time) .. ' ' .. tostring(snapshots.save(0) == saved) .. ' ' .. animator.clip"), "true true walk");
+}
+
 // The events of an animator reach listeners with owners once the update of every animator of the frame ends.
 TEST_F(Animator3DLuaTest, ReportsEventsToOwnedListeners) {
     // clang-format off

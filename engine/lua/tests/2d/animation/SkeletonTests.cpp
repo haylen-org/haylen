@@ -42,6 +42,31 @@ TEST_F(SkeletonLuaTest, PosesAndDrawsSkeletonsThroughAnimators) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(animation2d.newSkeleton, {bones = {{name = 'root', x = 'left'}}}, assets.load('hero.json', 'spriteAtlas2d')) return message:match('The key.*')"), "The key \"bones[0].x\" of \"animation2d.newSkeleton\" needs a number, not \"left\".");
 }
 
+TEST_F(SkeletonLuaTest, RollsBackTheLayersOfAnAnimatorThroughTheSnapshots) {
+    test::LuaFixture fixture = makeFixture();
+    // clang-format off
+    EXPECT_EQ(fixture.lua(R"(
+        animation2d = require('haylen.animation2d')
+        snapshots = require('haylen.snapshots')
+        hero = animation2d.newPose(require('haylen.assets').load('hero.skeleton'))
+        animator = animation2d.newAnimator(hero)
+        snapshots.add('animators', animator)
+        animator:play('wave')
+        snapshots.save(0)
+        animator:update(0.3)
+        animator:play('lift', {fade = 0.2})
+        animator:update(0.1)
+        local ahead = snapshots.save(1)
+        snapshots.restore(0)
+        local first = animator:layerClip(1) .. ' ' .. animator:layerTime(1)
+        animator:update(0.3)
+        animator:play('lift', {fade = 0.2})
+        animator:update(0.1)
+        return first .. ' ' .. tostring(snapshots.save(1) == ahead) .. ' ' .. animator:layerClip(1)
+    )"), "wave 0.0 true lift");
+    // clang-format on
+}
+
 TEST_F(SkeletonLuaTest, PlaysOneClipIntoAPose) {
     test::LuaFixture fixture = makeFixture();
     // clang-format off

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 #include "haylen/animation/Event.hpp"
 #include "haylen/animation/Loop.hpp"
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::animation {
 
@@ -14,6 +16,20 @@ class Playhead final {
   public:
     // A move that passes the clip many times finds the events of the last passes it makes, at most this many.
     static constexpr int kMaxReportedPasses = 3;
+
+    // Where a playhead stands and how it moves, which `save` copies and `restore` takes back, so the clip players of both dimensions keep their time in the snapshots of a simulation.
+    struct State {
+        float duration = 0.0F;
+        Loop loop = Loop::Loop;
+        float speed = 1.0F;
+        bool finished = false;
+        bool fresh = true;
+        float phase = 0.0F;
+        float elapsed = 0.0F;
+
+        // Mixes every value into a hash in a fixed order, the numbers by their bits.
+        void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
+    };
 
     // Starts a clip of the duration from its start, or from its end while the speed is negative.
     void start(float clipDuration) noexcept;
@@ -51,6 +67,11 @@ class Playhead final {
 
     // Moves the time by `amount` and keeps the indices of the events it passes, which `getPassed` returns until the next move. Returns whether a playhead of `Loop::Once` reached its end with this move. Allocates nothing once the events of one move fit what earlier moves held.
     [[nodiscard]] bool move(float amount, std::span<const Event> events);
+
+    [[nodiscard]] State save() const noexcept;
+
+    // Takes back a state that `save` copied, without passing the events between, so the next move finds the events as the saved playhead would.
+    void restore(const State& state) noexcept;
 
     [[nodiscard]] std::span<const std::size_t> getPassed() const noexcept {
         return passed;
