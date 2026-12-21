@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c3cdbdcf7a520f78972e405bdfa2c4f49b7a85e550edfee63928a28d5074d9d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `21b7715391d21b922d8385d41d4168855bc504db244210f349fd23933c306d9e`.
 #pragma once
 
 #include <array>
@@ -328,6 +328,22 @@ class SessionClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->requestFrameRate(self, rate, failure.getError());
         failure.check(code, kName, "requestFrameRate");
+    }
+
+    void requestViewScale(float scale) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->requestViewScale(self, scale, failure.getError());
+        failure.check(code, kName, "requestViewScale");
+    }
+
+    [[nodiscard]] float getFoveation() const noexcept {
+        return table->getFoveation(self);
+    }
+
+    void setFoveation(float level) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setFoveation(self, level, failure.getError());
+        failure.check(code, kName, "setFoveation");
     }
 
     void close() const noexcept {

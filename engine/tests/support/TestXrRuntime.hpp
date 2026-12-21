@@ -20,7 +20,7 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     // The handles of the color and the depth of the image that both views draw into.
@@ -37,7 +37,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
         [[nodiscard]] xr::SessionClient::Frame beginFrame() override {
             ++runtime.begins;
-            return {.displayTime = static_cast<double>(runtime.begins) * 0.0125, .shouldRender = state != xr::SessionClient::State::Running, .viewCount = 2};
+            return {.displayTime = static_cast<double>(runtime.begins + runtime.missed) * 0.0125, .shouldRender = state != xr::SessionClient::State::Running, .viewCount = 2};
         }
 
         [[nodiscard]] xr::SessionClient::View getView(std::uint32_t index) override {
@@ -47,7 +47,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
 
             const float eye = index == 0 ? -0.032F : 0.032F;
             const xr::SessionClient::Pose pose{.position = math::Vec3{static_cast<float>(runtime.begins) + eye, 1.6F, 0.0F}, .orientation = math::Quat::identity()};
-            return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = 1.0F};
+            return {.pose = pose, .fov = {-0.8F, 0.8F, 0.8F, -0.8F}, .width = 1024, .height = 1024, .scale = scale};
         }
 
         // Both views draw into one image of the runtime, side by side, with its depth.
@@ -96,6 +96,27 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             rate = value;
         }
 
+        // The views take the scale from the next frame on.
+        void requestViewScale(float value) override {
+            if (!(value > 0.0F && value <= 1.0F)) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The scale of the views of the test runtime is above 0 and at most 1.");
+            }
+
+            scale = value;
+        }
+
+        [[nodiscard]] float getFoveation() noexcept override {
+            return foveation;
+        }
+
+        void setFoveation(float level) override {
+            if (!(level >= 0.0F && level <= 1.0F)) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The foveation of the test runtime is from 0 to 1.");
+            }
+
+            foveation = level;
+        }
+
         void close() noexcept override {
             runtime.closed = true;
         }
@@ -117,6 +138,8 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         core::ContractCallback events;
         xr::SessionClient::State state = xr::SessionClient::State::Idle;
         float rate = 72.0F;
+        float scale = 1.0F;
+        float foveation = 0.0F;
     };
 
     // The session that the app asked for last.
@@ -175,6 +198,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     int begins = 0;
     int ends = 0;
     int released = 0;
+    int missed = 0;
     bool closed = false;
 
   private:

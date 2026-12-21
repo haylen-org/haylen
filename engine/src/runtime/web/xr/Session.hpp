@@ -41,6 +41,9 @@ class Session final : public haylen::xr::SessionProvider {
     [[nodiscard]] float getOfferedFrameRate(std::uint32_t index) override;
     [[nodiscard]] float getFrameRate() noexcept override;
     void requestFrameRate(float rate) override;
+    void requestViewScale(float scale) override;
+    [[nodiscard]] float getFoveation() noexcept override;
+    void setFoveation(float level) override;
     void close() noexcept override;
     void release() noexcept override;
 

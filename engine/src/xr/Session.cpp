@@ -1,5 +1,7 @@
 #include "haylen/xr/Session.hpp"
 
+#include <cmath>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
@@ -48,6 +50,26 @@ void Session::requestFrameRate(float rate) const {
     }
 
     client.requestFrameRate(rate);
+}
+
+void Session::requestViewScale(float scale) const {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it takes no scale of its views.");
+    }
+
+    client.requestViewScale(scale);
+}
+
+float Session::getFoveation() const noexcept {
+    return client.isPresent() ? client.getFoveation() : 0.0F;
+}
+
+void Session::setFoveation(float level) const {
+    if (!client.isPresent()) {
+        throw std::logic_error("The session of XR ended, so it takes no foveation.");
+    }
+
+    client.setFoveation(level);
 }
 
 void Session::close() noexcept {
@@ -100,6 +122,7 @@ void Session::apply(const SessionClient::Event& event) {
 // The views and their images are read into storage that the next frames reuse, so a frame allocates nothing once the session drew its first one, and a frame that nobody sees asks for no image.
 void Session::beginFrame() {
     const SessionClient::Frame frame = client.beginFrame();
+    countFrame(frame.displayTime);
     displayTime = frame.displayTime;
     shown = frame.shouldRender;
     views.resize(frame.viewCount);
@@ -114,6 +137,23 @@ void Session::beginFrame() {
     }
 
     begun = true;
+}
+
+// A frame that shows later than one period of the frame rate after the frame before it missed the periods between them, which the person saw as the frame before reprojected.
+void Session::countFrame(double shownAt) noexcept {
+    ++stats.frames;
+    if (displayTime <= 0.0 || shownAt <= displayTime) {
+        return;
+    }
+
+    stats.frameSeconds = shownAt - displayTime;
+    const float rate = client.getFrameRate();
+    if (rate <= 0.0F) {
+        return;
+    }
+
+    const double periods = std::round(stats.frameSeconds * static_cast<double>(rate));
+    stats.missedFrames += periods > 1.0 ? static_cast<std::uint64_t>(periods) - 1 : 0;
 }
 
 void Session::endFrame() {

@@ -114,13 +114,41 @@ int SessionBinding::requestFrameRate(lua_State* L) {
     return 0;
 }
 
+int SessionBinding::requestViewScale(lua_State* L) {
+    lua::Userdata::check<haylen::xr::Session>(L, 1).requestViewScale(lua::Stack::read<float>(L, 2));
+    return 0;
+}
+
+int SessionBinding::foveation(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::xr::Session>(L, 1).getFoveation());
+    return 1;
+}
+
+int SessionBinding::setFoveation(lua_State* L) {
+    lua::Userdata::check<haylen::xr::Session>(L, 1).setFoveation(lua::Stack::read<float>(L, 3));
+    return 0;
+}
+
+// Answers `{frames, missedFrames, frameSeconds}` of the frames since the session began.
+int SessionBinding::stats(lua_State* L) {
+    const haylen::xr::Session::FrameStats& stats = lua::Userdata::check<haylen::xr::Session>(L, 1).getFrameStats();
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, static_cast<lua_Integer>(stats.frames));
+    lua_setfield(L, -2, "frames");
+    lua::Stack::push(L, static_cast<lua_Integer>(stats.missedFrames));
+    lua_setfield(L, -2, "missedFrames");
+    lua::Stack::push(L, stats.frameSeconds);
+    lua_setfield(L, -2, "frameSeconds");
+    return 1;
+}
+
 int SessionBinding::close(lua_State* L) {
     lua::Userdata::check<haylen::xr::Session>(L, 1).close();
     return 0;
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr

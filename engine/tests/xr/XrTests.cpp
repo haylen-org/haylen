@@ -149,6 +149,40 @@ TEST_F(XrTest, OpensTheSessionOnTheRuntimeAddedLastAndReadsItsFrameBeforeTheAppU
     EXPECT_THROW(session->requestFrameRate(60.0F), core::ContractError);
 }
 
+// The app lowers the size of the views and sets their foveation through the runtime, and the frames that show late count the periods of the frame rate that they missed.
+TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    const std::shared_ptr<Session> session = opening->session;
+    ASSERT_NE(session, nullptr);
+
+    session->requestViewScale(0.5F);
+    session->setFoveation(0.75F);
+    EXPECT_THROW(session->requestViewScale(0.0F), core::ContractError);
+    EXPECT_THROW(session->setFoveation(1.5F), core::ContractError);
+    fixture.frames(2);
+    ASSERT_EQ(session->getViews().size(), 2U);
+    EXPECT_FLOAT_EQ(session->getViews()[0].scale, 0.5F);
+    EXPECT_FLOAT_EQ(session->getFoveation(), 0.75F);
+    EXPECT_EQ(session->getFrameStats().frames, 2U);
+    EXPECT_EQ(session->getFrameStats().missedFrames, 0U);
+    EXPECT_NEAR(session->getFrameStats().frameSeconds, 0.0125, 1e-9);
+
+    runtime.missed = 3;
+    fixture.frames(1);
+    EXPECT_EQ(session->getFrameStats().frames, 3U);
+    EXPECT_EQ(session->getFrameStats().missedFrames, 3U);
+    EXPECT_NEAR(session->getFrameStats().frameSeconds, 0.05, 1e-9);
+}
+
 // A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.
 TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
     test::EngineFixture fixture;

@@ -4612,7 +4612,7 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", space, spaces: new Map(), names: new Map(), frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
@@ -4745,6 +4745,7 @@ class HaylenPageXr {
         const count = Math.min(pose.views.length, values.length / HaylenPageXr.kViewFloats);
         for (let index = 0; index < count; index++) {
             const view = pose.views[index];
+            view.requestViewportScale?.(entry.viewScale);
             const offset = index * HaylenPageXr.kViewFloats;
             HaylenPageXr.writePose(values, offset, view.transform);
             HaylenPageXr.writeFieldOfView(values, offset + 7, view.projectionMatrix);
@@ -4849,6 +4850,36 @@ class HaylenPageXr {
     frameRate(id) {
         const entry = this.sessions.get(id);
         return entry?.session?.frameRate ?? 0;
+    }
+
+    // The browser takes the scale in the viewports of the next frames, and answers 0 where its views take none.
+    requestViewScale(id, scale) {
+        if (typeof XRView === "undefined" || typeof XRView.prototype.requestViewportScale !== "function") {
+            return 0;
+        }
+
+        this.sessions.get(id).viewScale = scale;
+        return 1;
+    }
+
+    // The layer that the views draw into, the WebGL layer or the projection layer of WebGPU, whose fixed foveation is null where the device has none.
+    static layer(entry) {
+        return entry.binding === null ? entry.session?.renderState.baseLayer : entry.layer;
+    }
+
+    foveation(id) {
+        const entry = this.sessions.get(id);
+        return entry === undefined ? 0 : (HaylenPageXr.layer(entry)?.fixedFoveation ?? 0);
+    }
+
+    setFoveation(id, level) {
+        const layer = HaylenPageXr.layer(this.sessions.get(id));
+        if (layer === undefined || layer === null || layer.fixedFoveation === undefined || layer.fixedFoveation === null) {
+            return 0;
+        }
+
+        layer.fixedFoveation = level;
+        return 1;
     }
 
     requestFrameRate(id, rate) {

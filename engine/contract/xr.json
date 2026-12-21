@@ -298,6 +298,28 @@
           "parameters": [{"name": "rate", "type": "f32", "documentation": "The frames of each second, one of those that the runtime offers."}]
         },
         {
+          "name": "requestViewScale",
+          "documentation": "Asks the runtime to draw the views of the next frames at a share of their recommended size, which the `scale` of each view tells once the runtime took it, so an app that misses frames draws fewer pixels.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "scale", "type": "f32", "documentation": "The share of the recommended size, above 0 and at most 1."}]
+        },
+        {
+          "name": "getFoveation",
+          "documentation": "Returns how much the edges of the views lose of their resolution, from 0 for none to 1 for the most that the runtime offers.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "f32", "documentation": "The level of the foveation, 0 where the runtime has none."}
+        },
+        {
+          "name": "setFoveation",
+          "documentation": "Sets how much the edges of the views lose of their resolution, which the lenses of a headset blur anyway, so the GPU draws fewer pixels there, such as the fixed foveation of a headset.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [{"name": "level", "type": "f32", "documentation": "The level of the foveation, from 0 for none to 1 for the most that the runtime offers."}]
+        },
+        {
           "name": "close",
           "documentation": "Asks the runtime to end the session, which reports `stopping` and then `ended`.",
           "thread": "frame",

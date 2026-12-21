@@ -67,7 +67,7 @@ Returns the sessions of the app that have not ended, in the order the app asked 
 
 ## XrSession
 
-A session of XR. Its properties are read-only.
+A session of XR. Its properties are read-only, besides `foveation`.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -81,6 +81,7 @@ A session of XR. Its properties are read-only.
 | `views` | list | The views of the frame that the app updates, each `{position, orientation, fov, width, height, scale}`, with `position` a `Vec3` in meters, `orientation` a `Quat`, `fov` the table `{left, right, top, bottom}` of angles in radians from the direction the view looks along, and the size in pixels. The list is empty while the session does not run. |
 | `frameRate` | number | The frame rate of the session, or `0` where the runtime does not tell it. |
 | `frameRates` | list of numbers | The frame rates that the runtime offers, empty where it picks the rate itself. |
+| `foveation` | number | How much the edges of the views lose of their resolution, from `0` for none to `1` for the most that the runtime offers. Setting it raises the sentence of a runtime without foveation, such as `inline`. |
 
 The function [`graphics3d.renderSession`](graphics3d.md#graphics3drendersessionworld-session-camera-options) draws a world through the views of the session into the images that its runtime shows.
 
@@ -98,6 +99,20 @@ end
 ### session:requestFrameRate(rate)
 
 Asks the runtime for one of the rates of `frameRates`. A rate that the runtime does not offer raises its sentence.
+
+### session:requestViewScale(scale)
+
+Asks the runtime to draw the views of the next frames at a share of their recommended size, above `0` and at most `1`, which the `scale` of each view tells once the runtime took it. An app that misses frames lowers it, so the GPU draws fewer pixels. A runtime that keeps the size of its views raises its sentence.
+
+```lua
+if session:stats().missedFrames > 10 then
+    session:requestViewScale(0.8)
+end
+```
+
+### session:stats()
+
+Returns `{frames, missedFrames, frameSeconds}`: the frames that the session began, the periods of its frame rate in which the runtime showed no new frame of the app, and the seconds between the last two frames that it showed. The runtime shows the frame before again in a period that the app misses, so a count that grows means the app takes too long for the frame rate.
 
 ### session:close()
 
@@ -118,3 +133,5 @@ The sessions publish this event on [`haylen.events`](events.md#engine-events).
 | `An immersive session of XR is open already. Close it before you ask for another one.` | The function `xr.requestSessionAsync` asked for an immersive session while one is open. |
 | `The session of XR does not run, so it locates no space. Locate spaces while its state is "running", "visible" or "focused".` | The method `session:locate` ran on a session that does not run. |
 | `The session of XR ended, so it takes no frame rate.` | The method `session:requestFrameRate` ran on an ended session. |
+| `The session of XR ended, so it takes no scale of its views.` | The method `session:requestViewScale` ran on an ended session. |
+| `The session of XR ended, so it takes no foveation.` | The property `foveation` was set on an ended session. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `60086a29d2025eca277cd5b2bfd79efe7652e29c90f13356c44b0dd1dbe9ee0c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8ea79ddfe36a4fede56ad970019fbc30a8fc25be88f93a5746e51cc4b88a64bf`.
 #pragma once
 
 #include <array>
@@ -19,7 +19,7 @@ class SessionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 13> methods{{
+        static constexpr std::array<luaL_Reg, 16> methods{{
             {"getState", &getState},
             {"beginFrame", &beginFrame},
             {"getView", &getView},
@@ -30,6 +30,9 @@ class SessionClientBinding final {
             {"getOfferedFrameRate", &getOfferedFrameRate},
             {"getFrameRate", &getFrameRate},
             {"requestFrameRate", &requestFrameRate},
+            {"requestViewScale", &requestViewScale},
+            {"getFoveation", &getFoveation},
+            {"setFoveation", &setFoveation},
             {"close", &close},
             {"release", &release},
             {nullptr, nullptr},
@@ -147,6 +150,39 @@ class SessionClientBinding final {
             const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto rate = haylen::lua::Stack::read<float>(L, 2);
             client.requestFrameRate(rate);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int requestViewScale(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto scale = haylen::lua::Stack::read<float>(L, 2);
+            client.requestViewScale(scale);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getFoveation(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getFoveation();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int setFoveation(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::xr::SessionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto level = haylen::lua::Stack::read<float>(L, 2);
+            client.setFoveation(level);
             return 0;
         });
         // clang-format on

@@ -96,6 +96,18 @@ EM_JS(void, haylen_js_xr_request_frame_rate, (double id, double rate), {
     Module.haylenRuntime.page.xr.requestFrameRate(id, rate);
 });
 
+EM_JS(int, haylen_js_xr_request_view_scale, (double id, double scale), {
+    return Module.haylenRuntime.page.xr.requestViewScale(id, scale);
+});
+
+EM_JS(double, haylen_js_xr_foveation, (double id), {
+    return Module.haylenRuntime.page.xr.foveation(id);
+});
+
+EM_JS(int, haylen_js_xr_set_foveation, (double id, double level), {
+    return Module.haylenRuntime.page.xr.setFoveation(id, level);
+});
+
 EM_JS(void, haylen_js_xr_end, (double id), {
     Module.haylenRuntime.page.xr.end(id);
 });
@@ -195,6 +207,30 @@ void Session::requestFrameRate(float rate) {
     }
 
     haylen_js_xr_request_frame_rate(static_cast<double>(id), rate);
+}
+
+void Session::requestViewScale(float scale) {
+    if (!(scale > 0.0F && scale <= 1.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The scale of the views of a session is above 0 and at most 1.");
+    }
+
+    if (haylen_js_xr_request_view_scale(static_cast<double>(id), scale) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The views of WebXR in this browser take no scale, so they keep the size that the browser recommends.");
+    }
+}
+
+float Session::getFoveation() noexcept {
+    return static_cast<float>(haylen_js_xr_foveation(static_cast<double>(id)));
+}
+
+void Session::setFoveation(float level) {
+    if (!(level >= 0.0F && level <= 1.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The foveation of a session is from 0 to 1.");
+    }
+
+    if (haylen_js_xr_set_foveation(static_cast<double>(id), level) == 0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The layer of this session of WebXR has no fixed foveation on this device.");
+    }
 }
 
 // The page reports the states of the end after the call, as the browser ends the session.

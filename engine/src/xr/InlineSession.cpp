@@ -67,6 +67,14 @@ void InlineSession::requestFrameRate(float) {
     throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" takes no frame rate, since the window paces its sessions. Set the frame rate of the window instead.");
 }
 
+void InlineSession::requestViewScale(float) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" draws its view at the size of the window. Set the pixel density of the window instead.");
+}
+
+void InlineSession::setFoveation(float) {
+    throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The runtime \"inline\" draws into the window, which no lens blurs, so it has no foveation.");
+}
+
 // The session reports its end in the next update, so the app that closes it hears the states on the frame thread outside its own call.
 void InlineSession::close() noexcept {
     closing = true;

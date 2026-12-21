@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fe2b03281ab6833ece51581f10c26665e4aed9024ce05884e366e8bc7d47165`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `65b850d9355a1db4fff680085c96072bdff82ffff951babc300f3f2884529b17`.
 #pragma once
 
 #include <exception>
@@ -143,6 +143,39 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         // clang-format off
         runMethod("requestFrameRate", [&](lua_State* L) {
             haylen::lua::Stack::push(L, rate);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void requestViewScale(float scale) override {
+        // clang-format off
+        runMethod("requestViewScale", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, scale);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] float getFoveation() noexcept override {
+        float result{};
+        try {
+            // clang-format off
+            runMethod("getFoveation", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<float>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void setFoveation(float level) override {
+        // clang-format off
+        runMethod("setFoveation", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, level);
             callMethod(L, 1, 0);
         });
         // clang-format on

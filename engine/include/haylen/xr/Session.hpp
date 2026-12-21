@@ -93,6 +93,27 @@ class Session final {
     // Asks the runtime for one of the frame rates that it offers. Throws `core::ContractError` for a rate that it does not offer.
     void requestFrameRate(float rate) const;
 
+    // Asks the runtime to draw the views of the next frames at a share of their recommended size, above 0 and at most 1, which the `scale` of each view tells once the runtime took it. Throws `core::ContractError` for a scale outside that range or a runtime that keeps the size of its views, and `std::logic_error` for a session that ended.
+    void requestViewScale(float scale) const;
+
+    // How much the edges of the views lose of their resolution, from 0 for none to 1 for the most that the runtime offers, 0 where the runtime has no foveation.
+    [[nodiscard]] float getFoveation() const noexcept;
+
+    // Sets the foveation of the views, from 0 to 1. Throws `core::ContractError` for a level outside that range or a runtime without foveation, and `std::logic_error` for a session that ended.
+    void setFoveation(float level) const;
+
+    // The timing of the frames of the session since it began, from the times that the runtime shows them at.
+    struct FrameStats {
+        std::uint64_t frames = 0;
+        std::uint64_t missedFrames = 0;
+        double frameSeconds = 0.0;
+    };
+
+    // The frames that the session began, the frames of its frame rate that the runtime showed no new frame in, and the seconds between the last two frames that it showed.
+    [[nodiscard]] const FrameStats& getFrameStats() const noexcept {
+        return stats;
+    }
+
     // Asks the runtime to end the session, which reports `stopping` and then `ended`.
     void close() noexcept;
 
@@ -109,6 +130,7 @@ class Session final {
     static void open(const std::shared_ptr<Session>& session, const RuntimeClient& source, const RuntimeClient::Request& request, Listener value);
     void apply(const SessionClient::Event& event);
     void beginFrame();
+    void countFrame(double shownAt) noexcept;
     void endFrame();
 
     // Lets the runtime go without hearing anything more of it, which leaves the session ended.
@@ -134,6 +156,7 @@ class Session final {
     bool begun = false;
     std::vector<View> views;
     std::vector<Target> targets;
+    FrameStats stats;
 };
 
 } // namespace haylen::xr

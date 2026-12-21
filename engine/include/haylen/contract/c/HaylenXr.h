@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `d890e6e74ddd835e567684da765b5628b95b79f091bc8ccbbaec89a22f4ea9ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c5d01793052870c11015baaf3afb3399c923c641f1fe75b79bf5b43d044b5377`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -165,6 +165,12 @@ typedef struct HaylenXrSessionTable {
     float (*getFrameRate)(void* self);
     // Asks the runtime to run the session at one of the frame rates that it offers, which the session takes once the runtime changed it.
     HaylenResult (*requestFrameRate)(void* self, float rate, HaylenError* error);
+    // Asks the runtime to draw the views of the next frames at a share of their recommended size, which the `scale` of each view tells once the runtime took it, so an app that misses frames draws fewer pixels.
+    HaylenResult (*requestViewScale)(void* self, float scale, HaylenError* error);
+    // Returns how much the edges of the views lose of their resolution, from 0 for none to 1 for the most that the runtime offers.
+    float (*getFoveation)(void* self);
+    // Sets how much the edges of the views lose of their resolution, which the lenses of a headset blur anyway, so the GPU draws fewer pixels there, such as the fixed foveation of a headset.
+    HaylenResult (*setFoveation)(void* self, float level, HaylenError* error);
     // Asks the runtime to end the session, which reports `stopping` and then `ended`.
     void (*close)(void* self);
     // Ends the session without reporting anything more and lets the object go.

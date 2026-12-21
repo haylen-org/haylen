@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e948e09aefbdc85d4e53fc8d124ac619158a9e8dee49e3d2ad436bffef812524`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `bbfe7d1d23ab31f4147b9354947a5808e15a705aa689de4d88f8577f38ec11f9`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,9 @@ class SessionProvider {
     [[nodiscard]] virtual float getOfferedFrameRate(std::uint32_t index) = 0;
     [[nodiscard]] virtual float getFrameRate() noexcept = 0;
     virtual void requestFrameRate(float rate) = 0;
+    virtual void requestViewScale(float scale) = 0;
+    [[nodiscard]] virtual float getFoveation() noexcept = 0;
+    virtual void setFoveation(float level) = 0;
     virtual void close() noexcept = 0;
     virtual void release() noexcept = 0;
 
@@ -95,6 +98,18 @@ class SessionProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "requestFrameRate", {}}, [&] { static_cast<SessionProvider*>(self)->requestFrameRate(rate); });
     }
 
+    static HaylenResult requestViewScaleEntry(void* self, float scale, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "requestViewScale", {}}, [&] { static_cast<SessionProvider*>(self)->requestViewScale(scale); });
+    }
+
+    static float getFoveationEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "getFoveation", {}}, [&]() noexcept { return static_cast<SessionProvider*>(self)->getFoveation(); });
+    }
+
+    static HaylenResult setFoveationEntry(void* self, float level, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "setFoveation", {}}, [&] { static_cast<SessionProvider*>(self)->setFoveation(level); });
+    }
+
     static void closeEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SessionClient::kName, "close", {}}, [&]() noexcept { static_cast<SessionProvider*>(self)->close(); });
     }
@@ -104,7 +119,7 @@ class SessionProvider {
     }
 
     [[nodiscard]] static const HaylenXrSessionTable& getTable() noexcept {
-        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .locate = &SessionProvider::locateEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
+        static constexpr HaylenXrSessionTable table{.getState = &SessionProvider::getStateEntry, .beginFrame = &SessionProvider::beginFrameEntry, .getView = &SessionProvider::getViewEntry, .getTarget = &SessionProvider::getTargetEntry, .locate = &SessionProvider::locateEntry, .endFrame = &SessionProvider::endFrameEntry, .getFrameRateCount = &SessionProvider::getFrameRateCountEntry, .getOfferedFrameRate = &SessionProvider::getOfferedFrameRateEntry, .getFrameRate = &SessionProvider::getFrameRateEntry, .requestFrameRate = &SessionProvider::requestFrameRateEntry, .requestViewScale = &SessionProvider::requestViewScaleEntry, .getFoveation = &SessionProvider::getFoveationEntry, .setFoveation = &SessionProvider::setFoveationEntry, .close = &SessionProvider::closeEntry, .release = &SessionProvider::releaseEntry};
         return table;
     }
 };

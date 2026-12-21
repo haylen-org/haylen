@@ -40,6 +40,13 @@ class InlineSession final : public SessionProvider {
     }
 
     void requestFrameRate(float rate) override;
+    void requestViewScale(float scale) override;
+
+    [[nodiscard]] float getFoveation() noexcept override {
+        return 0.0F;
+    }
+
+    void setFoveation(float level) override;
     void close() noexcept override;
     void release() noexcept override;
 

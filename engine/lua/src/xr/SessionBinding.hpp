@@ -38,6 +38,10 @@ class SessionBinding final {
     static int frameRates(lua_State* L);
     static int locate(lua_State* L);
     static int requestFrameRate(lua_State* L);
+    static int requestViewScale(lua_State* L);
+    static int foveation(lua_State* L);
+    static int setFoveation(lua_State* L);
+    static int stats(lua_State* L);
     static int close(lua_State* L);
 };
 

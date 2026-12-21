@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 123 of the contract.
+The engine follows version 124 of the contract.
 
 ## The context audio
 
@@ -5231,6 +5231,9 @@ In Lua: the module `haylen.xr` reaches it.
 | `getOfferedFrameRate(index: u32)` | `f32` | `frame` | `invalid` | Returns a frame rate that the runtime offers the session. |
 | `getFrameRate()` | `f32` | `frame` | None | Returns the frame rate that the session runs at, or 0 where the runtime does not tell it. |
 | `requestFrameRate(rate: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Asks the runtime to run the session at one of the frame rates that it offers, which the session takes once the runtime changed it. |
+| `requestViewScale(scale: f32)` | Nothing | `frame` | `invalid`, `unsupported` | Asks the runtime to draw the views of the next frames at a share of their recommended size, which the `scale` of each view tells once the runtime took it, so an app that misses frames draws fewer pixels. |
+| `getFoveation()` | `f32` | `frame` | None | Returns how much the edges of the views lose of their resolution, from 0 for none to 1 for the most that the runtime offers. |
+| `setFoveation(level: f32)` | Nothing | `frame` | `invalid`, `unsupported` | Sets how much the edges of the views lose of their resolution, which the lenses of a headset blur anyway, so the GPU draws fewer pixels there, such as the fixed foveation of a headset. |
 | `close()` | Nothing | `frame` | None | Asks the runtime to end the session, which reports `stopping` and then `ended`. |
 | `release()` | Nothing | `frame` | None | Ends the session without reporting anything more and lets the object go. |
 
