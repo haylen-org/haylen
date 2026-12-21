@@ -39,6 +39,7 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/Package.hpp"
@@ -56,6 +57,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
@@ -131,7 +133,7 @@ void UiPlugin::start(core::Engine& engine) {
     imguiLayer = std::make_shared<ui::ImGuiLayer>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
     imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     backend = &imguiLayer->getBackend();
-    guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer);
+    guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer, focus);
     debugLayer = std::make_shared<ui::DebugLayer>(*imguiLayer);
     layers.add(imguiLayer);
     layers.add(guiLayer);
@@ -339,7 +341,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     drawBegun = false;
     currentDrawn = false;
     guiAppeared = false;
-    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
+    navigationInput.update(*engine.getService<input::ActionMaps>().getDefault(), engine.getService<input::Input>(), engine.getService<input::VirtualInput>(), guiLayer->getHeldKeys(), engine.isHalted() || engine.getService<core::SceneManager>().isInputBlocked(), focus.getOwner() == ui::FocusNavigator::Owner::PlayArea);
     const graphics::Viewport& viewport = engine.getViewport();
     const math::Vec2 pixelsPerUnit = viewport.getPixelsPerUnit();
     backend->setScale(scaling.resolve(std::min(pixelsPerUnit.x, pixelsPerUnit.y), engine.getWindow().getDpiScale(), viewport.getVisibleRect().getSize()));
@@ -378,7 +380,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
-    focus.update(navigationInput, engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
+    focus.update(navigationInput, imguiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();
@@ -996,6 +998,18 @@ input::ActionMap::Capture UiPlugin::getCapture() const {
     for (std::size_t index = 0; index < ui::NavigationInput::kActionCount; ++index) {
         const auto action = static_cast<Action>(index);
         if (answers(action)) {
+            addCapture(capture, navigationInput.getBindings(action));
+        }
+    }
+
+    // The keys that nodes hold, and the keys and actions that the nodes from the focus out name, stay with the UI.
+    capture.keys |= guiLayer->getHeldKeys();
+    const ui::GuiLayer::Focused focused = guiLayer->findFocused();
+    for (const ui::Component* node = focused.node; node != nullptr; node = node->getParent()) {
+        for (const input::Key key : node->getCommon().keys) {
+            capture.keys.set(static_cast<std::size_t>(key));
+        }
+        for (const Action action : node->getCommon().actions) {
             addCapture(capture, navigationInput.getBindings(action));
         }
     }

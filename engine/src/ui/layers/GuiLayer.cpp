@@ -8,12 +8,13 @@
 
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/DisplayList.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/input/InputContext.hpp"
 #include "ui/layers/ImGuiLayer.hpp"
 
 namespace haylen::ui {
 
-GuiLayer::GuiLayer(ImGuiLayer& imguiLayer) : below(imguiLayer) {
+GuiLayer::GuiLayer(ImGuiLayer& imguiLayer, const FocusNavigator& focusNavigator) : below(imguiLayer), focus(focusNavigator) {
     decisions.reserve(kKeptDecisions);
 }
 
@@ -58,6 +59,25 @@ void GuiLayer::endShowing(std::uint64_t frame) {
         }
 
         record.slides = record.slides && !record.holder.isEmpty();
+    }
+
+    // A key or an action that a hidden node held is cancelled for it, and the keys and actions read as up until they are released.
+    for (std::size_t index = 0; index < keyHolders.size(); ++index) {
+        if (keyHolders[index].isEmpty() || isShown(keyHolders[index], frame)) {
+            continue;
+        }
+
+        const KeyEvent cancel{.key = static_cast<input::Key>(index), .down = false, .cancelled = true};
+        static_cast<void>(handleKey(cancel));
+    }
+
+    for (std::size_t index = 0; index < actionHolders.size(); ++index) {
+        if (actionHolders[index].isEmpty() || isShown(actionHolders[index], frame)) {
+            continue;
+        }
+
+        const ActionEvent cancel{.action = static_cast<NavigationInput::Action>(index), .down = false, .cancelled = true};
+        static_cast<void>(handleAction(cancel));
     }
 }
 
@@ -132,9 +152,95 @@ void GuiLayer::reset() noexcept {
     shown.clear();
     presses.fill(Press{});
     hovers.fill(Hover{});
+    keyHolders.fill(Target{});
+    actionHolders.fill(Target{});
+    heldKeys.reset();
     tracked.fill(Target{});
     trackedCount = 0;
     decisions.clear();
+}
+
+GuiLayer::Focused GuiLayer::findFocused() const {
+    const Gui* focusedGui = focus.getFocusedGui();
+    const NodeHandle handle = focus.getFocusedNode();
+    if (focusedGui == nullptr || handle.isNull()) {
+        return {};
+    }
+
+    for (const Shown& entry : shown) {
+        std::shared_ptr<Gui> gui = entry.gui.lock();
+        if (gui.get() != focusedGui || entry.inert) {
+            continue;
+        }
+
+        Component* node = gui->findNode(handle);
+        return node != nullptr ? Focused{.gui = std::move(gui), .node = node} : Focused{};
+    }
+
+    return {};
+}
+
+// A control that edits, such as a text field or a slider that a finger drags, keeps the keyboard and the actions itself, so the nodes around it hear no new press meanwhile.
+GuiLayer::Focused GuiLayer::findListening() const {
+    return focus.isEditing() ? Focused{} : findFocused();
+}
+
+bool GuiLayer::handleKey(const KeyEvent& event) {
+    const auto index = static_cast<std::size_t>(event.key);
+    if (index >= keyHolders.size()) {
+        return false;
+    }
+
+    const auto take = [&event](Component& node, InputContext& input) { return node.handleKey(input, event) || node.takeNamedKey(input, event); };
+    const bool taken = route(keyHolders[index], event.down && !event.repeat, !event.down, take);
+    heldKeys.set(index, !keyHolders[index].isEmpty());
+    return taken;
+}
+
+// Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
+bool GuiLayer::handleText(const TextEvent& event) {
+    const Focused focused = findListening();
+    for (Component* node = focused.node; node != nullptr; node = node->getParent()) {
+        InputContext input(*focused.gui);
+        if (node->getCommon().enabled && node->handleText(input, event)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool GuiLayer::handleAction(const ActionEvent& event) {
+    const auto take = [&event](Component& node, InputContext& input) { return node.handleAction(input, event) || node.takeNamedAction(input, event); };
+    return route(actionHolders[static_cast<std::size_t>(event.action)], event.down, !event.down, take);
+}
+
+bool GuiLayer::route(Target& holder, bool press, bool release, core::FunctionRef<bool(Component&, InputContext&)> take) {
+    if (!press) {
+        const Target held = release ? std::exchange(holder, Target{}) : holder;
+        const std::shared_ptr<Gui> gui = held.gui.lock();
+        Component* node = gui ? gui->findNode(held.node) : nullptr;
+        if (node == nullptr) {
+            holder = {};
+            return false;
+        }
+
+        InputContext input(*gui);
+        static_cast<void>(take(*node, input));
+        return true;
+    }
+
+    holder = {};
+    const Focused focused = findListening();
+    for (Component* node = focused.node; node != nullptr; node = node->getParent()) {
+        InputContext input(*focused.gui);
+        if (node->getCommon().enabled && take(*node, input)) {
+            holder = {.gui = focused.gui, .node = node->getHandle()};
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool GuiLayer::handlePointer(const PointerEvent& event) {

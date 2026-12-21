@@ -410,6 +410,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GestureArenaTests.cpp
   ui/GridLayoutTests.cpp
   ui/MountLinkTests.cpp
+  ui/NodeKeyTests.cpp
   ui/NodeStateTests.cpp
   ui/NodeTableTests.cpp
   ui/OverlayTests.cpp

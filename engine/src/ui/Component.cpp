@@ -6,7 +6,9 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -17,10 +19,12 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/input/InputContext.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -51,6 +55,33 @@ float Component::align(Alignment alignment, float start, float available, float 
     default:
         return start;
     }
+}
+
+bool Component::takeNamedKey(InputContext& input, const KeyEvent& event) {
+    if (std::ranges::find(common.keys, event.key) == common.keys.end()) {
+        return false;
+    }
+
+    if (isListening(Notice::Key)) {
+        const bool down = event.down && !event.cancelled;
+        const KeyPressed pressed{.key = std::string(core::EnumNames<input::Key>::name(event.key)), .down = down, .repeat = event.repeat, .shift = event.modifiers.shift, .control = event.modifiers.control, .alt = event.modifiers.alt, .super = event.modifiers.super};
+        input.getGui().emit(*this, pressed);
+    }
+
+    return true;
+}
+
+bool Component::takeNamedAction(InputContext& input, const ActionEvent& event) {
+    if (std::ranges::find(common.actions, event.action) == common.actions.end()) {
+        return false;
+    }
+
+    if (isListening(Notice::Action)) {
+        const ActionPressed pressed{.action = std::string(NavigationInput::ActionNames::name(event.action)), .down = event.down && !event.cancelled};
+        input.getGui().emit(*this, pressed);
+    }
+
+    return true;
 }
 
 void Component::setListening(Notice notice, bool value) noexcept {
@@ -101,11 +132,13 @@ void Component::describe(KindBuilder<Component>& builder) {
         builder.custom<&Component::readNeighbor, &Component::writeNeighbor>(std::string(key));
     }
 
+    builder.custom<&Component::readKeys, &Component::writeKeys>("keys");
+    builder.custom<&Component::readActions, &Component::writeActions>("actions");
     builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<Focused>().event<Blurred>().event<Cancelled>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -153,6 +186,71 @@ void Component::readStyle(PropertyReader& reader, std::string_view name, Invalid
 }
 
 // A class is a name, a list of names or a string of names separated by spaces, which the theme styles in their order.
+// The keys and the actions are lists of their names, such as `{"enter", "f2"}` and `{"uiAccept"}`.
+void Component::readKeys(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    std::vector<input::Key> found;
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list of key names, such as \"enter\" or \"f2\"");
+    }
+
+    for (const core::Json& entry : *value) {
+        const std::optional<input::Key> named = entry.is_string() ? core::EnumNames<input::Key>::fromName(entry.get_ref<const std::string&>()) : std::nullopt;
+        if (!named || *named == input::Key::Unknown) {
+            reader.fail(name, "must be a list of key names, such as \"enter\" or \"f2\"");
+        }
+
+        found.push_back(*named);
+    }
+
+    common.keys = std::move(found);
+}
+
+core::Json Component::writeKeys(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const input::Key listed : common.keys) {
+        list.push_back(core::EnumNames<input::Key>::name(listed));
+    }
+
+    return list;
+}
+
+void Component::readActions(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    std::vector<NavigationInput::Action> found;
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list of navigation action names, such as \"uiAccept\" or \"uiCancel\"");
+    }
+
+    for (const core::Json& entry : *value) {
+        const std::optional<NavigationInput::Action> action = entry.is_string() ? NavigationInput::ActionNames::fromName(entry.get_ref<const std::string&>()) : std::nullopt;
+        if (!action) {
+            reader.fail(name, "must be a list of navigation action names, such as \"uiAccept\" or \"uiCancel\"");
+        }
+
+        found.push_back(*action);
+    }
+
+    common.actions = std::move(found);
+}
+
+core::Json Component::writeActions(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const NavigationInput::Action action : common.actions) {
+        list.push_back(NavigationInput::ActionNames::name(action));
+    }
+
+    return list;
+}
+
 void Component::readClasses(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);
     if (value == nullptr) {

@@ -18,6 +18,7 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -32,6 +33,7 @@
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeKey.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
@@ -39,10 +41,13 @@
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
+#include "haylen/ui/input/ActionEvent.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerCoverage.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerState.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 #include "haylen/ui/layout/LayoutCache.hpp"
@@ -131,6 +136,10 @@ class Component {
         // The node ids the focus moves to from this node, in the order of `FocusDirection`, where an empty id leaves the choice to the search.
         std::array<std::string, 4> focusNeighbors;
 
+        // The keys and the navigation actions that the node takes while the focus is on it or on a node inside it, before the focus moves, presses or goes back with them and before the game hears them.
+        std::vector<input::Key> keys;
+        std::vector<NavigationInput::Action> actions;
+
         // The direction and language of the node and its children, which inherit those of the node around them when unset.
         Direction direction = Direction::Inherit;
         std::string language;
@@ -171,6 +180,8 @@ class Component {
         Release,
         Drag,
         Scroll,
+        Key,
+        Action,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -262,6 +273,35 @@ class Component {
         }
     };
 
+    // A key that the node takes through `keys` goes down, repeats or goes up, with the modifiers held, where the key is a name such as `enter`.
+    struct KeyPressed {
+        static constexpr std::string_view kName = "key";
+
+        std::string key;
+        bool down = true;
+        bool repeat = false;
+        bool shift = false;
+        bool control = false;
+        bool alt = false;
+        bool super = false;
+
+        static void describe(core::TypeBuilder<KeyPressed>& type) {
+            type.name("ComponentKeyPressed").category(core::TypeDescriptor::Category::Event).field<&KeyPressed::key>("key").field<&KeyPressed::down>("down").field<&KeyPressed::repeat>("repeat").field<&KeyPressed::shift>("shift").field<&KeyPressed::control>("control").field<&KeyPressed::alt>("alt").field<&KeyPressed::super>("super");
+        }
+    };
+
+    // A navigation action that the node takes through `actions` goes down or up, where the action is a name such as `uiAccept`.
+    struct ActionPressed {
+        static constexpr std::string_view kName = "action";
+
+        std::string action;
+        bool down = true;
+
+        static void describe(core::TypeBuilder<ActionPressed>& type) {
+            type.name("ComponentActionPressed").category(core::TypeDescriptor::Category::Event).field<&ActionPressed::action>("action").field<&ActionPressed::down>("down");
+        }
+    };
+
     // The focus that comes to the node or leaves it.
     struct Focused {
         static constexpr std::string_view kName = "focus";
@@ -337,12 +377,32 @@ class Component {
     // Hears a pointer that the GUI layer hands the node: the press of a gesture the node won, its moves and its end, a pointer that slides onto a node that takes sliding pointers, and the mouse or a pen entering and leaving it.
     virtual void handlePointer(InputContext&, const PointerEvent&) {}
 
+    // Hear a key, text or a navigation action while the focus is on the node or on a node inside it, from the focused node out to the root of its GUI, and return whether the node takes it, which ends its way out. A node that takes a key or an action that goes down hears its repeats and its release, or its cancel, wherever the focus goes meanwhile. What no node takes goes on to the focus, which moves, presses or goes back with it, and then to the game. Kinds answer by their own rules, and every node takes the keys and actions that its `keys` and `actions` name.
+    virtual bool handleKey(InputContext&, const KeyEvent&) {
+        return false;
+    }
+    virtual bool handleText(InputContext&, const TextEvent&) {
+        return false;
+    }
+    virtual bool handleAction(InputContext&, const ActionEvent&) {
+        return false;
+    }
+
+    // Whether the node takes a key or an action through its `keys` or `actions`, and hands it to the listeners of its `key` or `action` events when it does.
+    bool takeNamedKey(InputContext& input, const KeyEvent& event);
+    bool takeNamedAction(InputContext& input, const ActionEvent& event);
+
     // The pointers that the GUI layer handed the node since it last drew, which its kind reads while it draws, such as the press of a button or the hover of a link.
     [[nodiscard]] PointerState& getPointerState() noexcept {
         return pointerState;
     }
     [[nodiscard]] const PointerState& getPointerState() const noexcept {
         return pointerState;
+    }
+
+    // The node that holds this one, or null for the root of a GUI and a node that belongs to no GUI.
+    [[nodiscard]] Component* getParent() const noexcept {
+        return parent;
     }
 
     // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell.
@@ -663,6 +723,10 @@ class Component {
     [[nodiscard]] core::Json writeAnchor(std::string_view name) const;
     void readStyle(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeStyle(std::string_view name) const;
+    void readKeys(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeKeys(std::string_view name) const;
+    void readActions(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeActions(std::string_view name) const;
     void readClasses(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeClasses(std::string_view name) const;
     void readAnimateLayout(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -889,7 +953,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 9> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}}};
+    static constexpr std::array<Entry, 11> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}}};
 };
 
 } // namespace haylen::core
