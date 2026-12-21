@@ -29,6 +29,9 @@ class JsonReader final {
     // A reader of a document that is no file, whose sentences name it by the subject, the words after `the`, such as `The key "menu.play" of the localization table of "pt-BR" from the catalog source "remote-texts.Server" needs a text, not 3.`.
     [[nodiscard]] static JsonReader fromSubject(const Json& root, std::string subject);
 
+    // A reader of a section of a file that the engine keeps apart from the rest of the file, such as a section of `haylen.json` that a plugin reads, whose sentences name its keys under the section, such as `physics2d.subSteps`.
+    [[nodiscard]] static JsonReader fromSection(const Json& section, std::string_view file, std::string_view key);
+
     // A reader of the table that a script hands the function, such as `assets.defineGroups`, whose subject is `table of "assets.defineGroups"`.
     [[nodiscard]] static JsonReader fromTable(const Json& root, std::string_view function);
 

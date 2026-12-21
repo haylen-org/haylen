@@ -4,18 +4,37 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/PathPredictor2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::physics2d {
 
 class WorldTuningTest : public ::testing::Test {
   protected:
+    // Reads a `physics2d` section of `haylen.json` into settings and categories, and returns the sentence that refuses it, or nothing.
+    static std::string readSection(const char* text, WorldSettings2D& settings, CollisionCategories2D& categories) {
+        const core::Json section = core::Json::parse(text);
+        const core::JsonReader reader = core::JsonReader::fromSection(section, "haylen.json", "physics2d");
+        try {
+            settings.readSection(reader);
+            categories.readSection(reader);
+        } catch (const std::invalid_argument& refusal) {
+            return refusal.what();
+        }
+
+        return {};
+    }
+
     static void simulate(World2D& world, float seconds) {
         for (int step = 0; step < static_cast<int>(seconds * 60.0F); ++step) {
             world.step(1.0F / 60.0F);
@@ -226,6 +245,23 @@ TEST_F(WorldTuningTest, PicksTheNearestBodiesWithinARadius) {
     ASSERT_EQ(picked.size(), 2U);
     EXPECT_EQ(picked[0], rod);
     EXPECT_EQ(picked[1], coin);
+}
+
+// The `physics2d` section of `haylen.json` sets the defaults of every world and names the categories by their bits, and refuses a key or a value out of its range with a sentence that names the key.
+TEST_F(WorldTuningTest, ReadsTheSectionOfHaylenJson) {
+    WorldSettings2D settings;
+    CollisionCategories2D categories;
+    EXPECT_EQ(readSection(R"({"gravity": [0, 500], "subSteps": 8, "maxSpeed": 2000, "sleepEnabled": false, "categories": ["ground", "player"]})", settings, categories), "");
+    EXPECT_EQ(settings.gravity, math::Vec2(0.0F, 500.0F));
+    EXPECT_EQ(settings.subSteps, 8);
+    EXPECT_EQ(settings.maxSpeed, 2000.0F);
+    EXPECT_FALSE(settings.sleepEnabled);
+    EXPECT_EQ(categories.getBit("player"), 2U);
+
+    EXPECT_EQ(readSection(R"({"subSteps": 0})", settings, categories), "The key \"physics2d.subSteps\" of \"haylen.json\" needs a whole number from 1 to 64, not 0.");
+    EXPECT_EQ(readSection(R"({"pixelsPerMeter": -2})", settings, categories), "The key \"physics2d.pixelsPerMeter\" of \"haylen.json\" needs a number above 0, not -2.");
+    EXPECT_EQ(readSection(R"({"categories": ["ground", "ground"]})", settings, categories), "The key \"physics2d.categories[1]\" of \"haylen.json\" repeats the category \"ground\", which an earlier item names.");
+    EXPECT_NE(readSection(R"({"velocity": 8})", settings, categories).find("unknown key \"velocity\""), std::string::npos);
 }
 
 } // namespace haylen::physics2d

@@ -20,6 +20,10 @@ JsonReader JsonReader::fromSubject(const Json& root, std::string subject) {
     return {root, std::move(subject), "", false};
 }
 
+JsonReader JsonReader::fromSection(const Json& section, std::string_view file, std::string_view key) {
+    return {section, std::string(file), std::string(key), true};
+}
+
 JsonReader JsonReader::fromTable(const Json& root, std::string_view function) {
     return fromSubject(root, "table of \"" + std::string(function) + "\"");
 }

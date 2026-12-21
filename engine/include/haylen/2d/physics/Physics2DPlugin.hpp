@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/2d/physics/CollisionCategories2D.hpp"
 #include "haylen/2d/physics/WorldSettings2D.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -23,10 +24,11 @@ class World2D;
 
 namespace haylen::physics2d {
 
-// Makes the Box2D worlds of the app and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
+// Makes the Box2D worlds of the app with the settings that the `physics2d` section of `haylen.json` gives every world, and draws the bodies, shapes, joints and contacts of every live world for the `physics2d` debug drawing, which it adds to `haylen.debug.Drawings` while that service runs.
 class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider {
   public:
     static constexpr std::string_view kDrawing = "physics2d";
+    static constexpr std::string_view kSection = "physics2d";
 
     // The world of an owner, which ends with its owner, such as the scene that made it, and destroys the world. Blocking it changes nothing, since the app decides when a world steps.
     class OwnedWorld final : public core::Connection::Link {
@@ -55,9 +57,14 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // The settings that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`.
+    // The settings of `haylen.json` that every world starts from, with as many threads as the workers of the engine, up to `kDefaultThreads`, unless the section names them.
     [[nodiscard]] const WorldSettings2D& getDefaultSettings() const noexcept {
         return defaults;
+    }
+
+    // The names of the collision categories of `physics2d.categories` in `haylen.json`.
+    [[nodiscard]] const CollisionCategories2D& getCategories() const noexcept {
+        return categories;
     }
 
     // Makes a world on the job system of the engine, which the debug drawing shows and whose awake bodies ask for the frames of an app that redraws on change while it lives and is not destroyed. Throws as `World2D` does.
@@ -75,6 +82,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     core::JobSystem* jobs = nullptr;
     WorldSettings2D defaults;
+    CollisionCategories2D categories;
     std::vector<std::weak_ptr<World2D>> worlds;
     HaylenObject drawingsObject{};
     debug::DrawingsClient drawings;

@@ -88,6 +88,8 @@ class Physics2DBinding final {
 
     static void setNumber(lua_State* L, const char* name, float value);
     static int newWorld(lua_State* L);
+    static int getCategory(lua_State* L);
+    static int getCategories(lua_State* L);
     static int open(lua_State* L);
 };
 

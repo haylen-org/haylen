@@ -1,0 +1,90 @@
+--- a/include/box2d/types.h
++++ b/include/box2d/types.h
+@@ -1275,6 +1275,14 @@
+ /// @warning Do not attempt to modify the world inside this callback
+ /// @ingroup world
+ typedef bool b2CustomFilterCallbackFcn( b2ShapeId shapeIdA, b2ShapeId shapeIdB, void* context );
++
++/// The friction and restitution that a contact mixed from its shapes, which a pre-solve callback may
++/// change for the contact until its next update.
++typedef struct b2ContactMaterial
++{
++	float friction;
++	float restitution;
++} b2ContactMaterial;
+ 
+ /// Prototype for a pre-solve callback. This is called after a contact manifold is updated. This
+ /// allows you to inspect a manifold before it goes to the solver. If you are careful, you can
+@@ -1288,7 +1296,7 @@
+ /// @warning Do not attempt to modify the world inside this callback
+ /// @ingroup world
+ typedef void b2PreSolveCallbackFcn( b2ShapeId shapeIdA, b2ShapeId shapeIdB, b2Manifold* manifold,
+-									void* context );
++									b2ContactMaterial* material, void* context );
+ 
+ /// Prototype for a pre-continuous callback. This is called when a time of impact event is computed
+ /// in continuous collision. This function can be used to skip the event. Unlike the pre-solve
+--- a/src/contact.c
++++ b/src/contact.c
+@@ -612,7 +612,10 @@
+ 		b2ShapeId shapeIdB = { shapeB->id + 1, world->worldId, shapeB->generation };
+ 
+ 		// This call assumes thread safety.
+-		world->preSolveFcn( shapeIdA, shapeIdB, &contactSim->manifold, world->preSolveContext );
++		b2ContactMaterial material = { contactSim->friction, contactSim->restitution };
++		world->preSolveFcn( shapeIdA, shapeIdB, &contactSim->manifold, &material, world->preSolveContext );
++		contactSim->friction = material.friction;
++		contactSim->restitution = material.restitution;
+ 
+ 		// Keep these current.
+ 		pointCount = contactSim->manifold.pointCount;
+--- a/src/shape.c
++++ b/src/shape.c
+@@ -1512,6 +1512,39 @@
+ 	b2World* world = b2GetWorld( shapeId.world0 );
+ 	b2Shape* shape = b2GetShape( world, shapeId );
+ 	return shape->enableContactEvents;
++}
++
++// A contact takes the pre-solve flag of its shapes when it is created, so a new flag of a shape reaches the contacts it has and clears their recycling, so the next step updates them.
++static void b2UpdatePreSolveContacts( b2World* world, b2Shape* shape )
++{
++	b2Body* body = b2Array_Get( world->bodies, shape->bodyId );
++	int contactKey = body->headContactKey;
++	while ( contactKey != B2_NULL_INDEX )
++	{
++		int contactId = contactKey >> 1;
++		int edgeIndex = contactKey & 1;
++		b2Contact* contact = b2Array_Get( world->contacts, contactId );
++		contactKey = contact->edges[edgeIndex].nextKey;
++
++		if ( contact->shapeIdA != shape->id && contact->shapeIdB != shape->id )
++		{
++			continue;
++		}
++
++		b2Shape* shapeA = b2Array_Get( world->shapes, contact->shapeIdA );
++		b2Shape* shapeB = b2Array_Get( world->shapes, contact->shapeIdB );
++		b2ContactSim* contactSim = b2GetContactSim( world, contact );
++		if ( shapeA->enablePreSolveEvents || shapeB->enablePreSolveEvents )
++		{
++			contactSim->simFlags |= b2_simEnablePreSolveEvents;
++		}
++		else
++		{
++			contactSim->simFlags &= ~b2_simEnablePreSolveEvents;
++		}
++
++		contactSim->simFlags &= ~b2_simRelativeTransformValid;
++	}
+ }
+ 
+ void b2Shape_EnablePreSolveEvents( b2ShapeId shapeId, bool flag )
+@@ -1526,6 +1559,7 @@
+ 
+ 	b2Shape* shape = b2GetShape( world, shapeId );
+ 	shape->enablePreSolveEvents = flag;
++	b2UpdatePreSolveContacts( world, shape );
+ }
+ 
+ bool b2Shape_ArePreSolveEventsEnabled( b2ShapeId shapeId )

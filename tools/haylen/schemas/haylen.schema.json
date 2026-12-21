@@ -194,6 +194,27 @@
                 }
             }
         },
+        "physics2d": {
+            "type": "object",
+            "description": "The settings that every 2D physics world of the app starts from, in world units and seconds, and the names of its collision categories, which the engine reads before any Lua runs.",
+            "additionalProperties": false,
+            "properties": {
+                "gravity": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                "pixelsPerMeter": {"type": "number", "exclusiveMinimum": 0},
+                "subSteps": {"type": "integer", "minimum": 1, "maximum": 64},
+                "threads": {"type": "integer", "minimum": 1, "maximum": 32},
+                "continuous": {"type": "boolean"},
+                "sleepEnabled": {"type": "boolean"},
+                "interpolate": {"type": "boolean"},
+                "contactHertz": {"type": "number", "minimum": 0},
+                "contactDampingRatio": {"type": "number", "minimum": 0},
+                "contactPushSpeed": {"type": "number", "minimum": 0},
+                "maxSpeed": {"type": "number", "minimum": 0},
+                "restitutionThreshold": {"type": "number", "minimum": 0},
+                "hitThreshold": {"type": "number", "minimum": 0},
+                "categories": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 32, "uniqueItems": true}
+            }
+        },
         "physics3d": {
             "type": "object",
             "description": "The settings that every 3D physics world of the app starts from, in meters and seconds, which the engine reads before any Lua runs.",

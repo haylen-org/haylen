@@ -14,6 +14,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/QueryFilter2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
@@ -46,6 +47,8 @@ class World2D final {
   public:
     // The most sub-steps of one step, far more than any simulation needs.
     static constexpr int kMaxSubSteps = 64;
+    // Box2D steps a world on at most this many threads.
+    static constexpr int kMaxThreads = 32;
     // A world of more than one thread steps on its threads only while this many bodies are awake, because below it waking the workers costs more than they save.
     static constexpr int kParallelBodies = 1000;
 
@@ -117,6 +120,10 @@ class World2D final {
     // Adds a function that runs at the given phase of every step until it is removed or the world is destroyed, which is how vehicles, force fields and fluids act on the world, and returns its id. A hook may add and remove hooks, and may destroy the world, which ends the step: each phase runs the hooks it had when it began, except those removed since.
     std::uint64_t addStepHook(StepPhase phase, StepHook hook);
     void removeStepHook(std::uint64_t id);
+
+    // Adds a listener that takes part in every contact of the world on the threads of its steps, as `ContactListener2D` describes, until it is removed or the world is destroyed. The listener must outlive its place in the world. Adding a listener twice or removing one that the world does not hold does nothing. Throws `std::logic_error` once the world is destroyed.
+    void addContactListener(ContactListener2D& listener);
+    void removeContactListener(ContactListener2D& listener);
 
     // Copies the position and rotation of every body into the values, three floats for each body in order, or moves every body to them, which syncs thousands of sprites with their bodies in one call. With a blend from 0 to 1, a world that interpolates gives each body between its transforms of the last two steps. Every body must belong to the world, and the values must hold three floats for each one.
     void readTransforms(std::span<const Body2D> bodies, std::span<float> values, std::optional<float> blend = std::nullopt) const;
@@ -231,7 +238,7 @@ class World2D final {
     friend class Joint2D;
     friend class Rope2D;
     friend class WorldQueries2D;
-    class OneWayFilter;
+    class ContactFilter;
 
     struct Hook {
         std::uint64_t id = 0;
@@ -299,9 +306,6 @@ class World2D final {
     static debug::ObjectCounter& bodyCounter;
     static debug::ObjectCounter& contactCounter;
 
-    // Box2D steps a world on at most this many workers.
-    static constexpr int kMaxThreads = 32;
-
     // The spring of a motor joint of 10 hertz and a damping ratio of 1 closes most of its gap within a frame, as stiff as a joint that corrects a third of its error in every sub-step.
     static constexpr float kMouseHertz = 4.0F;
     static constexpr float kMouseDampingRatio = 1.0F;
@@ -329,6 +333,12 @@ class World2D final {
     void readSensorEvents() const;
     void checkTransforms(std::span<const Body2D> bodies, std::size_t valueCount) const;
     void applyContactTuning();
+
+    // Whether the parts of a body ask Box2D for the pre-solve callback, which one-way platforms and contact listeners need, and turns it on or off for every part of the world.
+    [[nodiscard]] bool needsPreSolve(bool oneWay) const noexcept {
+        return oneWay || !listeners.empty();
+    }
+    void updatePreSolve();
     void forgetBody(std::uint64_t id);
     [[nodiscard]] Transform blendMotion(const Body2D& body, float blend) const;
     static void checkLimits(Joint2D::Type type, const Joint2D::Options& options);
@@ -361,13 +371,14 @@ class World2D final {
     std::vector<Motion> motions;
     std::uint64_t motionStep = 0;
 
-    // The pre-solve callback of Box2D reads these while the world steps, maybe on several threads, so they only change between steps.
+    // The pre-solve callback of Box2D reads these and the listeners while the world steps, maybe on several threads, so they only change between steps.
     std::unordered_map<std::uint64_t, OneWayPlatform> oneWayShapes;
     std::unordered_map<std::uint64_t, float> droppingBodies;
     std::unordered_map<std::uint64_t, BodyShape> bodyShapes;
     // The bodies created with fast rotation, which Box2D does not report, so a body that moves to another world keeps it.
     std::unordered_set<std::uint64_t> fastBodies;
-    std::unique_ptr<OneWayFilter> oneWayFilter;
+    std::vector<ContactListener2D*> listeners;
+    std::unique_ptr<ContactFilter> contactFilter;
 
     debug::TrackedCount liveBodies{bodyCounter};
     debug::TrackedCount liveContacts{contactCounter};

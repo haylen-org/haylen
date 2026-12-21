@@ -268,8 +268,8 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
-# Box2D recycles the contacts of shapes that barely moved with the material they had, so a patch makes a new material of a shape reach its contacts in the next step, and another one finds the points that lie on a diagonal of a polygon inside it.
-set(box2d_patches "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-material-contacts.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-point-in-polygon.patch")
+# Box2D recycles the contacts of shapes that barely moved with the material they had, so a patch makes a new material of a shape reach its contacts in the next step, another one finds the points that lie on a diagonal of a polygon inside it, and a third one lets the pre-solve callback change the friction and restitution of a contact and makes the pre-solve flag of a shape reach the contacts it has.
+set(box2d_patches "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-material-contacts.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-point-in-polygon.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/box2d-contact-listeners.patch")
 set(box2d_hash ffec747b27a2267016f8d0240d658c82d187fb2271fa0f69fcbe53fbc067180d)
 haylen_patched_package_key(box2d_cache_key ${box2d_hash} ${box2d_patches})
 CPMAddPackage(

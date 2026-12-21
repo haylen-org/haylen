@@ -841,6 +841,10 @@ Box2D recycles a contact between two shapes that moved less than about 5 centime
 
 Box2D tells whether a point lies in a polygon from the distance between them, which it finds by search. For a point on a diagonal of the polygon, such as the center of a square, the direction of that search fades to round-off, and the search stops with a tiny distance instead of zero. So `b2Shape_TestPoint` reported the center of a box as outside it, and `world:queryPoint` missed the box. The patch first checks the point against every edge of the polygon, which finds every point inside it, and leaves the distance to rounded polygons whose rounding the point may lie in.
 
+#### box2d-contact-listeners.patch
+
+Box2D hands the pre-solve callback the points and the normal of a contact before the solver takes it, but not the friction and restitution that the contact mixed from its shapes, so a 2D [contact listener](../2d/physics.md#contact-listeners) could refuse a contact and never make it slippery or bouncy. A shape also asks for that callback only for the contacts that begin after it turns its flag on, so a listener that a world adds while bodies touch would miss them. The patch hands the callback the friction and restitution of the contact, which it may change until the next update of the contact, and makes `b2Shape_EnablePreSolveEvents` set the flag of every contact that the shape has and clear their recycling, so the next step asks the callback for them.
+
 #### nanosvg-visibility.patch
 
 NanoSVG hides the shapes whose `display` is `none`, but draws those whose `visibility` is `hidden` or `collapse`. A drawing program may leave such a hidden background behind a logo, which the vector images of the engine and the SVG pictures of the UI would then show. The patch hides those shapes too.

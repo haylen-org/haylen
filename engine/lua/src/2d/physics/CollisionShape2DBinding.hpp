@@ -37,7 +37,7 @@ class CollisionShape2DBinding final {
     [[nodiscard]] static haylen::physics2d::CollisionFilter2D readFilter(lua_State* L, int index, const lua::Options& fields, haylen::physics2d::CollisionFilter2D filter);
     [[nodiscard]] static haylen::physics2d::Material2D readMaterial(const lua::Options& fields, haylen::physics2d::Material2D material);
 
-    // Reads the categories of an option at the index, a whole number of 32 bits or a list of them, which the option `option` of `subject` takes, such as the `mask` of a 2D physics query. Throws `std::invalid_argument` with a sentence that names the option for another value.
+    // Reads the categories of an option at the index, the name of a category of `physics2d.categories` in `haylen.json`, a whole number of 32 bits or a list of both, which the option `option` of `subject` takes, such as the `mask` of a 2D physics query. Throws `std::invalid_argument` with a sentence that names the option for another value.
     [[nodiscard]] static std::uint32_t readCategories(lua_State* L, int index, std::string_view subject, std::string_view option);
 
     // Reads the placement of a child from the table at index, and a material or a filter of its own when the table holds any of its keys, whose other keys take their defaults. The table may hold no other keys than these and `extra`.

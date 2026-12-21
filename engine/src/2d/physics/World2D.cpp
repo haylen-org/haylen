@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "2d/physics/BodyParts2D.hpp"
 #include "2d/physics/Box2DConverter.hpp"
 #include "2d/physics/PhysicsDebugDraw2D.hpp"
 #include "2d/physics/StepTasks2D.hpp"
@@ -27,30 +28,39 @@ const float World2D::kRevoluteLimit = 0.99F * math::Math::kPi;
 debug::ObjectCounter& World2D::bodyCounter = *new debug::ObjectCounter("PhysicsBody2D", debug::ObjectCounter::Kind::Native);
 debug::ObjectCounter& World2D::contactCounter = *new debug::ObjectCounter("PhysicsContact2D", debug::ObjectCounter::Kind::Native);
 
-// Decides in the pre-solve callback of Box2D whether a contact with a one-way platform holds, and in its pre-continuous callback whether a fast body stops on one. They may run on several threads at once, so they only read the platforms, the dropping bodies and the standing contacts, which change between steps, and the bodies, which stay still while Box2D collides.
-class World2D::OneWayFilter final {
+// Decides in the pre-solve callback of Box2D whether a contact holds, first against the one-way platforms and then against the contact listeners of the world, which also change the friction and restitution of the contact, and in its pre-continuous callback whether a fast body stops on what it hits. They may run on several threads at once, so they only read the platforms, the dropping bodies, the standing contacts and the listeners, which change between steps, and the bodies, which stay still while Box2D collides.
+class World2D::ContactFilter final {
   public:
     // The manifold normal points from the first shape to the second, and a contact that does not hold loses its points.
-    static void preSolve(b2ShapeId shapeA, b2ShapeId shapeB, b2Manifold* manifold, void* context) {
+    static void preSolve(b2ShapeId shapeA, b2ShapeId shapeB, b2Manifold* manifold, b2ContactMaterial* material, void* context) {
         // clang-format off
         platform::BoundaryGuard::run(__func__, [&] {
-            const auto& world = *static_cast<const World2D*>(context);
+            auto& world = *static_cast<World2D*>(context);
             const math::Vec2 normal{manifold->normal.x, manifold->normal.y};
             const Touch touch = deepest(shapeA, *manifold);
             if (!holds(world, shapeA, shapeB, normal, touch) || !holds(world, shapeB, shapeA, -normal, touch)) {
+                manifold->pointCount = 0;
+                return;
+            }
+
+            if (!world.listeners.empty() && !listen(world, shapeA, shapeB, *manifold, *material)) {
                 manifold->pointCount = 0;
             }
         });
         // clang-format on
     }
 
-    // A fast body reaches the surface it hits, so it stands on a platform it falls on from the open side.
+    // A fast body reaches the surface it hits, so it stands on a platform it falls on from the open side, and passes a body that a listener refuses.
     static bool preContinuous(b2ShapeId shapeA, b2ShapeId shapeB, b2Pos point, b2Vec2 normal, void* context) {
         // clang-format off
         return platform::BoundaryGuard::run(__func__, true, [&]() -> bool {
-            const auto& world = *static_cast<const World2D*>(context);
+            auto& world = *static_cast<World2D*>(context);
             const Touch touch{.point = point, .separation = 0.0F};
-            return holds(world, shapeA, shapeB, {normal.x, normal.y}, touch) && holds(world, shapeB, shapeA, {-normal.x, -normal.y}, touch);
+            if (!holds(world, shapeA, shapeB, {normal.x, normal.y}, touch) || !holds(world, shapeB, shapeA, {-normal.x, -normal.y}, touch)) {
+                return false;
+            }
+
+            return world.listeners.empty() || validate(world, shapeA, shapeB);
         });
         // clang-format on
     }
@@ -88,6 +98,43 @@ class World2D::OneWayFilter final {
     }
 
   private:
+    // Whether every listener lets the bodies of the shapes touch.
+    [[nodiscard]] static bool validate(World2D& world, b2ShapeId shapeA, b2ShapeId shapeB) {
+        const Body2D first{&world, b2StoreBodyId(b2Shape_GetBody(shapeA))};
+        const Body2D second{&world, b2StoreBodyId(b2Shape_GetBody(shapeB))};
+        return std::ranges::all_of(world.listeners, [&](ContactListener2D* listener) { return listener->validate(first, second); });
+    }
+
+    // Asks the listeners whether a contact holds and lets them change its material, with its points in world units measured from the origin of the first body, as Box2D keeps them before it solves the contact, and the speed at which the bodies close in at its deepest point.
+    [[nodiscard]] static bool listen(World2D& world, b2ShapeId shapeA, b2ShapeId shapeB, const b2Manifold& manifold, b2ContactMaterial& material) {
+        if (!validate(world, shapeA, shapeB)) {
+            return false;
+        }
+
+        ContactEvent2D contact = Box2DConverter::toContact(&world, shapeA, shapeB);
+        contact.normal = {manifold.normal.x, manifold.normal.y};
+        contact.pointCount = static_cast<std::size_t>(std::clamp(manifold.pointCount, 0, static_cast<int>(ContactEvent2D::kMaxPoints)));
+        const b2BodyId firstBody = b2Shape_GetBody(shapeA);
+        const b2Vec2 origin = b2Body_GetPosition(firstBody);
+        for (std::size_t index = 0; index < contact.pointCount; ++index) {
+            const b2ManifoldPoint& source = manifold.points[index];
+            contact.points[index] = {.point = Box2DConverter::toPixels(b2Add(origin, source.anchorA), world.pixelsPerMeter), .separation = source.separation * world.pixelsPerMeter};
+        }
+
+        const Touch touch = deepest(shapeA, manifold);
+        const b2Vec2 relative = b2Sub(b2Body_GetWorldPointVelocity(b2Shape_GetBody(shapeB), touch.point), b2Body_GetWorldPointVelocity(firstBody, touch.point));
+        contact.speed = std::max(0.0F, -(relative.x * manifold.normal.x + relative.y * manifold.normal.y)) * world.pixelsPerMeter;
+
+        ContactListener2D::Settings settings{.friction = material.friction, .restitution = material.restitution};
+        for (ContactListener2D* listener : world.listeners) {
+            listener->adjust(contact, settings);
+        }
+
+        material.friction = settings.friction;
+        material.restitution = settings.restitution;
+        return true;
+    }
+
     // The deepest point of a contact in world space and how far the shapes overlap there, negative while they do.
     struct Touch {
         b2Vec2 point{};
@@ -119,7 +166,7 @@ class World2D::OneWayFilter final {
             return false;
         }
 
-        if (std::binary_search(world.oneWayFilter->standing.begin(), world.oneWayFilter->standing.end(), std::pair{b2StoreShapeId(platform), b2StoreShapeId(other)})) {
+        if (std::binary_search(world.contactFilter->standing.begin(), world.contactFilter->standing.end(), std::pair{b2StoreShapeId(platform), b2StoreShapeId(other)})) {
             return true;
         }
 
@@ -137,7 +184,7 @@ class World2D::OneWayFilter final {
     std::vector<b2ContactData> contacts;
 };
 
-World2D::World2D(const WorldSettings2D& settings, core::JobSystem* jobSystem) : pixelsPerMeter(settings.pixelsPerMeter), subSteps(settings.subSteps), threads(settings.threads), interpolate(settings.interpolate), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)), oneWayFilter(std::make_unique<OneWayFilter>()) {
+World2D::World2D(const WorldSettings2D& settings, core::JobSystem* jobSystem) : pixelsPerMeter(settings.pixelsPerMeter), subSteps(settings.subSteps), threads(settings.threads), interpolate(settings.interpolate), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)), contactFilter(std::make_unique<ContactFilter>()) {
     if (settings.pixelsPerMeter <= 0.0F || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
         throw std::invalid_argument("A physics world needs positive pixels per meter, from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps and at least one thread.");
     }
@@ -193,7 +240,7 @@ World2D::World2D(const WorldSettings2D& settings, core::JobSystem* jobSystem) : 
     }
 
     handle = b2StoreWorldId(world);
-    b2World_SetPreSolveCallback(world, &OneWayFilter::preSolve, &OneWayFilter::preContinuous, this);
+    b2World_SetPreSolveCallback(world, &ContactFilter::preSolve, &ContactFilter::preContinuous, this);
 }
 
 World2D::~World2D() {
@@ -220,6 +267,7 @@ void World2D::destroy() {
     chainTies.clear();
     motions.clear();
     oneWayShapes.clear();
+    listeners.clear();
     droppingBodies.clear();
     fastBodies.clear();
     bodyShapes.clear();
@@ -461,6 +509,33 @@ void World2D::checkLimits(Joint2D::Type type, const Joint2D::Options& options) {
     }
 }
 
+void World2D::addContactListener(ContactListener2D& listener) {
+    checkLive();
+    if (std::ranges::find(listeners, &listener) != listeners.end()) {
+        return;
+    }
+
+    listeners.push_back(&listener);
+    if (listeners.size() == 1) {
+        updatePreSolve();
+    }
+}
+
+void World2D::removeContactListener(ContactListener2D& listener) {
+    if (std::erase(listeners, &listener) > 0 && listeners.empty() && !isDestroyed()) {
+        updatePreSolve();
+    }
+}
+
+// Box2D asks for the callback only for the contacts of parts that turned it on, so a part that needs it neither for a platform nor for a listener costs the step nothing.
+void World2D::updatePreSolve() {
+    for (const auto& [body, record] : bodyShapes) {
+        for (const b2ShapeId part : BodyParts2D::read(body)) {
+            b2Shape_EnablePreSolveEvents(part, needsPreSolve(oneWayShapes.contains(b2StoreShapeId(part))));
+        }
+    }
+}
+
 std::uint64_t World2D::addStepHook(StepPhase phase, StepHook hook) {
     checkLive();
     const std::uint64_t id = nextHook++;
@@ -534,7 +609,7 @@ void World2D::prepareOneWayPlatforms(float deltaSeconds) {
         ++platform;
     }
 
-    oneWayFilter->collectStanding(*this);
+    contactFilter->collectStanding(*this);
     std::erase_if(droppingBodies, [](const auto& body) { return body.second <= 0.0F || !b2Body_IsValid(b2LoadBodyId(body.first)); });
 
     for (auto& [id, seconds] : droppingBodies) {

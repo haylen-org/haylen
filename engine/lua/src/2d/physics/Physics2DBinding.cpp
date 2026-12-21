@@ -112,9 +112,24 @@ int Physics2DBinding::newWorld(lua_State* L) {
     return 1;
 }
 
+// Returns the bit of a category of `physics2d.categories` in `haylen.json` with `category(name)`.
+int Physics2DBinding::getCategory(lua_State* L) {
+    const std::uint32_t bit = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getCategories().getBit(luaL_checkstring(L, 1));
+    lua_pushinteger(L, static_cast<lua_Integer>(bit));
+    return 1;
+}
+
+// Returns the names of the categories with `categories()`, in the order of their bits.
+int Physics2DBinding::getCategories(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getCategories().getNames());
+    return 1;
+}
+
 int Physics2DBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
         {"newWorld", &lua::Binding::native<&newWorld>},
+        {"category", &lua::Binding::native<&getCategory>},
+        {"categories", &lua::Binding::native<&getCategories>},
         {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);

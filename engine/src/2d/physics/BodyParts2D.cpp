@@ -95,10 +95,12 @@ void BodyParts2D::buildPart(const CollisionShape2D& shape, math::Vec2 position, 
         throw std::invalid_argument("A child of a physics compound cannot be a compound.");
     }
 
-    if (material.oneWay) {
-        for (const b2ShapeId part : parts) {
+    for (const b2ShapeId part : parts) {
+        if (material.oneWay) {
             world.oneWayShapes[b2StoreShapeId(part)] = {.direction = material.oneWay->getNormalized().rotated(rotation)};
         }
+
+        b2Shape_EnablePreSolveEvents(part, world.needsPreSolve(material.oneWay.has_value()));
     }
 }
 
@@ -215,6 +217,8 @@ void BodyParts2D::update() {
         } else {
             world.oneWayShapes.erase(b2StoreShapeId(part));
         }
+
+        b2Shape_EnablePreSolveEvents(part, world.needsPreSolve(material.oneWay.has_value()));
     }
 
     b2Body_UpdateMassFromShapes(b2LoadBodyId(id));

@@ -173,7 +173,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/BodyParts2D.cpp
   src/2d/physics/Box2DConverter.cpp
   src/2d/physics/Character2D.cpp
+  src/2d/physics/CollisionCategories2D.cpp
   src/2d/physics/CollisionShape2D.cpp
+  src/2d/physics/ContactListener2D.cpp
   src/2d/physics/Explosion2D.cpp
   src/2d/physics/Fluid2D.cpp
   src/2d/physics/ForceField2D.cpp
@@ -201,6 +203,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/physics/Vehicle2D.cpp
   src/2d/physics/World2D.cpp
   src/2d/physics/WorldQueries2D.cpp
+  src/2d/physics/WorldSettings2D.cpp
   src/2d/procedural/Autotile.cpp
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp

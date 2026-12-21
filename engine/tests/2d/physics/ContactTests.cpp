@@ -6,6 +6,7 @@
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
+#include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/World2D.hpp"
 
 namespace haylen::physics2d {
@@ -32,6 +33,22 @@ class ContactTest : public ::testing::Test {
 
         return {};
     }
+
+    // Refuses every pair of one body and makes every contact bounce fully.
+    class BouncyListener final : public ContactListener2D {
+      public:
+        [[nodiscard]] bool validate(const Body2D& first, const Body2D& second) override {
+            return first != refused && second != refused;
+        }
+
+        void adjust(const ContactEvent2D& contact, Settings& settings) override {
+            settings.restitution = 1.0F;
+            adjusted = contact.pointCount > 0 && contact.speed > 0.0F;
+        }
+
+        Body2D refused;
+        bool adjusted = false;
+    };
 
     World2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}};
     Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, 0.0F}, .velocity = {0.0F, kSpeed}});
@@ -62,6 +79,40 @@ TEST_F(ContactTest, ReportsTheContactOfAHit) {
     ASSERT_EQ(hits.size(), 1U);
     EXPECT_NEAR(hits[0].speed, kSpeed, kSpeed * 0.05F);
     EXPECT_EQ(hits[0].pointCount, 2U);
+}
+
+// A listener changes the material of a contact before the solver takes it, with the points and the approach speed of the contact, so a crate that would stop bounces back at its speed.
+TEST_F(ContactTest, LetsAContactListenerChangeTheMaterialOfAContact) {
+    BouncyListener listener;
+    world.addContactListener(listener);
+    world.addContactListener(listener);
+
+    ASSERT_EQ(stepUntilContact().size(), 1U);
+    world.step(kStep);
+    EXPECT_TRUE(listener.adjusted);
+    EXPECT_LT(crate.getVelocity().y, -kSpeed * 0.8F);
+}
+
+// A listener that refuses a pair lets its bodies pass through each other, and a crate already at rest falls through the floor once a listener that refuses it joins the world, until the listener leaves.
+TEST_F(ContactTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
+    World2D resting({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F});
+    (void)resting.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});
+    const Body2D box = resting.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}, .sleepEnabled = false});
+    for (int step = 0; step < 60; ++step) {
+        resting.step(kStep);
+    }
+
+    ASSERT_NEAR(box.getPosition().y, 70.0F, 1.0F);
+    BouncyListener listener;
+    listener.refused = box;
+    resting.addContactListener(listener);
+    for (int step = 0; step < 30; ++step) {
+        resting.step(kStep);
+    }
+
+    EXPECT_GT(box.getPosition().y, 140.0F);
+    resting.removeContactListener(listener);
+    resting.removeContactListener(listener);
 }
 
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.

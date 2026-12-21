@@ -36,12 +36,38 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.newFluid(world, options)`](#physics2dnewfluidworld-options) | A fluid | [Fluid](#fluid) |
 | [`physics2d.newSight(body, options)`](#physics2dnewsightbody-options) | A sight | [Sight2D](#sight2d) |
 | [`physics2d.newHearing(body, options)`](#physics2dnewhearingbody-options) | A hearing | [Hearing2D](#hearing2d) |
+| [`physics2d.category(name)`](#physics2dcategoryname) | The bit of a collision category | [Categories](#categories) |
+| [`physics2d.categories()`](#physics2dcategories) | The names of the collision categories | [Categories](#categories) |
 
 A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. It lives while a Lua value refers to it, and the garbage collector removes it, with its bodies, once none does. So keep it in a variable or in the table of its scene. Each one keeps its world alive.
 
 ### Units
 
 Positions, sizes, distances and velocities are in world units, the units of the camera and of sprites, with y pointing down. Angles are in radians. Masses are in kilograms, and forces, impulses, torques and inertias combine kilograms with world units. Each world converts world units to meters for Box2D with its `pixelsPerMeter` scale, so the same numbers give the same motion at every scale. The [units table](../2d/physics.md#units-and-scale) of the guide lists every quantity with an example.
+
+### Categories
+
+The `physics2d` section of `haylen.json` names the collision categories of the app in `categories`, in the order of their bits, so the options `category` and `mask` of bodies, filters and queries take their names, as the [guide](../2d/physics.md#the-section-of-haylenjson) explains.
+
+#### physics2d.category(name)
+
+Returns the bit of a category that `physics2d.categories` of `haylen.json` names, 1 for the first name, 2 for the second, 4 for the third and so on. A name that the list lacks raises a sentence with the names it has.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local player = physics2d.category('player')
+```
+
+#### physics2d.categories()
+
+Returns the names of the categories of `physics2d.categories` in `haylen.json`, in the order of their bits.
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+print(table.concat(physics2d.categories(), ', ')) -- ground, player, ghost
+```
 
 ### RayDebugDraw
 
@@ -558,7 +584,7 @@ Pushes the dynamic bodies around a point away from it. It returns a list of `{bo
 | `impulse` | number | `500` | Impulse at the center. |
 | `falloff` | string | `'linear'` | How the impulse fades toward the radius: `'none'`, `'linear'` or `'quadratic'`. |
 | `occlusion` | boolean | `false` | Spares the bodies behind other shapes, as seen from the center. Sensors and shapes outside the mask never shield a body. |
-| `mask` | integer or list | every category | The categories of the bodies the blast reaches and of the shapes that shield them, as in a [query filter](#query-filters). Another value raises `The option "mask" of an explosion takes whole numbers of 32 bits.`. |
+| `mask` | integer or list | every category | The categories of the bodies the blast reaches and of the shapes that shield them, as in a [query filter](#query-filters). Another value raises `The option "mask" of an explosion takes the names of categories or whole numbers of 32 bits.`. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -1448,7 +1474,7 @@ Every query and cast takes an optional filter table, or an options table that ho
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `mask` | integer or list | every category | The categories the query finds. A part of a body is found when its category shares a bit with the mask, whatever the mask of the part. The value is a whole number of 32 bits, from `0` to `0xFFFFFFFF`, or a list of such numbers, which the query joins into one mask. Another value raises `The option "mask" of a 2D physics query takes whole numbers of 32 bits.`. |
+| `mask` | integer or list | every category | The categories the query finds. A part of a body is found when its category shares a bit with the mask, whatever the mask of the part. The value is the name of a [category](#categories), a whole number of 32 bits, from `0` to `0xFFFFFFFF`, or a list of both, which the query joins into one mask. Another value raises `The option "mask" of a 2D physics query takes the names of categories or whole numbers of 32 bits.`. |
 | `sensors` | boolean | `false` | Finds sensors too. Without it, queries and casts pass through sensor bodies and the sensor children of compounds, so a trigger zone never blocks a shot. |
 | `ignore` | Body2D or list | none | A body, or a list of bodies, that the query never finds, such as the character that casts the ray. Each one must be a live body of the world, or the query raises `The bodies that a 2D physics query ignores must be live bodies of its world.`. Another value raises `The option "ignore" of "<function>" is invalid: table expected, got <type>.`. |
 | `accept` | function | none | Casts only. The cast calls it with each [hit table](#hit-tables) that passes the other keys, in order from the start of the cast. A `true` result takes the hit, and another result skips it and keeps looking, such as a shot that passes through glass. It runs after the cast left Box2D, so it may run any code, even code that changes the world. An error raised by it propagates out of the cast. A value that is not a function raises `The option "accept" of "<function>" is invalid: function expected, got <type>.`. The queries, `world:pick`, `world:overlapShape`, `world:raycastBatch` and `world:predictPath` do not take it. |
@@ -2837,7 +2863,7 @@ print(crate.position.x, crate.velocity.x, crate.mass, crate.inertia, crate.world
 
 ### Collision filtering
 
-Two bodies collide when the category of each one shares a bit with the mask of the other. Categories and masks are whole numbers of 32 bits, from `0` to `0xFFFFFFFF`, so up to 32 categories exist, one for each bit. The options `category` and `mask` also take a list of such numbers, which they join into one value, so `{kEnemy, kPickup}` is `kEnemy | kPickup`. A negative number or one past 32 bits raises `The option "mask" of a 2D physics filter takes whole numbers of 32 bits.`, with the name of the option. So write the mask of every category but one as `0xFFFFFFFF & ~kFence`, since `~kFence` alone is negative in Lua. The group overrides both. Bodies that share a positive `group` always collide. Bodies that share a negative `group` never collide. The keys `category`, `mask` and `group` of [`world:addBody`](#worldaddbodyoptions) and the properties of the same names set the filter of a body, and a child of a compound that gives any of them has a filter of its own, so one part of a body can pass where the rest collides. The parts of a ragdoll or a vehicle share a negative group. So two figures with the same group pass through each other, and each figure that should hit the others takes a group of its own.
+Two bodies collide when the category of each one shares a bit with the mask of the other. Categories and masks are whole numbers of 32 bits, from `0` to `0xFFFFFFFF`, so up to 32 categories exist, one for each bit. The options `category` and `mask` also take the name of a category of `physics2d.categories` in `haylen.json`, whose bit [`physics2d.category`](#physics2dcategoryname) returns, and a list of names and numbers, which they join into one value, so `{'enemy', 'pickup'}` is the bits of both. A negative number or one past 32 bits raises `The option "mask" of a 2D physics filter takes the names of categories or whole numbers of 32 bits.`, with the name of the option. So write the mask of every category but one as `0xFFFFFFFF & ~kFence`, since `~kFence` alone is negative in Lua. The group overrides both. Bodies that share a positive `group` always collide. Bodies that share a negative `group` never collide. The keys `category`, `mask` and `group` of [`world:addBody`](#worldaddbodyoptions) and the properties of the same names set the filter of a body, and a child of a compound that gives any of them has a filter of its own, so one part of a body can pass where the rest collides. The parts of a ragdoll or a vehicle share a negative group. So two figures with the same group pass through each other, and each figure that should hit the others takes a group of its own.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -3500,7 +3526,7 @@ Creates a `Grabber2D`. It takes the body nearest to a point within its pick radi
 | `pickRadius` | number | `0` | Distance in world units around the point within which bodies are taken. |
 | `strength` | number | `30` | The pull, as a multiple of the weight under standard gravity, [`m.standardGravity`](math.md#mstandardgravity), of the held body and every dynamic body joined to it, directly or through others. |
 | `hertz`, `dampingRatio` | number | `5`, `0.7` | Stiffness and damping of the spring that pulls. |
-| `mask` | integer or list | every category | The categories of the bodies the grabber takes, as in a [query filter](#query-filters). Another value raises `The option "mask" of a grabber takes whole numbers of 32 bits.`. |
+| `mask` | integer or list | every category | The categories of the bodies the grabber takes, as in a [query filter](#query-filters). Another value raises `The option "mask" of a grabber takes the names of categories or whole numbers of 32 bits.`. |
 
 A pick radius that is negative or not finite raises `A grabber needs a finite pick radius of zero or more.`. A strength, stiffness or damping that is not positive raises `A grabber needs a positive strength, stiffness and damping ratio.`. Both happen at creation and when the properties change.
 
@@ -3991,7 +4017,8 @@ Invalid input raises Lua errors with these messages.
 | `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.` | The method `world:queryRect()` got a negative width or height. |
 | `The rotation of a 2D physics query must be a finite number of radians.` | A shape cast or `world:overlapShape()` got a rotation that is not finite. |
 | `The motion of a shape of a 2D physics query must be a vector of finite numbers no longer than two hundred kilometers.` | A shape cast got a motion that is not finite or too long. |
-| `The option "<name>" of <subject> takes whole numbers of 32 bits.` | A `category`, `mask`, `occluders` or `team` is negative, not whole or past 32 bits, where `<subject>` is `a 2D physics filter`, `a 2D physics query`, `a grabber`, `an explosion`, `a 2D sense` or `a 2D noise`. |
+| `The option "<name>" of <subject> takes the names of categories or whole numbers of 32 bits.` | A `category`, `mask`, `occluders` or `team` is negative, not whole or past 32 bits, where `<subject>` is `a 2D physics filter`, `a 2D physics query`, `a grabber`, `an explosion`, `a 2D sense` or `a 2D noise`. |
+| `No 2D collision category is named "<name>".` and the rest of its sentence | A name that `physics2d.categories` of `haylen.json` lacks. |
 | `The bodies that a 2D physics query ignores must be live bodies of its world.` | The `ignore` of a query filter names a destroyed body or a body of another world. |
 | `A bouncing ray takes from 0 to 1024 bounces.` | The method `world:bounceRay()` got a bounce count outside 0 to 1024. |
 | `the ray must have an end` | The method `world:bounceRay()` got a ray without end. It comes inside a bad argument error. |

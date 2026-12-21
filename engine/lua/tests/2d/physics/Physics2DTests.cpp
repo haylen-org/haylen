@@ -104,6 +104,25 @@ TEST(Physics2DLuaTest, SimulatesWorldsFromLua) {
 }
 
 // The events of a step that one call reads into a list match what the listeners hear, and a read whose events fit the tables that the list kept allocates nothing.
+TEST(Physics2DLuaTest, StartsWorldsFromTheSectionOfHaylenJson) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.app.layers", "physics2d": {"gravity": [0, 500], "categories": ["ground", "player", "ghost"]}})"}});
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.newWorld()
+        crate = physics2d.newBox({20, 20})
+        world:addBody({type = 'static', shape = physics2d.newBox({400, 20}), position = {0, 100}, category = 'ground'})
+        hero = world:addBody({shape = crate, position = {-60, 60}, category = 'player', mask = {'ground', 'player'}})
+        ghost = world:addBody({shape = crate, position = {60, 60}, category = 'ghost', mask = 'player'})
+        for i = 1, 90 do world:step(1 / 60) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return string.format('%d %s %s %d %d %d', world.gravity.y, tostring(hero.y < 90), tostring(ghost.y > 120), hero.category, hero.mask, physics2d.category('ghost'))"), "500 true true 2 3 4");
+    EXPECT_EQ(fixture.lua("return table.concat(physics2d.categories(), ',')"), "ground,player,ghost");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.category = 'water' end) return message:match('No 2D.*')"), "No 2D collision category is named \"water\". The categories of \"physics2d.categories\" in \"haylen.json\" are \"ground\", \"player\", \"ghost\".");
+}
+
 TEST(Physics2DLuaTest, ReadsTheEventsOfAStepInOneCall) {
     test::LuaFixture fixture;
     // clang-format off

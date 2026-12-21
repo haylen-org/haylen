@@ -5,11 +5,14 @@
 #include <utility>
 
 #include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
+#include "haylen/io/Path.hpp"
 
 namespace haylen::physics2d {
 
@@ -17,6 +20,7 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics2d");
     definition.setName("2D physics");
     definition.provide(*this);
+    definition.readSection(kSection);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Physics2DPlugin::requestFrames>(core::Stages::kPlatform);
 }
@@ -24,6 +28,13 @@ void Physics2DPlugin::define(core::PluginDefinition& definition) {
 void Physics2DPlugin::start(core::Engine& engine) {
     jobs = &engine.getJobs();
     defaults.threads = std::min(static_cast<int>(jobs->getWorkerCount()), kDefaultThreads);
+    const core::AppConfig& config = engine.getConfig();
+    if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
+        const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
+        defaults.readSection(reader);
+        categories.readSection(reader);
+    }
+
     drawings = debug::DrawingsClient(drawingsObject);
     if (drawings.isPresent()) {
         drawer = drawings.add(kDrawing, getClient(), 0);

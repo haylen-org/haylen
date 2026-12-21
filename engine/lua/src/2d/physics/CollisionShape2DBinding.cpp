@@ -9,9 +9,12 @@
 #include <vector>
 
 #include "2d/physics/Physics2DBinding.hpp"
+#include "haylen/2d/physics/Physics2DPlugin.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -45,10 +48,14 @@ haylen::physics2d::CollisionFilter2D CollisionShape2DBinding::readFilter(lua_Sta
 }
 
 std::uint32_t CollisionShape2DBinding::readBits(lua_State* L, int index, std::string_view subject, std::string_view option) {
+    if (lua_type(L, index) == LUA_TSTRING) {
+        return lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getCategories().getBit(lua_tostring(L, index));
+    }
+
     int whole = 0;
     const lua_Integer bits = lua_tointegerx(L, index, &whole);
     if (whole == 0 || bits < 0 || bits > static_cast<lua_Integer>(std::numeric_limits<std::uint32_t>::max())) {
-        throw std::invalid_argument(std::format("The option \"{}\" of {} takes whole numbers of 32 bits.", option, subject));
+        throw std::invalid_argument(std::format("The option \"{}\" of {} takes the names of categories or whole numbers of 32 bits.", option, subject));
     }
 
     return static_cast<std::uint32_t>(bits);

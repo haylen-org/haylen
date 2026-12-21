@@ -388,6 +388,29 @@ local hero = world:addBody({shape = physics2d.newBox({24, 40}), category = kPlay
 local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.newCircle(3), category = kShots, mask = kWorld})
 ```
 
+### The section of haylen.json
+
+The `physics2d` section of `haylen.json` gives every world of the app its defaults and names its collision categories. Its keys are the options of [`physics2d.newWorld`](../lua-api/physics2d.md#physics2dnewworldoptions) but `owner`, and `categories`, a list of up to 32 names in the order of their bits. The options of `newWorld` still change one world. The engine reads the section before any Lua runs and refuses an unknown key or a value out of its range with a sentence that names the key, such as `physics2d.subSteps`. The options `category` and `mask` then take the names, so the filters of the example above read as words.
+
+```json
+{
+    "physics2d": {
+        "gravity": [0, 1200],
+        "subSteps": 8,
+        "categories": ["world", "player", "shots"]
+    }
+}
+```
+
+```lua
+local physics2d = require('haylen.physics2d')
+
+local world = physics2d.newWorld()
+local hero = world:addBody({shape = physics2d.newBox({24, 40}), category = 'player', mask = 'world'})
+local shot = world:addBody({x = 30, vx = 900, bullet = true, shape = physics2d.newCircle(3), category = 'shots', mask = 'world'})
+print(physics2d.category('shots')) -- 4
+```
+
 ## Finding bodies
 
 Besides events, the app can ask the world what lies somewhere. These questions never change the world, and they all take the same filter.
@@ -948,15 +971,39 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `World2D` takes its `WorldSettings2D` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with `createWorld(settings)`, starting from `getDefaultSettings()`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- A `World2D` takes its `WorldSettings2D` and, for more than one thread, the job system of the engine, as in `physics2d::World2D world({.threads = 4}, &engine.getJobs())`. The plugin `Physics2DPlugin` makes a world on the job system of the engine with `createWorld(settings)`, starting from `getDefaultSettings()`, which holds the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`, and its debug drawing shows every world it made, while `Physics2DPlugin::OwnedWorld` is the `Connection` link that destroys a world when its owner ends. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes.
-- `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle2D`, `Box3D`, `Capsule3D`, `Segment`, `Polygon2D`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
+- `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle`, `Box`, `Capsule`, `Segment`, `Polygon`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `Material2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
 - The queries live in the world: `World2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `World2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `QueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
 - A `RaycastHit2D` holds a `math::RayHit2D` with the point, the normal, the distance and the fraction, the body, and the index of the child of the compound it met as `shape`, counted from 0 in C++, as a `ContactEvent2D` and a `SensorEvent2D` do. A `CollisionFilter2D` holds a `category` and a `mask` of 32 bits and a `group`, with `canCollide` for two parts and `canFind` for a query.
 - A query throws `std::invalid_argument` with a sentence that names what to change for a point that is not finite or lies past the hundred kilometers that a world holds, for a ray whose direction is not of length one and for bodies to ignore that are not live bodies of the world.
 - `Rope2D`, `Ragdoll2D`, `Vehicle2D`, `TopDownVehicle2D`, `Character2D`, `Grabber2D`, `ForceField2D`, `Fluid2D`, `Terrain2D`, `Explosion2D`, `Fracture2D`, `PathPredictor2D` and `RayBatch2D` are the helpers that the Lua module wraps, with the same options and errors.
 - Code that acts on a world in every step adds a function with `World2D::addStepHook(World2D::StepPhase::Before, hook)`, which runs before Box2D advances, where forces apply. With `StepPhase::After`, it runs where the positions of the step are known. Remove it with `removeStepHook`. A hook may add and remove hooks, or destroy the world, which ends the step. Each phase runs the hooks it had when it began, except those removed since. Vehicles, force fields and fluids work this way.
 - `World2D::getInterpolatedTransform` blends one body, `World2D::computeStateHash` hashes a list of bodies and `World2D::getStats` returns the counts and times of the last step.
+
+### Contact listeners
+
+A C++ plugin that must act inside a step, such as one that lets bodies pass through each other by a rule of its own or makes some surfaces slippery for some bodies, adds a `physics2d::ContactListener2D` to the world with `World2D::addContactListener` and takes it out with `removeContactListener`. Its `validate` decides whether two bodies whose filters collide may touch, and its `adjust` changes the friction and the restitution of a contact that begins or continues, which comes with its normal, its points and the speed at which the bodies close in. The world calls its listeners on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own that no step changes, and never calls the bodies or the world. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. Lua never runs on the threads of a step, so the listeners are C++ alone, and scripts use filters, one-way platforms and the events of the world.
+
+```cpp
+#include "haylen/2d/physics/ContactListener2D.hpp"
+
+class Ghosts final : public haylen::physics2d::ContactListener2D {
+  public:
+    bool validate(const haylen::physics2d::Body2D& first, const haylen::physics2d::Body2D& second) override {
+        return first != ghost && second != ghost;
+    }
+
+    void adjust(const haylen::physics2d::ContactEvent2D& contact, Settings& settings) override {
+        settings.friction = contact.first == ice || contact.second == ice ? 0.0F : settings.friction;
+    }
+
+    haylen::physics2d::Body2D ghost;
+    haylen::physics2d::Body2D ice;
+};
+```
+
+### One-way rules
 
 Code that moves through a world by queries, as the character does, follows the rules of one-way platforms with three members:
 
