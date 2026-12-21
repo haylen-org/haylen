@@ -36,6 +36,7 @@ class LuaReachTest:
             "haylen/2d/physics/StateBytes2D.hpp": "The simulations and the helpers of a 2D world write their saved state through it, and Lua saves and restores the world as a subject of the snapshots.",
             "haylen/2d/tiled/MapWriter.hpp": "A map writes its Tiled JSON through it, which Lua asks the map for.",
             "haylen/2d/tiled/ObjectFactories.hpp": "C++ apps spawn the objects of a map by their class, and Lua reads the objects of a map as tables.",
+            "haylen/3d/animation/GltfNodeNames3D.hpp": "The model asset and the readers of clips name the nodes of a glTF file through it, and Lua reads those names on the nodes and on the tracks of the clips that a model makes.",
             "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",
             "haylen/3d/physics/PortableStateError3D.hpp": "A state that a 3D world refuses reaches Lua as the sentence of its error.",
             "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
