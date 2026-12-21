@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 136 of the contract.
+The engine follows version 137 of the contract.
 
 ## The context ai
 
@@ -139,6 +139,78 @@ A change of a target in the last update, with its record as it was.
 | --- | --- | --- |
 | `change` | `enum<PerceptionChange>` | What changed. |
 | `record` | `struct<Record>` | The record of the target. |
+
+## The context animation
+
+The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.animation`.
+
+### `haylen.animation.Track`
+
+An interface. A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones. The C++ layer calls it through `animation::TrackClient` and implements it through `animation::TrackProvider`.
+
+In Lua: Every animator hands its tracks their values in every update, which a call across the Lua boundary would make a call for each animator and each target of every frame, so scripts name the tracks of plugins in the clips of their characters.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `apply(sample: struct<Sample>)` | Nothing | `frame` | `failed`, `unsupported` | Applies the value of a target of the track for one update of an animator. |
+
+#### The struct `Track.Sample` of animation
+
+The value of one target of the track that an animator reached in an update, which stays valid for the call alone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `u64` | The key of the node of the animator, which tells the characters that play the track apart. |
+| `target` | `string` | The target of the track that the clips key, such as `aura`. |
+| `value` | `vec4` | The value of the target, whose four numbers the plugin reads as it needs, which is zero where no clip keys the target. |
+
+### `haylen.animation.BlendNode`
+
+An interface. A blend node that a plugin adds by name, which an animator asks in every update for the weights of the layers that it blends, from the parameter that the app moves, such as a blend of walking and running by the speed of a character. The C++ layer calls it through `animation::BlendNodeClient` and implements it through `animation::BlendNodeProvider`.
+
+In Lua: Every animator that blends asks its blend node in every update, which a call across the Lua boundary would make a call for each animator of every frame, so scripts name the blend nodes of plugins on their animators.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `evaluate(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Sets the weights of the layers of an animator for one update. |
+
+#### The struct `BlendNode.Step` of animation
+
+The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `node` | `u64` | The key of the node of the animator. |
+| `parameter` | `vec2` | The parameter of the blend that the app moves, such as the speed in its first number, or a direction in both. |
+| `deltaSeconds` | `f32` | The seconds of the update. |
+| `count` | `u32` | How many layers the animator blends, which is how many weights the blend node writes. |
+| `weights` | `view` | The weights of the layers in the order that the animator names them, a 32-bit float each, which the blend node sets from 0 to 1. |
+
+### `haylen.animation.Tracks`
+
+A registry service. The tracks that plugins add by name, which the clips of characters key under the name of the track. The C++ layer calls it through `animation::TracksClient` and implements it through `animation::TracksProvider`.
+
+In Lua: the module `haylen.animation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, track: object<Track>, owner: owner)` | `handle<Track>` | `frame` | `invalid`, `stale` | Adds a track under a name until its owner ends or it is removed. |
+| `remove(track: handle<Track>)` | Nothing | `frame` | `stale` | Removes a track, and an animator that still plays it fails at its next update with a sentence that names the track. |
+| `find(name: string)` | `object<Track>` | `frame` | `notFound` | Finds a track by its name. |
+
+### `haylen.animation.BlendNodes`
+
+A registry service. The blend nodes that plugins add by name, which animators name with the layers that they blend. The C++ layer calls it through `animation::BlendNodesClient` and implements it through `animation::BlendNodesProvider`.
+
+In Lua: the module `haylen.animation` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, node: object<BlendNode>, owner: owner)` | `handle<BlendNode>` | `frame` | `invalid`, `stale` | Adds a blend node under a name until its owner ends or it is removed. |
+| `remove(node: handle<BlendNode>)` | Nothing | `frame` | `stale` | Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node. |
+| `find(name: string)` | `object<BlendNode>` | `frame` | `notFound` | Finds a blend node by its name. |
 
 ## The context audio
 

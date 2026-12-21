@@ -1,0 +1,143 @@
+{
+  "context": "animation",
+  "documentation": "The animation that both dimensions share, which the built-in plugin `haylen.animation` provides, with the tracks and the blend nodes that plugins add by name: a track carries a value of the plugin in the clips of characters, such as a parameter of a material, and a blend node sets the weights of the layers of an animator from a parameter that the app moves, such as the speed and the direction of a walk.",
+  "luaModules": ["haylen.animation"],
+  "interfaces": [
+    {
+      "name": "Track",
+      "documentation": "A track that a plugin adds by name, whose keys the clips of characters carry for the targets that the plugin reads, such as the glow of an aura or the volume of a sound. An animator hands the track the value of each of its targets once in every update, mixed from its clips, its layers and its crossfades as the engine mixes the values of the bones.",
+      "lua": {"reason": "Every animator hands its tracks their values in every update, which a call across the Lua boundary would make a call for each animator and each target of every frame, so scripts name the tracks of plugins in the clips of their characters."},
+      "structs": [
+        {
+          "name": "Sample",
+          "documentation": "The value of one target of the track that an animator reached in an update, which stays valid for the call alone.",
+          "fields": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator, which tells the characters that play the track apart."},
+            {"name": "target", "type": "string", "documentation": "The target of the track that the clips key, such as `aura`."},
+            {"name": "value", "type": "vec4", "documentation": "The value of the target, whose four numbers the plugin reads as it needs, which is zero where no clip keys the target."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "apply",
+          "documentation": "Applies the value of a target of the track for one update of an animator.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "sample", "type": "struct<Sample>", "documentation": "The animator, the target and its value."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BlendNode",
+      "documentation": "A blend node that a plugin adds by name, which an animator asks in every update for the weights of the layers that it blends, from the parameter that the app moves, such as a blend of walking and running by the speed of a character.",
+      "lua": {"reason": "Every animator that blends asks its blend node in every update, which a call across the Lua boundary would make a call for each animator of every frame, so scripts name the blend nodes of plugins on their animators."},
+      "structs": [
+        {
+          "name": "Step",
+          "documentation": "The layers of one animator in one update, with the view of their weights that the blend node writes, which stays valid for the call alone.",
+          "fields": [
+            {"name": "node", "type": "u64", "documentation": "The key of the node of the animator."},
+            {"name": "parameter", "type": "vec2", "documentation": "The parameter of the blend that the app moves, such as the speed in its first number, or a direction in both."},
+            {"name": "deltaSeconds", "type": "f32", "documentation": "The seconds of the update."},
+            {"name": "count", "type": "u32", "documentation": "How many layers the animator blends, which is how many weights the blend node writes."},
+            {"name": "weights", "type": "view", "documentation": "The weights of the layers in the order that the animator names them, a 32-bit float each, which the blend node sets from 0 to 1."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "evaluate",
+          "documentation": "Sets the weights of the layers of an animator for one update.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {"name": "step", "type": "struct<Step>", "documentation": "The animator, its parameter and the weights of its layers."}
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Tracks",
+      "kind": "registry",
+      "documentation": "The tracks that plugins add by name, which the clips of characters key under the name of the track.",
+      "lua": {"module": "haylen.animation"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a track under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the track, which starts with the id of the plugin and a dot, such as `effects.glow`, and which no other track holds."},
+            {"name": "track", "type": "object<Track>", "documentation": "The track, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the track, or 0 for a track that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<Track>", "documentation": "The handle of the track, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a track, and an animator that still plays it fails at its next update with a sentence that names the track.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "track", "type": "handle<Track>", "documentation": "The handle of the track."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a track by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the track."}
+          ],
+          "returns": {"type": "object<Track>", "documentation": "The track."}
+        }
+      ]
+    },
+    {
+      "name": "BlendNodes",
+      "kind": "registry",
+      "documentation": "The blend nodes that plugins add by name, which animators name with the layers that they blend.",
+      "lua": {"module": "haylen.animation"},
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a blend node under a name until its owner ends or it is removed.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the blend node, which starts with the id of the plugin and a dot, such as `locomotion.walk`, and which no other blend node holds."},
+            {"name": "node", "type": "object<BlendNode>", "documentation": "The blend node, which stays valid while it is added."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the blend node, or 0 for a blend node that stays until it is removed."}
+          ],
+          "returns": {"type": "handle<BlendNode>", "documentation": "The handle of the blend node, which `remove` takes."}
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a blend node, and an animator that still blends with it fails at its next update with a sentence that names the blend node.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "node", "type": "handle<BlendNode>", "documentation": "The handle of the blend node."}
+          ]
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a blend node by its name.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "name", "type": "string", "documentation": "The name of the blend node."}
+          ],
+          "returns": {"type": "object<BlendNode>", "documentation": "The blend node."}
+        }
+      ]
+    }
+  ]
+}

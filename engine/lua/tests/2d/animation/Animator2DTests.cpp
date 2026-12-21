@@ -2,12 +2,19 @@
 
 #include <cstdint>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "haylen/animation/BlendNodeProvider.hpp"
+#include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/TrackProvider.hpp"
+#include "haylen/animation/TracksClient.hpp"
+#include "haylen/core/Engine.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/TestFiles.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::lua::animation2d {
 
@@ -142,6 +149,75 @@ TEST_F(Animator2DTest, ClonesAndRefuses) {
     EXPECT_NE(lua("component:set('loop', 'twice')").find("The property \"loop\" of the \"animator2d\" component takes the name of one of its values."), std::string::npos);
     EXPECT_EQ(lua("component:remove() return tostring(animator.valid)"), "false");
     EXPECT_NE(lua("return animator.time").find("holds no \"animator2d\" component."), std::string::npos);
+}
+
+// An animator plays the tracks and the blend nodes that plugins add in C++, which a script names in the clips of its skeleton and in the blend of the animator.
+class Animator2DPluginsTest : public ::testing::Test {
+  protected:
+    class Glow final : public haylen::animation::TrackProvider {
+      public:
+        void apply(const haylen::animation::TrackClient::Sample& sample) override {
+            ++samples;
+            value = sample.value.x;
+        }
+
+        int samples = 0;
+        float value = 0.0F;
+    };
+
+    class Stride final : public haylen::animation::BlendNodeProvider {
+      public:
+        void evaluate(const haylen::animation::BlendNodeClient::Step& step) override {
+            const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
+            const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
+            weights[0] = 1.0F - step.parameter.x;
+            weights[1] = step.parameter.x;
+        }
+    };
+
+    Animator2DPluginsTest() : fixture(makeFiles()) {
+        haylen::core::Engine& engine = fixture.engine();
+        (void)engine.getClient<haylen::animation::TracksClient>().add("test.glow", glow.getClient(), 0);
+        (void)engine.getClient<haylen::animation::BlendNodesClient>().add("test.stride", stride.getClient(), 0);
+    }
+
+    [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
+        const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
+        return {{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/glow.skeleton", test::SkeletonFiles::kGlowingSkeleton}};
+    }
+
+    // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.
+    Glow glow;
+    Stride stride;
+    test::LuaFixture fixture;
+};
+
+TEST_F(Animator2DPluginsTest, BlendsLayersAndHandsTracksTheirValuesFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        animation2d = require('haylen.animation2d')
+        nodes2d = require('haylen.nodes2d')
+        tree = nodes2d.tree(require('haylen.nodes').newWorld())
+        animator = animation2d.animator(tree:add({name = 'Hero'}):addComponent('animator2d', {clip = 'idle', paused = true}))
+        animator.skeleton = require('haylen.assets').load('glow.skeleton')
+        animator:addLayer('walk', {clip = 'walk', weight = 0})
+        animator:addLayer('run', {clip = 'run', weight = 0})
+        animator.blend = {node = 'test.stride', layers = {'walk', 'run'}}
+        animator.blendParameter = {x = 0.25, y = 0}
+    )");
+    // clang-format on
+    fixture.frames(1);
+
+    // The walk shows three quarters over the idle at 0 and the run a quarter over both.
+    EXPECT_GT(glow.samples, 0);
+    EXPECT_NEAR(glow.value, 2.125F, 1e-5F);
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.3f', animator:layerWeight('walk'), animator:layerWeight('run'), animator.pose:channel('test.glow', 'aura').x)"), "0.75 0.25 2.125");
+    EXPECT_EQ(fixture.lua("local blend = animator.blend return blend.node .. ' ' .. table.concat(blend.layers, ',') .. ' ' .. animator.blendParameter.x"), "test.stride walk,run 0.25");
+
+    EXPECT_NE(fixture.lua("animator.blend = {node = 'test.hop', layers = {'walk'}}").find(R"(No blend node is named "test.hop". Add the plugin that provides it to the app.)"), std::string::npos);
+    EXPECT_NE(fixture.lua("animator.blend = {node = 'test.stride', layer = {'walk'}}").find(R"(Unknown option "layer".)"), std::string::npos);
+    EXPECT_NE(fixture.lua("animator.pose:channel('test.glow', 'halo')").find(R"(No clip of the skeleton keys the target "halo" of the track "test.glow".)"), std::string::npos);
+    EXPECT_EQ(fixture.lua("animator.blend = nil return tostring(animator.blend)"), "nil");
 }
 
 } // namespace haylen::lua::animation2d

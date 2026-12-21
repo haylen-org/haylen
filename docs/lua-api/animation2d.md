@@ -92,7 +92,7 @@ A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [
 | `skins` | Skins by name, each mapping slot names to attachments by name. The skin `default` always exists, and another skin falls back to it. An attachment has `type` (`'region'`, the default, `'mesh'`, `'point'` or `'boundingBox'`), `frame` (the frame of the atlas, the name of the attachment by default), `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height` and `color`. A mesh has `uvs` from 0 to 1 over its frame, `triangles`, and `vertices` in the space of its bone or `weights`, a list for each vertex of `{bone, x, y, weight}`. |
 | `ik` | Inverse kinematics constraints, each with `name`, `bones` (one bone, or a bone and its child), `target`, `bendPositive` and `mix`. |
 | `transform` | Transform constraints, each with `name`, `bones`, `target`, `rotateMix`, `translateMix`, `rotation`, `x` and `y`. |
-| `clips` | Clips by name. Each has `bones` (`rotate` keys with `value`, and `translate` and `scale` keys with `x` and `y`), `slots` (`attachment` keys with `name`, an empty name to hide, and `color` keys with `color`), `deform` (by slot and mesh, keys with `offsets` for each vertex or weight), `ik` (keys with `mix` and `bendPositive`), `drawOrder` (keys with the `order` of every slot), `events` (each with `time`, `name` and `data`, any JSON value that the listeners receive) and an optional `duration`, which defaults to the time of its last key. |
+| `clips` | Clips by name. Each has `bones` (`rotate` keys with `value`, and `translate` and `scale` keys with `x` and `y`), `slots` (`attachment` keys with `name`, an empty name to hide, and `color` keys with `color`), `deform` (by slot and mesh, keys with `offsets` for each vertex or weight), `ik` (keys with `mix` and `bendPositive`), `tracks` (by the name of a [track of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) and by target, keys with `value`, a number or a list of up to four numbers), `drawOrder` (keys with the `order` of every slot), `events` (each with `time`, `name` and `data`, any JSON value that the listeners receive) and an optional `duration`, which defaults to the time of its last key. |
 
 Every key of a timeline has `time` and a `curve` toward the next key: `'linear'`, the default, `'step'`, the name of an [easing](tween.md#easing), or four numbers of a cubic Bezier curve. Events at the time 0 of a looping clip fire each time it wraps.
 
@@ -108,6 +108,7 @@ Errors name the file and the part at fault, such as these, where `<file>` is the
 - `The mesh attachment "cape" of the slot "cape" of "<file>" needs three vertices or more, one pair of texture coordinates for each and whole triangles.` and `A triangle of the attachment "cape" of the slot "cape" of "<file>" refers to a vertex that does not exist.`
 - `The keys of the rotate of the bone "root" in the clip "walk" of "<file>" must follow each other in time.`
 - `Every draw order key in the clip "walk" of "<file>" lists every slot once.` and `The draw order keys in the clip "walk" of "<file>" must follow each other in time.`
+- `The clip "<clip>" of "<file>" names the track "<name>", whose name needs the id of its plugin and a dot, such as "effects.glow".`
 - `The key "clips.walk.bones.root" of "<file>" has the unknown key "spin". It takes "rotate", "translate" or "scale".`, and the same for slots, which take `"attachment"` and `"color"`.
 - `The key "<key>" of "<file>" needs a number, not <value>.`, and the same for the other kinds of value, such as `true or false`, `a text`, `a color such as "#RRGGBB" or "#AARRGGBB"` or `a whole number from 0 to 4294967295` for an item of `triangles`, whose path names its items, such as `bones[0].x`.
 - `The key "<key>" of "<file>" needs "region", "mesh", "point" or "boundingBox", not <value>.` for a `type`, and the same for a `blend` with the blend modes.
@@ -788,6 +789,10 @@ Solves the constraints and computes the world transform of every bone, such as a
 
 Returns the `x` and `y` in the world of the point attachment that a slot shows, or `nil`.
 
+### pose:channel(track, target)
+
+Returns the value of a target of a [track of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) as a `Vec4`, as the clips that played on the pose mixed it, which is zero where no clip keys it. A target that no clip of the skeleton keys raises `No clip of the skeleton keys the target "<target>" of the track "<track>".`.
+
 ### pose:bounds()
 
 Returns the `Rect2D` around every region and mesh of the pose, which culls poses outside the view.
@@ -840,9 +845,11 @@ An `Animator2D` is the handle of the `animator2d` component of a 2D node, which 
 | `paused` | boolean | read and write | Whether the time stands still, for the clip, the clips of the layers and their fades. |
 | `loop` | string | read and write | `'loop'`, `'once'` or `'pingPong'`. |
 | `finished` | boolean | read | Whether a clip of `'once'` reached the end it plays toward. |
-| `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. |
+| `skeleton` | Skeleton2D or nil | read and write | The skeleton whose clips it plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and layers again, and nil takes the pose away. A skeleton whose clips key a track that no plugin added raises `No animation track is named "<name>". Add the plugin that provides it to the app.`. |
 | `pose` | Pose2D or nil | read | The pose it plays on, as of the last update, or nil without a skeleton. Its skin, attachments, colors and targets of inverse kinematics are the app's to set. |
 | `layers` | list of strings | read | The names of the [layers](#animatoraddlayername-options), from the lowest to the highest. |
+| `blend` | table or nil | read and write | `{node, layers}`, a [blend node of a plugin](../2d/animation.md#tracks-and-blend-nodes-of-plugins) by name and the names of the layers whose weights it sets in every update, in its order, or nil for none. A blend node that no plugin added raises `No blend node is named "<name>". Add the plugin that provides it to the app.`, a blend without layers raises `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".`, a layer the animator lacks raises `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.`, a layer named twice raises `The blend of the animator of "<path>" names the layer "<layer>" twice.`, and another key raises `Unknown option "<key>".`. |
+| `blendParameter` | Vec2 | read and write | The parameter that the blend node reads, such as the speed of a character in `x`, or a direction in both. A parameter that is not finite raises `The blend parameter of the animator of "<path>" needs finite numbers.`. |
 
 ### animation2d.animator(component)
 
@@ -882,7 +889,7 @@ animator:fadeLayer('wave', 1, 0.3)
 
 ### animator:removeLayer(name)
 
-Removes the layer of the name, and does nothing without one.
+Removes the layer of the name, and does nothing without one. A layer that the `blend` names raises `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.`.
 
 ### animator:layerWeight(name)
 
@@ -890,7 +897,7 @@ Returns the weight of the layer of the name as of the last update. A name of no 
 
 ### animator:fadeLayer(name, weight, seconds)
 
-Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
+Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once without `seconds`, so a layer comes in and goes out without a jump. The `blend` sets the weights of the layers it names in every update instead. A name of no layer raises the error of `animator:layerWeight`, a weight outside 0 to 1 raises `The weight of the layer "<name>" must be from 0 to 1, while it was given <weight>.`, and seconds below zero raise `The layer "<name>" fades over a finite number of seconds from zero, while it was given <seconds>.`.
 
 ### animator:on(event, listener, options)
 
@@ -1382,3 +1389,11 @@ scene.push({
 | `A chain needs from 1 to 4096 segments in "segments".` | Raised by `animation2d.newChain`, as its section explains. |
 | `Every segment of a chain needs a finite length greater than zero.` | Raised by `animation2d.newChain`, as its section explains. |
 | `The buffer holds <n> values, and the <n> points of the chain need <n> from value <n> on.` | Raised by `chain:writePoints`, as its section explains. |
+| `No clip of the skeleton keys the target "<target>" of the track "<track>".` | Raised by `pose:channel`, as its section explains. |
+| `No animation track is named "<name>". Add the plugin that provides it to the app.` | Raised by the `skeleton` of an animator, as its section explains. |
+| `No blend node is named "<name>". Add the plugin that provides it to the app.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" needs at least one layer for the blend node "<name>".` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" names the layer "<layer>", which the animator lacks. Add the layer first.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend of the animator of "<path>" names the layer "<layer>" twice.` | Raised by the `blend` of an animator, as its section explains. |
+| `The blend parameter of the animator of "<path>" needs finite numbers.` | Raised by the `blendParameter` of an animator, as its section explains. |
+| `The blend node "<name>" of the animator of "<path>" blends the layer "<layer>". Take the blend away before the layer.` | Raised by `animator:removeLayer`, as its section explains. |

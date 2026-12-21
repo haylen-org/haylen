@@ -7,6 +7,7 @@
 #include "2d/animation/AnimatorComponent2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/animation/SpriteAtlas.hpp"
+#include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
@@ -24,6 +25,7 @@ void Animation2DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.animation2d");
     definition.setName("2D animation");
     definition.provide(*this);
+    definition.require(animation::AnimationPlugin::kService, animationObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Animation2DPlugin::requestFrames>(core::Stages::kPlatform);
     definition.hook<&Animation2DPlugin::update>(core::Stages::kUpdate);
@@ -85,7 +87,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
-    animatorType = std::make_shared<AnimatorComponent2D>(engine.getTypes());
+    animatorType = std::make_shared<AnimatorComponent2D>(engine.getTypes(), engine.getService<animation::AnimationPlugin>());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(animatorType);
     }

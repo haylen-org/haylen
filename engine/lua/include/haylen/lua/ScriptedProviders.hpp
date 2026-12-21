@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4f2f06ffbaae35a3cf76533f1f65998b08a5cede3362a219f12aa34a97e047ed`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3835f1720fed0bbbaa5f496c0961e86bda06d61d1949b04170fde9d98371bed7`.
 #pragma once
 
 #include <array>
@@ -14,6 +14,8 @@
 #include "haylen/lua/ScriptedServices.hpp"
 #include "haylen/lua/ai/ScriptedInfluenceMaps.hpp"
 #include "haylen/lua/ai/ScriptedPerceptions.hpp"
+#include "haylen/lua/animation/ScriptedBlendNodes.hpp"
+#include "haylen/lua/animation/ScriptedTracks.hpp"
 #include "haylen/lua/conversation/ScriptedConversations.hpp"
 #include "haylen/lua/core/ScriptedEvents.hpp"
 #include "haylen/lua/core/ScriptedPlugins.hpp"
@@ -93,6 +95,12 @@ class ScriptedProviders final {
         }
         if (service == "haylen.ai.Perceptions") {
             return std::make_unique<haylen::lua::ai::ScriptedPerceptions>();
+        }
+        if (service == "haylen.animation.Tracks") {
+            return std::make_unique<haylen::lua::animation::ScriptedTracks>();
+        }
+        if (service == "haylen.animation.BlendNodes") {
+            return std::make_unique<haylen::lua::animation::ScriptedBlendNodes>();
         }
         if (service == "haylen.conversation.Conversations") {
             return std::make_unique<haylen::lua::conversation::ScriptedConversations>();

@@ -108,6 +108,12 @@ class Skeleton2D final {
         math::Vec2 offset{};
     };
 
+    // A target of a track of a plugin that the clips key, such as the target `aura` of the track `effects.glow`, whose value a pose keeps next to its bones and an animator hands the track in every update.
+    struct Channel {
+        std::string track;
+        std::string target;
+    };
+
     // Reads the JSON of a `.skeleton` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names the file and what is wrong, such as an unknown bone or a malformed track. The file is how people know the document, such as its path in the package.
     [[nodiscard]] static Skeleton2D parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas> frames);
 
@@ -135,6 +141,11 @@ class Skeleton2D final {
     [[nodiscard]] const std::vector<std::string>& getEvents() const noexcept {
         return events;
     }
+
+    // The targets of the tracks of plugins that the clips key, once each, in the order the clips first name them.
+    [[nodiscard]] const std::vector<Channel>& getChannels() const noexcept {
+        return channels;
+    }
     [[nodiscard]] const SpriteAtlas& getAtlas() const noexcept {
         return *atlas;
     }
@@ -143,6 +154,7 @@ class Skeleton2D final {
     [[nodiscard]] std::optional<std::size_t> findSlot(std::string_view name) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findSkin(std::string_view name) const noexcept;
     [[nodiscard]] std::optional<std::size_t> findIkConstraint(std::string_view name) const noexcept;
+    [[nodiscard]] std::optional<std::size_t> findChannel(std::string_view track, std::string_view target) const noexcept;
     [[nodiscard]] const Clip2D* findClip(std::string_view name) const noexcept;
 
     // Returns the attachment of a slot with a name in a skin, falling back to the default skin, or nothing.
@@ -160,6 +172,7 @@ class Skeleton2D final {
     std::vector<TransformConstraint> transformConstraints;
     std::vector<Clip2D> clips;
     std::vector<std::string> events;
+    std::vector<Channel> channels;
 };
 
 } // namespace haylen::animation2d

@@ -16,7 +16,7 @@
 
 namespace haylen::animation2d {
 
-AnimatorComponent2D::AnimatorComponent2D(core::TypeRegistry& types) : ComponentType(types.add<Entry>()) {}
+AnimatorComponent2D::AnimatorComponent2D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin) : ComponentType(types.add<Entry>()), animation(animationPlugin) {}
 
 void AnimatorComponent2D::Entry::describe(core::TypeBuilder<Entry>& type) {
     const core::TypeDescriptor::PropertyOptions saved{.flags = {.serialize = true, .inspect = true}};
@@ -131,6 +131,7 @@ void AnimatorComponent2D::Pool::add(const nodes::Node& node) {
     auto entry = std::make_unique<Entry>();
     entry->node = node;
     entry->queue = queue;
+    entry->animation = &animation;
     entries.push_back(std::move(entry));
 }
 
@@ -140,12 +141,13 @@ void AnimatorComponent2D::Pool::remove(std::size_t index) {
     entries.pop_back();
 }
 
-// The copy shares the skeleton, starts from a copy of the pose and from the times of the original, and listens to nothing yet.
+// The copy shares the skeleton with its tracks, starts from a copy of the pose and from the times of the original, blends as the original does, and listens to nothing yet.
 void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node) {
     const Entry& source = *entries[index];
     auto entry = std::make_unique<Entry>();
     entry->node = node;
     entry->queue = queue;
+    entry->animation = &animation;
     entry->clip = source.clip;
     entry->options = source.options;
     if (source.playback.player) {
@@ -154,6 +156,8 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
     }
 
     entry->skeleton = source.skeleton;
+    entry->tracks = source.tracks;
+    entry->blendParameter = source.blendParameter;
     if (source.pose) {
         entry->pose = std::make_shared<Pose2D>(*source.pose);
     }
@@ -169,6 +173,8 @@ void AnimatorComponent2D::Pool::copy(std::size_t index, const nodes::Node& node)
             copied.playback.player->setTime(layer.playback.player->getTime());
         }
     }
+
+    made.setBlend(source.blend);
 }
 
 void AnimatorComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
@@ -312,12 +318,85 @@ void AnimatorComponent2D::Entry::crossFade(std::string name, float seconds) {
     playback.fadeDuration = seconds;
 }
 
+// The tracks are found before anything changes, so a skeleton that keys a track that no plugin added leaves the animator as it was.
 void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> value) {
+    std::vector<animation::AnimationPlugin::Track> found;
+    if (value) {
+        for (const Skeleton2D::Channel& channel : value->getChannels()) {
+            found.push_back(animation->findTrack(channel.track));
+        }
+    }
+
+    tracks = std::move(found);
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
     start();
     for (Layer& layer : layers) {
         startLayer(layer);
+    }
+}
+
+void AnimatorComponent2D::Entry::setBlend(std::optional<Animator2D::Blend> value) {
+    if (!value) {
+        blend.reset();
+        blendNode.reset();
+        blendView = {};
+        blendWeights.clear();
+        return;
+    }
+
+    const std::string path = node.getPath();
+    if (value->layers.empty()) {
+        throw std::invalid_argument(std::format("The blend of the animator of \"{}\" needs at least one layer for the blend node \"{}\".", path, value->node));
+    }
+
+    for (std::size_t index = 0; index < value->layers.size(); ++index) {
+        const std::string& layer = value->layers[index];
+        if (findLayer(layer) == nullptr) {
+            throw std::invalid_argument(std::format("The blend of the animator of \"{}\" names the layer \"{}\", which the animator lacks. Add the layer first.", path, layer));
+        }
+        if (std::ranges::count(value->layers, layer) > 1) {
+            throw std::invalid_argument(std::format("The blend of the animator of \"{}\" names the layer \"{}\" twice.", path, layer));
+        }
+    }
+
+    animation::AnimationPlugin::BlendNode found = animation->findBlendNode(value->node);
+    blendWeights.assign(value->layers.size(), 0.0F);
+    blendView = varn::dataview::DataView::wrap(blendWeights.data(), blendWeights.size() * sizeof(float), {});
+    blendNode = std::move(found);
+    blend = std::move(value);
+}
+
+void AnimatorComponent2D::Entry::runBlend(float deltaSeconds) {
+    if (blendNode->lifetime.isEnded()) {
+        throw std::logic_error(std::format("The blend node \"{}\" left its registry while the animator of \"{}\" still blended with it. Remove a blend node once the animators that blend with it ended.", blendNode->name, node.getPath()));
+    }
+
+    blendNode->client.evaluate({.node = node.getKey(), .parameter = blendParameter, .deltaSeconds = deltaSeconds, .count = static_cast<std::uint32_t>(blendWeights.size()), .weights = blendView.handle()});
+    for (std::size_t index = 0; index < blendWeights.size(); ++index) {
+        const float weight = blendWeights[index];
+        const std::string& name = blend->layers[index];
+        if (!(weight >= 0.0F && weight <= 1.0F)) {
+            throw std::logic_error(std::format("The blend node \"{}\" gave the layer \"{}\" the weight {}, while a weight is from 0 to 1.", blendNode->name, name, weight));
+        }
+
+        Layer& layer = getLayer(name);
+        layer.settings.weight = weight;
+        layer.target = weight;
+        layer.rate = 0.0F;
+    }
+}
+
+void AnimatorComponent2D::Entry::applyTracks() {
+    const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
+    const std::span<const math::Vec4> values = pose->getChannels();
+    for (std::size_t index = 0; index < tracks.size(); ++index) {
+        const animation::AnimationPlugin::Track& track = tracks[index];
+        if (track.lifetime.isEnded()) {
+            throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.name, node.getPath()));
+        }
+
+        track.client.apply({.node = node.getKey(), .target = channels[index].target, .value = values[index]});
     }
 }
 
@@ -406,6 +485,10 @@ void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
             weight = std::max(layer.target, weight - layer.rate * step);
         }
     }
+
+    if (blendNode) {
+        runBlend(step);
+    }
 }
 
 // The events point into the clips of the skeleton, which each pending event keeps alive until its delivery.
@@ -446,6 +529,7 @@ void AnimatorComponent2D::Entry::sample() {
     }
 
     pose->computeWorldTransforms();
+    applyTracks();
 }
 
 // A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight.
@@ -471,6 +555,7 @@ void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float we
 void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
     state.clip = clip;
     state.options = options;
+    state.blendParameter = blendParameter;
     playback.save(state.playback);
     state.layers.resize(layers.size());
     for (std::size_t index = 0; index < layers.size(); ++index) {
@@ -503,6 +588,7 @@ void AnimatorComponent2D::Entry::restore(const Animator2D::State& state) {
         start();
     }
     options = state.options;
+    blendParameter = state.blendParameter;
     playback.restore(state.playback, skeleton);
 
     for (std::size_t index = 0; index < layers.size(); ++index) {
@@ -544,6 +630,8 @@ std::uint64_t AnimatorComponent2D::Entry::computeStateHash() const noexcept {
     hash.mix(options.paused ? 1U : 0U);
     hash.mix(options.time ? 1U : 0U);
     hash.mix(std::bit_cast<std::uint32_t>(options.time.value_or(0.0F)));
+    hash.mix(std::bit_cast<std::uint32_t>(blendParameter.x));
+    hash.mix(std::bit_cast<std::uint32_t>(blendParameter.y));
     playback.mix(hash);
     for (const Layer& layer : layers) {
         hash.mix(static_cast<std::uint64_t>(layer.settings.clip.size()));

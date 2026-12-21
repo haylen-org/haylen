@@ -315,6 +315,90 @@ scene.push({
 })
 ```
 
+## Tracks and blend nodes of plugins
+
+A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.
+
+A track is a value that animates with the bones, such as the glow of an aura, the volume of a sound or a parameter of a material. A clip of a `.skeleton` file keys it under `tracks`, by the name of the track and then by a target, with keys whose `value` is a number or a list of up to four numbers. The pose keeps the value of every target, and crossfades and layers mix it like the turn of a bone. Once in every update, after the bones moved, the animator hands the track the value of each of its targets, so the plugin applies it in one call for each target and character.
+
+```json
+{
+    "clips": {
+        "charge": {
+            "tracks": {
+                "effects.glow": {
+                    "aura": [{"time": 0, "value": 0}, {"time": 0.5, "value": [1, 0.6, 0.2, 1]}]
+                }
+            }
+        }
+    }
+}
+```
+
+A blend node sets the weights of layers of an animator from a parameter that the app moves, such as walking and running by the speed of a character, or eight directions by a stick. The `blend` of an animator names the blend node and the layers it blends, and its `blendParameter` is the `Vec2` that the node reads. In every update, once the times of its clips moved and before they pose the character, the animator hands the node the weights of those layers as one data view, and the node writes a weight from 0 to 1 for each. A rollback through the snapshots keeps the parameter with the rest of the animator.
+
+A script names tracks and blend nodes and never runs one, since a call across the Lua boundary for every update of every animator would cost more than the animation itself. Nothing allocates in an update once the animator has its blend. A track or a blend node that leaves while an animator still plays it fails that animator at its next update with a sentence that names it, so a plugin adds them with the owner of its lifetime.
+
+```cpp
+#include <algorithm>
+#include <span>
+
+#include "haylen/animation/BlendNodeProvider.hpp"
+#include "haylen/animation/BlendNodesClient.hpp"
+#include "haylen/animation/TrackProvider.hpp"
+#include "haylen/animation/TracksClient.hpp"
+#include "haylen/core/Engine.hpp"
+#include "varn/dataview/DataView.h"
+
+namespace effects {
+
+class Glow final : public haylen::animation::TrackProvider {
+  public:
+    void apply(const haylen::animation::TrackClient::Sample& sample) override {
+        if (sample.target == "aura") {
+            aura = sample.value;
+        }
+    }
+
+    haylen::math::Vec4 aura{};
+};
+
+} // namespace effects
+
+namespace locomotion {
+
+class Walk final : public haylen::animation::BlendNodeProvider {
+  public:
+    void evaluate(const haylen::animation::BlendNodeClient::Step& step) override {
+        const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
+        const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
+        const float running = std::clamp(step.parameter.x / 4.0F, 0.0F, 1.0F);
+        weights[0] = 1.0F - running;
+        weights[1] = running;
+    }
+};
+
+} // namespace locomotion
+```
+
+```cpp
+const HaylenHandle glow = engine.getClient<haylen::animation::TracksClient>().add("effects.glow", glowTrack.getClient(), owner);
+const HaylenHandle walk = engine.getClient<haylen::animation::BlendNodesClient>().add("locomotion.walk", walkNode.getClient(), owner);
+```
+
+```lua
+local animation2d = require('haylen.animation2d')
+local m = require('haylen.math')
+
+local animator = animation2d.animator(hero:component('animator2d'))
+local speed = 3
+animator:addLayer('walk', {clip = 'walk', weight = 0})
+animator:addLayer('run', {clip = 'run', weight = 0})
+animator.blend = {node = 'locomotion.walk', layers = {'walk', 'run'}}
+animator.blendParameter = m.vec2(speed, 0)
+print(animator.pose:channel('effects.glow', 'aura'))
+```
+
 ## Procedural animation with chains
 
 A `Chain` animates with code alone, so a creature needs no images or keys for its motion. A chain is a row of points joined by segments of fixed lengths. It bends in two ways:

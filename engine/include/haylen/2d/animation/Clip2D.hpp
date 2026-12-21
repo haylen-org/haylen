@@ -15,7 +15,7 @@ namespace haylen::animation2d {
 
 class Pose2D;
 
-// One clip of a 2D skeleton: tracks of keys that turn, move and scale bones, color slots and swap their attachments, deform meshes, change the mix of inverse kinematics, reorder the slots, and named events. Rotations, moves and scales are relative to the rest pose.
+// One clip of a 2D skeleton: tracks of keys that turn, move and scale bones, color slots and swap their attachments, deform meshes, change the mix of inverse kinematics, key the targets of the tracks of plugins, reorder the slots, and named events. Rotations, moves and scales are relative to the rest pose.
 class Clip2D final {
   public:
     // How a key moves toward the next one: holding its value until the next key, in a straight line eased by its easing, linear by default, or along a cubic Bézier curve.
@@ -41,9 +41,10 @@ class Clip2D final {
         Attachment,
         Deform,
         IkMix,
+        Channel,
     };
 
-    // The keys of one property of one bone, slot or constraint. Attachment keys keep their names, and deform keys their vertex offsets for one attachment.
+    // The keys of one property of one bone, slot, constraint or channel of the skeleton. Attachment keys keep their names, and deform keys their vertex offsets for one attachment.
     struct Track {
         Property property = Property::Rotate;
         std::size_t target = 0;

@@ -518,6 +518,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ai/ResponseCurve.cpp
   src/ai/StateMachine.cpp
   src/ai/UtilitySelector.cpp
+  src/animation/AnimationPlugin.cpp
   src/animation/Playhead.cpp
   src/animation/StateGraph.cpp
   src/animation/StateGraphPlayer.cpp

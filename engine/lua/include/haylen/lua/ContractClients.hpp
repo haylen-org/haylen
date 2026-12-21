@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c463b521d8c5c9e927389081d365ed6af90a8b4908d655a91e7b4feecaef5c19`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `835a4ffb94cbd83d4ab3fe0fe2e8b215c88b54e841a9aee26e2b4821c5314d21`.
 #pragma once
 
 #include <array>
@@ -17,6 +17,8 @@
 #include "haylen/lua/ServicesClientBinding.hpp"
 #include "haylen/lua/ai/InfluenceMapsClientBinding.hpp"
 #include "haylen/lua/ai/PerceptionsClientBinding.hpp"
+#include "haylen/lua/animation/BlendNodesClientBinding.hpp"
+#include "haylen/lua/animation/TracksClientBinding.hpp"
 #include "haylen/lua/audio/EffectClientBinding.hpp"
 #include "haylen/lua/audio/MixerClientBinding.hpp"
 #include "haylen/lua/audio/SoundClientBinding.hpp"
@@ -160,6 +162,8 @@ class ContractClients final {
     static void install(lua_State* L) {
         ContractValues::installObject(L, haylen::lua::ai::InfluenceMapsClientBinding::kMetatable, haylen::lua::ai::InfluenceMapsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::ai::PerceptionsClientBinding::kMetatable, haylen::lua::ai::PerceptionsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::animation::TracksClientBinding::kMetatable, haylen::lua::animation::TracksClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::animation::BlendNodesClientBinding::kMetatable, haylen::lua::animation::BlendNodesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::MixerClientBinding::kMetatable, haylen::lua::audio::MixerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::SoundClientBinding::kMetatable, haylen::lua::audio::SoundClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::audio::EffectClientBinding::kMetatable, haylen::lua::audio::EffectClientBinding::getMethods());

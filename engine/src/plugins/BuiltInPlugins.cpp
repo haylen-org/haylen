@@ -24,6 +24,7 @@
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/3d/physics/Physics3DPlugin.hpp"
+#include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/audio/AudioPlugin.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -66,6 +67,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<content::HttpTransportPlugin>());
     set.addBuiltIn(std::make_unique<content::ContentPlugin>());
     set.addBuiltIn(std::make_unique<text::TextPlugin>());
+    set.addBuiltIn(std::make_unique<animation::AnimationPlugin>());
     set.addBuiltIn(std::make_unique<animation2d::Animation2DPlugin>());
     set.addBuiltIn(std::make_unique<particles2d::Particles2DPlugin>());
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));

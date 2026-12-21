@@ -5,6 +5,7 @@
 #include <numbers>
 
 #include "haylen/2d/animation/Pose2D.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::animation2d {
 
@@ -109,6 +110,12 @@ void Clip2D::sample(Pose2D& pose, float time, float weight) const {
                 slot.deform[place] += (keyed - slot.deform[place]) * weight;
             }
 
+            break;
+        }
+        case Property::Channel: {
+            math::Vec4& channel = pose.channels[track.target];
+            const math::Vec4 keyed{value(0), value(1), value(2), value(3)};
+            channel = channel + (keyed - channel) * weight;
             break;
         }
         case Property::IkMix:

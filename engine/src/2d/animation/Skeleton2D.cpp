@@ -400,6 +400,27 @@ class Skeleton2D::Reader final {
         values = {value.r, value.g, value.b, value.a};
     }
 
+    // A key of a track of a plugin holds one number or up to four in its `value`, and the numbers it leaves out are zero.
+    static void readChannelKey(const core::JsonReader& key, std::array<float, 4>& values) {
+        const std::optional<core::JsonReader> value = key.find("value");
+        if (!value) {
+            return;
+        }
+
+        if (!value->isList()) {
+            values[0] = value->readFloat();
+            return;
+        }
+
+        if (value->size() == 0 || value->size() > values.size()) {
+            value->fail("a number or a list of one to four numbers");
+        }
+
+        for (std::size_t index = 0; index < value->size(); ++index) {
+            values[index] = value->item(index).readFloat();
+        }
+    }
+
     static void readIkKey(const core::JsonReader& key, std::array<float, 4>& values) {
         values[0] = key.readFloat("mix", 1.0F);
         values[1] = key.readBool("bendPositive", true) ? 1.0F : 0.0F;
@@ -488,6 +509,28 @@ class Skeleton2D::Reader final {
         }
     }
 
+    // The tracks of plugins key their targets by the name of the track, and each target becomes a channel of the skeleton the first time a clip names it.
+    void readChannelTracks(Clip2D& clip, const core::JsonReader& described, const std::string& in) {
+        for (const std::string& trackName : keysOf(described)) {
+            const std::size_t dot = trackName.find('.');
+            if (dot == std::string::npos || dot == 0 || dot + 1 == trackName.size()) {
+                throw std::invalid_argument(describe("The clip \"" + clip.name + "\"") + " names the track \"" + trackName + "\", whose name needs the id of its plugin and a dot, such as \"effects.glow\".");
+            }
+
+            const core::JsonReader targets = described.at(trackName).requireObject();
+            for (const std::string& targetName : keysOf(targets)) {
+                const std::string where = "the target \"" + targetName + "\" of the track \"" + trackName + "\"" + in;
+                std::optional<std::size_t> channel = data.findChannel(trackName, targetName);
+                if (!channel) {
+                    channel = data.channels.size();
+                    data.channels.push_back({.track = trackName, .target = targetName});
+                }
+
+                clip.tracks.push_back({.property = Clip2D::Property::Channel, .target = *channel, .keys = keys(targets.at(targetName), where, [](const core::JsonReader& key, auto& values) { readChannelKey(key, values); })});
+            }
+        }
+    }
+
     void readDrawOrder(Clip2D& clip, const core::JsonReader& list, const std::string& in) const {
         for (std::size_t index = 0; index < countItems(list); ++index) {
             const core::JsonReader key = list.item(index).requireObject();
@@ -559,6 +602,10 @@ class Skeleton2D::Reader final {
             readIkTracks(clip, *described, in);
         }
 
+        if (const std::optional<core::JsonReader> described = entry.find("tracks")) {
+            readChannelTracks(clip, *described, in);
+        }
+
         if (const std::optional<core::JsonReader> list = entry.find("drawOrder")) {
             readDrawOrder(clip, *list, in);
         }
@@ -622,6 +669,11 @@ std::optional<std::size_t> Skeleton2D::findSkin(std::string_view name) const noe
 std::optional<std::size_t> Skeleton2D::findIkConstraint(std::string_view name) const noexcept {
     const auto found = std::ranges::find(ikConstraints, name, &IkConstraint::name);
     return found != ikConstraints.end() ? std::optional(static_cast<std::size_t>(found - ikConstraints.begin())) : std::nullopt;
+}
+
+std::optional<std::size_t> Skeleton2D::findChannel(std::string_view track, std::string_view target) const noexcept {
+    const auto found = std::ranges::find_if(channels, [track, target](const Channel& channel) { return channel.track == track && channel.target == target; });
+    return found != channels.end() ? std::optional(static_cast<std::size_t>(found - channels.begin())) : std::nullopt;
 }
 
 const Clip2D* Skeleton2D::findClip(std::string_view name) const noexcept {

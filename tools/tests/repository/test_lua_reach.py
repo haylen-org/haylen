@@ -39,6 +39,7 @@ class LuaReachTest:
             "haylen/3d/animation/GltfNodeNames3D.hpp": "The model asset and the readers of clips name the nodes of a glTF file through it, and Lua reads those names on the nodes and on the tracks of the clips that a model makes.",
             "haylen/3d/graphics/Denoiser3D.hpp": "The screen effects of the 3D renderer and of C++ plugins denoise their images with it.",
             "haylen/3d/physics/PortableStateError3D.hpp": "A state that a 3D world refuses reaches Lua as the sentence of its error.",
+            "haylen/animation/AnimationPlugin.hpp": "Lua names the tracks and the blend nodes that the plugin keeps in the clips of its skeletons and on its animators.",
             "haylen/audio/AudioPlugin.hpp": "Lua reaches the audio through the mixer and the decoders that the plugin provides.",
             "haylen/audio/PanSpatializer.hpp": "It is the spatializer that the mixer starts with, which Lua tunes through the settings of the mixer.",
             "haylen/content/BundledPackage.hpp": "A platform opens the package that ships with an app before any Lua runs.",

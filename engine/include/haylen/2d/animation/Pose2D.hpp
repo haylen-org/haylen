@@ -12,10 +12,11 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::animation2d {
 
-// The state of one character of a skeleton: the local pose of each bone, the attachment, color and deform of each slot, the draw order, the skin, the targets and mixes of inverse kinematics, and the world transforms that `computeWorldTransforms` gives the bones. Clips sample into it, `Animator2D` mixes them, and `graphics2d::SkeletonRenderer2D` draws its slots.
+// The state of one character of a skeleton: the local pose of each bone, the attachment, color and deform of each slot, the draw order, the skin, the targets and mixes of inverse kinematics, the values of the channels of the tracks of plugins, and the world transforms that `computeWorldTransforms` gives the bones. Clips sample into it, `Animator2D` mixes them, and `graphics2d::SkeletonRenderer2D` draws its slots.
 class Pose2D final {
   public:
     struct BonePose {
@@ -38,6 +39,7 @@ class Pose2D final {
         std::vector<SlotPose> slots;
         std::vector<std::size_t> drawOrder;
         std::vector<float> ikMixes;
+        std::vector<math::Vec4> channels;
     };
 
     // Starts at the rest pose, with the world transforms computed. Throws `std::invalid_argument` without a skeleton.
@@ -94,6 +96,14 @@ class Pose2D final {
         return slots[slot];
     }
 
+    // The values of the channels of the skeleton, in the order of `Skeleton2D::getChannels`, which are zero where no clip keys them.
+    [[nodiscard]] std::span<const math::Vec4> getChannels() const noexcept {
+        return channels;
+    }
+
+    // The value of the target of a track of a plugin. Throws `std::invalid_argument` for a target that no clip of the skeleton keys.
+    [[nodiscard]] math::Vec4 getChannel(std::string_view track, std::string_view target) const;
+
     // The place of the root of the skeleton in the world, and a color that multiplies every slot.
     math::Vec2 position{};
     float rotation = 0.0F;
@@ -119,6 +129,7 @@ class Pose2D final {
     std::vector<SlotPose> slots;
     std::vector<std::size_t> drawOrder;
     std::vector<float> ikMixes;
+    std::vector<math::Vec4> channels;
     std::vector<float> ikRestMixes;
     std::vector<bool> ikBends;
     std::vector<std::optional<math::Vec2>> ikTargets;

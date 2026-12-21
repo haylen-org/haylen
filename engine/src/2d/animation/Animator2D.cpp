@@ -133,7 +133,12 @@ void Animator2D::addLayer(std::string_view name, const Layer& layer) {
 }
 
 void Animator2D::removeLayer(std::string_view name) {
-    std::erase_if(AnimatorComponent2D::find(component).entry.layers, [name](const AnimatorComponent2D::Layer& layer) { return layer.name == name; });
+    AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    if (entry.blend && std::ranges::find(entry.blend->layers, name) != entry.blend->layers.end()) {
+        throw std::invalid_argument(std::format("The blend node \"{}\" of the animator of \"{}\" blends the layer \"{}\". Take the blend away before the layer.", entry.blend->node, entry.node.getPath(), name));
+    }
+
+    std::erase_if(entry.layers, [name](const AnimatorComponent2D::Layer& layer) { return layer.name == name; });
 }
 
 std::vector<std::string> Animator2D::getLayers() const {
@@ -166,6 +171,27 @@ void Animator2D::fadeLayer(std::string_view name, float weight, float seconds) {
     }
 
     layer.rate = std::abs(weight - layer.settings.weight) / seconds;
+}
+
+const std::optional<Animator2D::Blend>& Animator2D::getBlend() const {
+    return AnimatorComponent2D::find(component).entry.blend;
+}
+
+void Animator2D::setBlend(std::optional<Blend> value) {
+    AnimatorComponent2D::find(component).entry.setBlend(std::move(value));
+}
+
+math::Vec2 Animator2D::getBlendParameter() const {
+    return AnimatorComponent2D::find(component).entry.blendParameter;
+}
+
+void Animator2D::setBlendParameter(math::Vec2 value) {
+    AnimatorComponent2D::Entry& entry = AnimatorComponent2D::find(component).entry;
+    if (!std::isfinite(value.x) || !std::isfinite(value.y)) {
+        throw std::invalid_argument(std::format("The blend parameter of the animator of \"{}\" needs finite numbers.", entry.node.getPath()));
+    }
+
+    entry.blendParameter = value;
 }
 
 void Animator2D::save(State& state) const {

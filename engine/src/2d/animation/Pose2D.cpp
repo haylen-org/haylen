@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -26,6 +27,7 @@ Pose2D::Pose2D(std::shared_ptr<const Skeleton2D> poseSkeleton) : skeleton(std::m
 
     ikBends.resize(ikMixes.size());
     ikTargets.resize(ikMixes.size());
+    channels.resize(skeleton->getChannels().size());
     setRest();
     composeWorlds();
 }
@@ -106,6 +108,8 @@ void Pose2D::setRest() {
         ikMixes[constraint] = ikRestMixes[constraint];
         ikBends[constraint] = skeleton->getIkConstraints()[constraint].bendPositive;
     }
+
+    std::ranges::fill(channels, math::Vec4{});
 }
 
 void Pose2D::save(Snapshot& snapshot) const {
@@ -113,6 +117,7 @@ void Pose2D::save(Snapshot& snapshot) const {
     snapshot.slots = slots;
     snapshot.drawOrder = drawOrder;
     snapshot.ikMixes = ikMixes;
+    snapshot.channels = channels;
 }
 
 void Pose2D::restore(const Snapshot& snapshot) {
@@ -120,6 +125,7 @@ void Pose2D::restore(const Snapshot& snapshot) {
     slots = snapshot.slots;
     drawOrder = snapshot.drawOrder;
     ikMixes = snapshot.ikMixes;
+    channels = snapshot.channels;
 }
 
 void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float weight) {
@@ -154,6 +160,20 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
     for (std::size_t constraint = 0; constraint < ikMixes.size(); ++constraint) {
         ikMixes[constraint] = base.ikMixes[constraint] + (from.ikMixes[constraint] + (ikMixes[constraint] - from.ikMixes[constraint]) * mix - base.ikMixes[constraint]) * weight;
     }
+
+    for (std::size_t channel = 0; channel < channels.size(); ++channel) {
+        const math::Vec4 blended = from.channels[channel] + (channels[channel] - from.channels[channel]) * mix;
+        channels[channel] = base.channels[channel] + (blended - base.channels[channel]) * weight;
+    }
+}
+
+math::Vec4 Pose2D::getChannel(std::string_view track, std::string_view target) const {
+    const std::optional<std::size_t> channel = skeleton->findChannel(track, target);
+    if (!channel) {
+        throw std::invalid_argument(std::format("No clip of the skeleton keys the target \"{}\" of the track \"{}\".", target, track));
+    }
+
+    return channels[*channel];
 }
 
 // Bones come after their parents in the skeleton, so one pass in order composes every world transform.

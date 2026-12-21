@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,18 +16,21 @@
 #include "haylen/2d/animation/ClipPlayer2D.hpp"
 #include "haylen/2d/animation/Pose2D.hpp"
 #include "haylen/2d/animation/Skeleton2D.hpp"
+#include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/Node.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::animation2d {
 
-// The `animator2d` component type of 2D nodes. Each animator keeps a pose of the skeleton that the app gives it, plays the clips of the skeleton on the pose by name in the update phase, with its layers over its clip, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase.
+// The `animator2d` component type of 2D nodes. Each animator keeps a pose of the skeleton that the app gives it, plays the clips of the skeleton on the pose by name in the update phase, with its layers over its clip, and keeps the events it passes for `deliverEvents`, which runs the listeners outside the phase. The tracks and the blend nodes of plugins come from `animation::AnimationPlugin`.
 class AnimatorComponent2D final : public nodes::ComponentType {
   public:
     // The listeners of one animator, which outlive it while an event for them waits, and which hear nothing once it is gone.
@@ -81,10 +85,11 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         Playback playback{};
     };
 
-    // One animator, which is the values of its component: the clip it plays or waits for, how it plays, its skeleton with the pose, and its layers.
+    // One animator, which is the values of its component: the clip it plays or waits for, how it plays, its skeleton with the pose and the tracks of its channels, its layers and its blend.
     struct Entry {
         nodes::Node node{};
         std::shared_ptr<Queue> queue{};
+        const animation::AnimationPlugin* animation = nullptr;
         std::string clip{};
         ClipPlayer2D::Options options{};
         Playback playback{};
@@ -92,6 +97,16 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::shared_ptr<Pose2D> pose{};
         std::vector<Layer> layers{};
         std::shared_ptr<Listeners> listeners = std::make_shared<Listeners>();
+
+        // The tracks of the channels of the skeleton, in the order of its channels, which the animator hands the values of its pose in every update.
+        std::vector<animation::AnimationPlugin::Track> tracks{};
+
+        // The blend with its blend node, its parameter, and the weights that the blend node writes through a view of them, which the blend makes once.
+        std::optional<Animator2D::Blend> blend{};
+        std::optional<animation::AnimationPlugin::BlendNode> blendNode{};
+        math::Vec2 blendParameter{};
+        std::vector<float> blendWeights{};
+        varn::dataview::DataView blendView{};
 
         // The pose before a crossfade and the pose of the clip that fades out, which every crossfade reuses, so an update allocates nothing once they have grown.
         Pose2D::Snapshot before{};
@@ -124,8 +139,17 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Plays the clip of the name from its start, as `setClip` does, while the clip that played fades out over the seconds, or at once for zero seconds or no clip that played.
         void crossFade(std::string name, float seconds);
 
-        // Gives the animator a skeleton, with a new pose at its rest, or takes it away for null, and starts its clip and the clips of its layers again.
+        // Gives the animator a skeleton, with a new pose at its rest and the tracks of its channels, or takes it away for null, and starts its clip and the clips of its layers again, with the errors of `Animator2D::setSkeleton`.
         void setSkeleton(std::shared_ptr<const Skeleton2D> value);
+
+        // Sets the blend or takes it away, with the errors of `Animator2D::setBlend`.
+        void setBlend(std::optional<Animator2D::Blend> value);
+
+        // Asks the blend node for the weights of the layers of the blend. Throws `std::logic_error` for a blend node that left its registry and for a weight outside 0 to 1.
+        void runBlend(float deltaSeconds);
+
+        // Hands every track the value of each of its targets in the pose. Throws `std::logic_error` for a track that left its registry.
+        void applyTracks();
 
         // Adds a layer and starts its clip, with the errors of `Animator2D::addLayer`.
         void addLayer(std::string_view name, const Animator2D::Layer& settings);
@@ -151,7 +175,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // Moves the clips, their crossfades and the weights of the layers by the time, and queues the events that the playing clips passed.
         void advance(float deltaSeconds);
 
-        // Poses the pose from the rest pose, the clip of the animator and the layers in order, and computes its world transforms.
+        // Poses the pose from the rest pose, the clip of the animator and the layers in order, computes its world transforms and hands the tracks their values.
         void sample();
 
         // Moves a clip and its crossfade by the time, queuing the events that the playing clip passed.
@@ -169,7 +193,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
     class Pool final : public nodes::ComponentPool {
       public:
-        Pool(const AnimatorComponent2D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)) {}
+        Pool(const AnimatorComponent2D& animatorType, std::shared_ptr<Queue> events) noexcept : ComponentPool(animatorType), queue(std::move(events)), animation(animatorType.animation) {}
         ~Pool() override;
 
         Pool(const Pool&) = delete;
@@ -198,6 +222,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
       private:
         std::shared_ptr<Queue> queue;
+        const animation::AnimationPlugin& animation;
         std::vector<std::unique_ptr<Entry>> entries;
     };
 
@@ -207,8 +232,8 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         Entry& entry;
     };
 
-    // Registers the values of an animator in the types of the engine.
-    explicit AnimatorComponent2D(core::TypeRegistry& types);
+    // Registers the values of an animator in the types of the engine, whose animators find the tracks and the blend nodes of plugins in the animation plugin.
+    AnimatorComponent2D(core::TypeRegistry& types, const animation::AnimationPlugin& animationPlugin);
 
     // Finds the animator of a component of this type, with the errors of `nodes::ComponentStore::locate`.
     [[nodiscard]] static Target find(const nodes::Component& component);
@@ -232,6 +257,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     std::shared_ptr<Queue> queue = std::make_shared<Queue>();
+    const animation::AnimationPlugin& animation;
 };
 
 } // namespace haylen::animation2d

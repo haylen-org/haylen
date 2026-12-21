@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -29,7 +30,7 @@ namespace haylen::lua::animation2d {
 using haylen::animation2d::Animator2D;
 
 void Animator2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator2D>).install();
+    lua::ClassBuilder<Animator2D>(L).property("valid", &lua::Binding::native<&valid>).property("clip", &lua::Binding::native<&getClip>, &lua::Binding::native<&setClip>).property("playing", &lua::Binding::native<&playing>).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>).property("paused", &lua::Binding::native<&getPaused>, &lua::Binding::native<&setPaused>).property("loop", &lua::Binding::native<&getLoop>, &lua::Binding::native<&setLoop>).property("finished", &lua::Binding::native<&finished>).property("skeleton", &lua::Binding::native<&getSkeleton>, &lua::Binding::native<&setSkeleton>).property("pose", &lua::Binding::native<&pose>).property("layers", &lua::Binding::native<&layers>).function("addLayer", &lua::Binding::native<&addLayer>).function("removeLayer", &lua::Binding::native<&removeLayer>).function("layerWeight", &lua::Binding::native<&layerWeight>).function("fadeLayer", &lua::Binding::native<&fadeLayer>).property("blend", &lua::Binding::native<&getBlend>, &lua::Binding::native<&setBlend>).property("blendParameter", &lua::Binding::native<&getBlendParameter>, &lua::Binding::native<&setBlendParameter>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Userdata::equal<Animator2D>).install();
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator2D>::kName, &makeTarget);
     lua::SnapshotSubjects::add<Animator2D>(L);
 }
@@ -180,6 +181,48 @@ int Animator2DBinding::layers(lua_State* L) {
     }
 
     return 1;
+}
+
+int Animator2DBinding::getBlend(lua_State* L) {
+    const std::optional<Animator2D::Blend>& blend = check(L).getBlend();
+    if (!blend) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, blend->node);
+    lua_setfield(L, -2, "node");
+    lua::Stack::push(L, blend->layers);
+    lua_setfield(L, -2, "layers");
+    return 1;
+}
+
+// Takes a table with the name of a blend node and the names of the layers it blends, or nil to take the blend away.
+int Animator2DBinding::setBlend(lua_State* L) {
+    Animator2D& animator = check(L);
+    if (lua_isnil(L, 3)) {
+        animator.setBlend(std::nullopt);
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const lua::Options fields(L, 3, {kBlendFields});
+    Animator2D::Blend blend;
+    fields.read("node", blend.node);
+    fields.read("layers", blend.layers);
+    animator.setBlend(std::move(blend));
+    return 0;
+}
+
+int Animator2DBinding::getBlendParameter(lua_State* L) {
+    lua::Stack::push(L, check(L).getBlendParameter());
+    return 1;
+}
+
+int Animator2DBinding::setBlendParameter(lua_State* L) {
+    check(L).setBlendParameter(lua::Stack::read<haylen::math::Vec2>(L, 3));
+    return 0;
 }
 
 int Animator2DBinding::layerWeight(lua_State* L) {

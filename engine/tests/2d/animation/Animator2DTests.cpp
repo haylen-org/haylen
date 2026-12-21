@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -16,18 +18,26 @@
 #include "haylen/2d/animation/Skeleton2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
+#include "haylen/animation/BlendNodeProvider.hpp"
+#include "haylen/animation/BlendNodesClient.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
+#include "haylen/animation/TrackProvider.hpp"
+#include "haylen/animation/TracksClient.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/StatePart.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/Phase.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/SkeletonFiles.hpp"
 #include "support/VectorExpectations.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::animation2d {
 
@@ -71,6 +81,49 @@ class Animator2DTest : public ::testing::Test {
         return pose->getBonePose(*bone);
     }
 
+    // A track of a plugin that keeps the last value an animator handed it.
+    class Glow final : public animation::TrackProvider {
+      public:
+        void apply(const animation::TrackClient::Sample& sample) override {
+            ++samples;
+            node = sample.node;
+            target = sample.target;
+            value = sample.value;
+        }
+
+        int samples = 0;
+        std::uint64_t node = 0;
+        std::string target;
+        math::Vec4 value{};
+    };
+
+    // A blend node of a plugin that moves from the first layer to the second as the first number of the parameter goes from 0 to 1, or gives a weight past 1 once it is told to.
+    class Stride final : public animation::BlendNodeProvider {
+      public:
+        void evaluate(const animation::BlendNodeClient::Step& step) override {
+            const varn::dataview::DataView view = varn::dataview::DataView::share(step.weights);
+            const std::span<float> weights(reinterpret_cast<float*>(view.data()), step.count);
+            weights[0] = 1.0F - step.parameter.x;
+            weights[1] = overshoots ? 2.0F : step.parameter.x;
+        }
+
+        bool overshoots = false;
+    };
+
+    // The result of a call of the contract, which is `HAYLEN_RESULT_OK` for a call that did not fail.
+    [[nodiscard]] static HaylenResult resultOf(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const core::ContractError& error) {
+            return error.getResult();
+        }
+
+        return HAYLEN_RESULT_OK;
+    }
+
+    // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.
+    Glow glow;
+    Stride stride;
     test::EngineFixture app;
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
 };
@@ -328,6 +381,68 @@ TEST_F(Animator2DTest, RefusesWhatItCannotPlay) {
     EXPECT_THROW((void)tree->add({}).addComponent(plugin().getAnimatorType(), {{"time", -1.0F}}), std::invalid_argument);
     animator.setClip("wave");
     EXPECT_THROW(animator.setTime(2.0F), std::invalid_argument);
+}
+
+// A track of a plugin receives the value of its target that the clips and the layers of an animator mixed, once in every update, and a blend node of a plugin sets the weights of the layers it blends from the parameter of the animator, without allocating.
+TEST_F(Animator2DTest, HandsTheTracksOfPluginsTheirValuesAndBlendsLayersThroughTheBlendNodesOfPlugins) {
+    const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
+    const animation::BlendNodesClient blendNodes = app.engine().getClient<animation::BlendNodesClient>();
+    const std::shared_ptr<const Skeleton2D> glowing = test::SkeletonFiles::load(app.engine().getGraphics(), test::SkeletonFiles::kGlowingSkeleton);
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    const nodes2d::Node2D character = tree->add({.name = "Hero"});
+    Animator2D animator = addAnimator(character, {{"clip", "idle"}});
+
+    // A skeleton that keys a track that no plugin added is refused, and the animator stays as it was.
+    EXPECT_EQ(resultOf([&] { animator.setSkeleton(glowing); }), HAYLEN_RESULT_NOT_FOUND);
+    EXPECT_EQ(animator.getPose(), nullptr);
+
+    const HaylenHandle glowHandle = tracks.add("test.glow", glow.getClient(), 0);
+    (void)blendNodes.add("test.stride", stride.getClient(), 0);
+    EXPECT_EQ(resultOf([&] { (void)tracks.add("glow", glow.getClient(), 0); }), HAYLEN_RESULT_INVALID);
+    animator.setSkeleton(glowing);
+    for (int frame = 0; frame < 5; ++frame) {
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    }
+
+    EXPECT_EQ(glow.samples, 5);
+    EXPECT_EQ(glow.node, character.getKey());
+    EXPECT_EQ(glow.target, "aura");
+    EXPECT_NEAR(glow.value.x, 0.5F, 1e-5F);
+    EXPECT_NEAR(glow.value.y, 0.25F, 1e-5F);
+    EXPECT_NEAR(animator.getPose()->getChannel("test.glow", "aura").x, 0.5F, 1e-5F);
+    EXPECT_THROW((void)animator.getPose()->getChannel("test.glow", "halo"), std::invalid_argument);
+
+    // The blend node sets the weights of its layers, so the walk shows three quarters over the idle and the run a quarter over both.
+    animator.addLayer("walk", {.clip = "walk", .weight = 0.0F});
+    animator.addLayer("run", {.clip = "run", .weight = 0.0F});
+    EXPECT_THROW(animator.setBlend(Animator2D::Blend{.node = "test.stride", .layers = {"walk", "swim"}}), std::invalid_argument);
+    EXPECT_EQ(resultOf([&] { animator.setBlend(Animator2D::Blend{.node = "test.hop", .layers = {"walk"}}); }), HAYLEN_RESULT_NOT_FOUND);
+    animator.setBlend(Animator2D::Blend{.node = "test.stride", .layers = {"walk", "run"}});
+    animator.setBlendParameter({0.25F, 0.0F});
+    animator.setPaused(true);
+    tree->getComponents().run(nodes::Phase::Update, 0.1F);
+    EXPECT_FLOAT_EQ(animator.getLayerWeight("walk"), 0.75F);
+    EXPECT_FLOAT_EQ(animator.getLayerWeight("run"), 0.25F);
+    const float walked = 0.5F + (2.0F - 0.5F) * 0.75F;
+    EXPECT_NEAR(glow.value.x, walked + (4.0F - walked) * 0.25F, 1e-5F);
+    EXPECT_THROW(animator.removeLayer("run"), std::invalid_argument);
+    {
+        const test::AllocationTracker tracker;
+        tree->getComponents().run(nodes::Phase::Update, 0.1F);
+        EXPECT_EQ(tracker.getTotal(), 0U);
+    }
+
+    // A weight outside 0 to 1 stops the update with a sentence that names the blend node.
+    stride.overshoots = true;
+    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    stride.overshoots = false;
+
+    // A track that leaves its registry fails the animators that still play it at their next update.
+    tracks.remove(glowHandle);
+    EXPECT_THROW(tree->getComponents().run(nodes::Phase::Update, 0.1F), std::logic_error);
+    animator.setBlend(std::nullopt);
+    animator.removeLayer("run");
+    EXPECT_EQ(animator.getLayers(), std::vector<std::string>{"walk"});
 }
 
 } // namespace haylen::animation2d

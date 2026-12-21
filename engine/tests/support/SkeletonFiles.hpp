@@ -65,6 +65,19 @@ class SkeletonFiles final {
         }
     })";
     // clang-format on
+
+    // A body whose clips key the target `aura` of the track `test.glow` of a plugin, which the clip `idle` moves from 0 to 1 over its second and the clips `walk` and `run` hold at 2 and 4.
+    // clang-format off
+    static constexpr const char* kGlowingSkeleton = R"({
+        "atlas": "hero.json",
+        "bones": [{"name": "root"}],
+        "clips": {
+            "idle": {"duration": 1, "tracks": {"test.glow": {"aura": [{"time": 0, "value": 0}, {"time": 1, "value": [1, 0.5]}]}}},
+            "walk": {"duration": 1, "tracks": {"test.glow": {"aura": [{"time": 0, "value": 2}]}}},
+            "run": {"duration": 1, "tracks": {"test.glow": {"aura": [{"time": 0, "value": 4}]}}}
+        }
+    })";
+    // clang-format on
 };
 
 } // namespace haylen::test

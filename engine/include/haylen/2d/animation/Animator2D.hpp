@@ -17,12 +17,13 @@
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
 
 namespace haylen::animation2d {
 
-// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
+// Handle to the `animator2d` component of a 2D node, which `Animation2DPlugin::getAnimatorType` names. The animator keeps a pose of its skeleton and plays the clips of the skeleton on it by name in the update phase of the nodes plugin: its clip over the rest pose, then its layers over it in order, each mixed by its weight, before it solves the constraints and computes the world transforms of the bones in the space of its node, where the `skeleton2d` component of the node draws the pose. It then hands every track of a plugin that the clips of its skeleton key the value of each of its targets, and a blend node of a plugin sets the weights of the layers it blends before each update samples them. Its events reach the listeners after the update phase, once every animator of the frame moved. The properties `clip`, `time`, `speed`, `loop` and `paused` of the component are the ones of this handle, while the layers and the skeleton are not properties, so a saved animator keeps the name of its clip and gets its skeleton and layers from the app again. Every method throws `std::logic_error` once the node is gone and `std::invalid_argument` once it holds no animator.
 class Animator2D final {
   public:
     // A layer over the clip of the animator, which plays a clip of the skeleton of its own and mixes it over the pose by its weight, after the clip of the animator and the layers added before it. A clip of a 2D skeleton moves only the bones and slots that its tracks name, so a layer of an aim moves the arm and leaves the rest to the layers under it.
@@ -36,7 +37,13 @@ class Animator2D final {
         float speed = 1.0F;
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade, and the weight and the fade of the weight of each layer.
+    // A blend node that a plugin adds to `haylen.animation.BlendNodes`, which sets the weights of the layers of the animator that it names, in their order, in every update, from the parameter of the blend that the app moves, such as a blend of walking and running by the speed of a character.
+    struct Blend {
+        std::string node{};
+        std::vector<std::string> layers{};
+    };
+
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade, the weight and the fade of the weight of each layer, and the parameter of its blend.
     struct State {
         struct Playback {
             std::optional<ClipPlayer2D::State> player{};
@@ -59,6 +66,7 @@ class Animator2D final {
         ClipPlayer2D::Options options{};
         Playback playback{};
         std::vector<Layer> layers{};
+        math::Vec2 blendParameter{};
     };
 
     class StateGraphTarget;
@@ -73,7 +81,7 @@ class Animator2D final {
         return component;
     }
 
-    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away.
+    // The skeleton whose clips the animator plays, which many animators share. A new skeleton gives the animator a new pose at its rest and starts its clip and the clips of its layers again, and null takes the pose away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a skeleton whose clips key a track that no plugin added.
     [[nodiscard]] const std::shared_ptr<const Skeleton2D>& getSkeleton() const;
     void setSkeleton(std::shared_ptr<const Skeleton2D> value);
 
@@ -110,7 +118,7 @@ class Animator2D final {
     // Adds a layer over the clip of the animator and the layers it holds, which starts its clip from the start. Throws `std::invalid_argument` for an empty name, a name the animator holds already, an animator without a skeleton, a clip that the skeleton lacks, a weight outside 0 to 1 and a speed that is not finite.
     void addLayer(std::string_view name, const Layer& layer);
 
-    // Removes the layer of the name, or does nothing without one.
+    // Removes the layer of the name, or does nothing without one. Throws `std::invalid_argument` for a layer that the blend of the animator names.
     void removeLayer(std::string_view name);
 
     // The names of the layers, from the lowest to the highest.
@@ -119,8 +127,16 @@ class Animator2D final {
     // The weight of the layer of the name as of the last update. Throws `std::invalid_argument` for a name of no layer.
     [[nodiscard]] float getLayerWeight(std::string_view name) const;
 
-    // Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a layer comes in and goes out without a jump. Throws `std::invalid_argument` for a name of no layer, a weight outside 0 to 1 and seconds that are not finite or below zero.
+    // Moves the weight of the layer of the name to `weight` evenly over `seconds` of updates, or at once for zero seconds, so a layer comes in and goes out without a jump. The blend of the animator sets the weights of the layers it names in every update instead. Throws `std::invalid_argument` for a name of no layer, a weight outside 0 to 1 and seconds that are not finite or below zero.
     void fadeLayer(std::string_view name, float weight, float seconds = 0.0F);
+
+    // The blend that sets the weights of layers of the animator, or nothing. Setting it finds its blend node by name, and nothing takes it away. Throws `core::ContractError` with `HAYLEN_RESULT_NOT_FOUND` for a blend node that no plugin added, and `std::invalid_argument` for a blend without layers or that names a layer twice or a layer that the animator lacks.
+    [[nodiscard]] const std::optional<Blend>& getBlend() const;
+    void setBlend(std::optional<Blend> value);
+
+    // The parameter that the blend node reads in every update, such as the speed of a character in its first number, or a direction in both. Throws `std::invalid_argument` for a parameter that is not finite.
+    [[nodiscard]] math::Vec2 getBlendParameter() const;
+    void setBlendParameter(math::Vec2 value);
 
     // Copies the state of the animator into `state`, reusing its memory, so a `core::StatePart` of the animator keeps it by step.
     void save(State& state) const;
