@@ -194,7 +194,7 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect& plot
     const float slot = plot.width / static_cast<float>(getSlotCount());
     const float width = slot * kBarShare / static_cast<float>(bars);
     const float scale = plot.height / (range.high - range.low);
-    const float baseline = plot.getBottom() - (std::clamp(0.0F, range.low, range.high) - range.low) * scale;
+    const float zeroLine = plot.getBottom() - (std::clamp(0.0F, range.low, range.high) - range.low) * scale;
     std::size_t placed = 0;
     for (std::size_t index = 0; index < series.size(); ++index) {
         const Series& entry = series[index];
@@ -207,8 +207,8 @@ void Chart::paintBars(Painter& painter, Context& context, const math::Rect& plot
         for (std::size_t value = 0; value < entry.values.size(); ++value) {
             const float top = plot.getBottom() - (std::clamp(entry.values[value], range.low, range.high) - range.low) * scale;
             const float radius = std::min(kBarRadius, width * 0.5F);
-            const bool rising = top < baseline;
-            const math::Rect laid{plot.x + slot * static_cast<float>(value) + offset, std::min(top, baseline), width, std::fabs(baseline - top)};
+            const bool rising = top < zeroLine;
+            const math::Rect laid{plot.x + slot * static_cast<float>(value) + offset, std::min(top, zeroLine), width, std::fabs(zeroLine - top)};
             if (laid.height > 0.0F) {
                 const float upper = rising ? radius : 0.0F;
                 const float lower = rising ? 0.0F : radius;

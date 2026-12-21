@@ -127,7 +127,7 @@ void TileCollision2D::build(const tiled::Layer& layer, math::Vec2 origin) {
             return;
         }
 
-        entries.insert_or_assign(layer.id, Entry{.body = body});
+        entries.insert_or_assign(layer.id, Entry{.body = body, .tiles = nullptr});
         return;
     }
 
