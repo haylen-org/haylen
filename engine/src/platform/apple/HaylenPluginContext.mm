@@ -93,7 +93,7 @@ using haylen::platform::VideoStream;
         }
 
         const VideoStream::Format pixels = format == HaylenVideoStreamFormatRGBA8 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8;
-        return [[HaylenVideoStream alloc] initWithStream:PluginStreams::openVideo(self.identifier.UTF8String, name.UTF8String, pixels, static_cast<int>(width), static_cast<int>(height))];
+        return [[HaylenVideoStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openVideo(self.identifier.UTF8String, name.UTF8String, pixels, static_cast<int>(width), static_cast<int>(height))];
     });
     // clang-format on
 }
@@ -129,7 +129,7 @@ using haylen::platform::VideoStream;
         }
 
         const AudioStream::Format samples = format == HaylenAudioStreamFormatFloat32 ? AudioStream::Format::Float32 : AudioStream::Format::Int16;
-        return [[HaylenAudioStream alloc] initWithStream:PluginStreams::openAudio(self.identifier.UTF8String, name.UTF8String, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), samples, static_cast<std::size_t>(capacity))];
+        return [[HaylenAudioStream alloc] initWithStream:Process::getCurrent().getPluginStreams().openAudio(self.identifier.UTF8String, name.UTF8String, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), samples, static_cast<std::size_t>(capacity))];
     });
     // clang-format on
 }

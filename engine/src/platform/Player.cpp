@@ -332,7 +332,7 @@ core::Kernel& Player::getKernel() noexcept {
 core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
     Process& process = Process::getCurrent();
-    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeViews = process.getNativeViews(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .nativeApi = process.getNativeApi(), .pluginStreams = process.getPluginStreams(), .launchReason = runtime.launchReason, .audioDevice = runtime.allowed.audioDevice};
 }
 
 // The plugins of the process are those of the executable, which the first phase configures. A plugin that ends the process leaves its status for the exit of the process, and a plugin that cannot start ends it with the status 1, with its failure in the log and on the page, since no app runs without the plugins of its process.
@@ -445,7 +445,7 @@ std::shared_ptr<io::Package> Player::withOverlay(std::shared_ptr<io::Package> so
 void Player::initialize() {
     Player& runtime = getCurrent();
     runtime.desktop.watchWindow();
-    NativeApi::setWindow(ContractDesktop::read(runtime.desktop.getNativeWindow()));
+    Process::getCurrent().getNativeApi().setWindow(ContractDesktop::read(runtime.desktop.getNativeWindow()));
     // The window shows the launch color of the app until the app draws into it, and a transparent window keeps the desktop showing through.
     const core::AppConfig& config = runtime.pending.config;
     if (!config.window.transparent) {

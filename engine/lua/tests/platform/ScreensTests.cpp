@@ -17,6 +17,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/platform/native/NativeApi.hpp"
@@ -409,7 +410,7 @@ TEST_F(ScreensTest, OpensScreensFromLuaWithOptions) {
 TEST_F(ScreensTest, OpensTheScreensThatNativeLibrariesRegister) {
     test::LuaFixture fixture;
     haylen::platform::Screens& screens = fixture.engine().getScreens();
-    const HaylenNativeApi& api = haylen::platform::NativeApi::get();
+    const HaylenNativeApi& api = fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable();
     LibraryScreens library;
     api.registerScreen("", "paywall", &LibraryScreens::open, nullptr, &library);
     api.registerScreen("shop", "paywall", &LibraryScreens::open, nullptr, &library);

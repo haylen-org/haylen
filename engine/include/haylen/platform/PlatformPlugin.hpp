@@ -16,6 +16,8 @@ namespace haylen::platform {
 
 class AccessibilityRelay;
 class BridgeRelay;
+class NativeApi;
+class PluginStreams;
 class Window;
 
 // Connects the replies and events of native code and the actions of screen readers to the app while it runs, and hands the external textures of the engine the video streams that the app draws. The fullscreen of the window is the section `window` of the settings of the storage, under `window.fullscreen`.
@@ -23,8 +25,8 @@ class PlatformPlugin final : public core::Plugin {
   public:
     static constexpr std::string_view kService = "haylen.platform.Platform";
 
-    // Connects the app to the relays of the process, which outlive every engine.
-    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge) noexcept;
+    // Connects the app to the relays, the native API and the plugin streams of the process, which outlive every engine.
+    PlatformPlugin(AccessibilityRelay& accessibility, BridgeRelay& bridge, NativeApi& libraries, PluginStreams& streams) noexcept;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -32,6 +34,16 @@ class PlatformPlugin final : public core::Plugin {
 
     // Uploads the newest frame of the stream at the start of every frame from now on, until the app stops, which lets go of its texture and its listeners. A stream that the app draws already stays as it is.
     void watch(core::Engine& engine, const std::shared_ptr<platform::VideoStream>& stream);
+
+    // What native libraries add through the `HaylenNativeApi` of the process, with the table that a library receives when the app loads it.
+    [[nodiscard]] NativeApi& getNativeApi() noexcept {
+        return nativeApi;
+    }
+
+    // The video and audio streams that the native parts of plugins open, which the app finds by its plugin and a name.
+    [[nodiscard]] PluginStreams& getStreams() noexcept {
+        return pluginStreams;
+    }
 
   private:
     [[nodiscard]] static core::Json captureWindow(const platform::Window& window, core::Json stored);
@@ -45,6 +57,8 @@ class PlatformPlugin final : public core::Plugin {
 
     AccessibilityRelay& accessibilityRelay;
     BridgeRelay& bridgeRelay;
+    NativeApi& nativeApi;
+    PluginStreams& pluginStreams;
     std::vector<Watched> watched;
     HaylenObject sectionsObject{};
     std::optional<storage::JsonSettingsSection> settings;

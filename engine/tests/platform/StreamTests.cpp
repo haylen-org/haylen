@@ -111,7 +111,7 @@ TEST_F(VideoStreamTest, UploadsOnlyTheNewestFrameAndResizesInPlace) {
 
 TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
     test::EngineFixture fixture;
-    const std::shared_ptr<VideoStream> stream = PluginStreams::openVideo("stream-tests", "camera", VideoStream::Format::Rgba8, 0, 0);
+    const std::shared_ptr<VideoStream> stream = fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openVideo("stream-tests", "camera", VideoStream::Format::Rgba8, 0, 0);
     fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), stream);
     const haylen::graphics::ExternalTexture& picture = *stream->getExternalTexture();
     const haylen::graphics::Texture texture = stream->getExternalTexture()->getTexture(fixture.engine().getGraphics());
@@ -140,7 +140,7 @@ TEST_F(VideoStreamTest, ReachesTheTextureAtTheStartOfTheNextFrame) {
 
 TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
     test::EngineFixture fixture;
-    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), PluginStreams::openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().watch(fixture.engine(), fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openVideo("stream-tests", "allocations", VideoStream::Format::Rgba8, 0, 0));
     fixture.frames(3);
     const test::AllocationTracker tracker;
     fixture.frames(5);
@@ -148,21 +148,22 @@ TEST_F(VideoStreamTest, KeepsWatchedStreamsCurrentWithoutAllocating) {
 }
 
 TEST(PluginStreamsTest, OpensEachStreamOnceByPluginAndName) {
-    const std::shared_ptr<VideoStream> video = PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 4, 4);
-    EXPECT_EQ(PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 8, 8), video);
-    EXPECT_EQ(PluginStreams::findVideo("stream-tests", "registry"), video);
+    PluginStreams streams;
+    const std::shared_ptr<VideoStream> video = streams.openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 4, 4);
+    EXPECT_EQ(streams.openVideo("stream-tests", "registry", VideoStream::Format::Rgba8, 8, 8), video);
+    EXPECT_EQ(streams.findVideo("stream-tests", "registry"), video);
     EXPECT_EQ(video->getExternalTexture()->getWidth(), 4);
-    EXPECT_EQ(PluginStreams::findVideo("stream-tests", "elsewhere"), nullptr);
-    EXPECT_THROW((void)PluginStreams::openVideo("stream-tests", "registry", VideoStream::Format::Bgra8, 4, 4), std::invalid_argument);
-    EXPECT_THROW((void)PluginStreams::openVideo("", "registry", VideoStream::Format::Rgba8, 4, 4), std::invalid_argument);
+    EXPECT_EQ(streams.findVideo("stream-tests", "elsewhere"), nullptr);
+    EXPECT_THROW((void)streams.openVideo("stream-tests", "registry", VideoStream::Format::Bgra8, 4, 4), std::invalid_argument);
+    EXPECT_THROW((void)streams.openVideo("", "registry", VideoStream::Format::Rgba8, 4, 4), std::invalid_argument);
 
-    const std::shared_ptr<AudioStream> audio = PluginStreams::openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 1600);
-    EXPECT_EQ(PluginStreams::openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 3200), audio);
-    EXPECT_EQ(PluginStreams::findAudio("stream-tests", "registry"), audio);
+    const std::shared_ptr<AudioStream> audio = streams.openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 1600);
+    EXPECT_EQ(streams.openAudio("stream-tests", "registry", 16000, 1, AudioStream::Format::Int16, 3200), audio);
+    EXPECT_EQ(streams.findAudio("stream-tests", "registry"), audio);
     EXPECT_EQ(audio->getCapacity(), 1600U);
-    EXPECT_THROW((void)PluginStreams::openAudio("stream-tests", "registry", 16000, 2, AudioStream::Format::Int16, 1600), std::invalid_argument);
-    EXPECT_THROW((void)PluginStreams::openAudio("stream-tests", "", 16000, 1, AudioStream::Format::Int16, 1600), std::invalid_argument);
-    EXPECT_THROW((void)PluginStreams::openAudio("stream-tests", "silent", 16000, 1, AudioStream::Format::Int16, 0), std::invalid_argument);
+    EXPECT_THROW((void)streams.openAudio("stream-tests", "registry", 16000, 2, AudioStream::Format::Int16, 1600), std::invalid_argument);
+    EXPECT_THROW((void)streams.openAudio("stream-tests", "", 16000, 1, AudioStream::Format::Int16, 1600), std::invalid_argument);
+    EXPECT_THROW((void)streams.openAudio("stream-tests", "silent", 16000, 1, AudioStream::Format::Int16, 0), std::invalid_argument);
 }
 
 } // namespace haylen::platform

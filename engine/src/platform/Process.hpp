@@ -15,6 +15,8 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/PluginStreams.hpp"
+#include "haylen/platform/native/NativeApi.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/EmbeddingService.hpp"
 #include "platform/EventQueueService.hpp"
@@ -24,6 +26,7 @@
 #include "platform/RuntimeCapabilities.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
+#include "platform/native/NativeEntries.hpp"
 #include "platform/native/PluginLibraries.hpp"
 
 namespace haylen::io {
@@ -116,13 +119,23 @@ class Process final {
     }
 
     // What the native parts of plugins answer, which the plugin of the runtime provides as `haylen.platform.NativeReplies`.
+    [[nodiscard]] NativeRepliesService& getNativeReplies() noexcept {
+        return nativeReplies;
+    }
+
     // The console requests of the development server and the web page, which wait for the engine that runs.
     [[nodiscard]] ConsoleRelay& getConsoleRelay() noexcept {
         return consoleRelay;
     }
 
-    [[nodiscard]] NativeRepliesService& getNativeReplies() noexcept {
-        return nativeReplies;
+    // What native libraries add through the `HaylenNativeApi` that they receive, which answers every app of the process.
+    [[nodiscard]] NativeApi& getNativeApi() noexcept {
+        return nativeApi;
+    }
+
+    // The video and audio streams that the native parts of plugins open, which outlive the apps that restart in the process.
+    [[nodiscard]] PluginStreams& getPluginStreams() noexcept {
+        return pluginStreams;
     }
 
     // The instances of the capabilities of the runtime, which the calls of the system without a data pointer reach.
@@ -192,6 +205,8 @@ class Process final {
     EmbeddingService embedding;
     NativeRepliesService nativeReplies;
     ConsoleRelay consoleRelay;
+    NativeApi nativeApi{NativeEntries::kTable};
+    PluginStreams pluginStreams;
     NativeViews nativeViews;
     core::Kernel kernel;
     std::unique_ptr<core::Plugin> runtimePlugin;

@@ -56,7 +56,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(kernel), state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(kernel), RuntimeServices::require<SystemStateClient>(kernel));
-    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
+    screens = std::make_unique<Screens>(RuntimeServices::find<ScreensClient>(kernel), state.nativeApi, state.nativeReplies.getScreenRelay(), *bridge, [this] { return appState; });
 }
 
 EnginePlatform::~EnginePlatform() = default;
@@ -414,7 +414,7 @@ core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
 void EnginePlatform::applyCover() {
     const std::optional<ScreenRelay::Screen> screen = state.nativeReplies.getScreenRelay().getShowing();
     hiddenByScreen = screen && screen->opaque;
-    const bool coveredNow = state.nativeViews.isAppCovered() || NativeApi::isAppCovered() || screen.has_value();
+    const bool coveredNow = state.nativeViews.isAppCovered() || state.nativeApi.isAppCovered() || screen.has_value();
     if (coveredNow == covered) {
         return;
     }
@@ -481,7 +481,7 @@ void EnginePlatform::markFrameDrawn() noexcept {
 void EnginePlatform::reportError(const core::Json& record) {
     state.window.setMouseMode(Window::MouseMode::Normal, {});
     reportToNativeParts(nativeCalls, record);
-    NativeApi::reportError(record);
+    state.nativeApi.reportError(record);
 }
 
 // Script errors may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
@@ -496,7 +496,7 @@ void EnginePlatform::reportToNativeParts(const NativeCallsClient& calls, const c
 
 // Handlers that native libraries register through the C interface answer before the handlers of the platform, and a platform without native parts of plugins answers every other call as it is made.
 void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    if (NativeApi::dispatch(id, method, params, buffers)) {
+    if (state.nativeApi.dispatch(id, method, params, buffers)) {
         return;
     }
 
@@ -511,7 +511,7 @@ void EnginePlatform::dispatchNative(std::uint64_t id, std::string_view method, s
 }
 
 void EnginePlatform::cancelNative(std::uint64_t id, std::string_view method) {
-    if (!NativeApi::cancel(id, method) && nativeCalls.isPresent()) {
+    if (!state.nativeApi.cancel(id, method) && nativeCalls.isPresent()) {
         nativeCalls.cancel(id);
     }
 }
@@ -682,7 +682,7 @@ std::vector<AppPlugin> EnginePlatform::getAppPlugins() const {
 }
 
 std::vector<std::string> EnginePlatform::getNativePlugins() const {
-    std::vector<std::string> ids = NativeApi::getPlugins();
+    std::vector<std::string> ids = state.nativeApi.getPlugins();
     if (nativeCalls.isPresent()) {
         for (const HaylenString id : nativeCalls.getPlugins().ids) {
             ids.emplace_back(core::ContractValues::fromC(id));

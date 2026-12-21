@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-Screens::Screens(ScreensClient platform, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
+Screens::Screens(ScreensClient platform, NativeApi& libraries, ScreenRelay& screenRelay, Bridge& channel, std::function<core::Engine::AppState()> state) : platformScreens(platform), nativeApi(libraries), relay(screenRelay), bridge(channel), appState(std::move(state)) {}
 
 Screens::~Screens() {
     if (requested) {
@@ -104,7 +104,7 @@ void Screens::present() {
     const ScreenRequest request = std::move(*requested);
     requested.reset();
 
-    if (NativeApi::openScreen(request)) {
+    if (nativeApi.openScreen(request)) {
         return;
     }
 
@@ -149,7 +149,7 @@ void Screens::giveUp(std::uint64_t id, const Pending& entry) {
 
     relay.abandon(id);
 
-    if (!NativeApi::cancelScreen(entry.plugin, entry.screen, id) && platformScreens.isPresent()) {
+    if (!nativeApi.cancelScreen(entry.plugin, entry.screen, id) && platformScreens.isPresent()) {
         platformScreens.cancel(id);
     }
 }

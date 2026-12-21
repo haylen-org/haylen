@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/VideoStream.hpp"
 #include "support/LuaFixture.hpp"
@@ -17,8 +18,8 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     fixture.runLua("bridge = require('haylen.bridge') collections = require('haylen.collections') audio = require('haylen.audio') cam = bridge.plugin('cam-kit')");
     EXPECT_EQ(fixture.lua("return tostring(cam:videoStream('preview')) .. ' ' .. tostring(cam:audioStream('mic'))"), "nil nil");
 
-    const std::shared_ptr<haylen::platform::VideoStream> video = haylen::platform::PluginStreams::openVideo("cam-kit", "preview", haylen::platform::VideoStream::Format::Rgba8, 2, 1);
-    const std::shared_ptr<haylen::platform::AudioStream> mic = haylen::platform::PluginStreams::openAudio("cam-kit", "mic", 16000, 2, haylen::platform::AudioStream::Format::Float32, 1600);
+    const std::shared_ptr<haylen::platform::VideoStream> video = fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openVideo("cam-kit", "preview", haylen::platform::VideoStream::Format::Rgba8, 2, 1);
+    const std::shared_ptr<haylen::platform::AudioStream> mic = fixture.engine().getService<haylen::platform::PlatformPlugin>().getStreams().openAudio("cam-kit", "mic", 16000, 2, haylen::platform::AudioStream::Format::Float32, 1600);
     // clang-format off
     fixture.runLua(R"(
         preview = cam:videoStream('preview')

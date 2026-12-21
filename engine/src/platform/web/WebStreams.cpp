@@ -7,13 +7,14 @@
 #include <stdexcept>
 
 #include "haylen/platform/PluginStreams.hpp"
+#include "platform/Process.hpp"
 #include "platform/web/WebCall.hpp"
 
 namespace haylen::platform {
 
 void* WebStreams::openVideoStream(const char* plugin, const char* name) {
     try {
-        return PluginStreams::openVideo(plugin, name, VideoStream::Format::Rgba8, 0, 0).get();
+        return Process::getCurrent().getPluginStreams().openVideo(plugin, name, VideoStream::Format::Rgba8, 0, 0).get();
     } catch (const std::exception& error) {
         lastError = WebCall::describe("failed", error.what());
         return nullptr;
@@ -35,7 +36,7 @@ void* WebStreams::openAudioStream(const char* plugin, const char* name, int samp
             throw std::invalid_argument("An audio stream needs a sample rate, channels and room for at least one frame.");
         }
 
-        return PluginStreams::openAudio(plugin, name, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), AudioStream::Format::Float32, static_cast<std::size_t>(capacityFrames)).get();
+        return Process::getCurrent().getPluginStreams().openAudio(plugin, name, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), AudioStream::Format::Float32, static_cast<std::size_t>(capacityFrames)).get();
     } catch (const std::exception& error) {
         lastError = WebCall::describe("failed", error.what());
         return nullptr;

@@ -15,6 +15,7 @@
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "support/LogListener.hpp"
@@ -313,11 +314,12 @@ TEST_F(NativeLuaTest, GivesLibrariesTheInterfaceOfTheEngine) {
 }
 
 TEST_F(NativeLuaTest, RefusesEventsAndHandlersWithoutNames) {
+    test::LuaFixture fixture;
     std::vector<std::string> lines;
     // clang-format off
     test::LogListener listener([&lines](haylen::core::Log::Level, std::string_view line) { lines.emplace_back(line); });
     // clang-format on
-    const HaylenNativeApi& api = haylen::platform::NativeApi::get();
+    const HaylenNativeApi& api = fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable();
     api.emit(nullptr, "{}", nullptr, 0, 0);
     api.emit("", "{}", nullptr, 0, 0);
     api.registerHandler(nullptr, [](void*, std::uint64_t, const char*, const char*, const HaylenNativeBuffer*, std::size_t) {}, nullptr, nullptr);
@@ -405,7 +407,7 @@ TEST_F(NativeLuaTest, OpensTheScreensOfLibrariesAndCoversTheApp) {
 
     // The window of the app exists once the runtime set it, and covers of the library nest like every cover.
     EXPECT_EQ(fixture.lua("return lib.native_test_window()"), "-1");
-    haylen::platform::NativeApi::setWindow({.handle = reinterpret_cast<void*>(std::uintptr_t{42}), .display = nullptr});
+    fixture.engine().getService<haylen::platform::PlatformPlugin>().getNativeApi().setWindow({.handle = reinterpret_cast<void*>(std::uintptr_t{42}), .display = nullptr});
     EXPECT_EQ(fixture.lua("return lib.native_test_window()"), "42");
     fixture.runLua("lib.native_test_cover(1) lib.native_test_cover(1) lib.native_test_cover(0)");
     fixture.frames(1);

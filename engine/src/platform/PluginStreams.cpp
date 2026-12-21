@@ -4,10 +4,6 @@
 
 namespace haylen::platform {
 
-std::mutex& PluginStreams::mutex = *new std::mutex();
-std::map<std::string, std::shared_ptr<VideoStream>, std::less<>>& PluginStreams::videos = *new std::map<std::string, std::shared_ptr<VideoStream>, std::less<>>();
-std::map<std::string, std::shared_ptr<AudioStream>, std::less<>>& PluginStreams::audios = *new std::map<std::string, std::shared_ptr<AudioStream>, std::less<>>();
-
 std::string PluginStreams::makeKey(std::string_view plugin, std::string_view name) {
     if (plugin.empty() || name.empty()) {
         throw std::invalid_argument("A stream needs the id of its plugin and a name.");

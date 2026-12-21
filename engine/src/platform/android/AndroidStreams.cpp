@@ -5,6 +5,7 @@
 #include <span>
 
 #include "haylen/platform/PluginStreams.hpp"
+#include "platform/Process.hpp"
 #include "platform/android/AndroidJni.hpp"
 
 namespace haylen::platform {
@@ -13,7 +14,7 @@ jlong AndroidStreams::openVideo(JNIEnv& env, jbyteArray plugin, jbyteArray name,
     const std::string id = AndroidJni::toString(env, plugin);
     const std::string key = AndroidJni::toString(env, name);
     VideoStream* stream = nullptr;
-    raise(env, attempt([&] { stream = PluginStreams::openVideo(id, key, format == 0 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8, width, height).get(); }));
+    raise(env, attempt([&] { stream = Process::getCurrent().getPluginStreams().openVideo(id, key, format == 0 ? VideoStream::Format::Rgba8 : VideoStream::Format::Bgra8, width, height).get(); }));
     return reinterpret_cast<jlong>(stream);
 }
 
@@ -64,7 +65,7 @@ jlong AndroidStreams::openAudio(JNIEnv& env, jbyteArray plugin, jbyteArray name,
             throw std::invalid_argument("An audio stream needs a sample rate, channels and room for at least one frame.");
         }
 
-        stream = PluginStreams::openAudio(id, key, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), format == 0 ? AudioStream::Format::Float32 : AudioStream::Format::Int16, static_cast<std::size_t>(capacity)).get();
+        stream = Process::getCurrent().getPluginStreams().openAudio(id, key, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint32_t>(channels), format == 0 ? AudioStream::Format::Float32 : AudioStream::Format::Int16, static_cast<std::size_t>(capacity)).get();
     }));
     // clang-format on
     return reinterpret_cast<jlong>(stream);

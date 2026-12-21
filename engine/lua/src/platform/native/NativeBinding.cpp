@@ -14,6 +14,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/platform/native/NativeSignature.hpp"
@@ -46,7 +47,7 @@ int NativeBinding::load(lua_State* L) {
             throw std::runtime_error("The native library \"" + name + "\" has no function \"" + init + "\".");
         }
 
-        const int code = reinterpret_cast<HaylenNativeInit>(address)(&haylen::platform::NativeApi::get());
+        const int code = reinterpret_cast<HaylenNativeInit>(address)(&lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable());
         if (code != 0) {
             throw std::runtime_error("The function \"" + init + "\" of the native library \"" + name + "\" failed with code " + std::to_string(code) + ".");
         }

@@ -23,19 +23,19 @@
 namespace haylen::lua::platform {
 
 void StreamsBinding::pushVideoStream(lua_State* L, const std::string& plugin, const std::string& name) {
-    std::shared_ptr<haylen::platform::VideoStream> stream = haylen::platform::PluginStreams::findVideo(plugin, name);
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    std::shared_ptr<haylen::platform::VideoStream> stream = engine.getService<haylen::platform::PlatformPlugin>().getStreams().findVideo(plugin, name);
     if (!stream) {
         lua_pushnil(L);
         return;
     }
 
-    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     engine.getService<haylen::platform::PlatformPlugin>().watch(engine, stream);
     lua::Userdata::emplace<haylen::graphics::ExternalTexture>(L, stream->getExternalTexture());
 }
 
 void StreamsBinding::pushAudioStream(lua_State* L, const std::string& plugin, const std::string& name) {
-    std::shared_ptr<haylen::platform::AudioStream> stream = haylen::platform::PluginStreams::findAudio(plugin, name);
+    std::shared_ptr<haylen::platform::AudioStream> stream = lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>().getStreams().findAudio(plugin, name);
     if (!stream) {
         lua_pushnil(L);
         return;

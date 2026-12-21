@@ -39,9 +39,11 @@ class ConsoleRelay;
 class DevelopmentSession;
 class Displays;
 class LaunchStack;
+class NativeApi;
 class NativeRepliesService;
 class NativeViews;
 class Outputs;
+class PluginStreams;
 class Screens;
 class System;
 class SystemStateService;
@@ -404,7 +406,7 @@ class Engine final {
     // The launch reason of an engine that started for the window of the app.
     static constexpr std::string_view kWindowLaunchReason = "window";
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies and the console requests of the process, which carry the links, the actions of screen readers, the answers of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API and the plugin streams of the process, which carry the links, the actions of screen readers, the answers, handlers and streams of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, and whether the mix may play through the audio device of the system where the platform provides no audio output.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -413,6 +415,8 @@ class Engine final {
         platform::SystemStateService& systemState;
         platform::NativeRepliesService& nativeReplies;
         platform::ConsoleRelay& console;
+        platform::NativeApi& nativeApi;
+        platform::PluginStreams& pluginStreams;
         std::string_view launchReason = kWindowLaunchReason;
         bool audioDevice = false;
     };
