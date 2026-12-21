@@ -615,6 +615,27 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
+  # The GPU tests of the engine on an iPhone simulator, whose Metal draws through the GPU of the Mac, under the lock of the simulators of the Mac.
+  apple-gpu:
+    if: inputs.family == 'apple'
+    name: iOS GPU tests
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Make the folder of the lock of the simulators
+        run: mkdir -p "$HOME/haylen-batch"
+      - name: GPU tests on the iOS simulator
+        run: lockf -t 2700 "$HOME/haylen-batch/simulator.lock" uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target ios-simulator --device "iPhone 18 Pro"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
   # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
   apple-apps:
     if: inputs.family == 'apple'
