@@ -135,7 +135,6 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect& b
 
     const FocusNavigator::Activation activation = context.getFocus().takeActivation(id, takesFocus);
     interaction.clicked = interaction.clicked || activation.pressed;
-    hovered = hovered || activation.lit;
     held = held || activation.held;
     interaction.state.set(InteractionState::State::Hovered, hovered);
     interaction.state.set(InteractionState::State::Pressed, held);

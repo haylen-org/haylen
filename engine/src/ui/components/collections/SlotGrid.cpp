@@ -212,7 +212,7 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& a
     const Widgets::Interaction state = Widgets::interact(context, area, radius, "##slot");
     shown.show(index, state);
     const ImGuiID item = state.id;
-    const bool activated = GImGui->NavActivatePressedId == item;
+    const bool activated = context.getFocus().isActivated(item);
 
     if (focusTarget) {
         Widgets::focusItem(context, state.id, state.bounds);

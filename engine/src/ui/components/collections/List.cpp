@@ -147,14 +147,14 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
     shown.show(index, state);
     const ImGuiID row = state.id;
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
-    const bool activated = GImGui->NavActivatePressedId == row;
+    const bool activated = context.getFocus().isActivated(row);
     const bool choosing = draggable && activated && item.id != selected && !context.getFocus().getCarried();
 
     if (item.id == focused) {
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
-    if (GImGui->NavId == row) {
+    if (context.getFocus().getFocusedTarget() == row) {
         remembered = index;
     }
 
