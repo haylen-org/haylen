@@ -4,81 +4,53 @@
 #include <format>
 #include <stdexcept>
 
-#include "gpu/GpuPreference.hpp"
+#include "gpu/BuiltInDevices.hpp"
 #include "gpu/NullDevice.hpp"
-
-#if defined(HAYLEN_GPU_PORT)
-#include "haylen/port/PortDevice.hpp"
-#endif
-#if defined(HAYLEN_GPU_METAL)
-#include "gpu/metal/Device.hpp"
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D12)
-#include "gpu/d3d12/Device.hpp"
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D11)
-#include "gpu/d3d11/Device.hpp"
-#endif
-#if defined(HAYLEN_GPU_VULKAN)
-#include "gpu/vulkan/Device.hpp"
-#endif
-#if defined(HAYLEN_GPU_WEBGPU)
-#include "gpu/webgpu/Device.hpp"
-#endif
-#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
-#include "gpu/opengl/Device.hpp"
-#endif
 
 namespace haylen::gpu {
 
-std::vector<Devices::Entry>& Devices::entries = *new std::vector<Entry>();
-
-bool Devices::isCompiled(Device::Api api) noexcept {
-    switch (api) {
-#if defined(HAYLEN_GPU_PORT)
-    case Device::Api::Port:
-#endif
-#if defined(HAYLEN_GPU_METAL)
-    case Device::Api::Metal:
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D12)
-    case Device::Api::Direct3D12:
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D11)
-    case Device::Api::Direct3D11:
-#endif
-#if defined(HAYLEN_GPU_VULKAN)
-    case Device::Api::Vulkan:
-#endif
-#if defined(HAYLEN_GPU_WEBGPU)
-    case Device::Api::WebGpu:
-#endif
-#if defined(HAYLEN_GPU_OPENGL)
-    case Device::Api::OpenGl:
-#endif
-#if defined(HAYLEN_GPU_OPENGLES)
-    case Device::Api::OpenGlEs:
-#endif
-#if defined(HAYLEN_GPU_WEBGL2)
-    case Device::Api::WebGl2:
-#endif
-        return true;
-    default:
-        return false;
-    }
+std::vector<Devices::Entry>& Devices::getEntries() {
+    static std::vector<Entry>& entries = makeEntries();
+    std::erase_if(entries, [](const Entry& entry) { return entry.owner.isEnded(); });
+    return entries;
 }
 
-// The entries of owners that ended leave before every lookup.
-Devices::Provider* Devices::findProvider(Device::Api api) {
-    std::erase_if(entries, [](const Entry& entry) { return entry.owner.isEnded(); });
-    const auto found = std::ranges::find(entries, api, &Entry::api);
-    return found == entries.end() ? nullptr : found->provider.get();
+// The devices of the build lie under every provider that plugins add, with an owner that never ends.
+std::vector<Devices::Entry>& Devices::makeEntries() {
+    auto& entries = *new std::vector<Entry>();
+    for (const Device::Api api : kDefaultOrder) {
+        if (std::unique_ptr<Provider> provider = BuiltInDevices::find(api)) {
+            entries.push_back({.api = api, .provider = std::move(provider), .owner = {}});
+        }
+    }
+
+    return entries;
+}
+
+Devices::Provider* Devices::findProvider(Device::Api api, const Provider* above) {
+    const std::vector<Entry>& entries = getEntries();
+    auto from = entries.rbegin();
+    if (above != nullptr) {
+        from = std::ranges::find(entries.rbegin(), entries.rend(), above, [](const Entry& entry) { return entry.provider.get(); });
+        if (from == entries.rend()) {
+            return nullptr;
+        }
+
+        ++from;
+    }
+
+    const auto found = std::ranges::find(from, entries.rend(), api, &Entry::api);
+    return found == entries.rend() ? nullptr : found->provider.get();
+}
+
+void Devices::throwMissing(Device::Api api) {
+    throw std::runtime_error(std::format("This build has no device of the graphics API \"{}\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built, or add the plugin that provides it.", core::EnumNames<Device::Api>::name(api)));
 }
 
 std::vector<Device::Api> Devices::getApis() {
     std::vector<Device::Api> apis;
     for (const Device::Api api : kDefaultOrder) {
-        if (isCompiled(api) || findProvider(api) != nullptr) {
+        if (findProvider(api) != nullptr) {
             apis.push_back(api);
         }
     }
@@ -107,91 +79,40 @@ void Devices::add(Device::Api api, std::unique_ptr<Provider> provider, core::Lif
         throw std::runtime_error("The graphics API \"none\" names no device, so no provider can make its devices.");
     }
 
-    if (findProvider(api) != nullptr) {
-        throw std::runtime_error(std::format("The graphics API \"{}\" already has a provider of its devices. Keep one plugin that provides the devices of that API.", getApiName(api)));
-    }
-
-    entries.push_back({.api = api, .provider = std::move(provider), .owner = std::move(owner)});
+    getEntries().push_back({.api = api, .provider = std::move(provider), .owner = std::move(owner)});
 }
 
 bool Devices::usesGlContext(Device::Api api) noexcept {
     return api == Device::Api::OpenGl || api == Device::Api::OpenGlEs || api == Device::Api::WebGl2;
 }
 
-std::string_view Devices::getApiName(Device::Api api) {
-    return core::EnumNames<Device::Api>::name(api);
-}
-
-std::optional<Device::Api> Devices::findApi(std::string_view name) noexcept {
-    const std::optional<Device::Api> found = core::EnumNames<Device::Api>::fromName(name);
-    if (found == Device::Api::None) {
-        return std::nullopt;
-    }
-
-    return found;
-}
-
+// An API without a provider is ready at once, so `create` reports what is missing.
 bool Devices::prepare(Device::Api api, const DeviceOptions& options) {
-    if (Provider* provider = findProvider(api)) {
-        return provider->prepare(options);
-    }
-
-    GpuPreference::request(options.lowPower);
-#if defined(HAYLEN_GPU_WEBGPU)
-    if (api == Device::Api::WebGpu) {
-        return webgpu::Connection::request(options) != webgpu::Connection::Status::Pending;
-    }
-#endif
-    return true;
+    Provider* provider = findProvider(api);
+    return provider == nullptr || provider->prepare(options);
 }
 
 std::unique_ptr<Device> Devices::create(Device::Api api, const std::optional<Surface>& surface, const DeviceOptions& options) {
-    if (Provider* provider = findProvider(api)) {
-        return provider->create(surface, options);
+    Provider* provider = findProvider(api);
+    if (provider == nullptr) {
+        throwMissing(api);
     }
 
-    switch (api) {
-#if defined(HAYLEN_GPU_PORT)
-    case Device::Api::Port:
-        return port::PortDevice::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_METAL)
-    case Device::Api::Metal:
-        return metal::Device::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D12)
-    case Device::Api::Direct3D12:
-        return d3d12::Device::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_DIRECT3D11)
-    case Device::Api::Direct3D11:
-        return d3d11::Device::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_VULKAN)
-    case Device::Api::Vulkan:
-        return vulkan::Device::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_WEBGPU)
-    case Device::Api::WebGpu:
-        return webgpu::Device::create(surface, options);
-#endif
-#if defined(HAYLEN_GPU_OPENGL)
-    case Device::Api::OpenGl:
-        return opengl::Device::create(api, surface, options);
-#endif
-#if defined(HAYLEN_GPU_OPENGLES)
-    case Device::Api::OpenGlEs:
-        return opengl::Device::create(api, surface, options);
-#endif
-#if defined(HAYLEN_GPU_WEBGL2)
-    case Device::Api::WebGl2:
-        return opengl::Device::create(api, surface, options);
-#endif
-    default:
-        break;
+    return provider->create(surface, options);
+}
+
+bool Devices::prepareUnder(Device::Api api, const Provider& above, const DeviceOptions& options) {
+    Provider* provider = findProvider(api, &above);
+    return provider == nullptr || provider->prepare(options);
+}
+
+std::unique_ptr<Device> Devices::createUnder(Device::Api api, const Provider& above, const std::optional<Surface>& surface, const DeviceOptions& options) {
+    Provider* provider = findProvider(api, &above);
+    if (provider == nullptr) {
+        throwMissing(api);
     }
 
-    throw std::runtime_error(std::format("This build has no device of the graphics API \"{}\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built.", getApiName(api)));
+    return provider->create(surface, options);
 }
 
 std::unique_ptr<Device> Devices::createChecking(Device::Api api, Device::Language language) {

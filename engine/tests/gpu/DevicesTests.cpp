@@ -32,6 +32,25 @@ class DevicesTest : public ::testing::Test {
         int& created;
     };
 
+    // A provider that wraps the devices of the provider under it, which counts the devices it wrapped and passes their preparation on.
+    class Wrapping final : public Devices::Provider {
+      public:
+        explicit Wrapping(int& count) noexcept : wrapped(count) {}
+
+        [[nodiscard]] bool prepare(const DeviceOptions& options) override {
+            return Devices::prepareUnder(Device::Api::Port, *this, options);
+        }
+
+        [[nodiscard]] std::unique_ptr<Device> create(const std::optional<Surface>& surface, const DeviceOptions& options) override {
+            std::unique_ptr<Device> device = Devices::createUnder(Device::Api::Port, *this, surface, options);
+            ++wrapped;
+            return device;
+        }
+
+      private:
+        int& wrapped;
+    };
+
     [[nodiscard]] static bool isListed(Device::Api api) {
         const std::vector<Device::Api> apis = Devices::getApis();
         return std::ranges::find(apis, api) != apis.end();
@@ -64,12 +83,12 @@ TEST_F(DevicesTest, RefusesApisTheBuildDidNotCompile) {
             (void)Devices::create(api, std::nullopt, {});
             ADD_FAILURE() << "Devices made a device of \"" << name << "\".";
         } catch (const std::runtime_error& error) {
-            EXPECT_EQ(std::string(error.what()), "This build has no device of the graphics API \"" + std::string(name) + "\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built.");
+            EXPECT_EQ(std::string(error.what()), "This build has no device of the graphics API \"" + std::string(name) + "\". Add it to \"HAYLEN_GRAPHICS_APIS\" when the engine is built, or add the plugin that provides it.");
         }
     }
 }
 
-// A provider makes the devices of its API while its owner lasts, joins the APIs in the default order, refuses a second provider of the API, and gives the API back once its owner ends.
+// A provider makes the devices of its API while its owner lasts, joins the APIs in the default order, and gives the API back once its owner ends.
 TEST_F(DevicesTest, MakesTheDevicesOfAnAddedApiWhileItsOwnerLasts) {
     const bool compiled = isListed(Device::Api::Port);
     int created = 0;
@@ -83,10 +102,29 @@ TEST_F(DevicesTest, MakesTheDevicesOfAnAddedApiWhileItsOwnerLasts) {
     ASSERT_NE(device, nullptr);
     EXPECT_EQ(device->getApi(), Device::Api::Port);
     EXPECT_EQ(created, 1);
-    EXPECT_THROW(Devices::add(Device::Api::Port, std::make_unique<Checking>(created), owner.getLifetime()), std::runtime_error);
 
     owner.end();
     EXPECT_EQ(isListed(Device::Api::Port), compiled);
+}
+
+// A provider added over another one answers for the API and reaches the devices of the one under it, which answers again once the owner of the wrapper ends.
+TEST_F(DevicesTest, WrapsTheDevicesOfTheProviderUnderIt) {
+    int created = 0;
+    int wrapped = 0;
+    core::LifetimeSource owner;
+    core::LifetimeSource wrapper;
+    Devices::add(Device::Api::Port, std::make_unique<Checking>(created), owner.getLifetime());
+    Devices::add(Device::Api::Port, std::make_unique<Wrapping>(wrapped), wrapper.getLifetime());
+
+    EXPECT_FALSE(Devices::prepare(Device::Api::Port, {}));
+    ASSERT_NE(Devices::create(Device::Api::Port, std::nullopt, {}), nullptr);
+    EXPECT_EQ(created, 1);
+    EXPECT_EQ(wrapped, 1);
+
+    wrapper.end();
+    ASSERT_NE(Devices::create(Device::Api::Port, std::nullopt, {}), nullptr);
+    EXPECT_EQ(created, 2);
+    EXPECT_EQ(wrapped, 1);
 }
 
 // The API of none names no device, so no provider takes it.

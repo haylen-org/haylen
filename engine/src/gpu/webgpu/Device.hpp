@@ -46,6 +46,9 @@ class Device final : public gpu::Device {
     // Creates the device on the connection that `Devices::prepare` made ready, drawing into the canvas of the surface, or offscreen when there is none. Throws `std::runtime_error` with the reason when WebGPU cannot start, so the platform tries the next graphics API. The adapter followed the options when `Devices::prepare` requested it, and WebGPU validates every call and the device labels every object in every build.
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& surface, const DeviceOptions& options);
 
+    // Requests the adapter and the device that the options ask for, which the browser hands over in a later turn of the event loop, and returns whether `create` can run now.
+    [[nodiscard]] static bool prepare(const DeviceOptions& options);
+
     Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface);
     ~Device() override;
 

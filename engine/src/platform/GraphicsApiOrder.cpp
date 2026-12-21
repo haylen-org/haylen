@@ -17,8 +17,8 @@ std::vector<gpu::Device::Api> GraphicsApiOrder::resolve(std::string_view request
         return gpu::Devices::order(configured);
     }
 
-    const std::optional<gpu::Device::Api> api = gpu::Devices::findApi(requested);
-    if (!api) {
+    const std::optional<gpu::Device::Api> api = core::EnumNames<gpu::Device::Api>::fromName(requested);
+    if (!api || *api == gpu::Device::Api::None) {
         throw std::invalid_argument(std::format("The graphics API \"{}\" of \"--graphics-api\" is unknown. It is \"metal\", \"direct3D12\", \"direct3D11\", \"vulkan\", \"openGl\", \"openGlEs\", \"webGpu\", \"webGl2\" or \"port\".", requested));
     }
 

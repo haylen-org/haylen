@@ -74,10 +74,10 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
             startEngine();
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << Devices::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+                FAIL() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
             }
 
-            GTEST_SKIP() << "The device of \"" << Devices::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
+            GTEST_SKIP() << "The device of \"" << core::EnumNames<Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
         const Device::FormatSupport& halves = fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);

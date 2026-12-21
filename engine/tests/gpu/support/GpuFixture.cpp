@@ -27,11 +27,11 @@ std::vector<gpu::Device::Api> GpuFixture::getTestedApis() {
         return gpu::Devices::getApis();
     }
 
-    return {gpu::Devices::findApi(requested).value_or(gpu::Device::Api::None)};
+    return {core::EnumNames<gpu::Device::Api>::fromName(requested).value_or(gpu::Device::Api::None)};
 }
 
 std::string GpuFixture::nameApi(const ::testing::TestParamInfo<gpu::Device::Api>& info) {
-    return std::string(gpu::Devices::getApiName(info.param));
+    return std::string(core::EnumNames<gpu::Device::Api>::name(info.param));
 }
 
 bool GpuFixture::isApiRequired() {
@@ -84,10 +84,10 @@ void GpuFixture::SetUp() {
         made = makeDevice(GetParam(), surface);
     } catch (const std::runtime_error& error) {
         if (isApiRequired()) {
-            FAIL() << "The device of \"" << gpu::Devices::getApiName(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
+            FAIL() << "The device of \"" << core::EnumNames<gpu::Device::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
         }
 
-        GTEST_SKIP() << "The device of \"" << gpu::Devices::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
+        GTEST_SKIP() << "The device of \"" << core::EnumNames<gpu::Device::Api>::name(GetParam()) << "\" cannot start on this machine: " << error.what();
     }
 
     shaders = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());

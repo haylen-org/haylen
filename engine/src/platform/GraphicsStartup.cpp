@@ -42,12 +42,12 @@ std::unique_ptr<gpu::Device> GraphicsStartup::open(const WindowClient& window, c
             }
 
             std::unique_ptr<gpu::Device> device = createDevice(api, window, options);
-            core::Log::info("The app draws through \"{}\".", gpu::Devices::getApiName(api));
+            core::Log::info("The app draws through \"{}\".", core::EnumNames<gpu::Device::Api>::name(api));
             started = api;
             renewing = false;
             return device;
         } catch (const std::exception& error) {
-            core::Log::warning("The graphics API \"{}\" could not start. {}", gpu::Devices::getApiName(api), error.what());
+            core::Log::warning("The graphics API \"{}\" could not start. {}", core::EnumNames<gpu::Device::Api>::name(api), error.what());
             window.closeSurface();
         }
     }
@@ -72,7 +72,7 @@ std::unique_ptr<gpu::Device> GraphicsStartup::createDevice(gpu::Device::Api api,
 }
 
 std::optional<std::string> GraphicsStartup::recordLoss() {
-    const std::string_view name = gpu::Devices::getApiName(started);
+    const std::string_view name = core::EnumNames<gpu::Device::Api>::name(started);
     if (replaced) {
         return std::format("The GPU device of \"{}\" stopped working again after it replaced a lost one, so the app cannot draw.", name);
     }

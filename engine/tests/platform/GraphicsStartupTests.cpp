@@ -128,7 +128,7 @@ class GraphicsStartupTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::string name(gpu::Device::Api api) {
-        return std::string(gpu::Devices::getApiName(api));
+        return std::string(core::EnumNames<gpu::Device::Api>::name(api));
     }
 
     static constexpr std::array<gpu::Device::Api, 3> kApis{gpu::Device::Api::Vulkan, gpu::Device::Api::OpenGl, gpu::Device::Api::WebGpu};

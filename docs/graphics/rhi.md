@@ -663,11 +663,22 @@ The [context loss check of the web](../tools/testing.md#the-context-loss-check-o
 
 ## Writing a device
 
-A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Device::Api` with its name in `core::EnumNames<gpu::Device::Api>`, its shader language in `gpu::Device::Language`, a case in `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`, which `tools/tests/repository/test_graphics_api_names.py` checks. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
+A new graphics API of the repository gets a folder in `engine/src/gpu/<api>/` with a `device.cmake`, which adds its sources to `haylen-gpu` and defines `HAYLEN_GPU_<API>`, a value in `gpu::Device::Api` with its name in `core::EnumNames<gpu::Device::Api>`, its shader language in `gpu::Device::Language`, a case in `gpu::BuiltInDevices` of `engine/src/gpu/BuiltInDevices.cpp`, which hands its factory to `gpu::Devices`, a place in the default order of its platforms and its shader languages in `haylen_shader_languages_<api>` of `engine/cmake/haylen-gpu.cmake`, and its name in `TestCommand.GRAPHICS_APIS` of `tools/haylen/cli/commands/test.py`, which `tools/tests/repository/test_graphics_api_names.py` checks. The GPU tests then run the whole conformance suite and the reference images on it. A graphics API that the repository cannot hold, such as the API of a game console, comes through a [port](../platform/ports.md) instead.
 
-The class `gpu::Devices` also takes providers of devices. The call `gpu::Devices::add(api, provider, owner)` hands the devices of a graphics API to a `gpu::Devices::Provider` until its owner, a `core::Lifetime`, ends. Its `prepare` and `create` then answer for that API in place of the device that the build compiled, and the API joins `getApis` in the default order. A second provider of an API whose owner still lasts is refused with an error. The tests use it to start devices of APIs that the machine lacks, and to start devices that refuse to start.
+The class `gpu::Devices` of `engine/include/haylen/gpu/Devices.hpp` is a registry of providers of devices, a `gpu::Devices::Provider` for each graphics API with its `prepare` and `create`. The devices that the build compiled are its first providers, which last for the whole process. The call `gpu::Devices::add(api, provider, owner)` adds a provider of a plugin over them until its owner, a `core::Lifetime`, ends, and the provider added last answers for its API, so a plugin adds a device of an API that the build lacks, replaces the device of an API, or wraps it. A wrapper reaches the provider under it with `gpu::Devices::prepareUnder` and `createUnder`, such as a provider that records every call of the device it wraps, and the provider under it answers again once the owner of the wrapper ends. An API joins `getApis` in the default order while it has a provider. The tests use providers to start devices of APIs that the machine lacks, and to start devices that refuse to start.
 
 ```cpp
+class RecordingProvider final : public gpu::Devices::Provider {
+  public:
+    bool prepare(const gpu::DeviceOptions& options) override {
+        return gpu::Devices::prepareUnder(gpu::Device::Api::Vulkan, *this, options);
+    }
+
+    std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) override {
+        return std::make_unique<RecordingDevice>(gpu::Devices::createUnder(gpu::Device::Api::Vulkan, *this, surface, options));
+    }
+};
+
 core::LifetimeSource owner;
-gpu::Devices::add(gpu::Device::Api::Vulkan, std::make_unique<RefusingProvider>(), owner.getLifetime());
+gpu::Devices::add(gpu::Device::Api::Vulkan, std::make_unique<RecordingProvider>(), owner.getLifetime());
 ```
