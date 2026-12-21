@@ -530,6 +530,22 @@ TEST_F(GameComponentTest, DrawsAndRegistersOnlyTheRowsOfAListInView) {
     EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "i" + std::to_string(start + 30)}}));
 }
 
+// A click that a listening capture takes as its binding presses nothing under it, and the capture starts listening again only at the next click.
+TEST_F(GameComponentTest, HoldsThePointerWhileItListens) {
+    auto gui = mount(R"({"kind": "column", "padding": 20, "gap": 20, "children": [{"kind": "keyCapture", "id": "fire", "value": "key:space"}, {"kind": "button", "id": "other", "text": "Other"}]})");
+    click(getBounds(*gui, "fire").getCenter());
+    clearEvents();
+
+    click(getBounds(*gui, "other").getCenter());
+    frames();
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"fire:change"}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "mouse:left"}}));
+
+    clearEvents();
+    key(input::Key::W);
+    EXPECT_TRUE(getEventNames().empty());
+}
+
 TEST_F(GameComponentTest, CapturesBindingsForRemapping) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "keyCapture", "id": "jump", "value": "key:space"}]})");
     click(getBounds(*gui, "jump").getCenter());

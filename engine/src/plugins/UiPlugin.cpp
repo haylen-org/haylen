@@ -979,10 +979,11 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
 input::ActionMap::Capture UiPlugin::getCapture() const {
     using Action = ui::NavigationInput::Action;
     const ImGuiContext& state = *backend->getImGuiContext();
-    const bool listening = focus.isEditing() && state.ActiveIdUsingAllKeyboardKeys;
-    input::ActionMap::Capture capture{.keyboard = listening || state.PlatformImeData.WantTextInput};
-    // A key capture listens to every gamepad, and the navigation to the gamepads that the UI hears.
-    if (listening) {
+    const ui::GuiLayer::Focused focused = guiLayer->findFocused();
+    const bool holding = focused.node != nullptr && focused.node->holdsInput();
+    input::ActionMap::Capture capture{.keyboard = holding || state.PlatformImeData.WantTextInput};
+    // A node that holds the input, such as a key capture that listens, hears every gamepad, and the navigation the gamepads that the UI hears.
+    if (holding) {
         capture.buttons.set();
         capture.gamepads.set();
     } else {
@@ -1004,7 +1005,6 @@ input::ActionMap::Capture UiPlugin::getCapture() const {
 
     // The keys that nodes hold, and the keys and actions that the nodes from the focus out name, stay with the UI.
     capture.keys |= guiLayer->getHeldKeys();
-    const ui::GuiLayer::Focused focused = guiLayer->findFocused();
     for (const ui::Component* node = focused.node; node != nullptr; node = node->getParent()) {
         for (const input::Key key : node->getCommon().keys) {
             capture.keys.set(static_cast<std::size_t>(key));

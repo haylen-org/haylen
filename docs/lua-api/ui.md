@@ -1061,7 +1061,7 @@ end})
 
 A key capture shows an [action map binding](input.md#action-map), for a controls screen. Once pressed, it listens for the next key, mouse button, gamepad button or gamepad axis, and takes it as its binding. A controls screen then hands the binding to `input.defineAction`. A new binding reports `change`, with the binding string as `value`, such as `'key:w'`, `'mouse:right'`, `'button:south'` or `'axis:leftX+'`. Sticks and triggers count once they travel well away from where they rested when listening started.
 
-While it listens, it keeps every input from the rest of the UI. A binding of `cancelWith` stops it and reports `cancel`. It takes the focus, and accept starts listening.
+While it listens, it keeps every input from the rest of the UI and from the game. A click anywhere becomes its binding and presses nothing under it, and no key or gamepad button reaches the action map. A binding of `cancelWith` stops it and reports `cancel`. It takes the focus, and accept starts listening.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |

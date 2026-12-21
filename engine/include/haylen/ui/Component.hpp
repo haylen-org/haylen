@@ -388,6 +388,11 @@ class Component {
         return false;
     }
 
+    // Whether the node holds the input while it has the focus, such as a field that listens for a binding: it takes every pointer that goes down, wherever it lands, and the game hears no key and no button of any gamepad meanwhile.
+    [[nodiscard]] virtual bool holdsInput() const noexcept {
+        return false;
+    }
+
     // Whether the node takes a key or an action through its `keys` or `actions`, and hands it to the listeners of its `key` or `action` events when it does.
     bool takeNamedKey(InputContext& input, const KeyEvent& event);
     bool takeNamedAction(InputContext& input, const ActionEvent& event);

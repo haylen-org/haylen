@@ -405,6 +405,10 @@ bool GuiLayer::press(const PointerEvent& event) {
 
     Press& record = *found;
     record = Press{.active = true, .device = event.device, .id = event.id, .position = event.position, .time = event.time};
+    if (holdFocused(record, event)) {
+        return true;
+    }
+
     const std::size_t depth = findPath(event.position, path);
     std::size_t count = 0;
     for (std::size_t index = 0; index < depth; ++index) {
@@ -464,6 +468,26 @@ bool GuiLayer::press(const PointerEvent& event) {
     }
 
     return record.taken;
+}
+
+// A node that holds the input claims the pointer before any arena opens, so the press taps nothing, not even the node.
+bool GuiLayer::holdFocused(Press& record, const PointerEvent& event) {
+    const Focused focused = findFocused();
+    if (focused.node == nullptr || !focused.node->holdsInput()) {
+        return false;
+    }
+
+    record.taken = true;
+    record.native = true;
+    record.gui = focused.gui;
+    record.holder = {.gui = focused.gui, .node = focused.node->getHandle(), .claims = true};
+    if (!deliver(record.holder, event, 0)) {
+        record.holder = {};
+        return true;
+    }
+
+    win(record.holder, GestureArena::Gesture::Claim);
+    return true;
 }
 
 // A pointer that moves over what the GUIs drew reaches the pointer frame of the UI alone, and elsewhere Dear ImGui hears it where it drew.
