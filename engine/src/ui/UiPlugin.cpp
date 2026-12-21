@@ -1,15 +1,28 @@
 #include "ui/UiPlugin.hpp"
 
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+
 #include "core/kernel/LifetimesService.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureAssetOptions.hpp"
 #include "haylen/ui/AccessibilityProvidersClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/GuisClient.hpp"
+#include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/LayersClient.hpp"
 #include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/ThemesClient.hpp"
 
 namespace haylen::ui {
@@ -41,12 +54,80 @@ void UiPlugin::start(core::Engine& engine) {
     accessibilityProvidersService.start(engine);
     ui.start(engine, getLifetime());
     textInputSessionsService.start(engine, getLifetime());
+    addThemeType(engine);
 }
 
 void UiPlugin::stop(core::Engine& engine) {
     guisService.clear();
     textInputSessionsService.stop();
     ui.stop(engine);
+}
+
+// A theme builds on the frame thread, where its base and the fonts of the library live, and takes its images and fonts from the cache, where its dependencies loaded them.
+void UiPlugin::addThemeType(core::Engine& engine) {
+    // clang-format off
+    engine.getAssets().addType<std::shared_ptr<const ui::Theme>, core::Json, ui::Theme>({
+        .name = "theme",
+        .options = {"base"},
+        .normalize = [](const core::Json& options) {
+            const core::Json base = options.value("base", core::Json("dark"));
+            if (!base.is_string()) {
+                throw std::invalid_argument("The option \"base\" of a theme names the theme it starts from, such as \"dark\", not " + core::JsonValidator::quote(base) + ".");
+            }
+
+            return core::Json{{"base", base}};
+        },
+        .decode = [](assets::Manager::Request& request) { return readTheme(request); },
+        .finalize = [this, &engine](core::Json document, const assets::Manager::Request& request) {
+            const std::string name = ui.addTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
+            return std::make_shared<ui::Theme>(*ui.findTheme(name));
+        },
+        .view = [](std::shared_ptr<ui::Theme> theme) { return std::shared_ptr<const ui::Theme>(std::move(theme)); },
+        .reload = [this, &engine](const std::shared_ptr<ui::Theme>& theme, assets::Manager::Request& request) {
+            const core::Json document = readTheme(request);
+            const std::string name = ui.addTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
+            *theme = *ui.findTheme(name);
+        },
+        .dependencies = [](const core::Json& document, const assets::Manager::Request& request) { return findThemeFiles(document, request); },
+    }, getLifetime());
+    // clang-format on
+}
+
+core::Json UiPlugin::readTheme(const assets::Manager::Request& request) {
+    const std::string_view text(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size());
+    return core::JsonReader::parse(text, request.path);
+}
+
+// The images of the surfaces, besides the SVG documents that raster as they draw, and the font files load first. A surface without an image loads nothing, and a file that breaks the format of themes fails with the sentence that reading it gives.
+std::vector<assets::Manager::Dependency> UiPlugin::findThemeFiles(const core::Json& document, const assets::Manager::Request& request) {
+    const core::JsonReader theme(document, request.path);
+    std::vector<assets::Manager::Dependency> files;
+    if (const std::optional<core::JsonReader> surfaces = theme.find("surfaces"); surfaces && surfaces->isObject()) {
+        for (const auto& item : surfaces->getValue().items()) {
+            const core::JsonReader surface = surfaces->at(item.key());
+            const std::optional<core::JsonReader> image = surface.isObject() ? surface.find("image") : std::nullopt;
+            if (!image) {
+                continue;
+            }
+
+            const std::string path = image->readText();
+            if (ImageLibrary::isVector(path)) {
+                continue;
+            }
+
+            graphics::Texture::Options options;
+            surface.readInto("filter", options.filter);
+            files.push_back({.type = "texture", .path = path, .options = graphics::TextureAssetOptions::write(options)});
+        }
+    }
+
+    if (const std::optional<core::JsonReader> fonts = theme.find("fontFiles"); fonts && fonts->isObject()) {
+        for (const auto& item : fonts->getValue().items()) {
+            files.push_back({.type = "font", .path = fonts->at(item.key()).readText(), .options = core::Json::object()});
+        }
+    }
+
+    return files;
 }
 
 void UiPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext& stage) {

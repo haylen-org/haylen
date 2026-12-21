@@ -74,6 +74,7 @@ TEST_F(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
     }, nullptr, {.development = true});
     // clang-format on
     EXPECT_EQ(fixture.lua("return localization.text('greeting')"), "Hello");
+    EXPECT_EQ(fixture.lua("return require('haylen.assets').load('theme', 'themes/wood.json', {base = 'light'})"), "wood");
 
     fixture.package().setFile("content/locale/en.json", test::TestFiles::bytes(R"({"greeting": "Hi again"})"));
     fixture.package().setFile("content/themes/wood.json", test::TestFiles::bytes(R"({"name": "wood", "colors": {"accent": "#FF405060"}})"));

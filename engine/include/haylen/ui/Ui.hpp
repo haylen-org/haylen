@@ -215,6 +215,8 @@ class Ui final {
 
     // Registers a theme from the reader of its JSON definition on top of the theme named `base`, adds the fonts of its `fontFiles` that no family of the font library answers to the library for as long as the UI runs, and returns the theme name. Throws for a sound file that the package does not hold.
     std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = "dark");
+
+    // Loads a theme file as the asset `theme` on top of the theme named `base`, which registers it, and keeps the asset while the UI runs, so the theme builds again whenever its file changes. Returns the theme name.
     std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = "dark");
 
     // The direction of the whole UI, which mirrors its layouts and sets the direction its text reads in when right to left. The direction `Auto` follows the direction the localization catalog declares for the current language, and nodes with a direction of their own keep it.
@@ -268,8 +270,8 @@ class Ui final {
         std::uint64_t revision = 0;
     };
 
-    // Builds a theme that `loadTheme` read from a changed file again on its base, and applies it when it is the current theme, and loads the sounds of the UI read from changed files again.
-    void reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths);
+    // Loads the sounds of the UI read from changed files again.
+    void reloadChangedFiles(std::span<const std::string> paths);
 
     // Whether the UI takes the next press of the back button, while a popup is open or the navigation can go back.
     [[nodiscard]] bool isTakingBack() const;
@@ -381,8 +383,8 @@ class Ui final {
     std::unique_ptr<ui::ImageLibrary> images;
     std::unique_ptr<ui::SoundLibrary> sounds;
 
-    // The base of every theme file that `loadTheme` read, by its asset path.
-    std::map<std::string, std::string, std::less<>> themeFiles;
+    // The theme assets that `loadTheme` loaded, which reload in place as their files change.
+    std::vector<std::shared_ptr<const ui::Theme>> themeAssets;
 
     // The family of each name of the font library as the UI last saw it with the revision of its fonts, and the revision of the library then.
     std::map<std::string, ShownFamily, std::less<>> shownFamilies;

@@ -15,8 +15,10 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
 #include "haylen/math/Color.hpp"
@@ -123,9 +125,14 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     mount(R"({"kind": "panel", "children": [{"kind": "button", "text": "Wood"}, {"kind": "progress", "value": 0.5, "tone": "danger"}, {"kind": "pageHeader", "title": "Big"}, {"kind": "touchStick", "action": "move"}]})");
     frames(2);
     EXPECT_EQ(getEngine().getError(), nullptr);
-    EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/broken.json"), std::invalid_argument);
+    EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/broken.json"), assets::LoadError);
     EXPECT_THROW(getUi().setTheme("marble"), std::invalid_argument);
-    EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/wood.json", "marble"), std::invalid_argument);
+    EXPECT_THROW((void)getUi().loadTheme(getEngine(), "themes/wood.json", "marble"), assets::LoadError);
+
+    // A theme file is an asset of its own, which registers its theme on the base that its option names.
+    const auto wood = getEngine().getAssets().load<std::shared_ptr<const Theme>>("theme", "themes/wood.json", core::Json{{"base", "light"}});
+    EXPECT_EQ(wood->getName(), "wood");
+    EXPECT_THROW((void)getEngine().getAssets().load<std::shared_ptr<const Theme>>("theme", "themes/wood.json", core::Json{{"base", 3}}), assets::LoadError);
 
     getEngine().getService<localization::LocalizationPlugin>().loadFolder("i18n");
     EXPECT_EQ(getUi().getContext().getText({.literal = {}, .key = "menu.play", .arguments = {{"n", 2}}}), "Play 2");

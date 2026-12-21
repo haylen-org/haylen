@@ -2780,7 +2780,7 @@ print(table.concat(ui.themes(), ', '))
 
 #### ui.loadTheme(path, base)
 
-Reads a [theme file](#theme-files) from the package assets and registers the theme under its name. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. The function also registers the fonts that `fontFiles` lists. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. It returns the theme name and does not switch to it.
+Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts as a copy of the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. The images of its surfaces and the fonts that `fontFiles` lists load first, and the function registers those fonts. A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
 
 These errors can happen:
 

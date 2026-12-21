@@ -661,7 +661,7 @@ A theme holds every color, metric, font, surface and sound that the components u
 
 The engine ships the theme `dark`, which is active at start, and the theme `light`. The function `ui.setTheme(name)` switches every GUI at once, and `ui.setTheme(name, {transition = 'motion.medium'})` moves every color, size and shadow to the new theme over a duration of the theme instead. Only the kinds of nodes that read a value that changed draw again, and a switch keeps the focus, the scroll and the selection of every GUI.
 
-An app adds its own theme with a JSON file and [`ui.loadTheme(path, base)`](../lua-api/ui.md#uiloadthemepath-base). The new theme starts as a copy of the theme `base`, `dark` by default, so the file lists only what it changes. Loading a file whose `name` matches a registered theme replaces that theme, and the change shows at once when it is active. Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. The [theme files](../lua-api/ui.md#theme-files) reference lists every key.
+An app adds its own theme with a JSON file and [`ui.loadTheme(path, base)`](../lua-api/ui.md#uiloadthemepath-base). The new theme starts as a copy of the theme `base`, `dark` by default, so the file lists only what it changes. Loading a file whose `name` matches a registered theme replaces that theme, and the change shows at once when it is active. A theme file is the asset `theme`, whose images and fonts load first, and hot reload builds it again whenever the file changes. Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. The [theme files](../lua-api/ui.md#theme-files) reference lists every key.
 
 ```json
 {

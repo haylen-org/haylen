@@ -19,7 +19,6 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
 #include "haylen/debug/ProfileScope.hpp"
@@ -120,7 +119,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value) {
     listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
     listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
     listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
-    listeners.add(bus.on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, first));
+    listeners.add(bus.on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(changed.paths); }, first));
 
     // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
     // clang-format off
@@ -202,7 +201,7 @@ void Ui::stop(core::Engine& engine) {
     // Pending image and sound loads finish into libraries that no longer exist, so they drop their result.
     images.reset();
     sounds.reset();
-    themeFiles.clear();
+    themeAssets.clear();
     shownFamilies.clear();
     libraryRevision.reset();
 
@@ -1036,15 +1035,17 @@ std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definitio
 }
 
 std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
-    const std::shared_ptr<const core::Json> document = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", path);
-    std::string name = addTheme(engine, core::JsonReader(*document, path), base);
-    themeFiles.insert_or_assign(io::Path::normalize(path), std::string(base));
+    std::shared_ptr<const ui::Theme> theme = engine.getAssets().load<std::shared_ptr<const ui::Theme>>("theme", path, core::Json{{"base", base}});
+    std::string name = theme->getName();
+    if (std::ranges::find(themeAssets, theme) == themeAssets.end()) {
+        themeAssets.push_back(std::move(theme));
+    }
+
     return name;
 }
 
-// An editor may still be writing a file when it is seen, so a theme that fails to build waits for the next save.
 // The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.
-void Ui::reloadChangedFiles(core::Engine& engine, std::span<const std::string> paths) {
+void Ui::reloadChangedFiles(std::span<const std::string> paths) {
     for (const ui::GuiHost::Mounted& entry : host->getGuis()) {
         if (entry.screen == nullptr) {
             context->getHandover().keep(*entry.gui);
@@ -1056,21 +1057,7 @@ void Ui::reloadChangedFiles(core::Engine& engine, std::span<const std::string> p
             continue;
         }
 
-        const std::string_view asset = std::string_view(path).substr(io::Path::kContentDirectory.size() + 1);
-        sounds->reload(asset);
-
-        const auto theme = themeFiles.find(asset);
-        if (theme == themeFiles.end() || !engine.getPackage().exists(path)) {
-            continue;
-        }
-
-        try {
-            const std::shared_ptr<const core::Json> document = engine.getAssets().load<std::shared_ptr<const core::Json>>("json", theme->first);
-            const std::string name = addTheme(engine, core::JsonReader(*document, theme->first), theme->second);
-            core::Log::info("Reloaded the theme \"{}\" from \"{}\".", name, theme->first);
-        } catch (const std::exception& error) {
-            core::Log::warning("The theme \"{}\" could not be reloaded yet: {}", theme->first, error.what());
-        }
+        sounds->reload(std::string_view(path).substr(io::Path::kContentDirectory.size() + 1));
     }
 }
 

@@ -1,5 +1,9 @@
 #pragma once
 
+#include <vector>
+
+#include "haylen/assets/Manager.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -29,6 +33,12 @@ class UiPlugin final : public core::Plugin {
     void endFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
 
   private:
+    // Adds the asset type `theme`, whose loads register the theme of a file on top of the theme that the option `base` names, with the images of its surfaces and its font files as dependencies, and build it again in place as the file changes.
+    void addThemeType(core::Engine& engine);
+
+    [[nodiscard]] static core::Json readTheme(const assets::Manager::Request& request);
+    [[nodiscard]] static std::vector<assets::Manager::Dependency> findThemeFiles(const core::Json& document, const assets::Manager::Request& request);
+
     Ui ui;
     GuisService guisService{ui};
     ThemesService themesService{ui};
