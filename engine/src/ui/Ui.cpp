@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/kernel/LifetimesService.hpp"
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Audio.hpp"
@@ -20,11 +19,9 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
-#include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SceneView.hpp"
-#include "haylen/core/Stages.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
@@ -51,12 +48,9 @@
 #include "haylen/text/TextPlugin.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
-#include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/ItemStack.hpp"
-#include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/Screen.hpp"
-#include "haylen/ui/ThemesClient.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
 #include "haylen/ui/style/BoxStyle.hpp"
@@ -67,12 +61,9 @@
 #include "haylen/ui/style/Shadow.hpp"
 #include "haylen/ui/style/TextStyle.hpp"
 #include "ui/GuiHost.hpp"
-#include "ui/GuisService.hpp"
 #include "ui/MessageView.hpp"
-#include "ui/NavigationService.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
-#include "ui/ThemesService.hpp"
 #include "ui/components/BuiltInComponents.hpp"
 #include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
@@ -81,23 +72,7 @@
 
 namespace haylen::ui {
 
-void Ui::define(core::PluginDefinition& definition) {
-    definition.setId("haylen.ui");
-    definition.setName("UI");
-    definition.provide(*this);
-    definition.provide(ui::GuisClient::kName, guisService->getObject());
-    definition.provide(ui::ThemesClient::kName, themesService->getObject());
-    definition.provide(ui::NavigationClient::kName, navigationService->getObject());
-    definition.hook<&Ui::requestFrames>(core::Stages::kPlatform);
-    definition.hook<&Ui::handleInput>(core::Stages::kInput);
-    definition.hook<&Ui::beginFrame>(core::Stages::kPreUpdate);
-    definition.hook<&Ui::update>(core::Stages::kUpdate);
-    definition.hook<&Ui::render>(core::Stages::kRender);
-    definition.hook<&Ui::renderUi>(core::Stages::kUi);
-    definition.hook<&Ui::endFrame>(core::Stages::kEndFrame);
-}
-
-Ui::Ui() : guisService(std::make_unique<ui::GuisService>(*this)), themesService(std::make_unique<ui::ThemesService>(*this)), navigationService(std::make_unique<ui::NavigationService>(*this)) {
+Ui::Ui() {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const std::string name = theme.getName();
         themes.emplace(name, std::move(theme));
@@ -114,8 +89,8 @@ ui::ComponentRegistry& Ui::getComponents() const {
     return *components;
 }
 
-void Ui::start(core::Engine& engine) {
-    guisService->start(engine.getKernel().getLifetimes());
+void Ui::start(core::Engine& engine, core::Lifetime value) {
+    pluginLifetime = std::move(value);
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
     engine.getTypes().add<ui::Edges>();
@@ -157,7 +132,7 @@ void Ui::start(core::Engine& engine) {
     // clang-format on
 
     // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input.
-    listeners.add(engine.getService<input::Input>().listen([this](const platform::Event& input) { event(input); }, getLifetime()));
+    listeners.add(engine.getService<input::Input>().listen([this](const platform::Event& input) { event(input); }, pluginLifetime));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
@@ -215,7 +190,6 @@ void Ui::start(core::Engine& engine) {
 
 void Ui::stop(core::Engine& engine) {
     listeners.clear();
-    guisService->clear();
     if (context) {
         context->releaseControls(engine.getService<input::VirtualInput>());
     }
@@ -259,6 +233,7 @@ void Ui::stop(core::Engine& engine) {
     backend.reset();
     engine.getService<input::AppTextField>().setTakenOver(false);
     owner = nullptr;
+    pluginLifetime = {};
 }
 
 ui::Backend& Ui::getBackend() {
@@ -1036,7 +1011,7 @@ std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definitio
     for (const auto& [name, file] : theme.getFontFiles()) {
         if (!library.findFamily(name)) {
             const text::FontFamily::Faces faces{.regular = engine.getAssets().load<std::shared_ptr<text::Font>>("font", file), .systemFonts = library.getSystemFonts()};
-            (void)library.addFamily(name, std::make_shared<text::FontFamily>(faces), getLifetime());
+            (void)library.addFamily(name, std::make_shared<text::FontFamily>(faces), pluginLifetime);
         }
     }
 
@@ -1126,7 +1101,7 @@ bool Ui::isTakingBack() const {
 
 void Ui::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (isMoving()) {
-        engine.getFrames().requestFrame(getLifetime());
+        engine.getFrames().requestFrame(pluginLifetime);
     }
 }
 

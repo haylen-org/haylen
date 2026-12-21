@@ -1497,7 +1497,7 @@ The test `GUI-027` of the test project is such a GUI. It has buttons, a check bo
 
 ## From C++
 
-C++ code reaches the same system through `haylen::ui::Ui` (`haylen/ui/Ui.hpp`), which `engine.getService<ui::Ui>()` returns. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
+C++ code reaches the same system through `haylen::ui::Ui` (`haylen/ui/Ui.hpp`), the UI of the app, which the built-in plugin `haylen.ui` owns and provides as the source-only service `haylen.ui.Ui`, so `engine.getService<ui::Ui>()` returns it. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
 
 A plugin of any language reaches the GUIs, the themes and the navigation through the services `haylen.ui.Guis`, `haylen.ui.Themes` and `haylen.ui.Navigation` of the [plugin contract](../tools/contract.md), whose C++ clients are `haylen::ui::GuisClient`, `ThemesClient` and `NavigationClient`. A GUI mounts from a tree of nodes as a variant map, as a GUI file holds it, and its handle goes stale once it unmounts. The [reference of the contract](../reference/contract.md) lists every function.
 

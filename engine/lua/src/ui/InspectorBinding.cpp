@@ -47,7 +47,7 @@ void InspectorBinding::addTo(lua_State* L, int module) {
 // Returns the nodes of the GUI in the order of its tree, each a table with its `depth`, `kind`, `id`, `bounds`, `clip`, `constraints`, `measured`, `margin`, `padding`, `states`, `visible` and `enabled`.
 int InspectorBinding::inspectGui(lua_State* L) {
     const haylen::ui::Gui& gui = UiBinding::checkGui(L);
-    const haylen::ui::Context& context = UiBinding::getPlugin(L).getContext();
+    const haylen::ui::Context& context = UiBinding::getUi(L).getContext();
     std::vector<haylen::ui::GuiInspector::Node> nodes;
     context.getInspector().collectNodes(context, gui, nodes);
 
@@ -111,7 +111,7 @@ int InspectorBinding::inspectStyle(lua_State* L) {
         throw std::invalid_argument("The GUI has no node with the id \"" + std::string(id) + "\".");
     }
 
-    const haylen::ui::GuiInspector::NodeStyle style = haylen::ui::GuiInspector::inspectStyle(UiBinding::getPlugin(L).getContext(), *node);
+    const haylen::ui::GuiInspector::NodeStyle style = haylen::ui::GuiInspector::inspectStyle(UiBinding::getUi(L).getContext(), *node);
     lua_createtable(L, 0, 3);
     lua::Stack::push(L, std::string_view(style.key));
     lua_setfield(L, -2, "key");
@@ -161,28 +161,28 @@ int InspectorBinding::inspectStyle(lua_State* L) {
 }
 
 int InspectorBinding::inspecting(lua_State* L) {
-    lua::Stack::push(L, UiBinding::getPlugin(L).getContext().getInspector().isInspecting());
+    lua::Stack::push(L, UiBinding::getUi(L).getContext().getInspector().isInspecting());
     return 1;
 }
 
 int InspectorBinding::setInspecting(lua_State* L) {
-    UiBinding::getPlugin(L).getContext().getInspector().setInspecting(lua::Stack::read<bool>(L, 1));
+    UiBinding::getUi(L).getContext().getInspector().setInspecting(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int InspectorBinding::layoutBoundsVisible(lua_State* L) {
-    lua::Stack::push(L, UiBinding::getPlugin(L).getContext().getInspector().isLayoutBoundsVisible());
+    lua::Stack::push(L, UiBinding::getUi(L).getContext().getInspector().isLayoutBoundsVisible());
     return 1;
 }
 
 int InspectorBinding::setLayoutBoundsVisible(lua_State* L) {
-    UiBinding::getPlugin(L).getContext().getInspector().setLayoutBoundsVisible(lua::Stack::read<bool>(L, 1));
+    UiBinding::getUi(L).getContext().getInspector().setLayoutBoundsVisible(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 // Returns the GUI that holds the focus and its nodes from the root to the focused node as `{gui, nodes, item, part}`, each node `{kind, id}`, or `nil` while no node holds the focus.
 int InspectorBinding::focusPath(lua_State* L) {
-    haylen::ui::Ui& plugin = UiBinding::getPlugin(L);
+    haylen::ui::Ui& plugin = UiBinding::getUi(L);
     const haylen::ui::FocusNavigator& focus = plugin.getFocus();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(focus.getFocusedGui());
     if (!gui) {
@@ -222,7 +222,7 @@ int InspectorBinding::focusPath(lua_State* L) {
 
 // Returns the targets that the search of the focus saw in the last frame, each `{gui, id, item, part, bounds, focused, playArea, shown, editable}`.
 int InspectorBinding::focusTargets(lua_State* L) {
-    haylen::ui::Ui& plugin = UiBinding::getPlugin(L);
+    haylen::ui::Ui& plugin = UiBinding::getUi(L);
     const haylen::ui::Context& context = plugin.getContext();
     std::vector<haylen::ui::FocusNavigator::DrawnTarget> targets;
     plugin.getFocus().collectTargets(targets);
@@ -255,7 +255,7 @@ int InspectorBinding::focusTargets(lua_State* L) {
 
 // Returns the events that the nodes reported while the inspector inspected, the oldest first, each `{frame, kind, id, name, value, item, index}`.
 int InspectorBinding::eventLog(lua_State* L) {
-    const auto& events = UiBinding::getPlugin(L).getContext().getInspector().getEvents();
+    const auto& events = UiBinding::getUi(L).getContext().getInspector().getEvents();
     lua_createtable(L, static_cast<int>(events.size()), 0);
     lua_Integer index = 0;
     for (const haylen::ui::GuiInspector::Event& event : events) {
@@ -283,13 +283,13 @@ int InspectorBinding::eventLog(lua_State* L) {
 }
 
 int InspectorBinding::clearEventLog(lua_State* L) {
-    UiBinding::getPlugin(L).getContext().getInspector().clearEvents();
+    UiBinding::getUi(L).getContext().getInspector().clearEvents();
     return 0;
 }
 
 // Returns the counters of the last frame as `{layout, style, paint}`.
 int InspectorBinding::counters(lua_State* L) {
-    const haylen::ui::Context& context = UiBinding::getPlugin(L).getContext();
+    const haylen::ui::Context& context = UiBinding::getUi(L).getContext();
     const haylen::ui::LayoutStats& layout = context.getLastLayoutStats();
     const haylen::ui::StyleStats& style = context.getLastStyleStats();
     const haylen::ui::PaintStats& paint = context.getLastPaintStats();

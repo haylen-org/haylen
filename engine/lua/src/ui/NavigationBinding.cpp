@@ -77,7 +77,7 @@ template <> struct Type<haylen::ui::Router> {
 namespace haylen::lua::ui {
 
 haylen::ui::Navigation& NavigationBinding::getNavigation(lua_State* L) {
-    return UiBinding::getPlugin(L).getNavigation();
+    return UiBinding::getUi(L).getNavigation();
 }
 
 template <typename T> void NavigationBinding::pushObject(lua_State* L, const std::shared_ptr<T>& object) {

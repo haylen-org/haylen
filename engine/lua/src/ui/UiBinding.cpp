@@ -76,7 +76,7 @@ template <> struct Type<haylen::ui::Gui> {
 
 namespace haylen::lua::ui {
 
-haylen::ui::Ui& UiBinding::getPlugin(lua_State* L) {
+haylen::ui::Ui& UiBinding::getUi(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::ui::Ui>();
 }
 
@@ -430,10 +430,10 @@ int UiBinding::mount(lua_State* L) {
     // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it.
     const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    getPlugin(L).mount(created, layer, scene, lifetime);
+    getUi(L).mount(created, layer, scene, lifetime);
 
     if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<haylen::ui::MountLink>(getPlugin(L), created));
+        lua::Owners::add(L, owner, std::make_shared<haylen::ui::MountLink>(getUi(L), created));
     }
 
     lua_pushvalue(L, userdata);
@@ -447,7 +447,7 @@ std::shared_ptr<haylen::ui::Gui> UiBinding::buildGui(lua_State* L, int tree, hay
     const int handlers = lua_gettop(L);
     std::size_t count = 0;
     const haylen::core::Json converted = convertNode(L, node, handlers, 0, count);
-    std::shared_ptr<haylen::ui::Gui> created = getPlugin(L).createGui(converted, placement);
+    std::shared_ptr<haylen::ui::Gui> created = getUi(L).createGui(converted, placement);
     created->setSharedFocus(sharedFocus);
     listenToHandlers(L, *created, handlers);
 
@@ -623,7 +623,7 @@ int UiBinding::guiMeasure(lua_State* L) {
         return luaL_error(L, "A GUI measures at a width that is a positive number.");
     }
 
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     const float scale = plugin.getBackend().getScale();
     const haylen::math::Vec2 size = self.measure(plugin.getContext(), width / scale);
     lua::Stack::push(L, size * scale);
@@ -638,7 +638,7 @@ int UiBinding::guiBounds(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, getPlugin(L).getContext().toDesign(component->getBounds()));
+    lua::Stack::push(L, getUi(L).getContext().toDesign(component->getBounds()));
     return 1;
 }
 
@@ -646,7 +646,7 @@ int UiBinding::guiBounds(lua_State* L) {
 int UiBinding::guiHitTest(lua_State* L) {
     const haylen::ui::Gui& self = checkGui(L);
     const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
-    const haylen::ui::Component* node = self.hitTest(getPlugin(L).getContext().toUi(point));
+    const haylen::ui::Component* node = self.hitTest(getUi(L).getContext().toUi(point));
     if (node == nullptr) {
         lua_pushnil(L);
         return 1;
@@ -690,12 +690,12 @@ int UiBinding::guiCommand(lua_State* L) {
     const auto id = lua::Stack::read<std::string_view>(L, 2);
     const auto name = lua::Stack::read<std::string_view>(L, 3);
     const haylen::core::Json arguments = lua_isnoneornil(L, 4) ? haylen::core::Json::object() : lua::JsonConverter::read(L, 4);
-    self.command(getPlugin(L).getContext(), id, name, arguments);
+    self.command(getUi(L).getContext(), id, name, arguments);
     return 0;
 }
 
 int UiBinding::guiClose(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).unmount(checkGui(L)));
+    lua::Stack::push(L, getUi(L).unmount(checkGui(L)));
     return 1;
 }
 
@@ -720,7 +720,7 @@ int UiBinding::guiSetSharedFocus(lua_State* L) {
 }
 
 int UiBinding::guiMounted(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).isMounted(checkGui(L)));
+    lua::Stack::push(L, getUi(L).isMounted(checkGui(L)));
     return 1;
 }
 
@@ -772,7 +772,7 @@ int UiBinding::guiNode(lua_State* L) {
 // Returns the handle of the collection with the id, the same one while the node exists.
 int UiBinding::guiCollection(lua_State* L) {
     const std::shared_ptr<haylen::ui::Gui>& gui = lua::Userdata::checkShared<haylen::ui::Gui>(L, 1);
-    if (!getPlugin(L).isMounted(*gui)) {
+    if (!getUi(L).isMounted(*gui)) {
         return luaL_error(L, "The GUI is not mounted.");
     }
 
@@ -803,7 +803,7 @@ int UiBinding::guiAnchor(lua_State* L) {
 // Builds a node table with `node(kind, properties)`, the long form of `ui.<kind>{...}`.
 int UiBinding::node(lua_State* L) {
     const std::string kind = lua::Stack::read<std::string>(L, 1);
-    if (!getPlugin(L).getComponents().contains(kind)) {
+    if (!getUi(L).getComponents().contains(kind)) {
         return luaL_error(L, "There is no UI component kind named \"%s\".", kind.c_str());
     }
 
@@ -828,7 +828,7 @@ int UiBinding::kindBuilder(lua_State* L) {
 // Makes `ui.button{...}` and every other registered kind a shortcut for `node(kind, ...)`.
 int UiBinding::moduleIndex(lua_State* L) {
     const std::string_view key = lua::Stack::read<std::string_view>(L, 2);
-    if (!getPlugin(L).getComponents().contains(key)) {
+    if (!getUi(L).getComponents().contains(key)) {
         return luaL_error(L, "The module \"haylen.ui\" has no member \"%s\".", std::string(key).c_str());
     }
 
@@ -840,7 +840,7 @@ int UiBinding::moduleIndex(lua_State* L) {
 // Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as "motion.medium", a number of seconds, "none", or a table with its `duration` and its `easing`, an easing of the theme such as "motion.emphasized" or the four numbers of a cubic Bézier.
 int UiBinding::setTheme(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     haylen::ui::Ui::ThemeTransition transition;
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
@@ -934,7 +934,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
 int UiBinding::themeToken(lua_State* L) {
     using Theme = haylen::ui::Theme;
     const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
-    const Theme& theme = getPlugin(L).getTheme();
+    const Theme& theme = getUi(L).getTheme();
     if (const std::optional<Theme::Length> length = Theme::LengthTokens::fromName(name)) {
         lua::Stack::push(L, theme.getLength(*length));
         return 1;
@@ -985,7 +985,7 @@ int UiBinding::themeToken(lua_State* L) {
         const std::string_view digits = name.substr(Theme::kElevationPrefix.size());
         const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), level);
         if (error == std::errc{} && end == digits.data() + digits.size() && level >= 0 && level < static_cast<int>(Theme::kElevationCount)) {
-            pushElevation(L, getPlugin(L).getContext().getElevation(static_cast<float>(level)));
+            pushElevation(L, getUi(L).getContext().getElevation(static_cast<float>(level)));
             return 1;
         }
     }
@@ -1018,19 +1018,19 @@ void UiBinding::pushElevation(lua_State* L, const haylen::ui::Theme::Elevation& 
 }
 
 int UiBinding::theme(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getThemeName());
+    lua::Stack::push(L, getUi(L).getThemeName());
     return 1;
 }
 
 int UiBinding::themes(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getThemes());
+    lua::Stack::push(L, getUi(L).getThemes());
     return 1;
 }
 
 // Loads a theme file with `loadTheme(path[, base])` and returns its name.
 int UiBinding::loadTheme(lua_State* L) {
     const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
-    lua::Stack::push(L, getPlugin(L).loadTheme(lua::Runtime::getEngine(L), lua::Stack::read<std::string_view>(L, 1), base));
+    lua::Stack::push(L, getUi(L).loadTheme(lua::Runtime::getEngine(L), lua::Stack::read<std::string_view>(L, 1), base));
     return 1;
 }
 
@@ -1039,7 +1039,7 @@ int UiBinding::addTheme(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
     const haylen::core::Json definition = lua::JsonConverter::read(L, 1);
-    lua::Stack::push(L, getPlugin(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base));
+    lua::Stack::push(L, getUi(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base));
     return 1;
 }
 
@@ -1050,7 +1050,7 @@ int UiBinding::themeColor(lua_State* L) {
         return luaL_error(L, "The theme has no color role named \"%s\".", name.c_str());
     }
 
-    lua::Stack::push(L, getPlugin(L).getTheme().getColor(*role));
+    lua::Stack::push(L, getUi(L).getTheme().getColor(*role));
     return 1;
 }
 
@@ -1061,25 +1061,25 @@ int UiBinding::themeMetric(lua_State* L) {
         return luaL_error(L, "The theme has no metric named \"%s\".", name.c_str());
     }
 
-    lua::Stack::push(L, getPlugin(L).getTheme().getMetric(*role));
+    lua::Stack::push(L, getUi(L).getTheme().getMetric(*role));
     return 1;
 }
 
 int UiBinding::themeImageFilter(lua_State* L) {
-    lua::Stack::push(L, std::string(haylen::core::EnumNames<haylen::graphics::Texture::Filter>::name(getPlugin(L).getTheme().getImageFilter())));
+    lua::Stack::push(L, std::string(haylen::core::EnumNames<haylen::graphics::Texture::Filter>::name(getUi(L).getTheme().getImageFilter())));
     return 1;
 }
 
 // Names an image made at run time with `ui.setImage(name, source)`, from a texture, a render target, a vector image or an image, which turns into a texture with the image filter of the theme.
 int UiBinding::setImage(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 1);
-    haylen::ui::ImageLibrary& library = getPlugin(L).getImages();
+    haylen::ui::ImageLibrary& library = getUi(L).getImages();
     if (const auto* target = lua::Userdata::test<haylen::graphics::RenderTarget>(L, 2)) {
         library.setTexture(name, target->getTexture());
     } else if (const auto* vector = lua::Userdata::test<haylen::graphics::VectorImage>(L, 2)) {
         library.setVector(name, *vector);
     } else if (const auto* image = lua::Userdata::test<haylen::graphics::Image>(L, 2)) {
-        const haylen::graphics::Texture::Filter filter = getPlugin(L).getTheme().getImageFilter();
+        const haylen::graphics::Texture::Filter filter = getUi(L).getTheme().getImageFilter();
         library.setTexture(name, lua::Runtime::getEngine(L).getGraphics().createTexture(*image, {.filter = filter}));
     } else {
         library.setTexture(name, lua::Userdata::check<haylen::graphics::Texture>(L, 2));
@@ -1089,7 +1089,7 @@ int UiBinding::setImage(lua_State* L) {
 }
 
 int UiBinding::removeImage(lua_State* L) {
-    getPlugin(L).getImages().remove(lua::Stack::read<std::string_view>(L, 1));
+    getUi(L).getImages().remove(lua::Stack::read<std::string_view>(L, 1));
     return 0;
 }
 
@@ -1101,7 +1101,7 @@ int UiBinding::themeFont(lua_State* L) {
         return luaL_error(L, "The theme has no font role named \"%s\".", name.c_str());
     }
 
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     const haylen::ui::Theme::FontStyle& style = plugin.getTheme().getFont(*role);
     const std::shared_ptr<haylen::text::FontFamily> family = plugin.getContext().getFontFamily(style.font);
     const haylen::text::Font& face = *family->select(style.bold, style.italic, false).font;
@@ -1130,7 +1130,7 @@ int UiBinding::themeSurface(lua_State* L) {
         return luaL_error(L, "The theme has no surface named \"%s\".", name.c_str());
     }
 
-    const haylen::ui::Theme::Image* image = getPlugin(L).getTheme().getSurface(*role);
+    const haylen::ui::Theme::Image* image = getUi(L).getTheme().getSurface(*role);
     if (image == nullptr) {
         lua_pushnil(L);
         return 1;
@@ -1142,7 +1142,7 @@ int UiBinding::themeSurface(lua_State* L) {
         lua_setfield(L, -2, "slice");
         lua::Stack::push(L, image->scale);
         lua_setfield(L, -2, "scale");
-    } else if (const haylen::ui::Surfaces::Frame raster = haylen::ui::Surfaces::rasterSlice(getPlugin(L).getContext(), *image); raster.slice.isValid()) {
+    } else if (const haylen::ui::Surfaces::Frame raster = haylen::ui::Surfaces::rasterSlice(getUi(L).getContext(), *image); raster.slice.isValid()) {
         lua::Stack::push(L, raster.slice);
         lua_setfield(L, -2, "slice");
         lua::Stack::push(L, raster.scale);
@@ -1171,7 +1171,7 @@ int UiBinding::themeSound(lua_State* L) {
         return luaL_error(L, "The theme has no sound named \"%s\".", name.c_str());
     }
 
-    const haylen::ui::Theme::Cue* cue = getPlugin(L).getTheme().getSound(*role);
+    const haylen::ui::Theme::Cue* cue = getUi(L).getTheme().getSound(*role);
     if (cue == nullptr) {
         lua_pushnil(L);
         return 1;
@@ -1209,7 +1209,7 @@ int UiBinding::on(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
-    haylen::core::Connection connection = getPlugin(L).events.connect([function, main](haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
+    haylen::core::Connection connection = getUi(L).events.connect([function, main](haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
         callListener(main, *function, gui, event);
     }, std::move(options));
     // clang-format on
@@ -1239,7 +1239,7 @@ void UiBinding::callListener(lua_State* L, const lua::Owners::Function& listener
 
 // Answers for the mouse of the app without an argument, and for the finger whose id it takes.
 int UiBinding::usingPointer(lua_State* L) {
-    const haylen::ui::Ui& plugin = getPlugin(L);
+    const haylen::ui::Ui& plugin = getUi(L);
     const bool used = lua_isnoneornil(L, 1) ? plugin.isUsingPointer() : plugin.isUsingPointer(lua::Stack::read<std::uint64_t>(L, 1));
     lua::Stack::push(L, used);
     return 1;
@@ -1247,7 +1247,7 @@ int UiBinding::usingPointer(lua_State* L) {
 
 // Returns how the gesture arenas of the last pointers on the GUIs ended, the oldest first, each as `{pointer, device, reason, time}` with the `gesture` that won and the `id` and `kind` of its node, which are absent when no gesture won.
 int UiBinding::gestureDecisions(lua_State* L) {
-    const std::span<const haylen::ui::GuiLayer::Decision> decisions = getPlugin(L).getGuiLayer().getDecisions();
+    const std::span<const haylen::ui::GuiLayer::Decision> decisions = getUi(L).getGuiLayer().getDecisions();
     lua_createtable(L, static_cast<int>(decisions.size()), 0);
     lua_Integer index = 0;
     for (const haylen::ui::GuiLayer::Decision& decision : decisions) {
@@ -1281,13 +1281,13 @@ int UiBinding::gestureDecisions(lua_State* L) {
 }
 
 int UiBinding::usingKeyboard(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).isUsingKeyboard());
+    lua::Stack::push(L, getUi(L).isUsingKeyboard());
     return 1;
 }
 
 // Returns the table `{gui, id, item, part}` of what holds the focus with `focused()`, or `nil` when no mounted GUI holds it.
 int UiBinding::focused(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.findMounted(plugin.getFocus().getFocusedGui());
     if (!gui) {
         lua_pushnil(L);
@@ -1309,24 +1309,24 @@ int UiBinding::focused(lua_State* L) {
 }
 
 int UiBinding::focusOwner(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getFocus().getOwner());
+    lua::Stack::push(L, getUi(L).getFocus().getOwner());
     return 1;
 }
 
 int UiBinding::clearFocus(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     plugin.getFocus().clear();
     return 0;
 }
 
 int UiBinding::focusRingVisible(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getFocus().isRingVisible());
+    lua::Stack::push(L, getUi(L).getFocus().isRingVisible());
     return 1;
 }
 
 // Returns the area that popups stay inside, in design units: the safe area above the on-screen keyboard, inside the margin of popups.
 int UiBinding::popupArea(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     lua::Stack::push(L, plugin.getContext().toDesign(plugin.getBackend().getPopupArea()));
     return 1;
 }
@@ -1359,19 +1359,19 @@ int UiBinding::placePopup(lua_State* L) {
 }
 
 int UiBinding::safeAreaVisible(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).isSafeAreaVisible());
+    lua::Stack::push(L, getUi(L).isSafeAreaVisible());
     return 1;
 }
 
 // Sets the direction of the whole UI with `setDirection('leftToRight', 'rightToLeft' or 'auto')`, where `auto` follows the direction the current language declares.
 int UiBinding::setDirection(lua_State* L) {
-    getPlugin(L).setDirection(lua::Stack::read<haylen::text::Direction>(L, 1));
+    getUi(L).setDirection(lua::Stack::read<haylen::text::Direction>(L, 1));
     return 0;
 }
 
 // Returns the direction set for the whole UI and the one it draws in, which differ when an automatic direction follows the language.
 int UiBinding::direction(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     lua::Stack::push(L, plugin.getDirection());
     lua::Stack::push(L, plugin.getContext().getDirection());
     return 2;
@@ -1385,7 +1385,7 @@ int UiBinding::setScaleMode(lua_State* L) {
         return luaL_error(L, "The UI scale mode \"%s\" is unknown. It is \"design\" or \"physical\".", std::string(name).c_str());
     }
 
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     haylen::ui::Scaling scaling = plugin.getScaling();
     scaling.mode = *mode;
     plugin.setScaling(scaling);
@@ -1393,7 +1393,7 @@ int UiBinding::setScaleMode(lua_State* L) {
 }
 
 int UiBinding::scaleMode(lua_State* L) {
-    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Scaling::Mode>::name(getPlugin(L).getScaling().mode));
+    lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::Scaling::Mode>::name(getUi(L).getScaling().mode));
     return 1;
 }
 
@@ -1403,7 +1403,7 @@ int UiBinding::setScale(lua_State* L) {
         return luaL_error(L, "The UI scale must be from 0.25 to 4.");
     }
 
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     haylen::ui::Scaling scaling = plugin.getScaling();
     scaling.factor = factor;
     plugin.setScaling(scaling);
@@ -1412,7 +1412,7 @@ int UiBinding::setScale(lua_State* L) {
 
 // Returns the factor `setScale` set, and the design units and the points of the screen one UI unit spans in the last frame, which the physical mode derives from the density of the screen.
 int UiBinding::scale(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     lua::Stack::push(L, plugin.getScaling().factor);
     lua::Stack::push(L, plugin.getBackend().getScale());
     lua::Stack::push(L, plugin.getBackend().getPointsPerUnit());
@@ -1421,7 +1421,7 @@ int UiBinding::scale(lua_State* L) {
 
 // Sets how much larger the text of the UI draws than its themes with `setTextScale(scale)`, or follows the text size of the system again with `setTextScale('system')`.
 int UiBinding::setTextScale(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {
         plugin.setTextScale(std::nullopt);
         return 0;
@@ -1442,7 +1442,7 @@ int UiBinding::setTextScale(lua_State* L) {
 
 // Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, "canvas", "canvasText", "linkText", "grayText", "highlight", "highlightText", "buttonFace" and "buttonText", or follows the system again with `setForcedColors('system')`.
 int UiBinding::setForcedColors(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {
         plugin.setForcedColors(std::nullopt);
         return 0;
@@ -1469,19 +1469,19 @@ int UiBinding::setForcedColors(lua_State* L) {
 
 // Returns the text scale the UI draws with and whether it follows the system.
 int UiBinding::textScale(lua_State* L) {
-    haylen::ui::Ui& plugin = getPlugin(L);
+    haylen::ui::Ui& plugin = getUi(L);
     lua::Stack::push(L, plugin.getContext().getTextScale());
     lua::Stack::push(L, !plugin.getTextScale().has_value());
     return 2;
 }
 
 int UiBinding::setSafeAreaVisible(lua_State* L) {
-    getPlugin(L).setSafeAreaVisible(lua::Stack::read<bool>(L, 1));
+    getUi(L).setSafeAreaVisible(lua::Stack::read<bool>(L, 1));
     return 0;
 }
 
 int UiBinding::kinds(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).getComponents().getKinds());
+    lua::Stack::push(L, getUi(L).getComponents().getKinds());
     return 1;
 }
 

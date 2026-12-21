@@ -47,7 +47,7 @@ class UiBinding final {
     // Returns the GUI of the method that runs, the userdata at index 1, or raises an error for any other value.
     [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
 
-    [[nodiscard]] static haylen::ui::Ui& getPlugin(lua_State* L);
+    [[nodiscard]] static haylen::ui::Ui& getUi(lua_State* L);
 
     // Converts the node table at the index into the template of a cell, which takes no handlers, such as the cell of a property editor.
     [[nodiscard]] static haylen::core::Json convertTemplate(lua_State* L, int index);

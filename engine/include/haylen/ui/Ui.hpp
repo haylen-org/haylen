@@ -13,7 +13,6 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Plugin.hpp"
-#include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
@@ -57,18 +56,15 @@ namespace haylen::ui {
 class DebugLayer;
 class GuiHost;
 class GuiLayer;
-class GuisService;
 class ImageLibrary;
 class MessageView;
-class NavigationService;
 class PresentationView;
 class SoundLibrary;
 class TextEditMenuView;
 class TextHandlesView;
-class ThemesService;
 
-// Runs the app UI: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
-class Ui final : public core::Plugin {
+// The UI of an app: the layer stack with the GUIs the app mounts in the layer of the GUIs, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes, the navigation and the component kinds. The built-in plugin `haylen.ui` owns it and provides it as the source-only service `haylen.ui.Ui`, which C++ code finds with `engine.getService<ui::Ui>()`, and runs it in the stages of the frame.
+class Ui final {
   public:
     // A GUI that mounted or unmounted, which the plugin registers when it starts.
     struct GuiMounted {
@@ -87,13 +83,17 @@ class Ui final : public core::Plugin {
     };
 
     Ui();
-    ~Ui() override;
+    ~Ui();
+    Ui(const Ui&) = delete;
+    Ui& operator=(const Ui&) = delete;
+    Ui(Ui&&) = delete;
+    Ui& operator=(Ui&&) = delete;
 
     static constexpr std::string_view kService = "haylen.ui.Ui";
 
-    void define(core::PluginDefinition& definition) override;
-    void start(core::Engine& engine) override;
-    void stop(core::Engine& engine) override;
+    // Starts the UI in an engine with the lifetime of the plugin that runs it, which owns what the UI registers, and stops it.
+    void start(core::Engine& engine, core::Lifetime lifetime);
+    void stop(core::Engine& engine);
 
     // Keeps an input of the player for the input router, which the UI hears in the order of the plugins, before the scenes.
     void event(const platform::Event& input);
@@ -348,10 +348,6 @@ class Ui final : public core::Plugin {
     std::unique_ptr<ui::TextEditMenuView> textEditMenuView;
     std::unique_ptr<ui::MessageView> messageView;
 
-    // The providers of the services of the contract, which reach the UI through the plugin.
-    std::unique_ptr<ui::GuisService> guisService;
-    std::unique_ptr<ui::ThemesService> themesService;
-    std::unique_ptr<ui::NavigationService> navigationService;
     ui::LayerStack layers;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::GuiLayer> guiLayer;
@@ -393,6 +389,7 @@ class Ui final : public core::Plugin {
     bool drawBegun = false;
     bool currentDrawn = false;
     core::Engine* owner = nullptr;
+    core::Lifetime pluginLifetime;
     core::ConnectionScope listeners;
 };
 
