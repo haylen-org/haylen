@@ -270,6 +270,22 @@ ui.addPropertyEditor{property = 'volume',
     end}
 ```
 
+## Media views
+
+Media views show what a tool or an app looks at closely with the engine itself, so a file browser, an asset editor or a debug window previews its files without a native viewer.
+
+### Image views
+
+An [`imageView`](../lua-api/ui.md#uiimageviewproperties) shows an image of the package or one that [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) names, such as a texture or a render target that the app draws into, so the view follows what the target renders every frame. At a `zoom` of 1 the image fits the view, and the wheel and the trackpad zoom in around the place under the pointer, up to 64 times, while a press drags the image once it is larger than the view and the arrow keys move it. The view reports the pixel under the pointer with the event `pixel`, which a tool shows next to the view, and `channel` shows the red, the green or the blue channel alone.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.imageView{image = 'art/hero.png', width = 400, height = 400, zoom = 4, onPixel = function(event)
+    print('Pixel ' .. event.x .. ', ' .. event.y)
+end})
+```
+
 ## Kinds of your own
 
 A C++ plugin builds a kind of its own on the collection the same way the data grid and the tree table do. It derives from `ui::Collection`, describes the properties it keeps with `describeBehavior` and `describeItems`, gives the collection the types it generates with `setTypes`, and paints over its cells and takes their presses through `paintCell` and `takePress`. The virtualization, the pools, the selection, the focus, the scrolling and the events stay those of the collection, and the values that the bindings of a cell read come from `ui::CollectionSource::readValue`, which writes into a value that the cell keeps, so a source that scrolls past its rows allocates nothing.

@@ -31,7 +31,7 @@ scene.push({
 
 ### Component kinds
 
-Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 73 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
+Every kind is also a function of the module, so `ui.button{text = 'Play'}` builds a button node. The function [`ui.kinds()`](#uikinds) lists the 76 kinds. Every kind takes the [common properties](#common-properties) besides its own. Every kind reports [the events of every kind](#the-events-of-every-kind), and its section lists the events it adds. The app adds kinds of its own, built from other kinds, with [`ui.addComponent`](#uiaddcomponentkind-definition-options).
 
 | Kind | Group | What it is |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`colorField`](#uicolorfieldproperties) | [Inputs](#inputs) | A color swatch that opens a color picker. |
 | [`column`](#uicolumnproperties) | [Containers](#containers) | Children from top to bottom. |
 | [`combo`](#uicomboproperties) | [Choices](#choices) | A field that opens a list of choices. |
+| [`commandPalette`](#uicommandpaletteproperties) | [Tools](#tools) | A field that finds commands by a few of their letters and runs them. |
 | [`contextMenu`](#uicontextmenuproperties) | [Overlays](#overlays) | A menu that opens over its child on a right click or a long press. |
 | [`dataGrid`](#uidatagridproperties) | [Lists and grids](#lists-and-grids) | Rows of the list of the app under a header of columns that the person filters, sorts, resizes, moves, pins and edits, with recycled cells. |
 | [`datePicker`](#uidatepickerproperties) | [Inputs](#inputs) | A field with a date that opens a calendar in the patterns of the language. |
@@ -64,12 +65,14 @@ Every kind is also a function of the module, so `ui.button{text = 'Play'}` build
 | [`grid`](#uigridproperties) | [Containers](#containers) | Children in cells of equal width. |
 | [`icon`](#uiiconproperties) | [Indicators](#indicators) | A small square picture that a theme color can tint. |
 | [`image`](#uiimageproperties) | [Indicators](#indicators) | A picture that fits its bounds. |
+| [`imageView`](#uiimageviewproperties) | [Media](#media) | An image to look at closely, with zoom, a drag that moves it, the pixel under the pointer and its channels. |
 | [`imageButton`](#uiimagebuttonproperties) | [Buttons](#buttons) | A picture that works as a button. |
 | [`inspector`](#uiinspectorproperties) | [Tools](#tools) | The properties of an object in groups, each in the editor of its type, with undo and redo. |
 | [`keyCapture`](#uikeycaptureproperties) | [Inputs](#inputs) | A field that records the next key or button as a binding. |
 | [`label`](#uilabelproperties) | [Text](#text) | Text in one of the theme fonts. |
 | [`list`](#uilistproperties) | [Lists and grids](#lists-and-grids) | Rows of items, which the player can also drag. |
 | [`menuButton`](#uimenubuttonproperties) | [Buttons](#buttons) | A button that opens a menu. |
+| [`nativeView`](#uinativeviewproperties) | [Native views](#native-views) | A view of a plugin, such as a map or a web page, that the platform places where the node lies. |
 | [`numberField`](#uinumberfieldproperties) | [Inputs](#inputs) | A number with minus and plus buttons. |
 | [`pageHeader`](#uipageheaderproperties) | [Text](#text) | A page title with a caption, on a banner if you want. |
 | [`panel`](#uipanelproperties) | [Containers](#containers) | A column on the panel color, without a border. |
@@ -2272,6 +2275,46 @@ local editor = ui.addPropertyEditor{type = 'percent',
 ui.mount(ui.inspector{id = 'sound', height = 200, properties = {{name = 'volume', type = 'percent'}}, values = {volume = 0.8}})
 ```
 
+### Media
+
+The media views show what a tool or an app looks at closely, as the [media views section of the tools guide](../ui/tools.md#media-views) explains.
+
+#### ui.imageView(properties)
+
+An image view shows an image to look at closely, such as a picture of the package, a texture or a render target that [`ui.setImage`](#uisetimagename-source) names. At a `zoom` of 1 the image fits the view, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a larger zoom makes it that many times larger. The vertical wheel and the trackpad zoom in and out around the place under the pointer, a press drags the image while it is larger than the view, and the image always covers the view along each axis it is larger than the view and stays in its middle along the others. Without a size of its own, the view takes the natural size of its image.
+
+The view takes the focus as a whole, and while the image is larger than the view the arrow keys move it by a tenth of the view. It reports the pixel of the image under the mouse, or under the pointer that holds it, each time the pointer moves onto another one. A `channel` of `'red'`, `'green'` or `'blue'` shows that channel of the image alone. Screen readers read the view as an image, with its `text` as the label and the zoom as the value.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `image` | string | `''` | The image, as `image` takes it. |
+| `fit` | string | `'contain'` | How the image fits the view at a zoom of 1: `'contain'` or `'cover'`. |
+| `zoom` | number from 1 to 64 | `1` | How many times larger than its fit the image shows. The person zooms afterwards, and tweens animate it. |
+| `channel` | string | `'all'` | The channels that show: `'all'`, `'red'`, `'green'` or `'blue'`. |
+| `text` | text | none | What the image shows, which screen readers read. |
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `zoom` | `zoom` | The person zoomed with the wheel or the trackpad. |
+| `pixel` | `x`, `y` | The pointer moved onto another pixel of the image, counted from 0 at its top left corner. |
+
+```lua
+local ui = require('haylen.ui')
+
+local gui
+gui = ui.mount(ui.column{
+    ui.imageView{id = 'texture', image = 'art/tiles.png', width = 480, height = 320, text = 'Tiles', onPixel = function(event)
+        gui:set('where', {text = 'Pixel ' .. event.x .. ', ' .. event.y})
+    end},
+    ui.segmentedControl{id = 'channel', selected = 'all', items = {
+        {id = 'all', text = 'All'}, {id = 'red', text = 'Red'}, {id = 'green', text = 'Green'}, {id = 'blue', text = 'Blue'},
+    }, onChange = function(event)
+        gui:set('texture', {channel = event.value})
+    end},
+    ui.label{id = 'where', text = 'Pixel'},
+})
+```
+
 ### Settings
 
 Settings kinds lay out a settings screen.
@@ -4360,7 +4403,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 73 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 76 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
 
 ```lua
 local ui = require('haylen.ui')

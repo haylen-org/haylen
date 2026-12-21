@@ -447,6 +447,18 @@ TEST_F(ComponentTest, RunsTheCommandsOfACommandPaletteFromLua) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+TEST_F(ComponentTest, TakesTheFitChannelAndZoomOfAnImageViewFromLua) {
+    getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.imageView{id = 'photo', image = 'art/photo.png', height = 200, fit = 'cover', channel = 'green', zoom = 3, text = 'Photo'}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.fit .. ' ' .. photo.channel .. ' ' .. tostring(photo.zoom == 3) .. ' ' .. photo.text"), "cover green true Photo");
+    getLuaFixture().runLua("gui:set('photo', {zoom = 1.5, channel = 'all'})");
+    frames(2);
+    EXPECT_EQ(getLuaFixture().lua("local photo = gui:get('photo') return photo.channel .. ' ' .. photo.zoom"), "all 1.5");
+    EXPECT_NE(getLuaFixture().lua("gui:set('photo', {zoom = 100})").find("\"zoom\""), std::string::npos);
+    EXPECT_NE(getLuaFixture().lua("gui:set('photo', {fit = 'stretch'})").find("\"fit\""), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // A property editor of a script shows the value of its property in its cell, reads the changes of its cell back, refuses a change with a sentence and leaves when it disconnects.
 TEST_F(ComponentTest, ShowsTheValuesOfAnInspectorWithAPropertyEditorOfLua) {
     // clang-format off

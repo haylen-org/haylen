@@ -59,6 +59,7 @@
 #include "ui/components/inputs/TextEditor.hpp"
 #include "ui/components/inputs/TextField.hpp"
 #include "ui/components/inputs/TimePicker.hpp"
+#include "ui/components/media/ImageView.hpp"
 #include "ui/components/overlays/ContextMenu.hpp"
 #include "ui/components/overlays/Dialog.hpp"
 #include "ui/components/overlays/Window.hpp"
@@ -133,6 +134,7 @@ void BuiltInComponents::registerAll(ComponentRegistry& registry) {
     registry.add<CircularProgress>("circularProgress");
     registry.add<Icon>("icon");
     registry.add<Image>("image");
+    registry.add<ImageView>("imageView");
     registry.add<NativeView>("nativeView");
     registry.add<Avatar>("avatar");
     registry.add<List>("list");

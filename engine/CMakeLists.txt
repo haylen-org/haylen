@@ -1115,6 +1115,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/components/inputs/TextEntry.cpp
   src/ui/components/inputs/TextField.cpp
   src/ui/components/inputs/TimePicker.cpp
+  src/ui/components/media/ImageView.cpp
   src/ui/components/overlays/ContextMenu.cpp
   src/ui/components/overlays/Dialog.cpp
   src/ui/components/overlays/Window.cpp
