@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 #include <utility>
 
 #include "haylen/core/ContractCallback.hpp"
@@ -51,6 +52,15 @@ class InlineSession final : public SessionProvider {
     void updateLayer(std::uint64_t layer, const SessionClient::LayerShape& shape) override;
     [[nodiscard]] SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;
     void removeLayer(std::uint64_t layer) override;
+
+    // An inline session shows in the window, whose own input reaches the app, so it has no sources of input.
+    [[nodiscard]] std::uint32_t getInputCount() noexcept override {
+        return 0;
+    }
+
+    [[nodiscard]] SessionClient::InputSource getInputSource(std::uint32_t index) override;
+    [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override;
+    void pulse(std::uint64_t input, float strength, float seconds) override;
     void close() noexcept override;
     void release() noexcept override;
 

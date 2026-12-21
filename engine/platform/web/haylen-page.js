@@ -4550,6 +4550,9 @@ class HaylenPageXr {
     static kSpaces = { local: "local", localFloor: "local-floor", stage: "bounded-floor", unbounded: "unbounded", viewer: "viewer" };
     static kStates = { visible: "focused", "visible-blurred": "visible", hidden: "running" };
     static kViewFloats = 14;
+    static kInputNumbers = 28;
+    static kHandedness = { none: 0, left: 1, right: 2 };
+    static kTargetRayModes = { gaze: 0, "tracked-pointer": 1, screen: 2, "transient-pointer": 3 };
 
     constructor(page) {
         this.page = page;
@@ -4614,7 +4617,7 @@ class HaylenPageXr {
             return;
         }
 
-        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
+        const entry = { session: null, context, api, binding: null, layer: null, colorFormat: "", composition: [], nextLayer: 1, inputs: new Map(), nextInput: 1, lingering: [], left: [], space, spaces: new Map(), names: new Map(), viewScale: 1, frame: null, pose: null, time: 0, held: false, closing: false, released: false, ended: false };
         this.sessions.set(id, entry);
         const type = HaylenPageXr.kSpaces[space];
         const others = Object.values(HaylenPageXr.kSpaces).filter((other) => other !== type);
@@ -4655,6 +4658,7 @@ class HaylenPageXr {
         }
 
         session.addEventListener("visibilitychange", () => this.followVisibility(id, entry));
+        HaylenPageXr.followInputs(entry, session);
         this.report(id, "stateChanged", "ready", "");
         this.followVisibility(id, entry);
         session.requestAnimationFrame((time, frame) => this.play(entry, time, frame));
@@ -4769,6 +4773,171 @@ class HaylenPageXr {
         }
 
         return count;
+    }
+
+    // Each source takes a number while the browser lists it. The select and the squeeze of a source without buttons, such as the gaze or a tap on the screen, come only as events, and a press that starts and ends between two frames still reaches one frame, also when its source leaves with it, as a tap on the screen does.
+    static followInputs(entry, session) {
+        const press = (action, down) => (event) => {
+            const input = HaylenPageXr.input(entry, event.inputSource);
+            input[action] = down;
+            input[action + "Seen"] ||= down;
+        };
+        for (const action of ["select", "squeeze"]) {
+            session.addEventListener(action + "start", press(action, true));
+            session.addEventListener(action + "end", press(action, false));
+        }
+
+        session.addEventListener("inputsourceschange", (event) => {
+            for (const source of event.removed) {
+                const input = entry.inputs.get(source);
+                entry.inputs.delete(source);
+                if (input?.selectSeen || input?.squeezeSeen) {
+                    entry.lingering.push(input);
+                }
+            }
+        });
+    }
+
+    static input(entry, source) {
+        let input = entry.inputs.get(source);
+        if (input === undefined) {
+            input = { number: entry.nextInput++, source, select: false, squeeze: false, selectSeen: false, squeezeSeen: false, last: new Float64Array(HaylenPageXr.kInputNumbers) };
+            input.last.set([input.number, HaylenPageXr.kHandedness[source.handedness] ?? 0, HaylenPageXr.kTargetRayModes[source.targetRayMode] ?? 0]);
+            input.last[10] = 1;
+            input.last[19] = 1;
+            entry.inputs.set(source, input);
+        }
+
+        return input;
+    }
+
+    // Writes the sources of input of the frame in the space of the session, with the buttons and axes of the standard mapping of XR controllers, whose axes the engine reads with y up, and answers -1 outside an animation frame.
+    inputs(id, values) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined || entry.frame === null) {
+            return -1;
+        }
+
+        const base = entry.spaces.get(entry.space);
+        const capacity = values.length / HaylenPageXr.kInputNumbers;
+        let count = 0;
+        for (const source of entry.session.inputSources) {
+            if (count === capacity) {
+                break;
+            }
+
+            const input = HaylenPageXr.input(entry, source);
+            HaylenPageXr.writeInput(input, entry.frame, base);
+            values.set(input.last, count * HaylenPageXr.kInputNumbers);
+            count++;
+        }
+
+        entry.left = entry.lingering.splice(0);
+        for (const input of entry.left) {
+            if (count < capacity) {
+                HaylenPageXr.writePresses(input, input.last);
+                values.set(input.last, count * HaylenPageXr.kInputNumbers);
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    static writeInput(input, frame, base) {
+        const source = input.source;
+        const values = input.last;
+        const aim = frame.getPose(source.targetRaySpace, base);
+        const grip = source.gripSpace ? frame.getPose(source.gripSpace, base) : null;
+        values.fill(0, 20);
+        HaylenPageXr.writeLocation(values, 3, aim);
+        values[11] = source.gripSpace ? 1 : 0;
+        HaylenPageXr.writeLocation(values, 12, grip ?? aim);
+        const gamepad = source.gamepad?.mapping === "xr-standard" ? source.gamepad : null;
+        if (gamepad !== null) {
+            const buttons = gamepad.buttons;
+            values[20] = buttons[0]?.value ?? 0;
+            values[21] = buttons[1]?.value ?? 0;
+            values[22] = gamepad.axes[2] ?? 0;
+            values[23] = -(gamepad.axes[3] ?? 0);
+            values[24] = gamepad.axes[0] ?? 0;
+            values[25] = -(gamepad.axes[1] ?? 0);
+            for (let index = 0; index < Math.min(buttons.length, 6); index++) {
+                values[26] += buttons[index].pressed ? 1 << index : 0;
+                values[27] += buttons[index].touched ? 1 << index : 0;
+            }
+        }
+
+        HaylenPageXr.writePresses(input, values);
+    }
+
+    // The select and the squeeze that the browser reports as events press the trigger and the squeeze, for the frame that reads them at least.
+    static writePresses(input, values) {
+        if (input.select || input.selectSeen) {
+            values[20] = 1;
+            values[26] |= 1;
+        }
+
+        if (input.squeeze || input.squeezeSeen) {
+            values[21] = 1;
+            values[26] |= 2;
+        }
+
+        input.selectSeen = false;
+        input.squeezeSeen = false;
+    }
+
+    // A location is whether its pose is tracked and the pose, where a pose that the browser lacks keeps the one written last and is not tracked.
+    static writeLocation(values, offset, pose) {
+        if (!pose) {
+            values[offset] = 0;
+            return;
+        }
+
+        values[offset] = pose.emulatedPosition ? 0 : 1;
+        HaylenPageXr.writePose(values, offset + 1, pose.transform);
+    }
+
+    inputProfile(id, number) {
+        const input = this.findInput(id, number);
+        return input?.source.profiles?.[0] ?? "";
+    }
+
+    findInput(id, number) {
+        const entry = this.sessions.get(id);
+        if (entry === undefined) {
+            return undefined;
+        }
+
+        for (const input of [...entry.inputs.values(), ...entry.left]) {
+            if (input.number === number) {
+                return input;
+            }
+        }
+
+        return undefined;
+    }
+
+    // Answers 1 once the motor runs, 0 for a source without a motor and -1 for a source that left.
+    pulse(id, number, strength, milliseconds) {
+        const input = this.findInput(id, number);
+        if (input === undefined) {
+            return -1;
+        }
+
+        const gamepad = input.source.gamepad;
+        const actuator = gamepad?.hapticActuators?.[0];
+        if (actuator && typeof actuator.pulse === "function") {
+            actuator.pulse(strength, milliseconds).catch((error) => console.warn("The controller did not run its motor: " + error.message));
+            return 1;
+        }
+
+        if (gamepad?.vibrationActuator && typeof gamepad.vibrationActuator.playEffect === "function") {
+            gamepad.vibrationActuator.playEffect("dual-rumble", { duration: milliseconds, strongMagnitude: strength, weakMagnitude: strength }).catch((error) => console.warn("The controller did not run its motor: " + error.message));
+            return 1;
+        }
+
+        return 0;
     }
 
     static viewport(entry, view) {

@@ -61,7 +61,7 @@ A session ends when the app closes it, when its owner ends, when the runtime end
 
 ## The frame
 
-A runtime knows when each frame reaches the eyes of the person, and it predicts the pose of the head for that moment. While a session runs, the plugin `haylen.xr` reads the frame of the runtime in the stage `haylen.stage.preUpdate`, before the app updates. So the app updates, moves its cameras and draws with the poses of the moment the frame shows, never with the poses of the frame before. The plugin ends the frame in `haylen.stage.endFrame`, and it asks the engine for every frame while a session is open, also in an app whose `window.redraw` is `onChange`.
+A runtime knows when each frame reaches the eyes of the person, and it predicts the pose of the head for that moment. While a session runs, the plugin `haylen.xr` reads the frame of the runtime in the stage `haylen.stage.input`, before the input plugin takes the input of the frame and before the app updates. So the action map reads the controllers of the frame, and the app updates, moves its cameras and draws with the poses of the moment the frame shows, never with the poses of the frame before. The plugin ends the frame in `haylen.stage.endFrame`, and it asks the engine for every frame while a session is open, also in an app whose `window.redraw` is `onChange`.
 
 Each view has a pose, a field of view as four angles in radians from the direction it looks along, a size in pixels and a scale. A headset has a view for each eye, and a phone or a window has one.
 
@@ -102,7 +102,7 @@ end)
 
 ## Drawing a session
 
-A runtime shows the frames of a session in images of its own, such as one image of a headset that holds both eyes side by side, an array with a layer for each eye or the window of an inline session. For each view of the frame, the runtime names the image with its graphics API, its color and depth formats, its size, its layer and the viewport of the view in pixels from the top left, through `getTarget` of the session in the plugin contract. The engine reads them with the views in `haylen.stage.preUpdate`, only while the person sees the session, and `session.getTargets()` in C++ returns them.
+A runtime shows the frames of a session in images of its own, such as one image of a headset that holds both eyes side by side, an array with a layer for each eye or the window of an inline session. For each view of the frame, the runtime names the image with its graphics API, its color and depth formats, its size, its layer and the viewport of the view in pixels from the top left, through `getTarget` of the session in the plugin contract. The engine reads them with the views in `haylen.stage.input`, only while the person sees the session, and `session.getTargets()` in C++ returns them.
 
 The function `graphics3d.renderSession(world, session, camera, options)` of Lua, `Renderer3D::renderSession` in C++, draws a world through every view of the frame into its image. The camera places the space of the session in the world: each eye looks from the camera moved and turned by the pose of its view, through the four angles of its field of view, and takes the settings, effects and tone mapping of the camera. The eyes that share an image draw as the subcameras of one group camera, which spans every eye and prepares the world once for all of them, as `renderGroup` does, so the shadows, the culling and the sorting of the world happen once for both eyes. A frame that the person does not see draws nothing. The option `mirror` draws the first eye again into the viewport of the camera in the window, such as a desktop that shows what the person in the headset sees, and the option `order` orders the views among the other views of the frame.
 
@@ -152,6 +152,50 @@ The runtime `webXr` composes layers where the browser granted the feature `layer
 
 The faces of a cube follow the layout of the cube panoramas of `capturePanorama`, in the order positive x, negative x, positive y, negative y, positive z and negative z, with the rows of each face from the top, as graphics APIs lay out cube textures, so an app fills a sky with six images of a cube or with the faces of a panorama that the renderer captured.
 
+## Sources of input
+
+A source of input is what the person acts with in a session: a controller, a hand that the runtime tracks, the gaze of a headset without controllers, a finger on the screen of a phone or a pinch that the system aims. The session lists the sources of the frame in `session.inputSources`, read with the views in the stage `haylen.stage.input`, each with its number, its hand, the mode of its ray, the profile of its controller and two locations in the space of the session. The aim is the ray that the source points with, which starts at its position and runs along the negative z axis of its orientation, and the grip is where the hand holds it, which a model of the controller stands at. A source that nobody holds, such as the gaze or a finger on the screen, has no grip. The profile names the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3`, where the runtime tells it.
+
+| Mode of the ray | Source |
+| --- | --- |
+| `trackedPointer` | A controller or a tracked hand, which points where the person points it. |
+| `gaze` | The head, which points where the person looks. |
+| `screen` | A finger on the screen of a phone, whose ray runs from the camera through the place it touches. |
+| `transientPointer` | A pointer that exists only while the person acts, such as a pinch that the system aims with the eyes, so the app never learns where the person looks before the pinch. |
+
+The buttons, triggers, sticks and touches of a source reach the action map as an [input device](../input/input.md#devices-of-plugins) of the layout of its hand, `xrLeftHand`, `xrRightHand` or `xrPointer` for a source without a hand, so gameplay binds `<xrRightHand>/trigger` like any other control, in the frame that the runtime reports it. The controls follow the standard mapping of XR controllers on every runtime. The primary action of a source, the select of a pinch, a gaze or a tap, presses its trigger, and a press that starts and ends between two frames still presses it in one frame.
+
+| Control | Kind | Meaning |
+| --- | --- | --- |
+| `trigger` | `button` | How far the trigger is pressed, from 0 to 1, or the select of a source without buttons. |
+| `squeeze` | `button` | How far the grip button is pressed, or the squeeze of a hand. |
+| `thumbstick` | `vector2` | The thumbstick, with x to the right and y up. |
+| `touchpad` | `vector2` | The place of the thumb on the touchpad, with x to the right and y up. |
+| `thumbstickPress`, `touchpadPress` | `button` | The click of the thumbstick and of the touchpad. |
+| `primary`, `secondary` | `button` | The two buttons of the face, such as A and B or X and Y. |
+| `menu` | `button` | The menu button, which runtimes that keep it for the system never press. |
+| `triggerTouch`, `thumbstickTouch`, `touchpadTouch`, `primaryTouch`, `secondaryTouch` | `button` | Whether a finger rests on the control, on controllers that sense it. |
+
+The app runs the motor of a controller through the rumble of its device, with `input.rumbleDevice(source.device, options)`, where a controller has one motor that runs at the stronger of the two strengths. A source without a motor raises the sentence of its runtime. A source leaves the list and its device leaves the input once the person puts the controller down or lifts the finger, and every source leaves while the session does not run.
+
+```lua
+local input = require('haylen.input')
+
+function Scene:update(dt)
+    for _, source in ipairs(self.session.inputSources) do
+        if source.handedness == 'right' and source.grip then
+            self.sword.position = source.grip.position
+            self.sword.orientation = source.grip.orientation
+        end
+    end
+
+    if input.controlPressed('<xrRightHand>/trigger') then
+        self:swing()
+        input.rumbleDevice(self.session.inputSources[1].device, {high = 0.8, seconds = 0.05})
+    end
+end
+```
+
 ## The runtime inline
 
 The runtime `inline` runs in every window on every platform. Its session draws one view that fills the window, with the vertical field of view of 90 degrees and the shape of the window. It tracks nothing, so the viewer stays at the origin and it takes only the spaces `viewer` and `local`. It follows the app: `focused` while the app is active, `visible` while the app shows without the focus and `running` in the background. It offers no frame rates, since the window paces its frames, and it has no immersive modes, which the runtime of a headset, a phone or a browser brings.
@@ -182,7 +226,7 @@ end
 
 The session draws through the graphics API of the app, and asks the browser for the optional feature `layers`, which composition layers need. With WebGL2, a session whose browser granted the feature takes a projection layer of `XRWebGLBinding` with a texture for the eyes, and a session without it takes an `XRWebGLLayer` of the WebGL2 context of the window, whose framebuffer holds the eyes side by side, both without antialiasing and without the depth of the eyes, since the 3D renderer resolves its own images into them. With WebGPU, the session asks the browser for the feature `webgpu` and takes a projection layer of `XRGPUBinding` from the WebGPU device of the canvas, with a color texture of the format that the binding prefers and a depth texture of `depth32float` for each eye, which the browser reads to reproject the frame. The page asks the adapter of WebGPU for one that WebXR can draw with, `xrCompatible`, only where the browser has `XRGPUBinding`, and an app that removes the plugin `haylen.xr` in the `engine` section of its `haylen.json` gets a plain adapter. The composition layers are the quad, cylinder, equirect and cube layers of the binding, which the session lists after its projection layer in the order the app added them and whose images the binding hands out in every frame, a texture of WebGL2 or of WebGPU, or a cube texture for a cube. The scale of the views reaches the browser through `requestViewportScale` of each view, and the foveation through `fixedFoveation` of the layer, where the browser and the device have them. The poses of a frame are those of the animation frame that the browser gives, since WebXR offers no later pose before the frame is sent.
 
-While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
+While a session shows, its animation frames play the frames of the app, since a headset may give the page no other frames, and the views of each frame come from the pose of the viewer in the space of the session, with the field of view of each eye and the size of its viewport. A hidden session gives the frames back to the page. The sources of input are the `inputSources` of the session, each with its target ray space and its grip space located in the space of the session in every animation frame, and the buttons and axes of its gamepad where the gamepad has the mapping `xr-standard`. The select and the squeeze of a source without a gamepad, such as the gaze or a tap on the screen, come from the events `selectstart`, `selectend`, `squeezestart` and `squeezeend`. The motor of a controller runs through `pulse` of its haptic actuator, or `playEffect` of its vibration actuator where the browser offers that one. The frame rates of the session are the ones that the browser offers, and the device takes one of them asynchronously.
 
 ## Runtimes of plugins
 

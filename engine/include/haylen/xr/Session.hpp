@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -9,7 +11,9 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/xr/Layer.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimeImages.hpp"
@@ -21,6 +25,7 @@ class Device;
 
 namespace haylen::xr {
 
+class InputDevice;
 class Xr;
 
 // A session of XR that a runtime opened for the app, which `Xr::requestSession` answers once the system made it. It keeps what the runtime reports, its state and, in every frame while it runs, the frame of the runtime with its views, all predicted for the moment that the frame shows, and the images that the views draw into, which the XR plugin reads before the app updates, so the app never draws with a pose of the frame before. The session ends when the runtime ends it, when the app closes it, when its owner ends or when the engine stops, and lets its runtime go once it ended.
@@ -33,6 +38,24 @@ class Session final {
     using View = SessionClient::View;
     using Location = SessionClient::Location;
     using Target = SessionClient::Target;
+    using Handedness = SessionClient::Handedness;
+    using TargetRayMode = SessionClient::TargetRayMode;
+
+    // A source of input of the session, such as a controller, a hand, the gaze or a finger on a screen, in the frame that the app updates: its state from the runtime, the profile of its controller and the input device of `haylen.input.Devices` that the action map reads its buttons, triggers, sticks and touches through, 0 where the app runs without the input plugin.
+    struct InputSource {
+        SessionClient::InputSource state;
+        std::string profile;
+        HaylenHandle device = 0;
+    };
+
+    // The bits of the buttons and touches of a source of input, which follow the standard mapping of XR controllers.
+    static constexpr std::uint32_t kTrigger = 1U << 0U;
+    static constexpr std::uint32_t kSqueeze = 1U << 1U;
+    static constexpr std::uint32_t kTouchpad = 1U << 2U;
+    static constexpr std::uint32_t kThumbstick = 1U << 3U;
+    static constexpr std::uint32_t kPrimary = 1U << 4U;
+    static constexpr std::uint32_t kSecondary = 1U << 5U;
+    static constexpr std::uint32_t kMenu = 1U << 6U;
 
     // The session that an app asks for: its mode, the space that the poses of its views are in, `viewer` for an inline session and `local` for an immersive one when it names none, and the features of the runtime that it needs or uses where the runtime has them.
     struct Options {
@@ -87,6 +110,14 @@ class Session final {
         return targets;
     }
 
+    // The sources of input of the frame that the app updates, in the order the runtime lists them, empty while the session does not run.
+    [[nodiscard]] std::span<const InputSource> getInputSources() const noexcept {
+        return inputs;
+    }
+
+    // The layout of the input devices of the sources of a hand, `xrLeftHand` or `xrRightHand`, or `xrPointer` for a source without a hand, such as the gaze or a finger on a screen.
+    [[nodiscard]] static std::string_view getInputLayout(Handedness handedness) noexcept;
+
     // Tells where a space is in the space of the session at the moment that the frame shows. Throws `core::ContractError` with `unsupported` for a space that the session did not ask for, and `std::logic_error` for a session that does not run.
     [[nodiscard]] Location locate(Space target) const;
 
@@ -135,10 +166,13 @@ class Session final {
     friend class Xr;
     friend class Layer;
 
+    // The controls of the input device of a source of input.
+    static constexpr std::size_t kInputControls = 14;
+
     // What the session tells the service that opened it: each event of the runtime, after the session applied it.
     using Listener = std::function<void(Session&, const SessionClient::Event&)>;
 
-    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device) {}
+    Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry);
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Session>& session);
 
@@ -147,6 +181,11 @@ class Session final {
     void beginFrame();
     void countFrame(double shownAt) noexcept;
     void readLayers();
+    void readInputs();
+    void addInputDevice(InputSource& source);
+    void writeInputDevice(const InputSource& source);
+    void removeInputDevice(HaylenHandle device) noexcept;
+    void dropInputs() noexcept;
     void endFrame();
     void updateLayer(const Layer& layer, const Layer::Shape& shape) const;
     void removeLayer(Layer& layer) noexcept;
@@ -170,6 +209,7 @@ class Session final {
     core::Lifetime owner;
     graphics::Device& graphics;
     RuntimeImages images;
+    input::DevicesClient devices;
     SessionClient client;
     Listener listener;
     State state = State::Idle;
@@ -179,6 +219,9 @@ class Session final {
     std::vector<View> views;
     std::vector<Target> targets;
     std::vector<std::shared_ptr<Layer>> layers;
+    std::vector<InputSource> inputs;
+    std::vector<InputSource> arriving;
+    std::map<HaylenHandle, std::unique_ptr<InputDevice>> inputDevices;
     FrameStats stats;
 };
 

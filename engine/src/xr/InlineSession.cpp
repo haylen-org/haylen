@@ -91,6 +91,18 @@ void InlineSession::removeLayer(std::uint64_t) {
     throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" holds no layers.");
 }
 
+SessionClient::InputSource InlineSession::getInputSource(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
+}
+
+std::string_view InlineSession::getInputProfile(std::uint32_t) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
+}
+
+void InlineSession::pulse(std::uint64_t, float, float) {
+    throw core::ContractError(HAYLEN_RESULT_INVALID, "The runtime \"inline\" has no sources of input.");
+}
+
 // The session reports its end in the next update, so the app that closes it hears the states on the frame thread outside its own call.
 void InlineSession::close() noexcept {
     closing = true;

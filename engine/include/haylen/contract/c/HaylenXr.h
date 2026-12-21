@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `2a2dfd99a27bbefbedb4004d67e98cbc3b3040ba2653584a0fdce77a85aeccaa`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `64fc6a57c5f9cd2409069bfee3f01eb21744c3dab420d33b08c0f9b8d9875b77`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -58,6 +58,12 @@ enum HaylenXrSessionLayerKind { HAYLEN_XR_SESSION_LAYER_KIND_QUAD = 0, HAYLEN_XR
 
 // How the image of a composition layer gives the eyes what they see.
 enum HaylenXrSessionLayerLayout { HAYLEN_XR_SESSION_LAYER_LAYOUT_MONO = 0, HAYLEN_XR_SESSION_LAYER_LAYOUT_STEREO_LEFT_RIGHT = 1 };
+
+// The hand that holds a source of input.
+enum HaylenXrSessionHandedness { HAYLEN_XR_SESSION_HANDEDNESS_NONE = 0, HAYLEN_XR_SESSION_HANDEDNESS_LEFT = 1, HAYLEN_XR_SESSION_HANDEDNESS_RIGHT = 2 };
+
+// Where the ray that a source of input aims with comes from.
+enum HaylenXrSessionTargetRayMode { HAYLEN_XR_SESSION_TARGET_RAY_MODE_GAZE = 0, HAYLEN_XR_SESSION_TARGET_RAY_MODE_TRACKED_POINTER = 1, HAYLEN_XR_SESSION_TARGET_RAY_MODE_SCREEN = 2, HAYLEN_XR_SESSION_TARGET_RAY_MODE_TRANSIENT_POINTER = 3 };
 
 // The pixels of the color of the image of a view.
 enum HaylenXrSessionColorFormat { HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8 = 0, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA8_SRGB = 1, HAYLEN_XR_SESSION_COLOR_FORMAT_BGRA8 = 2, HAYLEN_XR_SESSION_COLOR_FORMAT_RGBA16_FLOAT = 3 };
@@ -161,6 +167,26 @@ typedef struct HaylenXrSessionLocation {
 // The id of the type of `HaylenXrSessionLocation`, the hash of `haylen.xr.Session.Location`.
 static const uint64_t HAYLEN_XR_SESSION_LOCATION_TYPE = 0x907939F8C29B3883ULL;
 
+// The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
+typedef struct HaylenXrSessionInputSource {
+    HaylenStruct header;
+    uint64_t id;
+    uint32_t handedness;
+    uint32_t targetRayMode;
+    HaylenXrSessionLocation aim;
+    bool hasGrip;
+    HaylenXrSessionLocation grip;
+    float trigger;
+    float squeeze;
+    HaylenVec2 thumbstick;
+    HaylenVec2 touchpad;
+    uint32_t buttons;
+    uint32_t touches;
+} HaylenXrSessionInputSource;
+
+// The id of the type of `HaylenXrSessionInputSource`, the hash of `haylen.xr.Session.InputSource`.
+static const uint64_t HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE = 0x26B66AFB8395B38DULL;
+
 // A runtime of XR, which a plugin adds to `Runtimes`: it tells whether it runs a mode of session and opens the sessions of that mode. The engine asks the runtimes in the order they were added, the last one first, so a plugin that adds a runtime for a mode serves that mode before the runtimes of the engine.
 typedef struct HaylenXrRuntimeTable {
     // Returns the name of the runtime, such as `inline` or `webXr`, which the answers of the engine name.
@@ -191,6 +217,14 @@ typedef struct HaylenXrSessionTable {
     HaylenResult (*removeLayer)(void* self, uint64_t layer, HaylenError* error);
     // Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room.
     HaylenResult (*locate)(void* self, uint32_t space, uint32_t base, HaylenXrSessionLocation* result, HaylenError* error);
+    // Returns the sources of input of the frame that `beginFrame` read, which a person adds by taking a controller, raising a hand or touching the screen and removes by putting it away.
+    uint32_t (*getInputCount)(void* self);
+    // Returns the state of a source of input of the frame that `beginFrame` read.
+    HaylenResult (*getInputSource)(void* self, uint32_t index, HaylenXrSessionInputSource* result, HaylenError* error);
+    // Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it.
+    HaylenResult (*getInputProfile)(void* self, uint32_t index, HaylenString* result, HaylenError* error);
+    // Runs the motor of a source of input for a while, where a strength of 0 stops it.
+    HaylenResult (*pulse)(void* self, uint64_t input, float strength, float seconds, HaylenError* error);
     // Hands the frame of `beginFrame` back to the runtime once the engine drew it.
     HaylenResult (*endFrame)(void* self, HaylenError* error);
     // Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself.

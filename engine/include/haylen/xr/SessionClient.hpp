@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `0908e51d7daa9cbe2a28ae90009f4739b7cd5a5b321b2311ee6cf33be9043e0b`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `e8c54625a01b00e1ae14ad0915e55db5c5d2d9059e1628e256f5b5c35d585e5d`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/GpuApi.hpp"
@@ -70,6 +71,21 @@ class SessionClient final {
     enum class LayerLayout : std::uint32_t {
         Mono,
         StereoLeftRight,
+    };
+
+    // The hand that holds a source of input.
+    enum class Handedness : std::uint32_t {
+        None,
+        Left,
+        Right,
+    };
+
+    // Where the ray that a source of input aims with comes from.
+    enum class TargetRayMode : std::uint32_t {
+        Gaze,
+        TrackedPointer,
+        Screen,
+        TransientPointer,
     };
 
     // The pixels of the color of the image of a view.
@@ -328,6 +344,59 @@ class SessionClient final {
         }
     };
 
+    // The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
+    struct InputSource {
+        std::uint64_t id{};
+        SessionClient::Handedness handedness{};
+        SessionClient::TargetRayMode targetRayMode{};
+        SessionClient::Location aim{};
+        bool hasGrip{};
+        SessionClient::Location grip{};
+        float trigger{};
+        float squeeze{};
+        haylen::math::Vec2 thumbstick{};
+        haylen::math::Vec2 touchpad{};
+        std::uint32_t buttons{};
+        std::uint32_t touches{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenXrSessionInputSource toC(const InputSource& value) noexcept {
+            HaylenXrSessionInputSource result{};
+            result.header.type = HAYLEN_XR_SESSION_INPUT_SOURCE_TYPE;
+            result.header.next = value.next;
+            result.id = value.id;
+            result.handedness = static_cast<std::uint32_t>(value.handedness);
+            result.targetRayMode = static_cast<std::uint32_t>(value.targetRayMode);
+            result.aim = SessionClient::Location::toC(value.aim);
+            result.hasGrip = value.hasGrip;
+            result.grip = SessionClient::Location::toC(value.grip);
+            result.trigger = value.trigger;
+            result.squeeze = value.squeeze;
+            result.thumbstick = haylen::core::ContractValues::toC(value.thumbstick);
+            result.touchpad = haylen::core::ContractValues::toC(value.touchpad);
+            result.buttons = value.buttons;
+            result.touches = value.touches;
+            return result;
+        }
+        [[nodiscard]] static InputSource fromC(const HaylenXrSessionInputSource& value) noexcept {
+            InputSource result;
+            result.id = value.id;
+            result.handedness = static_cast<SessionClient::Handedness>(value.handedness);
+            result.targetRayMode = static_cast<SessionClient::TargetRayMode>(value.targetRayMode);
+            result.aim = SessionClient::Location::fromC(value.aim);
+            result.hasGrip = value.hasGrip;
+            result.grip = SessionClient::Location::fromC(value.grip);
+            result.trigger = value.trigger;
+            result.squeeze = value.squeeze;
+            result.thumbstick = haylen::core::ContractValues::fromC(value.thumbstick);
+            result.touchpad = haylen::core::ContractValues::fromC(value.touchpad);
+            result.buttons = value.buttons;
+            result.touches = value.touches;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.xr.Session";
 
     SessionClient() = default;
@@ -404,6 +473,32 @@ class SessionClient final {
         const HaylenResult code = table->locate(self, static_cast<std::uint32_t>(space), static_cast<std::uint32_t>(base), &result, failure.getError());
         failure.check(code, kName, "locate");
         return SessionClient::Location::fromC(result);
+    }
+
+    [[nodiscard]] std::uint32_t getInputCount() const noexcept {
+        return table->getInputCount(self);
+    }
+
+    [[nodiscard]] SessionClient::InputSource getInputSource(std::uint32_t index) const {
+        HaylenXrSessionInputSource result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInputSource(self, index, &result, failure.getError());
+        failure.check(code, kName, "getInputSource");
+        return SessionClient::InputSource::fromC(result);
+    }
+
+    [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getInputProfile(self, index, &result, failure.getError());
+        failure.check(code, kName, "getInputProfile");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    void pulse(std::uint64_t input, float strength, float seconds) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->pulse(self, input, strength, seconds, failure.getError());
+        failure.check(code, kName, "pulse");
     }
 
     void endFrame() const {
@@ -489,6 +584,14 @@ template <> struct EnumNames<haylen::xr::SessionClient::LayerKind> : EnumTable<h
 
 template <> struct EnumNames<haylen::xr::SessionClient::LayerLayout> : EnumTable<haylen::xr::SessionClient::LayerLayout> {
     static constexpr std::array<Entry, 2> kNames{{{"mono", Value::Mono}, {"stereoLeftRight", Value::StereoLeftRight}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::Handedness> : EnumTable<haylen::xr::SessionClient::Handedness> {
+    static constexpr std::array<Entry, 3> kNames{{{"none", Value::None}, {"left", Value::Left}, {"right", Value::Right}}};
+};
+
+template <> struct EnumNames<haylen::xr::SessionClient::TargetRayMode> : EnumTable<haylen::xr::SessionClient::TargetRayMode> {
+    static constexpr std::array<Entry, 4> kNames{{{"gaze", Value::Gaze}, {"trackedPointer", Value::TrackedPointer}, {"screen", Value::Screen}, {"transientPointer", Value::TransientPointer}}};
 };
 
 template <> struct EnumNames<haylen::xr::SessionClient::ColorFormat> : EnumTable<haylen::xr::SessionClient::ColorFormat> {

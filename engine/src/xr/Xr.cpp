@@ -68,8 +68,9 @@ void Xr::remove(HaylenHandle runtime) {
     runtimes->remove(runtime);
 }
 
-void Xr::start(core::Engine& value, core::LifetimesClient lifetimes) {
+void Xr::start(core::Engine& value, core::LifetimesClient lifetimes, input::DevicesClient inputDevices) {
     engine = &value;
+    devices = inputDevices;
     alive = std::make_unique<core::LifetimeSource>();
     runtimes.emplace(RuntimesClient::kName, lifetimes);
     runtimes->setLeaving([this](HaylenHandle handle) { std::erase(order, handle); });
@@ -184,7 +185,7 @@ void Xr::open(const Session::Options& options, Session::Space space, const Runti
     }
 
     const RuntimeClient::Request request{.mode = options.mode, .space = space, .required = required, .optional = optional};
-    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner, engine->getGraphics()));
+    std::shared_ptr<Session> session(new Session(options.mode, space, std::string(runtime.getName()), owner, engine->getGraphics(), devices));
     sessions.push_back(session);
     pending.push_back({.session = session, .done = std::move(done)});
     try {

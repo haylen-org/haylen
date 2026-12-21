@@ -21,13 +21,26 @@
 
 namespace haylen::test {
 
-// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer.
+// A runtime of XR named `test` that a test drives: it grants the modes the test names, opens one session at a time that reports only the states the test makes it report, and counts the frames that the engine begins and ends. Each frame shows 0.0125 seconds after the one before, or later by the periods that a test makes it miss. Its two views stand 0.064 meters apart, each moved along x by the count of frames that began, so a test tells which frame a view comes from, and draw side by side into one image of 2048 by 1024 pixels with its depth. It composes layers only once a test lets it, each into one image of its own, or six faces of one cube image, whose handle is `kLayerColor` plus the number of the layer. Its sources of input are those that a test lists in `inputs`, and it records the pulses that their motors run.
 class TestXrRuntime final : public xr::RuntimeProvider {
   public:
     // The handles of the color and the depth of the image that both views draw into.
     static constexpr std::uint64_t kColor = 0x7E57'0001;
     static constexpr std::uint64_t kDepth = 0x7E57'0002;
     static constexpr std::uint64_t kLayerColor = 0x7E57'1000;
+
+    // A source of input that the sessions list, with the profile of its controller.
+    struct Input {
+        xr::SessionClient::InputSource state;
+        std::string profile;
+    };
+
+    // A pulse that the motor of a source of input ran.
+    struct Pulse {
+        std::uint64_t input = 0;
+        float strength = 0.0F;
+        float seconds = 0.0F;
+    };
 
     class Session final : public xr::SessionProvider {
       public:
@@ -147,6 +160,26 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             std::erase_if(layers, [layer](const auto& entry) { return entry.first == layer; });
         }
 
+        [[nodiscard]] std::uint32_t getInputCount() noexcept override {
+            return static_cast<std::uint32_t>(runtime.inputs.size());
+        }
+
+        [[nodiscard]] xr::SessionClient::InputSource getInputSource(std::uint32_t index) override {
+            return findInput(index).state;
+        }
+
+        [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override {
+            return findInput(index).profile;
+        }
+
+        void pulse(std::uint64_t input, float strength, float seconds) override {
+            if (std::ranges::none_of(runtime.inputs, [input](const Input& entry) { return entry.state.id == input; })) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such source of input.");
+            }
+
+            runtime.pulses.push_back({.input = input, .strength = strength, .seconds = seconds});
+        }
+
         // The layers that the session composes, by their numbers.
         [[nodiscard]] const std::vector<std::pair<std::uint64_t, xr::SessionClient::LayerShape>>& getLayers() const noexcept {
             return layers;
@@ -169,6 +202,14 @@ class TestXrRuntime final : public xr::RuntimeProvider {
         }
 
       private:
+        [[nodiscard]] const Input& findInput(std::uint32_t index) const {
+            if (index >= runtime.inputs.size()) {
+                throw core::ContractError(HAYLEN_RESULT_INVALID, "The test runtime has no such source of input.");
+            }
+
+            return runtime.inputs[index];
+        }
+
         [[nodiscard]] xr::SessionClient::LayerShape& findLayer(std::uint64_t layer) {
             const auto found = std::ranges::find_if(layers, [layer](const auto& entry) { return entry.first == layer; });
             if (found == layers.end()) {
@@ -246,6 +287,10 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     int missed = 0;
     std::uint64_t layerCount = 0;
     bool closed = false;
+
+    // The sources of input of the sessions in every frame, and the pulses of their motors.
+    std::vector<Input> inputs;
+    std::vector<Pulse> pulses;
 
     // Whether the sessions compose their layers, and otherwise they answer `unsupported` and the 3D renderer draws the layers.
     bool composesLayers = false;

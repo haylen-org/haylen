@@ -26,6 +26,13 @@ void SessionBinding::pushPose(lua_State* L, const haylen::xr::Session::Pose& pos
     lua_setfield(L, -2, "orientation");
 }
 
+void SessionBinding::pushLocation(lua_State* L, const haylen::xr::Session::Location& location) {
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, location.tracked);
+    lua_setfield(L, -2, "tracked");
+    pushPose(L, location.pose);
+}
+
 int SessionBinding::mode(lua_State* L) {
     lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Session::Mode>::name(lua::Userdata::check<haylen::xr::Session>(L, 1).getMode()));
     return 1;
@@ -106,11 +113,40 @@ int SessionBinding::frameRates(lua_State* L) {
 int SessionBinding::locate(lua_State* L) {
     const haylen::xr::Session& session = lua::Userdata::check<haylen::xr::Session>(L, 1);
     const auto target = lua::Stack::read<haylen::xr::Session::Space>(L, 2);
-    const haylen::xr::Session::Location location = session.locate(target);
-    lua_createtable(L, 0, 3);
-    lua::Stack::push(L, location.tracked);
-    lua_setfield(L, -2, "tracked");
-    pushPose(L, location.pose);
+    pushLocation(L, session.locate(target));
+    return 1;
+}
+
+// Each source is `{id, device, handedness, targetRayMode, profile, aim, grip}`, where `aim` and `grip` are `{tracked, position, orientation}` and a source that nobody holds has no `grip`, while its buttons, triggers, sticks and touches reach the action map through its input device.
+int SessionBinding::inputSources(lua_State* L) {
+    const std::span<const haylen::xr::Session::InputSource> all = lua::Userdata::check<haylen::xr::Session>(L, 1).getInputSources();
+    lua_createtable(L, static_cast<int>(all.size()), 0);
+    for (std::size_t index = 0; index < all.size(); ++index) {
+        const haylen::xr::Session::InputSource& source = all[index];
+        lua_createtable(L, 0, 7);
+        lua::Stack::push(L, source.state.id);
+        lua_setfield(L, -2, "id");
+        if (source.device != 0) {
+            lua::Stack::push(L, source.device);
+            lua_setfield(L, -2, "device");
+        }
+
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Session::Handedness>::name(source.state.handedness));
+        lua_setfield(L, -2, "handedness");
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::xr::Session::TargetRayMode>::name(source.state.targetRayMode));
+        lua_setfield(L, -2, "targetRayMode");
+        lua::Stack::push(L, source.profile);
+        lua_setfield(L, -2, "profile");
+        pushLocation(L, source.state.aim);
+        lua_setfield(L, -2, "aim");
+        if (source.state.hasGrip) {
+            pushLocation(L, source.state.grip);
+            lua_setfield(L, -2, "grip");
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
     return 1;
 }
 
@@ -179,7 +215,7 @@ int SessionBinding::close(lua_State* L) {
 }
 
 void SessionBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
+    lua::ClassBuilder<haylen::xr::Session>(L).property("mode", &mode).property("space", &space).property("state", &state).property("runtime", &runtime).property("running", &running).property("displayTime", &displayTime).property("shown", &shown).property("views", &views).property("frameRate", &frameRate).property("frameRates", &frameRates).property("layers", &layers).property("inputSources", &inputSources).property("foveation", &foveation, &lua::Binding::native<&setFoveation>).function("locate", &lua::Binding::native<&locate>).function("requestFrameRate", &lua::Binding::native<&requestFrameRate>).function("requestViewScale", &lua::Binding::native<&requestViewScale>).function("stats", &lua::Binding::native<&stats>).function("addLayer", &lua::Binding::native<&addLayer>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::xr::Session>).install();
 }
 
 } // namespace haylen::lua::xr

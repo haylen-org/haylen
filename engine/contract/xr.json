@@ -149,6 +149,25 @@
           ]
         },
         {
+          "name": "Handedness",
+          "documentation": "The hand that holds a source of input.",
+          "values": [
+            {"name": "none", "documentation": "No hand, such as the gaze of the person or a finger on the screen of a phone."},
+            {"name": "left", "documentation": "The left hand."},
+            {"name": "right", "documentation": "The right hand."}
+          ]
+        },
+        {
+          "name": "TargetRayMode",
+          "documentation": "Where the ray that a source of input aims with comes from.",
+          "values": [
+            {"name": "gaze", "documentation": "The head of the person, along the direction that it faces."},
+            {"name": "trackedPointer", "documentation": "A controller or a hand that the runtime tracks, along the direction that it points."},
+            {"name": "screen", "documentation": "A finger on the screen of a phone that shows the session, from the camera through the place it touches."},
+            {"name": "transientPointer", "documentation": "A pointer that exists only while the person acts with it, such as a pinch that the system aims with the eyes, whose ray starts where the system decides."}
+          ]
+        },
+        {
           "name": "ColorFormat",
           "documentation": "The pixels of the color of the image of a view.",
           "values": [
@@ -252,6 +271,24 @@
             {"name": "tracked", "type": "bool", "documentation": "Whether the runtime tracks the space now, while a space that it lost keeps the pose it had last."},
             {"name": "pose", "type": "struct<Pose>", "documentation": "The place and the turn of the space in the other one."}
           ]
+        },
+        {
+          "name": "InputSource",
+          "documentation": "The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.",
+          "fields": [
+            {"name": "id", "type": "u64", "documentation": "The number of the source, which stays the same while the source is there and which no other source of the session takes."},
+            {"name": "handedness", "type": "enum<Handedness>", "documentation": "The hand that holds the source."},
+            {"name": "targetRayMode", "type": "enum<TargetRayMode>", "documentation": "Where its ray comes from."},
+            {"name": "aim", "type": "struct<Location>", "documentation": "Where its ray is in the space of the session, which starts at the place of the pose and points along the negative z axis of its turn."},
+            {"name": "hasGrip", "type": "bool", "documentation": "Whether the source is held, such as a controller or a hand, so it has a grip."},
+            {"name": "grip", "type": "struct<Location>", "documentation": "Where the hand that holds the source is in the space of the session, which a model of the controller or the hand is drawn at, while a source without a grip reports the pose of its ray."},
+            {"name": "trigger", "type": "f32", "documentation": "How far the trigger is pressed, from 0 to 1, which is the primary action of the source, such as the select of a pinch, a gaze or a tap on the screen."},
+            {"name": "squeeze", "type": "f32", "documentation": "How far the squeeze, the grip button of a controller or the grab of a hand, is pressed, from 0 to 1."},
+            {"name": "thumbstick", "type": "vec2", "documentation": "The thumbstick, with x to the right and y up, from -1 to 1."},
+            {"name": "touchpad", "type": "vec2", "documentation": "The place of the thumb on the touchpad, with x to the right and y up, from -1 to 1."},
+            {"name": "buttons", "type": "u32", "documentation": "The buttons that are down, one bit each: 1 the trigger, 2 the squeeze, 4 the touchpad, 8 the thumbstick, 16 the primary button, 32 the secondary button and 64 the menu button."},
+            {"name": "touches", "type": "u32", "documentation": "The buttons that a finger touches, with the bits of `buttons`, on a source whose buttons sense a touch."}
+          ]
         }
       ],
       "functions": [
@@ -333,6 +370,41 @@
             {"name": "base", "type": "enum<Space>", "documentation": "The space that the answer is in."}
           ],
           "returns": {"type": "struct<Location>", "documentation": "Where the space is."}
+        },
+        {
+          "name": "getInputCount",
+          "documentation": "Returns the sources of input of the frame that `beginFrame` read, which a person adds by taking a controller, raising a hand or touching the screen and removes by putting it away.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "u32", "documentation": "The sources of input."}
+        },
+        {
+          "name": "getInputSource",
+          "documentation": "Returns the state of a source of input of the frame that `beginFrame` read.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the source, from 0 to the count of `getInputCount`."}],
+          "returns": {"type": "struct<InputSource>", "documentation": "The state of the source."}
+        },
+        {
+          "name": "getInputProfile",
+          "documentation": "Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the source."}],
+          "returns": {"type": "string", "documentation": "The profile, which stays the same while the source is there."}
+        },
+        {
+          "name": "pulse",
+          "documentation": "Runs the motor of a source of input for a while, where a strength of 0 stops it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "input", "type": "u64", "documentation": "The number of the source."},
+            {"name": "strength", "type": "f32", "documentation": "The strength of the motor, from 0 to 1."},
+            {"name": "seconds", "type": "f32", "documentation": "How long the motor runs."}
+          ]
         },
         {
           "name": "endFrame",

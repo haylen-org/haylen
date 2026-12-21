@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 126 of the contract.
+The engine follows version 127 of the contract.
 
 ## The context audio
 
@@ -5275,6 +5275,10 @@ In Lua: the module `haylen.xr` reaches it.
 | `getLayerTarget(layer: u64, face: u32)` | `struct<Target>` | `frame` | `invalid`, `failed` | Returns the image that the app draws a layer into for the frame that `beginFrame` read, while the person sees that frame. A layer keeps showing the image that it showed last in a frame whose image nobody asked for. |
 | `removeLayer(layer: u64)` | Nothing | `frame` | `invalid` | Removes a layer, which the runtime draws no more from the next frame on. |
 | `locate(space: enum<Space>, base: enum<Space>)` | `struct<Location>` | `frame` | `unsupported` | Tells where a space is in another one at the moment that the frame of `beginFrame` shows, such as the viewer in the floor of the room. |
+| `getInputCount()` | `u32` | `frame` | None | Returns the sources of input of the frame that `beginFrame` read, which a person adds by taking a controller, raising a hand or touching the screen and removes by putting it away. |
+| `getInputSource(index: u32)` | `struct<InputSource>` | `frame` | `invalid` | Returns the state of a source of input of the frame that `beginFrame` read. |
+| `getInputProfile(index: u32)` | `string` | `frame` | `invalid` | Returns the profile of a source of input of the frame that `beginFrame` read, the name of the kind of controller in the registry of input profiles of XR, such as `oculus-touch-v3` or `generic-trigger-squeeze-thumbstick`, empty where the runtime does not tell it. |
+| `pulse(input: u64, strength: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Runs the motor of a source of input for a while, where a strength of 0 stops it. |
 | `endFrame()` | Nothing | `frame` | `failed` | Hands the frame of `beginFrame` back to the runtime once the engine drew it. |
 | `getFrameRateCount()` | `u32` | `frame` | None | Returns how many frame rates the runtime offers the session, 0 where it picks the rate itself. |
 | `getOfferedFrameRate(index: u32)` | `f32` | `frame` | `invalid` | Returns a frame rate that the runtime offers the session. |
@@ -5354,6 +5358,27 @@ How the image of a composition layer gives the eyes what they see.
 | --- | --- |
 | `mono` | Both eyes see the whole image. |
 | `stereoLeftRight` | The left eye sees the left half of the image and the right eye its right half, such as a 3D video side by side. |
+
+#### The enum `Session.Handedness` of xr
+
+The hand that holds a source of input.
+
+| Value | Description |
+| --- | --- |
+| `none` | No hand, such as the gaze of the person or a finger on the screen of a phone. |
+| `left` | The left hand. |
+| `right` | The right hand. |
+
+#### The enum `Session.TargetRayMode` of xr
+
+Where the ray that a source of input aims with comes from.
+
+| Value | Description |
+| --- | --- |
+| `gaze` | The head of the person, along the direction that it faces. |
+| `trackedPointer` | A controller or a hand that the runtime tracks, along the direction that it points. |
+| `screen` | A finger on the screen of a phone that shows the session, from the camera through the place it touches. |
+| `transientPointer` | A pointer that exists only while the person acts with it, such as a pinch that the system aims with the eyes, whose ray starts where the system decides. |
 
 #### The enum `Session.ColorFormat` of xr
 
@@ -5466,6 +5491,25 @@ Where a space is in another one.
 | --- | --- | --- |
 | `tracked` | `bool` | Whether the runtime tracks the space now, while a space that it lost keeps the pose it had last. |
 | `pose` | `struct<Pose>` | The place and the turn of the space in the other one. |
+
+#### The struct `Session.InputSource` of xr
+
+The state of a source of input, such as a controller, a hand, the gaze or a finger on a screen, at the moment that the frame of `beginFrame` shows, whose buttons follow the standard mapping of XR controllers: the trigger, the squeeze, the touchpad, the thumbstick, the primary and the secondary buttons of the face and the menu button.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `u64` | The number of the source, which stays the same while the source is there and which no other source of the session takes. |
+| `handedness` | `enum<Handedness>` | The hand that holds the source. |
+| `targetRayMode` | `enum<TargetRayMode>` | Where its ray comes from. |
+| `aim` | `struct<Location>` | Where its ray is in the space of the session, which starts at the place of the pose and points along the negative z axis of its turn. |
+| `hasGrip` | `bool` | Whether the source is held, such as a controller or a hand, so it has a grip. |
+| `grip` | `struct<Location>` | Where the hand that holds the source is in the space of the session, which a model of the controller or the hand is drawn at, while a source without a grip reports the pose of its ray. |
+| `trigger` | `f32` | How far the trigger is pressed, from 0 to 1, which is the primary action of the source, such as the select of a pinch, a gaze or a tap on the screen. |
+| `squeeze` | `f32` | How far the squeeze, the grip button of a controller or the grab of a hand, is pressed, from 0 to 1. |
+| `thumbstick` | `vec2` | The thumbstick, with x to the right and y up, from -1 to 1. |
+| `touchpad` | `vec2` | The place of the thumb on the touchpad, with x to the right and y up, from -1 to 1. |
+| `buttons` | `u32` | The buttons that are down, one bit each: 1 the trigger, 2 the squeeze, 4 the touchpad, 8 the thumbstick, 16 the primary button, 32 the secondary button and 64 the menu button. |
+| `touches` | `u32` | The buttons that a finger touches, with the bits of `buttons`, on a source whose buttons sense a touch. |
 
 ### `haylen.xr.Runtimes`
 

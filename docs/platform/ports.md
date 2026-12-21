@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 35
+  CONTRACT 36
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -117,7 +117,7 @@ A port with `SDK ON` installs the SDK of its platform like any other platform, w
 ```json
 {
   "platform": "console",
-  "contract": 35,
+  "contract": 36,
   "capabilities": ["dynamicLibraries"],
   "hostTools": ["port-shaders"],
   "appFunction": "console_add_app",
@@ -241,7 +241,7 @@ port::Process::start(std::move(runtime));
 | `haylen.platform.TurnScreen` | A platform whose system may turn and resize the window of an app with the device and the person, whatever orientations the app takes, as iPadOS and the large screens of Android do: whether the system leaves the shape of the window free now, whether the window fills its screen, and the screen that asks the person to turn the device, which the engine shows while such a window fills its screen in the shape of the other orientation than the one of the app, through a `platform::TurnScreenProvider`. | Windows that take the orientations of the app, as the windows of phones do. |
 | `haylen.platform.Window` | The window that the app draws into: the size and scale of its framebuffer, fullscreen on the display and in the mode of a `FullscreenTarget` that the engine found among the displays, which answers with a `haylen.platform.Answer`, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap, through a `platform::WindowProvider`. | Required, since the player starts no app without it. |
 | `haylen.platform.WindowSize` | The size that the app asks for a window without a desktop to place it on, such as a window of visionOS in the space around the person, through a `platform::WindowSizeProvider`. | A window that fills its screen and keeps its size, unless `haylen.platform.Desktop` places it. |
-| `haylen.xr.SystemRuntime` | The runtime of XR of the system, such as the headset of a console, which the engine adds to the registry `haylen.xr.Runtimes` after its runtime `inline`, through an `xr::SystemRuntimeProvider` whose `getRuntime` hands a `haylen.xr.Runtime`, as [the guide of XR](../xr/xr.md#runtimes) describes. | Only the runtime `inline` and the runtimes of plugins run sessions. |
+| `haylen.xr.SystemRuntime` | The runtime of XR of the system, such as the headset of a console, which the engine adds to the registry `haylen.xr.Runtimes` after its runtime `inline`, through an `xr::SystemRuntimeProvider` whose `getRuntime` hands a `haylen.xr.Runtime`, whose sessions report their views, the images and composition layers they show and their sources of input, as [the guide of XR](../xr/xr.md#runtimes) describes. | Only the runtime `inline` and the runtimes of plugins run sessions. |
 
 ### The package that ships with the app
 

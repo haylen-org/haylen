@@ -16,7 +16,9 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "runtime/web/xr/Runtime.hpp"
 
 // clang-format off
@@ -135,6 +137,19 @@ EM_JS(int, haylen_js_xr_remove_layer, (double id, double layer), {
     return Module.haylenRuntime.page.xr.removeLayer(id, layer);
 });
 
+// The sources of input exist only inside the animation frame of the session, so the page answers -1 outside one.
+EM_JS(int, haylen_js_xr_inputs, (double id, double* values, int capacity), {
+    return Module.haylenRuntime.page.xr.inputs(id, HEAPF64.subarray(values >> 3, (values >> 3) + capacity * 28));
+});
+
+EM_JS(char*, haylen_js_xr_input_profile, (double id, double input), {
+    return stringToNewUTF8(Module.haylenRuntime.page.xr.inputProfile(id, input));
+});
+
+EM_JS(int, haylen_js_xr_pulse, (double id, double input, double strength, double milliseconds), {
+    return Module.haylenRuntime.page.xr.pulse(id, input, strength, milliseconds);
+});
+
 EM_JS(void, haylen_js_xr_end, (double id), {
     Module.haylenRuntime.page.xr.end(id);
 });
@@ -154,6 +169,8 @@ haylen::xr::SessionClient::Frame Session::beginFrame() {
     const int count = haylen_js_xr_views(static_cast<double>(id), values.data(), static_cast<int>(kMaxViews));
     viewCount = count > 0 ? static_cast<std::uint32_t>(count) : 0;
     const double time = haylen_js_xr_time(static_cast<double>(id)) / 1000.0;
+    const int inputs = haylen_js_xr_inputs(static_cast<double>(id), inputValues.data(), static_cast<int>(kMaxInputs));
+    inputCount = inputs > 0 ? static_cast<std::uint32_t>(inputs) : 0;
     return {.displayTime = time, .shouldRender = viewCount > 0, .viewCount = viewCount};
 }
 
@@ -262,6 +279,61 @@ void Session::setFoveation(float level) {
     if (haylen_js_xr_set_foveation(static_cast<double>(id), level) == 0) {
         throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The layer of this session of WebXR has no fixed foveation on this device.");
     }
+}
+
+// The page writes each source as its number, its hand, its ray, its aim and its grip as a tracked flag and a pose of seven numbers each, the flag of the grip between them, the trigger, the squeeze, the thumbstick, the touchpad and the bits of the buttons and the touches.
+haylen::xr::SessionClient::InputSource Session::getInputSource(std::uint32_t index) {
+    const double* input = findInput(index);
+    haylen::xr::SessionClient::InputSource source;
+    source.id = static_cast<std::uint64_t>(input[0]);
+    source.handedness = static_cast<haylen::xr::SessionClient::Handedness>(input[1]);
+    source.targetRayMode = static_cast<haylen::xr::SessionClient::TargetRayMode>(input[2]);
+    source.aim = readLocation(input + 3);
+    source.hasGrip = input[11] != 0.0;
+    source.grip = readLocation(input + 12);
+    source.trigger = static_cast<float>(input[20]);
+    source.squeeze = static_cast<float>(input[21]);
+    source.thumbstick = {static_cast<float>(input[22]), static_cast<float>(input[23])};
+    source.touchpad = {static_cast<float>(input[24]), static_cast<float>(input[25])};
+    source.buttons = static_cast<std::uint32_t>(input[26]);
+    source.touches = static_cast<std::uint32_t>(input[27]);
+    return source;
+}
+
+std::string_view Session::getInputProfile(std::uint32_t index) {
+    const double* input = findInput(index);
+    const std::unique_ptr<char, decltype(&std::free)> text(haylen_js_xr_input_profile(static_cast<double>(id), input[0]), &std::free);
+    profile.assign(text.get());
+    return profile;
+}
+
+void Session::pulse(std::uint64_t input, float strength, float seconds) {
+    if (!(strength >= 0.0F && strength <= 1.0F) || !(seconds >= 0.0F)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A pulse of a source of input of WebXR needs a strength from 0 to 1 and seconds of 0 or more.");
+    }
+
+    const int answer = haylen_js_xr_pulse(static_cast<double>(id), static_cast<double>(input), strength, static_cast<double>(seconds) * 1000.0);
+    if (answer == -1) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The session of WebXR has no source of input " + std::to_string(input) + ".");
+    }
+
+    if (answer == 0) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The source of input " + std::to_string(input) + " of the session of WebXR has no motor that the browser runs.");
+    }
+}
+
+haylen::xr::SessionClient::Location Session::readLocation(const double* numbers) noexcept {
+    const math::Vec3 position{static_cast<float>(numbers[1]), static_cast<float>(numbers[2]), static_cast<float>(numbers[3])};
+    const math::Quat orientation{static_cast<float>(numbers[4]), static_cast<float>(numbers[5]), static_cast<float>(numbers[6]), static_cast<float>(numbers[7])};
+    return {.tracked = numbers[0] != 0.0, .pose = {.position = position, .orientation = orientation}};
+}
+
+const double* Session::findInput(std::uint32_t index) const {
+    if (index >= inputCount) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "The frame of the session of WebXR has no source of input " + std::to_string(index) + ".");
+    }
+
+    return inputValues.data() + static_cast<std::size_t>(index) * kInputNumbers;
 }
 
 // A browser without the feature `layers` answers 0, so the engine draws the layer into the views itself.

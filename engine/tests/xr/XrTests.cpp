@@ -10,6 +10,8 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/input/DevicesClient.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
@@ -181,6 +183,75 @@ TEST_F(XrTest, ScalesTheViewsAndCountsTheFramesThatShowLate) {
     EXPECT_EQ(session->getFrameStats().frames, 3U);
     EXPECT_EQ(session->getFrameStats().missedFrames, 3U);
     EXPECT_NEAR(session->getFrameStats().frameSeconds, 0.05, 1e-9);
+}
+
+// Each source of input is an input device of its hand that the action map reads in the frame the runtime reports it, which keeps its profile while it stays, rumbles through the motor of the source and leaves with the source, and a session without sources adds no device.
+TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    const input::Input& input = engine.getService<input::Input>();
+    test::TestXrRuntime runtime;
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(Session::State::Focused);
+    ASSERT_TRUE(opening.has_value());
+    const std::shared_ptr<Session> session = opening->session;
+    ASSERT_NE(session, nullptr);
+
+    fixture.frames(1);
+    EXPECT_TRUE(session->getInputSources().empty());
+    EXPECT_TRUE(input.getDevices().empty());
+    EXPECT_FALSE(input.findControl("<xrRightHand>/trigger"));
+
+    const SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.1F, -0.3F}, .orientation = math::Quat::identity()}};
+    SessionClient::InputSource right{.id = 7, .handedness = Session::Handedness::Right, .targetRayMode = Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .trigger = 0.75F, .thumbstick = {0.5F, -1.0F}, .buttons = Session::kTrigger | Session::kPrimary, .touches = Session::kThumbstick};
+    const SessionClient::InputSource gaze{.id = 9, .handedness = Session::Handedness::None, .targetRayMode = Session::TargetRayMode::Gaze, .aim = held};
+    runtime.inputs = {{.state = right, .profile = "oculus-touch-v3"}, {.state = gaze, .profile = ""}};
+    fixture.frames(1);
+    ASSERT_EQ(session->getInputSources().size(), 2U);
+    const Session::InputSource& source = session->getInputSources()[0];
+    EXPECT_EQ(source.profile, "oculus-touch-v3");
+    EXPECT_TRUE(source.state.hasGrip);
+    EXPECT_FLOAT_EQ(source.state.grip.pose.position.y, 1.1F);
+    const input::DeviceState* device = input.findDevice(source.device);
+    ASSERT_NE(device, nullptr);
+    EXPECT_EQ(device->layout, "xrRightHand");
+    EXPECT_EQ(device->name, "oculus-touch-v3");
+    ASSERT_EQ(input.getDevices().size(), 2U);
+    EXPECT_EQ(input.getDevices()[1].layout, "xrPointer");
+    const std::optional<input::Input::ControlValue> trigger = input.findControl("<xrRightHand>/trigger");
+    ASSERT_TRUE(trigger.has_value());
+    EXPECT_FLOAT_EQ(trigger->value.x, 0.75F);
+    const std::optional<input::Input::ControlValue> stick = input.findControl("<xrRightHand>/thumbstick");
+    ASSERT_TRUE(stick.has_value());
+    EXPECT_FLOAT_EQ(stick->value.y, -1.0F);
+    EXPECT_TRUE(input.isControlPressed("<xrRightHand>/primary"));
+    EXPECT_TRUE(input.isControlDown("<xrRightHand>/thumbstickTouch"));
+    EXPECT_FALSE(input.isControlDown("<xrRightHand>/secondary"));
+    EXPECT_FALSE(input.findControl("<xrLeftHand>/trigger"));
+
+    const HaylenHandle kept = source.device;
+    engine.getClient<input::DevicesClient>().rumble(kept, 0.25F, 0.5F, 0.1F);
+    ASSERT_EQ(runtime.pulses.size(), 1U);
+    EXPECT_EQ(runtime.pulses[0].input, 7U);
+    EXPECT_FLOAT_EQ(runtime.pulses[0].strength, 0.5F);
+
+    right.buttons = 0;
+    runtime.inputs = {{.state = right, .profile = "oculus-touch-v3"}};
+    fixture.frames(1);
+    ASSERT_EQ(session->getInputSources().size(), 1U);
+    EXPECT_EQ(session->getInputSources()[0].device, kept);
+    EXPECT_TRUE(input.isControlReleased("<xrRightHand>/primary"));
+    ASSERT_EQ(input.getDevices().size(), 1U);
+
+    session->close();
+    provided->report(Session::State::Ended);
+    EXPECT_TRUE(session->getInputSources().empty());
+    fixture.frames(1);
+    EXPECT_TRUE(input.getDevices().empty());
 }
 
 // A session whose owner ended lets its runtime go in the next frame, and nothing of it stays with the engine.

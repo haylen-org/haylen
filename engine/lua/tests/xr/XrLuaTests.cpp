@@ -3,11 +3,14 @@
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/xr/RuntimesClient.hpp"
+#include "haylen/xr/Session.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestXrRuntime.hpp"
 
 namespace haylen::lua::xr {
 
-// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state and views, the events of its states and the refusals of the runtimes.
+// The Lua face of XR: the support of a mode, the session that `requestSessionAsync` answers with its state, views, layers and sources of input, the events of its states and the refusals of the runtimes.
 class XrLuaTest : public ::testing::Test {};
 
 TEST_F(XrLuaTest, OpensAnInlineSessionAndReadsItsViewInTheFrame) {
@@ -100,6 +103,39 @@ TEST_F(XrLuaTest, RefusesAnImmersiveModeAndEndsASessionWithItsOwner) {
     EXPECT_EQ(fixture.lua("return session.state"), "ended");
     EXPECT_NE(fixture.lua("xr.requestSessionAsync({mode = 'mixed'})").find("mixed"), std::string::npos);
     EXPECT_NE(fixture.lua("xr.requestSessionAsync({timeout = 2})").find("Unknown option \"timeout\"."), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A controller reports its poses through the session and its buttons and sticks through the action map, rumbles as an input device and leaves both once the person puts it away.
+TEST_F(XrLuaTest, ReadsTheSourcesOfInputOfASession) {
+    test::LuaFixture fixture;
+    test::TestXrRuntime runtime;
+    runtime.grant(haylen::xr::Session::Mode::ImmersiveVr);
+    static_cast<void>(fixture.engine().getClient<haylen::xr::RuntimesClient>().add(runtime.getClient(), 0));
+    const haylen::xr::SessionClient::Location held{.tracked = true, .pose = {.position = {-0.2F, 1.0F, -0.4F}, .orientation = math::Quat::identity()}};
+    runtime.inputs = {{.state = {.id = 3, .handedness = haylen::xr::Session::Handedness::Left, .targetRayMode = haylen::xr::Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .squeeze = 1.0F, .buttons = haylen::xr::Session::kSqueeze}, .profile = "generic-trigger-squeeze-thumbstick"}};
+    // clang-format off
+    fixture.runLua(R"(
+        xr, async, input = require('haylen.xr'), require('async'), require('haylen.input')
+        async.spawn(function() session = xr.requestSessionAsync({mode = 'immersiveVr'}):await() end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&runtime] { return runtime.getSession() != nullptr; }));
+    test::TestXrRuntime::Session* provided = runtime.getSession();
+    ASSERT_NE(provided, nullptr);
+    provided->report(haylen::xr::Session::State::Focused);
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.inputSources") == "1"; }));
+    EXPECT_EQ(fixture.lua("local source = session.inputSources[1] return source.id .. ' ' .. source.handedness .. ' ' .. source.targetRayMode .. ' ' .. source.profile .. ' ' .. tostring(source.grip.tracked) .. ' ' .. tostring(source.aim.position)"), "3 left trackedPointer generic-trigger-squeeze-thumbstick true Vec3(-0.2, 1.0, -0.4)");
+    EXPECT_EQ(fixture.lua("return input.control('<xrLeftHand>/squeeze') .. ' ' .. tostring(input.controlDown('<xrLeftHand>/squeeze')) .. ' ' .. tostring(input.control('<xrRightHand>/trigger'))"), "1.0 true nil");
+    fixture.runLua("input.rumbleDevice(session.inputSources[1].device, {low = 0.4, seconds = 0.2})");
+    ASSERT_EQ(runtime.pulses.size(), 1U);
+    EXPECT_FLOAT_EQ(runtime.pulses[0].strength, 0.4F);
+
+    runtime.inputs.clear();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return #session.inputSources .. ' ' .. tostring(input.control('<xrLeftHand>/squeeze'))"), "0 nil");
+    fixture.runLua("session:close()");
+    provided->report(haylen::xr::Session::State::Ended);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

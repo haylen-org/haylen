@@ -601,6 +601,8 @@ void report(const haylen::input::DevicesClient& devices, HaylenHandle wheel, flo
 
 A layout that is no word in camel case, a device without controls, a control named twice or a kind that the contract does not know fails `add` with `invalid`. A value of a control that the device does not have or a value that is not finite fails `write` with `invalid`, and a device that left fails every call with `stale`.
 
+The controllers, the hands and the other sources of input of a session of XR are such devices, of the layouts `xrLeftHand`, `xrRightHand` and `xrPointer`, so `<xrRightHand>/trigger` binds the trigger of the right controller, as the [XR guide](../xr/xr.md#sources-of-input) lists.
+
 ### Virtual gamepads
 
 A virtual gamepad is a gamepad that code writes instead of a controller. The app reads it as any gamepad, so the action map, the users, the focus of the UI and every function of gamepads work with it unchanged. It suits a phone that serves as the controller of a game on a TV, a controller that arrives over the network, a tutorial or a demo that plays by itself and a playtest that runs on the headless player. Lua adds one with [`input.addGamepad`](../lua-api/input.md#inputaddgamepadoptions), and a plugin of any language through the service `haylen.input.VirtualGamepads` of the [contract](../reference/contract.md).

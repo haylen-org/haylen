@@ -6,6 +6,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/xr/RuntimesClient.hpp"
 #include "haylen/xr/SystemRuntimeClient.hpp"
 
@@ -18,13 +19,14 @@ void XrPlugin::define(core::PluginDefinition& definition) {
     definition.provide(RuntimesClient::kName, xr.getObject());
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(SystemRuntimeClient::kName, systemObject, core::PluginDefinition::Need::Optional);
+    definition.require(input::DevicesClient::kName, devicesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&XrPlugin::followRuntimes>(core::Stages::kPlatform);
-    definition.hook<&XrPlugin::beginFrames>(core::Stages::kPreUpdate);
+    definition.hook<&XrPlugin::beginFrames>(core::Stages::kInput, {.before = {"haylen.input"}});
     definition.hook<&XrPlugin::endFrames>(core::Stages::kEndFrame);
 }
 
 void XrPlugin::start(core::Engine& engine) {
-    xr.start(engine, core::LifetimesClient(lifetimesObject));
+    xr.start(engine, core::LifetimesClient(lifetimesObject), input::DevicesClient(devicesObject));
     inlineRuntime = std::make_unique<InlineRuntime>(engine);
     inlineHandle = xr.add(inlineRuntime->getClient(), 0);
     const SystemRuntimeClient system(systemObject);

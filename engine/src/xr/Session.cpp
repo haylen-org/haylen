@@ -1,5 +1,7 @@
 #include "haylen/xr/Session.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
@@ -8,11 +10,28 @@
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/input/ControlKind.hpp"
+#include "xr/InputDevice.hpp"
 
 namespace haylen::xr {
 
+Session::Session(Mode value, Space place, std::string name, core::Lifetime holder, graphics::Device& device, input::DevicesClient registry) : mode(value), space(place), runtime(std::move(name)), owner(std::move(holder)), graphics(device), images(device), devices(registry) {}
+
 Session::~Session() {
     release();
+}
+
+std::string_view Session::getInputLayout(Handedness handedness) noexcept {
+    switch (handedness) {
+    case Handedness::Left:
+        return "xrLeftHand";
+    case Handedness::Right:
+        return "xrRightHand";
+    case Handedness::None:
+        break;
+    }
+
+    return "xrPointer";
 }
 
 bool Session::isRunning() const noexcept {
@@ -176,6 +195,7 @@ void Session::apply(const SessionClient::Event& event) {
         targets.clear();
         shown = false;
         readLayers();
+        dropInputs();
     }
 
     if (listener) {
@@ -201,7 +221,84 @@ void Session::beginFrame() {
     }
 
     readLayers();
+    readInputs();
     begun = true;
+}
+
+// Each source keeps its profile and its input device while the runtime lists it, so a frame reads the profile and adds a device only for a source that arrived, and reuses the storage of the frame before.
+void Session::readInputs() {
+    const std::uint32_t count = client.getInputCount();
+    arriving.resize(count);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        InputSource& source = arriving[index];
+        source.state = client.getInputSource(index);
+        const auto known = std::ranges::find(inputs, source.state.id, [](const InputSource& entry) { return entry.state.id; });
+        if (known != inputs.end()) {
+            source.profile.swap(known->profile);
+            source.device = std::exchange(known->device, 0);
+        } else {
+            source.profile.assign(client.getInputProfile(index));
+            source.device = 0;
+            addInputDevice(source);
+        }
+
+        writeInputDevice(source);
+    }
+
+    for (const InputSource& gone : inputs) {
+        removeInputDevice(gone.device);
+    }
+
+    inputs.swap(arriving);
+}
+
+// The controls follow the standard mapping of XR controllers, so the action map binds `<xrRightHand>/trigger` on every runtime.
+void Session::addInputDevice(InputSource& source) {
+    if (!devices.isPresent()) {
+        return;
+    }
+
+    using Control = input::DevicesClient::Control;
+    using Kind = input::ControlKind;
+    const std::array<HaylenInputDevicesControl, kInputControls> controls{
+        Control::toC({.name = "trigger", .kind = Kind::Button}), Control::toC({.name = "squeeze", .kind = Kind::Button}), Control::toC({.name = "thumbstick", .kind = Kind::Vector2}), Control::toC({.name = "touchpad", .kind = Kind::Vector2}), Control::toC({.name = "thumbstickPress", .kind = Kind::Button}), Control::toC({.name = "touchpadPress", .kind = Kind::Button}), Control::toC({.name = "primary", .kind = Kind::Button}), Control::toC({.name = "secondary", .kind = Kind::Button}), Control::toC({.name = "menu", .kind = Kind::Button}), Control::toC({.name = "triggerTouch", .kind = Kind::Button}), Control::toC({.name = "thumbstickTouch", .kind = Kind::Button}), Control::toC({.name = "touchpadTouch", .kind = Kind::Button}), Control::toC({.name = "primaryTouch", .kind = Kind::Button}), Control::toC({.name = "secondaryTouch", .kind = Kind::Button}),
+    };
+
+    auto device = std::make_unique<InputDevice>(client, source.state.id);
+    const std::string_view name = source.profile.empty() ? getInputLayout(source.state.handedness) : std::string_view(source.profile);
+    source.device = devices.add(device->getClient(), {.layout = getInputLayout(source.state.handedness), .name = name, .controls = controls}, 0);
+    inputDevices.emplace(source.device, std::move(device));
+}
+
+void Session::writeInputDevice(const InputSource& source) {
+    if (source.device == 0) {
+        return;
+    }
+
+    const SessionClient::InputSource& reported = source.state;
+    const auto bit = [](std::uint32_t bits, std::uint32_t button) { return (bits & button) != 0 ? 1.0F : 0.0F; };
+    const auto value = [](std::uint32_t control, math::Vec4 numbers) { return input::DevicesClient::Value::toC({.control = control, .value = numbers}); };
+    const std::array<HaylenInputDevicesValue, kInputControls> values{
+        value(0, {reported.trigger, 0.0F, 0.0F, 0.0F}), value(1, {reported.squeeze, 0.0F, 0.0F, 0.0F}), value(2, {reported.thumbstick.x, reported.thumbstick.y, 0.0F, 0.0F}), value(3, {reported.touchpad.x, reported.touchpad.y, 0.0F, 0.0F}), value(4, {bit(reported.buttons, kThumbstick), 0.0F, 0.0F, 0.0F}), value(5, {bit(reported.buttons, kTouchpad), 0.0F, 0.0F, 0.0F}), value(6, {bit(reported.buttons, kPrimary), 0.0F, 0.0F, 0.0F}), value(7, {bit(reported.buttons, kSecondary), 0.0F, 0.0F, 0.0F}), value(8, {bit(reported.buttons, kMenu), 0.0F, 0.0F, 0.0F}), value(9, {bit(reported.touches, kTrigger), 0.0F, 0.0F, 0.0F}), value(10, {bit(reported.touches, kThumbstick), 0.0F, 0.0F, 0.0F}), value(11, {bit(reported.touches, kTouchpad), 0.0F, 0.0F, 0.0F}), value(12, {bit(reported.touches, kPrimary), 0.0F, 0.0F, 0.0F}), value(13, {bit(reported.touches, kSecondary), 0.0F, 0.0F, 0.0F}),
+    };
+    devices.write(source.device, values);
+}
+
+void Session::removeInputDevice(HaylenHandle device) noexcept {
+    if (device == 0) {
+        return;
+    }
+
+    devices.remove(device);
+    inputDevices.erase(device);
+}
+
+void Session::dropInputs() noexcept {
+    for (const InputSource& source : inputs) {
+        removeInputDevice(source.device);
+    }
+
+    inputs.clear();
 }
 
 // A composed layer draws into the image that the runtime hands out for the frame, and into none while the person sees nothing of it.
@@ -249,6 +346,7 @@ void Session::release() noexcept {
     }
 
     dropLayers();
+    dropInputs();
     images.clear();
     std::exchange(client, {}).release();
     listener = {};

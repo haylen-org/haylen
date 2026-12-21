@@ -17,6 +17,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/TypeBuilder.hpp"
+#include "haylen/input/DevicesClient.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimesProvider.hpp"
@@ -78,7 +79,7 @@ class Xr final : public RuntimesProvider {
     void remove(HaylenHandle runtime) override;
 
     // The plugin calls these once it starts and stops, as the frames begin and end, and once a frame went by, so the sessions whose owners ended let their runtimes go.
-    void start(core::Engine& engine, core::LifetimesClient lifetimes);
+    void start(core::Engine& engine, core::LifetimesClient lifetimes, input::DevicesClient inputDevices);
     void stop() noexcept;
     void beginFrames();
     void endFrames();
@@ -112,6 +113,7 @@ class Xr final : public RuntimesProvider {
     [[nodiscard]] std::vector<RuntimeClient> getOrder() const;
 
     core::Engine* engine = nullptr;
+    input::DevicesClient devices;
     std::optional<core::ContractRegistry<RuntimeClient>> runtimes;
     std::vector<HaylenHandle> order;
     std::vector<std::shared_ptr<Session>> sessions;

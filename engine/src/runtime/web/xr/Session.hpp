@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "haylen/core/ContractCallback.hpp"
@@ -26,6 +27,10 @@ class Session final : public haylen::xr::SessionProvider {
 
     // The floats of the shape of a layer as the page reads them: the position, the orientation, the width and the height of a quad, the radius, the central angle and the aspect ratio of a cylinder, and the central horizontal, upper vertical and lower vertical angles of an equirect.
     static constexpr std::size_t kLayerFloats = 15;
+
+    // The numbers of each source of input that the page writes, and the sources that a frame reads at most.
+    static constexpr std::size_t kInputNumbers = 28;
+    static constexpr std::size_t kMaxInputs = 8;
 
     // The frames after which the page lets go of the name of an image that no frame handed out since then.
     static constexpr std::uint64_t kNamedFrames = 4;
@@ -52,6 +57,14 @@ class Session final : public haylen::xr::SessionProvider {
     void updateLayer(std::uint64_t layer, const haylen::xr::SessionClient::LayerShape& shape) override;
     [[nodiscard]] haylen::xr::SessionClient::Target getLayerTarget(std::uint64_t layer, std::uint32_t face) override;
     void removeLayer(std::uint64_t layer) override;
+
+    [[nodiscard]] std::uint32_t getInputCount() noexcept override {
+        return inputCount;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::InputSource getInputSource(std::uint32_t index) override;
+    [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override;
+    void pulse(std::uint64_t input, float strength, float seconds) override;
     void close() noexcept override;
     void release() noexcept override;
 
@@ -59,6 +72,8 @@ class Session final : public haylen::xr::SessionProvider {
 
   private:
     [[nodiscard]] haylen::xr::SessionClient::Target readTarget(std::uint64_t layer, std::uint32_t index, std::string_view absent);
+    [[nodiscard]] const double* findInput(std::uint32_t index) const;
+    [[nodiscard]] static haylen::xr::SessionClient::Location readLocation(const double* numbers) noexcept;
     [[nodiscard]] static std::array<float, kLayerFloats> toFloats(const haylen::xr::SessionClient::LayerShape& shape) noexcept;
 
     Runtime& runtime;
@@ -67,6 +82,9 @@ class Session final : public haylen::xr::SessionProvider {
     haylen::xr::SessionClient::State state = haylen::xr::SessionClient::State::Idle;
     std::array<float, kViewFloats * kMaxViews> values{};
     std::uint32_t viewCount = 0;
+    std::array<double, kInputNumbers * kMaxInputs> inputValues{};
+    std::uint32_t inputCount = 0;
+    std::string profile;
     std::uint64_t frames = 0;
 };
 

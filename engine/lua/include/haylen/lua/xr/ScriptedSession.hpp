@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `962207eee2f29bd9c09a0ca2c234e6616505742719117efc102e4b72a7bc652f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `48aaf7e372e629da15f7bafdb546fb5f2ebbecc8c8400d1943e9a95865b7e6f3`.
 #pragma once
 
 #include <exception>
@@ -131,6 +131,57 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         });
         // clang-format on
         return result;
+    }
+
+    [[nodiscard]] std::uint32_t getInputCount() noexcept override {
+        std::uint32_t result{};
+        try {
+            // clang-format off
+            runMethod("getInputCount", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    [[nodiscard]] haylen::xr::SessionClient::InputSource getInputSource(std::uint32_t index) override {
+        haylen::xr::SessionClient::InputSource result{};
+        // clang-format off
+        runMethod("getInputSource", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = readXrSessionInputSource(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getInputProfile(std::uint32_t index) override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getInputProfile", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, index);
+            callMethod(L, 1, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    void pulse(std::uint64_t input, float strength, float seconds) override {
+        // clang-format off
+        runMethod("pulse", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, input);
+            haylen::lua::Stack::push(L, strength);
+            haylen::lua::Stack::push(L, seconds);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
     }
 
     void endFrame() override {
@@ -312,6 +363,73 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         return result;
     }
 
+    [[nodiscard]] static haylen::xr::SessionClient::InputSource readXrSessionInputSource(lua_State* L, int index) {
+        luaL_checktype(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::xr::SessionClient::InputSource result;
+        lua_getfield(L, table, "id");
+        if (!lua_isnil(L, -1)) {
+            result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "handedness");
+        if (!lua_isnil(L, -1)) {
+            result.handedness = haylen::lua::Stack::read<haylen::xr::SessionClient::Handedness>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "targetRayMode");
+        if (!lua_isnil(L, -1)) {
+            result.targetRayMode = haylen::lua::Stack::read<haylen::xr::SessionClient::TargetRayMode>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "aim");
+        if (!lua_isnil(L, -1)) {
+            result.aim = readXrSessionLocation(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "hasGrip");
+        if (!lua_isnil(L, -1)) {
+            result.hasGrip = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "grip");
+        if (!lua_isnil(L, -1)) {
+            result.grip = readXrSessionLocation(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "trigger");
+        if (!lua_isnil(L, -1)) {
+            result.trigger = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "squeeze");
+        if (!lua_isnil(L, -1)) {
+            result.squeeze = haylen::lua::Stack::read<float>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "thumbstick");
+        if (!lua_isnil(L, -1)) {
+            result.thumbstick = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "touchpad");
+        if (!lua_isnil(L, -1)) {
+            result.touchpad = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "buttons");
+        if (!lua_isnil(L, -1)) {
+            result.buttons = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "touches");
+        if (!lua_isnil(L, -1)) {
+            result.touches = haylen::lua::Stack::read<std::uint32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        return result;
+    }
+
     [[nodiscard]] static haylen::xr::SessionClient::Location readXrSessionLocation(lua_State* L, int index) {
         luaL_checktype(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -439,6 +557,8 @@ class ScriptedSession final : public haylen::xr::SessionProvider, public haylen:
         lua_pop(L, 1);
         return result;
     }
+
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::xr

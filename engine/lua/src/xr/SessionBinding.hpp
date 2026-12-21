@@ -29,6 +29,7 @@ class SessionBinding final {
     static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
 
     static void pushPose(lua_State* L, const haylen::xr::Session::Pose& pose);
+    static void pushLocation(lua_State* L, const haylen::xr::Session::Location& location);
 
     static int mode(lua_State* L);
     static int space(lua_State* L);
@@ -41,6 +42,7 @@ class SessionBinding final {
     static int frameRate(lua_State* L);
     static int frameRates(lua_State* L);
     static int locate(lua_State* L);
+    static int inputSources(lua_State* L);
     static int requestFrameRate(lua_State* L);
     static int requestViewScale(lua_State* L);
     static int foveation(lua_State* L);
