@@ -59,7 +59,7 @@ struct Device::Native {
     static constexpr std::size_t kUploadRingSize = 256 * 1024;
 
     // The entries of the texture argument table of the Apple2 and Apple3 families.
-    static constexpr int kLegacyTextureBindings = 31;
+    static constexpr int kApple2TextureBindings = 31;
 
     // The id of a debug group pushed into the command buffer, and of one pushed while a pass that records nothing was open.
     static constexpr std::uint32_t kCommandBufferGroup = 0;
@@ -257,7 +257,7 @@ Device::Native::Native(id<MTLDevice> metal, int swapchainSamples, bool debug) : 
     }
 
     if ([metal supportsFamily:MTLGPUFamilyApple1] && ![metal supportsFamily:MTLGPUFamilyApple4]) {
-        textureBindings = kLegacyTextureBindings;
+        textureBindings = kApple2TextureBindings;
     }
 #endif
 

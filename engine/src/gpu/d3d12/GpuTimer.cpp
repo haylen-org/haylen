@@ -1,11 +1,11 @@
-#include "gpu/d3d12/FrameTimer.hpp"
+#include "gpu/d3d12/GpuTimer.hpp"
 
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/HResult.hpp"
 
 namespace haylen::gpu::d3d12 {
 
-FrameTimer::FrameTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false) {
+GpuTimer::GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames) : measured(frames, false), transferred(frames, false) {
     const D3D12_QUERY_HEAP_DESC heap{.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = static_cast<UINT>(frames * kTimestamps), .NodeMask = 0};
     direct3d::HResult::check(device.CreateQueryHeap(&heap, IID_PPV_ARGS(queries.GetAddressOf())), "create the timestamp queries of the frames");
 
@@ -29,18 +29,18 @@ FrameTimer::FrameTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::siz
     frequency = static_cast<double>(ticks);
 }
 
-void FrameTimer::begin(ID3D12GraphicsCommandList& list, std::size_t frame) {
+void GpuTimer::begin(ID3D12GraphicsCommandList& list, std::size_t frame) {
     transferred[frame] = false;
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps + 1));
 }
 
-void FrameTimer::beginTransfers(ID3D12GraphicsCommandList& list, std::size_t frame) {
+void GpuTimer::beginTransfers(ID3D12GraphicsCommandList& list, std::size_t frame) {
     transferred[frame] = true;
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, static_cast<UINT>(frame * kTimestamps));
 }
 
 // The commands run after the transfers on the same queue, so they resolve the timestamps of both lists, and a frame without transfers resolves only its own two.
-void FrameTimer::end(ID3D12GraphicsCommandList& list, std::size_t frame) {
+void GpuTimer::end(ID3D12GraphicsCommandList& list, std::size_t frame) {
     const auto first = static_cast<UINT>(frame * kTimestamps);
     list.EndQuery(queries.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first + 2);
     const UINT resolved = transferred[frame] ? first : first + 1;
@@ -48,7 +48,7 @@ void FrameTimer::end(ID3D12GraphicsCommandList& list, std::size_t frame) {
     measured[frame] = true;
 }
 
-void FrameTimer::collect(std::size_t frame) {
+void GpuTimer::collect(std::size_t frame) {
     if (!measured[frame] || frequency <= 0.0) {
         return;
     }

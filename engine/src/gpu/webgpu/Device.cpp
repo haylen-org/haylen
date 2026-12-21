@@ -9,7 +9,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/webgpu/BufferReadback.hpp"
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 #include "gpu/webgpu/ImageReadback.hpp"
 #include "haylen/gpu/ContractError.hpp"
 #include "platform/BoundaryGuard.hpp"
@@ -26,7 +26,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
 
 Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
     if (connection->hasFeature(WGPUFeatureName_TimestampQuery)) {
-        timer = std::make_unique<FrameTimer>(device);
+        timer = std::make_unique<GpuTimer>(device);
     }
 
     countedGeneration = generation;
@@ -197,8 +197,8 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const std::size_t size = description.size;
 
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
-    descriptor.usage = Conversion::toBufferUsage(desc.usage) | (desc.update == BufferUpdate::Immutable ? WGPUBufferUsage_None : WGPUBufferUsage_CopyDst);
+    descriptor.label = Conversions::toText(desc.label);
+    descriptor.usage = Conversions::toBufferUsage(desc.usage) | (desc.update == BufferUpdate::Immutable ? WGPUBufferUsage_None : WGPUBufferUsage_CopyDst);
     descriptor.size = alignTo(size, 4);
     descriptor.mappedAtCreation = !desc.data.empty();
     holdRetirements(1);
@@ -240,10 +240,10 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
     const bool generatesMipmaps = desc.mipLevels > 1 && capabilities.getFormat(desc.format).mipmaps;
 
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
-    descriptor.dimension = Conversion::toDimension(desc.type);
+    descriptor.label = Conversions::toText(desc.label);
+    descriptor.dimension = Conversions::toDimension(desc.type);
     descriptor.size = {.width = static_cast<std::uint32_t>(desc.width), .height = static_cast<std::uint32_t>(desc.height), .depthOrArrayLayers = static_cast<std::uint32_t>(desc.layers)};
-    descriptor.format = Conversion::toTextureFormat(desc.format);
+    descriptor.format = Conversions::toTextureFormat(desc.format);
     descriptor.mipLevelCount = static_cast<std::uint32_t>(desc.mipLevels);
     descriptor.sampleCount = static_cast<std::uint32_t>(desc.sampleCount);
     switch (desc.kind) {
@@ -266,7 +266,7 @@ gpu::Device::Image Device::makeImage(const ImageDesc& desc) {
 
     // Draws sample the depth of a depth stencil image, and a multisampled image as one flat image.
     WGPUTextureViewDescriptor view = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
-    view.dimension = desc.sampleCount > 1 ? WGPUTextureViewDimension_2D : Conversion::toViewDimension(desc.type);
+    view.dimension = desc.sampleCount > 1 ? WGPUTextureViewDimension_2D : Conversions::toViewDimension(desc.type);
     view.aspect = ImageInfo::isDepth(desc.format) ? WGPUTextureAspect_DepthOnly : WGPUTextureAspect_All;
     ImageRecord record{.texture = texture, .sampled = wgpuTextureCreateView(texture, &view), .description = description};
 
@@ -285,8 +285,8 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 
     const bool volume = desc.type == TextureType::Volume;
     WGPUTextureViewDescriptor descriptor = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
-    descriptor.dimension = Conversion::toViewDimension(desc.type);
+    descriptor.label = Conversions::toText(desc.label);
+    descriptor.dimension = Conversions::toViewDimension(desc.type);
     descriptor.baseMipLevel = static_cast<std::uint32_t>(desc.baseMipLevel);
     descriptor.mipLevelCount = static_cast<std::uint32_t>(desc.mipLevels);
     descriptor.baseArrayLayer = volume ? 0U : static_cast<std::uint32_t>(desc.baseLayer);
@@ -303,16 +303,16 @@ gpu::Device::Image Device::makeView(const ViewDesc& desc) {
 gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     const SamplerRules::Description description = SamplerRules::check(desc, capabilities);
     WGPUSamplerDescriptor descriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
-    descriptor.addressModeU = Conversion::toAddressMode(desc.wrapU);
-    descriptor.addressModeV = Conversion::toAddressMode(desc.wrapV);
-    descriptor.addressModeW = Conversion::toAddressMode(desc.wrapW);
-    descriptor.magFilter = Conversion::toFilter(desc.magnification);
-    descriptor.minFilter = Conversion::toFilter(desc.minification);
-    descriptor.mipmapFilter = Conversion::toMipmapFilter(desc.mipmap);
+    descriptor.label = Conversions::toText(desc.label);
+    descriptor.addressModeU = Conversions::toAddressMode(desc.wrapU);
+    descriptor.addressModeV = Conversions::toAddressMode(desc.wrapV);
+    descriptor.addressModeW = Conversions::toAddressMode(desc.wrapW);
+    descriptor.magFilter = Conversions::toFilter(desc.magnification);
+    descriptor.minFilter = Conversions::toFilter(desc.minification);
+    descriptor.mipmapFilter = Conversions::toMipmapFilter(desc.mipmap);
     descriptor.lodMinClamp = desc.minLod;
     descriptor.lodMaxClamp = desc.maxLod;
-    descriptor.compare = desc.compare ? Conversion::toCompare(*desc.compare) : WGPUCompareFunction_Undefined;
+    descriptor.compare = desc.compare ? Conversions::toCompare(*desc.compare) : WGPUCompareFunction_Undefined;
     descriptor.maxAnisotropy = static_cast<std::uint16_t>(desc.maxAnisotropy);
     holdRetirements(1);
     return {samplers.add({.sampler = wgpuDeviceCreateSampler(device, &descriptor), .description = description})};
@@ -323,10 +323,10 @@ WGPUShaderModule Device::acquireModule(std::string_view source, std::string_view
     auto found = modules.find(std::string(source));
     if (found == modules.end()) {
         WGPUShaderSourceWGSL code = WGPU_SHADER_SOURCE_WGSL_INIT;
-        code.code = Conversion::toText(source);
+        code.code = Conversions::toText(source);
         WGPUShaderModuleDescriptor descriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
         descriptor.nextInChain = &code.chain;
-        descriptor.label = Conversion::toText(label);
+        descriptor.label = Conversions::toText(label);
         holdRetirements(1);
         found = modules.emplace(std::string(source), ShaderModule{.module = wgpuDeviceCreateShaderModule(device, &descriptor)}).first;
     }
@@ -364,7 +364,7 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     for (const BlockBinding& block : sorted) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(block.binding);
-        entry.visibility = Conversion::toStage(block.stage);
+        entry.visibility = Conversions::toStage(block.stage);
         entry.buffer.type = WGPUBufferBindingType_Uniform;
         entry.buffer.hasDynamicOffset = 1U;
         entry.buffer.minBindingSize = block.size;
@@ -373,7 +373,7 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     }
 
     WGPUBindGroupLayoutDescriptor descriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-uniform-blocks");
+    descriptor.label = Conversions::toText("haylen-uniform-blocks");
     descriptor.entryCount = entries.size();
     descriptor.entries = entries.data();
     layout->layout = wgpuDeviceCreateBindGroupLayout(device, &descriptor);
@@ -403,7 +403,7 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
     for (const StorageBinding& storage : storageBuffers) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(storage.binding);
-        entry.visibility = Conversion::toStage(storage.stage);
+        entry.visibility = Conversions::toStage(storage.stage);
         entry.buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
         entry.buffer.minBindingSize = BufferRules::getStorageMinimum(storage);
         entries.push_back(entry);
@@ -412,9 +412,9 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
     for (const TextureBinding& texture : textures) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
-        entry.visibility = Conversion::toStage(texture.stage);
-        entry.texture.sampleType = Conversion::toSampleType(texture.sampleType);
-        entry.texture.viewDimension = texture.multisampled ? WGPUTextureViewDimension_2D : Conversion::toViewDimension(texture.type);
+        entry.visibility = Conversions::toStage(texture.stage);
+        entry.texture.sampleType = Conversions::toSampleType(texture.sampleType);
+        entry.texture.viewDimension = texture.multisampled ? WGPUTextureViewDimension_2D : Conversions::toViewDimension(texture.type);
         entry.texture.multisampled = texture.multisampled ? 1U : 0U;
         entries.push_back(entry);
     }
@@ -422,13 +422,13 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
     for (const SamplerBinding& sampler : textureSamplers) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(sampler.binding);
-        entry.visibility = Conversion::toStage(sampler.stage);
-        entry.sampler.type = Conversion::toSamplerType(sampler.type);
+        entry.visibility = Conversions::toStage(sampler.stage);
+        entry.sampler.type = Conversions::toSamplerType(sampler.type);
         entries.push_back(entry);
     }
 
     WGPUBindGroupLayoutDescriptor descriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-images");
+    descriptor.label = Conversions::toText("haylen-images");
     descriptor.entryCount = entries.size();
     descriptor.entries = entries.data();
     WGPUBindGroupLayout layout = wgpuDeviceCreateBindGroupLayout(device, &descriptor);
@@ -502,7 +502,7 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     const ProgramRecord& program = programs.get(desc.program.id);
     std::array<std::vector<WGPUVertexAttribute>, kMaxVertexBuffers> attributes;
     for (const VertexAttribute& attribute : desc.attributes) {
-        attributes.at(static_cast<std::size_t>(attribute.buffer)).push_back({.nextInChain = nullptr, .format = Conversion::toVertexFormat(attribute.format), .offset = static_cast<std::uint64_t>(attribute.offset), .shaderLocation = static_cast<std::uint32_t>(attribute.location)});
+        attributes.at(static_cast<std::size_t>(attribute.buffer)).push_back({.nextInChain = nullptr, .format = Conversions::toVertexFormat(attribute.format), .offset = static_cast<std::uint64_t>(attribute.offset), .shaderLocation = static_cast<std::uint32_t>(attribute.location)});
     }
 
     std::array<WGPUVertexBufferLayout, kMaxVertexBuffers> layouts{};
@@ -518,11 +518,11 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     std::array<WGPUColorTargetState, kMaxColorTargets> targets{};
     for (std::size_t index = 0; index < desc.colors.size(); ++index) {
         const ColorTarget& color = desc.colors[index];
-        blends[index] = {.color = Conversion::toBlendComponent(color.blend.sourceColor, color.blend.destinationColor, color.blend.colorOperation), .alpha = Conversion::toBlendComponent(color.blend.sourceAlpha, color.blend.destinationAlpha, color.blend.alphaOperation)};
+        blends[index] = {.color = Conversions::toBlendComponent(color.blend.sourceColor, color.blend.destinationColor, color.blend.colorOperation), .alpha = Conversions::toBlendComponent(color.blend.sourceAlpha, color.blend.destinationAlpha, color.blend.alphaOperation)};
         targets[index] = WGPU_COLOR_TARGET_STATE_INIT;
-        targets[index].format = Conversion::toTextureFormat(desc.swapchain ? swapchainFormat : color.format);
+        targets[index].format = Conversions::toTextureFormat(desc.swapchain ? swapchainFormat : color.format);
         targets[index].blend = color.blend.enabled ? &blends[index] : nullptr;
-        targets[index].writeMask = Conversion::toWriteMask(color.writeMask);
+        targets[index].writeMask = Conversions::toWriteMask(color.writeMask);
     }
 
     const DepthStencil& tests = desc.depthStencil;
@@ -530,12 +530,12 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
     const bool triangles = desc.primitive == Primitive::Triangles || desc.primitive == Primitive::TriangleStrip;
     WGPUDepthStencilState depthStencil = WGPU_DEPTH_STENCIL_STATE_INIT;
     if (depthFormat) {
-        depthStencil.format = Conversion::toTextureFormat(*depthFormat);
+        depthStencil.format = Conversions::toTextureFormat(*depthFormat);
         depthStencil.depthWriteEnabled = tests.format && tests.depthWrite ? WGPUOptionalBool_True : WGPUOptionalBool_False;
-        depthStencil.depthCompare = tests.format ? Conversion::toCompare(tests.depthCompare) : WGPUCompareFunction_Always;
+        depthStencil.depthCompare = tests.format ? Conversions::toCompare(tests.depthCompare) : WGPUCompareFunction_Always;
         if (tests.format && tests.stencilEnabled) {
-            depthStencil.stencilFront = Conversion::toStencilFace(tests.stencilFront);
-            depthStencil.stencilBack = Conversion::toStencilFace(tests.stencilBack);
+            depthStencil.stencilFront = Conversions::toStencilFace(tests.stencilFront);
+            depthStencil.stencilBack = Conversions::toStencilFace(tests.stencilBack);
             depthStencil.stencilReadMask = tests.stencilReadMask;
             depthStencil.stencilWriteMask = tests.stencilWriteMask;
         }
@@ -546,21 +546,21 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
 
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = program.fragment;
-    fragment.entryPoint = Conversion::toText(program.fragmentEntry);
+    fragment.entryPoint = Conversions::toText(program.fragmentEntry);
     fragment.targetCount = desc.colors.size();
     fragment.targets = targets.data();
 
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
+    descriptor.label = Conversions::toText(desc.label);
     descriptor.layout = program.layout;
     descriptor.vertex.module = program.vertex;
-    descriptor.vertex.entryPoint = Conversion::toText(program.vertexEntry);
+    descriptor.vertex.entryPoint = Conversions::toText(program.vertexEntry);
     descriptor.vertex.bufferCount = desc.buffers.size();
     descriptor.vertex.buffers = layouts.data();
-    descriptor.primitive.topology = Conversion::toTopology(desc.primitive);
-    descriptor.primitive.stripIndexFormat = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip ? Conversion::toIndexFormat(desc.indexType) : WGPUIndexFormat_Undefined;
-    descriptor.primitive.frontFace = Conversion::toFrontFace(desc.frontFace);
-    descriptor.primitive.cullMode = Conversion::toCullMode(desc.cullMode);
+    descriptor.primitive.topology = Conversions::toTopology(desc.primitive);
+    descriptor.primitive.stripIndexFormat = desc.primitive == Primitive::TriangleStrip || desc.primitive == Primitive::LineStrip ? Conversions::toIndexFormat(desc.indexType) : WGPUIndexFormat_Undefined;
+    descriptor.primitive.frontFace = Conversions::toFrontFace(desc.frontFace);
+    descriptor.primitive.cullMode = Conversions::toCullMode(desc.cullMode);
     descriptor.depthStencil = depthFormat ? &depthStencil : nullptr;
     descriptor.multisample.count = static_cast<std::uint32_t>(desc.swapchain ? swapchainSamples : desc.sampleCount);
     descriptor.multisample.alphaToCoverageEnabled = desc.alphaToCoverage ? 1U : 0U;
@@ -571,7 +571,7 @@ WGPURenderPipeline Device::createPipeline(const PipelineDesc& desc) {
 
 gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const PipelineRules::Description description = PipelineRules::check(desc, programs.get(desc.program.id).slots, capabilities);
-    PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversion::toIndexFormat(desc.indexType), .description = description};
+    PipelineRecord record{.pipeline = createPipeline(desc), .program = desc.program.id, .indexFormat = Conversions::toIndexFormat(desc.indexType), .description = description};
     if (desc.swapchain) {
         record.swapchain = SwapchainPipeline::from(desc);
     }
@@ -808,7 +808,7 @@ void Device::generateMipmaps(Image image) {
         }
     }
 
-    const WGPURenderPipeline pipeline = mipmaps.prepare(Conversion::toTextureFormat(description.format), volume, description.getLevelExtent(1).depth);
+    const WGPURenderPipeline pipeline = mipmaps.prepare(Conversions::toTextureFormat(description.format), volume, description.getLevelExtent(1).depth);
     openEncoder();
     for (int level = 1; level < description.mipLevels; ++level) {
         const MipmapGenerator::Source& source = record.mipmapSources[static_cast<std::size_t>(level - 1)];
@@ -877,20 +877,20 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     WGPURenderPassColorAttachment color = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
     color.view = chain->getColorView();
     color.resolveTarget = chain->getResolveView();
-    color.loadOp = Conversion::toLoad(desc.load);
+    color.loadOp = Conversions::toLoad(desc.load);
     color.storeOp = WGPUStoreOp_Store;
-    color.clearValue = Conversion::toColor(desc.clear);
+    color.clearValue = Conversions::toColor(desc.clear);
     WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
     depth.view = chain->getDepthView();
-    depth.depthLoadOp = Conversion::toLoad(desc.load);
+    depth.depthLoadOp = Conversions::toLoad(desc.load);
     depth.depthStoreOp = WGPUStoreOp_Store;
     depth.depthClearValue = desc.clearDepth;
-    depth.stencilLoadOp = Conversion::toLoad(desc.load);
+    depth.stencilLoadOp = Conversions::toLoad(desc.load);
     depth.stencilStoreOp = WGPUStoreOp_Store;
     depth.stencilClearValue = desc.clearStencil;
 
     WGPURenderPassDescriptor descriptor = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
+    descriptor.label = Conversions::toText(desc.label);
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
     descriptor.depthStencilAttachment = &depth;
@@ -915,9 +915,9 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         colors[index].view = getAttachmentView(image, attachment.mipLevel, attachment.layer);
         colors[index].depthSlice = image.description.type == TextureType::Volume ? static_cast<std::uint32_t>(attachment.layer) : WGPU_DEPTH_SLICE_UNDEFINED;
         colors[index].resolveTarget = resolve != nullptr ? getAttachmentView(*resolve, attachment.resolveMipLevel, attachment.resolveLayer) : nullptr;
-        colors[index].loadOp = Conversion::toLoad(attachment.load);
-        colors[index].storeOp = Conversion::toStore(attachment.store);
-        colors[index].clearValue = Conversion::toColor(attachment.clear);
+        colors[index].loadOp = Conversions::toLoad(attachment.load);
+        colors[index].storeOp = Conversions::toStore(attachment.store);
+        colors[index].clearValue = Conversions::toColor(attachment.clear);
     }
 
     WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
@@ -925,18 +925,18 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         const DepthStencilAttachment& attachment = *desc.depthStencil;
         ImageRecord& image = images.get(attachment.image.id);
         depth.view = getAttachmentView(image, attachment.mipLevel, attachment.layer);
-        depth.depthLoadOp = Conversion::toLoad(attachment.depthLoad);
-        depth.depthStoreOp = Conversion::toStore(attachment.depthStore);
+        depth.depthLoadOp = Conversions::toLoad(attachment.depthLoad);
+        depth.depthStoreOp = Conversions::toStore(attachment.depthStore);
         depth.depthClearValue = attachment.clearDepth;
         if (ImageInfo::hasStencil(image.description.format)) {
-            depth.stencilLoadOp = Conversion::toLoad(attachment.stencilLoad);
-            depth.stencilStoreOp = Conversion::toStore(attachment.stencilStore);
+            depth.stencilLoadOp = Conversions::toLoad(attachment.stencilLoad);
+            depth.stencilStoreOp = Conversions::toStore(attachment.stencilStore);
             depth.stencilClearValue = attachment.clearStencil;
         }
     }
 
     WGPURenderPassDescriptor descriptor = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(desc.label);
+    descriptor.label = Conversions::toText(desc.label);
     descriptor.colorAttachmentCount = desc.colors.size();
     descriptor.colorAttachments = colors.data();
     descriptor.depthStencilAttachment = desc.depthStencil ? &depth : nullptr;
@@ -1076,7 +1076,7 @@ void Device::applyStencilReference(std::uint8_t value) {
 void Device::applyBlendColor(math::Color value) {
     rules.requirePass();
     if (pass != nullptr) {
-        const WGPUColor color = Conversion::toColor(value);
+        const WGPUColor color = Conversions::toColor(value);
         wgpuRenderPassEncoderSetBlendConstant(pass, &color);
     }
 }
@@ -1098,7 +1098,7 @@ WGPUBindGroup Device::getBlockGroup(BlockLayout& layout, const BlockGroupKey& ke
     }
 
     WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-uniform-blocks");
+    descriptor.label = Conversions::toText("haylen-uniform-blocks");
     descriptor.layout = layout.layout;
     descriptor.entryCount = entries.size();
     descriptor.entries = entries.data();
@@ -1162,7 +1162,7 @@ WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGro
     }
 
     WGPUBindGroupDescriptor descriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-images");
+    descriptor.label = Conversions::toText("haylen-images");
     descriptor.layout = program.images;
     descriptor.entryCount = entries.size();
     descriptor.entries = entries.data();
@@ -1282,12 +1282,12 @@ void Device::endPass() {
 void Device::pushDebugGroup(std::string_view name) {
     rules.pushDebugGroup(name);
     if (pass != nullptr) {
-        wgpuRenderPassEncoderPushDebugGroup(pass, Conversion::toText(name));
+        wgpuRenderPassEncoderPushDebugGroup(pass, Conversions::toText(name));
         return;
     }
 
     openEncoder();
-    wgpuCommandEncoderPushDebugGroup(encoder, Conversion::toText(name));
+    wgpuCommandEncoderPushDebugGroup(encoder, Conversions::toText(name));
 }
 
 void Device::popDebugGroup() {

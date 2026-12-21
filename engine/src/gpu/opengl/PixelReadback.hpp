@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "gpu/opengl/Context.hpp"
-#include "gpu/opengl/ReadbackBuffer.hpp"
+#include "gpu/opengl/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -25,7 +25,7 @@ class PixelReadback final : public Device::Readback {
 
     [[nodiscard]] static Device::PixelFormat getReadFormat(bool floats) noexcept;
 
-    ReadbackBuffer copy;
+    Staging copy;
     std::size_t pixels = 0;
     Device::PixelFormat readFormat = Device::PixelFormat::Rgba8;
     Device::ReadbackLayout layout = Device::ReadbackLayout::Rgba8;

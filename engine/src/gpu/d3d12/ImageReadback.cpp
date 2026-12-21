@@ -9,7 +9,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-ImageReadback::ImageReadback(ReadbackCopy copy, UINT pitch, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight) : readback(std::move(copy)), rowPitch(pitch), format(pixelFormat), layout(pixelLayout), width(imageWidth), height(imageHeight) {}
+ImageReadback::ImageReadback(Staging copy, UINT pitch, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight) : readback(std::move(copy)), rowPitch(pitch), format(pixelFormat), layout(pixelLayout), width(imageWidth), height(imageHeight) {}
 
 std::optional<std::vector<std::uint8_t>> ImageReadback::poll() {
     if (delivered) {

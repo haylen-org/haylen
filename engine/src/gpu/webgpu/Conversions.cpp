@@ -1,12 +1,12 @@
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 
 namespace haylen::gpu::webgpu {
 
-WGPUStringView Conversion::toText(std::string_view text) noexcept {
+WGPUStringView Conversions::toText(std::string_view text) noexcept {
     return {.data = text.data(), .length = text.size()};
 }
 
-std::string_view Conversion::fromText(WGPUStringView text) noexcept {
+std::string_view Conversions::fromText(WGPUStringView text) noexcept {
     if (text.data == nullptr) {
         return {};
     }
@@ -14,7 +14,7 @@ std::string_view Conversion::fromText(WGPUStringView text) noexcept {
     return text.length == WGPU_STRLEN ? std::string_view(text.data) : std::string_view(text.data, text.length);
 }
 
-WGPUBufferUsage Conversion::toBufferUsage(const Device::BufferUsage& usage) noexcept {
+WGPUBufferUsage Conversions::toBufferUsage(const Device::BufferUsage& usage) noexcept {
     WGPUBufferUsage result = WGPUBufferUsage_None;
     result |= usage.vertex ? WGPUBufferUsage_Vertex : WGPUBufferUsage_None;
     result |= usage.index ? WGPUBufferUsage_Index : WGPUBufferUsage_None;
@@ -26,7 +26,7 @@ WGPUBufferUsage Conversion::toBufferUsage(const Device::BufferUsage& usage) noex
     return result;
 }
 
-WGPUTextureFormat Conversion::toTextureFormat(Device::PixelFormat format) noexcept {
+WGPUTextureFormat Conversions::toTextureFormat(Device::PixelFormat format) noexcept {
     switch (format) {
     case Device::PixelFormat::R8:
         return WGPUTextureFormat_R8Unorm;
@@ -187,7 +187,7 @@ WGPUTextureFormat Conversion::toTextureFormat(Device::PixelFormat format) noexce
     return WGPUTextureFormat_RGBA8Unorm;
 }
 
-WGPUVertexFormat Conversion::toVertexFormat(Device::VertexFormat format) noexcept {
+WGPUVertexFormat Conversions::toVertexFormat(Device::VertexFormat format) noexcept {
     switch (format) {
     case Device::VertexFormat::Float:
         return WGPUVertexFormat_Float32;
@@ -218,7 +218,7 @@ WGPUVertexFormat Conversion::toVertexFormat(Device::VertexFormat format) noexcep
     return WGPUVertexFormat_Float32;
 }
 
-WGPUPrimitiveTopology Conversion::toTopology(Device::Primitive primitive) noexcept {
+WGPUPrimitiveTopology Conversions::toTopology(Device::Primitive primitive) noexcept {
     switch (primitive) {
     case Device::Primitive::Triangles:
         return WGPUPrimitiveTopology_TriangleList;
@@ -235,7 +235,7 @@ WGPUPrimitiveTopology Conversion::toTopology(Device::Primitive primitive) noexce
     return WGPUPrimitiveTopology_TriangleList;
 }
 
-WGPUIndexFormat Conversion::toIndexFormat(Device::IndexType type) noexcept {
+WGPUIndexFormat Conversions::toIndexFormat(Device::IndexType type) noexcept {
     switch (type) {
     case Device::IndexType::None:
         return WGPUIndexFormat_Undefined;
@@ -248,7 +248,7 @@ WGPUIndexFormat Conversion::toIndexFormat(Device::IndexType type) noexcept {
     return WGPUIndexFormat_Undefined;
 }
 
-WGPUBlendFactor Conversion::toBlendFactor(Device::BlendFactor factor) noexcept {
+WGPUBlendFactor Conversions::toBlendFactor(Device::BlendFactor factor) noexcept {
     switch (factor) {
     case Device::BlendFactor::Zero:
         return WGPUBlendFactor_Zero;
@@ -281,7 +281,7 @@ WGPUBlendFactor Conversion::toBlendFactor(Device::BlendFactor factor) noexcept {
     return WGPUBlendFactor_One;
 }
 
-WGPUBlendOperation Conversion::toBlendOperation(Device::BlendOperation operation) noexcept {
+WGPUBlendOperation Conversions::toBlendOperation(Device::BlendOperation operation) noexcept {
     switch (operation) {
     case Device::BlendOperation::Add:
         return WGPUBlendOperation_Add;
@@ -299,7 +299,7 @@ WGPUBlendOperation Conversion::toBlendOperation(Device::BlendOperation operation
 }
 
 // The minimum and the maximum ignore their factors, which WebGPU requires to be one for them.
-WGPUBlendComponent Conversion::toBlendComponent(Device::BlendFactor source, Device::BlendFactor destination, Device::BlendOperation operation) noexcept {
+WGPUBlendComponent Conversions::toBlendComponent(Device::BlendFactor source, Device::BlendFactor destination, Device::BlendOperation operation) noexcept {
     if (operation == Device::BlendOperation::Minimum || operation == Device::BlendOperation::Maximum) {
         return {.operation = toBlendOperation(operation), .srcFactor = WGPUBlendFactor_One, .dstFactor = WGPUBlendFactor_One};
     }
@@ -307,7 +307,7 @@ WGPUBlendComponent Conversion::toBlendComponent(Device::BlendFactor source, Devi
     return {.operation = toBlendOperation(operation), .srcFactor = toBlendFactor(source), .dstFactor = toBlendFactor(destination)};
 }
 
-WGPUColorWriteMask Conversion::toWriteMask(Device::ColorMask mask) noexcept {
+WGPUColorWriteMask Conversions::toWriteMask(Device::ColorMask mask) noexcept {
     const auto bits = static_cast<unsigned>(mask);
     WGPUColorWriteMask result = WGPUColorWriteMask_None;
     if ((bits & static_cast<unsigned>(Device::ColorMask::Red)) != 0) {
@@ -329,7 +329,7 @@ WGPUColorWriteMask Conversion::toWriteMask(Device::ColorMask mask) noexcept {
     return result;
 }
 
-WGPUCompareFunction Conversion::toCompare(Device::CompareFunction function) noexcept {
+WGPUCompareFunction Conversions::toCompare(Device::CompareFunction function) noexcept {
     switch (function) {
     case Device::CompareFunction::Never:
         return WGPUCompareFunction_Never;
@@ -352,7 +352,7 @@ WGPUCompareFunction Conversion::toCompare(Device::CompareFunction function) noex
     return WGPUCompareFunction_Always;
 }
 
-WGPUStencilOperation Conversion::toStencilOperation(Device::StencilOperation operation) noexcept {
+WGPUStencilOperation Conversions::toStencilOperation(Device::StencilOperation operation) noexcept {
     switch (operation) {
     case Device::StencilOperation::Keep:
         return WGPUStencilOperation_Keep;
@@ -375,11 +375,11 @@ WGPUStencilOperation Conversion::toStencilOperation(Device::StencilOperation ope
     return WGPUStencilOperation_Keep;
 }
 
-WGPUStencilFaceState Conversion::toStencilFace(const Device::StencilFace& face) noexcept {
+WGPUStencilFaceState Conversions::toStencilFace(const Device::StencilFace& face) noexcept {
     return {.compare = toCompare(face.compare), .failOp = toStencilOperation(face.fail), .depthFailOp = toStencilOperation(face.depthFail), .passOp = toStencilOperation(face.pass)};
 }
 
-WGPUCullMode Conversion::toCullMode(Device::CullMode mode) noexcept {
+WGPUCullMode Conversions::toCullMode(Device::CullMode mode) noexcept {
     switch (mode) {
     case Device::CullMode::None:
         return WGPUCullMode_None;
@@ -392,19 +392,19 @@ WGPUCullMode Conversion::toCullMode(Device::CullMode mode) noexcept {
     return WGPUCullMode_None;
 }
 
-WGPUFrontFace Conversion::toFrontFace(Device::FrontFace face) noexcept {
+WGPUFrontFace Conversions::toFrontFace(Device::FrontFace face) noexcept {
     return face == Device::FrontFace::Clockwise ? WGPUFrontFace_CW : WGPUFrontFace_CCW;
 }
 
-WGPUFilterMode Conversion::toFilter(Device::Filter filter) noexcept {
+WGPUFilterMode Conversions::toFilter(Device::Filter filter) noexcept {
     return filter == Device::Filter::Nearest ? WGPUFilterMode_Nearest : WGPUFilterMode_Linear;
 }
 
-WGPUMipmapFilterMode Conversion::toMipmapFilter(Device::Filter filter) noexcept {
+WGPUMipmapFilterMode Conversions::toMipmapFilter(Device::Filter filter) noexcept {
     return filter == Device::Filter::Nearest ? WGPUMipmapFilterMode_Nearest : WGPUMipmapFilterMode_Linear;
 }
 
-WGPUAddressMode Conversion::toAddressMode(Device::Wrap wrap) noexcept {
+WGPUAddressMode Conversions::toAddressMode(Device::Wrap wrap) noexcept {
     switch (wrap) {
     case Device::Wrap::ClampToEdge:
         return WGPUAddressMode_ClampToEdge;
@@ -420,15 +420,15 @@ WGPUAddressMode Conversion::toAddressMode(Device::Wrap wrap) noexcept {
     return WGPUAddressMode_ClampToEdge;
 }
 
-WGPUShaderStage Conversion::toStage(Device::Stage stage) noexcept {
+WGPUShaderStage Conversions::toStage(Device::Stage stage) noexcept {
     return stage == Device::Stage::Vertex ? WGPUShaderStage_Vertex : WGPUShaderStage_Fragment;
 }
 
-WGPUTextureDimension Conversion::toDimension(Device::TextureType type) noexcept {
+WGPUTextureDimension Conversions::toDimension(Device::TextureType type) noexcept {
     return type == Device::TextureType::Volume ? WGPUTextureDimension_3D : WGPUTextureDimension_2D;
 }
 
-WGPUTextureViewDimension Conversion::toViewDimension(Device::TextureType type) noexcept {
+WGPUTextureViewDimension Conversions::toViewDimension(Device::TextureType type) noexcept {
     switch (type) {
     case Device::TextureType::Flat:
         return WGPUTextureViewDimension_2D;
@@ -445,7 +445,7 @@ WGPUTextureViewDimension Conversion::toViewDimension(Device::TextureType type) n
     return WGPUTextureViewDimension_2D;
 }
 
-WGPUTextureSampleType Conversion::toSampleType(Device::SampleType type) noexcept {
+WGPUTextureSampleType Conversions::toSampleType(Device::SampleType type) noexcept {
     switch (type) {
     case Device::SampleType::Float:
         return WGPUTextureSampleType_Float;
@@ -462,7 +462,7 @@ WGPUTextureSampleType Conversion::toSampleType(Device::SampleType type) noexcept
     return WGPUTextureSampleType_Float;
 }
 
-WGPUSamplerBindingType Conversion::toSamplerType(Device::SamplerType type) noexcept {
+WGPUSamplerBindingType Conversions::toSamplerType(Device::SamplerType type) noexcept {
     switch (type) {
     case Device::SamplerType::Filtering:
         return WGPUSamplerBindingType_Filtering;
@@ -476,15 +476,15 @@ WGPUSamplerBindingType Conversion::toSamplerType(Device::SamplerType type) noexc
 }
 
 // WebGPU has no load action that leaves the contents undefined, and clearing is what its tile GPUs do fastest.
-WGPULoadOp Conversion::toLoad(Device::Load load) noexcept {
+WGPULoadOp Conversions::toLoad(Device::Load load) noexcept {
     return load == Device::Load::Keep ? WGPULoadOp_Load : WGPULoadOp_Clear;
 }
 
-WGPUStoreOp Conversion::toStore(Device::Store store) noexcept {
+WGPUStoreOp Conversions::toStore(Device::Store store) noexcept {
     return store == Device::Store::Store ? WGPUStoreOp_Store : WGPUStoreOp_Discard;
 }
 
-WGPUColor Conversion::toColor(math::Color color) noexcept {
+WGPUColor Conversions::toColor(math::Color color) noexcept {
     return {.r = color.r, .g = color.g, .b = color.b, .a = color.a};
 }
 

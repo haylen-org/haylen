@@ -11,10 +11,10 @@
 namespace haylen::gpu::metal {
 
 // A copy into a buffer the CPU reads, which a blit of its own command buffer makes after the frames committed before it, and whose completion handler marks it done. The caller records the copy into the blit encoder and submits it once.
-class ReadbackCopy final {
+class Staging final {
   public:
     // Makes the buffer of the size in shared storage and the command buffer of the copy. Throws `std::runtime_error` when the GPU has no memory for the buffer.
-    ReadbackCopy(id<MTLCommandQueue> queue, std::size_t size);
+    Staging(id<MTLCommandQueue> queue, std::size_t size);
 
     [[nodiscard]] id<MTLBlitCommandEncoder> getBlit() const noexcept {
         return blit;

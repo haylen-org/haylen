@@ -8,13 +8,13 @@
 
 #include <cstdint>
 
-#include "gpu/d3d12/UploadAllocator.hpp"
+#include "gpu/d3d12/UploadRing.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::gpu::d3d12 {
 
 // Drives the upload memory of Direct3D 12 on WARP with the fence values that a GPU reports, without drawing.
-class UploadAllocatorTest : public ::testing::Test {
+class UploadRingTest : public ::testing::Test {
   protected:
     static constexpr std::size_t kFramesInFlight = 2;
 
@@ -30,8 +30,8 @@ class UploadAllocatorTest : public ::testing::Test {
 };
 
 // A GPU that finished every frame at first and then falls a frame behind, as a real GPU does once the frames outrun it, still lets each frame fill a page of the pool, so frames like the ones before allocate nothing.
-TEST_F(UploadAllocatorTest, KeepsAPageForEveryFrameInFlight) {
-    UploadAllocator uploads(*device.Get(), kFramesInFlight);
+TEST_F(UploadRingTest, KeepsAPageForEveryFrameInFlight) {
+    UploadRing uploads(*device.Get(), kFramesInFlight);
     std::uint64_t fence = 0;
     for (int frame = 0; frame < 4; ++frame) {
         uploads.release(fence);
@@ -50,9 +50,9 @@ TEST_F(UploadAllocatorTest, KeepsAPageForEveryFrameInFlight) {
 }
 
 // A piece larger than a page, such as the pixels of a whole atlas, takes a page of its own, which goes back to the pool once its frame finished, so frames that upload such a piece again allocate nothing.
-TEST_F(UploadAllocatorTest, KeepsThePagesOfPiecesLargerThanAPage) {
+TEST_F(UploadRingTest, KeepsThePagesOfPiecesLargerThanAPage) {
     constexpr UINT64 kLarge = 6ULL << 20U;
-    UploadAllocator uploads(*device.Get(), kFramesInFlight);
+    UploadRing uploads(*device.Get(), kFramesInFlight);
     std::uint64_t fence = 0;
     for (int frame = 0; frame < 4; ++frame) {
         uploads.release(fence > 0 ? fence - 1 : 0);

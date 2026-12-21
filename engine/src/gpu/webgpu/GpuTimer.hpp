@@ -11,16 +11,16 @@
 namespace haylen::gpu::webgpu {
 
 // The time the GPU takes for the passes of each frame, which timestamp queries at the start and the end of every pass measure and `PassTimeline` turns into the time of the frame. The queries of a frame resolve into a buffer that the CPU maps a few frames later, so measuring never waits for the GPU, and a frame whose buffer is still mapped goes unmeasured. A buffer that is destroyed ends its mapping before the call returns, so the callbacks of the mappings never outlive the timer.
-class FrameTimer final {
+class GpuTimer final {
   public:
     // The passes of one frame that the queries measure, and the frames whose queries can wait for their mapping at once.
     static constexpr std::uint32_t kMaxPasses = 32;
     static constexpr std::uint32_t kSlots = 3;
 
-    explicit FrameTimer(WGPUDevice device);
-    FrameTimer(const FrameTimer&) = delete;
-    FrameTimer& operator=(const FrameTimer&) = delete;
-    ~FrameTimer();
+    explicit GpuTimer(WGPUDevice device);
+    GpuTimer(const GpuTimer&) = delete;
+    GpuTimer& operator=(const GpuTimer&) = delete;
+    ~GpuTimer();
 
     // The timestamp writes of the next pass of the frame, or none when the frame measures no more passes.
     [[nodiscard]] const WGPUPassTimestampWrites* nextPass() noexcept;

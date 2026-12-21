@@ -1,10 +1,10 @@
-#include "gpu/d3d11/FrameTimer.hpp"
+#include "gpu/d3d11/GpuTimer.hpp"
 
 #include "gpu/direct3d/HResult.hpp"
 
 namespace haylen::gpu::d3d11 {
 
-FrameTimer::FrameTimer(ID3D11Device& device) {
+GpuTimer::GpuTimer(ID3D11Device& device) {
     const D3D11_QUERY_DESC disjoint{.Query = D3D11_QUERY_TIMESTAMP_DISJOINT, .MiscFlags = 0};
     const D3D11_QUERY_DESC timestamp{.Query = D3D11_QUERY_TIMESTAMP, .MiscFlags = 0};
     for (Slot& slot : slots) {
@@ -14,7 +14,7 @@ FrameTimer::FrameTimer(ID3D11Device& device) {
     }
 }
 
-void FrameTimer::begin(ID3D11DeviceContext& context) {
+void GpuTimer::begin(ID3D11DeviceContext& context) {
     collect(context);
     Slot& slot = slots[current];
     open = !slot.pending;
@@ -26,7 +26,7 @@ void FrameTimer::begin(ID3D11DeviceContext& context) {
     context.End(slot.start.Get());
 }
 
-void FrameTimer::end(ID3D11DeviceContext& context) {
+void GpuTimer::end(ID3D11DeviceContext& context) {
     if (!open) {
         return;
     }
@@ -40,7 +40,7 @@ void FrameTimer::end(ID3D11DeviceContext& context) {
 }
 
 // The slots finish in the order the frames used them, so reading stops at the first one the GPU has not finished.
-void FrameTimer::collect(ID3D11DeviceContext& context) {
+void GpuTimer::collect(ID3D11DeviceContext& context) {
     while (slots[oldest].pending) {
         Slot& slot = slots[oldest];
         D3D11_QUERY_DATA_TIMESTAMP_DISJOINT clock{};

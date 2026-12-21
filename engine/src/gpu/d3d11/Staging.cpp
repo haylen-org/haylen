@@ -1,4 +1,4 @@
-#include "gpu/d3d11/StagingCopy.hpp"
+#include "gpu/d3d11/Staging.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -8,13 +8,13 @@
 
 namespace haylen::gpu::d3d11 {
 
-StagingCopy::StagingCopy(ID3D11Device& device, Microsoft::WRL::ComPtr<ID3D11DeviceContext> owner, Microsoft::WRL::ComPtr<ID3D11Resource> copy) : context(std::move(owner)), staging(std::move(copy)) {
+Staging::Staging(ID3D11Device& device, Microsoft::WRL::ComPtr<ID3D11DeviceContext> owner, Microsoft::WRL::ComPtr<ID3D11Resource> copy) : context(std::move(owner)), staging(std::move(copy)) {
     const D3D11_QUERY_DESC event{.Query = D3D11_QUERY_EVENT, .MiscFlags = 0};
     direct3d::HResult::check(device.CreateQuery(&event, done.GetAddressOf()), "create the query of a readback");
     context->End(done.Get());
 }
 
-std::optional<D3D11_MAPPED_SUBRESOURCE> StagingCopy::map(std::string_view failure) {
+std::optional<D3D11_MAPPED_SUBRESOURCE> Staging::map(std::string_view failure) {
     if (context->GetData(done.Get(), nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_FALSE) {
         return std::nullopt;
     }
@@ -32,7 +32,7 @@ std::optional<D3D11_MAPPED_SUBRESOURCE> StagingCopy::map(std::string_view failur
     return mapped;
 }
 
-void StagingCopy::unmap() noexcept {
+void Staging::unmap() noexcept {
     context->Unmap(staging.Get(), 0);
 }
 

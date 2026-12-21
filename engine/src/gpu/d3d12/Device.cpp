@@ -14,7 +14,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/d3d12/BufferReadback.hpp"
 #include "gpu/d3d12/ImageReadback.hpp"
-#include "gpu/d3d12/ReadbackCopy.hpp"
+#include "gpu/d3d12/Staging.hpp"
 #include "gpu/d3d12/StateDescriptions.hpp"
 #include "gpu/direct3d/Adapter.hpp"
 #include "gpu/direct3d/Formats.hpp"
@@ -81,11 +81,11 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     depthViews = std::make_unique<DescriptorHeap>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 64);
     textureTables = std::make_unique<DescriptorRing>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kTextureHeapSize, D3D12_MAX_SHADER_VISIBLE_DESCRIPTOR_HEAP_SIZE_TIER_1, "haylen-texture-tables");
     samplerTables = std::make_unique<DescriptorRing>(*device.Get(), D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, D3D12_MAX_SHADER_VISIBLE_SAMPLER_HEAP_SIZE, "haylen-sampler-tables");
-    uploads = std::make_unique<UploadAllocator>(*device.Get(), kFramesInFlight);
+    uploads = std::make_unique<UploadRing>(*device.Get(), kFramesInFlight);
     bufferArena = std::make_unique<BufferArena>(*device.Get());
     rootSignatures = std::make_unique<RootSignatures>(*device.Get());
     mipmaps = std::make_unique<MipmapGenerator>(*device.Get(), *compiler);
-    timer = std::make_unique<FrameTimer>(*device.Get(), *queue.Get(), kFramesInFlight);
+    timer = std::make_unique<GpuTimer>(*device.Get(), *queue.Get(), kFramesInFlight);
     chains.push_back(makeChain(target));
     pipelineSampleCount = getSwapchainSampleCount();
 
@@ -439,9 +439,9 @@ ComPtr<ID3D12Resource> Device::makeBufferResource(D3D12_HEAP_TYPE heap, UINT64 s
 }
 
 // The frame opens before the bytes go into upload memory, since opening it takes back the upload memory of the frames the GPU finished.
-UploadAllocator::Allocation Device::stageBytes(std::span<const std::byte> data) {
+UploadRing::Allocation Device::stageBytes(std::span<const std::byte> data) {
     openFrame();
-    const UploadAllocator::Allocation staged = uploads->allocate(data.size(), 16);
+    const UploadRing::Allocation staged = uploads->allocate(data.size(), 16);
     std::memcpy(staged.data, data.data(), data.size());
     return staged;
 }
@@ -504,7 +504,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     record.address = record.resource->GetGPUVirtualAddress() + record.range.offset;
 
     if (!desc.data.empty()) {
-        const UploadAllocator::Allocation staged = stageBytes(desc.data);
+        const UploadRing::Allocation staged = stageBytes(desc.data);
         ID3D12GraphicsCommandList4& list = getTransferList();
         list.CopyBufferRegion(record.resource.Get(), record.range.offset, staged.resource, staged.offset, description.size);
 
@@ -589,7 +589,7 @@ void Device::stagePixels(const ImageRecord& image, std::span<const std::span<con
     }
 
     ID3D12GraphicsCommandList4& list = getTransferList();
-    const UploadAllocator::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    const UploadRing::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     const D3D12_RESOURCE_BARRIER toCopy = makeTransition(image.resource.Get(), image.home, D3D12_RESOURCE_STATE_COPY_DEST);
     list.ResourceBarrier(1, &toCopy);
 
@@ -830,7 +830,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
         return;
     }
 
-    const UploadAllocator::Allocation staged = stageBytes(data);
+    const UploadRing::Allocation staged = stageBytes(data);
     if (record.description.update == BufferUpdate::Stream) {
         ID3D12GraphicsCommandList4& list = getTransferList();
         list.CopyBufferRegion(record.resource.Get(), record.range.offset + offset, staged.resource, staged.offset, data.size());
@@ -894,7 +894,7 @@ void Device::stageRegion(const ImageRecord& image, const ImageWrite& write) {
 
     const std::size_t rowBytes = ImageInfo::getRowBytes(description.format, region.width);
     const int rows = ImageInfo::getRowCount(description.format, region.height);
-    const UploadAllocator::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    const UploadRing::Allocation staged = uploads->allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     for (int row = 0; row < rows; ++row) {
         std::memcpy(staged.data + static_cast<std::size_t>(row) * footprint.Footprint.RowPitch, write.pixels.data() + static_cast<std::size_t>(row) * rowBytes, rowBytes);
     }
@@ -1542,7 +1542,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
 
     const PipelineRecord& pipeline = pipelines.get(bound.pipeline);
     const auto index = static_cast<std::size_t>(slot);
-    const UploadAllocator::Allocation staged = uploads->allocate(data.size(), kUniformAlignment);
+    const UploadRing::Allocation staged = uploads->allocate(data.size(), kUniformAlignment);
     std::memcpy(staged.data, data.data(), data.size());
     commands->SetGraphicsRootConstantBufferView(static_cast<UINT>(pipeline.layout.blockParameters[index]), staged.address);
 }
@@ -1826,7 +1826,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     // The copy runs with the frame that the next commit submits, which signals the next fence value, and the device keeps the buffer until that frame finished, so a readback that goes before it reads leaves the copy its buffer.
     retire(buffer);
-    return std::make_unique<ImageReadback>(ReadbackCopy(std::move(buffer), fence, fenceValue + 1), pitch, description.format, layout, width, height);
+    return std::make_unique<ImageReadback>(Staging(std::move(buffer), fence, fenceValue + 1), pitch, description.format, layout, width, height);
 }
 
 // The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.
@@ -1839,7 +1839,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
     ID3D12GraphicsCommandList4& list = getTransferList();
     list.CopyBufferRegion(copy.Get(), 0, record.resource.Get(), record.range.offset + offset, size);
     retire(copy);
-    return std::make_unique<BufferReadback>(ReadbackCopy(std::move(copy), fence, fenceValue + 1), size);
+    return std::make_unique<BufferReadback>(Staging(std::move(copy), fence, fenceValue + 1), size);
 }
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take their sample count, and it makes its swapchain now, so a surface that Direct3D 12 cannot draw into fails at once and gives back the views it took.

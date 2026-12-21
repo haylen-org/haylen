@@ -10,7 +10,7 @@
 namespace haylen::gpu::d3d12 {
 
 // Memory of upload heaps that stays mapped, which each frame fills from the start of its pages with uniforms and the data that copies take into buffers and images. Pages go back to the pool once the GPU finished the frame that filled them, so a frame never waits for the GPU. The pool starts with a page for every frame in flight, so a frame like the one before takes pages from the pool without allocating however far the GPU falls behind. A piece larger than a page takes a page of its own size, which goes back to the pool like the others, so a frame that uploads such a piece again, such as a whole atlas of glyphs, allocates nothing either.
-class UploadAllocator final {
+class UploadRing final {
   public:
     struct Allocation {
         ID3D12Resource* resource = nullptr;
@@ -19,7 +19,7 @@ class UploadAllocator final {
         D3D12_GPU_VIRTUAL_ADDRESS address = 0;
     };
 
-    UploadAllocator(ID3D12Device& owner, std::size_t frames);
+    UploadRing(ID3D12Device& owner, std::size_t frames);
 
     [[nodiscard]] Allocation allocate(UINT64 size, UINT64 alignment);
 

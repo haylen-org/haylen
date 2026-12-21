@@ -6,7 +6,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-BufferReadback::BufferReadback(ReadbackCopy copy, std::size_t bytes) : readback(std::move(copy)), size(bytes) {}
+BufferReadback::BufferReadback(Staging copy, std::size_t bytes) : readback(std::move(copy)), size(bytes) {}
 
 std::optional<std::vector<std::uint8_t>> BufferReadback::poll() {
     if (delivered) {

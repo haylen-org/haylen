@@ -1,4 +1,4 @@
-#include "gpu/d3d12/ReadbackCopy.hpp"
+#include "gpu/d3d12/Staging.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -6,9 +6,9 @@
 
 namespace haylen::gpu::d3d12 {
 
-ReadbackCopy::ReadbackCopy(Microsoft::WRL::ComPtr<ID3D12Resource> copy, Microsoft::WRL::ComPtr<ID3D12Fence> frames, std::uint64_t frameValue) noexcept : buffer(std::move(copy)), fence(std::move(frames)), value(frameValue) {}
+Staging::Staging(Microsoft::WRL::ComPtr<ID3D12Resource> copy, Microsoft::WRL::ComPtr<ID3D12Fence> frames, std::uint64_t frameValue) noexcept : buffer(std::move(copy)), fence(std::move(frames)), value(frameValue) {}
 
-std::optional<std::span<const std::byte>> ReadbackCopy::map(std::size_t bytes, std::string_view failure) {
+std::optional<std::span<const std::byte>> Staging::map(std::size_t bytes, std::string_view failure) {
     if (fence->GetCompletedValue() < value) {
         return std::nullopt;
     }
@@ -22,7 +22,7 @@ std::optional<std::span<const std::byte>> ReadbackCopy::map(std::size_t bytes, s
     return std::span<const std::byte>(static_cast<const std::byte*>(mapped), bytes);
 }
 
-void ReadbackCopy::unmap() noexcept {
+void Staging::unmap() noexcept {
     const D3D12_RANGE nothing{.Begin = 0, .End = 0};
     buffer->Unmap(0, &nothing);
 }

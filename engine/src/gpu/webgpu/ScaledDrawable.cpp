@@ -3,34 +3,34 @@
 #include <array>
 #include <cstdint>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 
 namespace haylen::gpu::webgpu {
 
 ScaledDrawable::ScaledDrawable(WGPUDevice owner, WGPUTextureFormat canvasFormat, const Surface::Size& value) : device(owner), format(canvasFormat), size(value) {
     WGPUShaderSourceWGSL code = WGPU_SHADER_SOURCE_WGSL_INIT;
-    code.code = Conversion::toText(kSource);
+    code.code = Conversions::toText(kSource);
     WGPUShaderModuleDescriptor moduleDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     moduleDescriptor.nextInChain = &code.chain;
-    moduleDescriptor.label = Conversion::toText("haylen-scaled-drawable");
+    moduleDescriptor.label = Conversions::toText("haylen-scaled-drawable");
     module = wgpuDeviceCreateShaderModule(device, &moduleDescriptor);
 
     WGPUColorTargetState target = WGPU_COLOR_TARGET_STATE_INIT;
     target.format = format;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = module;
-    fragment.entryPoint = Conversion::toText("fragmentMain");
+    fragment.entryPoint = Conversions::toText("fragmentMain");
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor pipelineDescriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    pipelineDescriptor.label = Conversion::toText("haylen-scaled-drawable");
+    pipelineDescriptor.label = Conversions::toText("haylen-scaled-drawable");
     pipelineDescriptor.vertex.module = module;
-    pipelineDescriptor.vertex.entryPoint = Conversion::toText("vertexMain");
+    pipelineDescriptor.vertex.entryPoint = Conversions::toText("vertexMain");
     pipelineDescriptor.fragment = &fragment;
     pipeline = wgpuDeviceCreateRenderPipeline(device, &pipelineDescriptor);
 
     WGPUSamplerDescriptor samplerDescriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
-    samplerDescriptor.label = Conversion::toText("haylen-scaled-drawable");
+    samplerDescriptor.label = Conversions::toText("haylen-scaled-drawable");
     samplerDescriptor.magFilter = WGPUFilterMode_Linear;
     samplerDescriptor.minFilter = WGPUFilterMode_Linear;
     sampler = wgpuDeviceCreateSampler(device, &samplerDescriptor);
@@ -56,7 +56,7 @@ void ScaledDrawable::resize(const Surface::Size& value) {
 
 void ScaledDrawable::makeTexture() {
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-swapchain-drawable");
+    descriptor.label = Conversions::toText("haylen-swapchain-drawable");
     descriptor.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     descriptor.size = {.width = static_cast<std::uint32_t>(size.width), .height = static_cast<std::uint32_t>(size.height), .depthOrArrayLayers = 1};
     descriptor.format = format;
@@ -69,7 +69,7 @@ void ScaledDrawable::makeTexture() {
     entries[1].binding = 1;
     entries[1].sampler = sampler;
     WGPUBindGroupDescriptor groupDescriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    groupDescriptor.label = Conversion::toText("haylen-scaled-drawable");
+    groupDescriptor.label = Conversions::toText("haylen-scaled-drawable");
     groupDescriptor.layout = wgpuRenderPipelineGetBindGroupLayout(pipeline, 0);
     groupDescriptor.entryCount = entries.size();
     groupDescriptor.entries = entries.data();
@@ -94,7 +94,7 @@ void ScaledDrawable::record(WGPUCommandEncoder encoder, WGPUTextureView canvas) 
     color.loadOp = WGPULoadOp_Clear;
     color.storeOp = WGPUStoreOp_Store;
     WGPURenderPassDescriptor descriptor = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-scaled-drawable");
+    descriptor.label = Conversions::toText("haylen-scaled-drawable");
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
 

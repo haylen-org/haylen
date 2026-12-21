@@ -11,9 +11,9 @@
 namespace haylen::gpu::d3d12 {
 
 // Measures the time the GPU takes for each frame from a timestamp at the start of its transfer list, which runs first, or of its commands when it copies nothing, to a timestamp at the end of its commands, which the frame resolves into a buffer that the CPU reads once the fence of the frame passed, so it never waits.
-class FrameTimer final {
+class GpuTimer final {
   public:
-    FrameTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames);
+    GpuTimer(ID3D12Device& device, ID3D12CommandQueue& queue, std::size_t frames);
 
     void begin(ID3D12GraphicsCommandList& list, std::size_t frame);
     void beginTransfers(ID3D12GraphicsCommandList& list, std::size_t frame);

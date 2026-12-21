@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/webgpu/ReadbackBuffer.hpp"
+#include "gpu/webgpu/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::webgpu {
@@ -29,7 +29,7 @@ class ImageReadback final : public Device::Readback {
     int width;
     int height;
     std::uint32_t rowBytes;
-    ReadbackBuffer copy;
+    Staging copy;
 };
 
 } // namespace haylen::gpu::webgpu

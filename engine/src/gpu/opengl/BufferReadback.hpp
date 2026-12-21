@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "gpu/opengl/Context.hpp"
-#include "gpu/opengl/ReadbackBuffer.hpp"
+#include "gpu/opengl/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -23,7 +23,7 @@ class BufferReadback final : public Device::Readback {
   private:
     static constexpr std::string_view kSubject = "the bytes of a buffer";
 
-    ReadbackBuffer copy;
+    Staging copy;
 };
 
 } // namespace haylen::gpu::opengl

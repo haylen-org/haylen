@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/metal/ReadbackCopy.hpp"
+#include "gpu/metal/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::metal {
@@ -19,7 +19,7 @@ class ImageReadback final : public gpu::Device::Readback {
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:
-    ReadbackCopy copy;
+    Staging copy;
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
     gpu::Device::ReadbackLayout layout = gpu::Device::ReadbackLayout::Rgba8;
     int width = 0;

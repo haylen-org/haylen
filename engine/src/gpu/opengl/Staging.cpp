@@ -1,4 +1,4 @@
-#include "gpu/opengl/ReadbackBuffer.hpp"
+#include "gpu/opengl/Staging.hpp"
 
 #include <cstring>
 #include <format>
@@ -6,19 +6,19 @@
 
 namespace haylen::gpu::opengl {
 
-ReadbackBuffer::ReadbackBuffer(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes) : context(owner), target(bufferTarget), size(bytes) {
+Staging::Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes) : context(owner), target(bufferTarget), size(bytes) {
     owner->gl.genBuffers(1, &buffer);
     owner->state.bindBuffer(target, buffer);
     owner->gl.bufferData(target, static_cast<Gl::SizeiPtr>(size), nullptr, Gl::kStreamRead);
 }
 
-ReadbackBuffer::~ReadbackBuffer() {
+Staging::~Staging() {
     if (const std::shared_ptr<Context> owner = context.lock()) {
         release(*owner);
     }
 }
 
-void ReadbackBuffer::release(Context& owner) noexcept {
+void Staging::release(Context& owner) noexcept {
     if (owner.isLost()) {
         sync = nullptr;
         buffer = 0;
@@ -37,7 +37,7 @@ void ReadbackBuffer::release(Context& owner) noexcept {
     }
 }
 
-void ReadbackBuffer::fence(Context& owner, std::string_view subject) {
+void Staging::fence(Context& owner, std::string_view subject) {
     sync = owner.gl.fenceSync(Gl::kSyncGpuCommandsComplete, 0);
     owner.gl.flush();
 
@@ -47,7 +47,7 @@ void ReadbackBuffer::fence(Context& owner, std::string_view subject) {
 }
 
 // A lost context may never signal the fence, so a copy ends once its device found the context lost.
-std::optional<std::vector<std::uint8_t>> ReadbackBuffer::poll(std::string_view subject) {
+std::optional<std::vector<std::uint8_t>> Staging::poll(std::string_view subject) {
     const std::shared_ptr<Context> owner = context.lock();
     if (owner == nullptr || sync == nullptr) {
         return std::nullopt;
@@ -74,7 +74,7 @@ std::optional<std::vector<std::uint8_t>> ReadbackBuffer::poll(std::string_view s
     return bytes;
 }
 
-std::optional<std::vector<std::uint8_t>> ReadbackBuffer::copyOut(Context& owner) const {
+std::optional<std::vector<std::uint8_t>> Staging::copyOut(Context& owner) const {
     Gl& gl = owner.gl;
     std::vector<std::uint8_t> bytes(size);
     owner.state.bindBuffer(target, buffer);

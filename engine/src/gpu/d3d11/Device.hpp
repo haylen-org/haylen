@@ -26,8 +26,8 @@
 #include "gpu/PipelineRules.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
-#include "gpu/d3d11/DynamicRing.hpp"
-#include "gpu/d3d11/FrameTimer.hpp"
+#include "gpu/d3d11/GpuTimer.hpp"
+#include "gpu/d3d11/UploadRing.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/ShaderRegisters.hpp"
 #include "gpu/direct3d/WideText.hpp"
@@ -312,12 +312,12 @@ class Device final : public gpu::Device {
     HandleTable<ProgramRecord> programs{"program"};
     HandleTable<PipelineRecord> pipelines{"pipeline"};
 
-    std::unique_ptr<DynamicRing> uniforms;
-    std::unique_ptr<DynamicRing> uploads;
+    std::unique_ptr<UploadRing> uniforms;
+    std::unique_ptr<UploadRing> uploads;
     // The bytes of the uniform blocks applied since the pipeline, which the blocks take again when the ring starts over.
     std::array<std::vector<std::byte>, kMaxBlocks> blockBytes;
     std::array<bool, kMaxBlocks> blocksApplied{};
-    std::unique_ptr<FrameTimer> timer;
+    std::unique_ptr<GpuTimer> timer;
     // The fence that the context signals at the end of each frame, with the value that each frame in flight signaled.
     Microsoft::WRL::ComPtr<ID3D11Fence> fence;
     Microsoft::WRL::Wrappers::Event fenceEvent;

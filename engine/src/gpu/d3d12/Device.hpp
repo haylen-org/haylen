@@ -27,13 +27,13 @@
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/d3d12/BufferArena.hpp"
+#include "gpu/d3d12/Capturer.hpp"
 #include "gpu/d3d12/DescriptorHeap.hpp"
 #include "gpu/d3d12/DescriptorRing.hpp"
-#include "gpu/d3d12/FrameTimer.hpp"
+#include "gpu/d3d12/GpuTimer.hpp"
 #include "gpu/d3d12/MipmapGenerator.hpp"
-#include "gpu/d3d12/PixCapturer.hpp"
 #include "gpu/d3d12/RootSignatures.hpp"
-#include "gpu/d3d12/UploadAllocator.hpp"
+#include "gpu/d3d12/UploadRing.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
 #include "gpu/direct3d/Swapchain.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
@@ -312,7 +312,7 @@ class Device final : public gpu::Device {
     void moveLevel(const ImageRecord& image, int mipLevel, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE writeTextureTable(D3D12_CPU_DESCRIPTOR_HANDLE view);
     [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> makeBufferResource(D3D12_HEAP_TYPE heap, UINT64 size, D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags, std::string_view label);
-    [[nodiscard]] UploadAllocator::Allocation stageBytes(std::span<const std::byte> data);
+    [[nodiscard]] UploadRing::Allocation stageBytes(std::span<const std::byte> data);
     [[nodiscard]] static bool isWrittenBetweenPasses(const BufferRules::Description& description) noexcept;
     [[nodiscard]] static D3D12_RESOURCE_STATES getReadState(const BufferUsage& usage) noexcept;
     [[nodiscard]] D3D12_RESOURCE_STATES getListState(const BufferRecord& record) const noexcept;
@@ -334,7 +334,7 @@ class Device final : public gpu::Device {
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     // The capturers of PIX and RenderDoc when either one launched the app, which capture its frames, PIX first.
-    std::unique_ptr<PixCapturer> pix = PixCapturer::find();
+    std::unique_ptr<Capturer> pix = Capturer::find();
     std::unique_ptr<renderdoc::Capturer> renderDoc = renderdoc::Capturer::find();
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
@@ -356,11 +356,11 @@ class Device final : public gpu::Device {
     std::unique_ptr<DescriptorHeap> depthViews;
     std::unique_ptr<DescriptorRing> textureTables;
     std::unique_ptr<DescriptorRing> samplerTables;
-    std::unique_ptr<UploadAllocator> uploads;
+    std::unique_ptr<UploadRing> uploads;
     std::unique_ptr<BufferArena> bufferArena;
     std::unique_ptr<RootSignatures> rootSignatures;
     std::unique_ptr<MipmapGenerator> mipmaps;
-    std::unique_ptr<FrameTimer> timer;
+    std::unique_ptr<GpuTimer> timer;
 
     HandleTable<BufferRecord> buffers{"buffer"};
     HandleTable<ImageRecord> images{"image"};
