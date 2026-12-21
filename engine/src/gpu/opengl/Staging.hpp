@@ -12,13 +12,13 @@
 namespace haylen::gpu::opengl {
 
 // A buffer that a copy of the GPU fills behind a fence, which the readbacks of render targets and of buffers copy into. Polling reads the status of the fence without blocking, which WebGL2 allows on the main thread, and copies the bytes out once the GPU passed it, by mapping the buffer on OpenGL ES, which reads buffers back only that way, and with `glGetBufferSubData` on OpenGL and WebGL2.
-class ReadbackBuffer final {
+class Staging final {
   public:
     // Makes the buffer of the size on the target, where it stays bound for the copy that fills it.
-    ReadbackBuffer(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes);
-    ReadbackBuffer(const ReadbackBuffer&) = delete;
-    ReadbackBuffer& operator=(const ReadbackBuffer&) = delete;
-    ~ReadbackBuffer();
+    Staging(const std::shared_ptr<Context>& owner, Gl::Enum bufferTarget, std::size_t bytes);
+    Staging(const Staging&) = delete;
+    Staging& operator=(const Staging&) = delete;
+    ~Staging();
 
     [[nodiscard]] Gl::Uint getName() const noexcept {
         return buffer;

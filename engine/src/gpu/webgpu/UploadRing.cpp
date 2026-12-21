@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 
 namespace haylen::gpu::webgpu {
 
@@ -21,7 +21,7 @@ UploadRing::~UploadRing() {
 UploadRing::Chunk UploadRing::makeChunk(std::size_t size) const {
     const std::size_t bytes = std::max(kChunkSize, (size + 3U) & ~std::size_t{3U});
     WGPUBufferDescriptor descriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(name);
+    descriptor.label = Conversions::toText(name);
     descriptor.usage = usages | WGPUBufferUsage_CopyDst;
     descriptor.size = bytes;
     return {.buffer = wgpuDeviceCreateBuffer(device, &descriptor), .bytes = std::vector<std::byte>(bytes)};

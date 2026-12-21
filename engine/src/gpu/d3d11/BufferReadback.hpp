@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/d3d11/StagingCopy.hpp"
+#include "gpu/d3d11/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::d3d11 {
@@ -13,12 +13,12 @@ namespace haylen::gpu::d3d11 {
 // The copy of a range of a buffer into a staging buffer, whose bytes `poll` hands over as they are once the GPU finished the copy.
 class BufferReadback final : public Device::Readback {
   public:
-    BufferReadback(StagingCopy copy, std::size_t bytes);
+    BufferReadback(Staging copy, std::size_t bytes);
 
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:
-    StagingCopy staging;
+    Staging staging;
     std::size_t size = 0;
     bool delivered = false;
 };

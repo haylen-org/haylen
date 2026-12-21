@@ -1,4 +1,4 @@
-#include "gpu/d3d11/DynamicRing.hpp"
+#include "gpu/d3d11/UploadRing.hpp"
 
 #include <cstring>
 
@@ -7,7 +7,7 @@
 namespace haylen::gpu::d3d11 {
 
 // The first piece goes in with a discard, since the ring starts full.
-DynamicRing::DynamicRing(ID3D11Device& owner, UINT bytes, UINT bindFlags, UINT pieceAlignment, std::string_view label) : size(bytes), alignment(pieceAlignment), cursor(bytes) {
+UploadRing::UploadRing(ID3D11Device& owner, UINT bytes, UINT bindFlags, UINT pieceAlignment, std::string_view label) : size(bytes), alignment(pieceAlignment), cursor(bytes) {
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = bytes;
     desc.Usage = D3D11_USAGE_DYNAMIC;
@@ -17,7 +17,7 @@ DynamicRing::DynamicRing(ID3D11Device& owner, UINT bytes, UINT bindFlags, UINT p
     buffer->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(label.size()), label.data());
 }
 
-std::optional<DynamicRing::Piece> DynamicRing::write(ID3D11DeviceContext& context, std::span<const std::byte> data) {
+std::optional<UploadRing::Piece> UploadRing::write(ID3D11DeviceContext& context, std::span<const std::byte> data) {
     const auto room = static_cast<UINT>((data.size() + alignment - 1) / alignment * alignment);
 
     // The first piece after a wrap discards the buffer, and the others leave what the GPU reads untouched.

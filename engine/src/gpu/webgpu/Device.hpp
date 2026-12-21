@@ -29,7 +29,7 @@
 #include "gpu/SamplerRules.hpp"
 #include "gpu/webgpu/BindGroupCache.hpp"
 #include "gpu/webgpu/Connection.hpp"
-#include "gpu/webgpu/FrameTimer.hpp"
+#include "gpu/webgpu/GpuTimer.hpp"
 #include "gpu/webgpu/MipmapGenerator.hpp"
 #include "gpu/webgpu/Swapchain.hpp"
 #include "gpu/webgpu/UploadRing.hpp"
@@ -302,7 +302,7 @@ class Device final : public gpu::Device {
     int swapchainSamples = 1;
     UploadRing uniformRing;
     UploadRing uploads;
-    std::unique_ptr<FrameTimer> timer;
+    std::unique_ptr<GpuTimer> timer;
     std::uint64_t submittedFrames = 0;
     const std::uintptr_t generation = ++lastGeneration;
 

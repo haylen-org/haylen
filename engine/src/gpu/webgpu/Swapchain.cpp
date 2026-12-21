@@ -6,7 +6,7 @@
 
 #include <emscripten/emscripten.h>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 
 // The browser prefers one format for every canvas of the page, `rgba8unorm` or `bgra8unorm`, which it names as text.
 // clang-format off
@@ -27,10 +27,10 @@ Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& tar
     }
 
     WGPUEmscriptenSurfaceSourceCanvasHTMLSelector source = WGPU_EMSCRIPTEN_SURFACE_SOURCE_CANVAS_HTML_SELECTOR_INIT;
-    source.selector = Conversion::toText(canvas);
+    source.selector = Conversions::toText(canvas);
     WGPUSurfaceDescriptor descriptor = WGPU_SURFACE_DESCRIPTOR_INIT;
     descriptor.nextInChain = &source.chain;
-    descriptor.label = Conversion::toText("haylen-canvas");
+    descriptor.label = Conversions::toText("haylen-canvas");
     surface = wgpuInstanceCreateSurface(instance, &descriptor);
     if (surface == nullptr) {
         throw std::runtime_error("The canvas of the page gave no WebGPU context.");
@@ -75,7 +75,7 @@ void Swapchain::setSampleCount(int value) noexcept {
 
 WGPUTexture Swapchain::makeAttachment(WGPUTextureFormat attachmentFormat, const char* label) const {
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText(label);
+    descriptor.label = Conversions::toText(label);
     descriptor.usage = WGPUTextureUsage_RenderAttachment;
     descriptor.size = {.width = static_cast<std::uint32_t>(size.width), .height = static_cast<std::uint32_t>(size.height), .depthOrArrayLayers = 1};
     descriptor.format = attachmentFormat;
@@ -95,7 +95,7 @@ void Swapchain::configure() {
 
     WGPUSurfaceConfiguration configuration = WGPU_SURFACE_CONFIGURATION_INIT;
     configuration.device = device;
-    configuration.format = Conversion::toTextureFormat(format);
+    configuration.format = Conversions::toTextureFormat(format);
     configuration.usage = WGPUTextureUsage_RenderAttachment;
     configuration.width = static_cast<std::uint32_t>(size.windowWidth);
     configuration.height = static_cast<std::uint32_t>(size.windowHeight);
@@ -104,11 +104,11 @@ void Swapchain::configure() {
     wgpuSurfaceConfigure(surface, &configuration);
     configured = true;
 
-    depth = makeAttachment(Conversion::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
+    depth = makeAttachment(Conversions::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
     depthView = wgpuTextureCreateView(depth, nullptr);
 
     if (sampleCount > 1) {
-        multisampled = makeAttachment(Conversion::toTextureFormat(format), "haylen-swapchain-color");
+        multisampled = makeAttachment(Conversions::toTextureFormat(format), "haylen-swapchain-color");
         multisampledView = wgpuTextureCreateView(multisampled, nullptr);
     }
 
@@ -118,7 +118,7 @@ void Swapchain::configure() {
     }
 
     if (scaled == nullptr) {
-        scaled = std::make_unique<ScaledDrawable>(device, Conversion::toTextureFormat(format), size);
+        scaled = std::make_unique<ScaledDrawable>(device, Conversions::toTextureFormat(format), size);
         return;
     }
 

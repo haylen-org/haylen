@@ -8,7 +8,7 @@ set(haylen_gpu_metal_sources
   "${CMAKE_CURRENT_LIST_DIR}/HaylenDisplayLinkDelegate.mm"
   "${CMAKE_CURRENT_LIST_DIR}/ImageReadback.mm"
   "${CMAKE_CURRENT_LIST_DIR}/LibraryCache.mm"
-  "${CMAKE_CURRENT_LIST_DIR}/ReadbackCopy.mm"
+  "${CMAKE_CURRENT_LIST_DIR}/Staging.mm"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.mm"
   "${CMAKE_CURRENT_LIST_DIR}/UploadRing.mm"
 )

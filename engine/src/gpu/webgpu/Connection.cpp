@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
 
@@ -92,7 +92,7 @@ void Connection::receiveAdapter(WGPURequestAdapterStatus result, WGPUAdapter fou
         }
 
         if (result != WGPURequestAdapterStatus_Success || found == nullptr) {
-            fail(std::format("The browser offers no WebGPU adapter: {}", Conversion::fromText(message)));
+            fail(std::format("The browser offers no WebGPU adapter: {}", Conversions::fromText(message)));
             return;
         }
 
@@ -114,7 +114,7 @@ void Connection::requestDevice() {
     }
 
     WGPUDeviceDescriptor descriptor = WGPU_DEVICE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-device");
+    descriptor.label = Conversions::toText("haylen-device");
     descriptor.requiredFeatureCount = features.size();
     descriptor.requiredFeatures = features.data();
     descriptor.requiredLimits = &limits;
@@ -138,7 +138,7 @@ void Connection::receiveDevice(WGPURequestDeviceStatus result, WGPUDevice create
         }
 
         if (result != WGPURequestDeviceStatus_Success || created == nullptr) {
-            fail(std::format("The WebGPU adapter refused to create a device: {}", Conversion::fromText(message)));
+            fail(std::format("The WebGPU adapter refused to create a device: {}", Conversions::fromText(message)));
             return;
         }
 
@@ -161,11 +161,11 @@ void Connection::reportLoss(WGPUDevice const*, WGPUDeviceLostReason reason, WGPU
         }
 
         if (reason == WGPUDeviceLostReason_FailedCreation) {
-            core::Log::error("The WebGPU device could not be created: {}", Conversion::fromText(message));
+            core::Log::error("The WebGPU device could not be created: {}", Conversions::fromText(message));
             return;
         }
 
-        core::Log::error("The WebGPU device was lost: {}", Conversion::fromText(message));
+        core::Log::error("The WebGPU device was lost: {}", Conversions::fromText(message));
     });
     // clang-format on
 }
@@ -174,7 +174,7 @@ void Connection::reportError(WGPUDevice const*, WGPUErrorType, WGPUStringView me
     // clang-format off
     platform::BoundaryGuard::run(__func__, [&] {
         ++static_cast<Events*>(first)->errors;
-        core::Log::error("WebGPU reported an error: {}", Conversion::fromText(message));
+        core::Log::error("WebGPU reported an error: {}", Conversions::fromText(message));
     });
     // clang-format on
 }
@@ -186,14 +186,14 @@ std::string Connection::describeAdapter(WGPUAdapter source) {
         return {};
     }
 
-    std::string name(Conversion::fromText(info.description));
+    std::string name(Conversions::fromText(info.description));
     if (name.empty()) {
-        name = Conversion::fromText(info.device);
+        name = Conversions::fromText(info.device);
     }
 
     if (name.empty()) {
-        const std::string_view vendor = Conversion::fromText(info.vendor);
-        const std::string_view architecture = Conversion::fromText(info.architecture);
+        const std::string_view vendor = Conversions::fromText(info.vendor);
+        const std::string_view architecture = Conversions::fromText(info.architecture);
         name = architecture.empty() ? std::string(vendor) : std::format("{} {}", vendor, architecture);
     }
 

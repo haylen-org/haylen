@@ -1,4 +1,4 @@
-#include "gpu/d3d12/PixCapturer.hpp"
+#include "gpu/d3d12/Capturer.hpp"
 
 #include <format>
 #include <stdexcept>
@@ -7,7 +7,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-std::unique_ptr<PixCapturer> PixCapturer::find() {
+std::unique_ptr<Capturer> Capturer::find() {
     const HMODULE library = GetModuleHandleW(L"WinPixGpuCapturer.dll");
     if (library == nullptr) {
         return nullptr;
@@ -19,10 +19,10 @@ std::unique_ptr<PixCapturer> PixCapturer::find() {
         return nullptr;
     }
 
-    return std::unique_ptr<PixCapturer>(new PixCapturer(beginFunction, endFunction));
+    return std::unique_ptr<Capturer>(new Capturer(beginFunction, endFunction));
 }
 
-void PixCapturer::begin(const std::filesystem::path& path) {
+void Capturer::begin(const std::filesystem::path& path) {
     if (capturing) {
         throw ContractError(ContractError::Rule::Capture);
     }
@@ -39,7 +39,7 @@ void PixCapturer::begin(const std::filesystem::path& path) {
     capturing = true;
 }
 
-std::filesystem::path PixCapturer::end() {
+std::filesystem::path Capturer::end() {
     if (!capturing) {
         throw ContractError(ContractError::Rule::Capture);
     }

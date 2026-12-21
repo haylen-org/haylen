@@ -1,4 +1,4 @@
-#include "gpu/d3d12/UploadAllocator.hpp"
+#include "gpu/d3d12/UploadRing.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -10,7 +10,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-UploadAllocator::UploadAllocator(ID3D12Device& owner, std::size_t frames) : device(owner), framesInFlight(frames) {
+UploadRing::UploadRing(ID3D12Device& owner, std::size_t frames) : device(owner), framesInFlight(frames) {
     free.reserve(framesInFlight);
     retired.reserve(framesInFlight);
     for (std::size_t frame = 0; frame < framesInFlight; ++frame) {
@@ -18,7 +18,7 @@ UploadAllocator::UploadAllocator(ID3D12Device& owner, std::size_t frames) : devi
     }
 }
 
-UploadAllocator::Page UploadAllocator::makePage(UINT64 size) {
+UploadRing::Page UploadRing::makePage(UINT64 size) {
     const D3D12_HEAP_PROPERTIES heap = StateDescriptions::makeHeap(D3D12_HEAP_TYPE_UPLOAD);
     D3D12_RESOURCE_DESC desc{};
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
@@ -40,7 +40,7 @@ UploadAllocator::Page UploadAllocator::makePage(UINT64 size) {
     return page;
 }
 
-UploadAllocator::Allocation UploadAllocator::allocate(UINT64 size, UINT64 alignment) {
+UploadRing::Allocation UploadRing::allocate(UINT64 size, UINT64 alignment) {
     UINT64 offset = (cursor + alignment - 1) / alignment * alignment;
     if (current.resource == nullptr || offset + size > current.size) {
         if (current.resource != nullptr) {
@@ -56,7 +56,7 @@ UploadAllocator::Allocation UploadAllocator::allocate(UINT64 size, UINT64 alignm
 }
 
 // A frame takes the smallest page of the pool that holds the piece, so a frame like the one before takes the pages it filled back, and the pool grows only when no page is large enough.
-UploadAllocator::Page UploadAllocator::takePage(UINT64 size) {
+UploadRing::Page UploadRing::takePage(UINT64 size) {
     auto found = free.end();
     for (auto page = free.begin(); page != free.end(); ++page) {
         if (page->size >= size && (found == free.end() || page->size < found->size)) {
@@ -75,7 +75,7 @@ UploadAllocator::Page UploadAllocator::takePage(UINT64 size) {
 }
 
 // The page in use closes with the frame, so the next frame starts on a page of its own.
-void UploadAllocator::endFrame(std::uint64_t fenceValue) {
+void UploadRing::endFrame(std::uint64_t fenceValue) {
     if (current.resource != nullptr) {
         filled.push_back(std::move(current));
         current = {};
@@ -89,7 +89,7 @@ void UploadAllocator::endFrame(std::uint64_t fenceValue) {
     filled.clear();
 }
 
-void UploadAllocator::release(std::uint64_t completedValue) {
+void UploadRing::release(std::uint64_t completedValue) {
     const auto finished = std::ranges::partition(retired, [completedValue](const Page& page) { return page.fence > completedValue; });
     for (auto page = finished.begin(); page != finished.end(); ++page) {
         free.push_back(std::move(*page));
@@ -103,13 +103,13 @@ void UploadAllocator::release(std::uint64_t completedValue) {
     }
 }
 
-void UploadAllocator::trim() {
+void UploadRing::trim() {
     trimPool();
     trimming = !retired.empty();
 }
 
 // The pool keeps the smallest pages, so the pages of its own size that a frame like the one before fills stay, and the larger pages that a single piece took go first.
-void UploadAllocator::trimPool() {
+void UploadRing::trimPool() {
     std::ranges::sort(free, {}, &Page::size);
     std::size_t kept = 0;
     while (kept < free.size() && kept < framesInFlight && free[kept].size == kPageSize) {
@@ -119,7 +119,7 @@ void UploadAllocator::trimPool() {
     free.erase(free.begin() + static_cast<std::ptrdiff_t>(kept), free.end());
 }
 
-UINT64 UploadAllocator::getSpareBytes() const noexcept {
+UINT64 UploadRing::getSpareBytes() const noexcept {
     UINT64 spare = 0;
     std::size_t kept = 0;
     for (const Page& page : free) {

@@ -10,9 +10,9 @@
 namespace haylen::gpu::webgpu {
 
 // The values of the WebGPU C API that the values of the RHI stand for.
-class Conversion final {
+class Conversions final {
   public:
-    Conversion() = delete;
+    Conversions() = delete;
 
     [[nodiscard]] static WGPUStringView toText(std::string_view text) noexcept;
     [[nodiscard]] static std::string_view fromText(WGPUStringView text) noexcept;

@@ -11,12 +11,12 @@
 namespace haylen::gpu::webgpu {
 
 // A buffer that the CPU maps once the GPU finished the copy into it, without waiting for it, which the readbacks of images and buffers copy into. A buffer that is destroyed ends its mapping before the call returns, so the callback of the mapping never outlives the buffer, and a lost device ends the mapping as failed.
-class ReadbackBuffer final {
+class Staging final {
   public:
-    ReadbackBuffer(WGPUDevice device, std::uint64_t bytes, std::string_view label);
-    ReadbackBuffer(const ReadbackBuffer&) = delete;
-    ReadbackBuffer& operator=(const ReadbackBuffer&) = delete;
-    ~ReadbackBuffer();
+    Staging(WGPUDevice device, std::uint64_t bytes, std::string_view label);
+    Staging(const Staging&) = delete;
+    Staging& operator=(const Staging&) = delete;
+    ~Staging();
 
     [[nodiscard]] WGPUBuffer getBuffer() const noexcept;
 

@@ -1,30 +1,30 @@
-#include "gpu/webgpu/FrameTimer.hpp"
+#include "gpu/webgpu/GpuTimer.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <span>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 #include "platform/BoundaryGuard.hpp"
 
 namespace haylen::gpu::webgpu {
 
-FrameTimer::FrameTimer(WGPUDevice device) {
+GpuTimer::GpuTimer(WGPUDevice device) {
     WGPUQuerySetDescriptor queryDescriptor = WGPU_QUERY_SET_DESCRIPTOR_INIT;
-    queryDescriptor.label = Conversion::toText("haylen-frame-timer");
+    queryDescriptor.label = Conversions::toText("haylen-frame-timer");
     queryDescriptor.type = WGPUQueryType_Timestamp;
     queryDescriptor.count = kSlots * kMaxPasses * 2U;
     queries = wgpuDeviceCreateQuerySet(device, &queryDescriptor);
 
     WGPUBufferDescriptor resolvedDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    resolvedDescriptor.label = Conversion::toText("haylen-frame-timer-resolve");
+    resolvedDescriptor.label = Conversions::toText("haylen-frame-timer-resolve");
     resolvedDescriptor.usage = WGPUBufferUsage_QueryResolve | WGPUBufferUsage_CopySrc;
     resolvedDescriptor.size = kSlots * kSlotBytes;
     resolved = wgpuDeviceCreateBuffer(device, &resolvedDescriptor);
 
     WGPUBufferDescriptor readbackDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    readbackDescriptor.label = Conversion::toText("haylen-frame-timer-readback");
+    readbackDescriptor.label = Conversions::toText("haylen-frame-timer-readback");
     readbackDescriptor.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;
     readbackDescriptor.size = kSlotBytes;
     for (Slot& slot : slots) {
@@ -34,7 +34,7 @@ FrameTimer::FrameTimer(WGPUDevice device) {
     writes.querySet = queries;
 }
 
-FrameTimer::~FrameTimer() {
+GpuTimer::~GpuTimer() {
     for (const Slot& slot : slots) {
         wgpuBufferDestroy(slot.readback);
         wgpuBufferRelease(slot.readback);
@@ -46,17 +46,17 @@ FrameTimer::~FrameTimer() {
     wgpuQuerySetRelease(queries);
 }
 
-void FrameTimer::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* first, void* second) {
+void GpuTimer::receiveMapping(WGPUMapAsyncStatus status, WGPUStringView, void* first, void* second) {
     // clang-format off
     platform::BoundaryGuard::run(__func__, [&] {
-        auto& timer = *static_cast<FrameTimer*>(first);
+        auto& timer = *static_cast<GpuTimer*>(first);
         timer.states[reinterpret_cast<std::uintptr_t>(second)] = status == WGPUMapAsyncStatus_Success ? State::Mapped : State::Free;
     });
     // clang-format on
 }
 
 // The frame takes its slot only while the slot is free, so the queries of a slot that still waits for its mapping are never written again.
-const WGPUPassTimestampWrites* FrameTimer::nextPass() noexcept {
+const WGPUPassTimestampWrites* GpuTimer::nextPass() noexcept {
     if (!started) {
         started = true;
         collect();
@@ -75,7 +75,7 @@ const WGPUPassTimestampWrites* FrameTimer::nextPass() noexcept {
     return &writes;
 }
 
-void FrameTimer::resolve(WGPUCommandEncoder encoder) noexcept {
+void GpuTimer::resolve(WGPUCommandEncoder encoder) noexcept {
     const Slot& slot = slots[current];
     if (slot.passes == 0) {
         return;
@@ -86,7 +86,7 @@ void FrameTimer::resolve(WGPUCommandEncoder encoder) noexcept {
     wgpuCommandEncoderCopyBufferToBuffer(encoder, resolved, offset, slot.readback, 0, std::uint64_t{slot.passes} * 2U * sizeof(std::uint64_t));
 }
 
-void FrameTimer::submitted() noexcept {
+void GpuTimer::submitted() noexcept {
     Slot& slot = slots[current];
     ++submissions;
     if (slot.passes != 0) {
@@ -95,7 +95,7 @@ void FrameTimer::submitted() noexcept {
         states[current] = State::Mapping;
         WGPUBufferMapCallbackInfo callback = WGPU_BUFFER_MAP_CALLBACK_INFO_INIT;
         callback.mode = WGPUCallbackMode_AllowSpontaneous;
-        callback.callback = &FrameTimer::receiveMapping;
+        callback.callback = &GpuTimer::receiveMapping;
         callback.userdata1 = this;
         callback.userdata2 = reinterpret_cast<void*>(static_cast<std::uintptr_t>(current));
         wgpuBufferMapAsync(slot.readback, WGPUMapMode_Read, 0, static_cast<std::size_t>(kSlotBytes), callback);
@@ -108,7 +108,7 @@ void FrameTimer::submitted() noexcept {
 }
 
 // The slots finish their mappings in any order, while the timeline takes the frames in the order they were submitted.
-void FrameTimer::collect() noexcept {
+void GpuTimer::collect() noexcept {
     std::array<Slot*, kSlots> mapped{};
     std::size_t count = 0;
     for (std::uint32_t index = 0; index < kSlots; ++index) {
@@ -126,7 +126,7 @@ void FrameTimer::collect() noexcept {
 }
 
 // A frame whose timestamps cannot tell its time leaves the time of the last frame that could.
-void FrameTimer::read(Slot& slot) noexcept {
+void GpuTimer::read(Slot& slot) noexcept {
     std::array<std::uint64_t, kMaxPasses * 2U> times{};
     std::memcpy(times.data(), wgpuBufferGetConstMappedRange(slot.readback, 0, static_cast<std::size_t>(kSlotBytes)), sizeof(times));
     wgpuBufferUnmap(slot.readback);
@@ -136,7 +136,7 @@ void FrameTimer::read(Slot& slot) noexcept {
     }
 }
 
-std::optional<double> FrameTimer::getSeconds() const noexcept {
+std::optional<double> GpuTimer::getSeconds() const noexcept {
     return seconds;
 }
 

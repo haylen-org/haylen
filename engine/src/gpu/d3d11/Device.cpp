@@ -14,7 +14,7 @@
 #include "gpu/ImageRules.hpp"
 #include "gpu/d3d11/BufferReadback.hpp"
 #include "gpu/d3d11/ImageReadback.hpp"
-#include "gpu/d3d11/StagingCopy.hpp"
+#include "gpu/d3d11/Staging.hpp"
 #include "gpu/d3d11/StateObjects.hpp"
 #include "gpu/direct3d/Adapter.hpp"
 #include "gpu/direct3d/Formats.hpp"
@@ -53,11 +53,11 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     readCapabilities();
     direct3d::WindowSamples::check(target, direct3d::WindowSamples::getSwapchainCounts(capabilities), "Direct3D 11");
     compiler = std::make_unique<direct3d::ShaderCompiler>(validation);
-    uniforms = std::make_unique<DynamicRing>(*device.Get(), kUniformRingSize, D3D11_BIND_CONSTANT_BUFFER, kUniformAlignment, "haylen-uniform-ring");
+    uniforms = std::make_unique<UploadRing>(*device.Get(), kUniformRingSize, D3D11_BIND_CONSTANT_BUFFER, kUniformAlignment, "haylen-uniform-ring");
 
     // The ring of uploads only feeds copies, and it binds as a vertex buffer because Direct3D 11 maps dynamic buffers without waiting only when they bind as vertex, index or constant buffers.
-    uploads = std::make_unique<DynamicRing>(*device.Get(), kUploadRingSize, D3D11_BIND_VERTEX_BUFFER, 16, "haylen-upload-ring");
-    timer = std::make_unique<FrameTimer>(*device.Get());
+    uploads = std::make_unique<UploadRing>(*device.Get(), kUploadRingSize, D3D11_BIND_VERTEX_BUFFER, 16, "haylen-upload-ring");
+    timer = std::make_unique<GpuTimer>(*device.Get());
 
     // A window that has a drawable takes its swapchain now, so a window that Direct3D 11 cannot draw into fails the device while the platform can still try another API.
     chains.push_back(std::make_unique<SurfaceChain>(SurfaceChain{.surface = target}));
@@ -601,7 +601,7 @@ void Device::writeMapped(BufferRecord& record, std::size_t offset, std::span<con
 void Device::writeCopied(const BufferRecord& record, std::size_t offset, std::span<const std::byte> data) {
     for (std::size_t written = 0; written < data.size(); written += kUploadRingSize) {
         const std::span<const std::byte> part = data.subspan(written, std::min<std::size_t>(kUploadRingSize, data.size() - written));
-        const std::optional<DynamicRing::Piece> piece = uploads->write(*context.Get(), part);
+        const std::optional<UploadRing::Piece> piece = uploads->write(*context.Get(), part);
         if (!piece) {
             loseDevice(DXGI_ERROR_DEVICE_REMOVED);
             return;
@@ -1171,7 +1171,7 @@ void Device::applyUniforms(int slot, std::span<const std::byte> data) {
     blockBytes[index].assign(data.begin(), data.end());
     blocksApplied[index] = true;
 
-    const std::optional<DynamicRing::Piece> piece = uniforms->write(*context.Get(), data);
+    const std::optional<UploadRing::Piece> piece = uniforms->write(*context.Get(), data);
     if (!piece) {
         loseDevice(DXGI_ERROR_DEVICE_REMOVED);
         return;
@@ -1202,7 +1202,7 @@ void Device::rewriteBlocks(const PipelineRecord& pipeline, std::size_t written) 
             continue;
         }
 
-        const std::optional<DynamicRing::Piece> piece = uniforms->write(*context.Get(), blockBytes[index]);
+        const std::optional<UploadRing::Piece> piece = uniforms->write(*context.Get(), blockBytes[index]);
         if (!piece) {
             loseDevice(DXGI_ERROR_DEVICE_REMOVED);
             return;
@@ -1470,7 +1470,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     const D3D11_BOX box{.left = 0, .top = 0, .front = 0, .right = static_cast<UINT>(width), .bottom = static_cast<UINT>(height), .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.resource.Get(), 0, &box);
-    return std::make_unique<ImageReadback>(StagingCopy(*device.Get(), context, std::move(staging)), description.format, layout, width, height);
+    return std::make_unique<ImageReadback>(Staging(*device.Get(), context, std::move(staging)), description.format, layout, width, height);
 }
 
 // The copy follows the commands that the context holds, which hold the frames committed before it.
@@ -1489,7 +1489,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::si
 
     const D3D11_BOX box{.left = static_cast<UINT>(offset), .top = 0, .front = 0, .right = static_cast<UINT>(offset + size), .bottom = 1, .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.buffer.Get(), 0, &box);
-    return std::make_unique<BufferReadback>(StagingCopy(*device.Get(), context, std::move(staging)), size);
+    return std::make_unique<BufferReadback>(Staging(*device.Get(), context, std::move(staging)), size);
 }
 
 // A surface beyond the window draws through the pipelines of the swapchain, so its attachments take the samples of the window, and it makes its swapchain now, so a surface that Direct3D 11 cannot draw into fails at once.

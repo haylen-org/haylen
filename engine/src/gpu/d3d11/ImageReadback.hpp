@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/d3d11/StagingCopy.hpp"
+#include "gpu/d3d11/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::d3d11 {
@@ -12,12 +12,12 @@ namespace haylen::gpu::d3d11 {
 // The copy of a render target into a staging texture, whose pixels `poll` converts once the GPU finished the copy.
 class ImageReadback final : public Device::Readback {
   public:
-    ImageReadback(StagingCopy copy, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight);
+    ImageReadback(Staging copy, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight);
 
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:
-    StagingCopy staging;
+    Staging staging;
     Device::PixelFormat format = Device::PixelFormat::Rgba8;
     Device::ReadbackLayout layout = Device::ReadbackLayout::Rgba8;
     int width = 0;

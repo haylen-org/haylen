@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/metal/ReadbackCopy.hpp"
+#include "gpu/metal/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::metal {
@@ -20,7 +20,7 @@ class BufferReadback final : public gpu::Device::Readback {
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:
-    ReadbackCopy copy;
+    Staging copy;
 };
 
 } // namespace haylen::gpu::metal

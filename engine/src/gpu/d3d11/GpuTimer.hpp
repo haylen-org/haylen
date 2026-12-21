@@ -10,9 +10,9 @@
 namespace haylen::gpu::d3d11 {
 
 // Measures the time the GPU takes for each frame with timestamp queries inside a disjoint query, which says whether the clock of the GPU stayed steady. It reads the queries of earlier frames only once the GPU finished them, so it never waits, and a frame that finds every query still pending goes unmeasured.
-class FrameTimer final {
+class GpuTimer final {
   public:
-    explicit FrameTimer(ID3D11Device& device);
+    explicit GpuTimer(ID3D11Device& device);
 
     void begin(ID3D11DeviceContext& context);
     void end(ID3D11DeviceContext& context);

@@ -5,13 +5,13 @@
 #include <cstddef>
 #include <cstring>
 
-#include "gpu/webgpu/Conversion.hpp"
+#include "gpu/webgpu/Conversions.hpp"
 
 namespace haylen::gpu::webgpu {
 
 MipmapGenerator::MipmapGenerator(WGPUDevice owner, std::uint32_t uniformAlignment) : device(owner), stride(std::max(uniformAlignment, kIndexBytes)) {
     WGPUSamplerDescriptor samplerDescriptor = WGPU_SAMPLER_DESCRIPTOR_INIT;
-    samplerDescriptor.label = Conversion::toText("haylen-mipmaps");
+    samplerDescriptor.label = Conversions::toText("haylen-mipmaps");
     samplerDescriptor.addressModeU = WGPUAddressMode_ClampToEdge;
     samplerDescriptor.addressModeV = WGPUAddressMode_ClampToEdge;
     samplerDescriptor.addressModeW = WGPUAddressMode_ClampToEdge;
@@ -26,7 +26,7 @@ MipmapGenerator::MipmapGenerator(WGPUDevice owner, std::uint32_t uniformAlignmen
     index.buffer.hasDynamicOffset = 1U;
     index.buffer.minBindingSize = kIndexBytes;
     WGPUBindGroupLayoutDescriptor indexDescriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    indexDescriptor.label = Conversion::toText("haylen-mipmaps");
+    indexDescriptor.label = Conversions::toText("haylen-mipmaps");
     indexDescriptor.entryCount = 1;
     indexDescriptor.entries = &index;
     indexLayout = wgpuDeviceCreateBindGroupLayout(device, &indexDescriptor);
@@ -61,10 +61,10 @@ MipmapGenerator::~MipmapGenerator() {
 MipmapGenerator::Variant MipmapGenerator::makeVariant(std::string_view source, WGPUTextureViewDimension dimension) const {
     Variant variant;
     WGPUShaderSourceWGSL code = WGPU_SHADER_SOURCE_WGSL_INIT;
-    code.code = Conversion::toText(source);
+    code.code = Conversions::toText(source);
     WGPUShaderModuleDescriptor moduleDescriptor = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
     moduleDescriptor.nextInChain = &code.chain;
-    moduleDescriptor.label = Conversion::toText("haylen-mipmaps");
+    moduleDescriptor.label = Conversions::toText("haylen-mipmaps");
     variant.module = wgpuDeviceCreateShaderModule(device, &moduleDescriptor);
 
     std::array<WGPUBindGroupLayoutEntry, 2> entries{WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT, WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT};
@@ -76,14 +76,14 @@ MipmapGenerator::Variant MipmapGenerator::makeVariant(std::string_view source, W
     entries[1].visibility = WGPUShaderStage_Fragment;
     entries[1].sampler.type = WGPUSamplerBindingType_Filtering;
     WGPUBindGroupLayoutDescriptor layoutDescriptor = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    layoutDescriptor.label = Conversion::toText("haylen-mipmaps");
+    layoutDescriptor.label = Conversions::toText("haylen-mipmaps");
     layoutDescriptor.entryCount = entries.size();
     layoutDescriptor.entries = entries.data();
     variant.sources = wgpuDeviceCreateBindGroupLayout(device, &layoutDescriptor);
 
     const std::array<WGPUBindGroupLayout, 2> groups{variant.sources, indexLayout};
     WGPUPipelineLayoutDescriptor pipelineDescriptor = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
-    pipelineDescriptor.label = Conversion::toText("haylen-mipmaps");
+    pipelineDescriptor.label = Conversions::toText("haylen-mipmaps");
     pipelineDescriptor.bindGroupLayoutCount = groups.size();
     pipelineDescriptor.bindGroupLayouts = groups.data();
     variant.layout = wgpuDeviceCreatePipelineLayout(device, &pipelineDescriptor);
@@ -93,7 +93,7 @@ MipmapGenerator::Variant MipmapGenerator::makeVariant(std::string_view source, W
 // The source of a level reads the one level above it, every layer of it, or the volume of it, which the passes of the level draw from while they draw into the level itself.
 MipmapGenerator::Source MipmapGenerator::makeSource(WGPUTexture texture, bool volume, int level, int layers) const {
     WGPUTextureViewDescriptor viewDescriptor = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
-    viewDescriptor.label = Conversion::toText("haylen-mipmaps");
+    viewDescriptor.label = Conversions::toText("haylen-mipmaps");
     viewDescriptor.dimension = volume ? WGPUTextureViewDimension_3D : WGPUTextureViewDimension_2DArray;
     viewDescriptor.baseMipLevel = static_cast<std::uint32_t>(level - 1);
     viewDescriptor.mipLevelCount = 1;
@@ -108,7 +108,7 @@ MipmapGenerator::Source MipmapGenerator::makeSource(WGPUTexture texture, bool vo
     entries[1].binding = 1;
     entries[1].sampler = sampler;
     WGPUBindGroupDescriptor groupDescriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    groupDescriptor.label = Conversion::toText("haylen-mipmaps");
+    groupDescriptor.label = Conversions::toText("haylen-mipmaps");
     groupDescriptor.layout = variants[volume ? 1 : 0].sources;
     groupDescriptor.entryCount = entries.size();
     groupDescriptor.entries = entries.data();
@@ -128,14 +128,14 @@ WGPURenderPipeline MipmapGenerator::prepare(WGPUTextureFormat format, bool volum
     target.format = format;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
     fragment.module = variant.module;
-    fragment.entryPoint = Conversion::toText("fragmentMain");
+    fragment.entryPoint = Conversions::toText("fragmentMain");
     fragment.targetCount = 1;
     fragment.targets = &target;
     WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-mipmaps");
+    descriptor.label = Conversions::toText("haylen-mipmaps");
     descriptor.layout = variant.layout;
     descriptor.vertex.module = variant.module;
-    descriptor.vertex.entryPoint = Conversion::toText("vertexMain");
+    descriptor.vertex.entryPoint = Conversions::toText("vertexMain");
     descriptor.fragment = &fragment;
     WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(device, &descriptor);
     pipelines.emplace(std::pair{format, volume}, pipeline);
@@ -156,7 +156,7 @@ void MipmapGenerator::reserveIndices(std::uint32_t count) {
     capacity = std::bit_ceil(count);
     const std::size_t size = static_cast<std::size_t>(capacity) * stride;
     WGPUBufferDescriptor bufferDescriptor = WGPU_BUFFER_DESCRIPTOR_INIT;
-    bufferDescriptor.label = Conversion::toText("haylen-mipmaps");
+    bufferDescriptor.label = Conversions::toText("haylen-mipmaps");
     bufferDescriptor.usage = WGPUBufferUsage_Uniform;
     bufferDescriptor.size = size;
     bufferDescriptor.mappedAtCreation = 1U;
@@ -174,7 +174,7 @@ void MipmapGenerator::reserveIndices(std::uint32_t count) {
     entry.buffer = indices;
     entry.size = kIndexBytes;
     WGPUBindGroupDescriptor groupDescriptor = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
-    groupDescriptor.label = Conversion::toText("haylen-mipmaps");
+    groupDescriptor.label = Conversions::toText("haylen-mipmaps");
     groupDescriptor.layout = indexLayout;
     groupDescriptor.entryCount = 1;
     groupDescriptor.entries = &entry;
@@ -188,7 +188,7 @@ void MipmapGenerator::draw(WGPUCommandEncoder encoder, WGPURenderPipeline pipeli
     color.loadOp = WGPULoadOp_Clear;
     color.storeOp = WGPUStoreOp_Store;
     WGPURenderPassDescriptor descriptor = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
-    descriptor.label = Conversion::toText("haylen-mipmaps");
+    descriptor.label = Conversions::toText("haylen-mipmaps");
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
 

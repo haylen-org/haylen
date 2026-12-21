@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/webgpu/ReadbackBuffer.hpp"
+#include "gpu/webgpu/Staging.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::webgpu {
@@ -20,7 +20,7 @@ class BufferReadback final : public Device::Readback {
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
   private:
-    ReadbackBuffer copy;
+    Staging copy;
 };
 
 } // namespace haylen::gpu::webgpu

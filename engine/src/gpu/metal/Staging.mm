@@ -1,11 +1,11 @@
-#include "gpu/metal/ReadbackCopy.hpp"
+#include "gpu/metal/Staging.hpp"
 
 #include <format>
 #include <stdexcept>
 
 namespace haylen::gpu::metal {
 
-ReadbackCopy::ReadbackCopy(id<MTLCommandQueue> queue, std::size_t size) {
+Staging::Staging(id<MTLCommandQueue> queue, std::size_t size) {
     buffer = [queue.device newBufferWithLength:size options:MTLResourceStorageModeShared];
     if (buffer == nil) {
         throw std::runtime_error(std::format("The GPU has no memory to read {} bytes back into.", size));
@@ -19,7 +19,7 @@ ReadbackCopy::ReadbackCopy(id<MTLCommandQueue> queue, std::size_t size) {
 }
 
 // A copy that failed, such as on a lost device, still ends, so the caller never waits forever.
-void ReadbackCopy::submit() {
+void Staging::submit() {
     [blit endEncoding];
     const std::shared_ptr<std::atomic<bool>> finished = done;
     @autoreleasepool {
@@ -31,7 +31,7 @@ void ReadbackCopy::submit() {
     commands = nil;
 }
 
-std::optional<std::span<const std::byte>> ReadbackCopy::take() noexcept {
+std::optional<std::span<const std::byte>> Staging::take() noexcept {
     if (delivered || !done->load(std::memory_order_acquire)) {
         return std::nullopt;
     }
