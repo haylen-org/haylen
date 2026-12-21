@@ -1,4 +1,4 @@
--- The app of the clipboard check of the web: a button of the UI that writes the clipboard when the person presses it, as a copy button of an app does. Once its button holds still, the app tells where the button lies, writes the clipboard once without an input of the person and logs how each write settles, so `haylen engine test --target web` sees that a browser refuses a write without an input of the person and takes the one that a tap or a click on the button asks for.
+-- The app of the clipboard check of the web: a button of the UI that writes the clipboard when the person presses it, as a copy button of an app does, a line that shows how the last write settled and a button that stops the app with an error, whose error screen copies its report. Once its button holds still, the app tells where the button lies, writes the clipboard once without an input of the person and logs and shows how each write settles, so `haylen engine test --target web` sees in Chrome, Firefox and Safari that a browser refuses a write without an input of the person and takes the one that a tap or a click on a button asks for. Firefox and Safari read the line and press the buttons through the mirror of the UI for screen readers, which names each of them.
 local async = require('async')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
@@ -17,17 +17,28 @@ function ClipboardCheck.write(name, text)
         local _, message, failure = system.writeClipboardAsync(text):await()
         if failure then
             log.info(string.format('The write of "%s" failed with "%s": %s', name, failure.code, message))
+            ClipboardCheck.show(string.format('The write of "%s" failed with "%s".', name, failure.code))
             return
         end
         log.info(string.format('The write of "%s" reached the clipboard.', name))
+        ClipboardCheck.show(string.format('The write of "%s" reached the clipboard.', name))
     end)
 end
 
-local gui = ui.mount(ui.column{padding = 48, align = 'center',
+local gui = ui.mount(ui.column{padding = 48, gap = 32, align = 'center',
+    ui.label{id = 'outcome', text = 'Nothing was written yet.'},
     ui.button{id = 'copy', text = 'Copy', width = 240, height = 96, onClick = function()
         ClipboardCheck.write('button', 'Copied by the button of the app.')
     end},
+    ui.button{id = 'stop', text = 'Stop the app', width = 240, height = 96, onClick = function()
+        error('The clipboard check stops the app.')
+    end},
 })
+
+-- Shows how the last write settled in the line of the app, which the mirror of the UI names for Firefox and Safari.
+function ClipboardCheck.show(text)
+    gui:set('outcome', {text = text})
+end
 
 -- The middle of the button as shares of the width and height of the canvas, which the driver turns into a point of the page.
 function ClipboardCheck.findPlace()

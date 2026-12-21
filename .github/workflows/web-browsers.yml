@@ -1,6 +1,6 @@
 name: Web Browsers
 
-# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
+# The start of the protected web release of the test project in the headless Chrome of the runner, which shows whether a change broke a case of one browser, the clipboard check of the web in the headless Firefox of the runner, and the dynamic runtime of web editors with the side module of a plugin, while the workflow "CI" tests the web engine itself. The workflow runs only by hand, when a change touches what it covers.
 on:
   workflow_dispatch:
 
@@ -113,6 +113,44 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: web-app-logs
+          path: build/logs/web-checks
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The clipboard check of the web in the headless Firefox of the runner, whose own rules decide when a page writes the clipboard, with a finger and with the mouse, on the page and in the Worker mode.
+  web-ui:
+    name: Web UI Tests in Firefox
+    needs: [linux-sdk, web-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          emscripten: "true"
+      - name: Take the Linux SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-sdk
+      - name: Take the web SDK
+        uses: ./.github/actions/sdk
+        with:
+          name: web-sdk
+      - name: Run the clipboard check in Firefox
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --target web --browser firefox
+      - name: Keep the logs of the failed pages
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-ui-logs
           path: build/logs/web-checks
           retention-days: 3
           if-no-files-found: ignore

@@ -13,7 +13,9 @@ from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.engine_tests import EngineTests
+from haylen.engine.firefox_checks import FirefoxChecks
 from haylen.engine.port_test import PortTest
+from haylen.engine.safari_checks import SafariChecks
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_gpu_tests import WebGpuTests
@@ -23,11 +25,13 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineTestCommand(Command):
     PATH = ("engine", "test")
-    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
+    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--libraries" the tests of the Android libraries of the engine, and with "--port" the app of the test port.'
 
     DESKTOPS = ("macos", "windows", "linux")
     # The targets of the tests, with the names that the app commands and "haylen devices" use.
     TARGETS = (*DESKTOPS, "web", "android", *AppleGpuTests.SLICES, *AppleDeviceGpuTests.SLICES)
+    # The browsers of the checks of the web: a headless Chrome runs every check, while a headless Firefox and Safari of an iOS simulator run the checks whose outcome their own rules decide.
+    BROWSERS = ("chrome", "firefox", "safari")
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
@@ -61,7 +65,13 @@ class EngineTestCommand(Command):
         )
         parser.add_argument(
             "--device",
-            help='The Android device of "--target android", the only one connected or an emulator that it starts by default, the name or identifier of a simulator, a booted one or the first of the family by default, or the device of "--target ios", "tvos" or "visionos". The command "haylen devices" lists them.',
+            help='The Android device of "--target android", the only one connected or an emulator that it starts by default, the name or identifier of a simulator, a booted one or the first of the family by default, the device of "--target ios", "tvos" or "visionos", or the iOS simulator of "--browser safari". The command "haylen devices" lists them.',
+        )
+        parser.add_argument(
+            "--browser",
+            default="chrome",
+            choices=EngineTestCommand.BROWSERS,
+            help='The browser of the checks of the web with "--target web", a headless Chrome by default, which runs every check. A headless Firefox and Safari of the iOS simulator of "--device" run the clipboard check, whose outcome their own rules decide.',
         )
         parser.add_argument(
             "--libraries",
@@ -97,6 +107,8 @@ class EngineTestCommand(Command):
             return PortTest(context).run(arguments.config, arguments.sanitizer)
 
         # The checks of the web draw too, so on the web "--graphics-api" names the API of their pages unless "--gpu" asks for the GPU tests.
+        if arguments.browser != "chrome":
+            return self.run_browser(arguments, session, gpu)
         if target == "web":
             if arguments.gpu:
                 return WebGpuTests(context).run(arguments.config, arguments.graphics_api)
@@ -115,3 +127,17 @@ class EngineTestCommand(Command):
         if gpu:
             return DesktopGpuTests(context).run(arguments.config, arguments.sanitizer, arguments.graphics_api)
         return EngineTests(context).run(arguments.config, arguments.sanitizer, arguments.cmake_target or [], arguments.shard)
+
+    @staticmethod
+    def run_browser(arguments: argparse.Namespace, session: CommandSession, gpu: bool) -> Mapping[str, object]:
+        """Runs the checks of the web in Firefox or in Safari, which take neither the GPU tests nor a shard, and in Firefox no simulator."""
+        browser = arguments.browser
+        if arguments.target != "web" or arguments.gpu or arguments.shard or arguments.sanitizer:
+            raise UnsupportedTargetError(f'The option "--browser {browser}" runs the checks of the web in that browser, so it takes "--target web" and neither "--gpu", "--shard" nor "--sanitizer".')
+        if browser == "firefox":
+            if arguments.device is not None:
+                raise UnsupportedTargetError('The checks of the web in Firefox run in a headless Firefox of this machine, so they take no "--device".')
+            return FirefoxChecks(session.context, session.pipeline).run(arguments.graphics_api)
+        if gpu:
+            raise UnsupportedTargetError('The checks of the web in Safari draw through the first graphics API that starts in Safari, so they take no "--graphics-api".')
+        return SafariChecks(session.context, session.pipeline).run(arguments.device)

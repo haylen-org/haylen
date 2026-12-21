@@ -1,4 +1,4 @@
-// Opens the page of the clipboard check in a headless browser that lets the page write the clipboard only while an input of the person is fresh, as Safari and Firefox do, then presses the copy button of the app and prints what happened as JSON. The app writes the clipboard once on its own as it starts, which the browser must refuse, and once more when its button of the UI takes the press, which must reach the clipboard. The page address may name the Worker mode with `hosting=worker`, whose page writes the clipboard once the worker asks. With "touch" the browser emulates a tablet with a touch screen and a finger taps the button, and with "mouse" a desktop window whose mouse clicks it.
+// Opens the page of the clipboard check in a headless Chrome that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, then presses the copy button of the app and prints what happened as JSON. The app writes the clipboard once on its own as it starts, which the browser must refuse, and once more when its button of the UI takes the press, which must reach the clipboard. The page reserves a write at each input, which the write of the app resolves. The page address may name the Worker mode with `hosting=worker`, whose page resolves the reservation once the worker asks. With "touch" the browser emulates a tablet with a touch screen and a finger taps the button, and with "mouse" a desktop window whose mouse clicks it.
 // Run it with Node: `node clipboard-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -7,15 +7,16 @@ class ClipboardCheck {
     static kCanvas = "(() => { const box = Module.canvas.getBoundingClientRect(); return { left: box.left, top: box.top, width: box.width, height: box.height }; })()";
     // The line of the app that tells where the middle of the button lies, as shares of the width and the height of the canvas.
     static kPlace = /The button "copy" lies at ([0-9.]+) and ([0-9.]+) of the canvas\./;
-    // The browser refuses a write of the clipboard without a fresh input of the person, as Safari and Firefox do.
+    // The browser starts a write of the clipboard only inside the handler of an input of the person, as Safari does, which is stricter than the active input that Chromium and Firefox ask for.
     static kWatch = `{
-            const write = Clipboard.prototype.writeText;
+            const refuse = () => Promise.reject(new DOMException("The browser wants to be inside the handler of an input of the person.", "NotAllowedError"));
+            const write = Clipboard.prototype.write;
+            const writeText = Clipboard.prototype.writeText;
+            Clipboard.prototype.write = function (items) {
+                return window.event?.isTrusted ? write.call(this, items) : refuse();
+            };
             Clipboard.prototype.writeText = function (text) {
-                if (!navigator.userActivation.isActive) {
-                    return Promise.reject(new DOMException("The browser wants an input of the person first.", "NotAllowedError"));
-                }
-
-                return write.call(this, text);
+                return window.event?.isTrusted ? writeText.call(this, text) : refuse();
             };
         }`;
     static kCopied = "Copied by the button of the app.";

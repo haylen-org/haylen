@@ -12,6 +12,8 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.engine_tests import EngineTests
+from haylen.engine.firefox_checks import FirefoxChecks
+from haylen.engine.safari_checks import SafariChecks
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_gpu_tests import WebGpuTests
@@ -53,6 +55,24 @@ class EngineTestCommandTest:
     def test_the_checks_of_the_web_draw_only_through_the_apis_of_the_web(self, tmp_path):
         with pytest.raises(UnsupportedTargetError, match='draw through "webGpu" or "webGl2", not "metal"'):
             EngineTestCommandTest.run(tmp_path, "--target", "web", "--graphics-api", "metal")
+
+    def test_firefox_and_safari_run_the_checks_of_the_web_in_their_own_browser(self, tmp_path, monkeypatch):
+        called = []
+        monkeypatch.setattr(FirefoxChecks, "run", lambda self, api: called.append(("firefox", api)) or {})
+        monkeypatch.setattr(SafariChecks, "run", lambda self, device: called.append(("safari", device)) or {})
+        EngineTestCommandTest.run(tmp_path, "--target", "web", "--browser", "firefox", "--graphics-api", "webGl2")
+        EngineTestCommandTest.run(tmp_path, "--target", "web", "--browser", "safari", "--device", "iPhone 17")
+        assert called == [("firefox", "webGl2"), ("safari", "iPhone 17")]
+
+    def test_firefox_and_safari_take_only_the_checks_of_the_web(self, tmp_path):
+        for browser in ("firefox", "safari"):
+            for extra in (["--target", Host.system()], ["--target", "web", "--gpu"], ["--target", "web", "--shard", "1/2"]):
+                with pytest.raises(UnsupportedTargetError, match=f'The option "--browser {browser}" runs the checks of the web in that browser'):
+                    EngineTestCommandTest.run(tmp_path, "--browser", browser, *extra)
+        with pytest.raises(UnsupportedTargetError, match='take no "--device"'):
+            EngineTestCommandTest.run(tmp_path, "--target", "web", "--browser", "firefox", "--device", "iPhone 17")
+        with pytest.raises(UnsupportedTargetError, match='take no "--graphics-api"'):
+            EngineTestCommandTest.run(tmp_path, "--target", "web", "--browser", "safari", "--graphics-api", "webGl2")
 
     def test_the_tests_of_the_android_libraries_run_alone_on_android(self, tmp_path, monkeypatch):
         called = []

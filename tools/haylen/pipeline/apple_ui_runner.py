@@ -1,5 +1,5 @@
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from haylen.core.folders import Folders
@@ -9,10 +9,14 @@ from haylen.toolchains.xcodegen import XcodeGen
 
 
 class AppleUiRunner:
-    """The XCUITest runner of `engine/tests/ui/apple/project.yml`, which XcodeGen generates with the Swift tests of a folder and whose Info.plist names the app it drives, so the runner needs nothing from the command that runs it, as on the iPhones and iPads of AWS Device Farm. The UI tests of apps and the benchmarks of the engine on Device Farm drive their apps through it."""
+    """The XCUITest runner of `engine/tests/ui/apple/project.yml`, which XcodeGen generates with the Swift tests of a folder and whose Info.plist names the app it drives, so the runner needs nothing from the command that runs it, as on the iPhones and iPads of AWS Device Farm. The UI tests of apps, the benchmarks of the engine on Device Farm and the checks of the web in Safari of the iOS simulator drive their apps and pages through it."""
 
     PROJECT = Repository.ENGINE / "tests" / "ui" / "apple"
+    # The UI tests of an app take its identifier with ".uitests", as Xcode names the UI tests of an app, and Xcode names their runner after them with ".xctrunner", so the runners of two apps never replace each other on a device.
     BUNDLE_SUFFIX = ".uitests"
+    RUNNER_SUFFIX = ".xctrunner"
+    # The longest that one UI test runs before xcodebuild stops it, so a gesture that the system never finishes fails the test instead of the run waiting forever.
+    TEST_SECONDS = 600
 
     @staticmethod
     def bundle(identifier: str) -> str:
@@ -20,13 +24,36 @@ class AppleUiRunner:
         return f"{identifier}{AppleUiRunner.BUNDLE_SUFFIX}"
 
     @staticmethod
+    def command(action: str, project: Path, scheme: str, destination: str, derived: Path, classes: Sequence[str] = (), results: Path | None = None) -> list[object]:
+        """The command that builds the runner of a scheme with "build-for-testing", or runs its tests on the destination with "test-without-building", a simulator or a device by its identifier or this Mac by its processor, whose output holds only the tests, the classes that it names alone or every class, into the result bundle that `results` names or one of its own. The target of the runner of each platform takes the name of its scheme."""
+        command: list[object] = ["xcodebuild", action, "-project", project, "-scheme", scheme, "-destination", destination, "-derivedDataPath", derived]
+        if action == "test-without-building":
+            command += ["-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", str(AppleUiRunner.TEST_SECONDS), "-collect-test-diagnostics", "never"]
+            command += [f"-only-testing:{scheme}/{name}" for name in classes]
+            if results is not None:
+                command += ["-resultBundlePath", results]
+        return command
+
+    @staticmethod
+    def runner(identifier: str) -> str:
+        """The bundle identifier of the runner that Xcode makes from the UI tests of the app of the identifier, which a device installs next to the app."""
+        return f"{AppleUiRunner.bundle(identifier)}{AppleUiRunner.RUNNER_SUFFIX}"
+
+    @staticmethod
+    def simulator_project(runner: Path, scheme: str, udid: str) -> tuple[Path, str, str, Path]:
+        """The project of the runner, its scheme, the simulator by its identifier and the derived data, which the build and the run of the runner on a simulator share."""
+        return runner / "HaylenUITests.xcodeproj", scheme, f"id={udid}", runner / "derived"
+
+    @staticmethod
     def signing(team: str) -> list[str]:
         """The settings that sign the runner of a device for the development team of the app, whose profiles Xcode makes as it builds."""
         return ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
 
     @staticmethod
-    def environment(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, app: str = "", input_source: str = "", content_size: str = "") -> dict[str, str]:
-        """The environment of XcodeGen, which writes the tests into the project of the runner, its bundle identifier after the app, and the identifier of the app, the bundle that the runner of the Mac launches, the folder of the screenshots, the file of the input source of the Mac and the file of the content size of a simulator into the Info.plist of the runner."""
+    def environment(
+        environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, app: str = "", input_source: str = "", content_size: str = "", page: str = ""
+    ) -> dict[str, str]:
+        """The environment of XcodeGen, which writes the tests into the project of the runner, its bundle identifier after the app, and the identifier of the app, the bundle that the runner of the Mac launches, the folder of the screenshots, the file of the input source of the Mac, the file of the content size of a simulator and the address of the page that the checks of the web open in Safari into the Info.plist of the runner."""
         return {
             **environment,
             "HAYLEN_UI_TESTS": str(tests),
@@ -37,6 +64,7 @@ class AppleUiRunner:
             "HAYLEN_UI_OUTPUT": output,
             "HAYLEN_UI_INPUT_SOURCE": input_source,
             "HAYLEN_UI_CONTENT_SIZE": content_size,
+            "HAYLEN_UI_PAGE": page,
         }
 
     @staticmethod

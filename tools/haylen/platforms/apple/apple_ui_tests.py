@@ -36,8 +36,6 @@ class AppleUiTests:
     RUNNER = "apple"
     LANGUAGE = "Swift"
     PATTERN = "*.swift"
-    # The UI tests of an app take its identifier with ".uitests", as Xcode names the UI tests of an app, and Xcode names their runner after them with ".xctrunner", so the runners of two apps never replace each other on a device.
-    RUNNER_SUFFIX = ".xctrunner"
     # Each simulator platform of the UI tests with the scheme of the runner and the family of its simulators.
     PLATFORMS: ClassVar[dict[str, tuple[str, ...]]] = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
     # Each device platform of the UI tests with the scheme of the runner.
@@ -48,8 +46,6 @@ class AppleUiTests:
     MAC_NAME = "this Mac"
     INPUT_SOURCE_FILE = "input-source"
     CONTENT_SIZE_FILE = "content-size"
-    # The longest that one UI test runs before xcodebuild stops it, so a gesture that the system never finishes fails the test instead of the run waiting forever.
-    TEST_SECONDS = 600
     # The folder of the screenshots in the container of the runner on a device, which the run copies back.
     DEVICE_OUTPUT = "Library/Caches/ui-tests"
     # The name that Xcode suggests for a screenshot that a test attached to a result bundle as it exports it: the name of the attachment, its place and a unique identifier, and the extension of a PNG image. XCTest attaches its own screenshots as HEIC images and its descriptions of elements as text.
@@ -69,22 +65,6 @@ class AppleUiTests:
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
-
-    @staticmethod
-    def command(action: str, project: Path, scheme: str, destination: str, derived: Path, classes: Sequence[str] = (), results: Path | None = None) -> list[object]:
-        """The command that builds the runner of a scheme with "build-for-testing", or runs its tests on the destination with "test-without-building", a simulator or a device by its identifier or this Mac by its processor, whose output holds only the tests, the classes that it names alone or every class, into the result bundle that `results` names or one of its own. The target of the runner of each platform takes the name of its scheme."""
-        command: list[object] = ["xcodebuild", action, "-project", project, "-scheme", scheme, "-destination", destination, "-derivedDataPath", derived]
-        if action == "test-without-building":
-            command += ["-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", str(AppleUiTests.TEST_SECONDS), "-collect-test-diagnostics", "never"]
-            command += [f"-only-testing:{scheme}/{name}" for name in classes]
-            if results is not None:
-                command += ["-resultBundlePath", results]
-        return command
-
-    @staticmethod
-    def runner(identifier: str) -> str:
-        """The bundle identifier of the runner that Xcode makes from the UI tests of the app of the identifier, which a device installs next to the app."""
-        return f"{AppleUiRunner.bundle(identifier)}{AppleUiTests.RUNNER_SUFFIX}"
 
     @staticmethod
     def generation(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, bundle: Path | None = None, simulator: bool = False) -> dict[str, str]:
@@ -167,7 +147,7 @@ class AppleUiTests:
         simulators = AppleSimulators(self.context)
         simulator = simulators.find(family, device, IosDevices.of(product.prepared.product.app))
         self.context.terminal.step("Building the UI test runner")
-        self.context.process.run(AppleUiTests.command("build-for-testing", *AppleUiTests.simulator_project(runner, scheme, simulator["udid"])))
+        self.context.process.run(AppleUiRunner.command("build-for-testing", *AppleUiRunner.simulator_project(runner, scheme, simulator["udid"])))
 
         results = UiTestResults(runner, platform, simulator["name"], classes, datetime.datetime.now())
         try:
@@ -179,16 +159,11 @@ class AppleUiTests:
         results.discard()
         return simulator["name"]
 
-    @staticmethod
-    def simulator_project(runner: Path, scheme: str, udid: str) -> tuple[Path, str, str, Path]:
-        """The project of the runner, its scheme, the simulator by its identifier and the derived data, which the build and the run of the runner on a simulator share."""
-        return runner / "HaylenUITests.xcodeproj", scheme, f"id={udid}", runner / "derived"
-
     def run_tests_on_simulator(
         self, product: BuildProduct, info: dict, simulators: AppleSimulators, simulator: dict, scheme: str, runner: Path, results: UiTestResults, classes: Sequence[str]
     ) -> None:
         udid = simulator["udid"]
-        project = AppleUiTests.simulator_project(runner, scheme, udid)
+        project = AppleUiRunner.simulator_project(runner, scheme, udid)
         simulators.install(simulator, product.path)
         self.context.terminal.step(f'Running the UI tests on the simulator "{simulator["name"]}"')
         phone = scheme == "iOS"
@@ -200,12 +175,12 @@ class AppleUiTests:
         answer = functools.partial(self.answer_on_simulator, results, content_size, udid, simulator["name"], info["CFBundleIdentifier"])
         try:
             with UnifiedLog(self.context, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
-                UiTestRun(self.context, answer=answer).run(AppleUiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+                UiTestRun(self.context, answer=answer).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         finally:
             content_size.settle(simulator["name"])
             if phone:
                 self.set_keyboard_minimization(udid, minimization)
-            for identifier in (info["CFBundleIdentifier"], AppleUiTests.runner(info["CFBundleIdentifier"])):
+            for identifier in (info["CFBundleIdentifier"], AppleUiRunner.runner(info["CFBundleIdentifier"])):
                 left = f'The app "{identifier}" stays installed on the simulator "{simulator["name"]}". Uninstall it with "xcrun simctl uninstall {udid} {identifier}".'
                 self.context.process.settle(["xcrun", "simctl", "uninstall", udid, identifier], seconds=AppleUiTests.ANSWER_SECONDS, left=left)
         if errors:
@@ -268,7 +243,7 @@ class AppleUiTests:
         """Runs the tests on this Mac, which takes no device. The runner launches the app from the bundle that the run built and ends it after each test, so nothing installs or stays. Its clicks and keys reach the app in front, so the Mac runs nothing else meanwhile, such as on a runner of continuous integration, and the run holds the keys and selects the input sources that a test asks for through `MacKeyboard`, and gives the Mac back its input sources as the run ends. The runner of the Mac runs in a sandbox that writes nowhere outside its container, so its screenshots are attachments of the result bundle of the run, which the run exports into the folder of the screenshots, also when the tests failed."""
         project = (runner / "HaylenUITests.xcodeproj", AppleUiTests.MAC_SCHEME, AppleUiTests.mac_destination(), runner / "derived")
         self.context.terminal.step("Building the UI test runner of the Mac")
-        self.context.process.run(AppleUiTests.command("build-for-testing", *project))
+        self.context.process.run(AppleUiRunner.command("build-for-testing", *project))
         self.context.terminal.step(f'Running the UI tests of "{product.prepared.product.app.name}" on this Mac')
         results = UiTestResults(runner, platform, AppleUiTests.MAC_NAME, classes, datetime.datetime.now())
         attachments = runner / "attachments"
@@ -276,7 +251,7 @@ class AppleUiTests:
 
         answer = functools.partial(AppleUiTests.answer_on_mac, results, keyboard)
         try:
-            UiTestRun(self.context, answer=answer).run(AppleUiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+            UiTestRun(self.context, answer=answer).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         except BaseException as error:
             self.clean_up_failed_mac_run(keyboard, results.bundle, attachments, output)
             if isinstance(error, BuildError):
@@ -325,21 +300,21 @@ class AppleUiTests:
         signature = self.signature(product.path)
         project = (runner / "HaylenUITests.xcodeproj", AppleUiTests.DEVICES[platform], f"id={target.identifier}", runner / "derived")
         self.context.terminal.step(f'Building the UI test runner for "{target.name}"')
-        self.context.process.run([*AppleUiTests.command("build-for-testing", *project), *AppleUiRunner.signing(AppleUiTests.team(signature))])
+        self.context.process.run([*AppleUiRunner.command("build-for-testing", *project), *AppleUiRunner.signing(AppleUiTests.team(signature))])
         devicectl = ["xcrun", "devicectl", "device"]
         self.context.terminal.step(f'Installing the app on "{target.name}"')
         self.context.process.run([*devicectl, "install", "app", "--device", target.identifier, product.path])
         self.context.terminal.step(f'Running the UI tests on "{target.name}"')
         results = UiTestResults(runner, platform, target.name, classes, datetime.datetime.now())
         try:
-            UiTestRun(self.context, answer=results.record).run(AppleUiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+            UiTestRun(self.context, answer=results.record).run(AppleUiRunner.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
         finally:
             devices = AppleDevices(self.context)
-            devices.copy_from_app(target.identifier, AppleUiTests.runner(info["CFBundleIdentifier"]), AppleUiTests.DEVICE_OUTPUT, output)
-            for identifier in (info["CFBundleIdentifier"], AppleUiTests.runner(info["CFBundleIdentifier"])):
+            devices.copy_from_app(target.identifier, AppleUiRunner.runner(info["CFBundleIdentifier"]), AppleUiTests.DEVICE_OUTPUT, output)
+            for identifier in (info["CFBundleIdentifier"], AppleUiRunner.runner(info["CFBundleIdentifier"])):
                 devices.uninstall(target.identifier, identifier)
         results.discard()
         return target.name

@@ -3377,15 +3377,23 @@ class HaylenWakeLock {
     }
 }
 
-// Browsers let a page write the clipboard only in a secure context, served over https or from localhost, and shortly after an input of the person. Chromium reads it for a page that the person allowed, and the other browsers show a paste control at each read. So a write and a read answer the engine once the browser settles them, and a paste of the person into a field of the UI takes the text of the last paste of the page or the last text it wrote.
+// Browsers let a page write the clipboard only in a secure context, served over https or from localhost, and during an input of the person. Chromium reads it for a page that the person allowed, and the other browsers show a paste control at each read. So a write and a read answer the engine once the browser settles them, and a paste of the person into a field of the UI takes the text of the last paste of the page or the last text it wrote.
+// Safari starts a write only inside the handler of an input of the person, while the app asks for a write in a later frame, so every lift of a pointer and every key starts a write whose text is a promise, the reservation of that input, which the first write of the app resolves while the input is still active, as Chromium and Firefox count it. A reservation that no write uses ends without writing anything.
 class HaylenClipboard {
     constructor(page) {
         this.page = page;
         this.text = "";
+        this.reservation = null;
     }
 
     follow() {
         window.addEventListener("paste", (event) => this.keep(event.clipboardData.getData("text/plain")), true);
+        window.addEventListener("pointerup", () => this.reserve(), true);
+        window.addEventListener("keydown", (event) => {
+            if (!event.repeat) {
+                this.reserve();
+            }
+        }, true);
     }
 
     // The worker of the Worker mode reads the text from the state of the page.
@@ -3394,6 +3402,53 @@ class HaylenClipboard {
         if (this.page.worker !== null) {
             this.page.worker.setState({ clipboard: text });
         }
+    }
+
+    // A browser without the active input of the person, a clipboard item or the write of items takes the writes of the app alone.
+    static canReserve() {
+        return Boolean(navigator.userActivation) && typeof ClipboardItem === "function" && Boolean(navigator.clipboard) && typeof navigator.clipboard.write === "function";
+    }
+
+    reserve() {
+        if (!HaylenClipboard.canReserve()) {
+            return;
+        }
+
+        this.release();
+        const reservation = { resolve: null, reject: null, outcome: null };
+        const blob = new Promise((resolve, reject) => {
+            reservation.resolve = resolve;
+            reservation.reject = reject;
+        });
+        // The outcome is the error of the write, or null once it reached the clipboard, which the write of the app that uses the reservation answers with.
+        reservation.outcome = navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]).then(
+            () => null,
+            (error) => error,
+        );
+        this.reservation = reservation;
+    }
+
+    // Ends the reservation that no write used, so its write of the clipboard ends with nothing written, and returns its outcome.
+    release() {
+        const reservation = this.reservation;
+        if (reservation === null) {
+            return Promise.resolve(null);
+        }
+
+        this.reservation = null;
+        reservation.reject(new DOMException("No write of the app used the input of the person.", "AbortError"));
+        return reservation.outcome;
+    }
+
+    // The reservation of the input that is still active, which only one write uses.
+    take() {
+        const reservation = this.reservation;
+        if (reservation === null || !navigator.userActivation.isActive) {
+            return null;
+        }
+
+        this.reservation = null;
+        return reservation;
     }
 
     // A page that is no secure context has no clipboard in any browser, so the answer names where the page comes from and how to open it with one.
@@ -3405,16 +3460,34 @@ class HaylenClipboard {
         return { state: "unsupported", message: "The page cannot " + action + " the clipboard, because this browser offers pages no clipboard." };
     }
 
+    static refused(error) {
+        return { state: "denied", message: "The browser refused to write the clipboard: " + error.message + " Browsers write it only during an input of the person, such as a click or a key." };
+    }
+
     write(id, text) {
         this.page.gated.settle(id, async () => {
             if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
                 return HaylenClipboard.unavailable("write");
             }
 
+            const reservation = this.take();
+            if (reservation !== null) {
+                reservation.resolve(new Blob([text], { type: "text/plain" }));
+                const error = await reservation.outcome;
+                if (error !== null) {
+                    return HaylenClipboard.refused(error);
+                }
+
+                this.keep(text);
+                return { state: "granted" };
+            }
+
+            // The write of an expired reservation ends before the write of the app starts, since a browser refuses a write while another one is pending.
+            await this.release();
             try {
                 await navigator.clipboard.writeText(text);
             } catch (error) {
-                return { state: "denied", message: "The browser refused to write the clipboard: " + error.message + " Browsers write it only shortly after an input of the person, such as a click or a key." };
+                return HaylenClipboard.refused(error);
             }
 
             this.keep(text);

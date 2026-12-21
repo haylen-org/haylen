@@ -12,6 +12,7 @@ from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.headless_browser import HeadlessBrowser
+from haylen.engine.headless_firefox import HeadlessFirefox
 from haylen.engine.served_site import ServedSite
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_start_report import WebStartReport
@@ -36,7 +37,7 @@ class WebChecks:
     SHOWN_LOG_LINES = 20
     DATA = Repository.ENGINE / "tests" / "data"
     DRIVERS = Repository.ENGINE / "tests" / "web"
-    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one without its API, one that treats the page as no secure context and one that wants a fresh input of the person, on each graphics API, since a restart makes a new GPU device.
+    # The error screen check: an app that stops with an error at a key, whose page opens in a browser that lets the page write the clipboard, one that refuses it, one without its API, one that treats the page as no secure context and one that starts a write only inside the handler of an input of the person, as Safari does, on each graphics API, since a restart makes a new GPU device.
     ERROR_SCREEN_STEPS: ClassVar[dict[str, list[str]]] = {
         "granted": ["ready", "drew on after a canvas of the page", "stopped", "copied", "restarted by the key", "stopped again", "restarted by a click"],
         "refused": ["ready", "stopped", "refused", "restarted by the key"],
@@ -49,7 +50,7 @@ class WebChecks:
         "refused": "refuses the clipboard",
         "missing": "has no clipboard API",
         "insecure": "treats the page as no secure context",
-        "tapped": "lets the page write the clipboard only after an input of the person",
+        "tapped": "starts a write of the clipboard only inside the handler of an input of the person",
     }
     # The pages of each mode: the module on the page, and for the tap also in the dedicated worker of the Worker mode, whose page writes the clipboard once the worker asks.
     ERROR_SCREEN_HOSTINGS: ClassVar[dict[str, tuple[str, ...]]] = {"granted": ("page",), "refused": ("page",), "missing": ("page",), "insecure": ("page",), "tapped": ("page", "worker")}
@@ -116,7 +117,7 @@ class WebChecks:
         "the stick keeps its finger past its circle while a second finger turns the camera",
         "a drag that starts on a button scrolls the list and presses no button",
     ]
-    # The clipboard check: a browser that lets a page write the clipboard only while an input of the person is fresh, as Safari and Firefox do, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
+    # The clipboard check: a browser that starts a write of the clipboard only inside the handler of an input of the person, as Safari does, refuses the write that the app asks for on its own and takes the one that a tap of a finger on a tablet or a click of the mouse of a desktop on a button of the UI asks for, on the page and in the Worker mode.
     CLIPBOARD_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": ["ready", "refused without an input of the person", "found the button", "copied by a tap"],
         "mouse": ["ready", "refused without an input of the person", "found the button", "copied by a click"],
@@ -247,10 +248,15 @@ class WebChecks:
         joined = [*([f"graphicsApi={api}"] if api else []), *parameters]
         return f"?{'&'.join(joined)}" if joined else ""
 
-    def run(self, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
-        """Runs every check, or the checks of a shard, which take their places in the order of the checks."""
+    @staticmethod
+    def require_api(api: str | None) -> None:
+        """Fails on a graphics API that no page of the web draws through."""
         if api is not None and api not in GraphicsApi.WEB:
             raise UnsupportedTargetError(f'The checks of the web draw through "{GraphicsApi.WEB[0]}" or "{GraphicsApi.WEB[1]}", not "{api}".')
+
+    def run(self, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
+        """Runs every check, or the checks of a shard, which take their places in the order of the checks."""
+        WebChecks.require_api(api)
         checks = {
             "errorScreen": self.error_screen,
             "wakeLock": self.wake_lock,
@@ -290,9 +296,12 @@ class WebChecks:
 
     def drive(self, driver: str, browser: tuple[str, ...], purpose: str, *arguments: str, seconds: float = 0) -> dict:
         """Opens a page in a headless browser of its own and returns what the driver reported, with the last lines of the output of the browser as `browser`. The driver ends within `HeadlessBrowser.DRIVER_SECONDS` after the `seconds` of its page."""
-        headless = HeadlessBrowser(self.context, browser, purpose)
-        with headless as debugging:
-            output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(debugging), *arguments], seconds=seconds + HeadlessBrowser.DRIVER_SECONDS)
+        return self.drive_in(HeadlessBrowser(self.context, browser, purpose), driver, *arguments, seconds=seconds)
+
+    def drive_in(self, headless: HeadlessBrowser | HeadlessFirefox, driver: str, *arguments: str, seconds: float = 0) -> dict:
+        """Runs a driver against a headless browser that it starts, a Chrome through its debugging port or a Firefox through the address of its WebDriver BiDi server, and returns what the driver reported, with the last lines of the output of the browser as `browser`."""
+        with headless as address:
+            output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(address), *arguments], seconds=seconds + HeadlessBrowser.DRIVER_SECONDS)
         report = json.loads(output)
         report["browser"] = headless.last_lines
         return report
@@ -491,18 +500,20 @@ class WebChecks:
         )
 
     def clipboard(self, api: str | None) -> None:
-        """Opens the page in browsers that write the clipboard of a page only while an input of the person is fresh, with a finger and with a mouse, on the page and in the Worker mode, whose page writes the clipboard once the worker asks."""
+        """Opens the page in browsers that start a write of the clipboard only inside the handler of an input of the person, with a finger and with a mouse, on the page and in the Worker mode, whose page writes the clipboard once the worker asks, through the write that the page reserves at each input."""
         site = self.site(WebChecks.DATA / "web-clipboard")
         with ServedSite(site) as served:
             for mode, browser in WebChecks.CLIPBOARD_BROWSERS.items():
                 for hosting in ("page", "worker"):
                     query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
                     place = " in the Worker mode" if hosting == "worker" else ""
-                    self.context.terminal.step(f"Running the clipboard check of the web{place} in a headless browser that {browser} and writes the clipboard only after an input of the person")
+                    self.context.terminal.step(
+                        f"Running the clipboard check of the web{place} in a headless browser that {browser} and starts a write of the clipboard only inside the handler of an input of the person"
+                    )
                     report = self.drive("clipboard-check.mjs", (), "the clipboard check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.CLIPBOARD_STEPS[mode], f"The page of the clipboard check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A browser that writes the clipboard of a page only after an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, on the page and in the Worker mode."
+            "A browser that starts a write of the clipboard only inside the handler of an input of the person refused the write that the app asked for on its own and took the one that a tap of a finger and a click of the mouse on a button of the app asked for, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:

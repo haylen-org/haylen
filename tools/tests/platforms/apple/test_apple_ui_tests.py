@@ -35,11 +35,11 @@ class AppleUiTestsTest:
     def test_the_runner_runs_the_scheme_of_the_platform_and_its_info_names_the_app(self):
         project = (Path("/build/HaylenUITests.xcodeproj"), "visionOS", "id=SIMULATOR-ID", Path("/build/derived"))
         common = ["-project", "/build/HaylenUITests.xcodeproj", "-scheme", "visionOS", "-destination", "id=SIMULATOR-ID", "-derivedDataPath", "/build/derived"]
-        assert [str(part) for part in AppleUiTests.command("build-for-testing", *project)] == ["xcodebuild", "build-for-testing", *common]
+        assert [str(part) for part in AppleUiRunner.command("build-for-testing", *project)] == ["xcodebuild", "build-for-testing", *common]
         limits = ["-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "600", "-collect-test-diagnostics", "never"]
-        assert [str(part) for part in AppleUiTests.command("test-without-building", *project)] == ["xcodebuild", "test-without-building", *common, *limits]
+        assert [str(part) for part in AppleUiRunner.command("test-without-building", *project)] == ["xcodebuild", "test-without-building", *common, *limits]
         only = ["-only-testing:visionOS/MenuTests", "-only-testing:visionOS/CameraTests"]
-        assert [str(part) for part in AppleUiTests.command("test-without-building", *project, ["MenuTests", "CameraTests"])] == ["xcodebuild", "test-without-building", *common, *limits, *only]
+        assert [str(part) for part in AppleUiRunner.command("test-without-building", *project, ["MenuTests", "CameraTests"])] == ["xcodebuild", "test-without-building", *common, *limits, *only]
         env = AppleUiTests.generation({"HOME": "/Users/me"}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots")
         assert env == {
             "HOME": "/Users/me",
@@ -51,6 +51,7 @@ class AppleUiTestsTest:
             "HAYLEN_UI_OUTPUT": "/build/screenshots",
             "HAYLEN_UI_INPUT_SOURCE": "",
             "HAYLEN_UI_CONTENT_SIZE": "",
+            "HAYLEN_UI_PAGE": "",
         }
         simulator = AppleUiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", simulator=True)
         assert simulator["HAYLEN_UI_CONTENT_SIZE"] == str(Path("/build/runner/content-size"))
@@ -132,7 +133,7 @@ class AppleUiTestsTest:
 
     def test_the_runner_of_the_mac_keeps_its_screenshots_in_its_result_bundle_under_the_names_of_the_tests(self, tmp_path):
         project = (Path("/build/HaylenUITests.xcodeproj"), "macOS", "platform=macOS,arch=arm64", Path("/build/derived"))
-        command = AppleUiTests.command("test-without-building", *project, ["MacTextInputTests"], Path("/build/results/macos/tests.xcresult"))
+        command = AppleUiRunner.command("test-without-building", *project, ["MacTextInputTests"], Path("/build/results/macos/tests.xcresult"))
         assert [str(part) for part in command[-2:]] == ["-resultBundlePath", "/build/results/macos/tests.xcresult"]
         assert AppleUiTests.attachment_name("mac-text-typed_0_F94D26F7-1A0F-4684-8E9F-28323BDE0082.png") == "mac-text-typed.png"
         assert AppleUiTests.attachment_name("Screenshot at failure.png") is None
@@ -168,7 +169,7 @@ class AppleUiTestsTest:
         results = UiTestResults(tmp_path, "tvos-simulator", "Apple TV 4K (3rd generation)", ["RemoteTextInputTests"], started)
         assert results.folder == tmp_path / "results" / "2026-11-27-03-04-05-apple-tv-4k-3rd-generation"
         assert results.bundle == results.folder / "tests.xcresult"
-        command = AppleUiTests.command("test-without-building", Path("/runner.xcodeproj"), "tvOS", "id=TV", Path("/derived"), ["RemoteTextInputTests"], results.bundle)
+        command = AppleUiRunner.command("test-without-building", Path("/runner.xcodeproj"), "tvOS", "id=TV", Path("/derived"), ["RemoteTextInputTests"], results.bundle)
         assert [str(part) for part in command[-2:]] == ["-resultBundlePath", str(results.bundle)]
         failure = "/tests/HaylenUITestCase.swift:83: error: -[HaylenUITests.RemoteTextInputTests testTheKeyboardOfTheSystemTypesIntoTheSearch] : Failed to get matching snapshots: Timed out while evaluating UI query."
         assert UiTestResults.FAILURE.search(failure)
@@ -222,8 +223,8 @@ class AppleUiTestsTest:
         assert "PRODUCT_BUNDLE_IDENTIFIER: ${HAYLEN_UI_BUNDLE}" in spec
 
     def test_the_runner_of_each_app_takes_the_identifier_of_the_app_so_two_apps_never_replace_each_other(self):
-        assert AppleUiTests.runner("com.haylen.app.rides") == "com.haylen.app.rides.uitests.xctrunner"
-        assert AppleUiTests.runner("com.haylen.app.music") == "com.haylen.app.music.uitests.xctrunner"
+        assert AppleUiRunner.runner("com.haylen.app.rides") == "com.haylen.app.rides.uitests.xctrunner"
+        assert AppleUiRunner.runner("com.haylen.app.music") == "com.haylen.app.music.uitests.xctrunner"
 
     def test_the_ios_simulator_run_gives_the_keyboard_minimization_back_the_value_it_had(self, tmp_path):
         recorded = RecordedCommands(tmp_path)
