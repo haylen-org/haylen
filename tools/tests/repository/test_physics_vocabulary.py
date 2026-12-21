@@ -1,8 +1,7 @@
-import re
-from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.repository import Repository
+from tests.support.lua_reference_names import LuaReferenceNames
 
 
 class PhysicsVocabularyTest:
@@ -10,12 +9,6 @@ class PhysicsVocabularyTest:
 
     TWO_D = "docs/lua-api/physics2d.md"
     THREE_D = "docs/lua-api/physics3d.md"
-    HEADING = re.compile(r"^(?P<level>#{2,5}) (?:\w+[.:])?(?P<name>[A-Za-z_]\w*)(?:\((?P<parameters>[^)]*)\))?")
-    PARAMETER = re.compile(r"[A-Za-z_]\w*")
-    NAME = re.compile(r"`'?([A-Za-z_]\w*)'?[`(]")
-    DIMENSION = re.compile(r"(?:2D|3D|2d|3d)$")
-    # The first cell of the header of a table whose rows each name a member of the API.
-    NAMING_TABLES = frozenset({"Property", "Option", "Key", "Field", "Member", "Event", "Type", "Kind", "Method"})
     # The words of the flat shapes of 2D that name the solids of 3D.
     SHAPE_WORDS: ClassVar[dict[str, str]] = {"Circle": "Sphere", "Rect": "Box"}
     TWO_D_ONLY_TYPES: ClassVar[dict[str, str]] = {
@@ -71,38 +64,6 @@ class PhysicsVocabularyTest:
     }
 
     @staticmethod
-    def names(path: Path, parameters: bool) -> dict[str, set[str]]:
-        """Returns each name of the reference without its dimension, with the types of the sections that name it."""
-        found: dict[str, set[str]] = {}
-        section = ""
-        table = None
-        for line in path.read_text(encoding="utf-8").splitlines():
-            heading = PhysicsVocabularyTest.HEADING.match(line)
-            if heading:
-                table = None
-                if len(heading.group("level")) == 2:
-                    section = PhysicsVocabularyTest.DIMENSION.sub("", heading.group("name"))
-                if heading.group("parameters") is not None:
-                    words = [heading.group("name")]
-                    if parameters:
-                        words += PhysicsVocabularyTest.PARAMETER.findall(heading.group("parameters"))
-                    for word in words:
-                        found.setdefault(PhysicsVocabularyTest.DIMENSION.sub("", word), set()).add(section)
-                continue
-            if not line.startswith("|"):
-                table = None
-                continue
-            first = line.split("|")[1].strip()
-            if first in PhysicsVocabularyTest.NAMING_TABLES:
-                table = first
-                continue
-            if table is None or first.startswith("---"):
-                continue
-            for name in PhysicsVocabularyTest.NAME.findall(first):
-                found.setdefault(PhysicsVocabularyTest.DIMENSION.sub("", name), set()).add(section)
-        return found
-
-    @staticmethod
     def in_three_d(name: str, three_d: dict[str, set[str]]) -> bool:
         for flat, solid in PhysicsVocabularyTest.SHAPE_WORDS.items():
             name = name.replace(flat, solid)
@@ -115,9 +76,9 @@ class PhysicsVocabularyTest:
     @staticmethod
     def outside() -> list[str]:
         root = Repository.ROOT
-        two_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.TWO_D, parameters=False)
+        two_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.TWO_D, parameters=False)
         # The parameters of 3D count too, since 3D names some ideas only as the arguments of a function, such as the `children` of a compound.
-        three_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.THREE_D, parameters=True)
+        three_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.THREE_D, parameters=True)
         only = PhysicsVocabularyTest.two_d_only()
         outside = []
         for name, sections in two_d.items():
@@ -128,8 +89,8 @@ class PhysicsVocabularyTest:
 
     def test_reads_the_names_of_both_references(self):
         root = Repository.ROOT
-        two_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.TWO_D, parameters=False)
-        three_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.THREE_D, parameters=True)
+        two_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.TWO_D, parameters=False)
+        three_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.THREE_D, parameters=True)
         assert {"newWorld", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies"} <= two_d.keys()
         assert {"newWorld", "addBody", "applyForce", "raycast", "contactBegin", "linearVelocity", "activeBodies", "children"} <= three_d.keys()
 
@@ -141,8 +102,8 @@ class PhysicsVocabularyTest:
 
     def test_every_word_of_2d_alone_is_still_a_word_of_2d_and_none_of_3d(self):
         root = Repository.ROOT
-        two_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.TWO_D, parameters=False)
-        three_d = PhysicsVocabularyTest.names(root / PhysicsVocabularyTest.THREE_D, parameters=True)
+        two_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.TWO_D, parameters=False)
+        three_d = LuaReferenceNames.read(root / PhysicsVocabularyTest.THREE_D, parameters=True)
         stale = sorted(name for name in PhysicsVocabularyTest.two_d_only() if name not in two_d or PhysicsVocabularyTest.in_three_d(name, three_d))
         assert stale == [], f"These words of 2D alone are no longer names of 2D only: {stale}. Take them out of the list."
         types = {section for sections in two_d.values() for section in sections}
