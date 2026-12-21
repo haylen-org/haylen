@@ -672,6 +672,7 @@ Music, effects, buses, filters, positional sound, interruptions and many voices 
 | `AUD-009` | Loudness and output | Thirty explosions with the limiter of the master bus on and off, its threshold and the gain it takes away, and the state and latency of the output with the unlock of a browser. |  |
 | `AUD-011` | Seeking a long track | A streamed Ogg Vorbis track of two and a half minutes that jumps to its end, back to its start, ten seconds either way and anywhere at once, with the time each jump took until the sound played on. |  |
 | `AUD-013` | Spectrum and waveform | The spectrum of the music or of the whole output as bars on a scale of octaves and its newest samples as a waveform, from an analyzer effect with its size and smoothing. |  |
+| `AUD-014` | Sound around the head | A crackling fire that circles the head of the listener, rises above and below it or passes close to the ears, through the responses of the ears or panned to the speakers, with the direction and the distance it plays from. |  |
 
 #### Events (EVT)
 
