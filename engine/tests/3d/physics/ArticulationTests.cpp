@@ -76,6 +76,15 @@ class Articulation3DTest : public ::testing::Test {
         return std::acos(std::clamp(math::Vec3::dot(axis, turned), -1.0F, 1.0F));
     }
 
+    // A flat box of 20 kilograms on a free root, which falls on the ground from where it starts.
+    [[nodiscard]] Articulation3D::Options slab(float height, bool sleepEnabled) const {
+        return {.links = {{.joint = Articulation3D::JointType::Free, .shape = box({1.2F, 0.2F, 0.8F}), .position = {0.0F, height, 0.0F}, .mass = 20.0F}}, .sleepEnabled = sleepEnabled};
+    }
+
+    static void addGround(World& world, const std::shared_ptr<const CollisionShape3D>& shape) {
+        world.addBody({.type = Body::Type::Static, .shape = shape, .position = {0.0F, -0.5F, 0.0F}, .friction = 0.8F});
+    }
+
     // Returns the sentence that making an articulation of the options throws, or an empty text when it makes one.
     static std::string refusal(World& world, const Articulation3D::Options& options) {
         try {
@@ -183,6 +192,139 @@ TEST_F(Articulation3DTest, HoldsASlideAtItsLowerLimitUnderGravity) {
     EXPECT_NEAR(slide.getJointVelocity(0), 0.0F, 0.05F);
 }
 
+TEST_F(Articulation3DTest, RestsAFlatBoxStillOnTheContactsOfItsCorners) {
+    World world({}, backend);
+    addGround(world, box({20.0F, 1.0F, 20.0F}));
+    Articulation3D articulation(world, slab(0.4F, false));
+    for (int step = 0; step < 180; ++step) {
+        world.step(kStep);
+    }
+
+    const Body::Transform rest = articulation.getRootTransform();
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    const Body::Transform later = articulation.getRootTransform();
+    const math::Vec3 up{0.0F, 1.0F, 0.0F};
+    EXPECT_TRUE(articulation.isAwake());
+    EXPECT_NEAR(later.position.y, 0.1F, 0.01F);
+    EXPECT_GT(math::Vec3::dot(later.rotation.rotate(up), up), 0.9999F);
+    EXPECT_LT((later.position - rest.position).getLength(), 1.0e-3F);
+    EXPECT_LT(articulation.getRootAngularVelocity().getLength(), 0.01F);
+    EXPECT_LT(articulation.getRootLinearVelocity().getLength(), 0.01F);
+}
+
+TEST_F(Articulation3DTest, FallsAsleepOnceStillAndWakesWhenSomethingReachesIt) {
+    World world({}, backend);
+    addGround(world, box({20.0F, 1.0F, 20.0F}));
+    Articulation3D articulation(world, slab(0.4F, true));
+    for (int step = 0; step < 180 && articulation.isAwake(); ++step) {
+        world.step(kStep);
+    }
+
+    ASSERT_FALSE(articulation.isAwake());
+    const Body::Transform asleep = articulation.getRootTransform();
+    articulation.applyForce(0, {0.0F, 2000.0F, 0.0F}, std::nullopt, false);
+    world.step(kStep);
+    EXPECT_FALSE(articulation.isAwake());
+    EXPECT_EQ(articulation.getRootTransform().position, asleep.position);
+
+    const Body ball = world.addBody({.shape = sphere(0.2F), .position = {0.0F, 1.5F, 0.0F}, .mass = 5.0F});
+    bool woke = false;
+    for (int step = 0; step < 60 && !woke; ++step) {
+        world.step(kStep);
+        woke = articulation.isAwake();
+    }
+
+    EXPECT_TRUE(woke);
+    EXPECT_GT(ball.getPosition().y, 0.2F);
+    for (int step = 0; step < 240 && articulation.isAwake(); ++step) {
+        world.step(kStep);
+    }
+
+    ASSERT_FALSE(articulation.isAwake());
+    articulation.setRootLinearVelocity({1.0F, 0.0F, 0.0F});
+    EXPECT_TRUE(articulation.isAwake());
+}
+
+TEST_F(Articulation3DTest, WakesWhenTheTargetOfAJointMoves) {
+    World world({}, backend);
+    Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {0.5F, 2.0F, 0.0F}, .mass = 2.0F, .point = {0.0F, 2.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 10.0F, .stiffness = 400.0F}}});
+    world.setGravity({});
+    for (int step = 0; step < 60 && arm.isAwake(); ++step) {
+        world.step(kStep);
+    }
+
+    ASSERT_FALSE(arm.isAwake());
+    arm.setJointTarget(0, 0.5F);
+    EXPECT_TRUE(arm.isAwake());
+    for (int step = 0; step < 120; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_NEAR(arm.getJointPosition(0), 0.5F, 0.02F);
+}
+
+TEST_F(Articulation3DTest, TurnsTheDynamicBodyItHangsFromAndKeepsTheirCenterOfMassStill) {
+    World world({}, backend);
+    world.setGravity({});
+    Body carrier = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .mass = 4.0F, .linearDamping = 0.0F, .angularDamping = 0.0F});
+    Articulation3D arm(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({1.0F, 0.1F, 0.1F}), .position = {1.0F, 3.0F, 0.0F}, .mass = 2.0F, .point = {0.5F, 3.0F, 0.0F}, .axis = {0.0F, 0.0F, 1.0F}, .damping = 1.0F, .stiffness = 20.0F}}, .parent = carrier});
+    const math::Vec3 center = (carrier.getWorldCenter() * 4.0F + arm.getLink(0).getWorldCenter() * 2.0F) / 6.0F;
+    arm.setJointTarget(0, 1.0F);
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    const Body::Transform held = carrier.getTransform();
+    const Body::Transform link = arm.getLink(0).getTransform();
+    const math::Vec3 onCarrier = held.position + held.rotation.rotate({0.5F, 0.0F, 0.0F});
+    const math::Vec3 onLink = link.position + link.rotation.rotate({-0.5F, 0.0F, 0.0F});
+    const math::Vec3 moved = (carrier.getWorldCenter() * 4.0F + arm.getLink(0).getWorldCenter() * 2.0F) / 6.0F;
+    EXPECT_LT((onLink - onCarrier).getLength(), 1.0e-3F);
+    EXPECT_GT(carrier.getAngularVelocity().getLength(), 0.1F);
+    EXPECT_LT((moved - center).getLength(), 0.02F);
+}
+
+TEST_F(Articulation3DTest, FallsWithTheDynamicBodyItHangsFrom) {
+    World world({}, backend);
+    Body carrier = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 20.0F, 0.0F}, .mass = 10.0F, .linearDamping = 0.0F, .angularDamping = 0.0F});
+    Articulation3D load(world, {.links = {{.joint = Articulation3D::JointType::Spherical, .shape = sphere(0.3F), .position = {0.0F, 18.0F, 0.0F}, .mass = 5.0F, .point = {0.0F, 19.5F, 0.0F}}}, .parent = carrier});
+    for (int step = 0; step < 30; ++step) {
+        world.step(kStep);
+    }
+
+    const float seconds = 30.0F * kStep;
+    const float gravity = world.getGravity().y;
+    EXPECT_NEAR(carrier.getLinearVelocity().y, gravity * seconds, 0.05F);
+    EXPECT_NEAR(load.getLink(0).getPosition().y - carrier.getPosition().y, -2.0F, 1.0e-3F);
+    EXPECT_NEAR(carrier.getPosition().y, 20.0F + 0.5F * gravity * seconds * seconds, 0.05F);
+}
+
+TEST_F(Articulation3DTest, PlacesAndMovesAFreeRootThroughItsSetters) {
+    World world({}, backend);
+    world.setGravity({});
+    Articulation3D articulation(world, slab(1.0F, false));
+    const math::Quat turned = math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.5F);
+    articulation.setRootTransform({.position = {3.0F, 2.0F, 0.0F}, .rotation = turned});
+    EXPECT_LT((articulation.getLink(0).getPosition() - math::Vec3{3.0F, 2.0F, 0.0F}).getLength(), 1.0e-5F);
+    articulation.setRootLinearVelocity({1.0F, 0.0F, 0.0F});
+    articulation.setRootAngularVelocity({0.0F, 0.5F, 0.0F});
+    EXPECT_LT((articulation.getRootLinearVelocity() - math::Vec3{1.0F, 0.0F, 0.0F}).getLength(), 1.0e-5F);
+    EXPECT_LT((articulation.getRootAngularVelocity() - math::Vec3{0.0F, 0.5F, 0.0F}).getLength(), 1.0e-5F);
+    for (int step = 0; step < 60; ++step) {
+        world.step(kStep);
+    }
+
+    EXPECT_NEAR(articulation.getRootTransform().position.x, 4.0F, 0.01F);
+    EXPECT_NEAR(articulation.getLink(0).getPosition().x, 4.0F, 0.01F);
+
+    Articulation3D hinge(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = box({0.2F, 0.2F, 0.2F}), .axis = {0.0F, 0.0F, 1.0F}}}});
+    EXPECT_THROW(hinge.setRootTransform({}), std::logic_error);
+    EXPECT_THROW(articulation.setRootLinearVelocity({std::nanf(""), 0.0F, 0.0F}), std::invalid_argument);
+}
+
 TEST_F(Articulation3DTest, StepsAgainToTheSameHashFromASavedState) {
     World world({}, backend);
     Articulation3D articulation(world, chain());
@@ -255,7 +397,11 @@ TEST_F(Articulation3DTest, RefusesOptionsWithSentencesThatNameThem) {
     EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = shape, .swingLimit = 0.5F}}}), "Link 1 of a 3D articulation has a \"swingLimit\", which only a spherical joint takes.");
     EXPECT_EQ(refusal(world, {.links = {{.shape = shape, .lower = 0.5F, .upper = -0.5F}}}), "Link 1 of a 3D articulation has a \"lower\" limit above its \"upper\" limit.");
     EXPECT_EQ(refusal(world, {.links = {{.shape = backend.createShape({.geometry = CollisionShape3D::Plane{}})}}}), "Link 1 of a 3D articulation needs a \"shape\" with a volume, such as a box, a capsule or a convex hull.");
-    EXPECT_EQ(world.getStats().bodies, 0);
+    const Body ground = world.addBody({.type = Body::Type::Static, .shape = shape});
+    const Body crate = world.addBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}});
+    EXPECT_EQ(refusal(world, {.links = {{.shape = shape}}, .parent = ground}), "The \"parent\" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.");
+    EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Free, .shape = shape}}, .parent = crate}), "The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
+    EXPECT_EQ(world.getStats().bodies, 2);
 }
 
 } // namespace haylen::physics3d

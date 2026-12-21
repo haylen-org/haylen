@@ -104,6 +104,12 @@ int Articulation3DBinding::addArticulation(lua_State* L) {
 
     lua_pop(L, 1);
     fields.read("group", options.filter.group);
+    fields.read("sleepEnabled", options.sleepEnabled);
+    if (lua_getfield(L, 2, "parent") != LUA_TNIL) {
+        options.parent = BodyBinding::check(L, -1);
+    }
+
+    lua_pop(L, 1);
     lua::Userdata::emplace<ScriptedArticulation>(L, world, std::move(options));
     lua_pushvalue(L, 1);
     lua_setiuservalue(L, -2, 1);
@@ -188,16 +194,79 @@ int Articulation3DBinding::setJointTarget(lua_State* L) {
     return 0;
 }
 
-// Pushes a link in the next step with `articulation:applyForce(index, force[, point])`, at the world point when the call names one.
+// Pushes a link in the next step with `articulation:applyForce(index, force[, point][, {wake}])`, at the world point when the call names one.
 int Articulation3DBinding::applyForce(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4));
+    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4), BodyBinding::readWake(L, 5));
     return 0;
 }
 
 int Articulation3DBinding::applyTorque(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3));
+    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), BodyBinding::readWake(L, 4));
+    return 0;
+}
+
+// Places a free root with `articulation:setRootTransform(position, rotation)`, which carries the whole tree.
+int Articulation3DBinding::setRootTransform(lua_State* L) {
+    Articulation& articulation = check(L);
+    articulation.setRootTransform({.position = lua::Stack::read<haylen::math::Vec3>(L, 2), .rotation = lua::Stack::read<haylen::math::Quat>(L, 3)});
+    return 0;
+}
+
+int Articulation3DBinding::getRootPosition(lua_State* L) {
+    lua::Stack::push(L, check(L).getRootTransform().position);
+    return 1;
+}
+
+int Articulation3DBinding::setRootPosition(lua_State* L) {
+    Articulation& articulation = check(L);
+    Body::Transform transform = articulation.getRootTransform();
+    transform.position = lua::Stack::read<haylen::math::Vec3>(L, 3);
+    articulation.setRootTransform(transform);
+    return 0;
+}
+
+int Articulation3DBinding::getRootRotation(lua_State* L) {
+    lua::Stack::push(L, check(L).getRootTransform().rotation);
+    return 1;
+}
+
+int Articulation3DBinding::setRootRotation(lua_State* L) {
+    Articulation& articulation = check(L);
+    Body::Transform transform = articulation.getRootTransform();
+    transform.rotation = lua::Stack::read<haylen::math::Quat>(L, 3);
+    articulation.setRootTransform(transform);
+    return 0;
+}
+
+int Articulation3DBinding::getRootLinearVelocity(lua_State* L) {
+    lua::Stack::push(L, check(L).getRootLinearVelocity());
+    return 1;
+}
+
+int Articulation3DBinding::setRootLinearVelocity(lua_State* L) {
+    check(L).setRootLinearVelocity(lua::Stack::read<haylen::math::Vec3>(L, 3));
+    return 0;
+}
+
+int Articulation3DBinding::getRootAngularVelocity(lua_State* L) {
+    lua::Stack::push(L, check(L).getRootAngularVelocity());
+    return 1;
+}
+
+int Articulation3DBinding::setRootAngularVelocity(lua_State* L) {
+    check(L).setRootAngularVelocity(lua::Stack::read<haylen::math::Vec3>(L, 3));
+    return 0;
+}
+
+int Articulation3DBinding::isAwake(lua_State* L) {
+    lua::Stack::push(L, check(L).isAwake());
+    return 1;
+}
+
+int Articulation3DBinding::setAwake(lua_State* L) {
+    check(L).setAwake(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
@@ -220,7 +289,7 @@ int Articulation3DBinding::destroy(lua_State* L) {
 }
 
 void Articulation3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedArticulation>(L).function("link", &lua::Binding::native<&getLink>).function("jointType", &lua::Binding::native<&getJointType>).function("jointPosition", &lua::Binding::native<&getJointPosition>).function("setJointPosition", &lua::Binding::native<&setJointPosition>).function("jointVelocity", &lua::Binding::native<&getJointVelocity>).function("setJointVelocity", &lua::Binding::native<&setJointVelocity>).function("jointRotation", &lua::Binding::native<&getJointRotation>).function("setJointRotation", &lua::Binding::native<&setJointRotation>).function("jointAngularVelocity", &lua::Binding::native<&getJointAngularVelocity>).function("setJointAngularVelocity", &lua::Binding::native<&setJointAngularVelocity>).function("setJointTarget", &lua::Binding::native<&setJointTarget>).function("applyForce", &lua::Binding::native<&applyForce>).function("applyTorque", &lua::Binding::native<&applyTorque>).function("destroy", &lua::Binding::native<&destroy>).property("linkCount", &lua::Binding::native<&getLinkCount>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedArticulation>(L).function("link", &lua::Binding::native<&getLink>).function("jointType", &lua::Binding::native<&getJointType>).function("jointPosition", &lua::Binding::native<&getJointPosition>).function("setJointPosition", &lua::Binding::native<&setJointPosition>).function("jointVelocity", &lua::Binding::native<&getJointVelocity>).function("setJointVelocity", &lua::Binding::native<&setJointVelocity>).function("jointRotation", &lua::Binding::native<&getJointRotation>).function("setJointRotation", &lua::Binding::native<&setJointRotation>).function("jointAngularVelocity", &lua::Binding::native<&getJointAngularVelocity>).function("setJointAngularVelocity", &lua::Binding::native<&setJointAngularVelocity>).function("setJointTarget", &lua::Binding::native<&setJointTarget>).function("applyForce", &lua::Binding::native<&applyForce>).function("applyTorque", &lua::Binding::native<&applyTorque>).function("setRootTransform", &lua::Binding::native<&setRootTransform>).function("destroy", &lua::Binding::native<&destroy>).property("linkCount", &lua::Binding::native<&getLinkCount>).property("valid", &lua::Binding::native<&isValid>).property("rootPosition", &lua::Binding::native<&getRootPosition>, &lua::Binding::native<&setRootPosition>).property("rootRotation", &lua::Binding::native<&getRootRotation>, &lua::Binding::native<&setRootRotation>).property("rootLinearVelocity", &lua::Binding::native<&getRootLinearVelocity>, &lua::Binding::native<&setRootLinearVelocity>).property("rootAngularVelocity", &lua::Binding::native<&getRootAngularVelocity>, &lua::Binding::native<&setRootAngularVelocity>).property("awake", &lua::Binding::native<&isAwake>, &lua::Binding::native<&setAwake>).install();
 }
 
 } // namespace haylen::lua::physics3d

@@ -129,6 +129,7 @@ class Simulation final : public physics3d::Simulation {
     [[nodiscard]] std::optional<Hit> castShape(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Collect collect, const QueryFilter& filter) const override;
     void castShapeAll(const physics3d::CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collideShape(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
+    void collideContacts(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const override;
     void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
     void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
     void overlapBounds(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;

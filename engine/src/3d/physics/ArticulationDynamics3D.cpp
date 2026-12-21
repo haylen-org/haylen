@@ -46,10 +46,10 @@ ArticulationDynamics3D::ArticulationDynamics3D(std::vector<Joint> built, const B
 }
 
 // The points and axes of a joint move into the spaces of the bodies, where they stay. A limit of a spherical joint keeps the sine and cosine of its half angle.
-ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulation3D::Link& link, const Articulation3D::Link* parent, const Body& body) {
+ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulation3D::Link& link, std::optional<Body::Transform> parent, const Body& body) {
     const math::Quat rotation = link.rotation.getNormalized();
-    const math::Quat parentRotation = parent != nullptr ? parent->rotation.getNormalized() : math::Quat::identity();
-    const math::Vec3 parentPosition = parent != nullptr ? parent->position : math::Vec3{};
+    const math::Quat parentRotation = parent ? parent->rotation.getNormalized() : math::Quat::identity();
+    const math::Vec3 parentPosition = parent ? parent->position : math::Vec3{};
     Joint joint{.parent = link.parent, .type = link.joint, .mass = body.getMass(), .inertia = body.getInertia(), .centerOfMass = body.getCenterOfMass(), .damping = link.damping, .stiffness = link.stiffness};
     joint.anchorInParent = parentRotation.getInverse().rotate(link.point - parentPosition);
     joint.restInParent = (parentRotation.getInverse() * rotation).getNormalized();
@@ -65,6 +65,10 @@ ArticulationDynamics3D::Joint ArticulationDynamics3D::describe(const Articulatio
     joint.lower = link.lower;
     joint.upper = link.upper;
     return joint;
+}
+
+ArticulationDynamics3D::Joint ArticulationDynamics3D::describeBase(const Body& body) {
+    return {.type = Articulation3D::JointType::Free, .mass = body.getMass(), .inertia = body.getInertia(), .centerOfMass = body.getCenterOfMass()};
 }
 
 ArticulationDynamics3D::HalfAngle ArticulationDynamics3D::halfOf(float angle) noexcept {
@@ -236,6 +240,48 @@ void ArticulationDynamics3D::update() {
 Body::Transform ArticulationDynamics3D::getTransform(std::size_t link) const {
     const Pose& pose = poses.at(link);
     return {.position = pose.origin, .rotation = pose.rotation};
+}
+
+ArticulationDynamics3D::Twist ArticulationDynamics3D::getMotion(std::size_t link) const {
+    Twist motion;
+    std::optional<std::size_t> above = link;
+    while (above) {
+        motion = add(motion, motionOf(*above));
+        above = joints[*above].parent;
+    }
+
+    return motion;
+}
+
+math::Vec3 ArticulationDynamics3D::getPointVelocity(std::size_t link, math::Vec3 point) const {
+    const Twist motion = getMotion(link);
+    return motion.linear + math::Vec3::cross(motion.angular, point - reference);
+}
+
+void ArticulationDynamics3D::setFree(std::size_t link, const Body::Transform& transform, math::Vec3 angular, math::Vec3 linear) {
+    const std::size_t position = positionOffsets.at(link);
+    const std::size_t first = velocityOffsets.at(link);
+    positions[position] = transform.position.x;
+    positions[position + 1] = transform.position.y;
+    positions[position + 2] = transform.position.z;
+    writeQuat(positions, position + 3, transform.rotation.getNormalized());
+    velocities[first] = angular.x;
+    velocities[first + 1] = angular.y;
+    velocities[first + 2] = angular.z;
+    velocities[first + 3] = linear.x;
+    velocities[first + 4] = linear.y;
+    velocities[first + 5] = linear.z;
+}
+
+void ArticulationDynamics3D::setMass(std::size_t link, float mass, math::Vec3 inertia, math::Vec3 centerOfMass) {
+    Joint& joint = joints.at(link);
+    joint.mass = mass;
+    joint.inertia = inertia;
+    joint.centerOfMass = centerOfMass;
+}
+
+void ArticulationDynamics3D::clearVelocities() noexcept {
+    std::ranges::fill(velocities, 0.0F);
 }
 
 ArticulationDynamics3D::Inertia ArticulationDynamics3D::inertiaOf(std::size_t link) const {

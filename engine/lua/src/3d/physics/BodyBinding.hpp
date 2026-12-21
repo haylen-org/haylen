@@ -28,6 +28,9 @@ class BodyBinding final {
     // Returns the live body at the stack index, and raises an error once it or its world was destroyed.
     [[nodiscard]] static haylen::physics3d::Body& check(lua_State* L, int index);
 
+    // Reads the trailing options `{wake}` of a force or a torque at the stack index, which wake what they push unless they say otherwise.
+    [[nodiscard]] static bool readWake(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 33> kOptionFields{"type", "shape", "position", "rotation", "linearVelocity", "angularVelocity", "motionQuality", "locks", "mass", "inertia", "centerOfMass", "linearDamping", "angularDamping", "gravityScale", "maxLinearSpeed", "maxAngularSpeed", "friction", "restitution", "frictionCombine", "restitutionCombine", "sleepEnabled", "sensor", "collideWithStatic", "enhancedInternalEdgeRemoval", "enabled", "category", "mask", "group", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents"};
     static constexpr std::array<std::string_view, 6> kLockFields{"x", "y", "z", "rotationX", "rotationY", "rotationZ"};
@@ -78,7 +81,6 @@ class BodyBinding final {
     static int getChildCount(lua_State* L);
     static int setTransform(lua_State* L);
     static int moveTo(lua_State* L);
-    [[nodiscard]] static bool readWake(lua_State* L, int index);
     static int applyForce(lua_State* L);
     static int applyImpulse(lua_State* L);
     static int applyTorque(lua_State* L);

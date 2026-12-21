@@ -57,8 +57,11 @@ class ArticulationDynamics3D final {
         float stiffness = 0.0F;
     };
 
-    // The joint of a link from where the link, its parent and its joint stand in the world at the start, with the mass, the diagonal of the inertia and the center of mass of the body of the link.
-    [[nodiscard]] static Joint describe(const Articulation3D::Link& link, const Articulation3D::Link* parent, const Body& body);
+    // The joint of a link from where the link, its parent and its joint stand in the world at the start, with the mass, the diagonal of the inertia and the center of mass of the body of the link. The parent is a link of the tree, or the body that the root hangs from, or nothing for a root that holds to the world.
+    [[nodiscard]] static Joint describe(const Articulation3D::Link& link, std::optional<Body::Transform> parent, const Body& body);
+
+    // The free joint at the top of a tree whose root hangs from a dynamic body, which moves with the mass of the body in the solve of the tree, so the tree and the body push each other within the same solve.
+    [[nodiscard]] static Joint describeBase(const Body& body);
 
     // The root starts at the transform, which only a free root keeps in its state.
     ArticulationDynamics3D(std::vector<Joint> built, const Body::Transform& root);
@@ -101,6 +104,24 @@ class ArticulationDynamics3D final {
     void update();
 
     [[nodiscard]] Body::Transform getTransform(std::size_t link) const;
+    [[nodiscard]] math::Vec3 getCenter(std::size_t link) const {
+        return poses.at(link).center;
+    }
+
+    // The motion of a link from the velocities of every joint above it, as the last update placed them.
+    [[nodiscard]] Twist getMotion(std::size_t link) const;
+
+    // The velocity of a point of the world that moves with the link.
+    [[nodiscard]] math::Vec3 getPointVelocity(std::size_t link, math::Vec3 point) const;
+
+    // Places a free joint, with its angular velocity and the velocity of its origin. Call `update` after it.
+    void setFree(std::size_t link, const Body::Transform& transform, math::Vec3 angular, math::Vec3 linear);
+
+    // Gives a link the mass of the body that moves it, such as the body that a tree hangs from, whose mass the app may change.
+    void setMass(std::size_t link, float mass, math::Vec3 inertia, math::Vec3 centerOfMass);
+
+    // Stops every joint, as a tree that falls asleep does.
+    void clearVelocities() noexcept;
     [[nodiscard]] math::Vec3 getReference() const noexcept {
         return reference;
     }

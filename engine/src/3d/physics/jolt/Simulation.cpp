@@ -1029,6 +1029,10 @@ void Simulation::collideShape(const physics3d::CollisionShape3D& shape, const Bo
     queries.collideShape(CollisionShape3D::of(shape), transform, filter, hits);
 }
 
+void Simulation::collideContacts(const physics3d::CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const {
+    queries.collideContacts(CollisionShape3D::of(shape), transform, filter, hits);
+}
+
 void Simulation::collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const {
     queries.collidePoint(point, filter, bodies);
 }

@@ -14,6 +14,7 @@
 #include <tuple>
 
 #include "3d/physics/jolt/BodyCollector3D.hpp"
+#include "3d/physics/jolt/ContactListCollector3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/IgnoredBodies3D.hpp"
 #include "3d/physics/jolt/QueryFilter.hpp"
@@ -139,6 +140,21 @@ void Queries3D::collideShape(const JPH::Shape& shape, const Body::Transform& tra
     ShapeListCollector3D collector(*this, hits);
     const JPH::RMat44 center = toJolt(transform).PreTranslated(shape.GetCenterOfMass());
     system.GetNarrowPhaseQueryNoLock().CollideShape(&shape, JPH::Vec3::sOne(), center, JPH::CollideShapeSettings{}, JPH::RVec3::sZero(), collector, {}, layerFilter, bodyFilter);
+}
+
+// The faces of the shapes come with each hit, and the parts within the speculative distance of the bodies of the world come too, so the points of a face that rests on another hold it still as the contacts of bodies do. The points are sorted, so the solver meets them in one order whatever order the broad phase holds the bodies in.
+void Queries3D::collideContacts(const JPH::Shape& shape, const Body::Transform& transform, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const {
+    hits.clear();
+    const JPH::PhysicsSettings& physics = system.GetPhysicsSettings();
+    const QueryFilter layerFilter(layers, filter.mask, filter.sensors);
+    const IgnoredBodies3D bodyFilter(filter.ignored);
+    const JPH::RMat44 center = toJolt(transform).PreTranslated(shape.GetCenterOfMass());
+    ContactListCollector3D collector(*this, JPH::Vec3(center.GetTranslation()), physics.mSpeculativeContactDistance + physics.mManifoldTolerance, hits);
+    JPH::CollideShapeSettings settings;
+    settings.mCollectFacesMode = JPH::ECollectFacesMode::CollectFaces;
+    settings.mMaxSeparationDistance = physics.mSpeculativeContactDistance;
+    system.GetNarrowPhaseQueryNoLock().CollideShape(&shape, JPH::Vec3::sOne(), center, settings, JPH::RVec3::sZero(), collector, {}, layerFilter, bodyFilter);
+    std::ranges::sort(hits, {}, [](const Simulation::Hit& hit) { return std::tuple(hit.body, hit.child, hit.point.x, hit.point.y, hit.point.z, hit.depth); });
 }
 
 void Queries3D::collidePoint(math::Vec3 point, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const {

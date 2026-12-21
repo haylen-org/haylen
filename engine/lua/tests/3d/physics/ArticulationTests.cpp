@@ -40,6 +40,30 @@ TEST_F(Articulation3DLuaTest, SwingsATreeOfLinksWhoseJointsStayClosed) {
     EXPECT_EQ(fixture.lua("arm:setJointPosition(7, 0.25) return string.format('%.2f', arm:jointPosition(7))"), "0.25");
 }
 
+TEST_F(Articulation3DLuaTest, HangsFromABodyFallsAsleepAndPlacesItsFreeRoot) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld()
+        world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
+        crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 0.5, 0}, mass = 50})
+        arm = world:addArticulation({parent = crate, links = {{joint = 'revolute', shape = physics3d.newBox({1, 0.1, 0.1}), position = {1, 1.2, 0}, mass = 2, point = {0.5, 1.2, 0}, axis = {0, 1, 0}, damping = 5, stiffness = 50}}})
+        slab = world:addArticulation({sleepEnabled = false, links = {{joint = 'free', shape = physics3d.newBox({1.2, 0.2, 0.8}), position = {5, 0.4, 0}, mass = 20}}})
+        for step = 1, 180 do
+            world:step(1 / 60)
+        end
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("return string.format('%s %s', tostring(arm.awake), tostring(slab.awake))"), "false true");
+    EXPECT_EQ(fixture.lua("arm:applyTorque(1, {0, 10, 0}, {wake = false}) world:step(1 / 60) return tostring(arm.awake)"), "false");
+    EXPECT_EQ(fixture.lua("arm:setJointTarget(1, 0.5) return tostring(arm.awake)"), "true");
+    EXPECT_EQ(fixture.lua("slab:setRootTransform({2, 3, 0}, {0, 0, 0, 1}) slab.rootLinearVelocity = {1, 0, 0} return string.format('%.2f %.2f %.2f', slab.rootPosition.x, slab.rootPosition.y, slab.rootLinearVelocity.x)"), "2.00 3.00 1.00");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() arm.rootPosition = {0, 0, 0} end) return message:match('Only the free root.*')"), "Only the free root of a 3D articulation moves where the app places it. A root of another joint follows the world or its parent.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {parent = crate, links = {{joint = 'free', shape = physics3d.newSphere(0.2)}}}) return message:match('The root.*')"), "The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
+}
+
 TEST_F(Articulation3DLuaTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
     // clang-format off
     fixture.runLua(R"(

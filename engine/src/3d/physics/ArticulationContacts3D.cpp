@@ -8,15 +8,16 @@
 
 namespace haylen::physics3d {
 
-void ArticulationContacts3D::collect(World& world, const ArticulationDynamics3D& dynamics, std::span<const Body> links, const CollisionFilter& filter, ArticulationSolver3D& solver) {
+void ArticulationContacts3D::collect(World& world, const ArticulationDynamics3D& dynamics, std::span<const Body> links, std::size_t first, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver) {
     contacts.clear();
     touched.clear();
     solver.clearBodies();
-    for (std::size_t link = 0; link < links.size(); ++link) {
-        const Body& body = links[link];
+    for (std::size_t index = 0; index < links.size(); ++index) {
+        const Body& body = links[index];
+        const std::size_t link = first + index;
         const Body::Transform transform = dynamics.getTransform(link);
         hits.clear();
-        world.collideShape(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = links});
+        world.collideContacts(*body.getShape(), transform, hits, {.mask = filter.mask, .ignore = ignored});
         for (const ShapeHit3D& hit : hits) {
             if (!filter.canCollide(hit.body.getFilter())) {
                 continue;

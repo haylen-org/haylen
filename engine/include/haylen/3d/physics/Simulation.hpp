@@ -319,6 +319,9 @@ class Simulation {
     // Fills `hits` with every part of a body that the shape overlaps where it stands, with the depth of each overlap.
     virtual void collideShape(const CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
 
+    // Fills `hits` with the points where the shape touches the parts of the bodies near it, as the contacts of bodies take them: the faces that touch give up to four points for each part, each with the normal of the pair and its own depth, which is below zero for a point within the speculative distance of the backend that does not touch yet. The points come sorted by body, part and place, so a solver meets them in one order on every machine.
+    virtual void collideContacts(const CollisionShape3D& shape, const Body::Transform& transform, const QueryFilter& filter, std::vector<Hit>& hits) const = 0;
+
     // The queries of a point and a sphere fill `bodies` with the bodies whose shape holds the point or overlaps the sphere, each once, and the query of a box with the bodies whose bounds overlap the box, which the broad phase alone answers.
     virtual void collidePoint(math::Vec3 point, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;
     virtual void collideSphere(const math::Sphere3D& sphere, const QueryFilter& filter, std::vector<BodyId>& bodies) const = 0;

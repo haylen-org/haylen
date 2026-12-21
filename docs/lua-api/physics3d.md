@@ -2040,6 +2040,8 @@ Makes an articulation of the links that `links` lists from the root down and ret
 | `substeps` | integer | `4` | The parts each step splits into, from 1 to 16. More keep light links under a heavy pull steady. |
 | `iterations` | integer | `8` | The passes over the contacts and limits in each substep, from 1 to 64. |
 | `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. The links of one articulation never collide with each other. |
+| `parent` | Body3D | none | A dynamic body of the same world that the root hangs from, which the tree moves and which moves the tree. Without it, the root holds to the world. |
+| `sleepEnabled` | boolean | `true` | Whether the tree falls asleep when it rests, as a body does. |
 
 Each link is a table with these keys.
 
@@ -2061,6 +2063,7 @@ Each link is a table with these keys.
 - An empty `links` raises `A 3D articulation needs the option "links", the links of its tree from the root down.`, and more than 64 raise `A 3D articulation holds at most 64 "links", and it has <count>.`.
 - `substeps` or `iterations` out of range raise `The "substeps" of a 3D articulation go from 1 to 16, and its "iterations" from 1 to 64.`.
 - A `parent` below 1 raises `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.`, a root with a parent raises `The first link of a 3D articulation is its root, which has no "parent".`, and another link without one, or with a parent listed after it, raises `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.`.
+- A `parent` that is not a dynamic body of the world raises `The "parent" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.`, and a `free` root with a parent raises `The root of a 3D articulation that hangs from a "parent" needs a joint to it, such as "fixed", "revolute" or "spherical", instead of "free".`.
 - A link that the joint, shape or values of its table do not fit raises a sentence that starts with `Link <number> of a 3D articulation`, such as `Link 3 of a 3D articulation has a "free" joint, which only the root takes.`, and says what the link needs.
 
 ```lua
@@ -2098,13 +2101,17 @@ Read and set the angular velocity of a spherical joint in radians per second, in
 
 Moves the target that the spring of a joint pulls it to: a number of radians or meters for a revolute or prismatic joint and a quaternion for a spherical joint, from where it started. The target is where the joint starts until this call moves it, and the spring pulls only with a `stiffness` above zero.
 
-### articulation:applyForce(index, force, point)
+### articulation:applyForce(index, force, point, options)
 
-Pushes a link with a force in newtons through the next step, at its center of mass or at a `point` of the world.
+Pushes a link with a force in newtons through the next step, at its center of mass or at a `point` of the world. It wakes the tree unless the options say `{wake = false}`, and then it acts only while the tree is awake.
 
-### articulation:applyTorque(index, torque)
+### articulation:applyTorque(index, torque, options)
 
-Turns a link with a torque in newton meters through the next step.
+Turns a link with a torque in newton meters through the next step, and wakes the tree as `applyForce` does.
+
+### articulation:setRootTransform(position, rotation)
+
+Places a `free` root at a position and a rotation of the world, with every link of the tree, and wakes it. A root of another joint raises `Only the free root of a 3D articulation moves where the app places it. A root of another joint follows the world or its parent.`, as the properties of the root do.
 
 ### articulation:destroy()
 
@@ -2116,6 +2123,10 @@ Takes the articulation and its links out of the world at once. Destroying a dest
 | --- | --- | --- | --- |
 | `linkCount` | integer | read | The links. |
 | `valid` | boolean | read | Whether the articulation and its world live. |
+| `awake` | boolean | read and write | Whether the tree is awake. Setting it to `false` stops its links at once. |
+| `rootPosition`, `rootRotation` | Vec3 and Quat | read and write | Where the root stands. Only a `free` root takes them. |
+| `rootLinearVelocity` | Vec3 | read and write | The velocity of the center of mass of the root in meters per second. Only a `free` root takes it. |
+| `rootAngularVelocity` | Vec3 | read and write | The angular velocity of the root in radians per second. Only a `free` root takes it. |
 
 ## GltfPhysics3D
 
@@ -2992,7 +3003,10 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The "parent" of a link of a 3D articulation is the number of a link listed before it, counting from one.` | Raised by `world:addArticulation`, as its section explains. |
 | `The first link of a 3D articulation is its root, which has no "parent".` | Raised by `world:addArticulation`, as its section explains. |
 | `Link <number> of a 3D articulation needs a "parent" listed before it, since only the first link is the root.` | Raised by `world:addArticulation`, as its section explains. |
+| `The "parent" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.` | Raised by `world:addArticulation`, as its section explains. |
+| `The root of a 3D articulation that hangs from a "parent" needs a joint to it, such as "fixed", "revolute" or "spherical", instead of "free".` | Raised by `world:addArticulation`, as its section explains. |
 | `The link of a 3D articulation belongs to the articulation. Change it through the articulation.` | Raised by `articulation:link`, as its section explains. |
+| `Only the free root of a 3D articulation moves where the app places it. A root of another joint follows the world or its parent.` | Raised by `articulation:setRootTransform`, as its section explains. |
 | `Only a revolute or prismatic joint of a 3D articulation has a position and a velocity of its own. Read a spherical joint with its rotation.` | Raised by `articulation:jointPosition`, as its section explains. |
 | `Only a spherical joint of a 3D articulation has a rotation and an angular velocity of its own.` | Raised by `articulation:jointRotation`, as its section explains. |
 | `The glTF physics was destroyed.` | Raised by [GltfPhysics3D](#gltfphysics3d), as its section explains. |

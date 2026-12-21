@@ -16,13 +16,13 @@ namespace haylen::physics3d {
 
 class World;
 
-// The contacts of the links of an articulation with the bodies of its world. Each step finds them once where the links stand, each at the deepest point of a link in a body, and each substep turns them into a row along the normal and two rows of friction from where the links stand then, so a link that leaves a body within the step stops pushing it. A static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back in the solve and takes the impulses of every substep once the step ends. It allocates nothing once its storage grew.
+// The contacts of the links of an articulation with the bodies of its world. Each step finds them once where the links stand, at up to four points of the faces of a link and of each part of a body that touch or lie within the speculative distance of the world, as the contacts of bodies hold them, so a flat link rests on a flat body without rocking, and each substep turns them into a row along the normal and two rows of friction from where the links stand then, so a link that leaves a body within the step stops pushing it. A static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back in the solve and takes the impulses of every substep once the step ends. It allocates nothing once its storage grew.
 class ArticulationContacts3D final {
   public:
-    // Finds the bodies that each link overlaps and that its filter lets it meet, besides the links of the articulation, and gives the solver the dynamic ones.
-    void collect(World& world, const ArticulationDynamics3D& dynamics, std::span<const Body> links, const CollisionFilter& filter, ArticulationSolver3D& solver);
+    // Finds the bodies that each link overlaps and that its filter lets it meet, besides the ignored ones, such as the links and the parent of the articulation, and gives the solver the dynamic ones. The joint of each link in the dynamics follows the joint of the first link.
+    void collect(World& world, const ArticulationDynamics3D& dynamics, std::span<const Body> links, std::size_t first, std::span<const Body> ignored, const CollisionFilter& filter, ArticulationSolver3D& solver);
 
-    // Adds the rows of every contact to the solver. A contact deeper than the slop pushes the link out by a share of the rest of its depth in each substep, and one less deep lets the link sink to the slop.
+    // Adds the rows of every contact to the solver. A contact deeper than the slop pushes the link out by a share of the rest of its depth in each substep, and one less deep, or one that does not touch yet, lets the link close in to the slop within the substep.
     void addRows(ArticulationSolver3D& solver, const ArticulationDynamics3D& dynamics, float slop, float seconds);
 
     // Keeps the impulses that the solve of a substep gave the rows of the contacts.

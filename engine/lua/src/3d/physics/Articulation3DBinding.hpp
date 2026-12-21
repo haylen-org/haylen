@@ -32,8 +32,9 @@ class Articulation3DBinding final {
   private:
     using ScriptedArticulation = ScriptedHelper3D<haylen::physics3d::Articulation3D>;
     using Articulation = haylen::physics3d::Articulation3D;
+    using Body = haylen::physics3d::Body;
 
-    static constexpr std::array<std::string_view, 6> kOptionFields{"links", "substeps", "iterations", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 8> kOptionFields{"links", "substeps", "iterations", "category", "mask", "group", "parent", "sleepEnabled"};
     static constexpr std::array<std::string_view, 14> kLinkFields{"parent", "joint", "shape", "position", "rotation", "mass", "point", "axis", "lower", "upper", "swingLimit", "damping", "stiffness", "friction"};
 
     // Returns the articulation at index 1, and raises an error once it or its world was destroyed.
@@ -56,6 +57,17 @@ class Articulation3DBinding final {
     static int setJointTarget(lua_State* L);
     static int applyForce(lua_State* L);
     static int applyTorque(lua_State* L);
+    static int setRootTransform(lua_State* L);
+    static int getRootPosition(lua_State* L);
+    static int setRootPosition(lua_State* L);
+    static int getRootRotation(lua_State* L);
+    static int setRootRotation(lua_State* L);
+    static int getRootLinearVelocity(lua_State* L);
+    static int setRootLinearVelocity(lua_State* L);
+    static int getRootAngularVelocity(lua_State* L);
+    static int setRootAngularVelocity(lua_State* L);
+    static int isAwake(lua_State* L);
+    static int setAwake(lua_State* L);
     static int getLinkCount(lua_State* L);
     static int isValid(lua_State* L);
     static int destroy(lua_State* L);

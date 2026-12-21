@@ -293,6 +293,7 @@ class World final {
 
   private:
     friend class Articulation3D;
+    friend class ArticulationContacts3D;
     friend class Body;
     friend class PortableState3D;
     friend class Character3D;
@@ -370,6 +371,9 @@ class World final {
     [[nodiscard]] static std::optional<float> reachOf(const math::Ray3D& ray, const math::Box3D& bounds);
 
     [[nodiscard]] RaycastHit3D makeHit(const Simulation::Hit& hit, float castLength, float reach);
+
+    // Fills the hits with the points where the shape touches the parts of the bodies near it, as `Simulation::collideContacts` finds them, for a solver of contacts of its own.
+    void collideContacts(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter);
     [[nodiscard]] std::optional<RaycastHit3D> castRay(const math::Ray3D& ray, Simulation::Collect collect, const PhysicsQueryFilter3D& filter);
     [[nodiscard]] std::optional<RaycastHit3D> castShape(const CollisionShape3D& shape, const Body::Transform& start, math::Vec3 motion, Simulation::Collect collect, const PhysicsQueryFilter3D& filter);
     void checkShapeQuery(const CollisionShape3D& shape, const Body::Transform& transform) const;

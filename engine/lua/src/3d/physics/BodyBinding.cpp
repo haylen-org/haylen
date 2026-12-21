@@ -305,7 +305,6 @@ int BodyBinding::moveTo(lua_State* L) {
     return 0;
 }
 
-// Reads the trailing options `{wake}` of a force or a torque, which wake the body unless they say otherwise.
 bool BodyBinding::readWake(lua_State* L, int index) {
     bool wake = true;
     if (lua_isnoneornil(L, index)) {

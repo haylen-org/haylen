@@ -313,6 +313,9 @@ class BackendRegistryTest : public ::testing::Test {
             void collideShape(const CollisionShape3D&, const Body::Transform&, const QueryFilter&, std::vector<Hit>& hits) const override {
                 hits.clear();
             }
+            void collideContacts(const CollisionShape3D&, const Body::Transform&, const QueryFilter&, std::vector<Hit>& hits) const override {
+                hits.clear();
+            }
             void collidePoint(math::Vec3, const QueryFilter&, std::vector<BodyId>& bodies) const override {
                 bodies.clear();
             }

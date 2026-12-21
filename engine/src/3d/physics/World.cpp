@@ -920,6 +920,16 @@ void World::collideShape(const CollisionShape3D& shape, const Body::Transform& t
     }
 }
 
+void World::collideContacts(const CollisionShape3D& shape, const Body::Transform& transform, std::vector<ShapeHit3D>& hits, const PhysicsQueryFilter3D& filter) {
+    checkShapeQuery(shape, transform);
+    const Simulation::QueryFilter resolved = resolveFilter(filter);
+    simulation->collideContacts(shape, {.position = transform.position, .rotation = transform.rotation.getNormalized()}, resolved, queryHits);
+    hits.clear();
+    for (const Simulation::Hit& hit : queryHits) {
+        hits.push_back({.body = {this, key, hit.body}, .point = hit.point, .normal = hit.normal, .depth = hit.depth, .shape = hit.child});
+    }
+}
+
 void World::takeBodies(std::vector<Body>& bodies) {
     bodies.clear();
     for (const Simulation::BodyId id : queryBodies) {

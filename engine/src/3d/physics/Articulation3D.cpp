@@ -46,6 +46,19 @@ void Articulation3D::check() const {
     for (std::size_t index = 0; index < options.links.size(); ++index) {
         checkLink(index, options.links[index]);
     }
+
+    if (!options.parent) {
+        return;
+    }
+
+    const Body& parent = *options.parent;
+    if (parent.getWorldKey() != world.getKey() || !parent.isValid() || parent.getType() != Body::Type::Dynamic) {
+        throw std::invalid_argument("The \"parent\" of a 3D articulation must be a dynamic body of its world, which the tree and the body move together. A root that holds still needs no parent.");
+    }
+
+    if (options.links.front().joint == JointType::Free) {
+        throw std::invalid_argument("The root of a 3D articulation that hangs from a \"parent\" needs a joint to it, such as \"fixed\", \"revolute\" or \"spherical\", instead of \"free\".");
+    }
 }
 
 // Links count from one in the sentences, as a list of Lua does.
@@ -117,16 +130,30 @@ void Articulation3D::build() {
             links.push_back(body);
         }
 
+        ignored = links;
+        if (options.parent) {
+            ignored.push_back(*options.parent);
+        }
+
+        // A root that hangs from a parent joins it below a free joint that moves with the mass of the parent, so every joint of the tree moves one place down.
         std::vector<ArticulationDynamics3D::Joint> joints;
-        joints.reserve(options.links.size());
+        joints.reserve(options.links.size() + 1);
+        std::optional<Body::Transform> top;
+        if (options.parent) {
+            joints.push_back(ArticulationDynamics3D::describeBase(*options.parent));
+            top = options.parent->getTransform();
+        }
+
         for (std::size_t index = 0; index < options.links.size(); ++index) {
             const Link& link = options.links[index];
-            const Link* parent = link.parent ? &options.links[*link.parent] : nullptr;
-            joints.push_back(ArticulationDynamics3D::describe(link, parent, links[index]));
+            const std::optional<Body::Transform> parent = link.parent ? std::optional(Body::Transform{.position = options.links[*link.parent].position, .rotation = options.links[*link.parent].rotation}) : top;
+            ArticulationDynamics3D::Joint joint = ArticulationDynamics3D::describe(link, parent, links[index]);
+            joint.parent = link.parent ? std::optional(jointOf(*link.parent)) : (options.parent ? std::optional<std::size_t>(0) : std::nullopt);
+            joints.push_back(joint);
         }
 
         const Link& root = options.links.front();
-        dynamics = std::make_unique<ArticulationDynamics3D>(std::move(joints), Body::Transform{.position = root.position, .rotation = root.rotation.getNormalized()});
+        dynamics = std::make_unique<ArticulationDynamics3D>(std::move(joints), top.value_or(Body::Transform{.position = root.position, .rotation = root.rotation.getNormalized()}));
         solver = std::make_unique<ArticulationSolver3D>();
         contacts = std::make_unique<ArticulationContacts3D>();
         forces.assign(dynamics->getDegrees(), 0.0);
@@ -207,7 +234,7 @@ Articulation3D::JointType Articulation3D::getJointType(std::size_t index) const 
 
 float Articulation3D::getJointPosition(std::size_t index) const {
     requireSingle(index);
-    return dynamics->getPositions()[dynamics->getPositionOffset(index)];
+    return dynamics->getPositions()[dynamics->getPositionOffset(jointOf(index))];
 }
 
 void Articulation3D::setJointPosition(std::size_t index, float value) {
@@ -216,13 +243,14 @@ void Articulation3D::setJointPosition(std::size_t index, float value) {
         throw std::invalid_argument("The position of a joint of a 3D articulation must be a finite number.");
     }
 
-    dynamics->getPositions()[dynamics->getPositionOffset(index)] = value;
+    dynamics->getPositions()[dynamics->getPositionOffset(jointOf(index))] = value;
     placeLinks();
+    wake();
 }
 
 float Articulation3D::getJointVelocity(std::size_t index) const {
     requireSingle(index);
-    return dynamics->getVelocities()[dynamics->getVelocityOffset(index)];
+    return dynamics->getVelocities()[dynamics->getVelocityOffset(jointOf(index))];
 }
 
 void Articulation3D::setJointVelocity(std::size_t index, float value) {
@@ -231,12 +259,13 @@ void Articulation3D::setJointVelocity(std::size_t index, float value) {
         throw std::invalid_argument("The velocity of a joint of a 3D articulation must be a finite number.");
     }
 
-    dynamics->getVelocities()[dynamics->getVelocityOffset(index)] = value;
+    dynamics->getVelocities()[dynamics->getVelocityOffset(jointOf(index))] = value;
+    wake();
 }
 
 math::Quat Articulation3D::getJointRotation(std::size_t index) const {
     requireSpherical(index);
-    const std::span<const float> values = dynamics->getPositions().subspan(dynamics->getPositionOffset(index), 4);
+    const std::span<const float> values = dynamics->getPositions().subspan(dynamics->getPositionOffset(jointOf(index)), 4);
     return {values[0], values[1], values[2], values[3]};
 }
 
@@ -247,17 +276,18 @@ void Articulation3D::setJointRotation(std::size_t index, const math::Quat& value
     }
 
     const math::Quat rotation = value.getNormalized();
-    const std::span<float> values = dynamics->getPositions().subspan(dynamics->getPositionOffset(index), 4);
+    const std::span<float> values = dynamics->getPositions().subspan(dynamics->getPositionOffset(jointOf(index)), 4);
     values[0] = rotation.x;
     values[1] = rotation.y;
     values[2] = rotation.z;
     values[3] = rotation.w;
     placeLinks();
+    wake();
 }
 
 math::Vec3 Articulation3D::getJointAngularVelocity(std::size_t index) const {
     requireSpherical(index);
-    const std::span<const float> values = dynamics->getVelocities().subspan(dynamics->getVelocityOffset(index), 3);
+    const std::span<const float> values = dynamics->getVelocities().subspan(dynamics->getVelocityOffset(jointOf(index)), 3);
     return {values[0], values[1], values[2]};
 }
 
@@ -267,10 +297,11 @@ void Articulation3D::setJointAngularVelocity(std::size_t index, math::Vec3 value
         throw std::invalid_argument("The angular velocity of a joint of a 3D articulation must be a vector of finite numbers.");
     }
 
-    const std::span<float> values = dynamics->getVelocities().subspan(dynamics->getVelocityOffset(index), 3);
+    const std::span<float> values = dynamics->getVelocities().subspan(dynamics->getVelocityOffset(jointOf(index)), 3);
     values[0] = value.x;
     values[1] = value.y;
     values[2] = value.z;
+    wake();
 }
 
 void Articulation3D::setJointTarget(std::size_t index, float value) {
@@ -279,7 +310,8 @@ void Articulation3D::setJointTarget(std::size_t index, float value) {
         throw std::invalid_argument("The target of a joint of a 3D articulation must be a finite number.");
     }
 
-    dynamics->getTargets()[dynamics->getPositionOffset(index)] = value;
+    dynamics->getTargets()[dynamics->getPositionOffset(jointOf(index))] = value;
+    wake();
 }
 
 void Articulation3D::setJointTarget(std::size_t index, const math::Quat& value) {
@@ -289,38 +321,164 @@ void Articulation3D::setJointTarget(std::size_t index, const math::Quat& value) 
     }
 
     const math::Quat rotation = value.getNormalized();
-    const std::span<float> values = dynamics->getTargets().subspan(dynamics->getPositionOffset(index), 4);
+    const std::span<float> values = dynamics->getTargets().subspan(dynamics->getPositionOffset(jointOf(index)), 4);
     values[0] = rotation.x;
     values[1] = rotation.y;
     values[2] = rotation.z;
     values[3] = rotation.w;
+    wake();
 }
 
-void Articulation3D::applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point) {
+void Articulation3D::applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point, bool wakes) {
     requireLink(index);
     if (!force.isFinite() || (point && !point->isFinite())) {
         throw std::invalid_argument("The force on a link of a 3D articulation and its point must be vectors of finite numbers.");
     }
 
-    dynamics->applyForce(index, force, point);
+    if (wakes) {
+        wake();
+    }
+
+    if (awake) {
+        dynamics->applyForce(jointOf(index), force, point);
+    }
 }
 
-void Articulation3D::applyTorque(std::size_t index, math::Vec3 torque) {
+void Articulation3D::applyTorque(std::size_t index, math::Vec3 torque, bool wakes) {
     requireLink(index);
     if (!torque.isFinite()) {
         throw std::invalid_argument("The torque on a link of a 3D articulation must be a vector of finite numbers.");
     }
 
-    dynamics->applyTorque(index, torque);
+    if (wakes) {
+        wake();
+    }
+
+    if (awake) {
+        dynamics->applyTorque(jointOf(index), torque);
+    }
 }
 
-// Each substep starts from the mass matrix and the forces where the tree stands, takes the damping and springs of its joints implicitly, predicts the velocities without contacts and limits, and then solves the rows of the contacts that the step found and of the limits that the prediction reaches. The links move to the end of the step as kinematic bodies, so the world pushes what they meet on the way.
+void Articulation3D::requireFreeRoot() const {
+    requireLive();
+    if (options.links.front().joint != JointType::Free) {
+        throw std::logic_error("Only the free root of a 3D articulation moves where the app places it. A root of another joint follows the world or its parent.");
+    }
+}
+
+Body::Transform Articulation3D::getRootTransform() const {
+    requireLive();
+    return dynamics->getTransform(jointOf(0));
+}
+
+void Articulation3D::setRootTransform(const Body::Transform& value) {
+    requireFreeRoot();
+    const math::Quat& rotation = value.rotation;
+    const bool turns = std::isfinite(rotation.x) && std::isfinite(rotation.y) && std::isfinite(rotation.z) && std::isfinite(rotation.w) && rotation.getLengthSquared() > 0.0F;
+    if (!value.position.isFinite() || !turns) {
+        throw std::invalid_argument("The root of a 3D articulation needs a finite position and a rotation of finite numbers and some length.");
+    }
+
+    const ArticulationDynamics3D::Twist motion = dynamics->getMotion(0);
+    dynamics->setFree(0, {.position = value.position, .rotation = rotation.getNormalized()}, motion.angular, motion.linear);
+    placeLinks();
+    wake();
+}
+
+math::Vec3 Articulation3D::getRootLinearVelocity() const {
+    requireLive();
+    return dynamics->getPointVelocity(jointOf(0), dynamics->getCenter(jointOf(0)));
+}
+
+// The free root keeps the velocity of its origin, which the velocity of its center of mass gives through its angular velocity.
+void Articulation3D::setRootLinearVelocity(math::Vec3 value) {
+    requireFreeRoot();
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The linear velocity of the root of a 3D articulation must be a vector of finite numbers.");
+    }
+
+    const Body::Transform transform = dynamics->getTransform(0);
+    const math::Vec3 angular = dynamics->getMotion(0).angular;
+    dynamics->setFree(0, transform, angular, value - math::Vec3::cross(angular, dynamics->getCenter(0) - transform.position));
+    dynamics->update();
+    wake();
+}
+
+math::Vec3 Articulation3D::getRootAngularVelocity() const {
+    requireLive();
+    return dynamics->getMotion(jointOf(0)).angular;
+}
+
+void Articulation3D::setRootAngularVelocity(math::Vec3 value) {
+    requireFreeRoot();
+    if (!value.isFinite()) {
+        throw std::invalid_argument("The angular velocity of the root of a 3D articulation must be a vector of finite numbers.");
+    }
+
+    const Body::Transform transform = dynamics->getTransform(0);
+    const math::Vec3 center = dynamics->getCenter(0);
+    const math::Vec3 linear = dynamics->getPointVelocity(0, center);
+    dynamics->setFree(0, transform, value, linear - math::Vec3::cross(value, center - transform.position));
+    dynamics->update();
+    wake();
+}
+
+bool Articulation3D::isAwake() const {
+    requireLive();
+    return awake;
+}
+
+void Articulation3D::setAwake(bool value) {
+    requireLive();
+    if (value) {
+        wake();
+        return;
+    }
+
+    awake = false;
+    settling = true;
+    sleepTime = 0.0F;
+    dynamics->clearVelocities();
+}
+
+void Articulation3D::wake() noexcept {
+    awake = true;
+    settling = false;
+    sleepTime = 0.0F;
+}
+
+// Each substep starts from the mass matrix and the forces where the tree stands, takes the damping and springs of its joints implicitly, predicts the velocities without contacts and limits, and then solves the rows of the contacts that the step found and of the limits that the prediction reaches. The links move to the end of the step as kinematic bodies, so the world pushes what they meet on the way. A tree that sleeps stops its links once and then only looks for what wakes it, and a tree whose parent is gone or no longer dynamic falls asleep and stands still.
 void Articulation3D::step(float deltaSeconds) {
+    const bool carried = !options.parent || hasParent();
+    if (!carried && awake) {
+        setAwake(false);
+    }
+
+    if (!awake && settling) {
+        for (std::size_t index = 0; index < links.size(); ++index) {
+            links[index].moveTo(dynamics->getTransform(jointOf(index)), deltaSeconds);
+        }
+
+        settling = false;
+    }
+
+    if (!carried || (!awake && !isDisturbed())) {
+        return;
+    }
+
+    if (!awake) {
+        wake();
+    }
+
+    if (options.parent) {
+        readParent();
+    }
+
     const float seconds = deltaSeconds / static_cast<float>(options.substeps);
     const math::Vec3 gravity = world.getGravity();
     const float slop = world.getPenetrationSlop();
     const std::size_t count = dynamics->getDegrees();
-    contacts->collect(world, *dynamics, links, options.filter, *solver);
+    contacts->collect(world, *dynamics, links, jointOf(0), ignored, options.filter, *solver);
     for (int substep = 0; substep < options.substeps; ++substep) {
         dynamics->update();
         solver->reset(count);
@@ -352,20 +510,108 @@ void Articulation3D::step(float deltaSeconds) {
     contacts->push();
     dynamics->clearForces();
     dynamics->update();
+    if (options.parent) {
+        moveParent(deltaSeconds);
+    }
+
+    updateSleep(deltaSeconds);
     for (std::size_t index = 0; index < links.size(); ++index) {
-        links[index].moveTo(dynamics->getTransform(index), deltaSeconds);
+        links[index].moveTo(dynamics->getTransform(jointOf(index)), deltaSeconds);
+    }
+}
+
+bool Articulation3D::hasParent() const {
+    return options.parent->isValid() && options.parent->getType() == Body::Type::Dynamic;
+}
+
+// The gravity of the world reaches the parent through the solve, and the share that its gravity scale adds or takes away comes as a force at its center of mass.
+void Articulation3D::readParent() {
+    const Body& parent = *options.parent;
+    const Body::Transform transform = parent.getTransform();
+    const math::Vec3 angular = parent.getAngularVelocity();
+    const math::Vec3 linear = parent.getLinearVelocity() + math::Vec3::cross(angular, transform.position - parent.getWorldCenter());
+    const float mass = parent.getMass();
+    dynamics->setMass(0, mass, parent.getInertia(), parent.getCenterOfMass());
+    dynamics->setFree(0, transform, angular, linear);
+    dynamics->update();
+    const float scale = parent.getGravityScale();
+    if (scale != 1.0F) {
+        dynamics->applyForce(0, world.getGravity() * ((scale - 1.0F) * mass), std::nullopt);
+    }
+}
+
+// The tree keeps the velocities that it gives the parent, so its links measure their speed as the next step starts them.
+void Articulation3D::moveParent(float deltaSeconds) {
+    Body& parent = *options.parent;
+    const math::Vec3 fall = world.getGravity() * (parent.getGravityScale() * deltaSeconds);
+    const Body::Transform transform = dynamics->getTransform(0);
+    const math::Vec3 angular = dynamics->getMotion(0).angular;
+    const math::Vec3 linear = dynamics->getPointVelocity(0, dynamics->getCenter(0)) - fall;
+    parent.setLinearVelocity(linear);
+    parent.setAngularVelocity(angular);
+    parent.setAwake(true);
+    dynamics->setFree(0, transform, angular, dynamics->getPointVelocity(0, transform.position) - fall);
+    dynamics->update();
+}
+
+bool Articulation3D::isDisturbed() {
+    if (options.parent && options.parent->isAwake()) {
+        return true;
+    }
+
+    math::Box3D bounds = links.front().getBounds();
+    for (const Body& link : links) {
+        bounds = bounds.merged(link.getBounds());
+    }
+
+    world.queryBox(bounds.expanded(world.getSpeculativeContactDistance()), nearby, {.mask = options.filter.mask, .ignore = ignored});
+    for (const Body& body : nearby) {
+        if (body.getType() != Body::Type::Static && body.isAwake() && options.filter.canCollide(body.getFilter())) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// A point of a link moves at most as fast as its center of mass and its turn at the reach of its bounds, as the bodies of the world measure it.
+void Articulation3D::updateSleep(float deltaSeconds) {
+    if (!options.sleepEnabled || !world.isSleepEnabled()) {
+        sleepTime = 0.0F;
+        return;
+    }
+
+    const float limit = world.getSleepVelocity();
+    for (std::size_t index = 0; index < links.size(); ++index) {
+        const std::size_t joint = jointOf(index);
+        const float reach = links[index].getBounds().getHalfExtents().getLength();
+        const float speed = dynamics->getPointVelocity(joint, dynamics->getCenter(joint)).getLength() + dynamics->getMotion(joint).angular.getLength() * reach;
+        if (speed > limit) {
+            sleepTime = 0.0F;
+            return;
+        }
+    }
+
+    sleepTime += deltaSeconds;
+    if (sleepTime < world.getTimeBeforeSleep()) {
+        return;
+    }
+
+    setAwake(false);
+    if (options.parent) {
+        options.parent->setAwake(false);
     }
 }
 
 void Articulation3D::placeLinks() {
     dynamics->update();
     for (std::size_t index = 0; index < links.size(); ++index) {
-        links[index].setTransform(dynamics->getTransform(index));
+        links[index].setTransform(dynamics->getTransform(jointOf(index)));
     }
 }
 
 std::size_t Articulation3D::getStateSize() const noexcept {
-    return dynamics->getPositions().size() + dynamics->getVelocities().size();
+    return dynamics->getPositions().size() + dynamics->getVelocities().size() + kSleepStateSize;
 }
 
 void Articulation3D::writeState(std::vector<float>& values) const {
@@ -373,6 +619,9 @@ void Articulation3D::writeState(std::vector<float>& values) const {
     const std::span<const float> speeds = dynamics->getVelocities();
     values.insert(values.end(), positions.begin(), positions.end());
     values.insert(values.end(), speeds.begin(), speeds.end());
+    values.push_back(sleepTime);
+    values.push_back(awake ? 1.0F : 0.0F);
+    values.push_back(settling ? 1.0F : 0.0F);
 }
 
 // The bodies of the links come back with the state of the simulation, so only the tree reads where they stand again.
@@ -381,6 +630,10 @@ void Articulation3D::readState(std::span<const float> values) {
     const std::span<float> speeds = dynamics->getVelocities();
     std::ranges::copy(values.first(positions.size()), positions.begin());
     std::ranges::copy(values.subspan(positions.size(), speeds.size()), speeds.begin());
+    const std::span<const float> sleep = values.last(kSleepStateSize);
+    sleepTime = sleep[0];
+    awake = sleep[1] != 0.0F;
+    settling = sleep[2] != 0.0F;
     dynamics->update();
 }
 
@@ -390,6 +643,10 @@ void Articulation3D::mixState(core::Fnv1a<std::uint64_t>& hash) const noexcept {
             hash.mix(std::bit_cast<std::uint32_t>(value));
         }
     }
+
+    hash.mix(std::bit_cast<std::uint32_t>(sleepTime));
+    hash.mix(static_cast<std::uint64_t>(awake));
+    hash.mix(static_cast<std::uint64_t>(settling));
 }
 
 } // namespace haylen::physics3d

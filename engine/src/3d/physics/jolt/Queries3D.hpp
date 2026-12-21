@@ -27,6 +27,7 @@ class Queries3D final {
     [[nodiscard]] std::optional<Simulation::Hit> castShape(const JPH::Shape& shape, const Body::Transform& start, math::Vec3 motion, Simulation::Collect collect, const Simulation::QueryFilter& filter) const;
     void castShapeAll(const JPH::Shape& shape, const Body::Transform& start, math::Vec3 motion, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const;
     void collideShape(const JPH::Shape& shape, const Body::Transform& transform, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const;
+    void collideContacts(const JPH::Shape& shape, const Body::Transform& transform, const Simulation::QueryFilter& filter, std::vector<Simulation::Hit>& hits) const;
     void collidePoint(math::Vec3 point, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
     void collideSphere(const math::Sphere3D& sphere, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
     void overlapBounds(const math::Box3D& box, const Simulation::QueryFilter& filter, std::vector<Simulation::BodyId>& bodies) const;
