@@ -830,6 +830,44 @@ scene.push({
 })
 ```
 
+### Background tasks
+
+A plugin that schedules work of the system in the background, such as a refresh of `BGTaskScheduler` or a work of WorkManager, starts a background task once the system wakes the app for it. The app hears `backgroundTaskStarted` and `backgroundTaskEnded` through [`haylen.events`](events.md), and an engine that a task started without a window runs `source/background.lua`, as the [lifecycle guide](../core/lifecycle.md#background-tasks) describes.
+
+#### haylen.backgroundTasks()
+
+Returns the background tasks that run now as a new list, each a table with the number `task`, the string `name` that the system knows it by and the number `seconds` that it has left. The list is empty on platforms whose system wakes no app for a task.
+
+```lua
+local haylen = require('haylen')
+
+for _, running in ipairs(haylen.backgroundTasks()) do
+    print('The task "' .. running.name .. '" has ' .. running.seconds .. ' seconds left.')
+end
+```
+
+#### haylen.finishBackgroundTask(task, options)
+
+Tells the system that the app finished the background task `task`, the number of its `backgroundTaskStarted` event, and returns `true`. The plugin of the task tells the system whether the work succeeded, so the system schedules the next one as its rules say. It returns `false` for a task that ended already, such as one whose time the system took back while the app worked, whose end the app hears as `backgroundTaskEnded`.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `succeeded` | `true` | Whether the work of the task succeeded. |
+
+```lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+
+events.on('backgroundTaskStarted', function(event)
+    local saved = require('save').flush()
+    haylen.finishBackgroundTask(event.task, {succeeded = saved})
+end)
+
+events.on('backgroundTaskEnded', function(event)
+    print('The task "' .. event.name .. '" ended as ' .. event.reason .. '.')
+end)
+```
+
 ### The error screen
 
 An error that nobody catches stops the app and shows the error screen, as the [Lua guide](../core/lua.md#errors-and-stack-traces) explains. These functions report errors and leave the error screen.
@@ -900,7 +938,7 @@ These messages are raised by the functions of the module.
 | Message | Cause |
 | --- | --- |
 | `The time scale must be a finite number.` | The scale of `haylen.setTimeScale` is not finite. |
-| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit` or `haylen.spawn` has a key that the function does not take. |
+| `Unknown option "<key>".` | The table of `haylen.setLifecycle`, `haylen.quit`, `haylen.spawn` or `haylen.finishBackgroundTask` has a key that the function does not take. |
 | `The option "status" of "quit" is invalid: <reason>.` | The `status` of `haylen.quit` is not an integer from `0` to `255`. |
 | `No app package is at "<path>". Launch a folder or a zip file that holds "haylen.json".` | Nothing is at the path of `haylen.launch`. |
 | `The address "<address>" of the launch holds no "://". Name the address that the package came from, such as "https://example.com/apps/garden.zip".` | The option `address` of `haylen.launch` is not an address. |

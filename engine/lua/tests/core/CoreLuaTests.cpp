@@ -2,12 +2,14 @@
 #include <lua.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -140,6 +142,36 @@ TEST(CoreLuaTest, ReturnsWhyTheEngineStarted) {
     haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
     fixture.restart();
     EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "car");
+}
+
+// An engine that a background task started without a window runs `source/background.lua` without the autoloads, which hears the task and finishes it, and starts again as the app with `source/main.lua` once its window comes.
+TEST(CoreLuaTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
+    // clang-format off
+    test::LuaFixture fixture({{"source/main.lua", "script = 'main'"}, {"source/background.lua", R"(
+        local haylen = require('haylen')
+        script = 'background'
+        require('haylen.events').on('backgroundTaskStarted', function(event)
+            heard = event.name .. ' ' .. #haylen.backgroundTasks()
+            finished = haylen.finishBackgroundTask(event.task, {succeeded = false})
+            again = haylen.finishBackgroundTask(event.task)
+        end)
+    )"}});
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return script"), "main");
+
+    haylen::core::LifetimeSource plugin;
+    std::optional<bool> told;
+    haylen::platform::Process::getCurrent().getKernel().getBackgroundTasks().start({.name = "refresh", .seconds = 30.0F, .finish = [&told](bool succeeded) { told = succeeded; }}, plugin.getLifetime());
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.restart();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return script .. ' ' .. heard .. ' ' .. tostring(finished) .. ' ' .. tostring(again)"), "background refresh 1 true false");
+    EXPECT_EQ(told, false);
+    EXPECT_NE(fixture.lua("require('haylen').finishBackgroundTask(1, {done = true})").find("Unknown option \"done\"."), std::string::npos);
+
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getLaunchReason() == "window"; }));
+    EXPECT_EQ(fixture.lua("return script"), "main");
 }
 
 // A covered app draws the one frame that stays on screen under the cover, and draws again once the cover ends.

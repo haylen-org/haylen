@@ -86,6 +86,11 @@ function demo.onWaitCancelled(listener)
     return handle:on('waitCancelled', listener)
 end
 
+-- Calls `listener` with `{name, succeeded}` once the system heard how the app finished the background task that the plugin started, retained so the app that starts after the task hears it. The options take the `owner` of the listener.
+function demo.onBackgroundTaskFinished(listener, options)
+    return handle:on('backgroundTaskFinished', listener, options)
+end
+
 -- Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. The Lua API passes the interval, since the desktop part receives no parameters.
 function demo.setTickingAsync(enabled)
     return handle:callAsync('ticks', {enabled = enabled, interval = handle.parameters.tickInterval})

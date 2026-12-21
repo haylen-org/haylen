@@ -43,7 +43,6 @@ class LuaReachTest:
             "haylen/content/StoreFiles.hpp": "A platform gives the content store its files before any Lua runs.",
             "haylen/core/ContractChain.hpp": "The providers of the plugin contract read the structs that plugins chain to a call with it.",
             "haylen/core/EngineHolds.hpp": "The runtime of a platform keeps the engine of the process running with it, before and after the app that runs Lua.",
-            "haylen/core/Kernel.hpp": "The kernel of the process lives before and after every Lua state.",
             "haylen/core/ObjectPool.hpp": "Lua pools its own values with `collections.newPool`.",
             "haylen/core/StartHolds.hpp": "The holds of the start of an app end before its Lua runs.",
             "haylen/debug/TraceSpan.hpp": "Threads of C++ record their spans with it, and Lua records its scopes with `debug.beginScope` and `debug.endScope`.",

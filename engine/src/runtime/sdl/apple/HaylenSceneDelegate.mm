@@ -10,6 +10,7 @@
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #import "runtime/apple/BackgroundAudio.hpp"
+#import "runtime/apple/BackgroundTaskFrames.hpp"
 #import "runtime/apple/DisplayFrames.hpp"
 #import "runtime/apple/HaylenDisplaySceneDelegate.h"
 #import "runtime/apple/HaylenScreenSceneDelegate.h"
@@ -292,6 +293,7 @@ using haylen::platform::Process;
     }
 
     BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::BackgroundAudio>().enterForeground(); });
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::BackgroundTaskFrames>().enterForeground(); });
     BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::DisplayFrames>().setWindowHidden(false, nil); });
     [super sceneWillEnterForeground:scene];
 
@@ -314,7 +316,7 @@ using haylen::platform::Process;
     }
 }
 
-// The frames of an app in the background, also one without a window, go on at the refreshes of a display of a plugin that shows it, or from a timer for an app that plays audio there.
+// The frames of an app in the background, also one without a window, go on at the refreshes of a display of a plugin that shows it, or from a timer for an app that plays audio there or runs a background task of the system.
 + (void)runInBackground {
     // clang-format off
     BoundaryGuard::run(__func__, [] {
@@ -330,6 +332,15 @@ using haylen::platform::Process;
         Process::getCurrent().getCapabilities().get<haylen::platform::apple::BackgroundAudio>().enterBackground(^{
           if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
               BoundaryGuard::run("a frame in the background", [&] { runtime->playBackgroundFrame(); });
+          }
+        });
+    });
+    // clang-format on
+    // clang-format off
+    BoundaryGuard::run(__func__, [] {
+        Process::getCurrent().getCapabilities().get<haylen::platform::apple::BackgroundTaskFrames>().enterBackground(^{
+          if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+              BoundaryGuard::run("a frame of a background task", [&] { runtime->playBackgroundFrame(); });
           }
         });
     });

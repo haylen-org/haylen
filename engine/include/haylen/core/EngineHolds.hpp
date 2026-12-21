@@ -22,7 +22,7 @@ class EngineHolds final {
     // Whether a hold still lasts, which drops the holds whose owner ended.
     [[nodiscard]] bool isHeld();
 
-    // The reason of the oldest hold that lasts, or an empty text when none does.
+    // The reason of the oldest hold that lasts besides the holds of background tasks, or `BackgroundTasks::kLaunchReason` while only those last, or an empty text when none does.
     [[nodiscard]] std::string getReason();
 
     // Sets the function that each new hold calls, which the platform runtime installs to start an engine or to wake its frame thread.

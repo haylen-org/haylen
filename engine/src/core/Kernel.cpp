@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "content/KeyProvidersService.hpp"
+#include "core/kernel/BackgroundTasksService.hpp"
 #include "core/kernel/LaunchPhaseNames.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/LogService.hpp"
@@ -17,6 +18,8 @@
 #include "core/kernel/ProcessService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/content/KeyProvidersClient.hpp"
+#include "haylen/core/BackgroundTasks.hpp"
+#include "haylen/core/BackgroundTasksClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EngineHolds.hpp"
@@ -49,6 +52,8 @@ struct Kernel::State {
     PluginsService plugins;
     ProcessService process;
     EngineHolds engineHolds;
+    BackgroundTasks backgroundTasks{engineHolds};
+    BackgroundTasksService backgroundTasksService{backgroundTasks, lifetimes};
     std::unique_ptr<PluginScope> scope;
 
     // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
@@ -74,6 +79,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(MemoryClient::kName, state->memory.getObject());
     services.set(PluginsClient::kName, state->plugins.getObject());
     services.set(ProcessClient::kName, state->process.getObject());
+    services.set(BackgroundTasksClient::kName, state->backgroundTasksService.getObject());
     services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
 }
 
@@ -148,6 +154,10 @@ const std::optional<Kernel::Exit>& Kernel::getExit() const noexcept {
 
 EngineHolds& Kernel::getEngineHolds() noexcept {
     return state->engineHolds;
+}
+
+BackgroundTasks& Kernel::getBackgroundTasks() noexcept {
+    return state->backgroundTasks;
 }
 
 // A plugin that fails to stop still lets the plugins before it stop, and its failure reaches the log, since the process ends.

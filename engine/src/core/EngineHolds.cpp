@@ -1,8 +1,11 @@
 #include "haylen/core/EngineHolds.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 #include <vector>
+
+#include "haylen/core/BackgroundTasks.hpp"
 
 namespace haylen::core {
 
@@ -34,9 +37,15 @@ bool EngineHolds::isHeld() {
     return !holds.empty();
 }
 
+// The holds of background tasks give way to any other hold, so an app that a background task started runs its full entry once anything else needs it.
 std::string EngineHolds::getReason() {
     const std::scoped_lock lock(mutex);
     dropEnded();
+    const auto other = std::ranges::find_if(holds, [](const Held& held) { return held.reason != BackgroundTasks::kLaunchReason; });
+    if (other != holds.end()) {
+        return other->reason;
+    }
+
     return holds.empty() ? std::string() : holds.front().reason;
 }
 

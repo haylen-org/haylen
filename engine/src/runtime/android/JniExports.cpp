@@ -23,6 +23,7 @@
 #include "runtime/android/Keys.hpp"
 #include "runtime/android/MouseWheel.hpp"
 #include "runtime/android/Outputs.hpp"
+#include "runtime/android/PluginBackgroundTasks.hpp"
 #include "runtime/android/PluginDisplays.hpp"
 #include "runtime/android/Pointer.hpp"
 #include "runtime/android/Runtime.hpp"
@@ -270,6 +271,14 @@ JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenEngine_nativeHold(JNIEnv* env, jcl
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenEngineHold_nativeRelease(JNIEnv*, jclass, jlong handle) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::Runtime::release(handle); });
+}
+
+JNIEXPORT jlong JNICALL Java_dev_haylen_HaylenBackgroundTask_nativeStart(JNIEnv* env, jclass, jbyteArray name, jfloat seconds) {
+    return haylen::platform::BoundaryGuard::run(__func__, 0, [&] { return haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::PluginBackgroundTasks>().start(haylen::platform::android::Jni::toString(*env, name), seconds); });
+}
+
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenBackgroundTask_nativeEnd(JNIEnv*, jclass, jlong handle) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::android::PluginBackgroundTasks::end(handle); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenDisplay_nativeAdd(JNIEnv* env, jclass, jbyteArray id, jbyteArray plugin, jbyteArray title, jobject surface, jint width, jint height, jfloat density) {

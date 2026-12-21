@@ -5,7 +5,9 @@
 
 #include "development/DebuggerPlugin.hpp"
 #include "development/ExecutionBudgetPlugin.hpp"
+#include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -27,8 +29,18 @@ void Application::configurePlugins(haylen::core::PluginSet& set) {
     set.addBuiltIn(std::make_unique<lua::development::DebuggerPlugin>());
 }
 
+// An engine that a background task started runs `source/background.lua` where the app has it, without the autoloads, which belong to the app that people see, and starts again as that app once the app comes to the foreground, such as when its window opens.
 void Application::start(haylen::core::Engine& engine) {
     ScriptPlugin& script = engine.getService<ScriptPlugin>();
+    const std::string background = std::string(haylen::io::Path::kSourceDirectory) + "/background.lua";
+    if (engine.getLaunchReason() == haylen::core::BackgroundTasks::kLaunchReason && engine.getPackage().exists(background)) {
+        const haylen::core::EventBus::Options options{.channel = {}, .priority = haylen::core::EventBus::kAfterApp, .once = false, .owner = script.getLifetime(), .filter = {}};
+        engine.getEvents().on<haylen::core::Engine::AppActive>([&engine](const haylen::core::Engine::AppActive&, haylen::core::EventBus::Event&) { engine.requestRestart(); }, options);
+        engine.getEvents().on<haylen::core::Engine::AppInactive>([&engine](const haylen::core::Engine::AppInactive&, haylen::core::EventBus::Event&) { engine.requestRestart(); }, options);
+        Environment::runModule(script.getState(), engine.getPackage(), background);
+        return;
+    }
+
     for (const std::string& module : script.getConfig().autoloads) {
         script.getAutoloads().add(script.getState(), Autoloads::getName(module), module);
     }

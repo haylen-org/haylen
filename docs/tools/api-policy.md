@@ -124,6 +124,8 @@ Every language of Haylen names one idea with one word, so a person who knows the
 | Send an event | `emit` | `emit` | `emit` | `emit` | `emit` | `emit` |
 | Hear an event | `listen` | `on` | `on` | `on` | `on` | `on` |
 | Keep the engine running | `holdEngine` | `holdEngine` | — | `holdEngine` | `holdEngine` | — |
+| Run a background task of the system | `add` of `BackgroundTasks` | `BackgroundTasks::start` | — | `startBackgroundTask` | `startBackgroundTask` | — |
+| End it when the system takes its time back | `remove` of `BackgroundTasks` | `BackgroundTasks::expire` | — | `expire` | `expire` | — |
 | End a hold | `release` | `release` | `release` | `release` | `release` | `release` |
 | A requirement of the platform | `require` | `require` | — | `require` | `require` | `require` |
 

@@ -1810,6 +1810,77 @@
           }
         }
       ]
+    },
+    {
+      "name": "BackgroundTasks",
+      "kind": "registry",
+      "documentation": "The tasks that the system runs the app for in the background, such as a refresh that `BGTaskScheduler` of Apple platforms or WorkManager of Android scheduled. The plugin that scheduled a task adds it once the system wakes the app for it. Each task holds the engine for the reason `backgroundTask` until it ends, so an engine starts without a window for it when none runs and runs `source/background.lua` where the app has it, and the app hears `backgroundTaskStarted` and `backgroundTaskEnded`. A task ends when the app finishes it, when its seconds pass, which ends it as a failure before the system stops the app, when its plugin removes it because the system took its time back, or when its owner ends.",
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a background task is.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that the system knows the task by, such as the identifier of a `BGTaskRequest` or the unique name of a work of WorkManager, which the app reads."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "The seconds that the system gives the task, as its platform tells or documents, above 0."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Starts a task under an owner, whose end expires it, and holds the engine for it.",
+          "thread": "any",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "task",
+              "type": "object<BackgroundTask>",
+              "documentation": "The task, which tells the system how the app finished it."
+            },
+            {
+              "name": "description",
+              "type": "struct<Description>",
+              "documentation": "What the task is."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the task, which a task needs, since the system ends every task."
+            }
+          ],
+          "returns": {
+            "type": "handle<BackgroundTask>",
+            "documentation": "The handle of the task in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Ends a task whose time the system took back before the app finished it, such as from the expiration handler of `BGTask` or the stop of a worker of WorkManager, which the app hears as a task that expired. The system ended the task itself, so the task hears no finish.",
+          "thread": "any",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "task",
+              "type": "handle<BackgroundTask>",
+              "documentation": "The handle of the task."
+            }
+          ]
+        }
+      ]
     }
   ],
   "interfaces": [
@@ -1967,6 +2038,27 @@
               "name": "before",
               "type": "u64",
               "documentation": "The number of the first step that the part keeps."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BackgroundTask",
+      "documentation": "A task that the system runs the app for in the background, which the plugin that scheduled it starts, and which tells the system how the app finished it.",
+      "functions": [
+        {
+          "name": "finish",
+          "documentation": "Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "succeeded",
+              "type": "bool",
+              "documentation": "Whether the work of the task succeeded, false for a task that failed or ran past its seconds."
             }
           ]
         }

@@ -194,10 +194,11 @@ bool EnginePlatform::pump() {
     const bool replied = bridge->pump();
     const bool answered = system->pump();
     publishLinks();
+    const bool tasks = publishBackgroundTasks();
     const bool accessed = accessibility->pump();
     const bool ended = screens->pump();
     applyCover();
-    return refused || replied || answered || accessed || ended;
+    return refused || replied || answered || tasks || accessed || ended;
 }
 
 void EnginePlatform::receive(const Event& event) {
@@ -440,6 +441,36 @@ void EnginePlatform::publishLinks() {
     for (const std::string& url : state.systemState.getLinks().take()) {
         state.events.emit(core::Engine::LinkOpened{.url = url});
     }
+}
+
+// A task that ran past its seconds ends in the frame that finds it, whether or not the app started. The app hears the tasks that started and ended once it started, so the listeners of its first script hear the task that started it, and an engine that starts while tasks last hears each of them start.
+bool EnginePlatform::publishBackgroundTasks() {
+    core::BackgroundTasks& tasks = state.kernel.getBackgroundTasks();
+    tasks.endOverdue();
+    const std::uint64_t revision = tasks.getRevision();
+    if (state.applicationPending || revision == backgroundRevision) {
+        return false;
+    }
+
+    backgroundRevision = revision;
+    tasks.read(readBackgroundTasks);
+    for (const core::BackgroundTasks::Running& heard : backgroundTasks) {
+        if (std::ranges::find(readBackgroundTasks, heard.id, &core::BackgroundTasks::Running::id) != readBackgroundTasks.end()) {
+            continue;
+        }
+
+        const core::BackgroundTasks::End reason = tasks.findEnd(heard.id).value_or(core::BackgroundTasks::End::Expired);
+        state.events.emit(core::Engine::BackgroundTaskEnded{.task = heard.id, .name = heard.name, .reason = reason});
+    }
+
+    for (const core::BackgroundTasks::Running& running : readBackgroundTasks) {
+        if (std::ranges::find(backgroundTasks, running.id, &core::BackgroundTasks::Running::id) == backgroundTasks.end()) {
+            state.events.emit(core::Engine::BackgroundTaskStarted{.task = running.id, .name = running.name, .seconds = running.seconds});
+        }
+    }
+
+    std::swap(backgroundTasks, readBackgroundTasks);
+    return true;
 }
 
 // The status bar lies over the top of the screen, so its background covers the part of the visible area under it.

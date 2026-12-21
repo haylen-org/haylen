@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -72,7 +73,7 @@ class EnginePlatform final {
     // Publishes what changed of the window since the last frame.
     void publishWindowChanges();
 
-    // Handles what the displays of plugins reported, pumps the replies of the platform, the answers of the system, the links, the accessibility and the screens of plugins, and returns whether anything arrived.
+    // Handles what the displays of plugins reported, ends the background tasks that ran past their seconds, pumps the replies of the platform, the answers of the system, the links, the background tasks, the accessibility and the screens of plugins, and returns whether anything arrived.
     [[nodiscard]] bool pump();
 
     // Handles a fact of the platform that the engine received, except the input of the player.
@@ -148,6 +149,7 @@ class EnginePlatform final {
     void applyCover();
     void publishKeyboard(const math::Rect2D& value);
     void publishLinks();
+    [[nodiscard]] bool publishBackgroundTasks();
     void setAppState(core::Engine::AppState value);
     void refreshForegroundState();
     void applyWindowAttachment(bool attached);
@@ -194,6 +196,11 @@ class EnginePlatform final {
     // The cutouts of the screen over the window in framebuffer pixels, and the storage that each frame reads them into.
     std::vector<math::Rect2D> cutouts;
     std::vector<math::Rect2D> readCutouts;
+
+    // The background tasks as the app last heard of them with the revision of the tasks it heard, and the storage that each change reads them into.
+    std::uint64_t backgroundRevision = 0;
+    std::vector<core::BackgroundTasks::Running> backgroundTasks;
+    std::vector<core::BackgroundTasks::Running> readBackgroundTasks;
 
     bool backLeavesApp = true;
     std::optional<math::Color> statusBarColor;

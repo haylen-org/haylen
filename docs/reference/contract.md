@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 95 of the contract.
+The engine follows version 96 of the contract.
 
 ## The context content
 
@@ -159,6 +159,14 @@ An interface. A part of the state of an app that the steps of its simulation cha
 | `save(step: u64)` | `u64` | `frame` | `failed` | Keeps the state of the part as the state of a step, in place of what it kept for the same step, and answers the hash of that state, which every machine that holds the same state computes alike. |
 | `restore(step: u64)` | Nothing | `frame` | `notFound`, `failed` | Takes the part back to the state that it kept for a step. |
 | `discard(before: u64)` | Nothing | `frame` | None | Forgets the states of the steps before one, which no restore asks for again. |
+
+### `haylen.core.BackgroundTask`
+
+An interface. A task that the system runs the app for in the background, which the plugin that scheduled it starts, and which tells the system how the app finished it. The C++ layer calls it through `core::BackgroundTaskClient` and implements it through `core::BackgroundTaskProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `finish(succeeded: bool)` | Nothing | `frame` | `failed` | Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed. |
 
 ### `haylen.core.Plugins`
 
@@ -649,6 +657,24 @@ How a listener hears the reports.
 | Field | Type | Description |
 | --- | --- | --- |
 | `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the process. |
+
+### `haylen.core.BackgroundTasks`
+
+A registry service. The tasks that the system runs the app for in the background, such as a refresh that `BGTaskScheduler` of Apple platforms or WorkManager of Android scheduled. The plugin that scheduled a task adds it once the system wakes the app for it. Each task holds the engine for the reason `backgroundTask` until it ends, so an engine starts without a window for it when none runs and runs `source/background.lua` where the app has it, and the app hears `backgroundTaskStarted` and `backgroundTaskEnded`. A task ends when the app finishes it, when its seconds pass, which ends it as a failure before the system stops the app, when its plugin removes it because the system took its time back, or when its owner ends. The C++ layer calls it through `core::BackgroundTasksClient` and implements it through `core::BackgroundTasksProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(task: object<BackgroundTask>, description: struct<Description>, owner: owner)` | `handle<BackgroundTask>` | `any` | `invalid`, `stale`, `unsupported` | Starts a task under an owner, whose end expires it, and holds the engine for it. |
+| `remove(task: handle<BackgroundTask>)` | Nothing | `any` | `stale` | Ends a task whose time the system took back before the app finished it, such as from the expiration handler of `BGTask` or the stop of a worker of WorkManager, which the app hears as a task that expired. The system ended the task itself, so the task hears no finish. |
+
+#### The struct `BackgroundTasks.Description` of core
+
+What a background task is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that the system knows the task by, such as the identifier of a `BGTaskRequest` or the unique name of a work of WorkManager, which the app reads. |
+| `seconds` | `f32` | The seconds that the system gives the task, as its platform tells or documents, above 0. |
 
 ## The context debug
 

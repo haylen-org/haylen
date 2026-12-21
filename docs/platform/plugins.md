@@ -1071,6 +1071,7 @@ The same plugin in Objective-C:
 | `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
 | `window` | The window of the app on macOS, `nil` until the app finished launching. |
 | `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `end` lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
+| `startBackgroundTask:seconds:finish:` | Starts the [background task](../core/lifecycle.md#background-tasks) that the system woke the app for, such as a task of `BGTaskScheduler`, with its name and the seconds that the system gives it, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and holds the engine for it. The block runs on the main thread once the app finished the task or its seconds passed, with `NO` for work that failed or ran too long, so the plugin calls `setTaskCompleted:` there. It returns a `HaylenBackgroundTask` whose `expire`, which the plugin calls from the `expirationHandler` of the task, ends the task as expired without the block, which it also does once the plugin lets the task go, or `nil` with the reason in the log for an empty name or seconds that are not positive. |
 | `addDisplay:title:view:` | Adds the display `<id>.<name>` of the plugin over a view of the plugin, such as the window of the scene of CarPlay, on iOS, tvOS, visionOS and Mac Catalyst. It returns a `HaylenDisplay` whose `workArea`, `appearance` and `foreground` the plugin sets, whose `postScroll:phase:` and `postKey:pressed:` hand its input to the engine and whose `remove` takes it away, as [displays from plugins](displays.md#displays-from-plugins) describes. It returns `nil` and logs why for an empty name. |
 
 Events that native code sends while no app runs, such as while the app launches or restarts, wait in the runtime, up to 32 of each name with the oldest dropped first, and reach the next app in order once it starts. So a link that opens the app, which the plugin sends retained, reaches the first Lua listener of its name however late it comes.
@@ -1174,6 +1175,27 @@ final class RemindersPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDel
             self.context.emitRetained("reminderOpened", payload: ["identifier": identifier])
         }
         completionHandler()
+    }
+}
+```
+
+### Apple background tasks
+
+A plugin that schedules work of the system, such as a refresh of `BGTaskScheduler`, declares the identifiers of its tasks in `BGTaskSchedulerPermittedIdentifiers` and the background mode `fetch` or `processing` through `apple.infoPlist` contributions, registers the launch handler of each task in `load(with:)`, which runs before launching ends as `BGTaskScheduler` asks, and submits its requests itself. Its launch handler starts a [background task](../core/lifecycle.md#background-tasks) of the engine, which starts the app without a window when none runs, and its expiration handler expires it. The iOS simulator refuses the requests of `BGTaskScheduler`, and only the debugger of Xcode launches a task there, with the command that the documentation of Apple gives, so a test on the simulator starts the task of the engine through the plugin itself.
+
+```swift
+// plugins/news-refresh/apple/NewsRefreshPlugin.swift
+import BackgroundTasks
+
+@objc(NewsRefreshPlugin)
+final class NewsRefreshPlugin: NSObject, HaylenPlugin {
+    func load(with context: HaylenPluginContext) {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.example.news.refresh", using: .main) { task in
+            let running = context.startBackgroundTask(task.identifier, seconds: 25) { succeeded in
+                task.setTaskCompleted(success: succeeded)
+            }
+            task.expirationHandler = { running?.expire() }
+        }
     }
 }
 ```
@@ -1408,6 +1430,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `coverApp()`, `uncoverApp()` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end with the activity. An `uncoverApp` without a cover of the plugin is logged as an error, and a `coverApp` while no activity exists is logged as a warning and covers nothing. |
 | `runOnMainThread(task)` | Runs the task at once on the main thread, and posts it there from any other thread. Use it for callbacks of SDKs that arrive on threads of their own. |
 | `holdEngine(reason)` | Holds the engine of the process for the reason, such as `"car"`, and starts it without an activity when none runs, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold`, whose `release()` lets the hold go once, and works from any thread. It throws an `IllegalArgumentException` for an empty reason. |
+| `startBackgroundTask(name, seconds, finish)` | Starts the [background task](../core/lifecycle.md#background-tasks) that the system woke the app for, such as a work of WorkManager, with its name and the seconds that the system gives it, and holds the engine for it, which starts the app without an activity when none runs. The `HaylenBackgroundTask.Finish` runs on the frame thread of the engine once the app finished the task or its seconds passed, with `false` for work that failed or ran too long, so the plugin hands the result to its `Worker` there. It returns a `HaylenBackgroundTask` whose `expire()`, which the plugin calls from `onStopped` of its `Worker`, ends the task as expired without the finish. It works from any thread and throws an `IllegalArgumentException` for an empty name, seconds that are not positive or a missing finish. |
 | `addDisplay(name, title, surface, width, height, density)` | Adds the display `<id>.<name>` of the plugin over a `Surface` of the plugin, such as the one that the Car App Library hands a navigation app, with its size in pixels and the pixels in a density-independent pixel. It returns a `HaylenDisplay` whose `setWorkArea`, `setAppearance` and `setForeground` describe it, whose `postScroll` and `postKey` hand its input to the engine and whose `remove()` takes it away, as [displays from plugins](displays.md#displays-from-plugins) describes. It works from any thread and throws an `IllegalArgumentException` for an empty name. |
 
 Events that native code sends while no app runs wait in the engine library, up to 32 per name with the oldest dropped first. That covers events sent from `onLoad` before the first activity loads the native library, while the app restarts and between two activities. They reach the next app in order once it starts. So a link that opens the app, which the plugin sends retained, reaches the first Lua listener of its name however late it comes.
@@ -1475,6 +1498,29 @@ The link activity is exported, since other apps start it. So only the manifest o
 ```kotlin
 val open = Intent(context.application(), HaylenLinkActivity::class.java).setAction("com.haylen.plugins.push.OPEN").putExtra("message", messageId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 val tap = PendingIntent.getActivity(context.application(), messageId.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+```
+
+### Android background tasks
+
+A plugin that schedules work of the system, such as a periodic work of WorkManager, depends on WorkManager in the module of its plugin and enqueues its work itself. Its `Worker` starts a [background task](../core/lifecycle.md#background-tasks) of the engine in `doWork`, which loads the native library and starts the app without an activity when none runs, waits for the finish and returns the result, and expires the task in `onStopped`. A `Worker` that WorkManager runs gets about ten minutes, and the seconds that the plugin names end the task as a failure before that.
+
+```kotlin
+// plugins/news-refresh/android/src/main/kotlin/com/haylen/plugins/newsrefresh/NewsRefreshWorker.kt
+class NewsRefreshWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
+    private val finished = CompletableFuture<Boolean>()
+    private var running: HaylenBackgroundTask? = null
+
+    override fun doWork(): Result {
+        running = NewsRefreshPlugin.context.startBackgroundTask("newsRefresh", 540.0) { succeeded -> finished.complete(succeeded) }
+        return if (finished.get()) Result.success() else Result.retry()
+    }
+
+    // The system took the time back, so the task expires and the work tries again later.
+    override fun onStopped() {
+        running?.expire()
+        finished.complete(false)
+    }
+}
 ```
 
 ### Android overlays

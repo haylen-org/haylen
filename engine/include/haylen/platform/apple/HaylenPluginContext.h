@@ -11,6 +11,7 @@
 #endif
 
 #import "haylen/platform/apple/HaylenAudioStream.h"
+#import "haylen/platform/apple/HaylenBackgroundTask.h"
 #import "haylen/platform/apple/HaylenBridge.h"
 #import "haylen/platform/apple/HaylenDisplay.h"
 #import "haylen/platform/apple/HaylenEngineHold.h"
@@ -55,6 +56,9 @@ NS_SWIFT_SENDABLE
 #if !TARGET_OS_OSX
 // Keeps the engine of the process running for the reason, such as `car`, until the hold ends, also while no scene shows the window of the app, and starts the app without a window when no scene of its window started it yet, such as for the car display of CarPlay. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process, which the system ends whenever its rules say. Returns `nil` and logs why for an empty reason.
 - (nullable HaylenEngineHold*)holdEngine:(NSString*)reason NS_SWIFT_NAME(holdEngine(_:));
+
+// Starts the task `name` that the system woke the app for in the background, such as the identifier of a `BGTaskRequest`, with the seconds that the system gives it, and holds the engine for it, which starts the app without a window when none runs, so the app runs `source/background.lua` where it has it and hears `backgroundTaskStarted`. The block runs on the main thread once the app finished the task or its seconds passed, with `NO` for work that failed or ran too long, and tells the system, such as with `setTaskCompleted:` of the `BGTask`. Returns `nil` and logs why for an empty name or seconds that are not positive.
+- (nullable HaylenBackgroundTask*)startBackgroundTask:(NSString*)name seconds:(double)seconds finish:(void (^)(BOOL succeeded))finish NS_SWIFT_NAME(startBackgroundTask(_:seconds:finish:));
 
 // Adds the display `<id>.<name>` of the plugin with the title that people read, which shows the app over the whole view, such as the window of the car display of CarPlay, under the other subviews of the view. The engine lists it among its displays until the plugin removes it, also while the app starts again. Returns `nil` and logs why for an empty name or a name that a display of the plugin has.
 - (nullable HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view NS_SWIFT_NAME(addDisplay(_:title:view:)) NS_SWIFT_UI_ACTOR;

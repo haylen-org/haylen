@@ -24,6 +24,12 @@
             android:name="com.haylen.plugins.nativedemo.NativeDemoEngineService"
             android:exported="true" />
 
+        <!-- The job that starts a background task of the engine, which only JobScheduler binds. -->
+        <service
+            android:name="com.haylen.plugins.nativedemo.NativeDemoJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Posts the notification of `notify` when its alarm goes off. -->
         <receiver
             android:name="com.haylen.plugins.nativedemo.NativeDemoNotifier"

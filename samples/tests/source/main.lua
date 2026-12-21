@@ -1,4 +1,4 @@
--- Haylen Tests: every feature test of the engine, in a menu of categories, with a code per test. The Native Demo plugin, which starts the app without a window for the UI tests, adds the autoload of `harness.windowless` next to the menu. The headless platform and the launch argument "--run-all" run every test by itself and quit, the launch arguments "--test <code>" open one test, the way the UI tests do, or make the headless run that test alone, and the launch arguments "--dimension <filter>" open the menu on the tests of one dimension, or make the automatic run take only those, and the launch arguments "--section <id>" make the automatic run take only the tests of the sections they name.
+-- Haylen Tests: every feature test of the engine, in a menu of categories, with a code per test. The Native Demo plugin, which starts the app without a window for the UI tests, adds the autoload of `harness.windowless` next to the menu, and the autoload of `harness.background-task` shows how its background task ran, which `source/background.lua` finishes in an engine without a window. The headless platform and the launch argument "--run-all" run every test by itself and quit, the launch arguments "--test <code>" open one test, the way the UI tests do, or make the headless run that test alone, and the launch arguments "--dimension <filter>" open the menu on the tests of one dimension, or make the automatic run take only those, and the launch arguments "--section <id>" make the automatic run take only the tests of the sections they name.
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 
@@ -25,6 +25,10 @@ end
 
 if haylen.launchReason() ~= 'window' then
     haylen.autoload('harness.windowless')
+end
+
+if require('native-demo').available() then
+    haylen.autoload('harness.background-task')
 end
 
 if launched then

@@ -19,6 +19,7 @@
 #import "runtime/apple/Screens.hpp"
 
 #if !TARGET_OS_OSX
+#import "runtime/apple/HaylenBackgroundTask+Runtime.h"
 #import "runtime/apple/HaylenDisplay+Runtime.h"
 #import "runtime/apple/HaylenEngineHold+Runtime.h"
 #import "runtime/apple/Presenter.hpp"
@@ -99,6 +100,10 @@ using haylen::platform::VideoStream;
 #if !TARGET_OS_OSX
 - (HaylenEngineHold*)holdEngine:(NSString*)reason {
     return [[HaylenEngineHold alloc] initWithReason:reason];
+}
+
+- (HaylenBackgroundTask*)startBackgroundTask:(NSString*)name seconds:(double)seconds finish:(void (^)(BOOL succeeded))finish {
+    return [[HaylenBackgroundTask alloc] initWithName:name seconds:seconds finish:finish];
 }
 
 - (HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view {

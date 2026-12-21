@@ -4,7 +4,7 @@
 
 namespace haylen::lua {
 
-// Runs `source/main.lua` from the app package, after loading the autoloads that the `lua` section of `haylen.json` lists. Apps written in Lua use it as their application, which adds the script plugin, which reads the `lua` section, and the development tools of Lua after the plugins of the engine.
+// Runs `source/main.lua` from the app package, after loading the autoloads that the `lua` section of `haylen.json` lists, or `source/background.lua` in an engine that a background task of the system started without a window, where the app has it. Apps written in Lua use it as their application, which adds the script plugin, which reads the `lua` section, and the development tools of Lua after the plugins of the engine.
 class Application final : public haylen::core::Application {
   public:
     // Validates the `lua` section, so a wrong value fails the app with its reason before the engine starts.

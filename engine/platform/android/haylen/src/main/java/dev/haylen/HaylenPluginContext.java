@@ -137,6 +137,11 @@ public final class HaylenPluginContext {
         return HaylenEngine.hold(application, reason);
     }
 
+    // Starts the task `name` that the system woke the app for in the background, such as the unique name of a work of WorkManager, with the seconds that the system gives it, and holds the engine for it, which starts the app without an activity when none runs, so the app runs `source/background.lua` where it has it and hears `backgroundTaskStarted`. The finish runs on the frame thread of the engine once the app finished the task or its seconds passed, with `false` for work that failed or ran too long, and tells the system, such as with the result of the `Worker`.
+    public HaylenBackgroundTask startBackgroundTask(String name, double seconds, HaylenBackgroundTask.Finish finish) {
+        return HaylenBackgroundTask.start(application, name, seconds, finish);
+    }
+
     // Shows the app on the surface of the plugin as the display `<id>.<name>`, such as the surface of the `SurfaceCallback` of the Car App Library, with its size in pixels and the pixels in a point of the screen it lies on. The app lists it with `display.list()` and opens an output on it.
     public HaylenDisplay addDisplay(String name, String title, Surface surface, int width, int height, float density) {
         if (name == null || name.isEmpty()) {

@@ -84,6 +84,10 @@
     static void setEnabled(boolean);
 }
 
+-keep class dev.haylen.HaylenBackgroundTask {
+    static void finished(long, boolean);
+}
+
 -keep class dev.haylen.HaylenBackgroundHolds {
     static boolean begin();
     static void end();

@@ -185,6 +185,7 @@ set(HAYLEN_TEST_SOURCES
   conversation/ConversationsServiceTests.cpp
   core/AppConfigTests.cpp
   core/AppIdentifierTests.cpp
+  core/BackgroundTasksTests.cpp
   core/Base64Tests.cpp
   core/ByteReaderTests.cpp
   core/ContainerTests.cpp

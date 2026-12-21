@@ -13,6 +13,7 @@
 
 namespace haylen::core {
 
+class BackgroundTasks;
 class EngineHolds;
 class LifetimesService;
 class PluginScope;
@@ -59,6 +60,9 @@ class Kernel final {
 
     // The holds that keep the engine of the process running, also without a window, which `haylen.core.Process.holdEngine` makes.
     [[nodiscard]] EngineHolds& getEngineHolds() noexcept;
+
+    // The tasks that the system runs the app for in the background, which `haylen.core.BackgroundTasks` starts and which hold the engine.
+    [[nodiscard]] BackgroundTasks& getBackgroundTasks() noexcept;
 
     // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
     void shutdown() noexcept;

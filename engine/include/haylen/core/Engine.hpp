@@ -17,6 +17,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
+#include "haylen/core/BackgroundTasks.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -204,6 +205,25 @@ class Engine final {
 
         static void describe(TypeBuilder<AppRecovered>& type) {
             type.name("AppRecovered").category(TypeDescriptor::Category::Event).field<&AppRecovered::phase>("phase");
+        }
+    };
+    // A task that the system runs the app for in the background started, with the seconds that it has left, which every engine that runs while the task lasts hears once, so the app that starts again hears it too. The app finishes it with `BackgroundTasks::finish` of the kernel.
+    struct BackgroundTaskStarted {
+        std::uint64_t task = 0;
+        std::string_view name;
+        float seconds = 0.0F;
+
+        static void describe(TypeBuilder<BackgroundTaskStarted>& type) {
+            type.name("BackgroundTaskStarted").category(TypeDescriptor::Category::Event).field<&BackgroundTaskStarted::task>("task").field<&BackgroundTaskStarted::name>("name").field<&BackgroundTaskStarted::seconds>("seconds");
+        }
+    };
+    struct BackgroundTaskEnded {
+        std::uint64_t task = 0;
+        std::string_view name;
+        BackgroundTasks::End reason = BackgroundTasks::End::Finished;
+
+        static void describe(TypeBuilder<BackgroundTaskEnded>& type) {
+            type.name("BackgroundTaskEnded").category(TypeDescriptor::Category::Event).field<&BackgroundTaskEnded::task>("task").field<&BackgroundTaskEnded::name>("name").field<&BackgroundTaskEnded::reason>("reason");
         }
     };
     struct LinkOpened {

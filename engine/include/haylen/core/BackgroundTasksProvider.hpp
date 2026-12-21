@@ -1,0 +1,64 @@
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `743af039e972174fb498464cf87b733e0c5c68ee24cbce56499ba14b5f7c44b9`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/BackgroundTaskClient.hpp"
+#include "haylen/core/BackgroundTasksClient.hpp"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+
+namespace haylen::core {
+
+// The base of an implementation of `haylen.core.BackgroundTasks`, whose object fills the table of the contract with the functions of the class.
+class BackgroundTasksProvider {
+  public:
+    virtual ~BackgroundTasksProvider() = default;
+
+    BackgroundTasksProvider(const BackgroundTasksProvider&) = delete;
+    BackgroundTasksProvider& operator=(const BackgroundTasksProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] BackgroundTasksClient getClient() noexcept {
+        return BackgroundTasksClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(BackgroundTaskClient task, const BackgroundTasksClient::Description& description, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle task) = 0;
+
+  protected:
+    BackgroundTasksProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject task, const HaylenCoreBackgroundTasksDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, BackgroundTasksClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE, "haylen.core.BackgroundTasks.Description"}}}, [&] {
+            core::ContractChain::requireKnown(description->header.next, static_cast<BackgroundTasksProvider*>(self)->getKnownChains(), BackgroundTasksClient::kName, "add");
+            *result = static_cast<BackgroundTasksProvider*>(self)->add(BackgroundTaskClient(task), BackgroundTasksClient::Description::fromC(*description), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle task, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, [&] { static_cast<BackgroundTasksProvider*>(self)->remove(task); });
+    }
+
+    [[nodiscard]] static const HaylenCoreBackgroundTasksTable& getTable() noexcept {
+        static constexpr HaylenCoreBackgroundTasksTable table{.add = &BackgroundTasksProvider::addEntry, .remove = &BackgroundTasksProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::core

@@ -345,6 +345,7 @@ class NativeDemoPlugin : HaylenPlugin() {
     // The app that the service starts without an activity reports what it does, which the service hands its client.
     private fun registerEngineService() {
         NativeDemoEngineService.context = context
+        NativeDemoJob.context = context
         // The report runs on the main thread also while the app has no activity.
         context.register("engineReport") { params, reply ->
             NativeDemoEngineService.report = params as JSONObject
@@ -389,11 +390,15 @@ class NativeDemoPlugin : HaylenPlugin() {
 
     // The activity takes the launcher of the document picker before it starts, under a key that stays the same for every activity, so the result that Android delivers again after the end of the process finds it.
     // A link that launches the app arrives with the intent of the new activity, and one that reaches the running app arrives as a new intent. The retained event waits for the first listener either way.
+    // The launch argument "--background-task" schedules the job of the plugin, which a test then runs as Android runs the work of a plugin in the background.
     override fun onActivityCreated(activity: HaylenActivity, savedInstanceState: Bundle?) {
         picker = activity.activityResultRegistry.register(PICK_KEY, activity, ActivityResultContracts.OpenDocument(), ::onPicked)
         if (savedInstanceState == null) {
             openUrl(activity.intent)
             openNotification(activity.intent)
+        }
+        if (activity.intent.getStringArrayExtra(ARGUMENTS_EXTRA)?.contains("--background-task") == true) {
+            NativeDemoJob.schedule(activity.applicationContext)
         }
     }
 
@@ -440,6 +445,9 @@ class NativeDemoPlugin : HaylenPlugin() {
         const val LANGUAGE = "Kotlin"
         const val TAG = "native-demo"
         const val PICK_KEY = "native-demo.pickFile"
+
+        // The extra of the launch arguments of the app, which the activity reads too.
+        const val ARGUMENTS_EXTRA = "dev.haylen.arguments"
 
         // The notifications of the plugin carry this prefix in their identifiers, as on Apple platforms.
         const val NOTIFICATION_PREFIX = "native-demo."

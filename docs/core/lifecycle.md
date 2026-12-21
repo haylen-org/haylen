@@ -305,11 +305,49 @@ events.on('windowDetached', function()
 end)
 ```
 
+## Background tasks
+
+A system can wake an app in the background to do a short piece of work, such as a refresh that `BGTaskScheduler` of iOS, iPadOS, tvOS, visionOS and Mac Catalyst scheduled, or a work of WorkManager on Android. The plugin that scheduled the work owns its permission, its background mode and its schedule, and starts a background task of the engine once the system wakes the app for it, with the name that the system knows it by and the seconds that the system gives it. The engine itself declares and schedules nothing, so an app without such a plugin has no background tasks.
+
+- **The engine.** A task holds the engine for the reason `'backgroundTask'` until it ends, so it starts an engine without a window when none runs, as [the engine without a window](#the-engine-without-a-window) describes. A hold of any other reason, such as the car display, names the reason of the engine before the tasks do.
+- **The script.** An engine that a task started runs `source/background.lua` instead of `source/main.lua` and the autoloads, where the app has that file, so the work of the task runs without loading the app that people see. Once the app comes to the foreground, such as when its window opens, the engine starts again as the app with `source/main.lua`. An app without `source/background.lua` runs `source/main.lua` and reads [`haylen.launchReason()`](../lua-api/haylen.md#haylenlaunchreason) to tell.
+- **The events.** The app hears `backgroundTaskStarted` with the `task`, its `name` and the `seconds` that it has left, also in an app that runs already, and every app that starts again while a task lasts hears it once more. It hears `backgroundTaskEnded` with the `task`, its `name` and the `reason`, `'finished'`, `'failed'` or `'expired'`. The function [`haylen.backgroundTasks()`](../lua-api/haylen.md#haylenbackgroundtasks) lists the tasks that run.
+- **The finish.** The app calls [`haylen.finishBackgroundTask(task, {succeeded})`](../lua-api/haylen.md#haylenfinishbackgroundtasktask-options) once its work is done, which tells the system through the plugin whether it succeeded. A task whose seconds pass ends as a failure in the next frame, with the reason in the log, before the system would stop the app. A task whose time the system takes back first ends as `'expired'`, which the log also tells.
+- **The frames.** On iOS, iPadOS, tvOS and visionOS the frames of an app in the background run from a timer while a task lasts, and on Android the frames of an engine without an activity run anyway, so the event loop, the timers and the network go on until the app finishes.
+- **The platforms.** macOS, Windows, Linux and the web have no background tasks that wake an app, since their apps keep running while they are open, so no task ever starts there and `haylen.backgroundTasks()` stays empty. A plugin answers `unsupported` with the reason for its own calls on those platforms.
+
+A plugin starts a task through the registry `haylen.core.BackgroundTasks` of the [plugin contract](../reference/contract.md), with an object of `haylen.core.BackgroundTask` whose `finish` tells the system how the app finished it, and removes the task when the system takes its time back. A plugin of C++ calls `start` of the `core::BackgroundTasks` that `core::Kernel::getBackgroundTasks` returns. The native part of a plugin calls `startBackgroundTask` of its `HaylenPluginContext` on [Apple platforms](../platform/plugins.md#the-apple-context) and on [Android](../platform/plugins.md#the-android-context).
+
+```lua
+-- source/background.lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+local preferences = require('haylen.preferences')
+local http = require('http')
+
+local Background = {}
+
+function Background.refresh(event)
+    haylen.spawn(function()
+        local response = http.client.get('https://api.example.com/news', {timeoutSeconds = event.seconds - 2}):await()
+        local succeeded = response ~= nil and response.ok
+        if succeeded then
+            preferences.set('news', response.body)
+        end
+        haylen.finishBackgroundTask(event.task, {succeeded = succeeded})
+    end)
+end
+
+events.on('backgroundTaskStarted', Background.refresh)
+
+return Background
+```
+
 ## Events by platform
 
 Every event of the engine reaches the app on every platform where its source exists. The tables below say where each event of the platform comes from, where it never fires, and why. Native UI of plugins makes the app `'inactive'` on every platform while it [covers the app](#covered-by-native-ui). The test `PLT-006` of the test project lists these events for the platform it runs on and marks each one as it fires.
 
-Some sources reach every platform beside what each table lists. The safe area that `debug.safeArea` of `haylen.json` or [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) simulates publishes `windowSafeAreaChanged` and `windowCutoutsChanged`, and the fold that `debug.fold` or [`window.setFoldSimulation`](../lua-api/window.md#windowsetfoldsimulationvalue) simulates publishes `windowFoldChanged`, also where a table says that the device reports none. The safe area is in design units, so a new size of the window also publishes `windowSafeAreaChanged` under a scaling that shows more or less of the design, such as `expand`, `fill`, `fitWidth` and `none`. The events of outputs, `outputShown`, `outputHidden`, `outputResized`, `outputClosed` and `outputInput`, follow the windows of the outputs of the app wherever the platform has outputs, as the [displays guide](../platform/displays.md) describes. The event `systemLanguagesChanged` follows the languages that the person prefers, from the source of each platform that the [localization guide](localization.md#where-the-languages-come-from) lists.
+Some sources reach every platform beside what each table lists. The safe area that `debug.safeArea` of `haylen.json` or [`viewport.setSafeAreaSimulation`](../lua-api/viewport.md#viewportsetsafeareasimulationvalue) simulates publishes `windowSafeAreaChanged` and `windowCutoutsChanged`, and the fold that `debug.fold` or [`window.setFoldSimulation`](../lua-api/window.md#windowsetfoldsimulationvalue) simulates publishes `windowFoldChanged`, also where a table says that the device reports none. The safe area is in design units, so a new size of the window also publishes `windowSafeAreaChanged` under a scaling that shows more or less of the design, such as `expand`, `fill`, `fitWidth` and `none`. The events of outputs, `outputShown`, `outputHidden`, `outputResized`, `outputClosed` and `outputInput`, follow the windows of the outputs of the app wherever the platform has outputs, as the [displays guide](../platform/displays.md) describes. The events `backgroundTaskStarted` and `backgroundTaskEnded` follow the [background tasks](#background-tasks) that plugins start where the system wakes apps for them. The event `systemLanguagesChanged` follows the languages that the person prefers, from the source of each platform that the [localization guide](localization.md#where-the-languages-come-from) lists.
 
 The other events come from the engine itself and fire the same way everywhere: `appStarted`, `appStopping`, `appErrorRaised`, `appRecovered`, `paused`, `unpaused`, every scene event, `pluginStarted`, `pluginStopped`, `autoloadStarted`, `autoloadStopped`, `guiMounted`, `guiUnmounted`, `languageChanged`, `saveSlotWritten`, `breadcrumbAdded`, the asset events, the events of content updates, `contentUpdateAvailable`, `contentUpdateReady`, `contentUpdateFailed` and `contentRecovered`, `moduleReloaded`, `objectCreated`, `objectDestroyed` and the WebSocket events.
 

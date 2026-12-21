@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e5e75c7c842de79e426044bd3c681f7e7a3177ea982d2f56cf9cd90fa023c899`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9ed88f7daf122014641e92f71c7993cc09c937b0cc24d8f1446937c557768b40`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -345,6 +345,16 @@ typedef struct HaylenCoreEmbeddingListenOptions {
 // The id of the type of `HaylenCoreEmbeddingListenOptions`, the hash of `haylen.core.Embedding.ListenOptions`.
 static const uint64_t HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE = 0x540BD94320DFA18FULL;
 
+// What a background task is.
+typedef struct HaylenCoreBackgroundTasksDescription {
+    HaylenStruct header;
+    HaylenString name;
+    float seconds;
+} HaylenCoreBackgroundTasksDescription;
+
+// The id of the type of `HaylenCoreBackgroundTasksDescription`, the hash of `haylen.core.BackgroundTasks.Description`.
+static const uint64_t HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE = 0xD69ED5C4A6A71269ULL;
+
 // The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
 typedef struct HaylenCoreTypeAccessorsTable {
     // Reads a property of the object.
@@ -366,6 +376,12 @@ typedef struct HaylenCoreSnapshotPartTable {
     // Forgets the states of the steps before one, which no restore asks for again.
     void (*discard)(void* self, uint64_t before);
 } HaylenCoreSnapshotPartTable;
+
+// A task that the system runs the app for in the background, which the plugin that scheduled it starts, and which tells the system how the app finished it.
+typedef struct HaylenCoreBackgroundTaskTable {
+    // Tells the system that the app finished the task, such as with `setTaskCompleted` of `BGTask` or the result of a worker of WorkManager, once the app finished it or its seconds passed.
+    HaylenResult (*finish)(void* self, bool succeeded, HaylenError* error);
+} HaylenCoreBackgroundTaskTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginsTable`.
 static const char HAYLEN_CORE_PLUGINS_SERVICE[] = "haylen.core.Plugins";
@@ -565,6 +581,17 @@ typedef struct HaylenCoreEmbeddingTable {
     // Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with.
     int32_t (*getExitStatus)(void* self);
 } HaylenCoreEmbeddingTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreBackgroundTasksTable`.
+static const char HAYLEN_CORE_BACKGROUND_TASKS_SERVICE[] = "haylen.core.BackgroundTasks";
+
+// The tasks that the system runs the app for in the background, such as a refresh that `BGTaskScheduler` of Apple platforms or WorkManager of Android scheduled. The plugin that scheduled a task adds it once the system wakes the app for it. Each task holds the engine for the reason `backgroundTask` until it ends, so an engine starts without a window for it when none runs and runs `source/background.lua` where the app has it, and the app hears `backgroundTaskStarted` and `backgroundTaskEnded`. A task ends when the app finishes it, when its seconds pass, which ends it as a failure before the system stops the app, when its plugin removes it because the system took its time back, or when its owner ends.
+typedef struct HaylenCoreBackgroundTasksTable {
+    // Starts a task under an owner, whose end expires it, and holds the engine for it.
+    HaylenResult (*add)(void* self, HaylenObject task, const HaylenCoreBackgroundTasksDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Ends a task whose time the system took back before the app finished it, such as from the expiration handler of `BGTask` or the stop of a worker of WorkManager, which the app hears as a task that expired. The system ended the task itself, so the task hears no finish.
+    HaylenResult (*remove)(void* self, HaylenHandle task, HaylenError* error);
+} HaylenCoreBackgroundTasksTable;
 
 #ifdef __cplusplus
 }

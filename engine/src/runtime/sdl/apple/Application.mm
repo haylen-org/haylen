@@ -25,6 +25,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
 
+#import "runtime/apple/BackgroundTaskFrames.hpp"
 #import "runtime/apple/Gamepads.hpp"
 #import "runtime/apple/HaylenScrollGesture.h"
 #import "runtime/apple/Orientation.hpp"
@@ -117,6 +118,7 @@ void Application::prepare() {
     class_replaceMethod(object_getClass(HaylenSceneDelegate.superclass), @selector(getSceneDelegateClassName), name, "@@:");
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
     Player::getKernel().getEngineHolds().setWake([this] { wake(); });
+    platform::Process::getCurrent().getCapabilities().get<platform::apple::BackgroundTaskFrames>().watch();
 }
 
 bool Application::takeStart() noexcept {

@@ -164,6 +164,8 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     #if !os(macOS)
     // The hold of the engine that the launch argument "--hold-engine" asks for, which starts the app without a window before the scene of its window connects, as the scene of a car display does.
     private var engineHold: HaylenEngineHold?
+    // The background task that the launch argument "--background-task" starts as the app finishes launching, as the system wakes an app for a task of BGTaskScheduler.
+    private var backgroundTask: HaylenBackgroundTask?
     #endif
 
     func load(with context: HaylenPluginContext) {
@@ -576,6 +578,14 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) {
         if ProcessInfo.processInfo.arguments.contains("--hold-engine") {
             engineHold = context.holdEngine("demoLaunch")
+        }
+
+        // The simulator refuses the requests of BGTaskScheduler, so the launch argument starts the task the way the launch handler of a task does once the system wakes the app, and the app hears how it finished as a retained event.
+        if ProcessInfo.processInfo.arguments.contains("--background-task") {
+            let context = context!
+            backgroundTask = context.startBackgroundTask("demoRefresh", seconds: 25) { succeeded in
+                context.emitRetained("backgroundTaskFinished", payload: ["name": "demoRefresh", "succeeded": succeeded])
+            }
         }
     }
     #endif

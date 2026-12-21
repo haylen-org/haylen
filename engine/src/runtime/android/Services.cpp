@@ -48,6 +48,7 @@
 #include "runtime/android/Jni.hpp"
 #include "runtime/android/Network.hpp"
 #include "runtime/android/Outputs.hpp"
+#include "runtime/android/PluginBackgroundTasks.hpp"
 #include "runtime/android/PluginDisplays.hpp"
 #include "runtime/android/Plugins.hpp"
 #include "runtime/android/Pointer.hpp"
@@ -94,6 +95,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     runtime.addCapability(tree);
     runtime.addCapability(backgroundTime);
     runtime.addCapability(std::make_shared<PluginDisplays>(androidRuntime, androidOutputs));
+    runtime.addCapability(std::make_shared<PluginBackgroundTasks>(jni));
 
     // clang-format off
     const auto system = std::make_shared<SystemService>("android", [androidSystem] { return androidSystem->getInfo(); }, [activity] { return !activity->isTelevision(); }, [] { return true; });
