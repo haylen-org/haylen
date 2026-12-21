@@ -24,6 +24,7 @@ from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_port import WebPort
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.sdk.sdk_selector import SdkSelector
+from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.recorded_commands import RecordedCommands
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -62,6 +63,7 @@ class DesktopPortTest:
         monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path / "engine")
         monkeypatch.setattr(EngineSdkTree, "is_current", lambda tree: True)
         monkeypatch.setattr(CMakeTree, "cache_value", lambda tree, name: "opengl" if name == "HAYLEN_GRAPHICS_APIS" else None)
+        monkeypatch.setattr(LinuxToolchain, "compilers", staticmethod(lambda: (Path("/usr/bin/clang"), Path("/usr/bin/clang++"))))
         recorded = RecordedCommands(tmp_path)
         recorded.context.process.run = lambda command, **options: DesktopPortTest.install(recorded, [str(part) for part in command])
         programs = ("haylen", "haylen-headless", "haylen-content")
