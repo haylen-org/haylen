@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "2d/procedural/Procedural2DPlugin.hpp"
 #include "2d/spatial/Spatial2DPlugin.hpp"
 #include "2d/tiled/TiledPlugin.hpp"
 #include "content/ContentPlugin.hpp"
@@ -69,6 +70,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     set.addBuiltIn(std::make_unique<audio::AudioPlugin>(getAudioSetup(setup)));
     set.addBuiltIn(std::make_unique<graphics::VideoPlugin>());
     set.addBuiltIn(std::make_unique<spatial2d::Spatial2DPlugin>());
+    set.addBuiltIn(std::make_unique<procedural2d::Procedural2DPlugin>());
     set.addBuiltIn(std::make_unique<tiled::TiledPlugin>());
     set.addBuiltIn(std::make_unique<gltf::GltfPlugin>());
     set.addBuiltIn(std::make_unique<animation3d::Animation3DPlugin>());

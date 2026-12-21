@@ -209,7 +209,7 @@ TEST_F(Procedural2DTest, DrunkardWalkOpensTheRequestedShare) {
 }
 
 TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
-    for (const Dungeon::Method method : {Dungeon::Method::Bsp, Dungeon::Method::Placement}) {
+    for (const DungeonMethod method : {DungeonMethod::Bsp, DungeonMethod::Placement}) {
         math::Random random(31);
         const Dungeon::Result dungeon = Dungeon::generate({.method = method, .width = 80, .height = 50}, random);
         ASSERT_GE(dungeon.rooms.size(), 4U);
@@ -233,7 +233,7 @@ TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
 }
 
 TEST_F(Procedural2DTest, MazesArePerfect) {
-    for (const Maze::Algorithm algorithm : {Maze::Algorithm::Backtracker, Maze::Algorithm::Prim, Maze::Algorithm::Kruskal}) {
+    for (const MazeAlgorithm algorithm : {MazeAlgorithm::Backtracker, MazeAlgorithm::Prim, MazeAlgorithm::Kruskal}) {
         math::Random random(6);
         const Maze maze = Maze::generate(21, 13, algorithm, random);
         // A perfect maze is a spanning tree of its cells: one passage fewer than cells, and every cell reachable.
@@ -250,7 +250,7 @@ TEST_F(Procedural2DTest, MazesArePerfect) {
     EXPECT_EQ(maze.getOpenings(1, 0), Maze::kWest);
     EXPECT_THROW(maze.open(0, 0, Maze::kNorth), std::invalid_argument);
     EXPECT_THROW((void)maze.getOpenings(2, 0), std::out_of_range);
-    EXPECT_EQ(core::EnumNames<Maze::Algorithm>::fromName("kruskal"), Maze::Algorithm::Kruskal);
+    EXPECT_EQ(core::EnumNames<MazeAlgorithm>::fromName("kruskal"), MazeAlgorithm::Kruskal);
 
     // The tile grid of a maze is a `CellGrid`, so the maze refuses a size whose grid would hold more cells than one does.
     EXPECT_NO_THROW((void)Maze(2047, 2047).toGrid());

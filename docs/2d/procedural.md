@@ -454,6 +454,18 @@ Every generator works in C++, so one call costs far less than the same work in L
 
 As a rule, run a generation on the frame when it is small and happens once, such as a room of a puzzle. Use the asynchronous versions for whole worlds, and for Wave Function Collapse on maps larger than a screen. The command `haylen engine bench --suite procedural` times the generators on the machine, as [the bench command](../tools/benchmarks.md) describes.
 
+## Generators from plugins
+
+A plugin of any language makes the grids of maps through the service `haylen.procedural2d.Generators2D` of the plugin contract, which the [contract reference](../reference/contract.md#haylenprocedural2dgenerators2d) lists, such as a generator of levels written in another language. The functions `generateCave`, `generateWalk`, `generateDungeon` and `generateMaze` take their options with a seed, so the same seed makes the same grid, `collapse` fills a grid with the tiles of a sample, and `autotile` gives the cells of one terrain their variants. Each one answers a grid of cells by rows, whose cells stay valid until the next call of the service, and `generateDungeon` also writes its rooms into a sink of the plugin. The enums `procedural2d::DungeonMethod` and `procedural2d::MazeAlgorithm` of the contract are the methods of `Dungeon` and `Maze` in C++ too. Options that a generator refuses and a grid whose cells do not match its size fail with `invalid`, and a collapse whose every attempt ran into a contradiction fails with `failed`.
+
+```cpp
+const auto generators = engine.getClient<haylen::procedural2d::Generators2DClient>();
+const haylen::procedural2d::Generators2DClient::Grid maze = generators.generateMaze({.columns = 8, .rows = 6, .algorithm = haylen::procedural2d::MazeAlgorithm::Backtracker, .seed = 42});
+haylen::core::Log::info("The maze has {} by {} cells.", maze.width, maze.height);
+```
+
+The contract describes the generators of grids. The scatter, the placement of shapes and the regions they fill, and the autotiles of the Wang sets of Tiled stay classes of C++ and functions of Lua.
+
 ## C++
 
 The C++ types live in `haylen/2d/procedural/` in the namespace `haylen::procedural2d`: `Region`, `Scatter`, `Placement`, `CellularAutomaton`, `DrunkardWalk`, `Dungeon`, `Maze`, `WaveFunctionCollapse` and `Autotile`. The Delaunay triangulation, the Voronoi diagram and the even sampling of a polygon that a region uses are math of their own, `Delaunay2D`, `Voronoi2D` and `PolygonSampler2D` of `haylen/math/` in the namespace `haylen::math`, which the fracture of 2D physics uses too.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b7f9bf337ff7112d51d57cff66b51cd0798bc44dfee2c80ac21aeb47d722e416`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `03f311a6b89dff6afa883439d032678e0dcd445433ae44d91c53dcdcb5ae4d77`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/lua/2d/procedural/Generators2DClientBinding.hpp"
 #include "haylen/lua/2d/spatial/Indexes2DClientBinding.hpp"
 #include "haylen/lua/2d/tiled/Maps2DClientBinding.hpp"
 #include "haylen/lua/ContractValues.hpp"
@@ -252,6 +253,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::platform::ScreenOpenerClientBinding::kMetatable, haylen::lua::platform::ScreenOpenerClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::VideoStreamClientBinding::kMetatable, haylen::lua::platform::VideoStreamClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::platform::AudioStreamClientBinding::kMetatable, haylen::lua::platform::AudioStreamClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::procedural2d::Generators2DClientBinding::kMetatable, haylen::lua::procedural2d::Generators2DClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::ScenesClientBinding::kMetatable, haylen::lua::scenes::ScenesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypesClientBinding::kMetatable, haylen::lua::scenes::SceneTypesClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::scenes::SceneTypeClientBinding::kMetatable, haylen::lua::scenes::SceneTypeClientBinding::getMethods());

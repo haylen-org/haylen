@@ -265,7 +265,7 @@ int MapGeneratorsBinding::maze(lua_State* L) {
     const lua::Options fields(L, 1, {kMazeFields});
     int width = 16;
     int height = 16;
-    haylen::procedural2d::Maze::Algorithm algorithm = haylen::procedural2d::Maze::Algorithm::Backtracker;
+    haylen::procedural2d::MazeAlgorithm algorithm = haylen::procedural2d::MazeAlgorithm::Backtracker;
     fields.read("width", width);
     fields.read("height", height);
     fields.read("algorithm", algorithm);
@@ -287,7 +287,7 @@ int MapGeneratorsBinding::mazeAsync(lua_State* L) {
     const lua::Options fields(L, 1, {kMazeFields, lua::Promise::kTieOptions});
     int width = 16;
     int height = 16;
-    haylen::procedural2d::Maze::Algorithm algorithm = haylen::procedural2d::Maze::Algorithm::Backtracker;
+    haylen::procedural2d::MazeAlgorithm algorithm = haylen::procedural2d::MazeAlgorithm::Backtracker;
     fields.read("width", width);
     fields.read("height", height);
     fields.read("algorithm", algorithm);

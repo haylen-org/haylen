@@ -238,8 +238,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/procedural/CellularAutomaton.cpp
   src/2d/procedural/DrunkardWalk.cpp
   src/2d/procedural/Dungeon.cpp
+  src/2d/procedural/Generators2DService.cpp
   src/2d/procedural/Maze.cpp
   src/2d/procedural/Placement.cpp
+  src/2d/procedural/Procedural2DPlugin.cpp
   src/2d/procedural/Region.cpp
   src/2d/procedural/Scatter.cpp
   src/2d/procedural/WaveFunctionCollapse.cpp

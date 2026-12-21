@@ -3,13 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/procedural/MazeAlgorithm.hpp"
 #include "haylen/2d/spatial/CellGrid.hpp"
-#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::math {
 class Random;
@@ -20,12 +18,6 @@ namespace haylen::procedural2d {
 // A maze of cells where each cell records the sides it opens to. Generated mazes are perfect: exactly one path joins any two cells. The recursive backtracker makes long winding corridors, while Prim and Kruskal make many short dead ends.
 class Maze final {
   public:
-    enum class Algorithm : std::uint8_t {
-        Backtracker,
-        Prim,
-        Kruskal,
-    };
-
     static constexpr std::uint8_t kNorth = 1;
     static constexpr std::uint8_t kEast = 2;
     static constexpr std::uint8_t kSouth = 4;
@@ -34,7 +26,7 @@ class Maze final {
     // Starts with every wall closed. Throws `std::invalid_argument` when a side is below 1 or the grid of `toGrid` would not fit in 32-bit cell indices.
     Maze(int columns, int rows);
 
-    [[nodiscard]] static Maze generate(int columns, int rows, Algorithm algorithm, math::Random& random);
+    [[nodiscard]] static Maze generate(int columns, int rows, MazeAlgorithm algorithm, math::Random& random);
 
     [[nodiscard]] int getWidth() const noexcept {
         return width;
@@ -77,11 +69,3 @@ class Maze final {
 };
 
 } // namespace haylen::procedural2d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::Maze::Algorithm> : EnumTable<haylen::procedural2d::Maze::Algorithm> {
-    static constexpr std::array<Entry, 3> kNames{{{"backtracker", Value::Backtracker}, {"prim", Value::Prim}, {"kruskal", Value::Kruskal}}};
-};
-
-} // namespace haylen::core

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 130 of the contract.
+The engine follows version 131 of the contract.
 
 ## The context audio
 
@@ -4466,6 +4466,145 @@ What a request of `setMouseMode` asks for besides the mode.
 | Field | Type | Description |
 | --- | --- | --- |
 | `raw` | `bool` | Whether the mode `locked` reports the counts of the device without the acceleration of the system, which a platform without them answers with `unsupported`. |
+
+## The context procedural2d
+
+The generators of 2D maps, which the built-in plugin `haylen.procedural2d` provides: caves, winding caves, dungeons of rooms, mazes, grids that follow the neighbors of a sample and the masks of autotiles, each a grid of cells that plugins of every language read, and the same seed always makes the same grid.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.procedural2d`.
+
+#### The enum `DungeonMethod` of procedural2d
+
+How a dungeon lays out its rooms.
+
+| Value | Description |
+| --- | --- |
+| `bsp` | Splits the map in two again and again and puts one room in each part. |
+| `placement` | Drops rooms at random free spots and joins them with a minimum spanning tree. |
+
+#### The enum `MazeAlgorithm` of procedural2d
+
+How a maze carves its passages. Every maze is perfect, so exactly one path joins any two cells.
+
+| Value | Description |
+| --- | --- |
+| `backtracker` | The recursive backtracker, which makes long winding corridors. |
+| `prim` | The algorithm of Prim, which makes many short dead ends. |
+| `kruskal` | The algorithm of Kruskal, which makes many short dead ends. |
+
+### `haylen.procedural2d.Generators2D`
+
+A singleton service. Makes the grids of 2D maps. The cells of a grid that a call answers stay valid until the next call of the service. The C++ layer calls it through `procedural2d::Generators2DClient` and implements it through `procedural2d::Generators2DProvider`.
+
+In Lua: the module `haylen.procedural2d` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `generateCave(options: struct<CaveOptions>)` | `struct<Grid>` | `frame` | `invalid`, `unsupported` | Grows a cave with a cellular automaton. |
+| `generateWalk(options: struct<WalkOptions>)` | `struct<Grid>` | `frame` | `invalid`, `unsupported` | Carves winding caves with random walkers. |
+| `generateDungeon(rooms: sink<Room>, options: struct<DungeonOptions>)` | `struct<Grid>` | `frame` | `invalid`, `unsupported` | Lays out the rooms of a dungeon joined by corridors. |
+| `generateMaze(options: struct<MazeOptions>)` | `struct<Grid>` | `frame` | `invalid`, `unsupported` | Carves a perfect maze and draws it as `2 * columns + 1` by `2 * rows + 1` cells, where the cell of the column `x` and the row `y` of the maze lies at `2x + 1` and `2y + 1`. |
+| `collapse(sample: struct<Grid>, options: struct<CollapseOptions>)` | `struct<Grid>` | `frame` | `invalid`, `failed`, `unsupported` | Fills a grid with the tiles of a sample, so every pair of neighbors is a pair that the sample holds and each tile appears about as often as in the sample. It fails with `failed` when every attempt ran into a contradiction. |
+| `autotile(terrain: struct<Grid>, options: struct<AutotileOptions>)` | `struct<Grid>` | `frame` | `invalid`, `unsupported` | Gives every cell of one terrain the variant of its neighbors of the same terrain, from 0 to 15 for the sides or from 0 to 46 for a blob set, and every other cell -1. |
+
+#### The struct `Generators2D.Grid` of procedural2d
+
+A grid of cells by rows, where the maps of walls hold 1 for walls and 0 for floors.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The columns of the grid. |
+| `height` | `i32` | The rows of the grid. |
+| `cells` | `list<i32>` | The value of each cell, row after row from the top left. |
+
+#### The struct `Generators2D.CaveOptions` of procedural2d
+
+How a cellular automaton grows a cave: random walls smoothed by counting the walls around each cell.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The columns of the cave. |
+| `height` | `i32` | The rows of the cave. |
+| `fillChance` | `f32` | The chance from 0 to 1 that a cell starts as a wall. |
+| `steps` | `i32` | The steps that smooth the walls. |
+| `birthLimit` | `i32` | The walls among its eight neighbors that turn a floor into a wall. |
+| `survivalLimit` | `i32` | The walls among its eight neighbors that keep a wall. |
+| `solidBorder` | `bool` | Whether the outermost cells stay walls and the cells beyond the grid count as walls. |
+| `seed` | `u64` | The seed of the random numbers. |
+
+#### The struct `Generators2D.WalkOptions` of procedural2d
+
+How random walkers carve winding caves from the center until a share of the map is open. The outermost cells stay walls.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The columns of the map, at least 3. |
+| `height` | `i32` | The rows of the map, at least 3. |
+| `coverage` | `f32` | The share of the cells inside the border to open. |
+| `walkers` | `i32` | The walkers, at least 1. |
+| `maxSteps` | `i32` | The steps of every walker together after which the walk stops early. |
+| `seed` | `u64` | The seed of the random numbers. |
+
+#### The struct `Generators2D.DungeonOptions` of procedural2d
+
+How a dungeon lays out rooms joined by corridors, so every room reaches every other one.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `method` | `enum<DungeonMethod>` | How the rooms are laid out. |
+| `width` | `i32` | The columns of the map. |
+| `height` | `i32` | The rows of the map. |
+| `minimumRoomSize` | `i32` | The smallest side of a room. |
+| `maximumRoomSize` | `i32` | The largest side of a room. |
+| `minimumLeafSize` | `i32` | The smallest side of a part that `bsp` splits no further than twice of. |
+| `maximumRooms` | `i32` | The most rooms that `placement` drops. |
+| `roomAttempts` | `i32` | The positions that `placement` tries. |
+| `padding` | `i32` | The wall cells that keep a room from its part and from other rooms. |
+| `seed` | `u64` | The seed of the random numbers. |
+
+#### The struct `Generators2D.Room` of procedural2d
+
+A room of a dungeon, in cells.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `x` | `i32` | The column of the left side of the room. |
+| `y` | `i32` | The row of the top side of the room. |
+| `width` | `i32` | The columns of the room. |
+| `height` | `i32` | The rows of the room. |
+
+#### The struct `Generators2D.MazeOptions` of procedural2d
+
+How a maze is carved.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `columns` | `i32` | The columns of cells of the maze, at least 1. |
+| `rows` | `i32` | The rows of cells of the maze, at least 1. |
+| `algorithm` | `enum<MazeAlgorithm>` | How the passages are carved. |
+| `seed` | `u64` | The seed of the random numbers. |
+
+#### The struct `Generators2D.CollapseOptions` of procedural2d
+
+How a grid follows the neighbors of a sample, the simple tiled model of wave function collapse.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `width` | `i32` | The columns of the grid. |
+| `height` | `i32` | The rows of the grid. |
+| `periodic` | `bool` | Whether the sample and the grid also pair the cells across opposite edges, so the grid tiles. |
+| `attempts` | `i32` | The attempts before the grid gives up on a contradiction. |
+| `seed` | `u64` | The seed of the random numbers. |
+
+#### The struct `Generators2D.AutotileOptions` of procedural2d
+
+How the cells of one terrain turn into the variants of an autotile.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | `i32` | The value of the cells of the terrain that take a variant. |
+| `corners` | `bool` | Whether the variants also look at the corners, as the 47 tiles of a blob set do, instead of the 16 of the four sides. |
+| `edgesMatch` | `bool` | Whether the cells beyond the grid count as the terrain. |
 
 ## The context scenes
 

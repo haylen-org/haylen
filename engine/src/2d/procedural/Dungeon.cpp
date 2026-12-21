@@ -159,12 +159,12 @@ Dungeon::Result Dungeon::generate(const Options& options, math::Random& random) 
     }
 
     const int smallest = options.minimumRoomSize + options.padding * 2;
-    if (options.width < smallest || options.height < smallest || (options.method == Method::Bsp && options.minimumLeafSize < smallest)) {
+    if (options.width < smallest || options.height < smallest || (options.method == DungeonMethod::Bsp && options.minimumLeafSize < smallest)) {
         throw std::invalid_argument("The dungeon and its leaves must fit the smallest room with its padding.");
     }
 
     Result result{.grid = spatial2d::CellGrid(options.width, options.height, kWall)};
-    if (options.method == Method::Bsp) {
+    if (options.method == DungeonMethod::Bsp) {
         (void)splitLeaf({0, 0, options.width, options.height}, options, random, result);
     } else {
         placeRooms(options, random, result);

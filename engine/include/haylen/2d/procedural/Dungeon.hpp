@@ -1,15 +1,12 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/procedural/DungeonMethod.hpp"
 #include "haylen/2d/spatial/CellGrid.hpp"
-#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::math {
 class Random;
@@ -24,11 +21,6 @@ class Dungeon final {
     static constexpr int kMaxRooms = 4096;
     static constexpr std::int32_t kFloor = 0;
     static constexpr std::int32_t kWall = 1;
-
-    enum class Method : std::uint8_t {
-        Bsp,
-        Placement,
-    };
 
     struct Room {
         int x = 0;
@@ -46,7 +38,7 @@ class Dungeon final {
 
     // Rooms keep `padding` wall cells from their part or from other rooms. The method `Bsp` stops splitting parts smaller than twice `minimumLeafSize`, and `Placement` tries `roomAttempts` positions for up to `maximumRooms` rooms.
     struct Options {
-        Method method = Method::Bsp;
+        DungeonMethod method = DungeonMethod::Bsp;
         int width = 64;
         int height = 48;
         int minimumRoomSize = 4;
@@ -83,11 +75,3 @@ class Dungeon final {
 };
 
 } // namespace haylen::procedural2d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::Dungeon::Method> : EnumTable<haylen::procedural2d::Dungeon::Method> {
-    static constexpr std::array<Entry, 2> kNames{{{"bsp", Value::Bsp}, {"placement", Value::Placement}}};
-};
-
-} // namespace haylen::core

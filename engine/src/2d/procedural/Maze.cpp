@@ -178,16 +178,16 @@ void Maze::carveKruskal(math::Random& random) {
     }
 }
 
-Maze Maze::generate(int columns, int rows, Algorithm algorithm, math::Random& random) {
+Maze Maze::generate(int columns, int rows, MazeAlgorithm algorithm, math::Random& random) {
     Maze maze(columns, rows);
     switch (algorithm) {
-    case Algorithm::Prim:
+    case MazeAlgorithm::Prim:
         maze.carvePrim(random);
         break;
-    case Algorithm::Kruskal:
+    case MazeAlgorithm::Kruskal:
         maze.carveKruskal(random);
         break;
-    case Algorithm::Backtracker:
+    case MazeAlgorithm::Backtracker:
         maze.carveBacktracker(random);
         break;
     }

@@ -1,0 +1,190 @@
+{
+  "context": "procedural2d",
+  "documentation": "The generators of 2D maps, which the built-in plugin `haylen.procedural2d` provides: caves, winding caves, dungeons of rooms, mazes, grids that follow the neighbors of a sample and the masks of autotiles, each a grid of cells that plugins of every language read, and the same seed always makes the same grid.",
+  "luaModules": ["haylen.procedural2d"],
+  "enums": [
+    {
+      "name": "DungeonMethod",
+      "documentation": "How a dungeon lays out its rooms.",
+      "values": [
+        {"name": "bsp", "documentation": "Splits the map in two again and again and puts one room in each part."},
+        {"name": "placement", "documentation": "Drops rooms at random free spots and joins them with a minimum spanning tree."}
+      ]
+    },
+    {
+      "name": "MazeAlgorithm",
+      "documentation": "How a maze carves its passages. Every maze is perfect, so exactly one path joins any two cells.",
+      "values": [
+        {"name": "backtracker", "documentation": "The recursive backtracker, which makes long winding corridors."},
+        {"name": "prim", "documentation": "The algorithm of Prim, which makes many short dead ends."},
+        {"name": "kruskal", "documentation": "The algorithm of Kruskal, which makes many short dead ends."}
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Generators2D",
+      "kind": "singleton",
+      "documentation": "Makes the grids of 2D maps. The cells of a grid that a call answers stay valid until the next call of the service.",
+      "lua": {"module": "haylen.procedural2d"},
+      "structs": [
+        {
+          "name": "Grid",
+          "documentation": "A grid of cells by rows, where the maps of walls hold 1 for walls and 0 for floors.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The columns of the grid."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the grid."},
+            {"name": "cells", "type": "list<i32>", "documentation": "The value of each cell, row after row from the top left."}
+          ]
+        },
+        {
+          "name": "CaveOptions",
+          "documentation": "How a cellular automaton grows a cave: random walls smoothed by counting the walls around each cell.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The columns of the cave."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the cave."},
+            {"name": "fillChance", "type": "f32", "documentation": "The chance from 0 to 1 that a cell starts as a wall."},
+            {"name": "steps", "type": "i32", "documentation": "The steps that smooth the walls."},
+            {"name": "birthLimit", "type": "i32", "documentation": "The walls among its eight neighbors that turn a floor into a wall."},
+            {"name": "survivalLimit", "type": "i32", "documentation": "The walls among its eight neighbors that keep a wall."},
+            {"name": "solidBorder", "type": "bool", "documentation": "Whether the outermost cells stay walls and the cells beyond the grid count as walls."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
+          ]
+        },
+        {
+          "name": "WalkOptions",
+          "documentation": "How random walkers carve winding caves from the center until a share of the map is open. The outermost cells stay walls.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The columns of the map, at least 3."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the map, at least 3."},
+            {"name": "coverage", "type": "f32", "documentation": "The share of the cells inside the border to open."},
+            {"name": "walkers", "type": "i32", "documentation": "The walkers, at least 1."},
+            {"name": "maxSteps", "type": "i32", "documentation": "The steps of every walker together after which the walk stops early."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
+          ]
+        },
+        {
+          "name": "DungeonOptions",
+          "documentation": "How a dungeon lays out rooms joined by corridors, so every room reaches every other one.",
+          "fields": [
+            {"name": "method", "type": "enum<DungeonMethod>", "documentation": "How the rooms are laid out."},
+            {"name": "width", "type": "i32", "documentation": "The columns of the map."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the map."},
+            {"name": "minimumRoomSize", "type": "i32", "documentation": "The smallest side of a room."},
+            {"name": "maximumRoomSize", "type": "i32", "documentation": "The largest side of a room."},
+            {"name": "minimumLeafSize", "type": "i32", "documentation": "The smallest side of a part that `bsp` splits no further than twice of."},
+            {"name": "maximumRooms", "type": "i32", "documentation": "The most rooms that `placement` drops."},
+            {"name": "roomAttempts", "type": "i32", "documentation": "The positions that `placement` tries."},
+            {"name": "padding", "type": "i32", "documentation": "The wall cells that keep a room from its part and from other rooms."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
+          ]
+        },
+        {
+          "name": "Room",
+          "documentation": "A room of a dungeon, in cells.",
+          "fields": [
+            {"name": "x", "type": "i32", "documentation": "The column of the left side of the room."},
+            {"name": "y", "type": "i32", "documentation": "The row of the top side of the room."},
+            {"name": "width", "type": "i32", "documentation": "The columns of the room."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the room."}
+          ]
+        },
+        {
+          "name": "MazeOptions",
+          "documentation": "How a maze is carved.",
+          "fields": [
+            {"name": "columns", "type": "i32", "documentation": "The columns of cells of the maze, at least 1."},
+            {"name": "rows", "type": "i32", "documentation": "The rows of cells of the maze, at least 1."},
+            {"name": "algorithm", "type": "enum<MazeAlgorithm>", "documentation": "How the passages are carved."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
+          ]
+        },
+        {
+          "name": "CollapseOptions",
+          "documentation": "How a grid follows the neighbors of a sample, the simple tiled model of wave function collapse.",
+          "fields": [
+            {"name": "width", "type": "i32", "documentation": "The columns of the grid."},
+            {"name": "height", "type": "i32", "documentation": "The rows of the grid."},
+            {"name": "periodic", "type": "bool", "documentation": "Whether the sample and the grid also pair the cells across opposite edges, so the grid tiles."},
+            {"name": "attempts", "type": "i32", "documentation": "The attempts before the grid gives up on a contradiction."},
+            {"name": "seed", "type": "u64", "documentation": "The seed of the random numbers."}
+          ]
+        },
+        {
+          "name": "AutotileOptions",
+          "documentation": "How the cells of one terrain turn into the variants of an autotile.",
+          "fields": [
+            {"name": "value", "type": "i32", "documentation": "The value of the cells of the terrain that take a variant."},
+            {"name": "corners", "type": "bool", "documentation": "Whether the variants also look at the corners, as the 47 tiles of a blob set do, instead of the 16 of the four sides."},
+            {"name": "edgesMatch", "type": "bool", "documentation": "Whether the cells beyond the grid count as the terrain."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "generateCave",
+          "documentation": "Grows a cave with a cellular automaton.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<CaveOptions>", "documentation": "How the cave grows."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The walls and floors of the cave."}
+        },
+        {
+          "name": "generateWalk",
+          "documentation": "Carves winding caves with random walkers.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<WalkOptions>", "documentation": "How the walkers carve."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The walls and floors of the caves."}
+        },
+        {
+          "name": "generateDungeon",
+          "documentation": "Lays out the rooms of a dungeon joined by corridors.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "rooms", "type": "sink<Room>", "documentation": "Receives each room."},
+            {"name": "options", "type": "struct<DungeonOptions>", "documentation": "How the dungeon is laid out."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The walls and floors of the dungeon."}
+        },
+        {
+          "name": "generateMaze",
+          "documentation": "Carves a perfect maze and draws it as `2 * columns + 1` by `2 * rows + 1` cells, where the cell of the column `x` and the row `y` of the maze lies at `2x + 1` and `2y + 1`.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "options", "type": "struct<MazeOptions>", "documentation": "How the maze is carved."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The walls and floors of the maze."}
+        },
+        {
+          "name": "collapse",
+          "documentation": "Fills a grid with the tiles of a sample, so every pair of neighbors is a pair that the sample holds and each tile appears about as often as in the sample. It fails with `failed` when every attempt ran into a contradiction.",
+          "thread": "frame",
+          "errors": ["invalid", "failed", "unsupported"],
+          "parameters": [
+            {"name": "sample", "type": "struct<Grid>", "documentation": "The sample, whose cells hold tile numbers from 0."},
+            {"name": "options", "type": "struct<CollapseOptions>", "documentation": "How the grid is filled."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The tile of every cell."}
+        },
+        {
+          "name": "autotile",
+          "documentation": "Gives every cell of one terrain the variant of its neighbors of the same terrain, from 0 to 15 for the sides or from 0 to 46 for a blob set, and every other cell -1.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "terrain", "type": "struct<Grid>", "documentation": "The terrain of each cell."},
+            {"name": "options", "type": "struct<AutotileOptions>", "documentation": "How the variants are picked."}
+          ],
+          "returns": {"type": "struct<Grid>", "documentation": "The variant of every cell."}
+        }
+      ]
+    }
+  ]
+}

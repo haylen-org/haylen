@@ -62,6 +62,7 @@ set(HAYLEN_TEST_SOURCES
   2d/physics/WorldTests.cpp
   2d/physics/WorldTuningTests.cpp
   2d/physics/box2d/SimulationTests.cpp
+  2d/procedural/Generators2DServiceTests.cpp
   2d/procedural/PlacementTests.cpp
   2d/procedural/Procedural2DTests.cpp
   2d/procedural/TilingTests.cpp
