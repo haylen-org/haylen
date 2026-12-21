@@ -1,13 +1,16 @@
 // The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @block haylen_lighting3d
 #ifdef HAYLEN_LIT
-// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from one data image of floats 1024 texels wide: the vectors one to a texel in its first 8 rows, which match `kLightRows` of the renderer, and the words under them, two to a texel as their lower and upper halves of 16 bits.
+// The lights of the view, at most 2048, which match `RenderSettings3D::kMaxLights`, the most that the light budget of the renderer takes, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. The linearly transformed cosines of the reflection of GGX that rectangle lights read lie in two layers of 64 by 64 cells across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in the first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in the second. A device with storage buffers reads the three from storage buffers, and the others read them from one data image of floats 1024 texels wide, so the lights of a surface take one texture unit: the cells in its first 8 rows, which match `kLtcRows` of the renderer, the vectors one to a texel in the next 8 rows, which match `kLightRows`, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
 };
 layout(binding=1) readonly buffer haylen_cluster_words {
     uint haylen_clusters[];
+};
+layout(binding=3) readonly buffer haylen_ltc_cells {
+    vec4 haylen_ltc[];
 };
 
 vec4 haylen_light(int index, int part) {
@@ -17,6 +20,10 @@ vec4 haylen_light(int index, int part) {
 uint haylen_cluster_word(int word) {
     return haylen_clusters[word];
 }
+
+vec4 haylen_ltc_cell(int cell) {
+    return haylen_ltc[cell];
+}
 #else
 @sample_type haylen_light_data unfilterable_float
 layout(binding=6) uniform texture2D haylen_light_data;
@@ -25,14 +32,18 @@ layout(binding=6) uniform sampler haylen_light_sampler;
 
 vec4 haylen_light(int index, int part) {
     int texel = index * 4 + part;
-    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, texel / 1024), 0);
+    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 8 + texel / 1024), 0);
 }
 
 uint haylen_cluster_word(int word) {
     int texel = word / 2;
-    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 8 + texel / 1024), 0);
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 16 + texel / 1024), 0);
     vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
     return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
+}
+
+vec4 haylen_ltc_cell(int cell) {
+    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(cell % 1024, cell / 1024), 0);
 }
 #endif
 
@@ -52,8 +63,17 @@ vec4 haylen_light_extra(int index) {
     return haylen_light(index, 3);
 }
 
-// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in its first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in its second layer. Both layers read through the sampler that blends the four nearest texels of one level, which the moments of the shadows read through too, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
-layout(binding=9) uniform texture2DArray haylen_ltc_table;
+// A layer of the table of the linearly transformed cosines between its cells, blended from the four nearest, at a place that runs from 0 to 63 along both sides of the table.
+vec4 haylen_ltc_lookup(int layer, vec2 place) {
+    vec2 corner = min(floor(place), vec2(62.0));
+    vec2 share = place - corner;
+    int first = layer * 4096 + int(corner.y) * 64 + int(corner.x);
+    vec4 top = mix(haylen_ltc_cell(first), haylen_ltc_cell(first + 1), share.x);
+    vec4 bottom = mix(haylen_ltc_cell(first + 64), haylen_ltc_cell(first + 65), share.x);
+    return mix(top, bottom, share.y);
+}
+
+// The sampler that blends the four nearest texels of one level, which the moments of the shadows read through, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
 layout(binding=9) uniform sampler haylen_linear_sampler;
 #endif
 #ifdef HAYLEN_SHADOWS
@@ -521,10 +541,10 @@ vec3 haylen_light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_colo
     tangent = dot(tangent, tangent) > 1e-8 ? normalize(tangent) : normalize(cross(n, abs(n.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     mat3 frame = transpose(mat3(tangent, cross(n, tangent), n));
 
-    // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells, and has one level, which the loops of the lights read without the slopes of a pixel.
-    vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * (63.0 / 64.0) + 0.5 / 64.0;
-    vec4 matrix = textureLod(sampler2DArray(haylen_ltc_table, haylen_linear_sampler), vec3(cell, 0.0), 0.0);
-    vec4 amplitude = textureLod(sampler2DArray(haylen_ltc_table, haylen_linear_sampler), vec3(cell, 1.0), 0.0);
+    // The table runs across the roughness and down the square root of 1 minus the cosine of the view, from the middle of its first cell to the middle of its last.
+    vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * 63.0;
+    vec4 matrix = haylen_ltc_lookup(0, cell);
+    vec4 amplitude = haylen_ltc_lookup(1, cell);
     // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
     mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
     float specular = haylen_integrate_rectangle(inverse * frame, p, corners);

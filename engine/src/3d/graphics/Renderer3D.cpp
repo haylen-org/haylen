@@ -71,6 +71,7 @@
 #include "haylen/math/Sphere3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "math/HalfFloat.hpp"
 
 namespace haylen::graphics3d {
 
@@ -490,7 +491,7 @@ struct Renderer3D::State {
         std::vector<LightRecord> writtenRecords;
         bool recordsChanged = false;
 
-        // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the records in its first rows and the words under them as the floats of their halves, whose texels `lightPixels` mirrors so that a frame writes the rows that changed in one region. The words grow to twice their rows while the lists outgrow them.
+        // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the cells of the table of rectangle lights in its first rows, the records under them and the words under the records as the floats of their halves, whose texels `lightPixels` mirrors so that a frame writes the rows that changed in one region. The words grow to twice their rows while the lists outgrow them.
         graphics::Buffer lightRecordsBuffer;
         graphics::Buffer clusterBuffer;
         graphics::GpuObject<gpu::Device::Image> lightImage;
@@ -806,9 +807,14 @@ struct Renderer3D::State {
     static constexpr std::size_t kLightSamplerSlot = 6;
     static constexpr std::size_t kTransmittanceSlot = 7;
 
+    // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a vector of each of its two layers, which take the first rows of the data image of the lights on the portable tier.
+    static constexpr int kLtcSide = 64;
+    static constexpr int kLtcRows = 2 * kLtcSide * kLtcSide / LightClusters3D::kWidth;
+
     // The storage slots of the records of the lights and of the words of their clusters on the modern tier, and the records of a row of the data image of the lights on the portable tier, four texels each, whose rows the lighting of the shader library reads the words of the clusters under.
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
+    static constexpr std::size_t kLtcStorage = 3;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
     static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr int kLightRows = static_cast<int>(RenderSettings3D::kMaxLights / kLightRecordsPerRow);
@@ -817,14 +823,13 @@ struct Renderer3D::State {
     // The rows of the words of the clusters of a view whose lights each reach every cluster, which the storage buffer, or the data image with two words to a texel under the records, never outgrows.
     static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * RenderSettings3D::kMaxLights + 1) / 2;
     static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
-    static_assert(kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
+    static_assert(kLtcRows + kLightRows + (kMaxClusterRows + 1) / 2 <= 2048);
 
     static constexpr std::size_t kOcclusionSlot = 8;
-    static constexpr std::size_t kLtcSlot = 9;
     static constexpr std::size_t kReflectionsSlot = 11;
     static constexpr std::size_t kIndirectSlot = 12;
 
-    // The slots of the soft filters of the shadows: the atlas again, whose depths the percentage-closer soft shadows read one by one, and the moments of the variance filters, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen and those depths, and the sampler that blends texels serves the table of rectangle lights and the moments.
+    // The slots of the soft filters of the shadows: the atlas again, whose depths the percentage-closer soft shadows read one by one, and the moments of the variance filters, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen and those depths, and the sampler that blends texels serves the moments.
     static constexpr std::size_t kShadowDepthsSlot = 15;
     static constexpr std::size_t kShadowMomentsSlot = 16;
     static constexpr std::size_t kNearestSamplerSlot = 8;
@@ -835,8 +840,6 @@ struct Renderer3D::State {
     static constexpr std::size_t kMeshDeformSlot = 21;
     static constexpr std::size_t kDeformSamplerSlot = 10;
 
-    // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a texel of each of the two layers of its image.
-    static constexpr int kLtcSide = 64;
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
 
@@ -1313,9 +1316,11 @@ struct Renderer3D::State {
     bool settling = false;
     std::uint64_t frame = 0;
     std::vector<std::weak_ptr<void>> reported;
-    graphics::GpuObject<gpu::Device::Image> ltcTable;
+    // The cells of the table of rectangle lights as floats, which the modern tier reads from a storage buffer of its own and the portable tier from the first rows of the data image of each view, and the sampler that blends texels, which the moments of the shadows read through.
+    std::vector<float> ltcCells;
+    graphics::Buffer ltcBuffer;
     graphics::GpuObject<gpu::Device::Image> blackTexel;
-    gpu::Device::Sampler ltcSampler{};
+    gpu::Device::Sampler linearSampler{};
     bool averageWarned = false;
     std::vector<View> views;
     std::size_t viewCount = 0;
@@ -2047,23 +2052,26 @@ void Renderer3D::State::loadShaders() {
     loadLtcTable();
 }
 
-// The table splits into the two layers of one image, the inverse matrices and the amplitudes, which lit surfaces read between its cells with the linear filter through one binding.
+// The table splits into its two layers of floats, the inverse matrices and the amplitudes, which lit surfaces blend between the cells themselves, so the table takes no texture unit of their own: a storage buffer on the modern tier, and the first rows of the data image of each view on the portable tier.
 void Renderer3D::State::loadLtcTable() {
     const std::span<const std::uint8_t> table = core::EmbeddedFiles::getLtcTable();
     constexpr std::size_t kCells = static_cast<std::size_t>(kLtcSide) * kLtcSide;
-    constexpr std::size_t kHalfBytes = 2;
-    constexpr std::size_t kTexelBytes = 4 * kHalfBytes;
-    constexpr std::size_t kLayerBytes = kCells * kTexelBytes;
-    std::vector<std::byte> layers(2 * kLayerBytes);
+    constexpr std::size_t kCellHalves = 8;
+    ltcCells.assign(kCells * kCellHalves, 0.0F);
     for (std::size_t cell = 0; cell < kCells; ++cell) {
-        std::memcpy(layers.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes, kTexelBytes);
-        std::memcpy(layers.data() + kLayerBytes + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes + kTexelBytes, kTexelBytes);
+        for (std::size_t half = 0; half < kCellHalves; ++half) {
+            std::uint16_t bits = 0;
+            std::memcpy(&bits, table.data() + (cell * kCellHalves + half) * sizeof(bits), sizeof(bits));
+            const std::size_t layer = half / 4;
+            ltcCells[(layer * kCells + cell) * 4 + half % 4] = math::HalfFloat::toFloat(bits);
+        }
     }
 
-    gpu::Device& gpu = device.getGpu();
-    const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(layers)};
-    ltcTable = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Array, .width = kLtcSide, .height = kLtcSide, .layers = 2, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels, .label = "haylen-ltc3d-table"}));
-    ltcSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    if (tier == Tier3D::Modern) {
+        ltcBuffer = device.createBuffer(std::as_bytes(std::span(ltcCells)), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-ltc3d-table"});
+    }
+
+    linearSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.
@@ -3313,9 +3321,10 @@ void Renderer3D::State::prepareClusters(View& view) {
             const std::size_t bytes = static_cast<std::size_t>(view.clusterRows) * LightClusters3D::kWidth * 4;
             view.clusterBuffer = device.createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d"});
         } else {
-            const int height = kLightRows + (view.clusterRows + 1) / 2;
+            const int height = kLtcRows + kLightRows + (view.clusterRows + 1) / 2;
             view.lightImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = height, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d"}));
             view.lightPixels.assign(static_cast<std::size_t>(height) * kLightRowFloats, 0.0F);
+            std::ranges::copy(ltcCells, view.lightPixels.begin());
             view.writtenRecords.clear();
         }
 
@@ -3337,19 +3346,24 @@ void Renderer3D::State::prepareClusters(View& view) {
         return;
     }
 
-    // A dynamic image takes one region of a level in a frame, so the rows of the records and of the words that changed go up together.
-    int firstRow = kLightRows;
+    // A dynamic image takes one region of a level in a frame, so the rows of the records and of the words that changed go up together, and a new image takes the cells of the table of rectangle lights with them.
+    constexpr int kWordRows = kLtcRows + kLightRows;
+    int firstRow = kWordRows;
     int endRow = 0;
     if (view.recordsChanged) {
         const int recordRows = writeLightRecords(view);
-        firstRow = 0;
-        endRow = recordRows;
+        firstRow = kLtcRows;
+        endRow = kLtcRows + recordRows;
     }
 
     if (clustersChanged) {
         const int texelRows = writeClusterHalves(view, rows);
-        firstRow = std::min(firstRow, kLightRows);
-        endRow = kLightRows + texelRows;
+        firstRow = std::min(firstRow, kWordRows);
+        endRow = kWordRows + texelRows;
+    }
+
+    if (made) {
+        firstRow = 0;
     }
 
     if (endRow <= firstRow) {
@@ -3370,8 +3384,8 @@ int Renderer3D::State::writeLightRecords(View& view) {
         return recordRows;
     }
 
-    std::ranges::copy(bytes, std::as_writable_bytes(std::span(view.lightPixels)).begin());
-    const auto target = view.lightPixels.begin();
+    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows) * kLightRowFloats);
+    std::ranges::copy(bytes, std::as_writable_bytes(std::span(target, view.lightPixels.end())).begin());
     const std::size_t floats = bytes.size() / sizeof(float);
     std::fill(target + static_cast<std::ptrdiff_t>(floats), target + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(recordRows) * kLightRowFloats), 0.0F);
     return recordRows;
@@ -3381,7 +3395,7 @@ int Renderer3D::State::writeLightRecords(View& view) {
 int Renderer3D::State::writeClusterHalves(View& view, int rows) {
     const std::span<const std::uint16_t> halves = view.clusters.getHalves();
     const int texelRows = (rows + 1) / 2;
-    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLightRows) * kLightRowFloats);
+    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLtcRows + kLightRows) * kLightRowFloats);
     for (std::size_t index = 0; index < halves.size(); ++index) {
         target[static_cast<std::ptrdiff_t>(index)] = static_cast<float>(halves[index]);
     }
@@ -5345,14 +5359,14 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     if ((bits & kLitBit) != 0 && tier == Tier3D::Modern) {
         bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
         bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+        bindings.storageBuffers[kLtcStorage] = ltcBuffer.getGpuBuffer();
     } else if ((bits & kLitBit) != 0) {
         bindings.textures[kLightDataSlot] = view.lightImage.get();
         bindings.samplers[kLightSamplerSlot] = clusterSampler;
     }
 
     if ((bits & kLitBit) != 0) {
-        bindings.textures[kLtcSlot] = ltcTable.get();
-        bindings.samplers[kLinearSamplerSlot] = ltcSampler;
+        bindings.samplers[kLinearSamplerSlot] = linearSampler;
     }
 
     const Material3D::Options& options = material.getOptions();
@@ -5369,7 +5383,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
-    // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
+    // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the sampler that blends texels.
     if ((bits & kShadowBit) != 0) {
         const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
         bindings.uniformBuffers[kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
