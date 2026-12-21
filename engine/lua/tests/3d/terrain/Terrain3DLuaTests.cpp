@@ -125,7 +125,7 @@ TEST_F(Terrain3DLuaTest, PaintsTheTerrainThroughItsSurface) {
     // clang-format off
     EXPECT_EQ(lua(R"(
         local graphics3d = require('haylen.graphics3d')
-        local material = graphics3d.newMaterial({shader = graphics3d.getShader('terrain')})
+        local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
         local surface = terrain3d.newSurface({layers = {{tile = 2}, {tile = 6, roughness = 0.4}}, stochasticCell = 4})
         local before = tostring(surface.lowWeights == nil)
         surface:update(terrain, material)

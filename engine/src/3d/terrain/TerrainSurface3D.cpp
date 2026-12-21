@@ -126,7 +126,7 @@ void TerrainSurface3D::writeUniforms(const Terrain3D& terrain, graphics3d::Mater
 void TerrainSurface3D::checkMaterial(const graphics3d::Material3D& material) {
     const graphics::Shader& shader = material.getOptions().shader;
     if (!shader.isValid() || shader.findUniform("terrain_layers") == nullptr || shader.findTexture("terrain_weights_low") == nullptr) {
-        throw std::invalid_argument("Only a material with the terrain surface shader of \"graphics3d.getShader\" takes a terrain surface.");
+        throw std::invalid_argument("Only a material with the terrain surface shader of \"graphics3d.surfaceShader\" takes a terrain surface.");
     }
 }
 

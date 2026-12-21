@@ -361,23 +361,23 @@ TEST_F(TextLuaTest, ShapesAndOrdersRightToLeftText) {
 }
 
 TEST_F(TextLuaTest, RegistersEffectsIconsAndFonts) {
-    fixture.runLua("graphics2d.registerTextEffect('lift', function(run, attributes) for glyph = 1, run.count do run.offsetY[glyph] = run.offsetY[glyph] - attributes.by * run.index[glyph] run.visible[glyph] = run.codePoint[glyph] ~= utf8.codepoint('x') and 1 or 0 run.red[glyph], run.green[glyph], run.blue[glyph], run.alpha[glyph] = 1, 0, 0, 1 end end)");
+    fixture.runLua("graphics2d.addTextEffect('lift', function(run, attributes) for glyph = 1, run.count do run.offsetY[glyph] = run.offsetY[glyph] - attributes.by * run.index[glyph] run.visible[glyph] = run.codePoint[glyph] ~= utf8.codepoint('x') and 1 or 0 run.red[glyph], run.green[glyph], run.blue[glyph], run.alpha[glyph] = 1, 0, 0, 1 end end)");
     fixture.runLua("lifted = graphics2d.newRichText('[lift by=3]axb[/lift]c')");
     EXPECT_EQ(lua("local moved, still = lifted:frame(), graphics2d.newRichText('axbc'):frame() return string.format('%.1f %.1f', still.glyphs[1].rect.y - moved.glyphs[1].rect.y, still.glyphs[3].rect.y - moved.glyphs[3].rect.y) .. ' ' .. tostring(moved.glyphs[2].visible) .. ' ' .. moved.glyphs[1].color:toHex() .. ' ' .. tostring(still.glyphs[4].rect.y == moved.glyphs[4].rect.y)"), "3.0 9.0 false #FFFF0000 true");
     EXPECT_NE(lua("local names = table.concat(graphics2d.textEffectNames(), ',') return names").find("lift"), std::string::npos);
-    EXPECT_NE(lua("graphics2d.registerTextEffect('wave', function() end)").find("The name \"wave\" belongs to a built-in text effect, so no other effect can take it."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.addTextEffect('wave', function() end)").find("The name \"wave\" belongs to a built-in text effect, so no other effect can take it."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newRichText('[unknown]x[/unknown]')").find("The markup \"[unknown]\" is neither a tag nor a registered text effect."), std::string::npos);
 
-    fixture.runLua("graphics2d.registerTextEffect('broken', function(run) error('effect failed') end)");
+    fixture.runLua("graphics2d.addTextEffect('broken', function(run) error('effect failed') end)");
     EXPECT_NE(lua("graphics2d.newRichText('[broken]x[/broken]'):frame()").find("effect failed"), std::string::npos);
 
     // An effect cannot change the text it runs on, and the text works again once the effect is gone.
-    fixture.runLua("graphics2d.registerTextEffect('rewrite', function(run) story.markup = 'other' end) story = graphics2d.newRichText('[rewrite]ab[/rewrite]')");
+    fixture.runLua("graphics2d.addTextEffect('rewrite', function(run) story.markup = 'other' end) story = graphics2d.newRichText('[rewrite]ab[/rewrite]')");
     EXPECT_NE(lua("story:frame()").find("A text effect cannot change or lay out the rich text it runs on."), std::string::npos);
     EXPECT_EQ(lua("story.markup = 'plain' return #story:frame().glyphs"), "5");
 
     // The index of a glyph counts every character inside the tag, spaces and icons included, from the one the tag starts with.
-    fixture.runLua("indices = {} graphics2d.registerTextEffect('probe', function(run) for glyph = 1, run.count do indices[#indices + 1] = math.tointeger(run.index[glyph]) end end) graphics2d.registerTextIcon('dot', assets.texture('images/coin.png'))");
+    fixture.runLua("indices = {} graphics2d.addTextEffect('probe', function(run) for glyph = 1, run.count do indices[#indices + 1] = math.tointeger(run.index[glyph]) end end) graphics2d.addTextIcon('dot', assets.texture('images/coin.png'))");
     EXPECT_EQ(lua("graphics2d.newRichText('x[probe] a[icon=dot]b[/probe]'):frame() return table.concat(indices, ',')"), "2,4");
 
     // A new family may cluster the text differently, so the characters the tags start at are found again.
@@ -385,9 +385,9 @@ TEST_F(TextLuaTest, RegistersEffectsIconsAndFonts) {
     fixture.runLua("probed.family = graphics.newGridFont(assets.texture('images/coin.png'), {characters = 'ex', cellWidth = 8, cellHeight = 8}) probed:frame()");
     EXPECT_EQ(lua("return table.concat(indices, ',') .. ' ' .. probed.characterCount"), "1,1 3");
 
-    fixture.runLua("graphics2d.registerTextIcon('coin', assets.texture('images/coin.png'), {source = {0, 0, 16, 16}, width = 20, height = 20})");
+    fixture.runLua("graphics2d.addTextIcon('coin', assets.texture('images/coin.png'), {source = {0, 0, 16, 16}, width = 20, height = 20})");
     EXPECT_EQ(lua("local layout = graphics2d.newRichText('pay [icon=coin] [icon=coin height=10]'):frame() return layout.images[1].rect.width .. ' ' .. layout.images[2].rect.width"), "20.0 10.0");
-    EXPECT_NE(lua("graphics2d.registerTextIcon('bad', nil)").find("error"), std::string::npos);
+    EXPECT_NE(lua("graphics2d.addTextIcon('bad', nil)").find("error"), std::string::npos);
 
     fixture.runLua("family = graphics.newFontFamily({regular = font})");
     EXPECT_EQ(lua("local story = graphics2d.newRichText('[font=serif]x[/font]', {fonts = {serif = family}}) return story.characterCount"), "1");
@@ -395,7 +395,7 @@ TEST_F(TextLuaTest, RegistersEffectsIconsAndFonts) {
 
 // A Lua effect runs once for each tag and frame over float buffers of the glyphs of its tag, so a frame of a Lua effect allocates nothing once its buffers fit, and a table of keys plays without Lua.
 TEST_F(TextLuaTest, RunsTextEffectsOverBuffersAndKeys) {
-    fixture.runLua("calls = 0 graphics2d.registerTextEffect('sway', function(run, attributes) calls = calls + 1 for glyph = 1, run.count do run.offsetX[glyph] = run.offsetX[glyph] + math.sin(run.time + run.index[glyph]) * attributes.by run.alpha[glyph] = 0.5 end end)");
+    fixture.runLua("calls = 0 graphics2d.addTextEffect('sway', function(run, attributes) calls = calls + 1 for glyph = 1, run.count do run.offsetX[glyph] = run.offsetX[glyph] + math.sin(run.time + run.index[glyph]) * attributes.by run.alpha[glyph] = 0.5 end end)");
     fixture.runLua("swaying = graphics2d.newRichText('[sway by=4]steady[/sway] [sway by=2 tone=low]text[/sway]') swaying:update(0.1) swaying:frame()");
     EXPECT_EQ(lua("return calls"), "2");
     EXPECT_EQ(lua("local frame = swaying:frame() return string.format('%.1f', frame.glyphs[1].color.a)"), "0.5");
@@ -416,11 +416,11 @@ TEST_F(TextLuaTest, RunsTextEffectsOverBuffersAndKeys) {
         EXPECT_EQ(allocations.getTotal(), 0U);
     }
 
-    fixture.runLua("graphics2d.registerTextEffect('hop', {stagger = 0.5, loop = false, keys = {{time = 0}, {time = 1, offsetY = -10, color = '#80FFFFFF', easing = 'linear'}}})");
+    fixture.runLua("graphics2d.addTextEffect('hop', {stagger = 0.5, loop = false, keys = {{time = 0}, {time = 1, offsetY = -10, color = '#80FFFFFF', easing = 'linear'}}})");
     EXPECT_EQ(lua("local hopping, still = graphics2d.newRichText('[hop]ab[/hop]'), graphics2d.newRichText('ab') hopping:update(0.5) local moved, plain = hopping:frame(), still:frame() return string.format('%.1f %.1f', moved.glyphs[1].rect.y - plain.glyphs[1].rect.y, moved.glyphs[2].rect.y - plain.glyphs[2].rect.y)"), "-5.0 0.0");
-    EXPECT_NE(lua("graphics2d.registerTextEffect('late', {keys = {{time = 1}, {time = 0}}})").find("The keys of a keyframe text effect need times of zero or more seconds, in order."), std::string::npos);
-    EXPECT_NE(lua("graphics2d.registerTextEffect('odd', {keys = {{time = 0, scale = 2}}})").find("Unknown option \"scale\"."), std::string::npos);
-    EXPECT_NE(lua("graphics2d.registerTextEffect('none', 3)").find("function or table expected"), std::string::npos);
+    EXPECT_NE(lua("graphics2d.addTextEffect('late', {keys = {{time = 1}, {time = 0}}})").find("The keys of a keyframe text effect need times of zero or more seconds, in order."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.addTextEffect('odd', {keys = {{time = 0, scale = 2}}})").find("Unknown option \"scale\"."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.addTextEffect('none', 3)").find("function or table expected"), std::string::npos);
 }
 
 // The font library names families for every lookup by name, the family added last answers, and a family ends with its owner or its connection.

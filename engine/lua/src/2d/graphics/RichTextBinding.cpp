@@ -280,14 +280,14 @@ haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int in
     return haylen::text::KeyframeEffect(std::move(options));
 }
 
-// Registers an effect with `registerTextEffect(name, effect, {owner = owner})` and returns the connection that removes it. A function runs once for each `[name]` tag and frame over the glyphs of the tag, and a table of keys plays without Lua. The effect ends with its owner, or with the default owner.
-int RichTextBinding::registerTextEffect(lua_State* L) {
+// Adds an effect with `addTextEffect(name, effect, {owner = owner})` and returns the connection that removes it. A function runs once for each `[name]` tag and frame over the glyphs of the tag, and a table of keys plays without Lua. The effect ends with its owner, or with the default owner.
+int RichTextBinding::addTextEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     if (lua_istable(L, 2)) {
         const lua::Owners::Listener owner = lua::Owners::readOwner(L, 3);
         haylen::text::KeyframeEffect keyframes = readKeyframes(L, 2);
         // clang-format off
-        haylen::core::Connection connection = getRegistry(L)->registerEffect(std::move(name), [keyframes = std::move(keyframes)](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
+        haylen::core::Connection connection = getRegistry(L)->addEffect(std::move(name), [keyframes = std::move(keyframes)](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
             keyframes.apply(run, parameters);
         });
         // clang-format on
@@ -310,7 +310,7 @@ int RichTextBinding::registerTextEffect(lua_State* L) {
 
     lua_State* main = lua::Runtime::getMainThread(L);
     // clang-format off
-    haylen::core::Connection connection = getRegistry(L)->registerEffect(std::move(name), [main, effect](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
+    haylen::core::Connection connection = getRegistry(L)->addEffect(std::move(name), [main, effect](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
         runEffect(main, *effect, run, parameters);
     });
     // clang-format on
@@ -318,8 +318,8 @@ int RichTextBinding::registerTextEffect(lua_State* L) {
     return 1;
 }
 
-// Registers an icon for `[icon=name]` with `registerTextIcon(name, texture, {source, width, height})`.
-int RichTextBinding::registerTextIcon(lua_State* L) {
+// Adds an icon for `[icon=name]` with `addTextIcon(name, texture, {source, width, height})`.
+int RichTextBinding::addTextIcon(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::text::RichTextRegistry::Icon icon{.texture = lua::Stack::read<haylen::graphics::Texture>(L, 2)};
     if (!lua_isnoneornil(L, 3)) {
@@ -330,7 +330,7 @@ int RichTextBinding::registerTextIcon(lua_State* L) {
         fields.read("height", icon.size.y);
     }
 
-    getRegistry(L)->registerIcon(std::move(name), std::move(icon));
+    getRegistry(L)->addIcon(std::move(name), std::move(icon));
     return 0;
 }
 

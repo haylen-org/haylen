@@ -36,7 +36,7 @@ template <> struct Type<haylen::text::RichText> {
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `RichText` class of `haylen.graphics2d`, and the functions that make, draw and measure rich text and register the effects and icons its markup names.
+// Installs the `RichText` class of `haylen.graphics2d`, and the functions that make, draw and measure rich text and add the effects and icons its markup names.
 class RichTextBinding final {
   public:
     static void install(lua_State* L);
@@ -44,8 +44,8 @@ class RichTextBinding final {
     static int newRichText(lua_State* L);
     static int drawRichText(lua_State* L);
     static int measureRichText(lua_State* L);
-    static int registerTextEffect(lua_State* L);
-    static int registerTextIcon(lua_State* L);
+    static int addTextEffect(lua_State* L);
+    static int addTextIcon(lua_State* L);
     static int textEffectNames(lua_State* L);
 
     // Reads the options of rich text, where a missing family takes the default font and `fonts` maps the names of `[font]` tags to families or fonts, which also land in `fontNames` in order of name when it is given.

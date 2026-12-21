@@ -25,7 +25,7 @@ void WaterWaves3D::write(Material3D& material, const math::GerstnerWaves3D& wave
 
     const graphics::Shader& shader = material.getOptions().shader;
     if (!shader.isValid() || shader.findUniform("water_waves") == nullptr || shader.findUniform("water_count") == nullptr) {
-        throw std::invalid_argument("Only a material with the water surface shader of \"graphics3d.getShader\" takes waves of water.");
+        throw std::invalid_argument("Only a material with the water surface shader of \"graphics3d.surfaceShader\" takes waves of water.");
     }
 
     const float previous = readPreviousTime(material, time);

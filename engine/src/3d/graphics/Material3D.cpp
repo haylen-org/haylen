@@ -231,7 +231,7 @@ void Material3D::check(const Options& options) {
     }
 
     if (options.softDistance > 0.0F && (!options.shader.isValid() || options.transmission > 0.0F)) {
-        throw std::invalid_argument("Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of \"graphics3d.getShader\", or set its soft distance to 0.");
+        throw std::invalid_argument("Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of \"graphics3d.surfaceShader\", or set its soft distance to 0.");
     }
 
     if (options.shader.isValid()) {

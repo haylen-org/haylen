@@ -60,7 +60,7 @@ function Particles:sparks()
     self.world:add({mesh = graphics3d.newMesh(nozzle), materials = {self:material('metal')}, transform = m.compose(Particles.fountainAt - m.vec3(0, Particles.fountainAt.y / 2, 0))})
     self.spray = particles3d.newEmitter({maxParticles = 2000, rate = 160, shape = 'cone', angle = 0.3, radius = 0.05, speed = {4, 6}, gravity = m.vec3(0, -9.81, 0), lifetime = {0.9, 1.4}, startSize = {0.1, 0.16}, endSize = 0.03, startColor = {r = 1, g = 0.8, b = 0.4, a = 1}, endColor = {r = 1, g = 0.3, b = 0.05, a = 0}}, 1)
     self.spray.position = Particles.fountainAt
-    local glow = graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend'})
+    local glow = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})
     glow:set('particle_color', {12, 12, 12, 1})
     glow:set('particle_texture', Particles.blob(32, 0))
     glow:set('particle_settings', {1, 0, 0, 0})
@@ -96,7 +96,7 @@ end
 function Particles:smoke()
     self.fumes = particles3d.newEmitter({maxParticles = 300, rate = 12, shape = 'sphere', radius = 0.3, speed = {0.2, 0.5}, lifetime = {3, 5}, gravity = m.vec3(0, 0.4, 0), drag = 0.4, startSize = {0.6, 0.9}, endSize = {1.8, 2.4}, spin = {-0.4, 0.4}, startColor = {r = 0.55, g = 0.55, b = 0.58, a = 0.5}, endColor = {r = 0.4, g = 0.4, b = 0.42, a = 0}}, 2)
     self.fumes.position = Particles.smokeAt
-    self.puff = graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend', softDistance = 0.6})
+    self.puff = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend', softDistance = 0.6})
     self.puff:set('particle_color', {2.6, 2.6, 2.6, 1})
     self.puff:set('particle_texture', Particles.blob(64, 0.6))
     self.cloud = self.world:add({mesh = particles3d.newQuadMesh(), materials = {self.puff}})
@@ -105,7 +105,7 @@ end
 -- A glowing ball that circles over the scene with a trail that faces the camera.
 function Particles:comet()
     self.tail = particles3d.newTrail({maxPoints = 64, lifetime = 1.2, minDistance = 0.05, startWidth = 0.4, endWidth = 0, startColor = {r = 0.5, g = 0.8, b = 1, a = 1}, endColor = {r = 0.2, g = 0.3, b = 1, a = 0}})
-    local streak = graphics3d.newMaterial({shader = graphics3d.getShader('trail'), alphaMode = 'blend', doubleSided = true})
+    local streak = graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})
     streak:set('trail_color', {9, 9, 9, 1})
     streak:set('trail_settings', {1, 0, 1, 0})
     self.world:add({mesh = self.tail.mesh, materials = {streak}})
@@ -125,7 +125,7 @@ function Particles:kart()
     for index = 1, 4 do
         self.wheels[index] = self.world:add({mesh = wheel, materials = {self:material('rubber')}})
     end
-    local rubber = graphics3d.newMaterial({shader = graphics3d.getShader('trail'), alphaMode = 'blend', doubleSided = true})
+    local rubber = graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})
     rubber:set('trail_color', {0.02, 0.02, 0.02, 0.95})
     rubber:set('trail_settings', {0, 0, 1, 0})
     self.marks = {}

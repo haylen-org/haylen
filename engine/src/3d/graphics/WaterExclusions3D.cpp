@@ -17,7 +17,7 @@ void WaterExclusions3D::write(Material3D& material, std::span<const math::Obb3D>
 
     const graphics::Shader& shader = material.getOptions().shader;
     if (!shader.isValid() || shader.findUniform("water_exclusions") == nullptr || shader.findUniform("water_exclusion_count") == nullptr) {
-        throw std::invalid_argument("Only a material with the water surface shader of \"graphics3d.getShader\" takes boxes that keep the water out.");
+        throw std::invalid_argument("Only a material with the water surface shader of \"graphics3d.surfaceShader\" takes boxes that keep the water out.");
     }
 
     std::array<float, kMaxBoxes * kRowsPerBox * 4> rows{};

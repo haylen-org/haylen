@@ -31,7 +31,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newLayerTexture(images)`](#graphics3dnewlayertextureimages) | The texture array of the maps of the layers of a material | [Material3D](#material3d) |
-| [`graphics3d.getShader(name)`](#graphics3dgetshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
+| [`graphics3d.surfaceShader(name)`](#graphics3dsurfaceshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
@@ -449,23 +449,23 @@ The properties of the `mesh3d` component, which `node:addComponent('mesh3d', opt
 
 A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
 
-#### graphics3d.getShader(name)
+#### graphics3d.surfaceShader(name)
 
 Returns the surface shader of the engine of the name: `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
 ```
 
 #### graphics3d.setWaterExclusions(material, boxes)
 
-Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
+Writes up to 8 boxes, a list of [`Obb3D`](math.md#obb3d), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
 
 ```lua
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
+local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
 
 function scene:update(dt)
     graphics3d.setWaves(sea, field.waves, field.time)
@@ -475,7 +475,7 @@ end
 
 #### graphics3d.setWaves(material, waves, time)
 
-Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
+Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
 
 ```lua
 local m = require('haylen.math')
@@ -500,10 +500,10 @@ Writes a wind into a material of the foliage surface. The table `wind` takes the
 | `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
 | `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
 
-A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
+A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
 
 ```lua
-local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
+local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
 ```
 
@@ -512,7 +512,7 @@ graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.1
 Returns the quad of the impostor surface, a [`Mesh3D`](#mesh3d) from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, facing `+z`, with normals and texture coordinates. The matrix of each copy of a batch gives its width with its `x` axis and its height with its `y` axis, and the material takes the atlas of the views of the model as `impostor_atlas` and the count of its frames in the first number of `impostor_frames`.
 
 ```lua
-local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('impostor'), alphaMode = 'mask'})}})
+local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('impostor'), alphaMode = 'mask'})}})
 forest.materials[1]:set('impostor_atlas', assets.texture('textures/tree-views.png'))
 forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
 ```
@@ -1803,7 +1803,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. A blended surface draws its back faces before its front faces. |
 | `overlay` | boolean | `false` | Whether the surface draws in the overlay queue, after every other surface and over whatever lies in front of it, as the [rendering guide](../3d/rendering.md#the-order-of-the-draws) explains. |
 | `shader` | `Shader` or `nil` | `nil` | A surface shader, which gives each point its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, as the [surface shaders guide](../3d/surfaces.md) explains, or a raw shader, which writes its own vertex and fragment stages and draws its color as it is, as the [raw shaders guide](../3d/raw-shaders.md) explains. The options above keep the model, the alpha mode, the depth write, the faces, the overlay queue and a transmission above 0, while the factors and textures of the standard surface stay unread. A shader that is neither raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own, or that includes "haylen/raw3d.glsl" and declares the program "raw3d".`, a raw shader of a material whose `model` is `'lit'` raises `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".`, one with a `softDistance` above 0 raises `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.`, and a shader compiled with another version of the shader library fails at its first draw with `The shader "<name>" was compiled with another version of the shader library. Compile it again with "haylen app shaders".` |
-| `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.` |
+| `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.` |
 
 A base color that is not finite raises `The base color of a material must hold finite numbers.`, a share of a layer outside 0 to 1 raises a sentence such as `The clear coat of a material must lie from 0 to 1.`, and a color of a layer, the clear coat normal scale or the anisotropy rotation that is not finite raises `The colors, the clear coat normal scale and the anisotropy rotation of a material must hold finite numbers.`
 
@@ -3279,7 +3279,7 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The raw shader "<name>" draws its color as it is, without the lights of its world. Set the "model" of its material to "unlit".` | Raised by [Material3D](#material3d), as its section explains. |
 | `The raw shader "<name>" reads no depth of its view, so it does not fade softly. Set the "softDistance" of its material to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The soft distance of a material must be a finite number of meters of 0 or more.` | Raised by [Material3D](#material3d), as its section explains. |
-| `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.` | Raised by [Material3D](#material3d), as its section explains. |
+| `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The base color of a material must hold finite numbers.` | Raised by [Material3D](#material3d), as its section explains. |
 | `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".` | Raised by `material:set`, as its section explains. |
 | `The shader "<shader>" has no uniform named "<name>".` | Raised by `material:set`, as its section explains. |
@@ -3343,14 +3343,14 @@ camera.effects = {'ambientOcclusion', 'wideBounce'}
 | `The colors of a light must hold finite numbers.` | Raised by [LightInstance3D](#lightinstance3d), as its section explains. |
 | `The transform of an occluder must hold finite numbers.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
 | `The size of an occluder must have finite sides above 0.` | Raised by [OccluderInstance3D](#occluderinstance3d), as its section explains. |
-| `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.getShader`, as its section explains. |
-| `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
+| `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".` | Raised by `graphics3d.surfaceShader`, as its section explains. |
+| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes boxes that keep the water out.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `The water surface cuts away at most 8 boxes, while the list holds <count>.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
 | `A box that keeps the water out needs a finite center and rotation and half extents above zero.` | Raised by `graphics3d.setWaterExclusions`, as its section explains. |
-| `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
+| `Only a material with the water surface shader of "graphics3d.surfaceShader" takes waves of water.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The water surface draws at most 16 waves, while the waves hold <count>.` | Raised by `graphics3d.setWaves`, as its section explains. |
 | `The time of the waves must be a finite number of seconds.` | Raised by `graphics3d.setWaves`, as its section explains. |
-| `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
+| `Only a material with the foliage surface shader of "graphics3d.surfaceShader" takes a wind.` | Raised by `graphics3d.setWind`, as its section explains. |
 | `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` | Raised by `graphics3d.setWind`, as its section explains. |
 | `A bender of a wind needs a finite center and a radius of 0 or more.` | Raised by `graphics3d.setWind`, as its section explains. |
 | `A wind takes at most 4 benders, not <count>.` | Raised by `graphics3d.setWind`, as its section explains. |

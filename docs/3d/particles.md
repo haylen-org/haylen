@@ -16,7 +16,7 @@ local particles3d = require('haylen.particles3d')
 
 local nodesWorld = nodes.newWorld()
 local world = graphics3d.renderWorld(nodesWorld)
-local material = graphics3d.newMaterial({shader = graphics3d.getShader('particle'), model = 'unlit', alphaMode = 'blend', softDistance = 0.3})
+local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), model = 'unlit', alphaMode = 'blend', softDistance = 0.3})
 local sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {material}, castsShadows = false})
 
 local emitter = particles3d.newEmitter({rate = 60, shape = 'cone', angle = 0.3, speed = {2, 4}, lifetime = {0.6, 1.2}, gravity = m.vec3(0, -9.81, 0), startSize = 0.08, endSize = 0.02, startColor = {r = 1, g = 0.8, b = 0.3, a = 1}, endColor = {r = 1, g = 0.2, b = 0, a = 0}})
@@ -69,7 +69,7 @@ The trail surface shader of the engine turns the strip toward the camera, so it 
 
 ```lua
 local trail = particles3d.newTrail({maxPoints = 48, lifetime = 0.4, minDistance = 0.05, startWidth = 0.3, endColor = {r = 0.4, g = 0.8, b = 1, a = 0}})
-local slash = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.getShader('trail'), model = 'unlit', alphaMode = 'blend', doubleSided = true})}})
+local slash = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), model = 'unlit', alphaMode = 'blend', doubleSided = true})}})
 
 function scene:update(dt)
     trail:update(dt, sword.tip)

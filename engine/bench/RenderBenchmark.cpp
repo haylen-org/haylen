@@ -948,7 +948,7 @@ class RenderBenchmark final {
         measureBlocks(engine, gpu, "Rich text, 20 blocks with a wave", "A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and a [wave]wave that moves[/wave] in a block that wraps its lines.");
 
         const text::KeyframeEffect hop({.keys = {{.time = 0.0F}, {.time = 0.25F, .offset = {0.0F, -8.0F}}, {.time = 0.5F}, {.time = 1.0F}}, .stagger = 0.05F});
-        const core::Connection hopping = registry->registerEffect("hop", [hop](const text::Effect::Run& run, const text::Effect::Parameters& parameters) { hop.apply(run, parameters); });
+        const core::Connection hopping = registry->addEffect("hop", [hop](const text::Effect::Run& run, const text::Effect::Parameters& parameters) { hop.apply(run, parameters); });
         measureBlocks(engine, gpu, "Rich text, 20 blocks hopping by keys", "[hop]A [b]bold[/b] word, a [color=#ff8040]colored[/color] one, [i]italics[/i] and letters that hop in a block that wraps its lines.[/hop]");
     }
 

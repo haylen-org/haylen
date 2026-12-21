@@ -17,7 +17,7 @@ class Particles3DTest : public ::testing::Test {
             particles3d = require('haylen.particles3d')
             nodesWorld = require('haylen.nodes').newWorld()
             world = graphics3d.renderWorld(nodesWorld)
-            sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend'})}})
+            sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})}})
         )");
         // clang-format on
     }
@@ -78,7 +78,7 @@ TEST_F(Particles3DTest, LeavesATrailBehindAMovingPoint) {
     EXPECT_EQ(lua(R"(
         local trail = particles3d.newTrail({maxPoints = 32, lifetime = 5, minDistance = 0.5, startWidth = 0.4, textureMode = 'tile', facing = 'camera'})
         for step = 0, 10 do trail:update(0.1, m.vec3(step * 0.5, 0, 0)) end
-        local instance = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.getShader('trail'), doubleSided = true})}})
+        local instance = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), doubleSided = true})}})
         return trail.pointCount .. ' ' .. tostring(trail.mesh.dynamic) .. ' ' .. trail.mesh.drawRange.indexCount
     )"), "11 true 60");
     // clang-format on

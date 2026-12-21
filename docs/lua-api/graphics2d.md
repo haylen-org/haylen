@@ -68,8 +68,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.newRichText(markup, options)`](#graphics2dnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
 | [`graphics2d.drawRichText(markup, x, y, options)`](#graphics2ddrawrichtextmarkup-x-y-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.measureRichText(markup, options)`](#graphics2dmeasurerichtextmarkup-options) | The width and height of a rich text block | [RichText](#richtext) |
-| [`graphics2d.registerTextEffect(name, effect, options)`](#graphics2dregistertexteffectname-effect-options) | A connection that removes the effect | [RichText](#richtext) |
-| [`graphics2d.registerTextIcon(name, texture, options)`](#graphics2dregistertexticonname-texture-options) | Nothing | [RichText](#richtext) |
+| [`graphics2d.addTextEffect(name, effect, options)`](#graphics2daddtexteffectname-effect-options) | A connection that removes the effect | [RichText](#richtext) |
+| [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
 | [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice) |
 | [`graphics2d.sprite(component)`](#graphics2dspritecomponent) | A copy of the sprite of a node | [Components of nodes](#components-of-nodes) |
@@ -4225,9 +4225,9 @@ local width, height = graphics2d.measureRichText('[b]Quest complete[/b]\nYou fou
 print(width, height)
 ```
 
-### graphics2d.registerTextEffect(name, effect, options)
+### graphics2d.addTextEffect(name, effect, options)
 
-Registers a text effect that runs as `[name]...[/name]` in rich text, in `haylen.graphics2d` and in `ui.richText`, and returns a [`Connection`](signal.md#connection) that removes it. The effect is a function or a table of keys. Every frame, it runs once for each tag over every glyph of the tag. The optional `options` table takes `owner`, a table or a userdata, and the effect ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none, such as the module that registered it. Any other key raises `Unknown option "<key>".`.
+Adds a text effect that runs as `[name]...[/name]` in rich text, in `haylen.graphics2d` and in `ui.richText`, and returns a [`Connection`](signal.md#connection) that removes it. The effect is a function or a table of keys. Every frame, it runs once for each tag over every glyph of the tag. The optional `options` table takes `owner`, a table or a userdata, and the effect ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none, such as the module that registered it. Any other key raises `Unknown option "<key>".`.
 
 A function runs as `effect(run, attributes)`. The table `run` holds `count`, the number of glyphs of the tag, `time`, the seconds the text has run, and one [`FloatBuffer`](collections.md#floatbuffer) for each field of the glyphs, whose values count from 1 up to `count`:
 
@@ -4245,14 +4245,14 @@ The table `attributes` holds the attributes of the tag, with numbers as numbers,
 
 A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `easing`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
 
-Registering a name again replaces the effect, whose connection ends. Once the connection ends, markup can no longer name the effect, while rich text that took it before keeps it until its owner ends, and a blocked connection runs nothing for the effect. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
+Adding a name again replaces the effect, whose connection ends. Once the connection ends, markup can no longer name the effect, while rich text that took it before keeps it until its owner ends, and a blocked connection runs nothing for the effect. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
 
 | Error | Cause |
 | --- | --- |
 | `A text effect name must be a single word, not "<name>".` | The name has spaces or is empty. |
 | `The name "<name>" belongs to a rich text tag, so no effect can take it.` | The name is a tag, such as `b` or `color`. |
 | `The name "<name>" belongs to a built-in text effect, so no other effect can take it.` | The name is `wave`, `shake`, `tornado`, `fade`, `rainbow` or `pulse`. |
-| `bad argument #2 to 'registerTextEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
+| `bad argument #2 to 'addTextEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
 | `A keyframe text effect needs at least one key.` | The list `keys` is empty. |
 | `The keys of a keyframe text effect need times of zero or more seconds, in order.` | A key has a negative time or an earlier time than the key before it. |
 | `The stagger of a keyframe text effect must be zero or more seconds.` | The stagger is negative. |
@@ -4260,7 +4260,7 @@ Registering a name again replaces the effect, whose connection ends. Once the co
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-graphics2d.registerTextEffect('bounce', function(run, attributes)
+graphics2d.addTextEffect('bounce', function(run, attributes)
     local height = attributes.height or 8
     for glyph = 1, run.count do
         local lift = math.abs(math.sin(run.time * 6 + run.index[glyph] * 0.5)) * height
@@ -4268,7 +4268,7 @@ graphics2d.registerTextEffect('bounce', function(run, attributes)
     end
 end)
 
-graphics2d.registerTextEffect('rise', {
+graphics2d.addTextEffect('rise', {
     stagger = 0.05,
     loop = false,
     keys = {{time = 0, offsetY = 20, color = '#00FFFFFF', easing = 'cubicOut'}, {time = 0.4}},
@@ -4277,16 +4277,16 @@ graphics2d.registerTextEffect('rise', {
 local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Level 2[/rise]', {size = 64})
 ```
 
-### graphics2d.registerTextIcon(name, texture, options)
+### graphics2d.addTextIcon(name, texture, options)
 
-Registers an image that `[icon=name]` shows inline, such as an input prompt. The table `options` takes `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
+Adds an image that `[icon=name]` shows inline, such as an input prompt. The table `options` takes `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, and a texture that is not valid raises `The text icon "<name>" needs a texture.`.
 
 ```lua
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
 local prompts = assets.texture('ui/prompts.png', {filter = 'linear'})
-graphics2d.registerTextIcon('confirm', prompts, {source = {0, 0, 64, 64}})
+graphics2d.addTextIcon('confirm', prompts, {source = {0, 0, 64, 64}})
 local hint = graphics2d.newRichText('Press [icon=confirm] to open the chest.', {size = 28})
 ```
 

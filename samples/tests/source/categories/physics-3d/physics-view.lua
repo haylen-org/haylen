@@ -263,7 +263,7 @@ function PhysicsView3D:showWater(field, options)
         end
     end
     entry.mesh = graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
-    entry.material = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', doubleSided = true})
+    entry.material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', doubleSided = true})
     for name, value in pairs(PhysicsView3D.water) do
         entry.material:set(name, value)
     end

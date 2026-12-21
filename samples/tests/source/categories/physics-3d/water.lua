@@ -166,7 +166,7 @@ function Water:source()
         string.format("local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6}, density = %d,", self.density),
         string.format('    waves = {{direction = {1, 0}, wavelength = 8, amplitude = %.2f, steepness = 0.3}},', self.waveHeight),
         '    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})  -- The open hold has none.',
-        "local water = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})",
+        "local water = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})",
         'graphics3d.setWaves(water, sea.waves, sea.time)',
         'graphics3d.setWaterExclusions(water, sea:exclusionBoxes())',
     }

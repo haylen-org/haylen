@@ -39,13 +39,13 @@ Water.segments = 384
 
 local kCode = [[
 local waves = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 10, amplitude = 0.3}})
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 graphics3d.setWaves(sea, waves, world.time)
 local height, normal = waves:sample(m.vec2(x, z), world.time)]]
 
 function Water:enter()
     self.world = graphics3d.renderWorld(scene.world(self))
-    self.sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+    self.sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
     self.sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
     self.sea:set('water_surface', {0.05, 0.25, 1.5, 0.4})
     self.sea:set('water_transmission', {0.85, 1.5, 4, 0})

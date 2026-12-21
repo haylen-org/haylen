@@ -200,7 +200,7 @@ A surface that writes its depth turns off the early depth test of the GPU for it
 
 ## Soft and additive surfaces
 
-A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.`
+A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.surfaceShader", or set its soft distance to 0.`
 
 A surface that sets `additive` in its hook adds that share of its light to what lies behind it instead of covering it, so fire, sparks and magic glow without a second material.
 
@@ -230,7 +230,7 @@ world:setBatch(grass, copies)
 
 ## Surfaces of the engine
 
-The function `graphics3d.getShader(name)` returns a surface shader of the engine, which a material takes like any other. Each one comes with its helpers, which write its uniforms from the types of the engine.
+The function `graphics3d.surfaceShader(name)` returns a surface shader of the engine, which a material takes like any other. Each one comes with its helpers, which write its uniforms from the types of the engine.
 
 | Name | What it draws | Helpers |
 | --- | --- | --- |
@@ -252,7 +252,7 @@ local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}, {direction = {-0.4, 1}, wavelength = 5, amplitude = 0.15}})
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
 sea:set('water_foam', {0.9, 0.95, 1, 0.3})
 sea:set('water_surface', {0.05, 0.2, 2, 0.5})
@@ -274,7 +274,7 @@ sea:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
 Water reads as water by its depth as much as by its waves. A water material with a `softDistance` fades by the depth of the water over what lies under it, measured along the camera: over a bed a few centimeters down it shows the bed, over deep water it keeps its own color, and the line where it meets a hull, a rock or a quay is soft instead of a hard cut. The fade reads the depth of the opaque surfaces of the view, so a soft water material makes its view draw a G-buffer, as soft particles do. A soft material takes no transmission.
 
 ```lua
-local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
+local sea = graphics3d.newMaterial({shader = graphics3d.surfaceShader('water'), alphaMode = 'blend', softDistance = 1.5})
 ```
 
 The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The function `graphics3d.setWaterExclusions(material, boxes)` writes up to 8 `Obb3D` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
@@ -291,7 +291,7 @@ end
 The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place.
 
 ```lua
-local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
+local grassMaterial = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), alphaMode = 'mask', doubleSided = true})
 grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
 graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
 ```

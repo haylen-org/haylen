@@ -519,7 +519,7 @@ Rich text is text with tags in square brackets:
 | `[url=payload]`, `[url]text[/url]` | A link, underlined unless the host turns that off, whose payload hit tests and the UI report. Without a payload the text is the payload. |
 | `[hint=text]` | A hint that the UI shows as a tooltip and `text:hintAt` reports. |
 | `[img=path width=24 height=24 region=x,y,w,h color=c valign=center]` | An inline image of the package content, which keeps the shape of its region when only one side is given. The image is a `texture` asset that lives while the layout of the text holds it, so rich text that draws every frame, such as `graphics2d.drawRichText`, loads each image once and keeps it while frames draw it. |
-| `[icon=name width= height= color= valign=]` | An icon that `graphics2d.registerTextIcon` registered, as tall as its text unless sized. |
+| `[icon=name width= height= color= valign=]` | An icon that `graphics2d.addTextIcon` registered, as tall as its text unless sized. |
 | `[pause=0.5]` | Holds the typewriter reveal for half a second before the next character. |
 | `[speed=2]` | Reveals the text inside twice as fast. |
 | `[p align=center dir=rightToLeft indent=1 hang=2]` | A paragraph block with an alignment (`start`, `end`, `left`, `center`, `right` or `fill`) and a direction (`auto`, `leftToRight` or `rightToLeft`). The indent counts levels of one and a half times the base size and stands on the side where the paragraph starts. The hanging indent, in the same levels, moves every line after the first further in, as wrapped code reads. |
@@ -609,14 +609,14 @@ Effects move and color the glyphs of their tag every frame: their offset, color 
 
 An attribute of the wrong kind raises an error when the effect runs, such as `The "amp" of "[wave]" must be a number, not "high".` or `The "color" of "[pulse]" must be a color such as "red" or "#RRGGBB", not "shiny".`.
 
-Apps register their own effects from Lua with `graphics2d.registerTextEffect(name, effect, options)`, whose registration ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
+Apps add their own effects from Lua with `graphics2d.addTextEffect(name, effect, options)`, which ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
 
-From C++ apps use `text::RichTextRegistry::registerEffect`, whose function receives a `text::Effect::Run` with the glyphs of the tag and the time, and the `text::Effect::Parameters` of the tag. The class `text::KeyframeEffect` plays keys the same way as the table effects of Lua. The connection of a registration removes the effect, and its optional `owner`, a `core::Lifetime`, ends it. Markup can no longer name an effect once its connection ends or its owner ends. Text that took the effect before keeps running it after its connection ends, while from the first frame that text builds after the owner ended, or while the connection is blocked, the effect runs nothing and its glyphs show plain, as they do in Lua once the owner of the effect ends. An effect sees the index of each glyph inside its tag, which counts every character from the first one of the tag, spaces and images included. It also sees its character in the whole text, its pen position on the baseline and the time. Effects run while the text builds the picture of the moment, so an effect cannot change or lay out the text it runs on. Setting its markup, options, width or scale, updating it or measuring it from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`.
+From C++ apps use `text::RichTextRegistry::addEffect`, whose function receives a `text::Effect::Run` with the glyphs of the tag and the time, and the `text::Effect::Parameters` of the tag. The class `text::KeyframeEffect` plays keys the same way as the table effects of Lua. The connection of a registration removes the effect, and its optional `owner`, a `core::Lifetime`, ends it. Markup can no longer name an effect once its connection ends or its owner ends. Text that took the effect before keeps running it after its connection ends, while from the first frame that text builds after the owner ended, or while the connection is blocked, the effect runs nothing and its glyphs show plain, as they do in Lua once the owner of the effect ends. An effect sees the index of each glyph inside its tag, which counts every character from the first one of the tag, spaces and images included. It also sees its character in the whole text, its pen position on the baseline and the time. Effects run while the text builds the picture of the moment, so an effect cannot change or lay out the text it runs on. Setting its markup, options, width or scale, updating it or measuring it from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-graphics2d.registerTextEffect('ghost', function(run, attributes)
+graphics2d.addTextEffect('ghost', function(run, attributes)
     local speed = attributes.speed or 2
     for glyph = 1, run.count do
         local alpha = 0.5 + 0.5 * math.sin(run.time * speed + run.index[glyph])
@@ -625,7 +625,7 @@ graphics2d.registerTextEffect('ghost', function(run, attributes)
     end
 end)
 
-graphics2d.registerTextEffect('hop', {
+graphics2d.addTextEffect('hop', {
     stagger = 0.06,
     keys = {{time = 0, easing = 'sineOut'}, {time = 0.25, offsetY = -12, easing = 'sineIn'}, {time = 0.5}, {time = 1.5}},
 })
@@ -852,14 +852,14 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 #include "haylen/text/RichText.hpp"
 
 const std::shared_ptr<haylen::text::RichTextRegistry>& registry = engine.getService<haylen::text::TextPlugin>().getRegistry();
-registry->registerEffect("blink", [](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
+registry->addEffect("blink", [](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) {
     const bool shown = static_cast<int>(run.time * parameters.getNumber("rate", 2.0F)) % 2 == 0;
     for (haylen::text::Effect::Glyph& glyph : run.glyphs) {
         glyph.visible = shown;
     }
 });
 const haylen::text::KeyframeEffect hop({.keys = {{.time = 0.0F}, {.time = 0.25F, .offset = {0.0F, -12.0F}}, {.time = 0.5F}, {.time = 1.5F}}, .stagger = 0.06F});
-registry->registerEffect("hop", [hop](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) { hop.apply(run, parameters); });
+registry->addEffect("hop", [hop](const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters) { hop.apply(run, parameters); });
 haylen::text::FontLibrary& fonts = engine.getService<haylen::text::FontLibrary>();
 haylen::text::RichText banner("[b]Night 3[/b] [blink]begins[/blink]", {.family = fonts.getDefaultFamily(), .size = 48.0F}, registry);
 banner.update(deltaSeconds);

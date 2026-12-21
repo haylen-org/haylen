@@ -98,7 +98,7 @@ print(#tufts / 8)
 
 ## Surfaces
 
-The terrain surface shader of the engine, `graphics3d.getShader('terrain')`, draws the chunks of a terrain with up to 8 of its paint layers, as the [surface shaders guide](surfaces.md) explains for every surface. A `TerrainSurface3D` keeps the weights of the layers on the GPU in two images, four layers in each, writes them again only when the terrain changed and gives a material the images, the area they cover and how each layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normals. The colors and normals of the layers are two texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of each array for each paint layer, with the height of the layer in the alpha channel of its colors.
+The terrain surface shader of the engine, `graphics3d.surfaceShader('terrain')`, draws the chunks of a terrain with up to 8 of its paint layers, as the [surface shaders guide](surfaces.md) explains for every surface. A `TerrainSurface3D` keeps the weights of the layers on the GPU in two images, four layers in each, writes them again only when the terrain changed and gives a material the images, the area they cover and how each layer looks: the size of its tile in meters, its roughness, its metallic share and the strength of its normals. The colors and normals of the layers are two texture arrays that the app gives the material as `terrain_colors` and `terrain_normals`, one layer of each array for each paint layer, with the height of the layer in the alpha channel of its colors.
 
 The surface hides what gives a terrain away. Layers blend by their heights where they meet, over `blendDepth` meters, so stones show through sand before the sand covers them, instead of a smooth fade. Steep slopes from `slopeStart` to `slopeFinish` take their textures along the three axes of the world, so cliffs show no stretched texels. Far ground from `farStart` to `farFinish` meters takes tiles `farScale` times larger, so the repeats fade with the distance, and a `stochasticCell` above 0 samples each tile at shifted places of a grid of that many meters, so a texture repeated over a valley shows no pattern.
 
@@ -116,7 +116,7 @@ for layer = 0, 1 do
     normals:update(string.rep(string.char(128, 128, 255, 255), 16), {layer = layer})
 end
 
-local ground = graphics3d.newMaterial({shader = graphics3d.getShader('terrain')})
+local ground = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
 ground:set('terrain_colors', colors)
 ground:set('terrain_normals', normals)
 local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness = 0.7}}, stochasticCell = 6})

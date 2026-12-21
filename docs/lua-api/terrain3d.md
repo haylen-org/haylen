@@ -401,7 +401,7 @@ print(terrain3d.newTiles({tile = {resolution = 17, size = 16, chunkCells = 4}}).
 
 ## TerrainSurface3D
 
-A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.getShader('terrain')`](graphics3d.md#graphics3dgetshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 8 paint layers on the GPU and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
+A `TerrainSurface3D` paints a terrain with the terrain surface shader of [`graphics3d.surfaceShader('terrain')`](graphics3d.md#graphics3dsurfaceshadername), as the [terrain guide](../3d/terrain.md#surfaces) explains. It keeps the weights of up to 8 paint layers on the GPU and gives a material the uniforms of the surface, while the app gives the material the texture arrays `terrain_colors`, with the height of each layer in its alpha channel, and `terrain_normals`.
 
 ### terrain3d.newSurface(options)
 
@@ -426,7 +426,7 @@ local surface = terrain3d.newSurface({layers = {{tile = 4}, {tile = 8, roughness
 
 ### surface:update(terrain, material)
 
-Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface. It allocates nothing once the images exist for a terrain of the same resolution. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.getShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
+Writes the weights of the terrain into the images when the terrain changed since the last update or is another terrain, makes the images on the first update, and gives the material the images and the uniforms of the surface. It allocates nothing once the images exist for a terrain of the same resolution. A material of another shader raises `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.`, and a terrain with another count of paint layers raises `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.`
 
 ```lua
 function scene:update(dt)
@@ -471,5 +471,5 @@ print(terrain3d.newSurface().lowWeights) -- nil
 | `The numbers of a terrain surface must be finite.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `The slopes of a terrain surface lie from 0 to a right angle in radians, with the finish above the start.` | Raised by `terrain3d.newSurface`, as its section explains. |
 | `A terrain surface needs a blend depth of 0 or more, far distances of 0 or more with the finish at or above the start, a far scale of 1 or more and a stochastic cell of 0 or more.` | Raised by `terrain3d.newSurface`, as its section explains. |
-| `Only a material with the terrain surface shader of "graphics3d.getShader" takes a terrain surface.` | Raised by `surface:update`, as its section explains. |
+| `Only a material with the terrain surface shader of "graphics3d.surfaceShader" takes a terrain surface.` | Raised by `surface:update`, as its section explains. |
 | `The terrain has <count> paint layers, while its surface describes <count>. Give the surface a layer for each paint layer of the terrain.` | Raised by `surface:update`, as its section explains. |

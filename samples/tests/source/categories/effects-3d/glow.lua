@@ -8,7 +8,7 @@ local glow = {}
 
 -- Adds the instance that draws the particles of an emitter to the world, with a material of the particle surface shader that brightens its texture by the strength and adds all of its light.
 function glow.add(world, strength)
-    local material = graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend'})
+    local material = graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})
     material:set('particle_color', {strength, strength, strength, 1})
     material:set('particle_texture', Particles.blob(32, 0))
     material:set('particle_settings', {1, 0, 0, 0})

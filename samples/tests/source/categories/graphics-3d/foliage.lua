@@ -19,7 +19,7 @@ local kTrees = 24
 local kFrames = 8
 
 local kCode = [[
-local grass = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), doubleSided = true})
+local grass = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
 world:setBatch(meadow, copies)
 graphics3d.setWind(grass, {direction = m.vec3(1, 0, 0.3), strength = 0.12,
     benders = {{center = ball.position, radius = 0.6}}})
@@ -31,12 +31,12 @@ function Foliage:enter()
     self.world = graphics3d.renderWorld(scene.world(self))
     local soil = graphics3d.newMaterial({baseColor = {r = 0.28, g = 0.36, b = 0.16, a = 1}, roughness = 0.95})
     self.world:add({mesh = shapes.floor(60), materials = {soil}})
-    self.grass = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), doubleSided = true})
+    self.grass = graphics3d.newMaterial({shader = graphics3d.surfaceShader('foliage'), doubleSided = true})
     self.grass:set('foliage_color', {1, 1, 1, 1})
     self.grass:set('foliage_settings', {0.8, 0, 0, 0})
     self.meadow = self.world:add({mesh = outdoors.blade(), materials = {self.grass}})
     self.world:setBatch(self.meadow, Foliage.scatter())
-    local trees = graphics3d.newMaterial({shader = graphics3d.getShader('impostor'), alphaMode = 'mask', doubleSided = true})
+    local trees = graphics3d.newMaterial({shader = graphics3d.surfaceShader('impostor'), alphaMode = 'mask', doubleSided = true})
     trees:set('impostor_atlas', outdoors.treeAtlas(kFrames, 64, 128))
     trees:set('impostor_color', {1, 1, 1, 1})
     trees:set('impostor_settings', {0.9, 0, 0, 0})

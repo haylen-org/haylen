@@ -9,10 +9,10 @@
 namespace haylen::text {
 
 RichTextRegistry::RichTextRegistry() {
-    registerBuiltInEffects();
+    addBuiltInEffects();
 }
 
-void RichTextRegistry::registerBuiltInEffects() {
+void RichTextRegistry::addBuiltInEffects() {
     effects.insert_or_assign("wave", &Effect::wave);
     effects.insert_or_assign("shake", &Effect::shake);
     effects.insert_or_assign("tornado", &Effect::tornado);
@@ -21,7 +21,7 @@ void RichTextRegistry::registerBuiltInEffects() {
     effects.insert_or_assign("pulse", &Effect::pulse);
 }
 
-core::Connection RichTextRegistry::registerEffect(std::string name, Effect::Function effect, core::Lifetime owner) {
+core::Connection RichTextRegistry::addEffect(std::string name, Effect::Function effect, core::Lifetime owner) {
     if (name.empty() || name.find_first_of(" =[]/") != std::string::npos) {
         throw std::invalid_argument("A text effect name must be a single word, not \"" + name + "\".");
     }
@@ -107,7 +107,7 @@ bool RichTextRegistry::isEnded(std::string_view name) const noexcept {
     return found != registrations.end() && found->second->owner.isEnded();
 }
 
-void RichTextRegistry::registerIcon(std::string name, Icon icon) {
+void RichTextRegistry::addIcon(std::string name, Icon icon) {
     if (name.empty()) {
         throw std::invalid_argument("A text icon needs a name.");
     }
@@ -136,7 +136,7 @@ void RichTextRegistry::clear() {
     registrations.clear();
     effects.clear();
     icons.clear();
-    registerBuiltInEffects();
+    addBuiltInEffects();
 }
 
 } // namespace haylen::text

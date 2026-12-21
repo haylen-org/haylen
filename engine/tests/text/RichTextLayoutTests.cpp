@@ -239,7 +239,7 @@ TEST_F(RichTextLayoutTest, PlacesImagesAndIconsAgainstTheText) {
     EXPECT_LT(laid.images[0].rect.getBottom(), glyphOf(laid, U'b').baseline);
     EXPECT_FLOAT_EQ(laid.characters[2].box.x, laid.images[0].rect.getRight());
 
-    registry()->registerIcon("jump", {.texture = wide});
+    registry()->addIcon("jump", {.texture = wide});
     RichText iconic = make("press [icon=jump] now", {.size = 30.0F});
     ASSERT_EQ(iconic.getLayout().images.size(), 1U);
     EXPECT_EQ(iconic.getLayout().images[0].rect.getSize(), math::Vec2(60.0F, 30.0F));
@@ -284,7 +284,7 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     EXPECT_FLOAT_EQ(glyphOf(moved, U's').position.y, glyphOf(laid, U's').position.y);
 
     // clang-format off
-    registry()->registerEffect("everyOther", [](const Effect::Run& run, const Effect::Parameters& parameters) {
+    registry()->addEffect("everyOther", [](const Effect::Run& run, const Effect::Parameters& parameters) {
         const auto step = static_cast<std::size_t>(parameters.getNumber("step", 2.0F));
         for (Effect::Glyph& glyph : run.glyphs) {
             glyph.visible = glyph.index % step == 0;
@@ -316,19 +316,19 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
 
     RichText broken = make("[wave amp=loud]x[/wave]");
     EXPECT_THROW((void)broken.getFrame(), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("b", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
-    EXPECT_THROW(registry()->registerEffect("gradient", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->addEffect("wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->addEffect("b", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->addEffect("gradient", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
 
     // An effect whose owner ended reads as absent for new markup and frees its name for the next registration, and the text that took it shows plain glyphs from its next frame, while an effect without an owner stays until its connection ends.
     core::LifetimeSource owner;
     // clang-format off
-    const core::Connection hiding = registry()->registerEffect("hide", [](const Effect::Run& run, const Effect::Parameters&) {
+    const core::Connection hiding = registry()->addEffect("hide", [](const Effect::Run& run, const Effect::Parameters&) {
         for (Effect::Glyph& glyph : run.glyphs) {
             glyph.visible = false;
         }
     }, owner.getLifetime());
-    core::Connection unowned = registry()->registerEffect("blank", [](const Effect::Run& run, const Effect::Parameters&) {
+    core::Connection unowned = registry()->addEffect("blank", [](const Effect::Run& run, const Effect::Parameters&) {
         for (Effect::Glyph& glyph : run.glyphs) {
             glyph.visible = false;
         }
@@ -347,7 +347,7 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     EXPECT_TRUE(unowned.isConnected());
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
 
-    const core::Connection again = registry()->registerEffect("hide", [](const Effect::Run&, const Effect::Parameters&) {});
+    const core::Connection again = registry()->addEffect("hide", [](const Effect::Run&, const Effect::Parameters&) {});
     EXPECT_NE(registry()->findEffect("hide"), nullptr);
     EXPECT_NE(registry()->findEffect("blank"), nullptr);
     unowned.disconnect();
@@ -359,7 +359,7 @@ TEST_F(RichTextLayoutTest, RunsEachEffectOnceOverTheGlyphsOfItsTag) {
     std::size_t runs = 0;
     std::size_t glyphs = 0;
     // clang-format off
-    const core::Connection tallying = registry()->registerEffect("tally", [&runs, &glyphs](const Effect::Run& run, const Effect::Parameters&) {
+    const core::Connection tallying = registry()->addEffect("tally", [&runs, &glyphs](const Effect::Run& run, const Effect::Parameters&) {
         ++runs;
         glyphs += run.glyphs.size();
     });
@@ -385,8 +385,8 @@ TEST_F(RichTextLayoutTest, RunsEachEffectOnceOverTheGlyphsOfItsTag) {
 TEST_F(RichTextLayoutTest, PlaysTheKeysOfAKeyframeEffect) {
     const KeyframeEffect rising({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}, .color = {1.0F, 1.0F, 1.0F, 0.5F}}}, .stagger = 0.5F, .loop = false});
     const KeyframeEffect looping({.keys = {{.time = 0.0F}, {.time = 1.0F, .offset = {0.0F, -10.0F}}}});
-    const core::Connection rise = registry()->registerEffect("rise", [rising](const Effect::Run& run, const Effect::Parameters& parameters) { rising.apply(run, parameters); });
-    const core::Connection loop = registry()->registerEffect("loop", [looping](const Effect::Run& run, const Effect::Parameters& parameters) { looping.apply(run, parameters); });
+    const core::Connection rise = registry()->addEffect("rise", [rising](const Effect::Run& run, const Effect::Parameters& parameters) { rising.apply(run, parameters); });
+    const core::Connection loop = registry()->addEffect("loop", [looping](const Effect::Run& run, const Effect::Parameters& parameters) { looping.apply(run, parameters); });
 
     RichText text = make("[rise]ab[/rise][rise speed=2]c[/rise][loop]d[/loop]");
     text.update(0.5F);

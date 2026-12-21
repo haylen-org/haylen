@@ -20,7 +20,7 @@ local kSize = 64
 local kTexels = 64
 
 local kCode = [[
-local ground = graphics3d.newMaterial({shader = graphics3d.getShader('terrain')})
+local ground = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
 ground:set('terrain_colors', colors)
 ground:set('terrain_normals', normals)
 local surface = terrain3d.newSurface({layers = {{tile = 3}, {tile = 2}, {tile = 6}},
@@ -33,7 +33,7 @@ function Terrain:enter()
     self.hills = terrain3d.newTerrain({resolution = kResolution, size = kSize, height = 16, position = m.vec3(-kSize / 2, 0, -kSize / 2), chunkCells = 16, layers = 3})
     self.hills:setHeights(Terrain.heights())
     self:paint()
-    self.ground = graphics3d.newMaterial({shader = graphics3d.getShader('terrain')})
+    self.ground = graphics3d.newMaterial({shader = graphics3d.surfaceShader('terrain')})
     self.ground:set('terrain_colors', Terrain.colors())
     self.ground:set('terrain_normals', Terrain.normals())
     self.surface = terrain3d.newSurface({layers = {{tile = 3, roughness = 0.9}, {tile = 2, roughness = 1}, {tile = 6, roughness = 0.7, normalStrength = 1}}, blendDepth = 0.15, stochasticCell = 3})

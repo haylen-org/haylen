@@ -8,7 +8,7 @@ namespace haylen::graphics3d {
 void Wind3D::writeTo(Material3D& material) const {
     const graphics::Shader& shader = material.getOptions().shader;
     if (!shader.isValid() || shader.findUniform("wind_direction") == nullptr || shader.findUniform("wind_settings") == nullptr || shader.findUniform("wind_benders") == nullptr) {
-        throw std::invalid_argument("Only a material with the foliage surface shader of \"graphics3d.getShader\" takes a wind.");
+        throw std::invalid_argument("Only a material with the foliage surface shader of \"graphics3d.surfaceShader\" takes a wind.");
     }
 
     const bool finite = std::isfinite(direction.x) && std::isfinite(direction.y) && std::isfinite(direction.z) && std::isfinite(strength) && std::isfinite(frequency) && std::isfinite(gustLength) && std::isfinite(flutter) && std::isfinite(bendHeight);

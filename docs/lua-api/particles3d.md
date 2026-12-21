@@ -18,7 +18,7 @@ The module has these functions. Each one is described in the section of what it 
 
 ## Emitter3D
 
-An `Emitter3D` emits particles from a shape, moves them and draws them as the copies of the batch of a mesh instance whose material has the particle surface shader of [`graphics3d.getShader('particle')`](graphics3d.md#graphics3dgetshadername).
+An `Emitter3D` emits particles from a shape, moves them and draws them as the copies of the batch of a mesh instance whose material has the particle surface shader of [`graphics3d.surfaceShader('particle')`](graphics3d.md#graphics3dsurfaceshadername).
 
 ### particles3d.newEmitter(options, seed)
 
@@ -60,7 +60,7 @@ local smoke = particles3d.newEmitter({rate = 8, shape = 'sphere', radius = 0.2, 
 Returns the quad that the particle surface shader draws each particle as, a [`Mesh3D`](graphics3d.md#mesh3d) one meter wide from `-0.5` to `0.5` along `x` and `y`, facing `+z`, with normals and texture coordinates.
 
 ```lua
-local sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('particle'), alphaMode = 'blend'})}})
+local sparks = world:add({mesh = particles3d.newQuadMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('particle'), alphaMode = 'blend'})}})
 ```
 
 ### emitter:update(deltaSeconds)
@@ -110,7 +110,7 @@ smoke:setOptions({rate = 20})
 
 ## Trail3D
 
-A `Trail3D` is a trail or ribbon that a moving point leaves behind, a strip in a dynamic mesh that the trail surface shader of [`graphics3d.getShader('trail')`](graphics3d.md#graphics3dgetshadername) draws, with a material that is double sided, since its faces turn with the camera. The trail surface has no variant of the shadow maps, so a trail draws with a blended material, or with `castsShadows = false` on its instance when its material is opaque.
+A `Trail3D` is a trail or ribbon that a moving point leaves behind, a strip in a dynamic mesh that the trail surface shader of [`graphics3d.surfaceShader('trail')`](graphics3d.md#graphics3dsurfaceshadername) draws, with a material that is double sided, since its faces turn with the camera. The trail surface has no variant of the shadow maps, so a trail draws with a blended material, or with `castsShadows = false` on its instance when its material is opaque.
 
 ### particles3d.newTrail(options)
 
@@ -135,7 +135,7 @@ local graphics3d = require('haylen.graphics3d')
 local particles3d = require('haylen.particles3d')
 
 local trail = particles3d.newTrail({maxPoints = 32, lifetime = 0.5, startWidth = 0.25, textureMode = 'tile', tileLength = 0.5})
-local streak = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.getShader('trail'), alphaMode = 'blend', doubleSided = true})}})
+local streak = world:add({mesh = trail.mesh, materials = {graphics3d.newMaterial({shader = graphics3d.surfaceShader('trail'), alphaMode = 'blend', doubleSided = true})}})
 ```
 
 ### trail:update(deltaSeconds, head)
