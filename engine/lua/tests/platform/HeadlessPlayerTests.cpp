@@ -10,6 +10,7 @@
 
 #include "haylen/core/AppPlugins.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "platform/headless/HeadlessPlayer.hpp"
 #include "support/LogListener.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -272,3 +273,6 @@ TEST_F(HeadlessPlayerTest, LaunchesAnAppWithoutNativeAccess) {
 std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
     return {};
 }
+
+// The program of the Lua tests links no native library into its apps, as the players of the SDK, which load them at run time.
+void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

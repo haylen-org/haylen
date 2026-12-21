@@ -6,14 +6,13 @@ import pytest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
-from haylen.model.native_library import NativeLibrary
 from haylen.model.product_component import ProductComponent
 from haylen.model.verification_check import VerificationCheck
+from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.product_record import ProductRecord
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.apple.apple_launcher import AppleLauncher
-from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_verifier import AppleVerifier
@@ -23,7 +22,7 @@ from tests.platforms.apple.apple_fixture import AppleFixture
 
 
 class AppleBuildTest:
-    """What the Apple backend reads of built apps and of this Mac: the verification of an app bundle against what the engine and its plugins need, the registry of static native libraries, the simulators and devices, and the lines of the launcher of simulators."""
+    """What the Apple backend reads of built apps and of this Mac: the verification of an app bundle against what the engine and its plugins need, the list of static native libraries, the simulators and devices, and the lines of the launcher of simulators."""
 
     CAR_ROLE = "CPTemplateApplicationSceneSessionRoleApplication"
     LISTING = "\n".join(
@@ -119,12 +118,6 @@ class AppleBuildTest:
         assert '"NSCameraUsageDescription"' in failed["infoPlist"]
         assert '"UIApplicationSceneManifest"' in failed["infoPlist"]
 
-    def test_static_libraries_register_their_symbols_for_lua(self, tmp_path):
-        library = NativeLibrary("native-test-static", "app", {}, tmp_path, ("ios",), True, ("native_test_add", "native_test_scale"))
-        source = AppleNativeLibraries.registry([library])
-        assert 'extern "C" void native_test_add(void);' in source
-        assert 'registerLinked("native-test-static", {{"native_test_add", reinterpret_cast<void*>(&native_test_add)}, {"native_test_scale", reinterpret_cast<void*>(&native_test_scale)}});' in source
-
     def test_the_apps_of_uikit_choose_to_link_a_library_statically(self, apple):
         # Scripts see Mac Catalyst and visionOS as iOS, so a library that an iOS app links statically links into their apps the same way.
         files = {platform: "native/libvendor.a" for platform in ("ios", "tvos", "catalyst", "visionos", "macos")}
@@ -140,15 +133,15 @@ class AppleBuildTest:
             'The native library "vendor" of "app" links statically, which only the apps of iOS, Mac Catalyst, tvOS and visionOS and the apps of targets that load no dynamic library do, and the apps of "macos" load it dynamically. Leave "macos" out of its platforms, or make it dynamic.'
         )
 
-    def test_static_libraries_link_into_the_app_with_their_registry(self, apple):
+    def test_static_libraries_link_into_the_app_with_their_list(self, apple):
         app = apple.app({"native": {"vendor": {"files": {"ios": "native/libvendor.a"}, "link": "static", "symbols": ["vendor_open"]}}})
         (app / "native").mkdir()
         (app / "native" / "libvendor.a").write_text("archive", encoding="utf-8")
         prepared = apple.prepare(app)
         target = AppleFixture.spec(prepared)["targets"]["App"]
         assert target["settings"]["base"]["OTHER_LDFLAGS"] == ["$(inherited)", f'"{app / "native" / "libvendor.a"}"']
-        assert {"path": str(prepared.folders.project / AppleNativeLibraries.REGISTRY)} in target["sources"]
-        assert "vendor_open" in (prepared.folders.project / AppleNativeLibraries.REGISTRY).read_text(encoding="utf-8")
+        assert {"path": str(prepared.folders.project / LinkedLibraryList.FILE)} in target["sources"]
+        assert 'libraries.addLinked("vendor", {{"vendor_open", reinterpret_cast<void*>(&vendor_open)}});' in (prepared.folders.project / LinkedLibraryList.FILE).read_text(encoding="utf-8")
 
     def test_the_engine_parts_of_the_plugins_link_into_the_app_with_their_list(self, apple):
         app = apple.app({"plugins": {"camera-kit": {}}})

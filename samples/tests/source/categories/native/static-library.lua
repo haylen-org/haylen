@@ -25,7 +25,7 @@ function StaticLibrary:enter()
         content = {self.checks:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
-            ui.label{text = 'The "native" section of "haylen.json" links "native-test-static" into the apps of iOS, Mac Catalyst, tvOS and visionOS and lists the symbols Lua reaches, which the generated "HaylenNativeSymbols.mm" keeps and registers. The function "native.load" returns "ffi.C" for a linked library, because its symbols are part of the app.', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'The "native" section of "haylen.json" links "native-test-static" into the apps of iOS, Mac Catalyst, tvOS and visionOS and lists the symbols Lua reaches, which the generated "HaylenAppNativeLibraries.cpp" keeps and adds. The function "native.load" returns "ffi.C" for a linked library, because its symbols are part of the app.', color = 'textMuted', font = 'caption'},
         },
     }
     self.checks:show(self.gui)

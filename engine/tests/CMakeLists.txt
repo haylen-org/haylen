@@ -624,8 +624,8 @@ haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths})
 
 # The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
 if(HAYLEN_CPP_TEMPLATE)
-  # The generated project of an app writes the plugins that it links in, and the program of the template links none, as the players of the SDK.
-  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp")
+  # The generated project of an app writes the plugins and the native libraries that it links in, and the program of the template links none, as the players of the SDK.
+  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/native/AppNativeLibraries.cpp")
   target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player)
   set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-cpp-template)

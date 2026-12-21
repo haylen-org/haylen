@@ -10,9 +10,14 @@
 
 namespace haylen::platform {
 
-// Finds and loads the native libraries of an app and keeps them loaded for the rest of the process, because native code may still run from them after the app stops. A library that the app links statically, as iOS apps do with static libraries, registers its symbols here instead of being loaded.
+// Finds and loads the native libraries of an app and keeps them loaded for the rest of the process, because native code may still run from them after the app stops. The process keeps the one instance, and a library that the app links statically, as iOS apps do with static libraries, joins it with its symbols through `AppNativeLibraries::add` as the process starts, instead of being loaded.
 class NativeLibraries final {
   public:
+    NativeLibraries() = default;
+
+    NativeLibraries(const NativeLibraries&) = delete;
+    NativeLibraries& operator=(const NativeLibraries&) = delete;
+
     struct Symbol {
         const char* name = nullptr;
         void* address = nullptr;
@@ -30,19 +35,19 @@ class NativeLibraries final {
     [[nodiscard]] static bool isAvailable() noexcept;
 
     // Adds a folder that `open` searches before the folders of the platform, such as the one where the backend of the target `player` places the libraries of an app during development.
-    static void addSearchFolder(std::filesystem::path folder);
+    void addSearchFolder(std::filesystem::path folder);
 
-    // Registers a library linked into the app with the symbols it exposes. Generated code calls it before `main`, and it replaces an earlier registration of the name.
-    static void registerLinked(std::string library, std::initializer_list<Symbol> symbols);
+    // Adds a library linked into the app with the symbols it exposes, which replaces an earlier library of the name.
+    void addLinked(std::string library, std::initializer_list<Symbol> symbols);
 
     // Loads a library from a path, or from a name looked up in the search folders, the folders of the platform and the linked libraries in that order. Throws `std::runtime_error` that lists every place it looked.
-    [[nodiscard]] static Library open(std::string_view name);
+    [[nodiscard]] Library open(std::string_view name);
 
     // Returns the address of a symbol of the library, or null.
-    [[nodiscard]] static void* findSymbol(const Library& library, std::string_view name);
+    [[nodiscard]] void* findSymbol(const Library& library, std::string_view name);
 
     // Returns the address of a symbol of the linked libraries, of the libraries loaded so far or of the app itself, or null.
-    [[nodiscard]] static void* findSymbol(std::string_view name);
+    [[nodiscard]] void* findSymbol(std::string_view name);
 
     // A symbol of a library linked into the app, with the name of its library.
     struct LinkedSymbol {
@@ -52,24 +57,19 @@ class NativeLibraries final {
     };
 
     // Returns the symbols of the linked libraries, which a runtime of scripts finds by name without the app exporting them, such as `ffi.C` of Lua.
-    [[nodiscard]] static std::vector<LinkedSymbol> getLinkedSymbols();
+    [[nodiscard]] std::vector<LinkedSymbol> getLinkedSymbols();
 
     // Returns the file names a library of this name has on the platform, such as `libname.dylib` and `name.framework/name` on Apple platforms. A name with an extension is already a file name.
     [[nodiscard]] static std::vector<std::string> getFileNames(std::string_view name);
 
   private:
-    struct State {
-        std::mutex mutex;
-        std::vector<std::filesystem::path> folders;
-        std::unordered_map<std::string, std::unordered_map<std::string, void*>> linked;
-        std::vector<Library> loaded;
-    };
-
-    // Generated code registers linked libraries before `main`, so the state exists from its first use.
-    [[nodiscard]] static State& getState();
-
     // Finds a linked library on a platform that loads no library at run time.
-    [[nodiscard]] static Library openLinked(std::string_view name);
+    [[nodiscard]] Library openLinked(std::string_view name);
+
+    std::mutex mutex;
+    std::vector<std::filesystem::path> folders;
+    std::unordered_map<std::string, std::unordered_map<std::string, void*>> linked;
+    std::vector<Library> loaded;
 };
 
 } // namespace haylen::platform

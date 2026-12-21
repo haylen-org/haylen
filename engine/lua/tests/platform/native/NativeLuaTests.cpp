@@ -225,8 +225,11 @@ TEST_F(NativeLuaTest, ReportsFailuresOfFfiCallbacksOutsideAnyCall) {
 }
 
 TEST_F(NativeLuaTest, ReachesTheSymbolsOfLinkedLibrariesThroughFfiC) {
-    haylen::platform::NativeLibraries::registerLinked("native_statics", {{"native_statics_triple", reinterpret_cast<void*>(&triple)}});
-    test::LuaFixture fixture;
+    // clang-format off
+    test::LuaFixture fixture({}, nullptr, {.nativeLibraries = [](haylen::platform::NativeLibraries& libraries) {
+        libraries.addLinked("native_statics", {{"native_statics_triple", reinterpret_cast<void*>(&triple)}});
+    }});
+    // clang-format on
     prepare(fixture);
 
     // The function has no exported name, so only the symbols the engine gives the runtime reach it.

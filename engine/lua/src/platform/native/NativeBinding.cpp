@@ -40,14 +40,16 @@ int NativeBinding::load(lua_State* L) {
         fields.read("global", global);
     }
 
-    const haylen::platform::NativeLibraries::Library library = haylen::platform::NativeLibraries::open(name);
+    haylen::platform::PlatformPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>();
+    haylen::platform::NativeLibraries& libraries = plugin.getNativeLibraries();
+    const haylen::platform::NativeLibraries::Library library = libraries.open(name);
     if (!init.empty()) {
-        void* address = haylen::platform::NativeLibraries::findSymbol(library, init);
+        void* address = libraries.findSymbol(library, init);
         if (address == nullptr) {
             throw std::runtime_error("The native library \"" + name + "\" has no function \"" + init + "\".");
         }
 
-        const int code = reinterpret_cast<HaylenNativeInit>(address)(&lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>().getNativeApi().getTable());
+        const int code = reinterpret_cast<HaylenNativeInit>(address)(&plugin.getNativeApi().getTable());
         if (code != 0) {
             throw std::runtime_error("The function \"" + init + "\" of the native library \"" + name + "\" failed with code " + std::to_string(code) + ".");
         }
@@ -68,7 +70,8 @@ int NativeBinding::load(lua_State* L) {
 
 // Returns the address of a symbol as a light userdata that `ffi.cast` turns into a typed pointer, or `nil`.
 int NativeBinding::findSymbol(lua_State* L) {
-    void* address = haylen::platform::NativeLibraries::findSymbol(lua::Stack::read<std::string_view>(L, 1));
+    haylen::platform::NativeLibraries& libraries = lua::Runtime::getEngine(L).getService<haylen::platform::PlatformPlugin>().getNativeLibraries();
+    void* address = libraries.findSymbol(lua::Stack::read<std::string_view>(L, 1));
     if (address == nullptr) {
         lua_pushnil(L);
     } else {

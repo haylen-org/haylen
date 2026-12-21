@@ -8,6 +8,7 @@ from haylen.core.repository import Repository
 from haylen.model.native_library import NativeLibrary
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.engine_part_list import EnginePartList
+from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
@@ -15,13 +16,14 @@ from haylen.platforms.android.android_template import AndroidTemplate
 
 @dataclass(frozen=True)
 class AndroidNativeBuild:
-    """The native code of an Android app, which the external native build of Gradle compiles for every ABI of the product against the engine SDK of that ABI: the library `haylen-app` that the activity loads, with the sources of a C++ app or the Lua player of the SDK, the engine parts of the plugins and the list of them that the engine reads, and with the bootstrap in a release, and the native libraries of the app and its plugins that build from a CMake project. Prebuilt libraries go into `jniLibs` as they are."""
+    """The native code of an Android app, which the external native build of Gradle compiles for every ABI of the product against the engine SDK of that ABI: the library `haylen-app` that the activity loads, with the sources of a C++ app or the Lua player of the SDK, the engine parts of the plugins and the list of them that the engine reads, the empty list of the native libraries that it links statically, since Android loads them at run time, and with the bootstrap in a release, and the native libraries of the app and its plugins that build from a CMake project. Prebuilt libraries go into `jniLibs` as they are."""
 
     APP_LIBRARY = "haylen-app"
     FOLDER = "native"
     CMAKE_LISTS = f"{FOLDER}/CMakeLists.txt"
     BOOTSTRAP = f"{FOLDER}/{ReleaseTool.BOOTSTRAP_FILE}"
     PLUGINS = f"{FOLDER}/{EnginePartList.FILE}"
+    LINKED_LIBRARIES = f"{FOLDER}/{LinkedLibraryList.FILE}"
     PACKAGE = "app/src/main/assets/app"
 
     product: ResolvedProduct
@@ -54,9 +56,9 @@ class AndroidNativeBuild:
         # The package of the generated project is what the app ships, which Gradle takes into the assets itself.
         content = f'"${{CMAKE_CURRENT_LIST_DIR}}/../{AndroidNativeBuild.PACKAGE}"'
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if release else None
-        plugins = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}"'
+        lists = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}" "${{CMAKE_CURRENT_LIST_DIR}}/{LinkedLibraryList.FILE}"'
         parts = {project.target.abi: project.engine_parts for project in self.product.projects}
-        lines = CMakeApp.lines(self.product.app, AndroidNativeBuild.APP_LIBRARY, content, bootstrap, plugins, parts, architecture="${ANDROID_ABI}")
+        lines = CMakeApp.lines(self.product.app, AndroidNativeBuild.APP_LIBRARY, content, bootstrap, lists, parts, architecture="${ANDROID_ABI}")
         return "\n".join(["", *lines]) + "\n"
 
     def library_lines(self) -> str:

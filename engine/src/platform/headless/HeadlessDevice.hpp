@@ -123,8 +123,8 @@ class HeadlessDevice : public NativeWindow {
     // A device whose apps keep their user data in folders of the directory, with a window of the size in pixels.
     explicit HeadlessDevice(std::filesystem::path directory, math::Vec2 size = {1920.0F, 1080.0F});
 
-    // The runtime `haylen.platform.headless` of the process that plays on the device, which provides the services of the device, makes the application of every app with the first function, adds the plugins of the process with the second one and the plugins of the contract that every engine adds after the built-ins with the third one.
-    [[nodiscard]] Process::Runtime getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create, std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess, std::function<std::span<const core::AppPlugins::Entry>()> appPlugins = &core::AppPlugins::getEntries);
+    // The runtime `haylen.platform.headless` of the process that plays on the device, which provides the services of the device, makes the application of every app with the first function, adds the plugins of the process with the second one, the plugins of the contract that every engine adds after the built-ins with the third one and the native libraries that the app links in with the fourth one.
+    [[nodiscard]] Process::Runtime getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication = &core::Application::create, std::function<void(core::PluginSet& set)> configureProcess = &core::Application::configureProcess, std::function<std::span<const core::AppPlugins::Entry>()> appPlugins = &core::AppPlugins::getEntries, std::function<void(NativeLibraries& libraries)> nativeLibraries = &AppNativeLibraries::add);
 
     // The package that the player plays when its command line names none, as the bundled package of an app.
     void setPackage(std::shared_ptr<io::Package> value) {

@@ -18,9 +18,9 @@ namespace haylen::platform {
 
 HeadlessDevice::HeadlessDevice(std::filesystem::path directory, math::Vec2 size) : windowSize(size), frame{0.0F, 0.0F, size.x, size.y}, userData(std::move(directory), userDataRefusal) {}
 
-Process::Runtime HeadlessDevice::getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication, std::function<void(core::PluginSet& set)> configureProcess, std::function<std::span<const core::AppPlugins::Entry>()> appPlugins) {
+Process::Runtime HeadlessDevice::getRuntime(std::function<std::unique_ptr<core::Application>()> createApplication, std::function<void(core::PluginSet& set)> configureProcess, std::function<std::span<const core::AppPlugins::Entry>()> appPlugins, std::function<void(NativeLibraries& libraries)> nativeLibraries) {
     // clang-format off
-    return {.name = "headless", .provide = [this](RuntimePlugin& runtime) { provide(runtime); }, .openBundledPackage = [this] { return openBundledPackage(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess), .appPlugins = std::move(appPlugins)};
+    return {.name = "headless", .provide = [this](RuntimePlugin& runtime) { provide(runtime); }, .openBundledPackage = [this] { return openBundledPackage(); }, .createApplication = std::move(createApplication), .configureProcess = std::move(configureProcess), .appPlugins = std::move(appPlugins), .nativeLibraries = std::move(nativeLibraries)};
     // clang-format on
 }
 

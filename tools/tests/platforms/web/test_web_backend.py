@@ -70,7 +70,7 @@ class WebBackendTest:
         runtime = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project / WebProject.RUNTIME
         cmake = (runtime / "CMakeLists.txt").read_text(encoding="utf-8")
 
-        assert 'target_sources(haylen PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp")' in cmake
+        assert 'target_sources(haylen PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp" "${CMAKE_CURRENT_LIST_DIR}/HaylenAppNativeLibraries.cpp")' in cmake
         assert f"  add_subdirectory([[{(camera.resolve() / 'engine').as_posix()}]] [[haylen-plugins/camera-kit]])" in cmake
         assert "target_link_libraries(haylen PRIVATE haylen-plugin-camera-kit)" in cmake
         assert '{"camera-kit", &haylen_plugin_camera_kit}' in (runtime / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")

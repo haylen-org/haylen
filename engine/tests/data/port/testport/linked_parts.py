@@ -9,7 +9,7 @@ from haylen.model.resolved_project import ResolvedProject
 
 @dataclass(frozen=True)
 class LinkedParts:
-    """The parts of the plugins of an app for the test port, the contributions of the type `testPort.part`: the C++ sources of each plugin that the executable of the app compiles in, by their path inside the plugin folder, and the C functions that Lua reaches through `native.load` with the id of the plugin, which the source of the registration registers before `main` runs."""
+    """The parts of the plugins of an app for the test port, the contributions of the type `testPort.part`: the C++ sources of each plugin that the executable of the app compiles in, by their path inside the plugin folder, and the C functions that Lua reaches through `native.load` with the id of the plugin, which the app adds as the libraries that it links statically."""
 
     TYPE = "testPort.part"
     SCHEMA: ClassVar[dict[str, object]] = {
@@ -29,11 +29,10 @@ class LinkedParts:
                 "minItems": 1,
                 "uniqueItems": True,
                 "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
-                "description": "The C functions of the part that Lua calls, which the app registers under the id of the plugin.",
+                "description": "The C functions of the part that Lua calls, which the app adds under the id of the plugin.",
             },
         },
     }
-    REGISTRATION = "LinkedParts.cpp"
 
     @dataclass(frozen=True)
     class Part:
@@ -68,30 +67,3 @@ class LinkedParts:
             symbols.setdefault(owner, []).extend(contribution.field("symbols"))
         parts = tuple(LinkedParts.Part(owner, folders[owner], tuple(sources[owner]), tuple(symbols[owner])) for owner in sources)
         return LinkedParts(parts)
-
-    def registration(self) -> str:
-        """The C++ source that registers the symbols of every part under the id of its plugin when the executable starts, so the app keeps them and Lua finds them without the executable exporting them."""
-        declarations = [f'extern "C" void {symbol}(void);' for part in self.parts for symbol in part.symbols]
-        calls = []
-        for part in self.parts:
-            entries = ", ".join(f'{{"{symbol}", reinterpret_cast<void*>(&{symbol})}}' for symbol in part.symbols)
-            calls.append(f'        haylen::platform::NativeLibraries::registerLinked("{part.owner}", {{{entries}}});')
-        lines = [
-            "// Written by the backend of the test port from the parts of the plugins that the app links.",
-            '#include "haylen/platform/native/NativeLibraries.hpp"',
-            "",
-            *declarations,
-            "",
-            "class LinkedParts final {",
-            "    static const bool registered;",
-            "",
-            "    static bool registerParts() {",
-            *calls,
-            "        return true;",
-            "    }",
-            "};",
-            "",
-            "const bool LinkedParts::registered = LinkedParts::registerParts();",
-            "",
-        ]
-        return "\n".join(lines)

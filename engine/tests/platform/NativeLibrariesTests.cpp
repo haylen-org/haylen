@@ -38,6 +38,8 @@ class NativeLibrariesTest : public ::testing::Test {
     static int linkedTwice(int value) {
         return value * 2;
     }
+
+    NativeLibraries libraries;
 };
 
 TEST_F(NativeLibrariesTest, NamesTheFilesOfALibraryOnThePlatform) {
@@ -54,20 +56,20 @@ TEST_F(NativeLibrariesTest, NamesTheFilesOfALibraryOnThePlatform) {
 }
 
 TEST_F(NativeLibrariesTest, LoadsByPathAndByNameNextToTheExecutable) {
-    const NativeLibraries::Library byPath = NativeLibraries::open(test::TestPaths::getNativeTestLibrary().string());
+    const NativeLibraries::Library byPath = libraries.open(test::TestPaths::getNativeTestLibrary().string());
     ASSERT_NE(byPath.handle, nullptr);
     EXPECT_FALSE(byPath.linked);
-    auto* add = reinterpret_cast<std::int32_t (*)(std::int32_t, std::int32_t)>(NativeLibraries::findSymbol(byPath, "native_test_add"));
+    auto* add = reinterpret_cast<std::int32_t (*)(std::int32_t, std::int32_t)>(libraries.findSymbol(byPath, "native_test_add"));
     ASSERT_NE(add, nullptr);
     EXPECT_EQ(add(20, 22), 42);
-    EXPECT_EQ(NativeLibraries::findSymbol(byPath, "native_test_missing"), nullptr);
+    EXPECT_EQ(libraries.findSymbol(byPath, "native_test_missing"), nullptr);
 
     // The tests run next to the library, which is where a packaged app keeps its libraries on desktop platforms.
-    const NativeLibraries::Library byName = NativeLibraries::open("native-test");
+    const NativeLibraries::Library byName = libraries.open("native-test");
     EXPECT_EQ(byName.handle, byPath.handle);
     EXPECT_EQ(std::filesystem::path(byName.path).filename(), test::TestPaths::getNativeTestLibrary().filename());
-    EXPECT_EQ(NativeLibraries::findSymbol("native_test_add"), reinterpret_cast<void*>(add));
-    EXPECT_EQ(NativeLibraries::findSymbol("native_test_nowhere"), nullptr);
+    EXPECT_EQ(libraries.findSymbol("native_test_add"), reinterpret_cast<void*>(add));
+    EXPECT_EQ(libraries.findSymbol("native_test_nowhere"), nullptr);
 }
 
 // A library stays loaded for the rest of its process, so the copy of the test library lives in a folder of the build tree instead of a temporary folder, which a loaded library would keep on Windows.
@@ -79,47 +81,47 @@ TEST_F(NativeLibrariesTest, SearchesAddedFoldersBeforeThePlatformFolders) {
     std::filesystem::create_directories(folder);
     std::filesystem::copy_file(library, folder / names.front(), std::filesystem::copy_options::update_existing);
 
-    EXPECT_THROW((void)NativeLibraries::open("native-copy"), std::runtime_error);
-    NativeLibraries::addSearchFolder(folder);
-    const NativeLibraries::Library loaded = NativeLibraries::open("native-copy");
+    EXPECT_THROW((void)libraries.open("native-copy"), std::runtime_error);
+    libraries.addSearchFolder(folder);
+    const NativeLibraries::Library loaded = libraries.open("native-copy");
     EXPECT_NE(loaded.handle, nullptr);
-    EXPECT_NE(NativeLibraries::findSymbol(loaded, "native_test_checksum"), nullptr);
+    EXPECT_NE(libraries.findSymbol(loaded, "native_test_checksum"), nullptr);
 }
 
 TEST_F(NativeLibrariesTest, ListsEveryPlaceItSearched) {
     try {
-        (void)NativeLibraries::open("native_nowhere");
+        (void)libraries.open("native_nowhere");
         FAIL() << "A missing library loads.";
     } catch (const std::runtime_error& error) {
         const std::string message = error.what();
         EXPECT_NE(message.find("The native library \"native_nowhere\" could not be loaded. These are the places it searched:"), std::string::npos);
         EXPECT_TRUE(listsPlaceIn(message, test::TestPaths::getNativeTestLibrary().parent_path())) << message;
         EXPECT_NE(message.find("not found"), std::string::npos);
-        EXPECT_NE(message.find("The libraries linked into the app: not registered"), std::string::npos);
+        EXPECT_NE(message.find("The libraries linked into the app: none of this name"), std::string::npos);
     }
 
     try {
-        (void)NativeLibraries::open("/nowhere/libnative_nowhere.so");
+        (void)libraries.open("/nowhere/libnative_nowhere.so");
         FAIL() << "A missing path loads.";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("/nowhere/libnative_nowhere.so: not found"), std::string::npos);
         EXPECT_EQ(std::string(error.what()).find("linked into the app"), std::string::npos);
     }
 
-    EXPECT_THROW((void)NativeLibraries::open(""), std::invalid_argument);
+    EXPECT_THROW((void)libraries.open(""), std::invalid_argument);
 }
 
 TEST_F(NativeLibrariesTest, FindsTheSymbolsOfLinkedLibraries) {
-    NativeLibraries::registerLinked("native_linked", {{"native_linked_twice", reinterpret_cast<void*>(&linkedTwice)}});
-    const NativeLibraries::Library linked = NativeLibraries::open("native_linked");
+    libraries.addLinked("native_linked", {{"native_linked_twice", reinterpret_cast<void*>(&linkedTwice)}});
+    const NativeLibraries::Library linked = libraries.open("native_linked");
     EXPECT_TRUE(linked.linked);
     EXPECT_EQ(linked.handle, nullptr);
-    EXPECT_EQ(NativeLibraries::findSymbol(linked, "native_linked_twice"), reinterpret_cast<void*>(&linkedTwice));
-    EXPECT_EQ(NativeLibraries::findSymbol(linked, "native_linked_other"), nullptr);
-    EXPECT_EQ(NativeLibraries::findSymbol("native_linked_twice"), reinterpret_cast<void*>(&linkedTwice));
+    EXPECT_EQ(libraries.findSymbol(linked, "native_linked_twice"), reinterpret_cast<void*>(&linkedTwice));
+    EXPECT_EQ(libraries.findSymbol(linked, "native_linked_other"), nullptr);
+    EXPECT_EQ(libraries.findSymbol("native_linked_twice"), reinterpret_cast<void*>(&linkedTwice));
 
-    NativeLibraries::registerLinked("native_unknown", {});
-    EXPECT_EQ(NativeLibraries::findSymbol(NativeLibraries::open("native_unknown"), "native_linked_twice"), nullptr);
+    libraries.addLinked("native_unknown", {});
+    EXPECT_EQ(libraries.findSymbol(libraries.open("native_unknown"), "native_linked_twice"), nullptr);
 }
 
 } // namespace haylen::platform

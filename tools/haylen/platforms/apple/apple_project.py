@@ -19,6 +19,7 @@ from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.engine_part_list import EnginePartList
+from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.app_extension import AppExtension
@@ -37,7 +38,7 @@ from haylen.platforms.apple.xcodegen import XcodeGen
 
 
 class AppleProject:
-    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, `haylen-plugins.json` at the root of the resources of the app with the class and the scenes of every plugin that runs a native part on the platform, the splash assets, the package or the protected release with its bootstrap, the native libraries and the registry of their static symbols, and the engine parts of the plugins with their list `HaylenAppPlugins.cpp`. The app compiles the Apple sources of its plugins and the `sources` of the `apple` section, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
+    """Generates the Xcode project of a product into `project/` of its folders: the XcodeGen spec `project.yml` with one app target for the platform of the target and a target per app extension, the files of the template of that platform, which the `files` of the sections of `haylen.json` replace, the Info.plist, entitlements and privacy manifest joined from the template, the engine, the plugins and the app, `haylen-plugins.json` at the root of the resources of the app with the class and the scenes of every plugin that runs a native part on the platform, the splash assets, the package or the protected release with its bootstrap, the native libraries with the list of those that link statically `HaylenAppNativeLibraries.cpp`, and the engine parts of the plugins with their list `HaylenAppPlugins.cpp`. The app compiles the Apple sources of its plugins and the `sources` of the `apple` section, and a C++ app compiles its `cpp` sources too, against the headers of `Haylen.xcframework`, while an app that runs Lua links the Lua layer of `HaylenLua.xcframework`, whose Lua player is the application of a Lua app. XcodeGen writes `App.xcodeproj` into the build folder of the product whenever the spec changes."""
 
     TEMPLATE = Path(__file__).resolve().parent / "template"
     XCODE_PROJECT = "App.xcodeproj"
@@ -102,8 +103,8 @@ class AppleProject:
         self.tree.copy_folder(AppleSdkFiles.SWIFT_HELPERS_NAME, self.sdk.file(AppleSdkFiles.SWIFT_HELPERS))
 
         native = AppleNativeLibraries(self.context, self.product, self.target, self.folders.build, PrefixMaps.of(self.product, self.folders)).place()
-        if native.registry is not None:
-            self.tree.write_bytes(AppleNativeLibraries.REGISTRY, native.registry.encode("utf-8"))
+        statics = {library.name: library.symbols for library in native.statics}
+        self.tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(statics).encode("utf-8"))
         self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts).encode("utf-8"))
         extensions = dict(AppExtension.target(self.tree, extension, self.target) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
@@ -355,11 +356,12 @@ class AppleProject:
             )
         return str(team)
 
-    def sources(self, entitlements: bool, registry: bool) -> list[dict]:
+    def sources(self, entitlements: bool) -> list[dict]:
         sources: list[dict] = [
             {"path": self.in_project("main.m")},
             {"path": self.in_project(AppleProject.BOOTSTRAP)},
             {"path": self.in_project(EnginePartList.FILE)},
+            {"path": self.in_project(LinkedLibraryList.FILE)},
             {"path": self.in_project(AppleSdkFiles.SWIFT_HELPERS_NAME)},
             {"path": self.in_project(AppleProject.BRIDGING_HEADER)},
             {"path": self.in_project(AppleProject.INFO_PLIST), "buildPhase": "none"},
@@ -372,8 +374,6 @@ class AppleProject:
             sources += [{"path": self.in_project("LaunchScreen.storyboard")}, {"path": self.in_project(SplashCatalog.FOLDER)}]
         if entitlements:
             sources.append({"path": self.in_project(AppleProject.ENTITLEMENTS), "buildPhase": "none"})
-        if registry:
-            sources.append({"path": self.in_project(AppleNativeLibraries.REGISTRY)})
 
         for plugin in self.project.plugins:
             part = plugin.part(PluginPart.APPLE)
@@ -463,7 +463,7 @@ class AppleProject:
             "type": "application",
             "platform": self.target.xcode_platform,
             "configFiles": {"Debug": self.in_project(AppleProject.CONFIG), "Release": self.in_project(AppleProject.CONFIG)},
-            "sources": self.sources(entitlements, native.registry is not None),
+            "sources": self.sources(entitlements),
             "dependencies": self.dependencies(native, extensions),
             "settings": {"base": settings, "configs": {"Release": release}},
             "scheme": {},

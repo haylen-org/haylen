@@ -13,6 +13,7 @@
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -60,3 +61,6 @@ void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
     return {};
 }
+
+// The consumer app links no native library.
+void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

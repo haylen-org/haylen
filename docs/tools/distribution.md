@@ -356,7 +356,7 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 | `app/` | The package, which the bundle carries as its resource `app`, or in the Release configuration the part of the protected release that ships with the app. |
 | `HaylenBootstrap.cpp` | The bootstrap of the app. In the Release configuration the content tool writes it from the key folder of the app, with its sealed content keys. In the Debug configuration it holds only a check that stops a release build of the development package. |
 | `swift/` | The [Swift helpers](../platform/plugins.md#swift-helpers) of the bridge, of plugin contexts and of screens, from the Apple SDK. |
-| `HaylenNativeSymbols.mm` | The table of the symbols of the static [native libraries](#native-libraries), when the app links any. |
+| `HaylenAppNativeLibraries.cpp` | The list of the static [native libraries](#native-libraries) with the symbols that Lua reaches, which is empty when the app links none. |
 | `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins, which the app links in. |
 | `extensions/<name>/` | The `Info.plist` and entitlements of each app extension of the plugins. |
 
@@ -432,6 +432,7 @@ The generated project holds:
 - `app/src/main/jniLibs/<abi>/`: the prebuilt native libraries of the app and its plugins.
 - `native/CMakeLists.txt`: the native code of the app, which the external native build of Gradle compiles for every ABI against the CMake package of the Android SDK of that ABI. It builds `haylen-app`, the library of the app that the activity loads in every configuration, from the sources of the `cpp` section of a C++ app or from the Lua player of the SDK, with the bootstrap in a release and the [engine parts](#engine-parts) of the plugins, and the native libraries of the app and its plugins that build from a CMake project.
 - `native/HaylenAppPlugins.cpp`: the list of the engine parts that the library links in, as [engine parts](#engine-parts) describe.
+- `native/HaylenAppNativeLibraries.cpp`: the list of the [native libraries](#native-libraries) that the library links statically, which is empty, since Android loads them at run time.
 - `asset-packs/<name>/`: the asset packs of a release, as [release builds](#release-builds) describe.
 - `local.properties`: the Android SDK and the CMake of this machine, which the external native build takes instead of an older CMake of the Android SDK.
 
@@ -481,7 +482,7 @@ The web backend generates the project of the site into `project/` of the product
 - The web module of every plugin with the files of its folder under `plugins/<id>/`, and `haylen-plugins.json`, which lists those plugins in load order.
 - The splash logo and `config.json`.
 - In the Debug configuration, `app.zip`, the zipped package that the runtime of the app plays.
-- The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the [engine parts](#engine-parts) of the plugins and their list `runtime/HaylenAppPlugins.cpp`, and with the protected release and the bootstrap of the app for a release.
+- The CMake project of the runtime of the app in `runtime/`, which `haylen_add_app` links against the web SDK with the pinned Emscripten in every configuration, with the [engine parts](#engine-parts) of the plugins and their list `runtime/HaylenAppPlugins.cpp`, with the empty list of the [native libraries](#native-libraries) that it links `runtime/HaylenAppNativeLibraries.cpp`, and with the protected release and the bootstrap of the app for a release.
 
 The viewport, the canvas and the styles of the page are choices of the app, which it changes through its own `index.html` and `loader.css` in `files`. Some files stay with the backend: `config.json` and `runtime/CMakeLists.txt` come from `haylen.json` and the contract of the runtime, and the link options of the runtime, the version of Emscripten and the minification of the scripts of a release come from the web SDK and the verification of releases, so `files` replaces none of them.
 
@@ -499,6 +500,7 @@ The desktop backend generates the CMake project of a Windows or Linux app from t
 | `app.cmake` | The values of `haylen.json` as `HAYLEN_APP_NAME`, `HAYLEN_APP_IDENTIFIER`, `HAYLEN_APP_VERSION`, `HAYLEN_APP_DESCRIPTION`, `HAYLEN_APP_COMPANY`, `HAYLEN_APP_COPYRIGHT`, `HAYLEN_APP_WEBSITE` and `HAYLEN_APP_EXECUTABLE`, the content and the native libraries that the app ships in `HAYLEN_APP_CONTENT` and `HAYLEN_APP_NATIVE`, the desktop SDK through `find_package(haylen)`, and the target `main` that `haylen_add_app` builds. |
 | `HaylenBootstrap.cpp` | In the Release configuration, the bootstrap of the app, which the executable compiles in. |
 | `HaylenAppPlugins.cpp` | The list of the [engine parts](#engine-parts) of the plugins, which `app.cmake` links into the executable. |
+| `HaylenAppNativeLibraries.cpp` | The list of the [native libraries](#native-libraries) that the executable links statically, which is empty, since a desktop app loads them at run time. |
 | `resources/` | On Windows, the icon, the resource script, the application manifest and `HaylenApp.h`, the values of `haylen.json` as strings of the resource script. On Linux, the desktop entry, the AppStream metainfo and the icons. |
 | `signing.cmake` | On Windows, the signing of the executable, the installer and the uninstaller, as [signing](#signing) describes. |
 | `links.iss` | On Windows, for an app whose plugins declare URL schemes, the registry entries that the installer adds for them. |
@@ -840,7 +842,7 @@ A CMake library builds against the CMake package of the SDK of the target, whose
 | --- | --- |
 | The player | The folder in `build/native/` of the product, which the player searches first through `--native`. |
 | macOS, Mac Catalyst | The backend builds a CMake library for every architecture of the product and joins them with `lipo`, or takes the file or the slice of an `.xcframework`, and the app embeds it in `Contents/Frameworks`, signed with the identity of the app. |
-| iOS, tvOS, visionOS | The same, into `Frameworks`, where a dynamic library becomes a framework with its own `Info.plist`. A static library links into the app, and `HaylenNativeSymbols.mm` keeps and registers the symbols that the entry lists. |
+| iOS, tvOS, visionOS | The same, into `Frameworks`, where a dynamic library becomes a framework with its own `Info.plist`. A static library links into the app, and `HaylenAppNativeLibraries.cpp` keeps and adds the symbols that the entry lists. |
 | Android | Prebuilt files go into `app/src/main/jniLibs/<abi>/`, and the external native build of Gradle builds a CMake library for every ABI. |
 | Windows | The folder of the native libraries of the product, which the project installs next to the executable. |
 | Linux | The same, installed into `lib/` next to the executable, whose `RUNPATH` is `$ORIGIN:$ORIGIN/lib`. |

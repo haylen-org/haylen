@@ -32,6 +32,7 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/platform/native/AppNativeLibraries.hpp"
 
 namespace haylen::bench {
 
@@ -252,3 +253,6 @@ void haylen::core::Application::configureProcess(haylen::core::PluginSet&) {}
 std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEntries() {
     return {};
 }
+
+// The benchmark links no native library.
+void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

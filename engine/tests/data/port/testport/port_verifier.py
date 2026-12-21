@@ -7,7 +7,7 @@ from testport.linked_parts import LinkedParts
 
 
 class PortVerifier:
-    """The checks that the backend of the test port adds to the verification of a built app: the executable is a file, the folder `app` next to it holds the staged package of the app file by file, and the executable registers every part of its plugins under the id of its plugin with each of its symbols."""
+    """The checks that the backend of the test port adds to the verification of a built app: the executable is a file, the folder `app` next to it holds the staged package of the app file by file, and the executable adds every part of its plugins under the id of its plugin with each of its symbols."""
 
     SOURCE = "test-port"
     CONTENT = "app"
@@ -35,7 +35,7 @@ class PortVerifier:
 
     @staticmethod
     def parts(parts: LinkedParts, executable: Path) -> list[VerificationCheck]:
-        """Finds the names that the registration of each part writes into the executable, the id of its plugin and its symbols."""
+        """Finds the names that the list of the native libraries writes into the executable for each part, the id of its plugin and its symbols."""
         if not parts.parts:
             return []
         binary = executable.read_bytes()
@@ -44,7 +44,7 @@ class PortVerifier:
             absent = [name for name in (part.owner, *part.symbols) if b"\0" + name.encode() + b"\0" not in binary]
             if absent:
                 names = ", ".join(f'"{name}"' for name in absent)
-                checks.append(VerificationCheck.failed("parts", f'The executable does not register {names} of the part of "{part.owner}", so the part was not linked.', PortVerifier.SOURCE))
+                checks.append(VerificationCheck.failed("parts", f'The executable does not add {names} of the part of "{part.owner}", so the part was not linked.', PortVerifier.SOURCE))
             else:
-                checks.append(VerificationCheck.passed("parts", f'The executable registers the part of "{part.owner}" with {len(part.symbols)} symbols.', PortVerifier.SOURCE))
+                checks.append(VerificationCheck.passed("parts", f'The executable adds the part of "{part.owner}" with {len(part.symbols)} symbols.', PortVerifier.SOURCE))
         return checks

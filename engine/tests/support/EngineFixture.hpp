@@ -18,6 +18,7 @@
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
+#include "haylen/platform/native/NativeLibraries.hpp"
 #include "platform/Process.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestDevice.hpp"
@@ -57,6 +58,9 @@ class EngineFixture {
 
         // The plugins of the contract that every engine of the fixture adds after the built-ins, as those that the executable of an app links in, while a fixture without them adds none.
         std::vector<core::AppPlugins::Entry> appPlugins{};
+
+        // Adds the native libraries that the executable of an app links in, while a fixture without them adds none.
+        std::function<void(platform::NativeLibraries&)> nativeLibraries{};
     };
 
     explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

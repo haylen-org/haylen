@@ -77,7 +77,7 @@ class DesktopProjectTest:
         project = self.prepare(fixture, app, target)
         values = (project / "app.cmake").read_text(encoding="utf-8")
 
-        assert 'target_sources(main PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp")' in values
+        assert 'target_sources(main PRIVATE "${CMAKE_CURRENT_LIST_DIR}/HaylenAppPlugins.cpp" "${CMAKE_CURRENT_LIST_DIR}/HaylenAppNativeLibraries.cpp")' in values
         assert "  set(BUILD_SHARED_LIBS OFF)" in values
         assert f"  add_subdirectory([[{(camera.resolve() / 'engine').as_posix()}]] [[haylen-plugins/camera-kit]])" in values
         assert "target_link_libraries(main PRIVATE haylen-plugin-camera-kit)" in values

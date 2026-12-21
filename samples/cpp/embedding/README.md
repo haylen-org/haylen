@@ -38,4 +38,5 @@ The project stages the package of the app in `package/` of its build tree, so `C
 | `src/EmbeddingApp.cpp` | The application, with its scene nested inside it, and `Application::create()`. |
 | `content/symbol.svg` | The symbol of Haylen that the scene draws. |
 | `CMakeLists.txt` | The CMake project of its own. |
+| `cmake/AppNativeLibraries.cpp` | The empty list of the native libraries that the CMake project links into the app, which the tooling writes for its own builds from the native libraries of `haylen.json`. |
 | `cmake/AppPlugins.cpp` | The empty list of the plugins of the contract that the CMake project links into the app, which the tooling writes for its own builds from the plugins of `haylen.json`. |

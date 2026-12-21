@@ -46,6 +46,7 @@
 #include "haylen/platform/GpuSurfaceKind.hpp"
 #include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/WindowProvider.hpp"
+#include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/port/Provision.hpp"
 #include "platform/NativeViews.hpp"
 #include "platform/NativeWindow.hpp"
@@ -811,3 +812,6 @@ std::span<const haylen::core::AppPlugins::Entry> haylen::core::AppPlugins::getEn
     static constexpr std::array<Entry, 1> kEntries{Entry{.id = "c-counter", .entry = &haylen_plugin_c_counter}};
     return kEntries;
 }
+
+// The program links no native library into its apps, whose tests load the test library at run time.
+void haylen::platform::AppNativeLibraries::add(haylen::platform::NativeLibraries&) {}

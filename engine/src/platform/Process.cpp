@@ -23,6 +23,10 @@ Process::Process(const Runtime& value) : bundledPackage(value.openBundledPackage
         appPlugins.assign(linked.begin(), linked.end());
     }
 
+    if (value.nativeLibraries) {
+        value.nativeLibraries(nativeLibraries);
+    }
+
     if (current != nullptr) {
         throw std::logic_error("A process of the player runs already. Start one process at a time.");
     }

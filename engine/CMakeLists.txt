@@ -1592,8 +1592,8 @@ endif()
 
 # The player runs any package: a folder or zip from the command line on desktop, or what the page loads through Module.haylen on the web. Every Android app links its own library, `haylen-app`, through `haylen_add_app`.
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
-  # The players of the SDK link no plugin of an app and load the libraries of the plugins that "--plugins" names.
-  add_executable(haylen src/core/AppPlugins.cpp)
+  # The players of the SDK link no plugin and no native library of an app and load the libraries of the plugins that "--plugins" names.
+  add_executable(haylen src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
   target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
   # The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own. The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
   if(EMSCRIPTEN)
@@ -1635,7 +1635,7 @@ if(HAYLEN_DESKTOP)
   haylen_enable_warnings(haylen-headless-player)
 endif()
 if(HAYLEN_BUILD_PLAYER AND HAYLEN_DESKTOP)
-  add_executable(haylen-headless src/core/AppPlugins.cpp)
+  add_executable(haylen-headless src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
   target_link_libraries(haylen-headless PRIVATE haylen::headless-player haylen::player)
   set_target_properties(haylen-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-headless)
@@ -1789,7 +1789,7 @@ elseif(HAYLEN_BUILD_TESTS AND HAYLEN_GPU_TESTS_ALONE)
   include("${CMAKE_CURRENT_LIST_DIR}/tests/gpu/gpu-tests.cmake")
   # The instrumented tests of the Android library `haylen` load the runtime with the Lua player from a library of their own, whose native methods and tree of accessibility they reach as the library of an app holds them.
   if(ANDROID)
-    add_library(haylen-android-tests SHARED src/core/AppPlugins.cpp)
+    add_library(haylen-android-tests SHARED src/core/AppPlugins.cpp src/platform/native/AppNativeLibraries.cpp)
     target_link_libraries(haylen-android-tests PRIVATE haylen::runtime haylen::player)
     haylen_enable_warnings(haylen-android-tests)
   endif()

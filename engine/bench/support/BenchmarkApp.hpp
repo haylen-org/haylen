@@ -10,6 +10,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/native/NativeLibraries.hpp"
 #include "platform/Process.hpp"
 #include "platform/headless/HeadlessDevice.hpp"
 
@@ -34,6 +35,7 @@ class BenchmarkApp final {
   private:
     static void configureProcess(core::PluginSet& set);
     [[nodiscard]] static std::span<const core::AppPlugins::Entry> getAppPlugins();
+    static void addNativeLibraries(platform::NativeLibraries& libraries);
 
     platform::HeadlessDevice device;
     std::unique_ptr<platform::Process> process;
