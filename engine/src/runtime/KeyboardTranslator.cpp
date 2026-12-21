@@ -20,6 +20,15 @@ std::vector<Event> KeyboardTranslator::translate(const Event& event) {
         case TextInput::Action::Cancel:
             press(events, input::Key::Escape);
             break;
+        case TextInput::Action::PreviousChoice:
+            press(events, input::Key::Up);
+            break;
+        case TextInput::Action::NextChoice:
+            press(events, input::Key::Down);
+            break;
+        case TextInput::Action::Choose:
+            press(events, input::Key::Enter);
+            break;
         case TextInput::Action::Dismissed:
             break;
         }

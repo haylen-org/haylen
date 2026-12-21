@@ -16,6 +16,7 @@ using haylen::platform::TextInput;
     std::uint64_t field;
     std::uint64_t revision;
     BOOL multiline;
+    BOOL choosing;
     BOOL applying;
     NSMenu* menu;
     std::uint64_t menuField;
@@ -78,6 +79,7 @@ using haylen::platform::TextInput;
     const CGRect bounds = haylen::platform::apple::TextInput::toPoints(value.bounds);
     self.frame = NSMakeRect(bounds.origin.x, host.bounds.size.height - bounds.origin.y - bounds.size.height, std::max<CGFloat>(bounds.size.width, 1.0), std::max<CGFloat>(bounds.size.height, 1.0));
     multiline = value.options.keyboard == TextInput::Keyboard::Multiline;
+    choosing = value.options.choosing;
 
     // Passwords type with Roman input sources only, like secure text fields.
     const BOOL secure = value.options.keyboard == TextInput::Keyboard::Password;
@@ -241,7 +243,19 @@ using haylen::platform::TextInput;
 }
 
 // Return submits a single line and breaks a text area, tab moves on, escape cancels, and the text never takes a tab.
+// While the UI shows a list of choices at the caret, the arrows move in it and the return and tab keys accept the chosen one, so the field leaves them to the UI.
 - (BOOL)textView:(NSTextView*)textView doCommandBySelector:(SEL)command {
+    if (choosing && (command == @selector(moveUp:) || command == @selector(moveDown:))) {
+        const TextInput::Action action = command == @selector(moveUp:) ? TextInput::Action::PreviousChoice : TextInput::Action::NextChoice;
+        BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, action); });
+        return YES;
+    }
+
+    if (choosing && (command == @selector(insertNewline:) || command == @selector(insertTab:))) {
+        BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, TextInput::Action::Choose); });
+        return YES;
+    }
+
     if (command == @selector(insertNewline:) && !multiline) {
         BoundaryGuard::run(__func__, [&] { haylen::platform::apple::TextInput::act(field, TextInput::Action::Submit); });
         return YES;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b0112635b89bf5a8e4473525cbefa818674064462890a06d62748542b9228618`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7c576847984524d74b34e870f7ce7efa0f27a9ac5c56da31dd99fff2bac08401`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -558,7 +558,7 @@ enum HaylenPlatformEventQueueType { HAYLEN_PLATFORM_EVENT_QUEUE_TYPE_KEY_DOWN = 
 enum HaylenPlatformEventQueueMouseButton { HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_LEFT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_RIGHT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_MOUSE_BUTTON_MIDDLE = 2 };
 
 // How a native text field ended its editing.
-enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3 };
+enum HaylenPlatformEventQueueTextAction { HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_SUBMIT = 0, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT = 1, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CANCEL = 2, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_DISMISSED = 3, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_PREVIOUS_CHOICE = 4, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_NEXT_CHOICE = 5, HAYLEN_PLATFORM_EVENT_QUEUE_TEXT_ACTION_CHOOSE = 6 };
 
 // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
 typedef struct HaylenPlatformEventQueuePen {
@@ -961,6 +961,7 @@ typedef struct HaylenPlatformTextInputField {
     uint32_t contentType;
     uint64_t form;
     int32_t windowStart;
+    bool choosing;
 } HaylenPlatformTextInputField;
 
 // The id of the type of `HaylenPlatformTextInputField`, the hash of `haylen.platform.TextInput.Field`.

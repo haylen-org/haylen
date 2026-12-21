@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7a88ef1d5a92e5fb3977dd1412b3770bf5ef58e6c368b2e04d60905bd3b935e1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0a2214e6c2d17fef9a5ae67fe252d4e1ce5da79e159d2d1fc1ef81ac662c113a`.
 #pragma once
 
 #include <array>
@@ -98,6 +98,7 @@ class TextInputClient final {
         TextInputClient::ContentType contentType{};
         std::uint64_t form{};
         std::int32_t windowStart{};
+        bool choosing{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformTextInputField toC(const Field& value) noexcept {
@@ -119,6 +120,7 @@ class TextInputClient final {
             result.contentType = static_cast<std::uint32_t>(value.contentType);
             result.form = value.form;
             result.windowStart = value.windowStart;
+            result.choosing = value.choosing;
             return result;
         }
         [[nodiscard]] static Field fromC(const HaylenPlatformTextInputField& value) noexcept {
@@ -138,6 +140,7 @@ class TextInputClient final {
             result.contentType = static_cast<TextInputClient::ContentType>(value.contentType);
             result.form = value.form;
             result.windowStart = value.windowStart;
+            result.choosing = value.choosing;
             result.next = value.header.next;
             return result;
         }

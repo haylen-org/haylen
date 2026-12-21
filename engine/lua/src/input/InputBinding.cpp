@@ -531,7 +531,7 @@ template <typename Enum> void InputBinding::readChoice(lua_State* L, const char*
     lua_pop(L, 1);
 }
 
-// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType})`, where the place is in design coordinates, and follows it on every later call.
+// Starts editing the text field the app draws itself with `editText({text, selectionStart, selectionEnd, x, y, width, height, keyboard, returnKey, autocapitalize, autocorrect, maxLength, contentType, choosing})`, where the place is in design coordinates, and follows it on every later call.
 int InputBinding::editText(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTextFieldOptions});
@@ -569,6 +569,7 @@ int InputBinding::editText(lua_State* L) {
     fields.read("autocorrect", state.options.autocorrect);
     fields.read("maxLength", state.options.maxLength);
     readChoice(L, "contentType", state.options.contentType);
+    fields.read("choosing", state.options.choosing);
     lua::Runtime::getEngine(L).getService<haylen::input::AppTextField>().edit(std::move(state));
     return 0;
 }

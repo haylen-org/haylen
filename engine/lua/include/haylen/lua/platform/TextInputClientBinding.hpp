@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b72cb0a1378b8816a2572a1b835006fa2b77db63013823e4e9aee444e205c9ee`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4bf03c7c0e5ef660f0df8964eb4159e7c983961e904a7cd6db6333d38f9cbf60`.
 #pragma once
 
 #include <array>
@@ -206,6 +206,11 @@ class TextInputClientBinding final {
         lua_getfield(L, table, "windowStart");
         if (!lua_isnil(L, -1)) {
             result.windowStart = haylen::lua::Stack::read<std::int32_t>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "choosing");
+        if (!lua_isnil(L, -1)) {
+            result.choosing = haylen::lua::Stack::read<bool>(L, -1);
         }
         lua_pop(L, 1);
         return result;

@@ -27,7 +27,7 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
     static_assert(static_cast<int>(EventQueueClient::Type::TextAutofilled) == static_cast<int>(Event::Type::TextAutofilled));
     static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
-    static_assert(static_cast<int>(EventQueueClient::TextAction::Dismissed) == static_cast<int>(TextInput::Action::Dismissed));
+    static_assert(static_cast<int>(EventQueueClient::TextAction::Choose) == static_cast<int>(TextInput::Action::Choose));
     static_assert(static_cast<int>(TextInputClient::EditCommand::SelectAll) == static_cast<int>(TextInput::EditCommand::SelectAll));
     static_assert(static_cast<int>(SystemStateClient::MemoryLevel::Critical) == static_cast<int>(Event::MemoryLevel::Critical));
     requireKnown(value.type, "type");

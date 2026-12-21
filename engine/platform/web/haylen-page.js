@@ -2174,10 +2174,19 @@ class HaylenTextFields {
         this.page.callEngine("haylen_web_text_edited", ["number", "number", "string", "number", "number", "number", "number"], values);
     }
 
-    // Actions are 0 for submit, 1 for next, 2 for cancel and 3 for a keyboard the user closed.
+    // Actions are 0 for submit, 1 for next, 2 for cancel, 3 for a keyboard the user closed, and, while the field chooses in the list at its caret, 4 and 5 for the arrows that move up and down in it and 6 for the return and tab keys that accept the chosen choice.
     static readAction(event, field) {
         if (event.type !== "keydown" || event.isComposing || event.keyCode === 229) {
             return -1;
+        }
+
+        const plain = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+        if (field.choosing && plain && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+            return event.key === "ArrowUp" ? 4 : 5;
+        }
+
+        if (field.choosing && plain && (event.key === "Enter" || event.key === "Tab")) {
+            return 6;
         }
 
         return event.key === "Enter" && !field.multiline ? 0 : event.key === "Tab" ? 1 : event.key === "Escape" ? 2 : -1;

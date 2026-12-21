@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `adb0632e3ffa2a0f385d4459cf48f71ca58f59dbf540fc536406e4773a1ef593`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `59ce6af0512a615244c0698f2fb747677bced7ae0714941ddcab0f4e90fa56f6`.
 #pragma once
 
 #include <array>
@@ -73,6 +73,9 @@ class EventQueueClient final {
         Next,
         Cancel,
         Dismissed,
+        PreviousChoice,
+        NextChoice,
+        Choose,
     };
 
     // What a pen reports besides its place, which a platform or a pen that does not report a value leaves at rest.
@@ -300,7 +303,7 @@ template <> struct EnumNames<haylen::platform::EventQueueClient::MouseButton> : 
 };
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::TextAction> : EnumTable<haylen::platform::EventQueueClient::TextAction> {
-    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
+    static constexpr std::array<Entry, 7> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}}};
 };
 
 } // namespace haylen::core

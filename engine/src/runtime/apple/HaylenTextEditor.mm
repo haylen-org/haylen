@@ -276,6 +276,7 @@ using haylen::platform::TextInput;
     const CGRect frame = haylen::platform::apple::TextInput::toPoints(value.bounds);
     view.frame = CGRectMake(frame.origin.x, frame.origin.y, std::max<CGFloat>(frame.size.width, 1.0), std::max<CGFloat>(frame.size.height, 1.0));
     maxLength = value.options.maxLength;
+    _choosing = value.options.choosing;
     const BOOL reconfigured = [HaylenTextEditor configure:view options:value.options];
 
     if (!editing || value.id != field || value.revision != revision) {

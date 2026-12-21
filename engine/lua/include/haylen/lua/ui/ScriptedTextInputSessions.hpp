@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d9e7c77fd713f1e50236011f8e9792b6c86580efb280e5c22ddad6ff1f6c4da4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8f1d2316784add0a92a26074a2986d6c1e09e16eba6bbc9dafc82abda6844104`.
 #pragma once
 
 #include <lua.hpp>
@@ -61,7 +61,7 @@ class ScriptedTextInputSessions final : public haylen::ui::TextInputSessionsProv
 
   private:
     static void pushPlatformTextInputField(lua_State* L, const haylen::platform::TextInputClient::Field& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 16);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.revision);
@@ -92,6 +92,8 @@ class ScriptedTextInputSessions final : public haylen::ui::TextInputSessionsProv
         lua_setfield(L, -2, "form");
         haylen::lua::Stack::push(L, value.windowStart);
         lua_setfield(L, -2, "windowStart");
+        haylen::lua::Stack::push(L, value.choosing);
+        lua_setfield(L, -2, "choosing");
     }
 };
 

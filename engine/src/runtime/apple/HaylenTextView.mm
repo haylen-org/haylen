@@ -5,16 +5,42 @@
 
 @implementation HaylenTextView
 
+// While the UI shows a list of choices at the caret, the arrows of a hardware keyboard move in it and the return and tab keys accept the chosen one.
 - (NSArray<UIKeyCommand*>*)keyCommands {
-    UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
     UIKeyCommand* escape = [UIKeyCommand keyCommandWithInput:UIKeyInputEscape modifierFlags:0 action:@selector(cancel:)];
-    tab.wantsPriorityOverSystemBehavior = YES;
     escape.wantsPriorityOverSystemBehavior = YES;
-    return @[ tab, escape ];
+    if (!self.editor.choosing) {
+        UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(next:)];
+        tab.wantsPriorityOverSystemBehavior = YES;
+        return @[ tab, escape ];
+    }
+
+    UIKeyCommand* up = [UIKeyCommand keyCommandWithInput:UIKeyInputUpArrow modifierFlags:0 action:@selector(previousChoice:)];
+    UIKeyCommand* down = [UIKeyCommand keyCommandWithInput:UIKeyInputDownArrow modifierFlags:0 action:@selector(nextChoice:)];
+    UIKeyCommand* tab = [UIKeyCommand keyCommandWithInput:@"\t" modifierFlags:0 action:@selector(choose:)];
+    UIKeyCommand* enter = [UIKeyCommand keyCommandWithInput:@"\r" modifierFlags:0 action:@selector(choose:)];
+    NSArray<UIKeyCommand*>* commands = @[ up, down, tab, enter, escape ];
+    for (UIKeyCommand* command in commands) {
+        command.wantsPriorityOverSystemBehavior = YES;
+    }
+
+    return commands;
 }
 
 - (void)next:(UIKeyCommand*)command {
     [self.editor act:haylen::platform::TextInput::Action::Next];
+}
+
+- (void)previousChoice:(UIKeyCommand*)command {
+    [self.editor act:haylen::platform::TextInput::Action::PreviousChoice];
+}
+
+- (void)nextChoice:(UIKeyCommand*)command {
+    [self.editor act:haylen::platform::TextInput::Action::NextChoice];
+}
+
+- (void)choose:(UIKeyCommand*)command {
+    [self.editor act:haylen::platform::TextInput::Action::Choose];
 }
 
 - (void)cancel:(UIKeyCommand*)command {

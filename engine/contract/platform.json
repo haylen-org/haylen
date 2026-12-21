@@ -1890,7 +1890,10 @@
             {"name": "submit", "documentation": "The person submitted the text."},
             {"name": "next", "documentation": "The person moved to the next field."},
             {"name": "cancel", "documentation": "The person cancelled the editing."},
-            {"name": "dismissed", "documentation": "The keyboard closed without an action."}
+            {"name": "dismissed", "documentation": "The keyboard closed without an action."},
+            {"name": "previousChoice", "documentation": "The person moved to the choice above in the list at the caret of a field that chooses."},
+            {"name": "nextChoice", "documentation": "The person moved to the choice below in the list at the caret of a field that chooses."},
+            {"name": "choose", "documentation": "The person accepted the chosen choice of the list at the caret of a field that chooses."}
           ]
         }
       ],
@@ -2877,7 +2880,8 @@
             {"name": "maxLength", "type": "i32", "documentation": "The most code points the field takes, or 0 without a limit."},
             {"name": "contentType", "type": "enum<ContentType>", "documentation": "What the field holds, which the system fills and keeps."},
             {"name": "form", "type": "u64", "documentation": "The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form."},
-            {"name": "windowStart", "type": "i32", "documentation": "The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text."}
+            {"name": "windowStart", "type": "i32", "documentation": "The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text."},
+            {"name": "choosing", "type": "bool", "documentation": "Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field sends the arrow keys up and down as `previousChoice` and `nextChoice` and the return and tab keys as `choose`, and the escape key as `cancel`, instead of acting on them."}
           ]
         }
       ],

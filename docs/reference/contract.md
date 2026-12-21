@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 111 of the contract.
+The engine follows version 112 of the contract.
 
 ## The context content
 
@@ -2967,6 +2967,9 @@ How a native text field ended its editing.
 | `next` | The person moved to the next field. |
 | `cancel` | The person cancelled the editing. |
 | `dismissed` | The keyboard closed without an action. |
+| `previousChoice` | The person moved to the choice above in the list at the caret of a field that chooses. |
+| `nextChoice` | The person moved to the choice below in the list at the caret of a field that chooses. |
+| `choose` | The person accepted the chosen choice of the list at the caret of a field that chooses. |
 
 #### The struct `EventQueue.Pen` of platform
 
@@ -3631,6 +3634,7 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `contentType` | `enum<ContentType>` | What the field holds, which the system fills and keeps. |
 | `form` | `u64` | The form of the field, which the system fills and keeps together with the other fields of the form, or 0 for a field of no form. |
 | `windowStart` | `i32` | The code point of the document where the text of the field starts, when the field shows a window of the paragraphs of a longer document, or 0 for a field that shows its whole text. |
+| `choosing` | `bool` | Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field sends the arrow keys up and down as `previousChoice` and `nextChoice` and the return and tab keys as `choose`, and the escape key as `cancel`, instead of acting on them. |
 
 ### `haylen.platform.Outputs`
 

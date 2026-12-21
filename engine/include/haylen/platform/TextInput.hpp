@@ -73,12 +73,15 @@ class TextInput {
         SelectAll,
     };
 
-    // What the user asks for with the return, tab and escape keys, or by closing the keyboard.
+    // What the user asks for with the return, tab and escape keys, or by closing the keyboard, and, while the field chooses, with the arrow keys that move in the list of choices at the caret and the return and tab keys that accept the chosen one.
     enum class Action : std::uint8_t {
         Submit,
         Next,
         Cancel,
         Dismissed,
+        PreviousChoice,
+        NextChoice,
+        Choose,
     };
 
     struct Options {
@@ -88,6 +91,9 @@ class TextInput {
         bool autocorrect = false;
         int maxLength = 0;
         ContentType contentType = ContentType::None;
+
+        // Whether the UI shows a list of choices at the caret, such as the suggestions of a code editor, so the field leaves the arrow keys, the return key and the tab key to it.
+        bool choosing = false;
 
         [[nodiscard]] bool operator==(const Options&) const noexcept = default;
     };
@@ -234,7 +240,7 @@ template <> struct EnumNames<haylen::platform::TextInput::EditCommand> : EnumTab
 };
 
 template <> struct EnumNames<platform::TextInput::Action> : EnumTable<platform::TextInput::Action> {
-    static constexpr std::array<Entry, 4> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}}};
+    static constexpr std::array<Entry, 7> kNames{{{"submit", Value::Submit}, {"next", Value::Next}, {"cancel", Value::Cancel}, {"dismissed", Value::Dismissed}, {"previousChoice", Value::PreviousChoice}, {"nextChoice", Value::NextChoice}, {"choose", Value::Choose}}};
 };
 
 } // namespace haylen::core

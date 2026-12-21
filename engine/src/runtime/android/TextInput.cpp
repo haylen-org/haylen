@@ -91,7 +91,7 @@ core::Json TextInput::toJson(const Field& value) {
     const float scale = NativeWindow::getScale();
     const Options& options = value.options;
     return {
-        {"id", value.id}, {"revision", value.revision}, {"text", value.text}, {"selectionStart", value.selectionStart}, {"selectionEnd", value.selectionEnd}, {"x", std::lround(value.bounds.x / scale)}, {"y", std::lround(value.bounds.y / scale)}, {"width", std::lround(value.bounds.width / scale)}, {"height", std::lround(value.bounds.height / scale)}, {"keyboard", static_cast<int>(options.keyboard)}, {"returnKey", static_cast<int>(options.returnKey)}, {"capitalization", static_cast<int>(options.capitalization)}, {"autocorrect", options.autocorrect}, {"maxLength", options.maxLength}, {"contentType", static_cast<int>(options.contentType)}, {"form", value.form},
+        {"id", value.id}, {"revision", value.revision}, {"text", value.text}, {"selectionStart", value.selectionStart}, {"selectionEnd", value.selectionEnd}, {"x", std::lround(value.bounds.x / scale)}, {"y", std::lround(value.bounds.y / scale)}, {"width", std::lround(value.bounds.width / scale)}, {"height", std::lround(value.bounds.height / scale)}, {"keyboard", static_cast<int>(options.keyboard)}, {"returnKey", static_cast<int>(options.returnKey)}, {"capitalization", static_cast<int>(options.capitalization)}, {"autocorrect", options.autocorrect}, {"maxLength", options.maxLength}, {"contentType", static_cast<int>(options.contentType)}, {"form", value.form}, {"choosing", options.choosing},
     };
 }
 

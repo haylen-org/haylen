@@ -7,7 +7,7 @@
 
 @class HaylenTextEditor;
 
-// The hidden text view that edits a focused text area on iOS and Mac Catalyst. It turns tab and escape of a hardware keyboard into actions of its editor.
+// The hidden text view that edits a focused text area on iOS and Mac Catalyst. It turns tab and escape of a hardware keyboard into actions of its editor, and while its editor chooses, the arrows up and down and the return key too.
 @interface HaylenTextView : UITextView
 
 @property(nonatomic, weak) HaylenTextEditor* editor;

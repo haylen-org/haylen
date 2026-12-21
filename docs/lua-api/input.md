@@ -1251,6 +1251,7 @@ Starts editing the text field of the app, or follows it when it changes or moves
 | `autocorrect` | boolean | `false` | Lets the on-screen keyboard correct words and offer suggestions in its bar. |
 | `maxLength` | integer | `0` | The most code points the field takes, or `0` for no limit. |
 | `contentType` | string | `'none'` | What the field holds, so the password and autofill services of the system offer to fill it: `'none'`, `'username'`, `'password'`, `'newPassword'`, `'oneTimeCode'`, `'email'`, `'phone'`, `'name'`, `'givenName'`, `'familyName'`, `'streetAddress'`, `'postalCode'`, `'city'`, `'country'`, `'creditCardNumber'`, `'creditCardExpiration'`, `'creditCardSecurityCode'` or `'url'`. |
+| `choosing` | boolean | `false` | Tells the native field that the app shows a list of choices at the caret, such as the suggestions of a field that completes words. The field then reports the arrow keys up and down as the actions `'previousChoice'` and `'nextChoice'` and the return and tab keys as `'choose'`, instead of acting on them, so the app moves through its list and takes a choice. |
 
 A missing text raises `A text field needs its "text" as a string.`. A bad selection raises `The selection of a text field must run from 0 to the length of its text, with "selectionStart" not past "selectionEnd".`. An unknown name raises `The option "<option>" of a text field must be <names>.`, and an unknown key raises `Unknown option "<key>".`.
 
@@ -2591,7 +2592,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, positive to the left and up. They are in points of the screen when `precise` is `true`, as a trackpad reports them, and in steps of a wheel otherwise. |
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
-| `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'` or `'dismissed'`. |
+| `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'`, `'dismissed'`, or `'previousChoice'`, `'nextChoice'` and `'choose'` while the field of the app is `choosing`. |
 | `'textCommand'` | The field `field` is the id of the text field, and `command` is the command that the person picked in the edit menu of the system: `'cut'`, `'copy'`, `'paste'` or `'selectAll'`. |
 | `'textAutofilled'` | The field `field` is the id of the text field, and `text` is the whole value that the system filled into it from what it keeps, such as a saved password. The field may not be editing. |
 | `'mouseEnter'`, `'mouseLeave'` | No other fields, but the field `pen` for a pen that comes near the screen or leaves it. |

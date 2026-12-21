@@ -23,6 +23,9 @@ final class HaylenEditText extends EditText {
     private static final int ACTION_NEXT = 1;
     private static final int ACTION_CANCEL = 2;
     private static final int ACTION_DISMISSED = 3;
+    private static final int ACTION_PREVIOUS_CHOICE = 4;
+    private static final int ACTION_NEXT_CHOICE = 5;
+    private static final int ACTION_CHOOSE = 6;
     private static final int KEYBOARD_MULTILINE = 1;
     private static final int KEYBOARD_NUMBER = 2;
     private static final int KEYBOARD_DECIMAL = 3;
@@ -38,6 +41,7 @@ final class HaylenEditText extends EditText {
     private long field;
     private long revision;
     private boolean multiline;
+    private boolean choosing;
     private boolean editing;
     private boolean applying;
     private boolean reportPending;
@@ -89,6 +93,7 @@ final class HaylenEditText extends EditText {
         field = value.optLong("id");
         revision = value.optLong("revision");
         multiline = value.optInt("keyboard") == KEYBOARD_MULTILINE;
+        choosing = value.optBoolean("choosing");
         int type = inputType(value);
         if (getInputType() != type) {
             setInputType(type);
@@ -109,6 +114,7 @@ final class HaylenEditText extends EditText {
     void update(JSONObject value, boolean keyboardShown) {
         place(value);
         limit(value);
+        choosing = value.optBoolean("choosing");
 
         if (!hasFocus()) {
             requestFocus();
@@ -218,10 +224,17 @@ final class HaylenEditText extends EditText {
         typed.accept(field, text);
     }
 
-    // Hardware keyboards press tab to move on, escape to cancel and return to submit a single line.
+    // Hardware keyboards press tab to move on, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one.
     private boolean onEditKey(int code, KeyEvent event) {
         int action = -1;
-        if (code == KeyEvent.KEYCODE_TAB) {
+        boolean accepts = code == KeyEvent.KEYCODE_TAB || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (choosing && code == KeyEvent.KEYCODE_DPAD_UP) {
+            action = ACTION_PREVIOUS_CHOICE;
+        } else if (choosing && code == KeyEvent.KEYCODE_DPAD_DOWN) {
+            action = ACTION_NEXT_CHOICE;
+        } else if (choosing && accepts) {
+            action = ACTION_CHOOSE;
+        } else if (code == KeyEvent.KEYCODE_TAB) {
             action = ACTION_NEXT;
         } else if (code == KeyEvent.KEYCODE_ESCAPE) {
             action = ACTION_CANCEL;
