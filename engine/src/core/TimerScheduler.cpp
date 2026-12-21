@@ -1,11 +1,15 @@
 #include "haylen/core/TimerScheduler.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <iterator>
 #include <stdexcept>
 #include <utility>
+
+#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::core {
 
@@ -149,6 +153,69 @@ void TimerScheduler::fire(const FrameClock& clock) {
     }
 
     finishUpdate();
+}
+
+void TimerScheduler::advance(float seconds) {
+    if (!std::isfinite(seconds) || seconds < 0.0F) {
+        throw std::invalid_argument("A timer scheduler advances by a finite number of seconds of 0 or more.");
+    }
+
+    // A clock whose one fixed step is the step of the simulation hands every timer the whole step.
+    FrameClock step(seconds, seconds, 1);
+    step.advance(seconds);
+    count(step);
+    fire(step);
+}
+
+void TimerScheduler::requireIdle() const {
+    if (updating) {
+        throw std::logic_error("A timer scheduler saves and restores its timers between its updates, never from the callback of a timer.");
+    }
+}
+
+void TimerScheduler::save(State& state) const {
+    requireIdle();
+    state.timers.clear();
+    for (const std::shared_ptr<Timer>& timer : timers) {
+        if (!timer->isEnded()) {
+            state.timers.push_back({.timer = timer, .interval = timer->interval, .remaining = timer->remaining, .repeatsLeft = timer->repeatsLeft, .paused = timer->paused});
+        }
+    }
+}
+
+// The timers that started after the state end, and the ones of the state run again as they were, also the ones that fired their last time or were cancelled since then.
+void TimerScheduler::restore(const State& state) {
+    requireIdle();
+    for (const std::shared_ptr<Timer>& timer : timers) {
+        timer->cancelled = true;
+    }
+
+    timers.clear();
+    for (const State::Entry& entry : state.timers) {
+        Timer& timer = *entry.timer;
+        timer.interval = entry.interval;
+        timer.remaining = entry.remaining;
+        timer.repeatsLeft = entry.repeatsLeft;
+        timer.paused = entry.paused;
+        timer.cancelled = false;
+        timers.push_back(entry.timer);
+    }
+}
+
+std::uint64_t TimerScheduler::computeStateHash() const {
+    Fnv1a<std::uint64_t> hash;
+    for (const std::shared_ptr<Timer>& timer : timers) {
+        if (timer->isEnded()) {
+            continue;
+        }
+
+        hash.mix(std::bit_cast<std::uint32_t>(timer->interval));
+        hash.mix(std::bit_cast<std::uint32_t>(timer->remaining));
+        hash.mix(static_cast<std::uint64_t>(static_cast<std::int64_t>(timer->repeatsLeft)));
+        hash.mix(timer->paused ? 1U : 0U);
+    }
+
+    return hash.getValue();
 }
 
 bool TimerScheduler::isRunning(const Timer& timer, const FrameClock& clock) {

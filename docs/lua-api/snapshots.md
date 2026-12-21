@@ -29,7 +29,7 @@ print(game.score) -- 0
 
 ### snapshots.add(name, part, options)
 
-Adds the table `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part keeps its own states, so it can save what lives outside Lua, such as a physics world. It holds these methods.
+Adds `part` as a part named `name` and returns a [`Connection`](signal.md#connection). The part is either an object of the engine that keeps its own states, such as the [`TimerScheduler`](timer.md#timerscheduler) of a simulation, which the part holds while it lives, or a table that keeps its own states, so it can save what lives outside Lua. Such a table holds these methods.
 
 | Method | Meaning |
 | --- | --- |
@@ -185,4 +185,5 @@ end)
 | `The state "<name>" of the snapshots nests its tables deeper than 32 levels at "<path>", or holds a table inside itself.` | The tables of the state nest too deep or form a cycle. |
 | `The state "<name>" of the snapshots keeps at most 1024 steps. Discard the steps that no restore needs.` | A state of `snapshots.addTable` got a new step while it keeps 1024. |
 | `The state "<name>" of the snapshots keeps nothing of the step <step>.` | A state of `snapshots.addTable` holds no copy of the step that a restore asked for. |
+| `bad argument #2 to 'add' (a table of methods or an object that keeps its own states expected, got <type>)` | The part of `snapshots.add` is a userdata of a type that keeps no states, such as a `Timer`. |
 | `bad argument #<n> to '<function>' (<type> expected, got <type>)` | An argument has the wrong type, such as a name that is not a string, a part that is not a table or a step that is not an integer. |

@@ -9,12 +9,17 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonBytes.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Snapshots.hpp"
+#include "haylen/core/StatePart.hpp"
 #include "haylen/core/TimerScheduler.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Utf8.hpp"
 
 namespace haylen::core {
@@ -354,6 +359,41 @@ TEST_F(TimerSchedulerTest, AConnectionScopeCancelsItsTimers) {
     step(0.5);
     EXPECT_EQ(calls, 1);
     EXPECT_FALSE(connection.isConnected());
+}
+
+// A scheduler of a simulation runs by its steps, and a restore of the snapshots brings back the timers of a step, the ones that fired their last time since then included, and ends the ones that started later.
+TEST_F(TimerSchedulerTest, RestoresTheTimersOfAStepOfASimulation) {
+    TypeRegistry types;
+    FrameQueue queue;
+    EventBus events(types, queue);
+    Snapshots snapshots(events);
+    StatePart<TimerScheduler> part(timers);
+    snapshots.add("timers", part.getClient());
+
+    std::vector<int> fired;
+    timers.after(0.25F, [&] { fired.push_back(1); });
+    const Connection repeating = timers.every(0.1F, [&] { fired.push_back(2); }, 2);
+    const std::uint64_t start = snapshots.save(0);
+    timers.advance(0.1F);
+    timers.advance(0.1F);
+    const Connection later = timers.after(1.0F, [&] { fired.push_back(3); });
+    timers.advance(0.1F);
+    EXPECT_EQ(fired, (std::vector<int>{2, 2, 1}));
+    EXPECT_FALSE(repeating.isConnected());
+
+    snapshots.restore(0);
+    EXPECT_TRUE(repeating.isConnected());
+    EXPECT_FALSE(later.isConnected());
+    EXPECT_EQ(snapshots.save(0), start);
+
+    fired.clear();
+    for (int index = 0; index < 3; ++index) {
+        timers.advance(0.1F);
+    }
+
+    EXPECT_EQ(fired, (std::vector<int>{2, 2, 1}));
+    EXPECT_NE(snapshots.save(1), start);
+    EXPECT_THROW(timers.advance(-1.0F), std::invalid_argument);
 }
 
 TEST(Utf8Test, DecodesValidSequences) {

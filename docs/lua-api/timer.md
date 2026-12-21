@@ -65,6 +65,18 @@ async.spawn(function()
 end)
 ```
 
+### timer.newScheduler()
+
+Makes a [`TimerScheduler`](#timerscheduler), the timers of a simulation that runs its own steps, such as a match between players. Its timers count only the seconds that [`scheduler:advance`](#scheduleradvanceseconds) hands them in each step, never the frames, so the timers of every player fire in the same step. The scheduler joins the snapshots with [`snapshots.add`](snapshots.md#snapshotsaddname-part-options), so a restore of a step brings its timers back, also the ones that fired their last time or were cancelled since then.
+
+```lua
+local timer = require('haylen.timer')
+local snapshots = require('haylen.snapshots')
+
+local timers = timer.newScheduler()
+snapshots.add('timers', timers)
+```
+
 ### How timers run
 
 - Timers advance once per frame, after the fixed steps and before tweens and the scene update.
@@ -150,6 +162,51 @@ local warning = timer.after(10, function() print('Hurry up.') end)
 warning:cancel()
 ```
 
+## TimerScheduler
+
+A `TimerScheduler`, named `haylen.TimerScheduler` in messages, holds the timers of a simulation that [`timer.newScheduler`](#timernewscheduler) makes. Its timers take the [options](#options) of the module, and those without an `owner` belong to the scheduler, so they end once nothing holds it. The simulation decides when its steps run, so its steps count as the steps of a game that is not paused at a time scale of `1`, and a timer whose process mode is `whenPaused` or `disabled` never runs there. A scheduler offers no `waitAsync`, since the snapshots cannot take back the place where a coroutine waits.
+
+### scheduler:after(seconds, callback, options)
+
+Calls `callback` once, in the first step where at least `seconds` have passed, as [`timer.after`](#timerafterseconds-callback-options) does on frames. Returns the [`Timer`](#timer) handle of the timer.
+
+```lua
+timers:after(1.5, function()
+    match.state.shieldUp = false
+end)
+```
+
+### scheduler:every(seconds, callback, options)
+
+Calls `callback` every `seconds` of the steps, as [`timer.every`](#timereveryseconds-callback-options) does on frames. Returns the [`Timer`](#timer) handle of the timer.
+
+```lua
+timers:every(2, function()
+    match:spawnWave()
+end, {count = 5})
+```
+
+### scheduler:advance(seconds)
+
+Counts the seconds of one step and calls the timers that are due, in the order their time ran out. Call it once in each step of the simulation, also in the steps that play again after a restore. Seconds that are negative or not finite raise an error.
+
+```lua
+function match:step(inputs)
+    self.timers:advance(1 / 60)
+    self:move(inputs)
+end
+```
+
+### Properties
+
+#### scheduler.size
+
+Read-only integer with the timers of the scheduler that have not ended yet.
+
+```lua
+print(timers.size)
+```
+
 ## Errors
 
 | Message | Cause |
@@ -163,6 +220,8 @@ warning:cancel()
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` is another type. |
 | `A repeating timer needs a positive count, or a negative count to repeat until it is cancelled.` | The option `count` of `timer.every` is `0`. |
 | `A timer needs a finite number of seconds.` | The `seconds` of `timer.after` or `timer.every` is NaN or infinite. |
+| `A timer scheduler advances by a finite number of seconds of 0 or more.` | The `seconds` of `scheduler:advance` is negative, NaN or infinite. |
+| `A timer scheduler saves and restores its timers between its updates, never from the callback of a timer.` | A callback of a timer of a scheduler called `snapshots.save` or `snapshots.restore`. |
 | `bad argument #1 to 'cancel' (haylen.Timer expected, got <type>)` | The method `cancel` was called on something that is not a `Timer`, such as with a dot instead of a colon. |
 | `The type "haylen.Timer" has no member "<name>".` | The handle has no member of that name. |
 | `The type "haylen.Timer" has no writable property "<name>".` | The property `active` was written. |

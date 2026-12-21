@@ -1,10 +1,13 @@
 #pragma once
 
 #include <lua.hpp>
+#include <memory>
+
+#include "haylen/core/SnapshotPartProvider.hpp"
 
 namespace haylen::lua::core {
 
-// Installs `haylen.snapshots`, the parts of the state of a simulation that a network model saves at every step, takes back to a step and compares between machines: parts that scripts write as tables of methods, the plain tables of the state of the game that the app marks, the hashes of each step, the report of a desync and the mark of the steps that play again.
+// Installs `haylen.snapshots`, the parts of the state of a simulation that a network model saves at every step, takes back to a step and compares between machines: parts that scripts write as tables of methods, objects of the engine that keep their own states, such as a timer scheduler, the plain tables of the state of the game that the app marks, the hashes of each step, the report of a desync and the mark of the steps that play again.
 class SnapshotsBinding final {
   public:
     static void install(lua_State* L);
@@ -24,7 +27,7 @@ class SnapshotsBinding final {
     static int resimulating(lua_State* L);
 
     // Adds the part that the binding made from the arguments with the owner of the options at index 3 and pushes its connection.
-    template <typename Part> static int addPart(lua_State* L);
+    static int addPart(lua_State* L, std::unique_ptr<haylen::core::SnapshotPartProvider> part);
 };
 
 } // namespace haylen::lua::core

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::core {
 
-// A script marks the state of its game and writes parts of its own, which the snapshots save by step, take back and compare by their hashes, and the sounds of the steps that play again stay silent.
+// A script marks the state of its game, writes parts of its own and adds the timers of its simulation, which the snapshots save by step, take back and compare by their hashes, and the sounds of the steps that play again stay silent.
 class SnapshotsLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -74,6 +74,30 @@ TEST_F(SnapshotsLuaTest, RefusesStatesThatARestoreCannotMakeAgain) {
     fixture.runLua("odd:disconnect() snapshots.addTable('objects', {item = setmetatable({}, {})})");
     EXPECT_NE(fixture.lua("snapshots.save(1)").find(R"(holds a table with a metatable at "item".)"), std::string::npos);
     EXPECT_NE(fixture.lua("snapshots.add('half', {save = function() return 1 end})").find(R"(The part "half" of the snapshots needs the methods "save" and "restore")"), std::string::npos);
+}
+
+TEST_F(SnapshotsLuaTest, RollsBackTheTimersOfTheSchedulerOfASimulation) {
+    // clang-format off
+    fixture.runLua(R"(
+        timer = require('haylen.timer')
+        scheduler = timer.newScheduler()
+        snapshots.add('timers', scheduler)
+        fired = {}
+        scheduler:after(0.25, function() fired[#fired + 1] = 'once' end)
+        repeating = scheduler:every(0.1, function() fired[#fired + 1] = 'tick' end, {count = 2})
+        snapshots.save(0)
+        for _ = 1, 3 do scheduler:advance(0.1) end
+        first = table.concat(fired, ' ')
+        fired = {}
+        snapshots.restore(0)
+        active = repeating.active
+        for _ = 1, 3 do scheduler:advance(0.1) end
+        second = table.concat(fired, ' ')
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return first .. ', ' .. second .. ', ' .. tostring(active) .. ', ' .. scheduler.size"), "tick tick once, tick tick once, true, 0");
+    EXPECT_NE(fixture.lua("snapshots.add('handle', timer.after(1, function() end))").find("a table of methods or an object that keeps its own states expected"), std::string::npos);
 }
 
 TEST_F(SnapshotsLuaTest, HoldsTheSoundsOfTheStepsThatPlayAgain) {

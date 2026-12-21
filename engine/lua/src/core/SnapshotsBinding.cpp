@@ -15,6 +15,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "haylen/lua/SnapshotSubjects.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "modules/SnapshotsModule.hpp"
@@ -22,10 +23,8 @@
 
 namespace haylen::lua::core {
 
-template <typename Part> int SnapshotsBinding::addPart(lua_State* L) {
+int SnapshotsBinding::addPart(lua_State* L, std::unique_ptr<haylen::core::SnapshotPartProvider> part) {
     const auto name = lua::Stack::read<std::string>(L, 1);
-    luaL_checktype(L, 2, LUA_TTABLE);
-    auto part = std::make_unique<Part>(L, 2, name);
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     SnapshotParts& parts = engine.getService<lua::ScriptPlugin>().getModule<lua::modules::SnapshotsModule>().getParts();
@@ -34,14 +33,24 @@ template <typename Part> int SnapshotsBinding::addPart(lua_State* L) {
     return 1;
 }
 
-// Adds a part with `snapshots.add(name, part, {owner})`, where the part is a table with the methods `save(step)`, which returns the hash of the state as an integer, `restore(step)` and, optionally, `discard(before)`.
+// Adds a part with `snapshots.add(name, part, {owner})`, where the part is a table with the methods `save(step)`, which returns the hash of the state as an integer, `restore(step)` and, optionally, `discard(before)`, or an object whose type keeps its own states, such as a timer scheduler.
 int SnapshotsBinding::add(lua_State* L) {
-    return addPart<ScriptedSnapshotPart>(L);
+    const auto name = lua::Stack::read<std::string>(L, 1);
+    if (lua_type(L, 2) == LUA_TUSERDATA) {
+        std::unique_ptr<haylen::core::SnapshotPartProvider> part = lua::SnapshotSubjects::find(L, 2);
+        luaL_argexpected(L, part != nullptr, 2, "a table of methods or an object that keeps its own states");
+        return addPart(L, std::move(part));
+    }
+
+    luaL_checktype(L, 2, LUA_TTABLE);
+    return addPart(L, std::make_unique<ScriptedSnapshotPart>(L, 2, name));
 }
 
 // Marks a plain table as the state of the game with `snapshots.addTable(name, state, {owner})`.
 int SnapshotsBinding::addTable(lua_State* L) {
-    return addPart<ScriptedTablePart>(L);
+    const auto name = lua::Stack::read<std::string>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    return addPart(L, std::make_unique<ScriptedTablePart>(L, 2, name));
 }
 
 int SnapshotsBinding::save(lua_State* L) {
