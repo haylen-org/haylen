@@ -19,6 +19,7 @@
 #include "development/Debugger.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
 #include "haylen/debug/DrawingDestination.hpp"
@@ -198,7 +199,7 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
 
     lua_setfield(L, -2, "rendering");
 
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 8);
     lua::Stack::push(L, snapshot.memory.lua);
     lua_setfield(L, -2, "lua");
     lua::Stack::push(L, snapshot.memory.textures);
@@ -213,6 +214,18 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "sounds");
     lua::Stack::push(L, snapshot.memory.gpuSpare);
     lua_setfield(L, -2, "gpuSpare");
+    lua_createtable(L, 0, static_cast<int>(snapshot.memory.tracked.size()));
+    for (const haylen::core::MemoryClient::Category& category : snapshot.memory.tracked) {
+        lua::Stack::push(L, haylen::core::Names::getText(category.name));
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, category.bytes);
+        lua_setfield(L, -2, "bytes");
+        lua::Stack::push(L, category.peak);
+        lua_setfield(L, -2, "peak");
+        lua_rawset(L, -3);
+    }
+
+    lua_setfield(L, -2, "tracked");
     lua_setfield(L, -2, "memory");
 
     const haylen::debug::Stats::Counts& counts = snapshot.counts;

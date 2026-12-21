@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d0db07b2607fb89d01d2f57478a076e8bcd0f174f389f0dba9caacf16aa560b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `79ab29be35849051d83afbc08ca6a04b4e4ec25fe2733d6511a1759414134e49`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,7 @@ class MemoryProvider {
 
     virtual void track(HaylenName category, std::int64_t bytes) noexcept = 0;
     [[nodiscard]] virtual MemoryClient::Usage getUsage(HaylenName category) = 0;
+    virtual void listUsages(HaylenSink usages) noexcept = 0;
 
   protected:
     MemoryProvider() = default;
@@ -47,8 +48,12 @@ class MemoryProvider {
         return core::ContractGuard::run(error, [&] { *result = MemoryClient::Usage::toC(static_cast<MemoryProvider*>(self)->getUsage(category)); });
     }
 
+    static void listUsagesEntry(void* self, HaylenSink usages) noexcept {
+        core::ContractGuard::call([&]() noexcept { static_cast<MemoryProvider*>(self)->listUsages(usages); });
+    }
+
     [[nodiscard]] static const HaylenCoreMemoryTable& getTable() noexcept {
-        static constexpr HaylenCoreMemoryTable table{.track = &MemoryProvider::trackEntry, .getUsage = &MemoryProvider::getUsageEntry};
+        static constexpr HaylenCoreMemoryTable table{.track = &MemoryProvider::trackEntry, .getUsage = &MemoryProvider::getUsageEntry, .listUsages = &MemoryProvider::listUsagesEntry};
         return table;
     }
 };

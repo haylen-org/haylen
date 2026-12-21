@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4ab6f2becc15d7db42f92f54680abd92dc33274f6ddba4c06acb7e4b152c146a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `235c29662c516e88e6ddd2fb3f39018af80eee7370e56d8931f1d6ea9136eb37`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,7 @@
 
 namespace haylen::core {
 
-// The client of the service `haylen.core.Memory`, which calls the table of its provider. The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count.
+// The client of the service `haylen.core.Memory`, which calls the table of its provider. The accounting of the memory that plugins allocate themselves by category, which the statistics of the engine show next to the memory of the engine.
 class MemoryClient final {
   public:
     // The memory of one category.
@@ -29,6 +29,32 @@ class MemoryClient final {
         }
         [[nodiscard]] static Usage fromC(const HaylenCoreMemoryUsage& value) noexcept {
             Usage result;
+            result.bytes = value.bytes;
+            result.peak = value.peak;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The memory of one category, with its name.
+    struct Category {
+        HaylenName name{};
+        std::int64_t bytes{};
+        std::int64_t peak{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreMemoryCategory toC(const Category& value) noexcept {
+            HaylenCoreMemoryCategory result{};
+            result.header.type = HAYLEN_CORE_MEMORY_CATEGORY_TYPE;
+            result.header.next = value.next;
+            result.name = value.name;
+            result.bytes = value.bytes;
+            result.peak = value.peak;
+            return result;
+        }
+        [[nodiscard]] static Category fromC(const HaylenCoreMemoryCategory& value) noexcept {
+            Category result;
+            result.name = value.name;
             result.bytes = value.bytes;
             result.peak = value.peak;
             result.next = value.header.next;
@@ -58,6 +84,10 @@ class MemoryClient final {
         const HaylenResult code = table->getUsage(self, category, &result, failure.getError());
         failure.check(code, kName, "getUsage");
         return MemoryClient::Usage::fromC(result);
+    }
+
+    void listUsages(HaylenSink usages) const noexcept {
+        table->listUsages(self, usages);
     }
 
   private:

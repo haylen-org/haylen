@@ -7,6 +7,7 @@
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -111,7 +112,7 @@ core::Json StatsWindow::buildBody() {
         column("drawingsSection", core::Json::array({{{"kind", "label"}, {"text", kDrawingsHint}, {"color", "textMuted"}}, column("drawings", core::Json::array())})),
         makeGrid("rendering", kTableHeight, {"Counter", "Value"}),
         column("layoutSection", core::Json::array({label("layoutWork"), label("layoutRoots")})),
-        column("resourcesSection", core::Json::array({label("memory"), label("counts"), label("assets"), label("voices"), label("bodies"), column("pools", core::Json::array())})),
+        column("resourcesSection", core::Json::array({label("memory"), label("trackedMemory"), label("counts"), label("assets"), label("voices"), label("bodies"), column("pools", core::Json::array())})),
         column("contentSection", core::Json::array({label("contentRelease"), label("contentReads"), label("contentShards"), label("contentStore"), label("contentDownloads"), label("contentReuse")})),
         makeGrid("objects", kTableHeight, {"Type", "Alive", "Created", "Destroyed", "Memory"}),
         column("topicsSection", core::Json::array({makeGrid("events", kTableHeight, {"Event", "Listeners", "Emits", "Owner gone"}), makeGrid("signals", kTableHeight, {"Signal", "Listeners", "Emits", "Owner gone"})})),
@@ -343,6 +344,18 @@ void StatsWindow::updateLayout(ui::Gui& gui) {
 void StatsWindow::updateResources(ui::Gui& gui) {
     const Stats::Memory& memory = stats.memory;
     showText(gui, "memory", formatLine("Lua {}, textures {}, render targets {}, static batches {}, render buffers {}, sounds {}, GPU memory held for later {}", formatBytes(0, static_cast<std::int64_t>(memory.lua)), formatBytes(1, memory.textures), formatBytes(2, memory.targets), formatBytes(3, memory.batches), formatBytes(4, memory.buffers), formatBytes(5, memory.sounds), formatBytes(6, static_cast<std::int64_t>(memory.gpuSpare))));
+
+    line.assign("Memory of plugins:");
+    for (const core::MemoryClient::Category& category : memory.tracked) {
+        std::format_to(std::back_inserter(line), " {} {}", core::Names::getText(category.name), formatBytes(0, category.bytes));
+        std::format_to(std::back_inserter(line), " (peak {})", formatBytes(1, category.peak));
+    }
+
+    if (memory.tracked.empty()) {
+        line.append(" none");
+    }
+
+    showText(gui, "trackedMemory", line);
 
     const Stats::Counts& counts = stats.counts;
     showText(gui, "counts", formatLine("Scenes {}, tweens {}, timers {}, voices {}, sockets {}", counts.scenes, counts.tweens, counts.timers, counts.voices, counts.sockets));

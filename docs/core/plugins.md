@@ -311,7 +311,7 @@ The kernel provides these services, which no plugin removes:
 | `haylen.core.Kernel` | The kernel of the process itself, for the plugins of C++. |
 | `haylen.core.Lifetimes` | Makes the owners of the registrations of plugins and ends them, with every owner it made under them, and calls a callback of `addEndAction` once when an owner ends, so a registry ends the entries of the owner with it, while `removeEndAction` takes an action out before. |
 | `haylen.core.Log` | Writes records into the log of the engine from any thread, with the plugin that writes them when it chains a `Context`, and hands every line to the sinks of plugins until their owners end. |
-| `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak. |
+| `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak, which the statistics of the engine and `debug.stats` show. |
 | `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
 | `haylen.core.Process` | Ends the process while it launches, as [the early exit](#the-early-exit) describes. |
 

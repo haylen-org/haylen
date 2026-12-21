@@ -30,4 +30,23 @@ MemoryClient::Usage MemoryService::getUsage(HaylenName category) {
     return found->second;
 }
 
+// A listing that does not fit in memory hands the sink nothing, since a function without errors cannot answer the failure.
+void MemoryService::listUsages(HaylenSink sink) noexcept {
+    const std::scoped_lock listingLock(listing);
+    try {
+        const std::scoped_lock lock(mutex);
+        listed.clear();
+        for (const auto& [category, usage] : usages) {
+            listed.push_back(MemoryClient::Category{.name = category, .bytes = usage.bytes, .peak = usage.peak, .next = nullptr});
+        }
+    } catch (...) {
+        return;
+    }
+
+    for (const MemoryClient::Category& category : listed) {
+        const HaylenCoreMemoryCategory item = MemoryClient::Category::toC(category);
+        sink.write(sink.user, &item);
+    }
+}
+
 } // namespace haylen::core

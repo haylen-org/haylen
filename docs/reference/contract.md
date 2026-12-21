@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 110 of the contract.
+The engine follows version 111 of the contract.
 
 ## The context content
 
@@ -282,14 +282,15 @@ How a sink receives the records.
 
 ### `haylen.core.Memory`
 
-A singleton service. The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count. The C++ layer calls it through `core::MemoryClient` and implements it through `core::MemoryProvider`.
+A singleton service. The accounting of the memory that plugins allocate themselves by category, which the statistics of the engine show next to the memory of the engine. The C++ layer calls it through `core::MemoryClient` and implements it through `core::MemoryProvider`.
 
-In Lua: Plugins of C and C++ track the memory that they allocate themselves, while the Lua state counts the memory of scripts, which `debug.stats` shows.
+In Lua: Plugins of C and C++ track the memory that they allocate themselves from any thread, where Lua never runs, and scripts read the memory of every category in `memory.tracked` of `debug.stats`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `track(category: name, bytes: i64)` | Nothing | `any` | None | Counts bytes that a plugin allocated, or released with a negative count, under a category, such as `maps.tiles`. |
 | `getUsage(category: name)` | `struct<Usage>` | `any` | `notFound` | Returns the memory of a category. |
+| `listUsages(usages: sink<Category>)` | Nothing | `any` | None | Hands the memory of every category that a plugin counted bytes under to the sink, one category at a time. |
 
 #### The struct `Memory.Usage` of core
 
@@ -297,6 +298,16 @@ The memory of one category.
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `bytes` | `i64` | The bytes that the category holds now. |
+| `peak` | `i64` | The most bytes that the category held at once. |
+
+#### The struct `Memory.Category` of core
+
+The memory of one category, with its name.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `name` | The category, such as `maps.tiles`. |
 | `bytes` | `i64` | The bytes that the category holds now. |
 | `peak` | `i64` | The most bytes that the category held at once. |
 

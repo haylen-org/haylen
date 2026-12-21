@@ -277,13 +277,34 @@
     {
       "name": "Memory",
       "kind": "singleton",
-      "documentation": "The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count.",
-      "lua": {"reason": "Plugins of C and C++ track the memory that they allocate themselves, while the Lua state counts the memory of scripts, which `debug.stats` shows."},
+      "documentation": "The accounting of the memory that plugins allocate themselves by category, which the statistics of the engine show next to the memory of the engine.",
+      "lua": {"reason": "Plugins of C and C++ track the memory that they allocate themselves from any thread, where Lua never runs, and scripts read the memory of every category in `memory.tracked` of `debug.stats`."},
       "structs": [
         {
           "name": "Usage",
           "documentation": "The memory of one category.",
           "fields": [
+            {
+              "name": "bytes",
+              "type": "i64",
+              "documentation": "The bytes that the category holds now."
+            },
+            {
+              "name": "peak",
+              "type": "i64",
+              "documentation": "The most bytes that the category held at once."
+            }
+          ]
+        },
+        {
+          "name": "Category",
+          "documentation": "The memory of one category, with its name.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "name",
+              "documentation": "The category, such as `maps.tiles`."
+            },
             {
               "name": "bytes",
               "type": "i64",
@@ -334,6 +355,19 @@
             "type": "struct<Usage>",
             "documentation": "The memory of the category."
           }
+        },
+        {
+          "name": "listUsages",
+          "documentation": "Hands the memory of every category that a plugin counted bytes under to the sink, one category at a time.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "usages",
+              "type": "sink<Category>",
+              "documentation": "The sink that receives the memory of each category."
+            }
+          ]
         }
       ]
     },

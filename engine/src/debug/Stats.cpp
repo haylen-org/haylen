@@ -19,6 +19,7 @@
 #include "haylen/net/SocketsClient.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "platform/BoundaryGuard.hpp"
 
 namespace haylen::debug {
 
@@ -52,6 +53,16 @@ Stats Stats::capture(core::Engine& engine, const Counters& lastFrame) {
     return stats;
 }
 
+// Receives one category from the provider of the memory, which may be code of another language.
+void Stats::addTracked(void* user, const void* item) {
+    // clang-format off
+    platform::BoundaryGuard::run(__func__, [user, item] {
+        auto& tracked = *static_cast<std::vector<core::MemoryClient::Category>*>(user);
+        tracked.push_back(core::MemoryClient::Category::fromC(*static_cast<const HaylenCoreMemoryCategory*>(item)));
+    });
+    // clang-format on
+}
+
 void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     measureFrames(engine);
     const core::Engine::EventLoopPoll& polled = engine.getEventLoopPoll();
@@ -79,6 +90,9 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     memory.buffers = bytesOf("RendererBuffers");
     memory.sounds = bytesOf("Sound");
     memory.gpuSpare = engine.getGraphics().getSpareBytes();
+    memory.tracked.clear();
+    engine.getClient<core::MemoryClient>().listUsages(HaylenSink{.write = &Stats::addTracked, .user = &memory.tracked});
+    std::ranges::sort(memory.tracked, std::ranges::greater{}, &core::MemoryClient::Category::bytes);
 
     counts.scenes = engine.getService<core::SceneManager>().size();
     counts.tweens = engine.getService<core::TweenManager>().size();

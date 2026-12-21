@@ -46,7 +46,7 @@ The section `debug` of `haylen.json` also starts an app with tools on, such as t
 
 ## Statistics
 
-The statistics show how the app runs. They come in two sizes. The compact mode draws a few lines in a corner of the safe area, such as the frame rate, the draw calls and the geometry, which you can keep on while you play. The full mode opens the statistics window, with graphs of the frame times, the scopes of the profiler, the scenes of the stack, the memory of each kind of resource, the counts of objects and the recent log. Each press of F3, or of `s` in the terminal, moves to the next mode.
+The statistics show how the app runs. They come in two sizes. The compact mode draws a few lines in a corner of the safe area, such as the frame rate, the draw calls and the geometry, which you can keep on while you play. The full mode opens the statistics window, with graphs of the frame times, the scopes of the profiler, the scenes of the stack, the memory of each kind of resource, the memory that plugins count by category through the service `haylen.core.Memory`, the counts of objects and the recent log. Each press of F3, or of `s` in the terminal, moves to the next mode.
 
 Two numbers tell different things. The frames per second come from when the display showed the frames, so they include the wait for the display and the frames it missed. The time of a frame is the work of the engine and the app inside one frame. An app that shows 60 frames per second with a frame time of 4 milliseconds has room to spare, while one that shows 60 with 15 milliseconds is close to its limit. Where the GPU device measures it, the GPU time of a frame tells whether the GPU or the CPU sets the pace.
 

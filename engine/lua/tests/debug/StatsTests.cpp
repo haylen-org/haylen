@@ -27,6 +27,8 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/MemoryClient.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
@@ -212,6 +214,23 @@ TEST(StatsTest, CapturesFramesCountersAndMemory) {
     EXPECT_GT(stats.memory.textures, 0);
     EXPECT_EQ(stats.pools.size(), 5U);
     EXPECT_FALSE(stats.objects.empty());
+}
+
+// A plugin counts the memory that it allocates itself under a category, which the statistics and `debug.stats` show with its peak.
+TEST(StatsTest, ShowsTheMemoryThatPluginsCountByCategory) {
+    test::LuaFixture fixture;
+    const haylen::core::MemoryClient memory = fixture.engine().getClient<haylen::core::MemoryClient>();
+    const HaylenName blocks = haylen::core::Names::intern("tests.blocks");
+    memory.track(blocks, 4096);
+    memory.track(blocks, 1024);
+    memory.track(blocks, -2048);
+
+    const haylen::debug::Stats stats = fixture.engine().getService<haylen::debug::DebugPlugin>().captureStats(fixture.engine());
+    const auto found = std::ranges::find(stats.memory.tracked, blocks, &haylen::core::MemoryClient::Category::name);
+    ASSERT_NE(found, stats.memory.tracked.end());
+    EXPECT_EQ(found->bytes, 3072);
+    EXPECT_EQ(found->peak, 5120);
+    EXPECT_EQ(fixture.lua("local used = require('haylen.debug').stats().memory.tracked['tests.blocks'] return used.bytes .. ' ' .. used.peak"), "3072 5120");
 }
 
 // The statistics count the bodies of each dimension apart, so the bodies of a 2D world and of a 3D world never add up in one number.

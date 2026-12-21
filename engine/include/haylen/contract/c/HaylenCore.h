@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `cdfbd261dbd45d0c632d8ce728630843f93760afcefd9be20bf17f087141c579`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2f70c50a9c951f563f2656186f1828fe5abf859dc3c9100de51406b0b44c19ed`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -114,6 +114,17 @@ typedef struct HaylenCoreMemoryUsage {
 
 // The id of the type of `HaylenCoreMemoryUsage`, the hash of `haylen.core.Memory.Usage`.
 static const uint64_t HAYLEN_CORE_MEMORY_USAGE_TYPE = 0x67FD1D12DDCB7D03ULL;
+
+// The memory of one category, with its name.
+typedef struct HaylenCoreMemoryCategory {
+    HaylenStruct header;
+    HaylenName name;
+    int64_t bytes;
+    int64_t peak;
+} HaylenCoreMemoryCategory;
+
+// The id of the type of `HaylenCoreMemoryCategory`, the hash of `haylen.core.Memory.Category`.
+static const uint64_t HAYLEN_CORE_MEMORY_CATEGORY_TYPE = 0x02D97AD2708F8684ULL;
 
 // How an owner is made.
 typedef struct HaylenCoreLifetimesOptions {
@@ -439,12 +450,14 @@ typedef struct HaylenCoreLogTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreMemoryTable`.
 static const char HAYLEN_CORE_MEMORY_SERVICE[] = "haylen.core.Memory";
 
-// The accounting of the memory that plugins allocate themselves, which the memory budget and the statistics of the engine count.
+// The accounting of the memory that plugins allocate themselves by category, which the statistics of the engine show next to the memory of the engine.
 typedef struct HaylenCoreMemoryTable {
     // Counts bytes that a plugin allocated, or released with a negative count, under a category, such as `maps.tiles`.
     void (*track)(void* self, HaylenName category, int64_t bytes);
     // Returns the memory of a category.
     HaylenResult (*getUsage)(void* self, HaylenName category, HaylenCoreMemoryUsage* result, HaylenError* error);
+    // Hands the memory of every category that a plugin counted bytes under to the sink, one category at a time.
+    void (*listUsages)(void* self, HaylenSink usages);
 } HaylenCoreMemoryTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreProcessTable`.

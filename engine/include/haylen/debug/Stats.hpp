@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/core/MemoryClient.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -35,7 +36,7 @@ class Stats final {
         std::optional<double> inputAge;
     };
 
-    // Bytes of Lua memory and estimated bytes of GPU and audio memory, where `batches` holds the instance buffers of static sprite batches and `buffers` the vertex, index and instance buffers the renderer streams its batches through every frame.
+    // Bytes of Lua memory and estimated bytes of GPU and audio memory, where `batches` holds the instance buffers of static sprite batches and `buffers` the vertex, index and instance buffers the renderer streams its batches through every frame, and the memory that plugins count by category through `haylen.core.Memory`, the largest first.
     struct Memory {
         std::size_t lua = 0;
         std::int64_t textures = 0;
@@ -44,6 +45,7 @@ class Stats final {
         std::int64_t buffers = 0;
         std::int64_t sounds = 0;
         std::size_t gpuSpare = 0;
+        std::vector<core::MemoryClient::Category> tracked;
     };
 
     // The last poll of the event loop of Varn: the milliseconds it could take, whether anything ran, whether work remains and the milliseconds the loop can wait before it has work of its own, which is -1 when only work from outside can bring any.
@@ -88,6 +90,7 @@ class Stats final {
 
   private:
     void measureFrames(core::Engine& engine);
+    static void addTracked(void* user, const void* item);
     [[nodiscard]] const ObjectCounter::Snapshot* findObject(std::string_view name) const noexcept;
 
     // The frame times of the history, slowest first, which the measure of the frames sorts.
