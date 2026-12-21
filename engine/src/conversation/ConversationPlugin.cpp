@@ -1,10 +1,13 @@
 #include "conversation/ConversationPlugin.hpp"
 
 #include <memory>
+#include <string_view>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::conversation {
 
@@ -23,7 +26,8 @@ void ConversationPlugin::start(core::Engine& engine) {
         .extensions = {".conversation"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
-            return std::make_shared<Conversation>(Conversation::parse(core::Json::parse(request.bytes.begin(), request.bytes.end())));
+            const core::Json document = core::JsonReader::parse(std::string_view(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size()), request.path);
+            return std::make_shared<Conversation>(Conversation::parse(core::JsonReader(document, request.path)));
         },
         .finalize = [](std::shared_ptr<conversation::Conversation> decoded, const assets::Manager::Request&) { return decoded; },
     }, getLifetime());

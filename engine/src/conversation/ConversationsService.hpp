@@ -49,6 +49,9 @@ class ConversationsService final : public ConversationsProvider {
         std::vector<ConversationState::Command> commands;
     };
 
+    // The words after `the` that name a document that a plugin hands over in the sentences of its mistakes.
+    static constexpr std::string_view kSubject = "conversation document";
+
     // Reads the document of a conversation, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for one that is no conversation.
     [[nodiscard]] static std::shared_ptr<const Conversation> read(std::string_view document);
 

@@ -33,7 +33,7 @@ bool Catalog::isPlural(const core::Json& value) {
 // The depth is that of the entry, from 1 for the keys of the table itself, and the bound keeps a file that nests without end from exhausting the stack.
 void Catalog::flatten(const core::JsonReader& value, std::size_t depth, Table& entries) {
     if (depth > kMaxDepth) {
-        value.failBecause("nests deeper than " + std::to_string(kMaxDepth) + " levels");
+        value.failBecause("nests deeper than " + std::to_string(kMaxDepth) + " levels.");
     }
 
     if (value.getValue().is_string() || isPlural(value.getValue())) {

@@ -38,7 +38,7 @@ TEST(ConversationLuaTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwne
     EXPECT_EQ(fixture.lua("state:advance() state:choose(2) return tostring(state.finished) .. ' ' .. tostring(state.line)"), "true nil");
     EXPECT_NE(fixture.lua("state:on('ended', print)").find("Unknown conversation event \"ended\". Conversations report \"command\"."), std::string::npos);
     EXPECT_NE(fixture.lua("talk:start('start', {speed = 1})").find("Unknown option \"speed\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("conversation.new({nodes = {a = {next = 'b'}}})").find("The node \"a\" leads to the node \"b\""), std::string::npos);
+    EXPECT_NE(fixture.lua("conversation.new({nodes = {a = {next = 'b'}}})").find("The key \"nodes.a.next\" of the table of \"conversation.new\" leads to the node \"b\", which the conversation does not have."), std::string::npos);
     EXPECT_EQ(fixture.lua("return table.concat(talk.texts, ',') .. ' ' .. talk.nodes[1]"), "smith.hello,Plain text.,choice.buy,choice.leave start");
 }
 

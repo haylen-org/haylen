@@ -11,6 +11,8 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -45,7 +47,8 @@ void ConversationBinding::deliver(haylen::conversation::ConversationState& state
 
 // Reads a conversation with `conversation.new(document)` from a table in the format of `.conversation` files.
 int ConversationBinding::create(lua_State* L) {
-    pushConversation(L, std::make_shared<haylen::conversation::Conversation>(haylen::conversation::Conversation::parse(lua::JsonConverter::read(L, 1))));
+    const haylen::core::Json document = lua::JsonConverter::read(L, 1);
+    pushConversation(L, std::make_shared<haylen::conversation::Conversation>(haylen::conversation::Conversation::parse(haylen::core::JsonReader::fromTable(document, "conversation.new"))));
     return 1;
 }
 

@@ -6,18 +6,24 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/conversation/Conversation.hpp"
 #include "haylen/conversation/ConversationState.hpp"
 #include "haylen/conversation/Expression.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::conversation {
 
 class ConversationTest : public ::testing::Test {
   protected:
+    static constexpr std::string_view kFile = "dialogue/smith.conversation";
+
     [[nodiscard]] static std::shared_ptr<const Conversation> read(const char* text) {
-        return std::make_shared<const Conversation>(Conversation::parse(haylen::core::Json::parse(text)));
+        const haylen::core::Json document = haylen::core::Json::parse(text);
+        return std::make_shared<const Conversation>(Conversation::parse(haylen::core::JsonReader(document, kFile)));
     }
 
     // Returns the line that the conversation shows, and throws when it shows none, so a test never reads a line that is not there.
@@ -32,7 +38,8 @@ class ConversationTest : public ::testing::Test {
 
     [[nodiscard]] static std::string refusal(const char* text) {
         try {
-            (void)Conversation::parse(haylen::core::Json::parse(text));
+            const haylen::core::Json document = haylen::core::Json::parse(text);
+            (void)Conversation::parse(haylen::core::JsonReader(document, kFile));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -168,13 +175,15 @@ TEST(ExpressionTest, BindsOperatorsAsLuaDoes) {
     EXPECT_EQ(refusal("1 +"), "The expression \"1 +\" ends where a value belongs at character 4.");
 }
 
-TEST_F(ConversationTest, NamesTheNodeAndTheFieldOfAMistake) {
-    EXPECT_EQ(refusal(R"({"nodes": {}})"), "A conversation is an object with \"nodes\", an object of at least one node by name.");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"next": "b"}}})"), "The node \"a\" leads to the node \"b\", which the conversation does not have.");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x"}, {"jump": "c"}]}}})"), "The step 2 of the node \"a\" leads to the node \"c\", which the conversation does not have.");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x", "colour": 1}]}}})"), "The step 1 of the node \"a\" has the unknown key \"colour\".");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"wait": 1}]}}})"), "The step 1 of the node \"a\" has none of \"text\", \"command\", \"set\" and \"jump\".");
-    EXPECT_EQ(refusal(R"({"nodes": {"a": {"choices": [{"text": "x", "if": "gold >"}]}}})"), "The choice 1 of the node \"a\" has a condition it cannot read. The expression \"gold >\" ends where a value belongs at character 7.");
+TEST_F(ConversationTest, NamesTheFileAndTheKeyOfAMistake) {
+    EXPECT_EQ(refusal(R"({"nodes": {}})"), "The key \"nodes\" of \"dialogue/smith.conversation\" needs at least one node by name, not {}.");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"next": "b"}}})"), "The key \"nodes.a.next\" of \"dialogue/smith.conversation\" leads to the node \"b\", which the conversation does not have.");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x"}, {"jump": "c"}]}}})"), "The key \"nodes.a.steps[1].jump\" of \"dialogue/smith.conversation\" leads to the node \"c\", which the conversation does not have.");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": "x", "colour": 1}]}}})"), "The key \"nodes.a.steps[0]\" of \"dialogue/smith.conversation\" has the unknown key \"colour\". It takes \"if\", \"speaker\", \"text\" or \"tags\".");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"wait": 1}]}}})"), "The key \"nodes.a.steps[0]\" of \"dialogue/smith.conversation\" has none of \"text\", \"command\", \"set\" and \"jump\".");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"text": ["x", 2]}]}}})"), "The key \"nodes.a.steps[0].text[1]\" of \"dialogue/smith.conversation\" needs a text, not 2.");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"steps": [{"set": {"gold": [1]}}]}}})"), "The key \"nodes.a.steps[0].set.gold\" of \"dialogue/smith.conversation\" needs an expression, a number or a boolean, not [1].");
+    EXPECT_EQ(refusal(R"({"nodes": {"a": {"choices": [{"text": "x", "if": "gold >"}]}}})"), "The key \"nodes.a.choices[0].if\" of \"dialogue/smith.conversation\" is an expression that cannot be read. The expression \"gold >\" ends where a value belongs at character 7.");
     EXPECT_EQ(read(kSmith)->getTexts(), (std::vector<std::string>{"smith.thanks", "smith.hello", "smith.again", "choice.buy", "choice.ask", "choice.leave", "rumor.one", "rumor.two", "rumor.three"}));
 }
 

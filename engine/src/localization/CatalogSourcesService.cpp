@@ -11,7 +11,6 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/core/JsonValidator.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::localization {
@@ -57,7 +56,7 @@ void CatalogSourcesService::deliver(HaylenHandle source, std::string_view langua
     try {
         tag = Catalog::normalizeTag(language);
         const std::string subject = describe(tag, entry.name);
-        const core::Json table = parse(texts, subject);
+        const core::Json table = core::JsonReader::parseSubject(texts, subject);
         catalog.setLayer(source, tag, core::JsonReader::fromSubject(table, subject));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
@@ -128,14 +127,6 @@ const CatalogSourcesService::Entry& CatalogSourcesService::find(HaylenHandle sou
 
 std::string CatalogSourcesService::describe(std::string_view tag, std::string_view name) {
     return std::format("localization table of \"{}\" from the catalog source \"{}\"", tag, name);
-}
-
-core::Json CatalogSourcesService::parse(std::string_view texts, std::string_view subject) {
-    try {
-        return core::Json::parse(texts);
-    } catch (const core::Json::exception& failure) {
-        throw std::invalid_argument(core::JsonValidator::describe(failure, texts, "The " + std::string(subject)));
-    }
 }
 
 } // namespace haylen::localization

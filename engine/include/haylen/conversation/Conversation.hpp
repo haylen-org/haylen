@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -12,6 +11,7 @@
 
 #include "haylen/conversation/Expression.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 
 namespace haylen::conversation {
 
@@ -51,8 +51,8 @@ class Conversation final {
         std::optional<std::size_t> next;
     };
 
-    // Reads a document `{"variables": {...}, "nodes": {...}}`, and throws `std::invalid_argument` that names the node and the field of a mistake.
-    [[nodiscard]] static Conversation parse(const core::Json& document);
+    // Reads a document `{"variables": {...}, "nodes": {...}}`, and throws `std::invalid_argument` with the sentence of `core::JsonReader` that names the document and the key of a mistake.
+    [[nodiscard]] static Conversation parse(const core::JsonReader& document);
 
     [[nodiscard]] std::optional<std::size_t> findNode(std::string_view name) const;
     [[nodiscard]] const Node& getNode(std::size_t index) const noexcept {
@@ -78,11 +78,13 @@ class Conversation final {
     static constexpr std::string_view kChoiceKeys[] = {"if", "text", "next", "once"};
     static constexpr std::string_view kNodeKeys[] = {"steps", "choices", "next"};
 
-    [[nodiscard]] Step readStep(const core::Json& value, const std::string& node, std::size_t index) const;
-    [[nodiscard]] Choice readChoice(const core::Json& value, const std::string& node, std::size_t index) const;
-    [[nodiscard]] std::size_t readTarget(const core::Json& value, const std::string& where) const;
-    [[nodiscard]] static std::optional<Expression> readCondition(const core::Json& value, const std::string& where);
-    static void requireKeys(const core::Json& value, std::span<const std::string_view> keys, const std::string& where);
+    [[nodiscard]] Step readStep(const core::JsonReader& value) const;
+    [[nodiscard]] Choice readChoice(const core::JsonReader& value) const;
+    [[nodiscard]] std::optional<std::size_t> findTarget(const core::JsonReader& value, std::string_view key) const;
+    [[nodiscard]] std::size_t readTarget(const core::JsonReader& value) const;
+    [[nodiscard]] static std::vector<std::string> readTexts(const core::JsonReader& text);
+    [[nodiscard]] static Expression readAssignment(const core::JsonReader& assigned);
+    [[nodiscard]] static std::optional<Expression> readCondition(const core::JsonReader& value);
 
     std::vector<Node> nodes;
     std::unordered_map<std::string, std::size_t> indices;

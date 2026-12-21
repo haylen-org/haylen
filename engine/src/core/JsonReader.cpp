@@ -27,6 +27,14 @@ Json JsonReader::parse(std::string_view text, std::string_view name) {
     return JsonValidator::parse(text, name);
 }
 
+Json JsonReader::parseSubject(std::string_view text, std::string_view subject) {
+    try {
+        return Json::parse(text);
+    } catch (const Json::exception& failure) {
+        throw std::invalid_argument(JsonValidator::describe(failure, text, "The " + std::string(subject)));
+    }
+}
+
 const JsonReader& JsonReader::requireObject(std::initializer_list<std::string_view> known) const {
     return requireObject(std::span(known.begin(), known.size()));
 }
@@ -211,7 +219,7 @@ void JsonReader::fail(std::string_view needs) const {
 }
 
 void JsonReader::failBecause(std::string_view reason) const {
-    throw std::invalid_argument(describeSubject() + " " + std::string(reason) + ".");
+    throw std::invalid_argument(describeSubject() + " " + std::string(reason));
 }
 
 void JsonReader::failUnknownKey(std::string_view key) const {

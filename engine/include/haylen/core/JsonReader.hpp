@@ -35,6 +35,9 @@ class JsonReader final {
     // Parses the text of the document as `JsonValidator::parse` does, so a mistake of syntax names the document with its line and column.
     [[nodiscard]] static Json parse(std::string_view text, std::string_view name);
 
+    // Parses the text of a document that is no file, so a mistake of syntax names it by the subject of `fromSubject` with its line and column.
+    [[nodiscard]] static Json parseSubject(std::string_view text, std::string_view subject);
+
     [[nodiscard]] const Json& getValue() const noexcept {
         return *value;
     }
@@ -153,7 +156,7 @@ class JsonReader final {
     // Throws `std::invalid_argument` with the sentence that says what the value needs, such as `a number between 0 and 1`, and shows the value that was given.
     [[noreturn]] void fail(std::string_view needs) const;
 
-    // Throws `std::invalid_argument` with the sentence that names the value and what is wrong with it, such as `nests deeper than 32 levels`.
+    // Throws `std::invalid_argument` with the sentence that names the value followed by the reason, which ends the sentence and may add others, such as `nests deeper than 32 levels.`.
     [[noreturn]] void failBecause(std::string_view reason) const;
 
     // Throws `std::invalid_argument` with the sentence that names a key that the object does not take.

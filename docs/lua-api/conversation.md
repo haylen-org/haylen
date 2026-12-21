@@ -171,32 +171,23 @@ These rules decide the value of an expression:
 
 ### File errors
 
-A mistake in a file names its place, and the load or `conversation.new` raises it. In this table, `<place>` is `The node "<node>"`, `The step <number> of the node "<node>"` or `The choice <number> of the node "<node>"`, with steps and choices counted from 1. A file that is not valid JSON fails with the message of the JSON reader, which names the line and the column of the mistake.
+A mistake names the document and the key of the mistake, and the load or `conversation.new` raises it. A file names itself by its path, such as `"dialogue/smith.conversation"`, and the table of `conversation.new` as `the table of "conversation.new"`. The key is the path of the value inside the document, such as `nodes.greeting.steps[0].text`, with steps, choices and texts counted from 0 as in JSON. In this table, `<key>` stands for that path and `<document>` for the name of the document. A file that is not valid JSON fails with the message of the JSON reader, which names the line and the column of the mistake.
 
 | Message | Cause |
 | --- | --- |
-| `A conversation is an object with "nodes", an object of at least one node by name.` | The document is not an object, or its `nodes` is missing, not an object or empty. |
-| `The conversation has the unknown key "<key>".` | The document holds a key other than `variables` and `nodes`. |
-| `The "variables" of a conversation are an object of values by name.` | The `variables` are not an object. |
-| `The node "<node>" is not an object with "steps", "choices" and "next".` | A node is not an object. |
-| `The node "<node>" has "steps" that are not a list.` | The `steps` of a node are not a list. |
-| `The node "<node>" has "choices" that are not a list.` | The `choices` of a node are not a list. |
-| `<place> has the unknown key "<key>".` | A node, a step or a choice holds a key that it does not take, such as `colour`. |
-| `<place> leads to something other than the name of a node.` | A `next` or a `jump` is not a text. |
-| `<place> leads to the node "<target>", which the conversation does not have.` | A `next` or a `jump` names a node that does not exist. |
-| `The step <number> of the node "<node>" is not an object.` | A step is not an object. |
-| `The step <number> of the node "<node>" has none of "text", "command", "set" and "jump".` | A step has no kind. |
-| `The step <number> of the node "<node>" has a "text" that is not a text or a list of texts to pick from.` | The `text` of a line is not a text or a list of texts that is not empty. |
-| `The step <number> of the node "<node>" has a "speaker" that is not a text.` | The `speaker` of a line is not a text. |
-| `The step <number> of the node "<node>" has "tags" that are not a list of texts.` | The `tags` of a line are not a list of texts. |
-| `The step <number> of the node "<node>" has a "command" that is not a name.` | The `command` is empty or not a text. |
-| `The step <number> of the node "<node>" has a "set" that is not an object of values by variable.` | The `set` is not an object. |
-| `The step <number> of the node "<node>" sets "<variable>" to something other than an expression, a number or a boolean.` | A value of `set` is `null`, a list or an object. |
-| `The step <number> of the node "<node>" sets "<variable>" badly. <expression error>` | An expression of `set` cannot be read. |
-| `<place> has an "if" that is not an expression.` | The `if` of a step or a choice is not a text. |
-| `<place> has a condition it cannot read. <expression error>` | The `if` of a step or a choice cannot be read. |
-| `The choice <number> of the node "<node>" is not an object with a "text".` | A choice is not an object or has no `text`. |
-| `The choice <number> of the node "<node>" has a "once" that is not a boolean.` | The `once` of a choice is not `true` or `false`. |
+| `The key "<key>" of <document> needs an object, not <value>.` | The document, its `variables`, a node, a step, a choice or a `set` is not an object. |
+| `The key "<key>" of <document> needs a list, not <value>.` | The `steps`, `choices` or `tags` are not a list. |
+| `The key "<key>" of <document> needs a text, not <value>.` | A `speaker`, a tag, a text of a list, the `text` of a choice, a `command`, an `if`, a `next` or a `jump` is not a text. |
+| `The file "<path>" lacks the key "<key>".`, or `The table of "conversation.new" lacks the key "<key>".` | The document has no `nodes`, or a choice has no `text`. |
+| `The key "nodes" of <document> needs at least one node by name, not {}.` | The `nodes` are empty. |
+| `The key "<key>" of <document> has the unknown key "<name>". It takes <keys>.` | The document, a node, a step or a choice holds a key that it does not take, such as `colour`. |
+| `The key "<key>" of <document> leads to the node "<target>", which the conversation does not have.` | A `next` or a `jump` names a node that does not exist. |
+| `The key "<key>" of <document> has none of "text", "command", "set" and "jump".` | A step has no kind. |
+| `The key "<key>" of <document> needs a text or a list of texts to pick from, not <value>.` | The `text` of a line is not a text or a list of texts that is not empty. |
+| `The key "<key>" of <document> needs the name of a command, not "".` | The `command` is empty. |
+| `The key "<key>" of <document> needs an expression, a number or a boolean, not <value>.` | A value of `set` is `null`, a list or an object. |
+| `The key "<key>" of <document> is an expression that cannot be read. <expression error>` | An expression of `set` or an `if` cannot be read. |
+| `The key "<key>" of <document> needs true or false, not <value>.` | The `once` of a choice is not `true` or `false`. |
 
 An expression that cannot be read gives one of these errors, which the messages above carry, with characters counted from 1.
 
@@ -213,7 +204,7 @@ An expression that cannot be read gives one of these errors, which the messages 
 local conversation = require('haylen.conversation')
 
 local ok, message = pcall(conversation.new, {nodes = {greeting = {choices = {{text = 'Buy.', ['if'] = 'gold >'}}}}})
-print(message) -- The choice 1 of the node "greeting" has a condition it cannot read. The expression "gold >" ends where a value belongs at character 7.
+print(message) -- The key "nodes.greeting.choices[0].if" of the table of "conversation.new" is an expression that cannot be read. The expression "gold >" ends where a value belongs at character 7.
 ```
 
 ## Functions

@@ -2,6 +2,8 @@
 
 #include <format>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/VariantJson.hpp"
@@ -10,7 +12,8 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Kernel.hpp"
 
 namespace haylen::conversation {
@@ -35,7 +38,7 @@ HaylenHandle ConversationsService::create(std::string_view document, std::string
 HaylenHandle ConversationsService::restore(std::string_view document, std::string_view saved, HaylenOwner owner) {
     std::shared_ptr<const Conversation> conversation = read(document);
     try {
-        const core::Json state = core::JsonValidator::parse(saved, "the saved walk through a conversation");
+        const core::Json state = core::JsonReader::parseSubject(saved, "saved walk through a conversation");
         return add(ConversationState::restore(std::move(conversation), state), owner);
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
@@ -121,8 +124,8 @@ std::string_view ConversationsService::save(HaylenHandle walk) {
 
 std::shared_ptr<const Conversation> ConversationsService::read(std::string_view document) {
     try {
-        const core::Json parsed = core::JsonValidator::parse(document, "the conversation document");
-        return std::make_shared<const Conversation>(Conversation::parse(parsed));
+        const core::Json parsed = core::JsonReader::parseSubject(document, kSubject);
+        return std::make_shared<const Conversation>(Conversation::parse(core::JsonReader::fromSubject(parsed, std::string(kSubject))));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
