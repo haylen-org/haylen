@@ -8,7 +8,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
-#include "runtime/Touches.hpp"
+#include "platform/Touches.hpp"
 
 namespace haylen::platform::worker {
 

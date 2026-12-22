@@ -758,6 +758,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/EmbeddedRuntimesPlugin.cpp
   src/platform/EmbeddedScope.cpp
   src/platform/EmbeddedWindow.cpp
+  src/platform/Touches.cpp
   src/platform/EnginePlatform.cpp
   src/platform/HotReloadPlugin.cpp
   src/platform/Outputs.cpp
@@ -1693,7 +1694,6 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/ReportedState.cpp
   src/runtime/SupportedOrientations.cpp
   src/runtime/SurfaceCheck.cpp
-  src/runtime/Touches.cpp
 )
 # Apps see only the public API, so the private headers stay private to the engine libraries.
 # The handlers of native crashes are the signals of POSIX and the unhandled exceptions of Windows, while a browser catches no native crash for a page, so its runtime provides no crash reports.

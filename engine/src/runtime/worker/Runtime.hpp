@@ -9,10 +9,10 @@
 
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
+#include "platform/Touches.hpp"
 #include "runtime/FrameRateGate.hpp"
 #include "runtime/FrameTimer.hpp"
 #include "runtime/Player.hpp"
-#include "runtime/Touches.hpp"
 #include "runtime/worker/Events.hpp"
 #include "runtime/worker/Gamepads.hpp"
 #include "runtime/worker/Window.hpp"
