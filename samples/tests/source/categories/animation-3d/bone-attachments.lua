@@ -8,6 +8,7 @@ local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
+local Puppet = require('categories.animation-3d.puppet')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
@@ -38,74 +39,6 @@ Attachments.cloth = m.compose({0.21, 0.72, 0}, nil, {0.42, 0.28, 0.012})
 -- The most the pole leans from upright, in degrees, while the puppet marches with the flag in its right hand.
 Attachments.mostLean = 15
 
--- The bones of the puppet in its rest pose, parents first, with its arms and legs hanging down.
-Attachments.bones = {
-    {name = 'Hips', position = {0, 0.95, 0}},
-    {name = 'Spine', parent = 1, position = {0, 0.12, 0}},
-    {name = 'Chest', parent = 2, position = {0, 0.22, 0}},
-    {name = 'Head', parent = 3, position = {0, 0.3, 0}},
-    {name = 'UpperArmL', parent = 3, position = {0.22, 0.12, 0}},
-    {name = 'ForearmL', parent = 5, position = {0, -0.3, 0}},
-    {name = 'HandL', parent = 6, position = {0, -0.26, 0}},
-    {name = 'UpperArmR', parent = 3, position = {-0.22, 0.12, 0}},
-    {name = 'ForearmR', parent = 8, position = {0, -0.3, 0}},
-    {name = 'HandR', parent = 9, position = {0, -0.26, 0}},
-    {name = 'ThighL', parent = 1, position = {0.11, -0.06, 0}},
-    {name = 'ShinL', parent = 11, position = {0, -0.42, 0}},
-    {name = 'FootL', parent = 12, position = {0, -0.4, 0}},
-    {name = 'ThighR', parent = 1, position = {-0.11, -0.06, 0}},
-    {name = 'ShinR', parent = 14, position = {0, -0.42, 0}},
-    {name = 'FootR', parent = 15, position = {0, -0.4, 0}},
-}
-
--- The rigid limbs, each a node that follows one bone: a rod down to the next bone, or a ball or a block of its own.
-Attachments.limbs = {
-    {bone = 'Hips', block = {0.34, 0.16, 0.2}, color = 'coral'},
-    {bone = 'Spine', to = 'Chest', radius = 0.08, color = 'wood'},
-    {bone = 'Chest', block = {0.42, 0.3, 0.22}, center = {0, 0.1, 0}, color = 'coral'},
-    {bone = 'Head', ball = 0.16, center = {0, 0.14, 0}, color = 'cream'},
-    {bone = 'UpperArmL', to = 'ForearmL', radius = 0.05, color = 'wood'},
-    {bone = 'ForearmL', to = 'HandL', radius = 0.045, color = 'wood'},
-    {bone = 'HandL', ball = 0.06, color = 'cream'},
-    {bone = 'UpperArmR', to = 'ForearmR', radius = 0.05, color = 'wood'},
-    {bone = 'ForearmR', to = 'HandR', radius = 0.045, color = 'wood'},
-    {bone = 'HandR', ball = 0.06, color = 'cream'},
-    {bone = 'ThighL', to = 'ShinL', radius = 0.06, color = 'wood'},
-    {bone = 'ShinL', to = 'FootL', radius = 0.05, color = 'wood'},
-    {bone = 'FootL', block = {0.12, 0.08, 0.22}, center = {0, -0.03, 0.05}, color = 'ink'},
-    {bone = 'ThighR', to = 'ShinR', radius = 0.06, color = 'wood'},
-    {bone = 'ShinR', to = 'FootR', radius = 0.05, color = 'wood'},
-    {bone = 'FootR', block = {0.12, 0.08, 0.22}, center = {0, -0.03, 0.05}, color = 'ink'},
-}
-
--- The turns of each clip: for each bone an axis and its angles over the clip, with the height of the hips when they bob.
-Attachments.clipTurns = {
-    march = {duration = 1.2, hips = {0.95, 0.92, 0.95, 0.92, 0.95}, turns = {
-        {bone = 'ThighL', axis = {1, 0, 0}, angles = {0, -0.6, 0, 0.5, 0}},
-        {bone = 'ShinL', axis = {1, 0, 0}, angles = {0, 0.7, 0.1, 0.1, 0}},
-        {bone = 'ThighR', axis = {1, 0, 0}, angles = {0, 0.5, 0, -0.6, 0}},
-        {bone = 'ShinR', axis = {1, 0, 0}, angles = {0, 0.1, 0.1, 0.7, 0}},
-        {bone = 'UpperArmL', axis = {1, 0, 0}, angles = {0, 0.5, 0, -0.5, 0}},
-        {bone = 'UpperArmR', axis = {1, 0, 0}, angles = {0, -0.12, 0, 0.12, 0}},
-        {bone = 'ForearmR', axis = {1, 0, 0}, angles = {-1.5, -1.56, -1.5, -1.44, -1.5}},
-    }},
-    wave = {duration = 1.6, turns = {
-        {bone = 'UpperArmR', axis = {0, 0, 1}, angles = {-0.2, -2.7, -2.5, -2.7, -2.5, -0.2}},
-        {bone = 'ForearmR', axis = {0, 0, 1}, angles = {0, 0.2, -0.5, 0.2, -0.5, 0}},
-        {bone = 'UpperArmL', axis = {0, 0, 1}, angles = {0.15, 0.3, 0.2, 0.3, 0.2, 0.15}},
-        {bone = 'Head', axis = {0, 0, 1}, angles = {0, -0.2, -0.15, -0.2, -0.15, 0}},
-        {bone = 'Spine', axis = {0, 0, 1}, angles = {0, 0.08, 0.04, 0.08, 0.04, 0}},
-    }},
-    bow = {duration = 2, turns = {
-        {bone = 'Spine', axis = {1, 0, 0}, angles = {0, 0.5, 0.6, 0.6, 0.2, 0}},
-        {bone = 'Chest', axis = {1, 0, 0}, angles = {0, 0.3, 0.4, 0.4, 0.1, 0}},
-        {bone = 'Head', axis = {1, 0, 0}, angles = {0, 0.2, 0.3, 0.3, 0.1, 0}},
-        {bone = 'UpperArmR', axis = {0, 0, 1}, angles = {0, -0.4, -0.5, -0.5, -0.2, 0}},
-        {bone = 'UpperArmL', axis = {1, 0, 0}, angles = {0, -0.6, -0.8, -0.8, -0.3, 0}},
-        {bone = 'ForearmL', axis = {0, 1, 0}, angles = {0, -1.2, -1.4, -1.4, -0.5, 0}},
-    }},
-}
-
 -- The wave of the left hand that an additive layer puts over any clip: the turns of the arm from its rest, which the layer adds to the arm of the clip under it.
 Attachments.hello = {duration = 1.4, turns = {
     {bone = 'UpperArmL', axis = {0, 0, 1}, angles = {0, 2.5, 2.3, 2.5, 2.3, 2.5, 0}},
@@ -122,15 +55,15 @@ function Attachments:enter()
     self.showBones = true
     self.results = Results(self.entry.code)
     self.tree = nodes3d.tree(scene.world(self))
-    self.skeleton = animation3d.newSkeleton(Attachments.skeletonBones())
+    self.skeleton = Puppet.skeleton()
 
     self.puppet = self.tree:add({name = 'Puppet'})
     self.animator = animation3d.animator(self.puppet:addComponent('animator3d', {clip = 'march'}))
     self.animator.skeleton = self.skeleton
-    for name, turns in pairs(Attachments.clipTurns) do
-        self.animator:addClip(Attachments.clipOf(name, turns))
+    for name, turns in pairs(Puppet.clips) do
+        self.animator:addClip(Puppet.clipOf(name, turns))
     end
-    local hello = Attachments.clipOf('hello', Attachments.hello)
+    local hello = Puppet.clipOf('hello', Attachments.hello)
     self.animator:addClip(hello:toAdditive(hello, {time = 0}))
     self.animator:addLayer('hello', {clip = 'hello', mode = 'additive', weight = 0, mask = {UpperArmL = 1, ForearmL = 1}})
     self.waving = false
@@ -138,11 +71,7 @@ function Attachments:enter()
     local world = self:renderWorld()
     self:ground({size = m.vec2(5.6, 5.6), center = m.vec2(0, 0)})
     self.meshes = NodeMeshes(world)
-    for _, limb in ipairs(Attachments.limbs) do
-        local node = self.puppet:add({name = 'Limb' .. limb.bone})
-        node:addComponent('boneAttachment3d', {bone = limb.bone})
-        self.meshes:add(node, self:limbMesh(limb), parts.material(limb.color), self:limbPlace(limb))
-    end
+    Puppet.dress(self.puppet, self.meshes, self.skeleton, {})
 
     self.flag = self.puppet:add({name = 'Flag'})
     self.holder = self.flag:addComponent('boneAttachment3d', {bone = self.bone})
@@ -175,60 +104,6 @@ function Attachments:enter()
             ui.toggle{id = 'paused', text = 'Paused', checked = false, onChange = function(event) self.animator.paused = event.checked end},
         },
     })
-end
-
-function Attachments.skeletonBones()
-    local bones = {}
-    for index, bone in ipairs(Attachments.bones) do
-        bones[index] = {name = bone.name, parent = bone.parent, position = m.vec3(bone.position[1], bone.position[2], bone.position[3])}
-    end
-    return bones
-end
-
--- A clip of rotation tracks on bones by their names, with the height of the hips when the clip bobs them.
-function Attachments.clipOf(name, description)
-    local tracks = {}
-    for _, turn in ipairs(description.turns) do
-        local times, values = {}, {}
-        for index, angle in ipairs(turn.angles) do
-            local rotation = m.fromAxisAngle(m.vec3(turn.axis[1], turn.axis[2], turn.axis[3]), angle)
-            times[index] = (index - 1) / (#turn.angles - 1) * description.duration
-            values[#values + 1], values[#values + 2], values[#values + 3], values[#values + 4] = rotation.x, rotation.y, rotation.z, rotation.w
-        end
-        tracks[#tracks + 1] = animation3d.newTrack({target = turn.bone, property = 'rotation', type = 'quat', times = times, values = values})
-    end
-    if description.hips then
-        local times, values = {}, {}
-        for index, height in ipairs(description.hips) do
-            times[index] = (index - 1) / (#description.hips - 1) * description.duration
-            values[#values + 1], values[#values + 2], values[#values + 3] = 0, height, 0
-        end
-        tracks[#tracks + 1] = animation3d.newTrack({target = 'Hips', property = 'position', type = 'vec3', times = times, values = values})
-    end
-    return animation3d.newClip({name = name, tracks = tracks})
-end
-
-function Attachments:limbMesh(limb)
-    if limb.ball then
-        return shapes.sphere(1)
-    end
-    if limb.block then
-        return shapes.box(1)
-    end
-    return parts.cylinder()
-end
-
--- Where the mesh of a limb lies in the space of its bone.
-function Attachments:limbPlace(limb)
-    local center = limb.center or {0, 0, 0}
-    if limb.ball then
-        return m.compose(center, nil, {limb.ball, limb.ball, limb.ball})
-    end
-    if limb.block then
-        return m.compose(center, nil, limb.block)
-    end
-    local child = self.skeleton.bones[self.skeleton:findBone(limb.to)]
-    return parts.rod(m.vec3(0, 0, 0), m.vec3(child.position.x, child.position.y, child.position.z), limb.radius)
 end
 
 -- Fades the additive layer of the wave in or out over the clip that plays.
