@@ -13,6 +13,8 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
@@ -35,7 +37,7 @@
 
 namespace haylen::bench {
 
-// Times particle emitters on the CPU: the simulation of one large emitter on one thread and on the job system, many small emitters, spawning, turbulence, attractors and collision, sub-emitters, the instances and trails that drawing builds, and emitters driven from Lua. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
+// Times particle emitters on the CPU: the simulation of one large emitter on one thread and on the job system, many small emitters, spawning, turbulence, attractors and collision, sub-emitters, the instances and trails that drawing builds, and emitters driven from Lua, and the same emitters on the GPU, whose rows time what their updates and draws cost the frame thread next to the time of the GPU. The frames that draw go through the null device of the headless platform or offscreen through the device that `--graphics-api` names, which adds the whole frame and the time of the GPU to their rows.
 class ParticleBenchmark final {
   public:
     static int run(BenchmarkGpu& gpu) {
@@ -59,6 +61,7 @@ class ParticleBenchmark final {
         measureSubEmitters(engine, texture);
         measureDraw(engine, gpu, texture);
         measureTrails(engine, gpu, texture);
+        measureGpuSimulation(engine, gpu, texture);
         measureEmitter3D(engine);
         measureLua(engine);
         engine.stop();
@@ -230,6 +233,50 @@ class ParticleBenchmark final {
             }
 
             BenchmarkTable::addRow("Drawing " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles", milliseconds, gpu.getColumns());
+        }
+    }
+
+    // Updates and draws emitters that simulate on the GPU in real frames, a large one and many small ones, while the frame thread only records their dispatches and draws.
+    static void measureGpuSimulation(core::Engine& engine, BenchmarkGpu& gpu, const graphics::Texture& texture) {
+        particles2d::GpuSimulation2D& simulation = *engine.getService<particles2d::Particles2DPlugin>().getGpuSimulation();
+        if (!simulation.isAvailable()) {
+            std::printf("The emitters on the GPU are not measured, since %s.\n", simulation.getReason()->c_str());
+            return;
+        }
+
+        graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        const graphics2d::Camera camera;
+        for (const auto& [count, size] : {std::pair<std::size_t, std::size_t>{1, 100000}, std::pair<std::size_t, std::size_t>{1000, 100}}) {
+            particles2d::EmitterConfig config = fountain(texture, size);
+            config.simulation = particles2d::EmitterConfig::Simulation::Gpu;
+            std::vector<particles2d::Emitter> emitters;
+            for (std::size_t index = 0; index < count; ++index) {
+                emitters.emplace_back(config, index, engine.getService<particles2d::Particles2DPlugin>().getGpuSimulation());
+            }
+
+            std::vector<double> milliseconds;
+            gpu.resetFrames();
+
+            // The frames end as the stage of their end does, which starts the uniform blocks of the simulation again.
+            for (int frame = 0; frame < kFrames; ++frame) {
+                const auto began = std::chrono::steady_clock::now();
+                for (particles2d::Emitter& emitter : emitters) {
+                    emitter.update(kStep);
+                }
+
+                engine.getFrameComposer().beginFrame(engine.getService<graphics::Viewport>(), math::Color::black());
+                renderer.beginWorld(camera);
+                for (const particles2d::Emitter& emitter : emitters) {
+                    emitter.draw(renderer);
+                }
+
+                milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+                engine.getFrameComposer().endFrame(engine.getWindow().isTransparent());
+                simulation.endFrame();
+                gpu.addFrame(engine, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+            }
+
+            BenchmarkTable::addRow("GPU simulation of " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles, update and draw", milliseconds, gpu.getColumns());
         }
     }
 

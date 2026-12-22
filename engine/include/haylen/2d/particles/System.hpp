@@ -24,7 +24,8 @@ namespace haylen::particles2d {
 // The emitters of an effect, which update, draw, move, scale, turn and restart together, such as the flash, fireball, smoke and debris of an explosion. Every emitter sits at its offset from the position of the system and draws in the order the effect lists it.
 class System final {
   public:
-    explicit System(const Effect& effect, std::uint64_t seed = 0);
+    // Throws what `Emitter` throws for the configuration of each emitter.
+    explicit System(const Effect& effect, std::uint64_t seed = 0, const std::shared_ptr<GpuSimulation2D>& gpu = {});
 
     void update(float deltaSeconds);
     void update(float deltaSeconds, core::JobSystem& jobs);

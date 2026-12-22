@@ -4,6 +4,7 @@
 
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/particles/ImageShape.hpp"
 #include "haylen/2d/particles/ModuleClient.hpp"
 #include "haylen/2d/particles/ModulesProvider.hpp"
@@ -41,6 +42,14 @@ class Particles2DPlugin final : public core::Plugin {
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(core::Engine& engine, const core::Plugin::StageContext& context);
 
+    // Starts the uniform blocks of the GPU simulation for the next frame in the stage `haylen.stage.endFrame`, once the composer submitted the frame.
+    void endFrame(core::Engine& engine, const core::Plugin::StageContext& context);
+
+    // The simulation of the emitters whose `simulation` is `gpu`, which every emitter, system and component that the plugin or the particles module makes takes.
+    [[nodiscard]] const std::shared_ptr<GpuSimulation2D>& getGpuSimulation() const noexcept {
+        return gpuSimulation;
+    }
+
     void track(const std::shared_ptr<Emitter>& emitter);
     void track(const std::shared_ptr<System>& system);
     void track(const std::shared_ptr<Trail>& trail);
@@ -70,6 +79,7 @@ class Particles2DPlugin final : public core::Plugin {
     core::LiveObjects<Emitter> emitters;
     core::LiveObjects<System> systems;
     core::LiveObjects<Trail> trails;
+    std::shared_ptr<GpuSimulation2D> gpuSimulation;
     std::shared_ptr<const ParticlesComponent2D> particles;
     std::unique_ptr<core::NamedRegistry<ModulesProvider, ModuleClient>> modules;
     HaylenObject nodesObject{};

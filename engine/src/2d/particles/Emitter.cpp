@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "2d/particles/GpuEmitter2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/lighting/Light.hpp"
@@ -200,14 +201,27 @@ template <typename Visit> void Emitter::Particles::forEachArray(Visit&& visit) {
     visit(trailCounts);
 }
 
-Emitter::Emitter(EmitterConfig settings, std::uint64_t seedValue) : config(std::move(settings)), seed(seedValue), random(seedValue), noise(seedValue) {
+Emitter::Emitter(EmitterConfig settings, std::uint64_t seedValue, std::shared_ptr<GpuSimulation2D> gpu) : config(std::move(settings)), seed(seedValue), simulation(std::move(gpu)), random(seedValue), noise(seedValue) {
     validate(config);
+    requireSimulation(config);
     prepare();
     restart();
 }
 
+Emitter::Emitter(Emitter&&) noexcept = default;
+Emitter& Emitter::operator=(Emitter&&) noexcept = default;
+Emitter::~Emitter() = default;
+
+void Emitter::requireSimulation(const EmitterConfig& settings) const {
+    if (settings.simulation == EmitterConfig::Simulation::Gpu && simulation == nullptr) {
+        throw std::invalid_argument("A particle emitter that asks for the simulation \"gpu\" needs the GPU simulation of the 2D particles plugin, which the emitters that the particles module makes take.");
+    }
+}
+
+// A configuration that moves the emitter between the CPU and the GPU leaves the live particles behind.
 void Emitter::setConfig(EmitterConfig value) {
     validate(value);
+    requireSimulation(value);
     const std::vector<EmitterConfig::SubEmitter> previous = std::move(config.subEmitters);
     config = std::move(value);
     prepareSubEmitters(previous);
@@ -245,6 +259,10 @@ void Emitter::prepare() {
     flatten = std::max(std::cos(config.tilt), 0.0F);
     usesFrameStarts = config.frameMode == Mode::LoopRandomStart || config.frameMode == Mode::Random;
     usesHits = config.collision.type != EmitterConfig::Collision::Type::None;
+    if (prepareGpu()) {
+        return;
+    }
+
     const std::size_t count = getCount();
     const std::size_t capacity = config.maxParticles;
     // clang-format off
@@ -285,6 +303,58 @@ void Emitter::prepare() {
 
     particles.trails.reserve(capacity * config.trail.length);
     prepareModuleViews();
+}
+
+// The particles of the GPU replace the arrays of the CPU, which hold nothing while the emitter simulates on the GPU.
+bool Emitter::prepareGpu() {
+    if (config.simulation == EmitterConfig::Simulation::Cpu || !simulation->isAvailable()) {
+        if (config.simulation == EmitterConfig::Simulation::Gpu) {
+            simulation->noteCpuSimulation();
+        }
+
+        gpuParticles.reset();
+        return false;
+    }
+
+    particles.forEachArray([](auto& values) { values = {}; });
+    particles.trails = {};
+    moduleViews = {};
+    const GpuEmitter2D::Derived derived{.frames = frames, .shapeWeights = shapeWeights, .flatten = flatten, .seed = seed};
+    if (gpuParticles) {
+        gpuParticles->configure(config, derived);
+        return true;
+    }
+
+    gpuParticles = std::make_unique<GpuEmitter2D>(*simulation, config, derived);
+    gpuParticles->setCollisionWorld(collisionWorld.get(), collisionMask);
+    gpuParticles->setCollisionField(collisionField.get());
+    return true;
+}
+
+void Emitter::writeGpuInputs() {
+    if (gpuParticles) {
+        gpuParticles->writeInputs(config, {.frames = frames, .shapeWeights = shapeWeights, .flatten = flatten, .seed = seed});
+    }
+}
+
+void Emitter::placeOnGpu() const {
+    gpuParticles->setPlace({.position = position, .scale = scale, .rotation = rotation, .clock = clock, .center = getCenter(), .origin = getOrigin()});
+}
+
+EmitterConfig::Simulation Emitter::getSimulation() const noexcept {
+    return gpuParticles ? EmitterConfig::Simulation::Gpu : EmitterConfig::Simulation::Cpu;
+}
+
+std::size_t Emitter::getGpuCount() const noexcept {
+    return gpuParticles->getCount();
+}
+
+std::span<const math::Vec2> Emitter::getPositions() const {
+    if (gpuParticles) {
+        throw std::logic_error("A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of their positions. Simulate the emitter on the CPU to read its particles.");
+    }
+
+    return particles.positions;
 }
 
 // The arrays reserve their memory for `maxParticles` above and never grow past it, so the views stay over their memory until the next configuration.
@@ -352,7 +422,7 @@ void Emitter::prepareSubEmitters(const std::vector<EmitterConfig::SubEmitter>& p
     std::vector<std::unique_ptr<Emitter>> kept(config.subEmitters.size());
     for (std::size_t index = 0; index < config.subEmitters.size(); ++index) {
         const EmitterConfig::SubEmitter& sub = config.subEmitters[index];
-        if (index < previous.size() && previous[index].config == sub.config && previous[index].inheritColor == sub.inheritColor && index < children.size()) {
+        if (index < previous.size() && previous[index].config == sub.config && previous[index].inheritColor == sub.inheritColor && index < children.size() && children[index]->config.simulation == config.simulation) {
             kept[index] = std::move(children[index]);
             continue;
         }
@@ -362,7 +432,8 @@ void Emitter::prepareSubEmitters(const std::vector<EmitterConfig::SubEmitter>& p
         child.prewarm = 0.0F;
         child.delay = 0.0F;
         child.light.reset();
-        auto made = std::make_unique<Emitter>(std::move(child), seed * 31U + index + 1U);
+        child.simulation = config.simulation;
+        auto made = std::make_unique<Emitter>(std::move(child), seed * 31U + index + 1U, simulation);
         made->emitting = false;
         made->inheritsColor = sub.inheritColor;
         made->prepare();
@@ -383,6 +454,9 @@ void Emitter::restart() {
     peakCount = 0;
     prewarmed = false;
     emitting = true;
+    if (gpuParticles) {
+        gpuParticles->clear(true);
+    }
 
     if (children.size() != config.subEmitters.size()) {
         prepareSubEmitters({});
@@ -403,7 +477,8 @@ void Emitter::prewarm() {
 }
 
 bool Emitter::isAlive() const noexcept {
-    return emitting || getCount() > 0 || std::any_of(children.begin(), children.end(), [](const std::unique_ptr<Emitter>& child) { return child->isAlive(); });
+    const bool holds = gpuParticles ? gpuParticles->mayHaveParticles() : getCount() > 0;
+    return emitting || holds || std::any_of(children.begin(), children.end(), [](const std::unique_ptr<Emitter>& child) { return child->isAlive(); });
 }
 
 math::Vec2 Emitter::getCenter() const noexcept {
@@ -432,6 +507,7 @@ void Emitter::setAttractor(std::size_t index, math::Vec2 value) {
     }
 
     config.attractors[index].position = value;
+    writeGpuInputs();
 }
 
 void Emitter::setShapePoints(std::vector<math::Vec2> points) {
@@ -440,15 +516,22 @@ void Emitter::setShapePoints(std::vector<math::Vec2> points) {
     validateShape(next);
     config.shapePoints = std::move(next.shapePoints);
     prepareShape();
+    writeGpuInputs();
 }
 
 void Emitter::setCollisionWorld(std::shared_ptr<physics2d::World2D> world, std::uint32_t mask) {
     collisionWorld = std::move(world);
     collisionMask = mask;
+    if (gpuParticles) {
+        gpuParticles->setCollisionWorld(collisionWorld.get(), collisionMask);
+    }
 }
 
 void Emitter::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field) {
     collisionField = std::move(field);
+    if (gpuParticles) {
+        gpuParticles->setCollisionField(collisionField.get());
+    }
 }
 
 // World collision casts each new particle from where it was born, so the rays of its step start there.
@@ -607,9 +690,12 @@ math::Color Emitter::pickTint(std::size_t pixel) {
     case EmitterConfig::TintMode::CycleTime:
         break;
     }
-    // The tints of an endless emitter take turns every second.
-    const float progress = config.cycle != EmitterConfig::Cycle::Endless ? time / config.duration : time - std::floor(time);
-    return tints[std::min(static_cast<std::size_t>(progress * static_cast<float>(tints.size())), tints.size() - 1)];
+
+    return tints[std::min(static_cast<std::size_t>(getCycleProgress() * static_cast<float>(tints.size())), tints.size() - 1)];
+}
+
+float Emitter::getCycleProgress() const noexcept {
+    return config.cycle != EmitterConfig::Cycle::Endless ? time / config.duration : time - std::floor(time);
 }
 
 void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color tint) {
@@ -652,6 +738,16 @@ void Emitter::spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color
 }
 
 void Emitter::burst(std::size_t count) {
+    if (gpuParticles) {
+        placeOnGpu();
+        gpuParticles->burst({.count = count, .from = position, .to = position, .inherited = velocity * config.inheritVelocity}, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
+        for (std::size_t sub = 0; sub < children.size(); ++sub) {
+            children[sub]->spawnGpuBirths(*gpuParticles, sub);
+        }
+
+        return;
+    }
+
     spawn(count, position, position, velocity * config.inheritVelocity, math::Color::white(), 0.0F, 0.0F);
     liveParticles.set(getCount());
 }
@@ -683,6 +779,11 @@ void Emitter::update(float deltaSeconds, core::JobSystem& jobs) {
 }
 
 void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
+    if (gpuParticles) {
+        stepGpu(deltaSeconds);
+        return;
+    }
+
     // The sub-emitters move first, so the particles that this step spawns in them start at the moment of the step that spawned them.
     for (const std::unique_ptr<Emitter>& child : children) {
         child->step(deltaSeconds, jobs);
@@ -726,6 +827,41 @@ void Emitter::step(float deltaSeconds, core::JobSystem* jobs) {
     previousPosition = position;
     peakCount = std::max(peakCount, getCount());
     liveParticles.set(getCount());
+}
+
+// The step on the GPU follows the step on the CPU: the sub-emitters move first, the emitter plans its emission and the GPU moves, ends and spawns its particles, and then the sub-emitters spawn what the particles of this step asked for.
+void Emitter::stepGpu(float deltaSeconds) {
+    for (const std::unique_ptr<Emitter>& child : children) {
+        child->stepGpu(deltaSeconds);
+    }
+
+    velocity = deltaSeconds > 0.0F ? (position - previousPosition) / deltaSeconds : math::Vec2{};
+    clock += deltaSeconds;
+    const Emission emission = planEmission(deltaSeconds);
+    const bool sample = advanceTrailClock(deltaSeconds);
+    const math::Vec2 inherited = velocity * config.inheritVelocity;
+    const std::array<GpuEmitter2D::Request, 2> requests{{
+        {.count = emission.bursts, .from = position, .to = position, .inherited = inherited},
+        {.count = emission.spread, .from = previousPosition, .to = position, .inherited = inherited, .span = emission.span, .rest = emission.rest},
+    }};
+    placeOnGpu();
+    gpuParticles->step(deltaSeconds, requests, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()), sample);
+    for (std::size_t sub = 0; sub < children.size(); ++sub) {
+        children[sub]->spawnGpuBirths(*gpuParticles, sub);
+    }
+
+    previousPosition = position;
+    peakCount = std::max(peakCount, getCount());
+    liveParticles.set(getCount());
+}
+
+// The births of a sub-emitter fire the sub-emitters of its own births in turn.
+void Emitter::spawnGpuBirths(const GpuEmitter2D& parent, std::size_t subEmitter) {
+    placeOnGpu();
+    gpuParticles->spawnFrom(parent, subEmitter, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()));
+    for (std::size_t sub = 0; sub < children.size(); ++sub) {
+        children[sub]->spawnGpuBirths(*gpuParticles, sub);
+    }
 }
 
 // Moves the particles of one chunk. Everything here only touches the particles of the chunk, so chunks run on any thread.
@@ -949,20 +1085,28 @@ void Emitter::removeExpired() {
 }
 
 // Every particle records its position at the same moments, so each point of a trail is as old as the same point of every other trail.
-void Emitter::sampleTrails(float deltaSeconds) {
+bool Emitter::advanceTrailClock(float deltaSeconds) noexcept {
     const std::size_t length = config.trail.length;
     if (length == 0) {
-        return;
+        return false;
     }
 
     const float interval = config.trail.lifetime / static_cast<float>(length);
     trailClock += deltaSeconds;
     if (trailClock < interval) {
-        return;
+        return false;
     }
 
     trailClock = std::fmod(trailClock, interval);
+    return true;
+}
 
+void Emitter::sampleTrails(float deltaSeconds) {
+    if (!advanceTrailClock(deltaSeconds)) {
+        return;
+    }
+
+    const std::size_t length = config.trail.length;
     for (std::size_t index = 0; index < getCount(); ++index) {
         math::Vec2* block = particles.trails.data() + index * length;
         std::memmove(block + 1, block, (length - 1) * sizeof(math::Vec2));
@@ -983,22 +1127,30 @@ double Emitter::takeBursts() {
     return count;
 }
 
-// Follows the emission cycle to the end of the frame, so bursts and the rate keep their pace even when one frame spans several loops. The whole loops inside a long frame count at once with the average count of their bursts. Particles of the rate and of the distance spread along the segment the emitter moved, while bursts spawn at its position.
+// Spawns the bursts at the position, then the particles of the rate and of the distance along the segment the emitter moved.
 void Emitter::emit(float deltaSeconds) {
+    const Emission emission = planEmission(deltaSeconds);
+    const math::Vec2 inherited = velocity * config.inheritVelocity;
+    spawn(emission.bursts, position, position, inherited, math::Color::white(), 0.0F, 0.0F);
+    spawn(emission.spread, previousPosition, position, inherited, math::Color::white(), emission.span, emission.rest);
+}
+
+// Follows the emission cycle to the end of the frame, so bursts and the rate keep their pace even when one frame spans several loops. The whole loops inside a long frame count at once with the average count of their bursts.
+Emitter::Emission Emitter::planEmission(float deltaSeconds) {
     if (!emitting) {
         emitDebt = 0.0F;
         distanceDebt = 0.0F;
-        return;
+        return {};
     }
 
     if (!(deltaSeconds > 0.0F)) {
-        return;
+        return {};
     }
 
     if (delayLeft > 0.0F) {
         delayLeft -= deltaSeconds;
         if (delayLeft > 0.0F) {
-            return;
+            return {};
         }
 
         deltaSeconds = -delayLeft;
@@ -1044,17 +1196,19 @@ void Emitter::emit(float deltaSeconds) {
         }
     }
 
-    const math::Vec2 inherited = velocity * config.inheritVelocity;
-    const auto limit = static_cast<double>(config.maxParticles);
-    spawn(due < limit ? static_cast<std::size_t>(due) : config.maxParticles, position, position, inherited, math::Color::white(), 0.0F, 0.0F);
-
     // Fractional particles carry over, so low rates still emit on average at the requested pace.
     emitDebt += config.rate * emitted;
     distanceDebt += math::Vec2::distance(previousPosition, position) * config.rateOverDistance;
     const float whole = std::floor(emitDebt) + std::floor(distanceDebt);
     emitDebt -= std::floor(emitDebt);
     distanceDebt -= std::floor(distanceDebt);
-    spawn(static_cast<double>(whole) < limit ? static_cast<std::size_t>(whole) : config.maxParticles, previousPosition, position, inherited, math::Color::white(), emitted, deltaSeconds - emitted);
+    const auto limit = static_cast<double>(config.maxParticles);
+    return {
+        .bursts = due < limit ? static_cast<std::size_t>(due) : config.maxParticles,
+        .spread = static_cast<double>(whole) < limit ? static_cast<std::size_t>(whole) : config.maxParticles,
+        .span = emitted,
+        .rest = deltaSeconds - emitted,
+    };
 }
 
 math::Color Emitter::colorAt(float life) const noexcept {
@@ -1167,6 +1321,10 @@ math::Vec2 Emitter::placeOnPlane(math::Vec2 at) const noexcept {
 }
 
 Emitter::Particle Emitter::getParticle(std::size_t index) const {
+    if (gpuParticles) {
+        throw std::logic_error("A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of them. Simulate the emitter on the CPU to read its particles.");
+    }
+
     if (index >= getCount()) {
         throw std::out_of_range("The particle emitter has no live particle at that index.");
     }
@@ -1183,8 +1341,16 @@ float Emitter::easeDown(const std::optional<math::EasingCurve>& curve, float lif
     return curve ? 1.0F - curve->apply(life) : 1.0F;
 }
 
+// An emitter on the GPU draws until a read of the GPU shows that no particle lives.
 void Emitter::draw(graphics2d::Renderer2D& renderer) const {
-    if (getCount() > 0) {
+    if (gpuParticles) {
+        if (gpuParticles->mayHaveParticles()) {
+            placeOnGpu();
+            gpuParticles->draw(renderer, config);
+        }
+
+        drawLights(renderer);
+    } else if (getCount() > 0) {
         instances.clear();
         const bool newestFirst = config.particleOrder == EmitterConfig::ParticleOrder::NewestFirst;
         for (std::size_t drawn = 0; drawn < getCount(); ++drawn) {
@@ -1255,7 +1421,7 @@ void Emitter::drawLights(graphics2d::Renderer2D& renderer) const {
         }
     }
 
-    if (config.particleLights && config.particleLights->max > 0) {
+    if (config.particleLights && config.particleLights->max > 0 && !gpuParticles) {
         const EmitterConfig::ParticleLights& lights = *config.particleLights;
         const math::Vec2 origin = getOrigin();
         const std::size_t shown = std::min(lights.max, getCount());
@@ -1274,6 +1440,10 @@ void Emitter::clear() noexcept {
     particles.trails.clear();
     emitDebt = 0.0F;
     distanceDebt = 0.0F;
+
+    if (gpuParticles) {
+        gpuParticles->clear(false);
+    }
 
     for (const std::unique_ptr<Emitter>& child : children) {
         child->clear();

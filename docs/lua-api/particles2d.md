@@ -37,6 +37,7 @@ The function `particles2d.newEmitter`, its overrides table and `emitter:configur
 | `duration` | number | `1` | The length of the cycle of `'once'` and `'loop'` in seconds, a finite number of at least 0.001 for them. An endless emitter has no cycle. |
 | `prewarm` | number | `0` | Seconds simulated on the first update, from 0 to 60, so effects such as smoke start fully grown. |
 | `maxParticles` | integer | `256` | The most live particles, from 1 to 1000000. New particles are skipped while the emitter is full. |
+| `simulation` | string | `'cpu'` | Where the particles live and move: `'cpu'`, or `'gpu'`, where compute programs move, spawn and draw them without the frame thread touching a particle, as [GPU simulation](../2d/particles.md#gpu-simulation) explains. A device without compute programs simulates on the CPU, which the property `simulation` tells. Changing it drops the live particles. |
 | `seed` | integer | `0` | The seed of the random numbers of the emitter. The same seed and options always give the same particles. Only `particles2d.newEmitter` takes it. |
 
 #### Spawn area
@@ -172,6 +173,8 @@ Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an erro
 
 - `A particle emitter needs a texture, room for particles and at least one color.`
 - `A particle emitter holds at most 1000000 particles.`
+- `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.`, for a module of an emitter whose `simulation` is `'gpu'`.
+- `A particle emitter that simulates on the GPU needs a buffer of <bytes> bytes for <count> particles, and this device binds at most <bytes> bytes. Give the emitter fewer particles or a shorter trail.`
 - `Particles need a finite, non-negative rate and a positive lifetime range.`
 - `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.`
 - `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.`
@@ -423,8 +426,9 @@ local blue = particles2d.newEmitter(sparks, {colors = {'#FFA0E0FF', '#002080FF'}
 | `scale` | number | read and write | The scale of the particles it spawns from now on: their spawn area, speeds, sizes, gravity and accelerations. |
 | `rotation` | number | read and write | Turns the direction, the spawn area and the particles it spawns from now on, in radians. |
 | `emitting` | boolean | read and write | Whether the emitter spawns particles. Live particles keep moving when it is `false`. |
-| `count` | integer | read | The number of live particles. |
+| `count` | integer | read | The number of live particles. An emitter on the GPU reads it back from the GPU, so it shows the particles of a few frames ago. |
 | `alive` | boolean | read | The value is `true` while the emitter emits, waits for its delay, or it or its sub-emitters have live particles. Remove a finished one-shot effect when it turns `false`. |
+| `simulation` | string | read | Where the emitter simulates now, `'cpu'` or `'gpu'`, which is `'cpu'` for an emitter that asks for `'gpu'` on a device without compute programs. |
 | `cycleTime` | number | read | The seconds that have passed in the current emission cycle. |
 | `config` | table | read | The current configuration as an emitter options table without `seed`. |
 
@@ -481,7 +485,7 @@ scene.push({
 
 ### emitter:positions()
 
-Returns a list with the position of every live particle as a `Vec2`. Positions are in world coordinates, or relative to the emitter position when `localSpace` is `true`.
+Returns a list with the position of every live particle as a `Vec2`. Positions are in world coordinates, or relative to the emitter position when `localSpace` is `true`. An emitter whose `simulation` is `'gpu'` keeps its particles on the GPU, so this function and `readPositions` raise `A particle emitter that simulates on the GPU keeps its particles on the GPU, so the CPU reads none of their positions. Simulate the emitter on the CPU to read its particles.` for it, and `particle` raises the same sentence for a particle that its `count` holds.
 
 ```lua
 local graphics = require('haylen.graphics')

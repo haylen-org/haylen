@@ -1,0 +1,182 @@
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "2d/physics/box2d/Backend2D.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/2d/particles/ModulesClient.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
+#include "haylen/2d/physics/World2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/FrameRenderer.hpp"
+#include "support/MaterialShaders.hpp"
+
+namespace haylen::particles2d {
+
+// The emitters that simulate on the GPU, which the null device runs through the dispatches and the indirect draws they record.
+class GpuSimulation2DTest : public ::testing::Test {
+  protected:
+    // A module of a plugin whose compute program, when it has one, blows every particle to the right.
+    class Wind final : public ModuleProvider {
+      public:
+        void update(const ModuleClient::Step&) override {
+            ++updates;
+        }
+
+        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+            return std::as_bytes(std::span(kernel));
+        }
+
+        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+            return "particles_wind";
+        }
+
+        std::vector<std::uint8_t> kernel;
+        int updates = 0;
+    };
+
+    // Plays the app of the test on a null device with the capabilities that the options give, or with every capability.
+    test::EngineFixture& start(test::EngineFixture::Options options = {}) {
+        return fixture.emplace(std::map<std::string, std::string>{}, nullptr, std::move(options));
+    }
+
+    [[nodiscard]] Particles2DPlugin& plugin() {
+        return fixture->engine().getService<Particles2DPlugin>();
+    }
+
+    [[nodiscard]] graphics::Texture texture() {
+        return fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    }
+
+    [[nodiscard]] Emitter makeEmitter(EmitterConfig config) {
+        config.simulation = EmitterConfig::Simulation::Gpu;
+        return Emitter(std::move(config), 3, plugin().getGpuSimulation());
+    }
+
+    // Draws the emitters in a lit world canvas and returns the dispatches and the indirect draws of the frame.
+    [[nodiscard]] std::pair<int, int> drawFrame(const std::vector<const Emitter*>& emitters) {
+        // clang-format off
+        (void)test::FrameRenderer::renderOnce(*fixture, [&emitters](core::Engine& engine) {
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(graphics2d::Camera{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
+            for (const Emitter* emitter : emitters) {
+                emitter->draw(renderer);
+            }
+        });
+        // clang-format on
+        EXPECT_EQ(fixture->engine().getError(), nullptr);
+        const gpu::NullDevice::FrameRecord& frame = fixture->device().getGpu().getLastFrame();
+        int indirect = 0;
+        for (const gpu::NullDevice::PassRecord& pass : frame.passes) {
+            indirect += pass.indirectDraws;
+        }
+
+        return {frame.dispatches, indirect};
+    }
+
+    Wind wind;
+    std::optional<test::EngineFixture> fixture;
+    physics2d::box2d::Backend2D backend;
+};
+
+// A step plans, moves, marks, scans, compacts and spawns in six dispatches, the first draw of a frame writes the records of the sprites in two more, and the sprites draw through the arguments that the GPU wrote, while the count of the particles arrives from the GPU a few frames later.
+TEST_F(GpuSimulation2DTest, DispatchesTheStepsOfAnEmitterAndDrawsItsParticlesIndirectly) {
+    start();
+    ASSERT_TRUE(plugin().getGpuSimulation()->isAvailable());
+    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .maxParticles = 256, .lifetime = {1.0F, 1.0F}});
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Gpu);
+
+    emitter.update(0.1F);
+    EXPECT_EQ(drawFrame({&emitter}), std::make_pair(8, 1));
+    EXPECT_THROW((void)emitter.getPositions(), std::logic_error);
+    EXPECT_THROW((void)emitter.getParticle(0), std::logic_error);
+
+    // The null device counts no particle, so once its count arrives the emitter holds none and stays alive only while it emits.
+    emitter.emitting = false;
+    EXPECT_TRUE(emitter.isAlive());
+    EXPECT_TRUE(fixture->frameUntil([&emitter] { return !emitter.isAlive(); }));
+    EXPECT_EQ(emitter.getCount(), 0U);
+    EXPECT_EQ(drawFrame({&emitter}), std::make_pair(0, 0));
+}
+
+// Bursts, sub-emitters, ribbons, the lights of particles and collisions with a physics world all run on the GPU, and every part draws through the arguments of its emitter.
+TEST_F(GpuSimulation2DTest, RunsEveryBuiltInModuleOnTheGpu) {
+    start();
+    auto world = std::make_shared<physics2d::World2D>(physics2d::WorldSettings2D{}, backend);
+    (void)world->addBody({.type = physics2d::Body2D::Type::Static, .shape = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{20.0F, 400.0F}}), .position = {100.0F, 0.0F}});
+    const auto spark = std::make_shared<EmitterConfig>(EmitterConfig{.texture = texture(), .rate = 0.0F, .maxParticles = 64, .lifetime = {0.5F, 0.5F}});
+    Emitter emitter = makeEmitter({.texture = texture(), .rate = 0.0F, .maxParticles = 32, .lifetime = {0.2F, 0.2F}, .speed = {400.0F, 400.0F}, .direction = 0.0F, .collision = {.type = EmitterConfig::Collision::Type::World}, .particleOrder = EmitterConfig::ParticleOrder::NewestFirst, .subEmitters = {{.config = spark, .trigger = EmitterConfig::SubEmitter::Trigger::Death, .count = {2, 2}}}, .trail = {.length = 4}, .particleLights = EmitterConfig::ParticleLights{.max = 8}});
+    emitter.setCollisionWorld(world);
+    emitter.burst(8);
+    emitter.update(0.1F);
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Gpu);
+
+    // The emitter draws its sprites, its ribbons and its lights, and the sub-emitter that its births fed draws its sprites.
+    const auto [dispatches, indirect] = drawFrame({&emitter});
+    EXPECT_GT(dispatches, 0);
+    EXPECT_EQ(indirect, 4);
+}
+
+// The compute program of a module runs after the motion of every step, with the program that the simulation keeps for every emitter of the module, and a module without one is refused with the names of its plugin and itself.
+TEST_F(GpuSimulation2DTest, RunsTheComputeProgramsOfTheModulesOfPlugins) {
+    start();
+    const ModulesClient modules = fixture->engine().getClient<ModulesClient>();
+    (void)modules.add("test.wind", wind.getClient(), 0);
+    try {
+        (void)makeEmitter({.texture = texture(), .modules = {plugin().findModule("test.wind")}});
+        ADD_FAILURE() << "An emitter on the GPU took a module without a compute program.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string_view(error.what()).find("The particle module \"test.wind\" of the plugin \"test\" gives no compute program"), std::string_view::npos) << error.what();
+    }
+
+    wind.kernel = test::MaterialShaders::read("particles-wind");
+    Emitter emitter = makeEmitter({.texture = texture(), .rate = 100.0F, .lifetime = {1.0F, 1.0F}, .modules = {plugin().findModule("test.wind")}});
+    emitter.update(0.1F);
+    EXPECT_EQ(drawFrame({&emitter}), std::make_pair(9, 1));
+    EXPECT_EQ(wind.updates, 0);
+}
+
+// A device without compute programs runs the emitters that ask for the GPU on the CPU, which they tell, and an emitter that asks for the GPU without the simulation of the plugin is refused.
+TEST_F(GpuSimulation2DTest, SimulatesOnTheCpuWhereTheDeviceRunsNoComputePrograms) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.compute = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    start({.gpuDevice = makeDevice});
+    const std::shared_ptr<GpuSimulation2D>& simulation = plugin().getGpuSimulation();
+    EXPECT_FALSE(simulation->isAvailable());
+    EXPECT_THROW((void)simulation->getProgram(GpuSimulation2D::Program::Simulate), std::logic_error);
+
+    const graphics::Texture white = texture();
+    Emitter emitter({.texture = white, .rate = 100.0F, .simulation = EmitterConfig::Simulation::Gpu, .lifetime = {1.0F, 1.0F}}, 3, simulation);
+    emitter.update(0.1F);
+    EXPECT_EQ(emitter.getSimulation(), EmitterConfig::Simulation::Cpu);
+    EXPECT_EQ(emitter.getCount(), 10U);
+    EXPECT_EQ(emitter.getPositions().size(), 10U);
+
+    EXPECT_THROW(Emitter({.texture = white, .simulation = EmitterConfig::Simulation::Gpu}), std::invalid_argument);
+}
+
+} // namespace haylen::particles2d

@@ -15,6 +15,7 @@
 #include "haylen/2d/particles/Effect.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
 #include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/particles/System.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -52,7 +53,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
 
     class Pool final : public graphics2d::DrawablePool2D {
       public:
-        Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers);
+        Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -87,11 +88,12 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         nodes2d::NodeTree2D& tree;
         assets::Manager& assets;
         core::JobSystem& jobs;
+        std::shared_ptr<GpuSimulation2D> gpu;
         std::vector<Entry> entries;
     };
 
-    // Registers the values of particles in the types of the engine, loads effects through the assets of the engine and advances particles on its job system.
-    ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers);
+    // Registers the values of particles in the types of the engine, loads effects through the assets of the engine, advances particles on its job system and gives the emitters that ask for the GPU its simulation.
+    ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation);
 
     // Plays the particles of an effect or of one emitter in a component of this type, which saving leaves out, and the entry of a component with what plays in it. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no effect.
     static void setEffect(const nodes::Component& component, std::shared_ptr<const Effect> value);
@@ -120,6 +122,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
 
     assets::Manager& assets;
     core::JobSystem& jobs;
+    std::shared_ptr<GpuSimulation2D> gpu;
 };
 
 } // namespace haylen::particles2d

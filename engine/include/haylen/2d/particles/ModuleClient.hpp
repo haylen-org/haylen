@@ -1,7 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `e377ef26af62bd2e104165a3008ec6f46542d0dac74e9399580449143ee00bc7`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `5a7e7a6149e21e476dd03a78a119d19edc8e96d05dc7ab646fd7565b877caf96`.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -12,7 +14,7 @@
 
 namespace haylen::particles2d {
 
-// The client of the interface `haylen.particles2d.Module`, which calls the table of its provider. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire.
+// The client of the interface `haylen.particles2d.Module`, which calls the table of its provider. A module of particles that a plugin adds by name, which the emitters that name it in their `modules` run in every update, in the order they name them, after they moved their particles and before they remove the particles whose lives ended, so a module that moves the age of a particle to its lifetime ends it, and its sub-emitters of deaths fire. An emitter that simulates on the CPU calls `update`, and one that simulates on the GPU runs the compute program of `getKernel`.
 class ModuleClient final {
   public:
     // The particles of one emitter in one update, as views of the arrays of the emitter, which hold the live particles from the first item on, in the order they were born, and which stay valid for the call alone. Positions are in the units of the world, or relative to the emitter for an emitter in local space.
@@ -70,6 +72,14 @@ class ModuleClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->update(self, &stepValue, failure.getError());
         failure.check(code, kName, "update");
+    }
+
+    [[nodiscard]] std::span<const std::byte> getKernel() const noexcept {
+        return haylen::core::ContractValues::fromC(table->getKernel(self));
+    }
+
+    [[nodiscard]] std::string_view getKernelProgram() const noexcept {
+        return haylen::core::ContractValues::fromC(table->getKernelProgram(self));
     }
 
   private:

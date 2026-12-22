@@ -11,6 +11,7 @@
 #include "haylen/2d/graphics/DistanceField2D.hpp"
 #include "haylen/2d/graphics/SpriteInstance.hpp"
 #include "haylen/2d/particles/EmitterConfig.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/particles/Ribbon.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
@@ -38,7 +39,9 @@ class World2D;
 
 namespace haylen::particles2d {
 
-// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent.
+class GpuEmitter2D;
+
+// Simulates particles on the frame thread and draws them in one batch. Particles live in parallel arrays, so large emitters update in parallel chunks when given the job system, and the features a configuration leaves out cost nothing. The modules of plugins that the configuration names change the particles after they moved, through views of those arrays that the emitter makes once for each configuration. The emitters of the sub-emitters update and draw with their parent. An emitter whose `simulation` is `gpu` keeps its particles on the GPU of the simulation it takes, where `GpuSimulation2D` moves and draws them and the CPU never reads them, and it simulates on the CPU on a device without that simulation, as `getSimulation` tells.
 class Emitter final {
   public:
     // A live particle as it moves and draws now: its place in the world, its velocity, its age and lifetime, and the sprite it draws as.
@@ -50,13 +53,14 @@ class Emitter final {
         graphics2d::SpriteInstance sprite;
     };
 
-    explicit Emitter(EmitterConfig settings, std::uint64_t seed = 0);
+    // Throws `std::invalid_argument` for a configuration that does not simulate, and for one that asks for the simulation `gpu` without the GPU simulation of the particles plugin.
+    explicit Emitter(EmitterConfig settings, std::uint64_t seed = 0, std::shared_ptr<GpuSimulation2D> gpu = {});
 
     Emitter(const Emitter&) = delete;
     Emitter& operator=(const Emitter&) = delete;
-    Emitter(Emitter&&) noexcept = default;
-    Emitter& operator=(Emitter&&) noexcept = default;
-    ~Emitter() = default;
+    Emitter(Emitter&&) noexcept;
+    Emitter& operator=(Emitter&&) noexcept;
+    ~Emitter();
 
     void burst(std::size_t count);
     void update(float deltaSeconds);
@@ -67,16 +71,18 @@ class Emitter final {
     // Clears every particle and starts the emission cycle again after its delay. The prewarm time runs on the next update, from the emitter position at that moment.
     void restart();
 
+    // The count of live particles, which an emitter on the GPU learns from reads of the GPU that arrive some frames later.
     [[nodiscard]] std::size_t getCount() const noexcept {
-        return particles.positions.size();
+        return gpuParticles ? getGpuCount() : particles.positions.size();
     }
 
-    // Live particle positions are in world space, or relative to the emitter position for local space emitters.
-    [[nodiscard]] std::span<const math::Vec2> getPositions() const noexcept {
-        return particles.positions;
-    }
+    // Where the emitter simulates its particles, which is the CPU for an emitter that asks for the GPU on a device without the GPU simulation.
+    [[nodiscard]] EmitterConfig::Simulation getSimulation() const noexcept;
 
-    // Returns the live particle at an index from 0 to the count, in the order particles were born.
+    // Live particle positions are in world space, or relative to the emitter position for local space emitters. Throws `std::logic_error` for an emitter that simulates on the GPU, whose particles the CPU never reads.
+    [[nodiscard]] std::span<const math::Vec2> getPositions() const;
+
+    // Returns the live particle at an index from 0 to the count, in the order particles were born. Throws `std::out_of_range` for an index past the count and `std::logic_error` for an emitter that simulates on the GPU.
     [[nodiscard]] Particle getParticle(std::size_t index) const;
 
     // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
@@ -179,6 +185,14 @@ class Emitter final {
     void prepareShape();
     void prepareSubEmitters(const std::vector<EmitterConfig::SubEmitter>& previous);
 
+    // The particles that one step emits: its bursts at the position, then its rate and its distance along the segment the emitter moved, which spread over `span` seconds before the final `rest` seconds of the step.
+    struct Emission {
+        std::size_t bursts = 0;
+        std::size_t spread = 0;
+        float span = 0.0F;
+        float rest = 0.0F;
+    };
+
     // Spawns up to `count` particles, as many as `maxParticles` leaves room for, spread along the segment the emitter moved this step, with the velocity they inherit and a tint over their colors. Their births spread evenly over the last `span` seconds before the final `rest` seconds of the step, and each one moves for the time it lived since, so particles of a long step leave as a stream instead of a clump. Each new particle fires the sub-emitters of births where it started.
     void spawn(std::size_t count, math::Vec2 from, math::Vec2 to, math::Vec2 inherited, math::Color tint, float span, float rest);
     void spawnParticle(math::Vec2 origin, math::Vec2 inherited, math::Color tint);
@@ -196,6 +210,24 @@ class Emitter final {
     void runModules(float deltaSeconds);
 
     void emit(float deltaSeconds);
+    [[nodiscard]] Emission planEmission(float deltaSeconds);
+
+    // Moves the clock of the trails, and returns whether it passed the time between two points of a trail.
+    [[nodiscard]] bool advanceTrailClock(float deltaSeconds) noexcept;
+
+    // The share of the emission cycle that the tints of the cycle time pick by, where the tints of an endless emitter take turns every second.
+    [[nodiscard]] float getCycleProgress() const noexcept;
+
+    // Throws `std::invalid_argument` for a configuration that asks for the GPU without a GPU simulation.
+    void requireSimulation(const EmitterConfig& settings) const;
+
+    // Takes the configuration on the GPU, or drops the particles of the GPU for an emitter that simulates on the CPU.
+    [[nodiscard]] bool prepareGpu();
+    void writeGpuInputs();
+    [[nodiscard]] std::size_t getGpuCount() const noexcept;
+    void placeOnGpu() const;
+    void stepGpu(float deltaSeconds);
+    void spawnGpuBirths(const GpuEmitter2D& parent, std::size_t subEmitter);
     void simulate(float deltaSeconds, std::size_t begin, std::size_t end) noexcept;
     void collide(std::size_t index, math::Vec2 contact, math::Vec2 normal) noexcept;
     // Casts the moves of the particles from `begin` on, from the positions of `previousPositions`, which line up with them.
@@ -233,6 +265,8 @@ class Emitter final {
 
     EmitterConfig config;
     std::uint64_t seed = 0;
+    std::shared_ptr<GpuSimulation2D> simulation;
+    std::unique_ptr<GpuEmitter2D> gpuParticles;
     math::Random random;
     math::Noise2D noise;
     Particles particles;

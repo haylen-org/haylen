@@ -34,6 +34,9 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShader();
     [[nodiscard]] static std::span<const std::uint8_t> getGlassShader();
 
+    // The shader package of the compute programs that simulate the particles of 2D on the GPU.
+    [[nodiscard]] static std::span<const std::uint8_t> getParticles2DShader();
+
     // The shader packages of the programs of 3D: the meshes, their shadows, the output of a view onto its destination through each tone mapping of the engine, the resolve of the samples of a view by their weights, the ambient occlusion of a view and its automatic exposure.
     [[nodiscard]] static std::span<const std::uint8_t> getMesh3DShader();
     [[nodiscard]] static std::span<const std::uint8_t> getShadow3DShader();

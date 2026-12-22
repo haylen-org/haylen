@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -10,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -65,6 +67,14 @@ class Particles2DTest : public ::testing::Test {
             if (step.count > 0) {
                 age[0] = lifetime[0];
             }
+        }
+
+        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+            return {};
+        }
+
+        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+            return {};
         }
 
         int updates = 0;

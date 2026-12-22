@@ -12,7 +12,7 @@
 
 namespace haylen::particles2d {
 
-ParticlesComponent2D::ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers) : ComponentType(types.add<Settings>()), assets(manager), jobs(workers) {}
+ParticlesComponent2D::ParticlesComponent2D(core::TypeRegistry& types, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation) : ComponentType(types.add<Settings>()), assets(manager), jobs(workers), gpu(std::move(simulation)) {}
 
 void ParticlesComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.name("ParticlesComponent2D");
@@ -48,10 +48,10 @@ const ParticlesComponent2D::Entry& ParticlesComponent2D::getEntry(const nodes::C
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
 std::unique_ptr<nodes::ComponentPool> ParticlesComponent2D::createPool(nodes::NodeTree& tree) const {
-    return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree), assets, jobs);
+    return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree), assets, jobs, gpu);
 }
 
-ParticlesComponent2D::Pool::Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers) : DrawablePool2D(particlesType), tree(owner), assets(manager), jobs(workers) {}
+ParticlesComponent2D::Pool::Pool(const ParticlesComponent2D& particlesType, nodes2d::NodeTree2D& owner, assets::Manager& manager, core::JobSystem& workers, std::shared_ptr<GpuSimulation2D> simulation) : DrawablePool2D(particlesType), tree(owner), assets(manager), jobs(workers), gpu(std::move(simulation)) {}
 
 void ParticlesComponent2D::Pool::add(const nodes::Node&) {
     entries.emplace_back();
@@ -82,7 +82,7 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
     }
 
     std::shared_ptr<const Effect> effect = assets.load<std::shared_ptr<Effect>>("particles2d", path);
-    entry.system = std::make_shared<System>(*effect);
+    entry.system = std::make_shared<System>(*effect, 0, gpu);
     entry.effect = std::move(effect);
     entry.emitter.reset();
     entry.loaded = path;
@@ -92,11 +92,11 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
 void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
     Entry copied{.settings = entries[index].settings, .loaded = entries[index].loaded, .effect = entries[index].effect};
     if (copied.effect) {
-        copied.system = std::make_shared<System>(*copied.effect);
+        copied.system = std::make_shared<System>(*copied.effect, 0, gpu);
     }
 
     if (const std::shared_ptr<Emitter>& emitter = entries[index].emitter) {
-        copied.emitter = std::make_shared<Emitter>(emitter->getConfig());
+        copied.emitter = std::make_shared<Emitter>(emitter->getConfig(), 0, gpu);
     }
 
     entries.push_back(std::move(copied));
@@ -104,7 +104,7 @@ void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 
 void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const Effect> value) {
     Entry& entry = entries[index];
-    entry.system = std::make_shared<System>(*value);
+    entry.system = std::make_shared<System>(*value, 0, gpu);
     entry.effect = std::move(value);
     entry.emitter.reset();
     entry.settings.effect.clear();
@@ -113,7 +113,7 @@ void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<co
 
 void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig& value) {
     Entry& entry = entries[index];
-    entry.emitter = std::make_shared<Emitter>(value);
+    entry.emitter = std::make_shared<Emitter>(value, 0, gpu);
     entry.effect.reset();
     entry.system.reset();
     entry.settings.effect.clear();

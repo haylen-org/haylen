@@ -90,6 +90,12 @@ struct EmitterConfig {
         Wrap,
     };
 
+    // The particles move on the CPU, or on the GPU through the compute programs of the particles plugin, where the CPU never reads them, as `Emitter` describes.
+    enum class Simulation : std::uint8_t {
+        Cpu,
+        Gpu,
+    };
+
     struct CountRange {
         std::size_t min = 0;
         std::size_t max = 0;
@@ -237,6 +243,7 @@ struct EmitterConfig {
     float duration = 1.0F;
     float prewarm = 0.0F;
     std::size_t maxParticles = 256;
+    Simulation simulation = Simulation::Cpu;
 
     math::FloatRange lifetime{1.0F, 1.0F};
     math::FloatRange speed{50.0F, 100.0F};
@@ -326,6 +333,10 @@ template <> struct EnumNames<haylen::particles2d::EmitterConfig::FrameMode> : En
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::ParticleOrder> : EnumTable<haylen::particles2d::EmitterConfig::ParticleOrder> {
     static constexpr std::array<Entry, 2> kNames{{{"oldestFirst", Value::OldestFirst}, {"newestFirst", Value::NewestFirst}}};
+};
+
+template <> struct EnumNames<haylen::particles2d::EmitterConfig::Simulation> : EnumTable<haylen::particles2d::EmitterConfig::Simulation> {
+    static constexpr std::array<Entry, 2> kNames{{{"cpu", Value::Cpu}, {"gpu", Value::Gpu}}};
 };
 
 template <> struct EnumNames<haylen::particles2d::EmitterConfig::BoundsMode> : EnumTable<haylen::particles2d::EmitterConfig::BoundsMode> {

@@ -38,6 +38,7 @@ void Particles2DPlugin::define(core::PluginDefinition& definition) {
     definition.require(core::LifetimesClient::kName, lifetimesObject);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.hook<&Particles2DPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&Particles2DPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
 // The texture options a caller passes stay as given, so they win over the options of the effect file only where they name a key.
@@ -118,7 +119,8 @@ void Particles2DPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // An app that leaves out the nodes has no trees, so the type joins no registry of component types.
-    particles = std::make_shared<ParticlesComponent2D>(engine.getTypes(), engine.getAssets(), engine.getJobs());
+    gpuSimulation = std::make_shared<GpuSimulation2D>(engine.getGraphics(), engine.getFrameComposer());
+    particles = std::make_shared<ParticlesComponent2D>(engine.getTypes(), engine.getAssets(), engine.getJobs(), gpuSimulation);
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         plugin->getComponentTypes().add(particles);
     }
@@ -129,6 +131,10 @@ void Particles2DPlugin::stop(core::Engine&) {
     systems.clear();
     trails.clear();
     modules->stop();
+}
+
+void Particles2DPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
+    gpuSimulation->endFrame();
 }
 
 EmitterConfig::Module Particles2DPlugin::findModule(std::string_view name) const {

@@ -7,15 +7,15 @@
 
 namespace haylen::particles2d {
 
-System::System(const Effect& effect, std::uint64_t seed) {
+System::System(const Effect& effect, std::uint64_t seed, const std::shared_ptr<GpuSimulation2D>& gpu) {
     if (!effect.isComposite()) {
-        parts.push_back({.emitter = std::make_shared<Emitter>(effect.config, seed)});
+        parts.push_back({.emitter = std::make_shared<Emitter>(effect.config, seed, gpu)});
         return;
     }
 
     for (std::size_t index = 0; index < effect.parts.size(); ++index) {
         const Effect::Part& part = effect.parts[index];
-        parts.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::make_shared<Emitter>(part.config, seed + index * 977U)});
+        parts.push_back({.name = part.name, .offset = part.offset, .scale = part.scale, .emitter = std::make_shared<Emitter>(part.config, seed + index * 977U, gpu)});
     }
 }
 

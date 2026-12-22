@@ -1299,6 +1299,8 @@ haylen_add_plugin(haylen.physics2d.box2d CLASS haylen::physics2d::box2d::Box2DPl
 haylen_add_plugin(haylen.particles2d CLASS haylen::particles2d::Particles2DPlugin HEADER haylen/2d/particles/Particles2DPlugin.hpp NEEDS haylen.physics2d SOURCES
     src/2d/particles/Effect.cpp
     src/2d/particles/Emitter.cpp
+    src/2d/particles/GpuEmitter2D.cpp
+    src/2d/particles/GpuSimulation2D.cpp
     src/2d/particles/ImageShape.cpp
     src/2d/particles/Particles2DPlugin.cpp
     src/2d/particles/ParticlesComponent2D.cpp
@@ -1643,6 +1645,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/composite.glsl" SYM
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/filter.glsl" SYMBOL getFilterShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/effect.glsl" SYMBOL getEffectShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/light.glsl" SYMBOL getLightShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/2d/particles2d.glsl" SYMBOL getParticles2DShader)
 
 # The shader packages of 3D are files that the SDK installs while the build holds the plugin of 3D graphics, of which every app carries the variants that the features of 3D it declares need.
 if(HAYLEN_PLUGIN_GRAPHICS3D)

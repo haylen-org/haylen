@@ -37,6 +37,8 @@
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/2d/lighting/Occluder.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/2d/particles/GpuSimulation2D.hpp"
+#include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -392,6 +394,53 @@ TEST_P(GpuRenderer2DTest, DrawsParticles) {
         emitter.draw(renderer);
     });
     // clang-format on
+}
+
+// An emitter that simulates on the GPU draws the same particles as one that simulates on the CPU, when nothing about its particles is random, and its count arrives from the GPU.
+TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
+    particles2d::Particles2DPlugin& plugin = fixture->engine().getService<particles2d::Particles2DPlugin>();
+    if (!plugin.getGpuSimulation()->isAvailable()) {
+        GTEST_SKIP() << "The device runs no compute programs with indirect arguments, so its emitters simulate on the CPU.";
+    }
+
+    const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    const particles2d::EmitterConfig config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476FFFU)}};
+    particles2d::EmitterConfig onGpu = config;
+    onGpu.simulation = particles2d::EmitterConfig::Simulation::Gpu;
+    particles2d::Emitter cpu(config, 7);
+    particles2d::Emitter gpu(onGpu, 7, plugin.getGpuSimulation());
+    cpu.position = {16.0F, 64.0F};
+    gpu.position = {80.0F, 64.0F};
+    for (particles2d::Emitter* emitter : {&cpu, &gpu}) {
+        emitter->burst(12);
+        for (int step = 0; step < 30; ++step) {
+            emitter->update(1.0F / 60.0F);
+        }
+    }
+
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("gpu-particles", [&cpu, &gpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
+        cpu.draw(renderer);
+        gpu.draw(renderer);
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    // The right half of the target shows what the left half shows.
+    int different = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize / 2; ++x) {
+            const math::Color left = image->getPixel(x, y);
+            const math::Color right = image->getPixel(x + kSize / 2, y);
+            const float channel = std::max({std::abs(left.r - right.r), std::abs(left.g - right.g), std::abs(left.b - right.b)});
+            different += channel * 255.0F > static_cast<float>(kTolerance.channel) ? 1 : 0;
+        }
+    }
+
+    EXPECT_LE(different, kTolerance.allowedPixels);
+    EXPECT_TRUE(fixture->frameUntil([&gpu] { return gpu.getCount() == 12; })) << "The GPU counted " << gpu.getCount() << " particles.";
 }
 
 // Post-processing of a target canvas: saturation, tint, vignette and contrast over shapes of every color.

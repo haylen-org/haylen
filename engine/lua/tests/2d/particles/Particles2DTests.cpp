@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/particles/Effect.hpp"
@@ -72,6 +75,14 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
             particles += step.count;
         }
 
+        [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+            return {};
+        }
+
+        [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+            return {};
+        }
+
         unsigned particles = 0;
     };
 
@@ -92,6 +103,25 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
     EXPECT_EQ(counter.particles, 5U);
     EXPECT_EQ(fixture.lua("local names = counted.config.modules return #names .. ' ' .. names[1]"), "1 test.counter");
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), modules = {'test.lost'}})").find("No particle module is named \"test.lost\""), std::string::npos);
+    EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'gpu', modules = {'test.counter'}})").find("The particle module \"test.counter\" of the plugin \"test\" gives no compute program"), std::string::npos);
+}
+
+// An emitter that asks for the GPU simulates there on a device with compute programs, keeps its particles away from scripts and tells where it simulates.
+TEST(Particles2DTest, SimulatesTheEmittersThatAskForTheGpuOnTheGpu) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        particles2d = require('haylen.particles2d')
+        graphics = require('haylen.graphics')
+        sparks = particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'gpu', rate = 100})
+        dust = particles2d.newEmitter({texture = graphics.whiteTexture()})
+        sparks:update(0.1)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return sparks.simulation .. ' ' .. dust.simulation .. ' ' .. sparks.config.simulation .. ' ' .. tostring(sparks.alive)"), "gpu cpu gpu true");
+    EXPECT_NE(fixture.lua("sparks:positions()").find("keeps its particles on the GPU"), std::string::npos);
+    EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'fast'})").find("unknown value 'fast'"), std::string::npos);
 }
 
 TEST(Particles2DTest, ReadsAndReturnsEveryOption) {

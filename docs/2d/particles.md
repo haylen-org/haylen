@@ -1,6 +1,6 @@
 # 🎆 Particles
 
-This guide explains particle effects, such as fire, smoke, sparks, rain, magic and explosions, made with the module `haylen.particles2d`. It is for developers who add effects to a game or an app. It covers emitters and effect files, how particles are born, move, collide and look, effects made of several emitters, trails, lights, the library of ready effects and what particles cost. The [`haylen.particles2d` reference](../lua-api/particles2d.md) lists every option, function and error.
+This guide explains particle effects, such as fire, smoke, sparks, rain, magic and explosions, made with the module `haylen.particles2d`. It is for developers who add effects to a game or an app. It covers emitters and effect files, how particles are born, move, collide and look, effects made of several emitters, trails, lights, the simulation on the GPU, the library of ready effects and what particles cost. The [`haylen.particles2d` reference](../lua-api/particles2d.md) lists every option, function and error.
 
 ## Particles and emitters
 
@@ -306,6 +306,68 @@ local particles2d = require('haylen.particles2d')
 local leaves = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 30, lifetime = 3, speed = 20, modules = {'weather.wind'}})
 ```
 
+### Modules on the GPU
+
+An emitter on the GPU runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, and an emitter on the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles2d_module` of `haylen/particles2d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`. The block `particles2d_record` declares the fields of a particle, its position, velocity, age, lifetime, sizes, rotation, spin, accelerations, tint, aspect, frame and flags.
+
+```glsl
+// The wind of the weather plugin, which pushes every particle of an emitter on the GPU to the right.
+@include haylen/particles2d.glsl
+
+@cs wind_cs
+@include_block particles2d_module
+layout(local_size_x = 128) in;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= particles2d_count()) {
+        return;
+    }
+
+    Particle2D particle = particles2d_load(index);
+    particle.velocity.x += 80.0 * particles2d_delta_seconds();
+    particles2d_store(index, particle);
+}
+@end
+
+@program wind wind_cs
+```
+
+The tooling compiles the source in `content/shaders/` of the plugin with the other shaders of the app, and the module reads the package from the package of the app.
+
+```cpp
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include "haylen/2d/particles/ModuleProvider.hpp"
+#include "haylen/core/Engine.hpp"
+
+namespace weather {
+
+class GpuWind final : public haylen::particles2d::ModuleProvider {
+  public:
+    explicit GpuWind(haylen::core::Engine& engine) : kernel(engine.getPackage().read("plugins/weather/content/shaders/wind.shader")) {}
+
+    void update(const haylen::particles2d::ModuleClient::Step&) override {}
+
+    [[nodiscard]] std::span<const std::byte> getKernel() noexcept override {
+        return std::as_bytes(std::span(kernel));
+    }
+
+    [[nodiscard]] std::string_view getKernelProgram() noexcept override {
+        return "wind";
+    }
+
+  private:
+    std::vector<std::uint8_t> kernel;
+};
+
+} // namespace weather
+```
+
 ## Trails
 
 A trail is a ribbon behind a moving point. There are two kinds:
@@ -404,6 +466,39 @@ Every update runs these steps:
 
 A draw turns every live particle into one sprite of the texture of the emitter and records them all as one batch. The renderer converts large batches on worker threads. The trails of an emitter draw as strokes whose meshes join into one draw call. Its lights draw only in lit canvases, and the particles of its sub-emitters draw after it.
 
+## GPU simulation
+
+An emitter whose `simulation` is `gpu` keeps its particles on the GPU. Compute programs move, spawn, end and draw them, so the frame thread only records a few dispatches for every update and one draw for every part, whatever the number of particles. It suits large effects, such as a storm of a hundred thousand drops, where the CPU would spend the frame on the particles alone. The default `cpu` keeps the particles in the arrays of the CPU, where scripts read them.
+
+```lua
+local graphics = require('haylen.graphics')
+local particles2d = require('haylen.particles2d')
+
+local storm = particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'gpu', rate = 20000, maxParticles = 100000, lifetime = 4, speed = {600, 800}, direction = 1.5708})
+print(storm.simulation)
+```
+
+The GPU simulation needs a device that runs compute programs with indirect arguments, at least four storage buffers in a compute program and workgroups of 128 invocations, which the devices of Metal, Direct3D, Vulkan and WebGPU give, as do those of OpenGL 4.3 and OpenGL ES 3.1. On another device, such as one of WebGL2 or OpenGL ES 3.0, an emitter that asks for `gpu` simulates on the CPU, the property `simulation` says `cpu`, and the log tells it once with what the device lacks.
+
+Every option runs on the GPU as it runs on the CPU: the emission with its bursts and cycles, every spawn area, the image shapes among them, every force, the curves, the floor, bounds and walls, collision with the shapes of a physics world, which holds the colliders of tile maps too, collision with a distance field, the sub-emitters of every trigger, trails, the lights of particles, the frames, tints and `particleOrder`. An update runs these dispatches, in the order of the steps of the CPU:
+
+1. A plan writes the workgroups of the next dispatches into the arguments of the emitter.
+2. The particles move and collide, and the compute programs of the [modules of plugins](#modules-of-plugins) run on them.
+3. The particles that live are marked with the records of the sub-emitters they fire, a scan sums the marks, and the live particles move into the other buffer of the emitter in the order they were born, with their trails.
+4. New particles spawn, and the sub-emitters spawn from the records their parent fired.
+5. The trails sample the positions of the particles.
+
+The first draw of an emitter in a frame writes the sprites, the vertices of the trails and the lights of its particles, with the counts of the draws, and the renderer draws them through those counts, which no step of the CPU reads. The collision with a physics world gathers the shapes of the world into a grid of at most 64 by 64 cells once for each update, and the GPU tests every particle against the shapes of its cell.
+
+Since the particles never come back to the CPU, an emitter on the GPU differs in a few ways:
+
+- The functions `positions`, `readPositions` and `particle` raise an error, and `count` reads the number back from the GPU, so it shows the particles of a few frames ago, while `alive` stays `true` until a count arrives that holds none.
+- The curves of size, speed and spin are sampled at 64 points along the life of a particle.
+- An emitter drawn in several canvases of one frame draws the same sprites in all of them, sized for the pixels of the first canvas.
+- Every write that an update makes, such as the points of `setShapePoints`, an attractor or the shapes of the world, reaches the GPU before every dispatch of the frame, so several updates in one frame all see the last values.
+- The prewarm runs all its steps in the first frame.
+- A change of the room of the emitter, such as `maxParticles`, the length of the trails, the most lights of particles or the sub-emitters, and a change of the simulation between `cpu` and `gpu` drop the live particles.
+
 ## The effect library
 
 The test project holds a library of ready effects in `samples/tests/content/particles-2d/library/`. It has one folder for each category, such as `hits`, `magic-circles`, `buffs`, `status`, `explosions`, `fire` and `weather`, next to the `textures` folder that every effect draws from.
@@ -470,6 +565,8 @@ The command `haylen engine bench --suite particles` builds `haylen-particle-benc
 | Drawing 1000 emitters of 100 particles | The draw calls of the thousand small fountains. | 1.302 |
 | Drawing 100 emitters of 100 particles with trails | The draw calls of a hundred small fountains whose particles draw a ribbon of eight points each, 10 thousand ribbons in all. | 2.388 |
 | 500 emitters of about 60 particles updated from Lua | One `emitter:update` call from Lua for each of 500 emitters. | 0.223 |
+
+The rows that start with `GPU simulation of` update and draw the large fountain and the thousand small ones with the [GPU simulation](#gpu-simulation) in real frames. Their first column is what the updates and draws cost the frame thread, and the column of the GPU, which a run with `--graphics-api` fills, is what the dispatches and draws cost the GPU. A device without compute programs prints why it skips them.
 
 ## From C++
 
