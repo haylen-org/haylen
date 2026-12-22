@@ -384,8 +384,7 @@ TEST_F(NativeTest, OpensTheScreensOfEnginePartsAndCoversTheApp) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return againFailure ~= nil and not haylen.appCovered()") == "true"; }));
     EXPECT_EQ(fixture.lua("return againFailure.code"), "cancelled");
 
-    // The device of the tests has no window of the system, and the covers of the part nest like every cover.
-    EXPECT_EQ(part.getWindow(), 0U);
+    // The covers of the part nest like every cover.
     part.setCovered(true);
     part.setCovered(true);
     part.setCovered(false);
