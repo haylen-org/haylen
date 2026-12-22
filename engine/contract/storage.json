@@ -66,6 +66,53 @@
             {"name": "key", "type": "string", "documentation": "The dotted key."}
           ],
           "returns": {"type": "bool", "documentation": "Whether the preferences held the key."}
+        },
+        {
+          "name": "has",
+          "documentation": "Returns whether the preferences hold a key.",
+          "thread": "frame",
+          "errors": ["invalid"],
+          "parameters": [
+            {"name": "key", "type": "string", "documentation": "The dotted key."}
+          ],
+          "returns": {"type": "bool", "documentation": "Whether the preferences hold the key."}
+        },
+        {
+          "name": "getValues",
+          "documentation": "Returns the JSON text of every preference, one object of nested objects.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The JSON text of the object, which stays valid until the next call of the service."}
+        },
+        {
+          "name": "clear",
+          "documentation": "Removes every preference.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "isDirty",
+          "documentation": "Returns whether the preferences changed since they last reached the disk, or their last write failed.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether changes wait for the disk."}
+        },
+        {
+          "name": "save",
+          "documentation": "Writes the preferences to the disk at once and waits until they are durable, for a change that must survive a crash right after it.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
+          "name": "load",
+          "documentation": "Reads the preferences from the disk again, dropping the changes that did not reach it, and fails for a damaged file, whose preferences start empty.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": []
         }
       ]
     },

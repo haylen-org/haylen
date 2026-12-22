@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 187 of the contract.
+The engine follows version 188 of the contract.
 
 ## The context ai
 
@@ -7676,6 +7676,12 @@ In Lua: the module `haylen.preferences` reaches it.
 | `get(key: string)` | `string` | `frame` | `invalid` | Returns the JSON text of the value of a key, which is `null` for a key that the preferences do not hold. |
 | `set(key: string, value: string)` | Nothing | `frame` | `invalid` | Sets the value of a key, creating the objects of its path, or removes the key for `null`. |
 | `remove(key: string)` | `bool` | `frame` | `invalid` | Removes a key and answers whether the preferences held it. |
+| `has(key: string)` | `bool` | `frame` | `invalid` | Returns whether the preferences hold a key. |
+| `getValues()` | `string` | `frame` | `failed` | Returns the JSON text of every preference, one object of nested objects. |
+| `clear()` | Nothing | `frame` | `failed` | Removes every preference. |
+| `isDirty()` | `bool` | `frame` | None | Returns whether the preferences changed since they last reached the disk, or their last write failed. |
+| `save()` | Nothing | `frame` | `failed` | Writes the preferences to the disk at once and waits until they are durable, for a change that must survive a crash right after it. |
+| `load()` | Nothing | `frame` | `failed` | Reads the preferences from the disk again, dropping the changes that did not reach it, and fails for a damaged file, whose preferences start empty. |
 
 ### `haylen.storage.SettingsSections`
 

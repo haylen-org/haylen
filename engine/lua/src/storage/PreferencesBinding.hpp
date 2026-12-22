@@ -1,10 +1,8 @@
 #pragma once
 
-struct lua_State;
+#include "haylen/storage/PreferencesClient.hpp"
 
-namespace haylen::storage {
-class StoragePlugin;
-}
+struct lua_State;
 
 namespace haylen::lua::storage {
 
@@ -14,7 +12,8 @@ class PreferencesBinding final {
     static void install(lua_State* L);
 
   private:
-    [[nodiscard]] static haylen::storage::StoragePlugin& getPlugin(lua_State* L);
+    // The preferences that the engine chose, whose client answers `unsupported` with its sentence where no plugin provides them.
+    [[nodiscard]] static haylen::storage::PreferencesClient getPreferences(lua_State* L);
 
     static int get(lua_State* L);
     static int set(lua_State* L);

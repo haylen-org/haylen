@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b53d00e0d33f4882eedb0741c31cc2b5bf041a428fa2b7595960e685c94a34b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c85d1047c830bcb64d5a00c7ef83af9339fd6ac1de4f0d98f5416394b0f2c783`.
 #pragma once
 
+#include <exception>
 #include <lua.hpp>
 #include <string_view>
 
@@ -55,6 +56,69 @@ class ScriptedPreferences final : public haylen::storage::PreferencesProvider, p
         });
         // clang-format on
         return result;
+    }
+
+    [[nodiscard]] bool has(std::string_view key) override {
+        bool result{};
+        // clang-format off
+        runMethod("has", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, key);
+            callMethod(L, 1, 1);
+            result = haylen::lua::Stack::read<bool>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getValues() override {
+        results.clear();
+        std::string_view result{};
+        // clang-format off
+        runMethod("getValues", [&](lua_State* L) {
+            callMethod(L, 0, 1);
+            result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+        });
+        // clang-format on
+        return result;
+    }
+
+    void clear() override {
+        // clang-format off
+        runMethod("clear", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] bool isDirty() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            runMethod("isDirty", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
+    void save() override {
+        // clang-format off
+        runMethod("save", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
+    }
+
+    void load() override {
+        // clang-format off
+        runMethod("load", [&](lua_State* L) {
+            callMethod(L, 0, 0);
+        });
+        // clang-format on
     }
 
   private:

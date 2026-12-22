@@ -228,4 +228,24 @@ TEST_F(StorageServicesTest, ReadsAndWritesThePreferencesAsJsonText) {
     }
 }
 
+// The module of the preferences reads every part of them through the service, so a plugin that provides it keeps all of them.
+TEST_F(StorageServicesTest, SavesLoadsAndClearsThePreferencesThroughTheService) {
+    fixture.frames(1);
+    const auto preferences = fixture.engine().getClient<PreferencesClient>();
+    preferences.set("audio.volume", "0.5");
+    EXPECT_TRUE(preferences.has("audio.volume"));
+    EXPECT_FALSE(preferences.has("audio.muted"));
+    EXPECT_TRUE(preferences.isDirty());
+    preferences.save();
+    EXPECT_FALSE(preferences.isDirty());
+
+    preferences.set("audio.volume", "0.25");
+    preferences.load();
+    EXPECT_EQ(preferences.getValues(), R"({"audio":{"volume":0.5}})");
+
+    preferences.clear();
+    EXPECT_EQ(preferences.getValues(), "{}");
+    EXPECT_FALSE(preferences.has("audio.volume"));
+}
+
 } // namespace haylen::storage

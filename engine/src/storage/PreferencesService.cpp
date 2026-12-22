@@ -29,6 +29,32 @@ bool PreferencesService::remove(std::string_view key) {
     return ContractRefusal::run([&values, key] { return values.remove(key); });
 }
 
+bool PreferencesService::has(std::string_view key) {
+    const Preferences& values = require();
+    return ContractRefusal::run([&values, key] { return values.has(key); });
+}
+
+std::string_view PreferencesService::getValues() {
+    answer = require().getValues().dump();
+    return answer;
+}
+
+void PreferencesService::clear() {
+    require().clear();
+}
+
+bool PreferencesService::isDirty() noexcept {
+    return preferences != nullptr && preferences->isDirty();
+}
+
+void PreferencesService::save() {
+    require().save();
+}
+
+void PreferencesService::load() {
+    require().load();
+}
+
 Preferences& PreferencesService::require() const {
     if (preferences == nullptr) {
         throw std::logic_error("The storage plugin has not started.");

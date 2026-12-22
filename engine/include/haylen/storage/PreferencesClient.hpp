@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `c2b7628902fda9e8e9df7c47bafee765fee828904227061ce5983afaa9adbe42`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `98a9cc21d227e2674da2b777a0dd7996a67b221befdde7c66446fe6e8c6116bf`.
 #pragma once
 
 #include <string_view>
@@ -45,6 +45,44 @@ class PreferencesClient final {
         const HaylenResult code = table->remove(self, haylen::core::ContractValues::toC(key), &result, failure.getError());
         failure.check(code, kName, "remove");
         return result;
+    }
+
+    [[nodiscard]] bool has(std::string_view key) const {
+        bool result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->has(self, haylen::core::ContractValues::toC(key), &result, failure.getError());
+        failure.check(code, kName, "has");
+        return result;
+    }
+
+    [[nodiscard]] std::string_view getValues() const {
+        HaylenString result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getValues(self, &result, failure.getError());
+        failure.check(code, kName, "getValues");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    void clear() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->clear(self, failure.getError());
+        failure.check(code, kName, "clear");
+    }
+
+    [[nodiscard]] bool isDirty() const noexcept {
+        return table->isDirty(self);
+    }
+
+    void save() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->save(self, failure.getError());
+        failure.check(code, kName, "save");
+    }
+
+    void load() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->load(self, failure.getError());
+        failure.check(code, kName, "load");
     }
 
   private:

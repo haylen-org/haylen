@@ -19,13 +19,19 @@ class PreferencesService final : public PreferencesProvider {
     [[nodiscard]] std::string_view get(std::string_view key) override;
     void set(std::string_view key, std::string_view value) override;
     [[nodiscard]] bool remove(std::string_view key) override;
+    [[nodiscard]] bool has(std::string_view key) override;
+    [[nodiscard]] std::string_view getValues() override;
+    void clear() override;
+    [[nodiscard]] bool isDirty() noexcept override;
+    void save() override;
+    void load() override;
 
   private:
     [[nodiscard]] Preferences& require() const;
 
     Preferences* preferences = nullptr;
 
-    // The text of the last answer of `get`, which stays valid until the next call.
+    // The text of the last answer of `get` or `getValues`, which stays valid until the next call.
     std::string answer;
 };
 

@@ -358,7 +358,7 @@ Plugins of every language reach the storage through four services of the [plugin
 
 | Service | What it does |
 | --- | --- |
-| `haylen.storage.Preferences` | Reads, writes and removes a preference by its key, with the value as JSON text. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. |
+| `haylen.storage.Preferences` | Reads, writes, finds and removes a preference by its key, with the value as JSON text, returns every preference, clears them, tells whether changes wait for the disk and saves or loads them at once. A preference that is missing reads as `null`, and text that is not JSON fails with `invalid`. The module `haylen.preferences` reads and writes every preference through this service, so a plugin that provides it, and that the app chooses, keeps every preference of the scripts. |
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
 | `haylen.storage.SharedContainer` | Answers the folder of an app group, which the runtime of every platform provides as [App groups](#app-groups) describes, or `denied` with the sentence of what the app lacks. |

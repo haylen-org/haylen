@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `5e826b783c2eccff47293af6c6bf14c72566e8b372fb4c10b78b4ee7d484aeb1`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8e6280b9f143c10494055535727b2d812b8ceaa1ce6828f6b864bd369ef442e9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,6 +39,18 @@ typedef struct HaylenStoragePreferencesTable {
     HaylenResult (*set)(void* self, HaylenString key, HaylenString value, HaylenError* error);
     // Removes a key and answers whether the preferences held it.
     HaylenResult (*remove)(void* self, HaylenString key, bool* result, HaylenError* error);
+    // Returns whether the preferences hold a key.
+    HaylenResult (*has)(void* self, HaylenString key, bool* result, HaylenError* error);
+    // Returns the JSON text of every preference, one object of nested objects.
+    HaylenResult (*getValues)(void* self, HaylenString* result, HaylenError* error);
+    // Removes every preference.
+    HaylenResult (*clear)(void* self, HaylenError* error);
+    // Returns whether the preferences changed since they last reached the disk, or their last write failed.
+    bool (*isDirty)(void* self);
+    // Writes the preferences to the disk at once and waits until they are durable, for a change that must survive a crash right after it.
+    HaylenResult (*save)(void* self, HaylenError* error);
+    // Reads the preferences from the disk again, dropping the changes that did not reach it, and fails for a damaged file, whose preferences start empty.
+    HaylenResult (*load)(void* self, HaylenError* error);
 } HaylenStoragePreferencesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStorageSettingsSectionsTable`.
