@@ -24,6 +24,7 @@
 #include "core/kernel/StageHooksService.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/TypesClient.hpp"
+#include "haylen/content/PackSourcesClient.hpp"
 #include "haylen/core/AppConfigClient.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
@@ -158,6 +159,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.fileSystemsService = std::make_unique<io::FileSystemsService>(current.package, lifetimes);
     current.assetTypesService = std::make_unique<assets::TypesService>(*current.assets, lifetimes);
     current.assetsService = std::make_unique<assets::AssetsService>(*current.assets, lifetimes);
+    current.packSourcesService = std::make_unique<content::PackSourcesService>(*current.content, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
     current.services.set(AppConfigClient::kName, current.appConfigService->getObject());
@@ -172,6 +174,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     current.services.set(io::MountsClient::kName, current.mountsService->getObject());
     current.services.set(assets::TypesClient::kName, current.assetTypesService->getObject());
     current.services.set(assets::AssetsClient::kName, current.assetsService->getObject());
+    current.services.set(content::PackSourcesClient::kName, current.packSourcesService->getObject());
     current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
     current.platform->getSafeArea().start(TypesClient(current.typesService->getObject()), EventsClient(current.eventsService->getObject()));
     current.services.set(platform::SafeAreaClient::kName, current.platform->getSafeArea().getObject());
@@ -209,6 +212,7 @@ Engine::~Engine() {
     current.frameQueue.clear();
     current.events.clear();
     current.assets->cancelAll();
+    current.packSourcesService.reset();
     current.content.reset();
     current.platform->shutdown();
     if (const std::exception_ptr failure = current.storage->drain()) {

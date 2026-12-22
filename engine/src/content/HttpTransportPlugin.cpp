@@ -1,5 +1,10 @@
 #include "content/HttpTransportPlugin.hpp"
 
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
@@ -10,7 +15,7 @@ namespace haylen::content {
 void HttpTransportPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.content.http");
     definition.setName("HTTP transport");
-    definition.provide<Transport>(*this);
+    definition.provide(TransportClient::kName, getObject());
 }
 
 void HttpTransportPlugin::start(core::Engine& engine) {
@@ -21,8 +26,86 @@ void HttpTransportPlugin::stop(core::Engine&) {
     http.reset();
 }
 
-std::shared_ptr<Transport::Transfer> HttpTransportPlugin::fetch(Request request, Callbacks callbacks, core::Lifetime owner) {
-    return http->fetch(std::move(request), std::move(callbacks), std::move(owner));
+TransferClient HttpTransportPlugin::fetch(const TransportClient::Request& request, HaylenCallback events) {
+    auto* transfer = new HttpTransfer(*http, request, events);
+    return transfer->getClient();
+}
+
+// The events of the download reach the callback while the transfer lives, since its release ends the lifetime that the download runs under.
+HttpTransportPlugin::HttpTransfer::HttpTransfer(HttpTransport& transport, const TransportClient::Request& request, HaylenCallback events) : listener(events) {
+    // clang-format off
+    transfer = transport.fetch(toRequest(request), {
+        .onStart = [this](const Transport::Start& start) {
+            report({.kind = TransportClient::EventKind::Started, .resumed = start.resumed, .whole = start.whole, .validator = start.validator, .fileSize = start.fileSize.value_or(0)});
+        },
+        .onBytes = [this](std::span<const std::uint8_t> bytes) {
+            report({.kind = TransportClient::EventKind::Received, .data = std::as_bytes(bytes)});
+        },
+        .onComplete = [this](std::optional<Error> failure) {
+            if (!failure) {
+                report({.kind = TransportClient::EventKind::Completed});
+                return;
+            }
+
+            const std::string message = failure->what();
+            const std::int32_t status = failure->getDetails().httpStatus.value_or(0);
+            report({.kind = TransportClient::EventKind::Failed, .reason = toReason(failure->getCode()), .status = status, .message = message});
+        },
+    }, lifetime.getLifetime());
+    // clang-format on
+}
+
+void HttpTransportPlugin::HttpTransfer::cancel() noexcept {
+    transfer->cancel();
+}
+
+bool HttpTransportPlugin::HttpTransfer::isActive() noexcept {
+    return transfer->isActive();
+}
+
+void HttpTransportPlugin::HttpTransfer::release() noexcept {
+    lifetime.end();
+    transfer->cancel();
+    delete this;
+}
+
+Transport::Request HttpTransportPlugin::HttpTransfer::toRequest(const TransportClient::Request& request) {
+    return {
+        .url = std::string(request.url),
+        .offset = request.offset,
+        .size = request.size == 0 ? std::nullopt : std::optional(request.size),
+        .maximumSize = request.maximumSize,
+        .fileSize = request.fileSize == 0 ? std::nullopt : std::optional(request.fileSize),
+        .held = request.held,
+        .validator = std::string(request.validator),
+        .timeout = std::chrono::milliseconds(request.timeoutMilliseconds),
+    };
+}
+
+TransportClient::FailureReason HttpTransportPlugin::HttpTransfer::toReason(Error::Code code) noexcept {
+    switch (code) {
+    case Error::Code::NetworkOffline:
+        return TransportClient::FailureReason::Offline;
+    case Error::Code::NetworkTimeout:
+        return TransportClient::FailureReason::Timeout;
+    case Error::Code::NetworkCancelled:
+        return TransportClient::FailureReason::Cancelled;
+    case Error::Code::TlsFailed:
+        return TransportClient::FailureReason::Tls;
+    case Error::Code::RangeUnsupported:
+        return TransportClient::FailureReason::RangeUnsupported;
+    case Error::Code::UnexpectedHttpStatus:
+        return TransportClient::FailureReason::Status;
+    case Error::Code::UpdateInterrupted:
+        return TransportClient::FailureReason::Interrupted;
+    default:
+        return TransportClient::FailureReason::Network;
+    }
+}
+
+void HttpTransportPlugin::HttpTransfer::report(const TransportClient::Event& event) const {
+    const HaylenContentTransportEvent arguments = TransportClient::Event::toC(event);
+    listener.invoke(arguments.header);
 }
 
 } // namespace haylen::content

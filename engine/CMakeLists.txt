@@ -306,6 +306,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/ContentManager.cpp
   src/content/ContentPlugin.cpp
   src/content/ContractKeyProvider.cpp
+  src/content/ContractPackSource.cpp
+  src/content/ContractStoreFiles.cpp
+  src/content/ContractTransport.cpp
   src/content/crypto/Aead.cpp
   src/content/crypto/ContentKey.cpp
   src/content/crypto/Digest.cpp
@@ -338,7 +341,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/HttpTransport.cpp
   src/content/HttpTransportPlugin.cpp
   src/content/LocalStore.cpp
+  src/content/PackSourcesService.cpp
   src/content/ProcessKeyProviders.cpp
+  src/content/ProcessStores.cpp
   src/content/PublicationLayout.cpp
   src/content/RangePlanner.cpp
   src/content/ReleasePackage.cpp
@@ -346,6 +351,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/content/ShardReader.cpp
   src/content/ShardSet.cpp
   src/content/StoreFiles.cpp
+  src/content/StoresService.cpp
   src/content/UpdateScreen.cpp
   src/content/Updater.cpp
   src/conversation/Conversation.cpp

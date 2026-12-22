@@ -553,17 +553,19 @@ A download that fails, such as when the connection drops in the middle of a rang
 
 ### A transport of a plugin
 
-The content manager downloads through the source-only service `haylen.content.Transport`. The plugin `haylen.content` requires it, so its provider starts first. The built-in plugin `haylen.content.http` provides it over HTTP. A plugin that brings the network of its platform provides a `content::Transport` of its own under its id. Its `fetch(request, callbacks, owner)` starts a download and returns a `Transport::Transfer`, which `cancel` ends and `isActive` tells about. A transport runs every callback on the frame thread, checks every response as the table above says, and ends a download without calling back once the owner of the download ends. The app then removes `haylen.content.http` or chooses the provider, in `Application::configurePlugins` or in the `engine.choose` of `haylen.json`, as [replacing a built-in](../core/plugins.md#replacing-a-built-in) describes.
+The content manager downloads through the service `haylen.content.Transport` of the [plugin contract](../tools/contract.md). The plugin `haylen.content` requires it, so its provider starts first. The built-in plugin `haylen.content.http` provides it over HTTP. A plugin of any language that brings the network of its platform provides the service under its id, and the app then removes `haylen.content.http` or chooses the provider, in `Application::configurePlugins` or in the `engine.choose` of `haylen.json`, as [replacing a built-in](../core/plugins.md#replacing-a-built-in) describes.
+
+The function `fetch` of the service takes a `Request` with the address, the offset and the size of a range, the largest size that a whole file may have, the size of the file and the validator that a download which resumes appends to, the bytes that it already holds and its time limit in milliseconds. It returns an object of `haylen.content.Transfer`, whose `cancel` ends the download and whose `isActive` tells whether it still runs, and it reports the download through its callback of events on the frame thread: `started` with the validator, the size of the file and whether the server sent the whole file or resumed, `received` with each piece of bytes, `completed` once, or `failed` once with a reason, `offline`, `timeout`, `cancelled`, `network`, `tls`, `rangeUnsupported`, `status` with the status of HTTP, or `interrupted`, and a sentence. A transport checks every response as the table above says before a byte reaches the content manager. A piece that the content manager cannot take cancels the transfer, and the download fails with the reason of the content manager.
 
 ```cpp
-class StoreTransportPlugin final : public haylen::core::Plugin, public haylen::content::Transport {
+class StoreTransportPlugin final : public haylen::core::Plugin, public haylen::content::TransportProvider {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("store-network");
-        definition.provide<haylen::content::Transport>(*this);
+        definition.provide(haylen::content::TransportClient::kName, getObject());
     }
 
-    std::shared_ptr<Transfer> fetch(Request request, Callbacks callbacks, haylen::core::Lifetime owner) override;
+    haylen::content::TransferClient fetch(const haylen::content::TransportClient::Request& request, HaylenCallback events) override;
 };
 ```
 
@@ -653,6 +655,8 @@ Without a server, the whole release ships with the app except its packs, and eve
 A pack is content that a store installs apart from the app. The runtime reads its shards where the store puts them. On Windows, Linux and macOS it reads them from `packs/` next to the executable or the bundle, where the Steam depots that [`haylen app package --format steam`](../tools/distribution.md) lays out for Windows and Linux install them. It also reads them from any folder that `ContentManager::addPackFolder`, or `content.addPackFolder` in Lua, names while the app runs.
 
 A store that delivers packs on request, such as the asset packs of Google Play, does so through a `content::PackSource`. Its native plugin adds the source with `ContentManager::addPackSource`, or `content.addPackSource` in Lua. When the app loads an asset of a pack that the device lacks, the content manager asks each source in turn for the pack, before the content server. A source answers with the folder where the store installed the pack, which joins the release, or with nothing, which passes the pack on to the next source. So the code of the app loads the assets of packs the way it loads any other asset. The store stays a detail of its plugin, which needs the library of the store and so lives in a repository of its own.
+
+A plugin of any language adds a source of packs through the registry `haylen.content.PackSources` of the plugin contract, with an object of `haylen.content.PackSource` and an owner. Its function `acquire` takes the name of a pack and a callback of events, which it calls on the frame thread with `progress` and the bytes that it received of the total, and then once with `delivered` and the folder of the pack, `absent`, which passes the pack on to the next source, or `failed` with a sentence, which fails the load with `storeAssetUnavailable`. The source leaves when its owner ends or `remove` takes its handle.
 
 - On Android, a plugin that declares an `android.assetPacks` contribution in its `plugin.json`, such as `play-asset-delivery`, makes the release build turn each pack into an asset pack of Google Play, `fast-follow` or `on-demand`, as the [distribution guide](../tools/distribution.md) describes. Its source of packs fetches the pack from Google Play.
 - On iOS, tvOS, visionOS and macOS, a plugin that declares an `apple.assetPacks` contribution for them, such as `background-assets`, makes the Apple release build pack each one as an asset pack of Background Assets that the App Store hosts.
@@ -796,6 +800,10 @@ The state names the content manifest that the app plays, the one before it and t
 A collection keeps the records that the manifests of the app use and removes the others. It reads the state and decides what it keeps in the same step that removes the rest, and every change of the state, such as an install that names its content as pending, waits for it or goes first. So an install never loses its records to a collection that runs at the same time. A segment that is less than half alive moves its live records into the newest segment, when the device has room for them and the margin of the store. Without that room, the collection removes only the segments without a live record. It writes a new journal of the live records, switches to it with a new state and only then deletes what it replaced. So a collection that a crash interrupts leaves the store as it was, and so does one that runs when the app stops, which ends between two records. A reader never meets a segment that a collection removes, since the removal waits for the reads that run.
 
 Every record of the store passes the same checks on every read as a record of a shard: its header must match the signed catalog, and its encryption must authenticate. A record that fails leaves the store with `CacheCorrupt`, and the next download replaces it.
+
+### A store of a plugin
+
+A plugin of the process keeps the files of the store where its platform lets it, such as a save area of its own, through the registry `haylen.content.Stores` of the kernel, with an object of `haylen.content.Store` and an owner. The release that ships with the app opens its store through the store that was added last, and through the store of the platform while no plugin added one. The function `open` of the store takes the identifier of the app and returns an object of `haylen.content.StoreFiles`, which reads a range of a file into a view, writes, appends, syncs, truncates, removes and lists the files of a folder of the store, and tells the room that is left. A function of the files that fails with `denied` becomes `PermissionDenied`, one that fails with `outOfMemory` becomes `DiskFull`, and any other failure becomes `CacheCorrupt`, each with the file that it names. The store leaves when its owner ends or `remove` takes its handle, and a release that opened its files keeps them.
 
 ## Performance
 

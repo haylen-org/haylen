@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "content/KeyProvidersService.hpp"
+#include "content/StoresService.hpp"
 #include "core/kernel/ApplicationsService.hpp"
 #include "core/kernel/BackgroundTasksService.hpp"
 #include "core/kernel/LaunchPhaseNames.hpp"
@@ -19,6 +20,7 @@
 #include "core/kernel/ProcessService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/content/KeyProvidersClient.hpp"
+#include "haylen/content/StoresClient.hpp"
 #include "haylen/core/Applications.hpp"
 #include "haylen/core/ApplicationsClient.hpp"
 #include "haylen/core/BackgroundTasks.hpp"
@@ -37,7 +39,7 @@
 namespace haylen::core {
 
 struct Kernel::State {
-    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes), keyProviders(lifetimes) {}
+    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes), keyProviders(lifetimes), stores(lifetimes) {}
 
     // A callback of the contract that fails where no caller hears it, such as a sink of the log or the end of an owner, reaches the frame thread of the engine that runs as the failure of a delivery of the process.
     [[nodiscard]] static std::function<void(std::exception_ptr)> toFrame(Kernel& kernel) {
@@ -63,6 +65,7 @@ struct Kernel::State {
 
     // The providers of content keys leave before the plugins of the process go, so the engine releases each one while its plugin still holds it.
     content::KeyProvidersService keyProviders;
+    content::StoresService stores;
 
     // The kinds of apps of the language runtimes leave before the plugins of the process go, so no app of a runtime that stopped starts.
     ApplicationsService applicationsService{applications, lifetimes};
@@ -89,6 +92,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
     services.set(ProcessClient::kName, state->process.getObject());
     services.set(BackgroundTasksClient::kName, state->backgroundTasksService.getObject());
     services.set(content::KeyProvidersClient::kName, state->keyProviders.getObject());
+    services.set(content::StoresClient::kName, state->stores.getObject());
     services.set(ApplicationsClient::kName, state->applicationsService.getObject());
 }
 

@@ -1,10 +1,12 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "content/ContractTransport.hpp"
 #include "haylen/assets/Source.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Plugin.hpp"
@@ -17,7 +19,7 @@ class UpdateScreen;
 
 namespace haylen::content {
 
-// Wires the content manager into the engine: it starts it with the transport that the provider of `haylen.content.Transport` gives, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
+// Wires the content manager into the engine: it starts it with the transport that the provider of `haylen.content.Transport` of the plugin contract gives, which holds the start of the app while its required content downloads, makes it the source of the assets, drives its downloads every frame, draws the update screen while the app waits.
 class ContentPlugin final : public core::Plugin {
   public:
     ContentPlugin();
@@ -52,6 +54,7 @@ class ContentPlugin final : public core::Plugin {
     [[nodiscard]] bool isMoving() const;
 
     HaylenObject transportObject{};
+    std::optional<ContractTransport> transport;
     std::unique_ptr<UpdateScreen> screen;
 };
 

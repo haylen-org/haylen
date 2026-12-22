@@ -1,0 +1,94 @@
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `81d9119190434141e52236f0977f29f3d92675f277c8a90cc8f6f83b2a2bfba8`.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContent.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
+
+namespace haylen::content {
+
+// The client of the interface `haylen.content.PackSource`, which calls the table of its provider. Delivers packs, the content that a store installs apart from the app, such as an expansion that a store delivers on request. When the app loads an asset of a pack that the device lacks, the content manager asks each source in turn before it downloads from the content server. The registry lets the source go once with `release`, and no call reaches it after that.
+class PackSourceClient final {
+  public:
+    // What a source reports about the pack it delivers.
+    enum class EventKind : std::uint32_t {
+        Progress,
+        Delivered,
+        Absent,
+        Failed,
+    };
+
+    // What a source reports about the pack it delivers.
+    struct Event {
+        PackSourceClient::EventKind kind{};
+        std::uint64_t receivedBytes{};
+        std::uint64_t totalBytes{};
+        std::string_view folder{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenContentPackSourceEvent toC(const Event& value) noexcept {
+            HaylenContentPackSourceEvent result{};
+            result.header.type = HAYLEN_CONTENT_PACK_SOURCE_EVENT_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.receivedBytes = value.receivedBytes;
+            result.totalBytes = value.totalBytes;
+            result.folder = haylen::core::ContractValues::toC(value.folder);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenContentPackSourceEvent& value) noexcept {
+            Event result;
+            result.kind = static_cast<PackSourceClient::EventKind>(value.kind);
+            result.receivedBytes = value.receivedBytes;
+            result.totalBytes = value.totalBytes;
+            result.folder = haylen::core::ContractValues::fromC(value.folder);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.content.PackSource";
+
+    PackSourceClient() = default;
+    explicit PackSourceClient(HaylenObject object) noexcept : table(static_cast<const HaylenContentPackSourceTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void acquire(std::string_view pack, HaylenCallback events) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->acquire(self, haylen::core::ContractValues::toC(pack), events, failure.getError());
+        failure.check(code, kName, "acquire");
+    }
+
+    void release() const noexcept {
+        table->release(self);
+    }
+
+  private:
+    const HaylenContentPackSourceTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::content
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::content::PackSourceClient::EventKind> : EnumTable<haylen::content::PackSourceClient::EventKind> {
+    static constexpr std::array<Entry, 4> kNames{{{"progress", Value::Progress}, {"delivered", Value::Delivered}, {"absent", Value::Absent}, {"failed", Value::Failed}}};
+};
+
+} // namespace haylen::core

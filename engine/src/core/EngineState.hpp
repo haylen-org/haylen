@@ -11,6 +11,7 @@
 
 #include "assets/AssetsService.hpp"
 #include "assets/TypesService.hpp"
+#include "content/PackSourcesService.hpp"
 #include "core/ErrorScreen.hpp"
 #include "core/kernel/AppConfigService.hpp"
 #include "core/kernel/EventsService.hpp"
@@ -96,6 +97,8 @@ struct EngineState {
     std::unique_ptr<Application> application;
     std::unique_ptr<graphics::Device> graphics;
     std::unique_ptr<content::ContentManager> content;
+    // The sources of packs of plugins, which the content manager asks before the content server.
+    std::unique_ptr<content::PackSourcesService> packSourcesService;
     std::unique_ptr<storage::UserStorage> storage;
     FrameClock clock;
     TypeRegistry types;

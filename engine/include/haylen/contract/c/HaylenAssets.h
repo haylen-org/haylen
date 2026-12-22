@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `bb9661449b5f7608f2a5e4da2018f5e3977d64c67588215e96c58c265680d1da`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3efc09dbb1579792cff49e142eb84ec9808f7a5d419b9d3c3d3f3ab4929694bc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -102,7 +102,11 @@ static const char HAYLEN_ASSETS_TYPES_SERVICE[] = "haylen.assets.Types";
 typedef struct HaylenAssetsTypesTable {
     // Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself.
     HaylenResult (*add)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
-    // Removes an asset type, while the assets that it made stay with whoever holds them.
+    // Puts an asset type in the place of the type of the same name that another plugin added through this registry, until its owner ends or it is removed, when the type it replaced loads again, failing with `invalid` for a name that no type has, for the name of a type of the engine, whose loads hand out the objects of the engine and which a plugin of C++ replaces, and for what `add` refuses. The assets already in the cache stay as their type made them.
+    HaylenResult (*replace)(void* self, HaylenObject type, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name.
+    HaylenResult (*addExtensions)(void* self, HaylenString type, const HaylenString* extensions, size_t extensionsCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes an asset type, a replacement or extensions, while the assets that a type made stay with whoever holds them.
     HaylenResult (*remove)(void* self, HaylenHandle type, HaylenError* error);
 } HaylenAssetsTypesTable;
 

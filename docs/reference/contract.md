@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 182 of the contract.
+The engine follows version 183 of the contract.
 
 ## The context ai
 
@@ -295,7 +295,9 @@ In Lua: Asset types decode their files on the threads of the workers, where Lua 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `add(type: object<Type>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Adds an asset type until its owner ends or it is removed, failing with `invalid` for a name without the id of a plugin in front, a name that another type has, an extension without its dot and an option that every load keeps for itself. |
-| `remove(type: handle<Type>)` | Nothing | `frame` | `stale` | Removes an asset type, while the assets that it made stay with whoever holds them. |
+| `replace(type: object<Type>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Puts an asset type in the place of the type of the same name that another plugin added through this registry, until its owner ends or it is removed, when the type it replaced loads again, failing with `invalid` for a name that no type has, for the name of a type of the engine, whose loads hand out the objects of the engine and which a plugin of C++ replaces, and for what `add` refuses. The assets already in the cache stay as their type made them. |
+| `addExtensions(type: string, extensions: list<string>, owner: owner)` | `handle<Type>` | `frame` | `invalid`, `stale` | Makes the files of more extensions load as an asset type when a load names no type, until the owner ends or they are removed, such as the files of a format that a decoder of `haylen.audio.Decoders` reads as `sound`. The extensions added last answer first, before the extensions of the types. It fails with `invalid` for a type that does not exist and for an extension that is not one dot followed by a name. |
+| `remove(type: handle<Type>)` | Nothing | `frame` | `stale` | Removes an asset type, a replacement or extensions, while the assets that a type made stay with whoever holds them. |
 
 ### `haylen.assets.Assets`
 
@@ -958,7 +960,7 @@ The recording that the app asks for.
 
 ## The context content
 
-The protected releases of apps, whose content keys plugins of the process give next to the keys that the bootstrap of a release build compiles in.
+The protected releases of apps and the delivery of their content: the content keys that plugins of the process give next to the keys that the bootstrap of a release build compiles in, the transport that downloads the content, the sources of the packs that a store installs and the files of the local content store.
 
 ### `haylen.content.KeyProvider`
 
@@ -989,6 +991,91 @@ The answer to a request for a key.
 | --- | --- | --- |
 | `given` | `bool` | Whether `getKey` gives the key now. |
 
+### `haylen.content.PackSource`
+
+An interface. Delivers packs, the content that a store installs apart from the app, such as an expansion that a store delivers on request. When the app loads an asset of a pack that the device lacks, the content manager asks each source in turn before it downloads from the content server. The registry lets the source go once with `release`, and no call reaches it after that. The C++ layer calls it through `content::PackSourceClient` and implements it through `content::PackSourceProvider`.
+
+In Lua: Scripts add the sources of packs with `content.addPackSource`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `acquire(pack: string, events: callback<Event>)` | Nothing | `frame` | `failed` | Delivers the pack with the name and reports it through the callback on the frame thread, any number of `progress` events and then exactly one `delivered`, `absent` or `failed`. |
+| `release()` | Nothing | `any` | None | Lets the source go, after which no call reaches it. |
+
+#### The enum `PackSource.EventKind` of content
+
+What a source reports about the pack it delivers.
+
+| Value | Description |
+| --- | --- |
+| `progress` | Bytes of the pack arrived. |
+| `delivered` | The pack is on the device, in the folder of the event. |
+| `absent` | The source does not deliver the pack, so the content manager asks the next source. |
+| `failed` | The source failed to deliver the pack, for the reason of the message. |
+
+#### The struct `PackSource.Event` of content
+
+What a source reports about the pack it delivers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What the source reports. |
+| `receivedBytes` | `u64` | The bytes of the pack that arrived, for `progress`. |
+| `totalBytes` | `u64` | The bytes of the whole pack, for `progress`. |
+| `folder` | `string` | The folder of the device that holds the shards of the pack, for `delivered`. |
+| `message` | `string` | The sentence that says why the pack did not arrive, for `failed`. |
+
+### `haylen.content.Store`
+
+An interface. Opens the local content stores of apps, such as a storage of a device that a port or a plugin of the process knows. The registry lets the store go once with `release`, and no call reaches it after that. The C++ layer calls it through `content::StoreClient` and implements it through `content::StoreProvider`.
+
+In Lua: The process opens the content store of an app before any engine or Lua runs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(identifier: string)` | `object<StoreFiles>` | `any` | `denied`, `failed` | Opens the files of the content store of the app with the identifier. |
+| `release()` | Nothing | `any` | None | Lets the store go, after which no call reaches it. |
+
+### `haylen.content.StoreFiles`
+
+An interface. The files of the local content store of one app by their names, which use `/` between folders, such as the files that a port keeps in a storage of its device. Reads of ranges may run on several threads at once, and the store makes every other call from one thread at a time. A call fails with `denied` when the device refuses the access, with `outOfMemory` when the device has no room left for the bytes and with `failed` when a file does not read or write. The content manager lets the files go once with `release`, and no call reaches them after that. The C++ layer calls it through `content::StoreFilesClient` and implements it through `content::StoreFilesProvider`.
+
+In Lua: The local store holds the encrypted shards of the content, and every byte of every shard would pass through the Lua state.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `exists(name: string)` | `bool` | `any` | `denied`, `failed` | Returns whether a file exists. |
+| `getSize(name: string)` | `u64` | `any` | `denied`, `failed` | Returns the size of a file, zero when it does not exist. |
+| `readRange(name: string, offset: u64, target: view)` | Nothing | `any` | `denied`, `failed` | Fills the whole memory of the view from an offset of a file, failing with `failed` when the file ends first. |
+| `write(name: string, data: bytes)` | Nothing | `any` | `denied`, `outOfMemory`, `failed` | Replaces a file with the bytes, durably once the call returns. |
+| `append(name: string, data: bytes)` | `u64` | `any` | `denied`, `outOfMemory`, `failed` | Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns. |
+| `sync(name: string)` | Nothing | `any` | `denied`, `failed` | Makes the bytes that `append` added to a file durable. |
+| `truncate(name: string, size: u64)` | Nothing | `any` | `denied`, `failed` | Shortens a file to the size. |
+| `remove(name: string)` | Nothing | `any` | `denied`, `failed` | Removes a file, and does nothing for a file that does not exist. |
+| `list(folder: string, names: sink<Name>)` | Nothing | `any` | `denied`, `failed` | Writes the names of the files in a folder into the sink. |
+| `getAvailableSpace()` | `u64` | `any` | `failed` | Returns the bytes that the store may still add before the device refuses them. |
+| `release()` | Nothing | `any` | None | Lets the files go, after which no call reaches it. |
+
+#### The struct `StoreFiles.Name` of content
+
+The name of a file that a listing writes.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the file inside the folder. |
+
+### `haylen.content.Transfer`
+
+An interface. One download that a transport runs for the content manager. The content manager lets it go once with `release`, which ends a download that still runs without reporting anything more, and no call reaches it after that. The C++ layer calls it through `content::TransferClient` and implements it through `content::TransferProvider`.
+
+In Lua: The transport downloads the content while the start of the app holds, before any script runs, and every byte of every shard would pass through the Lua state.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `cancel()` | Nothing | `frame` | None | Ends the download, which reports the event `failed` with the reason `cancelled`. |
+| `isActive()` | `bool` | `frame` | None | Returns whether the download still runs. |
+| `release()` | Nothing | `frame` | None | Lets the download go, which ends it without reporting anything more if it still runs. |
+
 ### `haylen.content.KeyProviders`
 
 A registry service. The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release. The C++ layer calls it through `content::KeyProvidersClient` and implements it through `content::KeyProvidersProvider`.
@@ -999,6 +1086,95 @@ In Lua: Content keys never reach Lua, so only plugins of C and C++ add their pro
 | --- | --- | --- | --- | --- |
 | `add(provider: object<KeyProvider>, owner: owner)` | `handle<KeyProvider>` | `frame` | `invalid`, `stale` | Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it. |
 | `remove(provider: handle<KeyProvider>)` | Nothing | `frame` | `stale` | Removes a provider of content keys, so the releases that open from then on no longer ask it. |
+
+### `haylen.content.PackSources`
+
+A registry service. The sources of packs that plugins add, which the content manager asks in turn for a pack that the device lacks before it downloads from the content server, so the native plugin of a store delivers its packs without the code that loads an asset knowing where it comes from. The C++ layer calls it through `content::PackSourcesClient` and implements it through `content::PackSourcesProvider`.
+
+In Lua: Scripts add the sources of packs with `content.addPackSource`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(source: object<PackSource>, owner: owner)` | `handle<PackSource>` | `frame` | `invalid`, `stale` | Adds a source of packs after the sources added before it, under an owner whose end removes it. |
+| `remove(source: handle<PackSource>)` | Nothing | `frame` | `stale` | Removes a source of packs, so the deliveries that start from then on no longer ask it. |
+
+### `haylen.content.Stores`
+
+A registry service. The local content stores that plugins of the process add, whose last one added opens the content store of every protected release that the process opens from then on, in the place of the store of the platform, such as the storage of a device that a plugin of a port knows. The C++ layer calls it through `content::StoresClient` and implements it through `content::StoresProvider`.
+
+In Lua: The process opens the content store of an app before any engine or Lua runs.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(store: object<Store>, owner: owner)` | `handle<Store>` | `frame` | `invalid`, `stale` | Adds a store, which opens the content stores of the releases that open from then on, under an owner whose end removes it. |
+| `remove(store: handle<Store>)` | Nothing | `frame` | `stale` | Removes a store, so the releases that open from then on take the store added before it or the store of the platform. |
+
+### `haylen.content.Transport`
+
+A singleton service. Downloads the immutable files that serve protected content, whole or by byte range, for the content manager: the built-in plugin `haylen.content.http` over HTTP, or a plugin that the app chooses in its place, such as one that downloads through the network of a store. A transport checks every response before a byte reaches the caller: its status, the range that the server sent and the length. A server may answer a range with the whole file, as a content delivery network does with a file it has not cached yet, and the transport then reports `whole` and streams the whole file. The C++ layer calls it through `content::TransportClient` and implements it through `content::TransportProvider`.
+
+In Lua: The transport downloads the content while the start of the app holds, before any script runs, and every byte of every shard would pass through the Lua state.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `fetch(request: struct<Request>, events: callback<Event>)` | `object<Transfer>` | `frame` | `invalid`, `failed`, `unsupported` | Starts a download and reports what happens to it through the callback on the frame thread: `started` once, any number of `received` and then exactly one `completed` or `failed`, and nothing after that or after the transfer is released. |
+
+#### The enum `Transport.EventKind` of content
+
+What happened to a download.
+
+| Value | Description |
+| --- | --- |
+| `started` | The server answered before the body, with what the fields `resumed`, `whole`, `validator` and `fileSize` say. |
+| `received` | Bytes of the body arrived, in the field `data`. |
+| `completed` | Every byte arrived. |
+| `failed` | The download failed, for the reason of the fields `reason`, `status` and `message`. |
+
+#### The enum `Transport.FailureReason` of content
+
+Why a download failed.
+
+| Value | Description |
+| --- | --- |
+| `offline` | The device has no network. |
+| `timeout` | The download passed its deadline. |
+| `cancelled` | The download was cancelled. |
+| `network` | The connection failed. |
+| `tls` | The secure connection failed. |
+| `rangeUnsupported` | The server answered a range with bytes that the request does not take, such as a whole file of another size. |
+| `status` | The server answered with a status that the request does not take, in the field `status`. |
+| `interrupted` | The file changed on the server while the download resumed it. |
+
+#### The struct `Transport.Request` of content
+
+What one download asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The address of the file. |
+| `offset` | `u64` | The first byte of the range. |
+| `size` | `u64` | The length of the range, or 0 for the whole file. |
+| `maximumSize` | `u64` | The most bytes that a whole file may hold. |
+| `fileSize` | `u64` | The size of the whole file when the caller knows it, such as for a shard, so an answer with the whole file must have that size, or 0. |
+| `held` | `u64` | The bytes of the range that a download that resumes holds already. |
+| `validator` | `string` | The validator of the response that sent the bytes held, empty for a download that does not resume. |
+| `timeoutMilliseconds` | `u64` | The deadline of the whole download. |
+
+#### The struct `Transport.Event` of content
+
+What happened to a download, with what it carries.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<EventKind>` | What happened. |
+| `resumed` | `bool` | For `started`, whether the server continues the bytes held. |
+| `whole` | `bool` | For `started`, whether the server sends the whole file in place of the range, whose bytes then arrive from its first one. |
+| `validator` | `string` | For `started`, the validator of the file, empty when the server named none that resuming can use. |
+| `fileSize` | `u64` | For `started`, the size of the whole file when the server said it, or 0. |
+| `data` | `bytes` | For `received`, the bytes that arrived, which stay valid while the callback runs. |
+| `reason` | `enum<FailureReason>` | For `failed`, why the download failed. |
+| `status` | `i32` | For `failed` with the reason `status`, the status of the server. |
+| `message` | `string` | For `failed`, the sentence that says what happened. |
 
 ## The context conversation
 

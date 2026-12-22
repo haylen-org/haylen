@@ -1,24 +1,34 @@
 {
   "context": "content",
-  "documentation": "The protected releases of apps, whose content keys plugins of the process give next to the keys that the bootstrap of a release build compiles in.",
+  "documentation": "The protected releases of apps and the delivery of their content: the content keys that plugins of the process give next to the keys that the bootstrap of a release build compiles in, the transport that downloads the content, the sources of the packs that a store installs and the files of the local content store.",
   "interfaces": [
     {
       "name": "KeyProvider",
       "documentation": "Gives the content keys that decrypt a protected release by their IDs, such as the keys that the service of an online game gives once the player signed in. Every thread asks it, the engine wipes every key once it derived its subkeys, and no key ever reaches Lua. The engine lets the provider go once with `release`, and no call reaches it after that.",
-      "lua": {"reason": "Content keys never reach Lua, so only plugins of C and C++ give them."},
+      "lua": {
+        "reason": "Content keys never reach Lua, so only plugins of C and C++ give them."
+      },
       "structs": [
         {
           "name": "KeyId",
           "documentation": "The ID of a content key that a listing writes.",
           "fields": [
-            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."}
+            {
+              "name": "id",
+              "type": "bytes",
+              "documentation": "The 32 bytes of the ID of the key."
+            }
           ]
         },
         {
           "name": "Answer",
           "documentation": "The answer to a request for a key.",
           "fields": [
-            {"name": "given", "type": "bool", "documentation": "Whether `getKey` gives the key now."}
+            {
+              "name": "given",
+              "type": "bool",
+              "documentation": "Whether `getKey` gives the key now."
+            }
           ]
         }
       ],
@@ -27,36 +37,458 @@
           "name": "getKeyIds",
           "documentation": "Writes the ID of every key that the provider holds.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": [
+            "failed"
+          ],
           "parameters": [
-            {"name": "ids", "type": "sink<KeyId>", "documentation": "The sink that receives each ID."}
+            {
+              "name": "ids",
+              "type": "sink<KeyId>",
+              "documentation": "The sink that receives each ID."
+            }
           ]
         },
         {
           "name": "getKey",
           "documentation": "Writes the 32 bytes of the key of an ID into the memory of a data view, and answers whether the provider holds the key.",
           "thread": "any",
-          "errors": ["failed"],
-          "parameters": [
-            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."},
-            {"name": "target", "type": "view", "documentation": "The 32 bytes of memory that receive the key, which the engine wipes once it used the key."}
+          "errors": [
+            "failed"
           ],
-          "returns": {"type": "bool", "documentation": "Whether the provider holds the key and wrote it."}
+          "parameters": [
+            {
+              "name": "id",
+              "type": "bytes",
+              "documentation": "The 32 bytes of the ID of the key."
+            },
+            {
+              "name": "target",
+              "type": "view",
+              "documentation": "The 32 bytes of memory that receive the key, which the engine wipes once it used the key."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the provider holds the key and wrote it."
+          }
         },
         {
           "name": "requestKey",
           "documentation": "Asks for a key that the provider does not hold yet, such as the key of later content, and calls the callback once, from any thread, with whether `getKey` gives it now. A provider that holds its keys from the start answers at once that it does not give it.",
           "thread": "any",
-          "errors": ["failed"],
+          "errors": [
+            "failed"
+          ],
           "parameters": [
-            {"name": "id", "type": "bytes", "documentation": "The 32 bytes of the ID of the key."},
-            {"name": "done", "type": "callback<Answer>", "documentation": "The callback that receives the answer."}
+            {
+              "name": "id",
+              "type": "bytes",
+              "documentation": "The 32 bytes of the ID of the key."
+            },
+            {
+              "name": "done",
+              "type": "callback<Answer>",
+              "documentation": "The callback that receives the answer."
+            }
           ]
         },
         {
           "name": "release",
           "documentation": "Lets the provider go once it was removed and no release asks it anymore.",
           "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "PackSource",
+      "documentation": "Delivers packs, the content that a store installs apart from the app, such as an expansion that a store delivers on request. When the app loads an asset of a pack that the device lacks, the content manager asks each source in turn before it downloads from the content server. The registry lets the source go once with `release`, and no call reaches it after that.",
+      "lua": {
+        "reason": "Scripts add the sources of packs with `content.addPackSource`."
+      },
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What a source reports about the pack it delivers.",
+          "values": [
+            {
+              "name": "progress",
+              "documentation": "Bytes of the pack arrived."
+            },
+            {
+              "name": "delivered",
+              "documentation": "The pack is on the device, in the folder of the event."
+            },
+            {
+              "name": "absent",
+              "documentation": "The source does not deliver the pack, so the content manager asks the next source."
+            },
+            {
+              "name": "failed",
+              "documentation": "The source failed to deliver the pack, for the reason of the message."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Event",
+          "documentation": "What a source reports about the pack it delivers.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<EventKind>",
+              "documentation": "What the source reports."
+            },
+            {
+              "name": "receivedBytes",
+              "type": "u64",
+              "documentation": "The bytes of the pack that arrived, for `progress`."
+            },
+            {
+              "name": "totalBytes",
+              "type": "u64",
+              "documentation": "The bytes of the whole pack, for `progress`."
+            },
+            {
+              "name": "folder",
+              "type": "string",
+              "documentation": "The folder of the device that holds the shards of the pack, for `delivered`."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence that says why the pack did not arrive, for `failed`."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "acquire",
+          "documentation": "Delivers the pack with the name and reports it through the callback on the frame thread, any number of `progress` events and then exactly one `delivered`, `absent` or `failed`.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "pack",
+              "type": "string",
+              "documentation": "The name of the pack."
+            },
+            {
+              "name": "events",
+              "type": "callback<Event>",
+              "documentation": "The callback that receives what the source reports, which the source releases after the last event."
+            }
+          ]
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the source go, after which no call reaches it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Store",
+      "documentation": "Opens the local content stores of apps, such as a storage of a device that a port or a plugin of the process knows. The registry lets the store go once with `release`, and no call reaches it after that.",
+      "lua": {
+        "reason": "The process opens the content store of an app before any engine or Lua runs."
+      },
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens the files of the content store of the app with the identifier.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "identifier",
+              "type": "string",
+              "documentation": "The identifier of the app, such as `com.example.game`."
+            }
+          ],
+          "returns": {
+            "type": "object<StoreFiles>",
+            "documentation": "The files of the store, which the content manager releases."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the store go, after which no call reaches it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "StoreFiles",
+      "documentation": "The files of the local content store of one app by their names, which use `/` between folders, such as the files that a port keeps in a storage of its device. Reads of ranges may run on several threads at once, and the store makes every other call from one thread at a time. A call fails with `denied` when the device refuses the access, with `outOfMemory` when the device has no room left for the bytes and with `failed` when a file does not read or write. The content manager lets the files go once with `release`, and no call reaches them after that.",
+      "lua": {
+        "reason": "The local store holds the encrypted shards of the content, and every byte of every shard would pass through the Lua state."
+      },
+      "structs": [
+        {
+          "name": "Name",
+          "documentation": "The name of a file that a listing writes.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file inside the folder."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "exists",
+          "documentation": "Returns whether a file exists.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the file exists."
+          }
+        },
+        {
+          "name": "getSize",
+          "documentation": "Returns the size of a file, zero when it does not exist.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The size in bytes."
+          }
+        },
+        {
+          "name": "readRange",
+          "documentation": "Fills the whole memory of the view from an offset of a file, failing with `failed` when the file ends first.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            },
+            {
+              "name": "offset",
+              "type": "u64",
+              "documentation": "The first byte."
+            },
+            {
+              "name": "target",
+              "type": "view",
+              "documentation": "The memory that receives the bytes, which the call fills whole."
+            }
+          ]
+        },
+        {
+          "name": "write",
+          "documentation": "Replaces a file with the bytes, durably once the call returns.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "outOfMemory",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            },
+            {
+              "name": "data",
+              "type": "bytes",
+              "documentation": "The bytes of the file."
+            }
+          ]
+        },
+        {
+          "name": "append",
+          "documentation": "Adds the bytes to the end of a file, which it creates when it is missing, and returns the offset where they start. They are durable only once `sync` returns.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "outOfMemory",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            },
+            {
+              "name": "data",
+              "type": "bytes",
+              "documentation": "The bytes to add."
+            }
+          ],
+          "returns": {
+            "type": "u64",
+            "documentation": "The offset of the first byte added."
+          }
+        },
+        {
+          "name": "sync",
+          "documentation": "Makes the bytes that `append` added to a file durable.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            }
+          ]
+        },
+        {
+          "name": "truncate",
+          "documentation": "Shortens a file to the size.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            },
+            {
+              "name": "size",
+              "type": "u64",
+              "documentation": "The size that the file keeps."
+            }
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a file, and does nothing for a file that does not exist.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the file."
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "documentation": "Writes the names of the files in a folder into the sink.",
+          "thread": "any",
+          "errors": [
+            "denied",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "folder",
+              "type": "string",
+              "documentation": "The folder."
+            },
+            {
+              "name": "names",
+              "type": "sink<Name>",
+              "documentation": "The sink of the names."
+            }
+          ]
+        },
+        {
+          "name": "getAvailableSpace",
+          "documentation": "Returns the bytes that the store may still add before the device refuses them.",
+          "thread": "any",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "u64",
+            "documentation": "The bytes that fit."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the files go, after which no call reaches it.",
+          "thread": "any",
+          "errors": [],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Transfer",
+      "documentation": "One download that a transport runs for the content manager. The content manager lets it go once with `release`, which ends a download that still runs without reporting anything more, and no call reaches it after that.",
+      "lua": {
+        "reason": "The transport downloads the content while the start of the app holds, before any script runs, and every byte of every shard would pass through the Lua state."
+      },
+      "functions": [
+        {
+          "name": "cancel",
+          "documentation": "Ends the download, which reports the event `failed` with the reason `cancelled`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "isActive",
+          "documentation": "Returns whether the download still runs.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the download still runs."
+          }
+        },
+        {
+          "name": "release",
+          "documentation": "Lets the download go, which ends it without reporting anything more if it still runs.",
+          "thread": "frame",
           "errors": [],
           "parameters": []
         }
@@ -68,27 +500,346 @@
       "name": "KeyProviders",
       "kind": "registry",
       "documentation": "The providers of content keys that plugins of the process add, which every protected release of the process asks after the keys that the bootstrap of the release build compiles in, so a plugin of the process that starts before the first app gives the keys that open its release.",
-      "lua": {"reason": "Content keys never reach Lua, so only plugins of C and C++ add their providers."},
+      "lua": {
+        "reason": "Content keys never reach Lua, so only plugins of C and C++ add their providers."
+      },
       "functions": [
         {
           "name": "add",
           "documentation": "Adds a provider of content keys after the bootstrap and the providers added before it, under an owner whose end removes it.",
           "thread": "frame",
-          "errors": ["invalid", "stale"],
-          "parameters": [
-            {"name": "provider", "type": "object<KeyProvider>", "documentation": "The provider, which the engine releases once it was removed and no release asks it anymore."},
-            {"name": "owner", "type": "owner", "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."}
+          "errors": [
+            "invalid",
+            "stale"
           ],
-          "returns": {"type": "handle<KeyProvider>", "documentation": "The handle of the provider, which `remove` takes."}
+          "parameters": [
+            {
+              "name": "provider",
+              "type": "object<KeyProvider>",
+              "documentation": "The provider, which the engine releases once it was removed and no release asks it anymore."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the provider, or 0 for a provider that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<KeyProvider>",
+            "documentation": "The handle of the provider, which `remove` takes."
+          }
         },
         {
           "name": "remove",
           "documentation": "Removes a provider of content keys, so the releases that open from then on no longer ask it.",
           "thread": "frame",
-          "errors": ["stale"],
+          "errors": [
+            "stale"
+          ],
           "parameters": [
-            {"name": "provider", "type": "handle<KeyProvider>", "documentation": "The handle of the provider."}
+            {
+              "name": "provider",
+              "type": "handle<KeyProvider>",
+              "documentation": "The handle of the provider."
+            }
           ]
+        }
+      ]
+    },
+    {
+      "name": "PackSources",
+      "kind": "registry",
+      "documentation": "The sources of packs that plugins add, which the content manager asks in turn for a pack that the device lacks before it downloads from the content server, so the native plugin of a store delivers its packs without the code that loads an asset knowing where it comes from.",
+      "lua": {
+        "reason": "Scripts add the sources of packs with `content.addPackSource`."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a source of packs after the sources added before it, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "source",
+              "type": "object<PackSource>",
+              "documentation": "The source, which the registry releases once it was removed and no delivery holds it."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the source, or 0 for a source that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<PackSource>",
+            "documentation": "The handle of the source, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a source of packs, so the deliveries that start from then on no longer ask it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "source",
+              "type": "handle<PackSource>",
+              "documentation": "The handle of the source."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Stores",
+      "kind": "registry",
+      "documentation": "The local content stores that plugins of the process add, whose last one added opens the content store of every protected release that the process opens from then on, in the place of the store of the platform, such as the storage of a device that a plugin of a port knows.",
+      "lua": {
+        "reason": "The process opens the content store of an app before any engine or Lua runs."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a store, which opens the content stores of the releases that open from then on, under an owner whose end removes it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "object<Store>",
+              "documentation": "The store, which the registry releases once it was removed."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the store, or 0 for a store that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Store>",
+            "documentation": "The handle of the store, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a store, so the releases that open from then on take the store added before it or the store of the platform.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "store",
+              "type": "handle<Store>",
+              "documentation": "The handle of the store."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Transport",
+      "kind": "singleton",
+      "documentation": "Downloads the immutable files that serve protected content, whole or by byte range, for the content manager: the built-in plugin `haylen.content.http` over HTTP, or a plugin that the app chooses in its place, such as one that downloads through the network of a store. A transport checks every response before a byte reaches the caller: its status, the range that the server sent and the length. A server may answer a range with the whole file, as a content delivery network does with a file it has not cached yet, and the transport then reports `whole` and streams the whole file.",
+      "lua": {
+        "reason": "The transport downloads the content while the start of the app holds, before any script runs, and every byte of every shard would pass through the Lua state."
+      },
+      "enums": [
+        {
+          "name": "EventKind",
+          "documentation": "What happened to a download.",
+          "values": [
+            {
+              "name": "started",
+              "documentation": "The server answered before the body, with what the fields `resumed`, `whole`, `validator` and `fileSize` say."
+            },
+            {
+              "name": "received",
+              "documentation": "Bytes of the body arrived, in the field `data`."
+            },
+            {
+              "name": "completed",
+              "documentation": "Every byte arrived."
+            },
+            {
+              "name": "failed",
+              "documentation": "The download failed, for the reason of the fields `reason`, `status` and `message`."
+            }
+          ]
+        },
+        {
+          "name": "FailureReason",
+          "documentation": "Why a download failed.",
+          "values": [
+            {
+              "name": "offline",
+              "documentation": "The device has no network."
+            },
+            {
+              "name": "timeout",
+              "documentation": "The download passed its deadline."
+            },
+            {
+              "name": "cancelled",
+              "documentation": "The download was cancelled."
+            },
+            {
+              "name": "network",
+              "documentation": "The connection failed."
+            },
+            {
+              "name": "tls",
+              "documentation": "The secure connection failed."
+            },
+            {
+              "name": "rangeUnsupported",
+              "documentation": "The server answered a range with bytes that the request does not take, such as a whole file of another size."
+            },
+            {
+              "name": "status",
+              "documentation": "The server answered with a status that the request does not take, in the field `status`."
+            },
+            {
+              "name": "interrupted",
+              "documentation": "The file changed on the server while the download resumed it."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Request",
+          "documentation": "What one download asks for.",
+          "fields": [
+            {
+              "name": "url",
+              "type": "string",
+              "documentation": "The address of the file."
+            },
+            {
+              "name": "offset",
+              "type": "u64",
+              "documentation": "The first byte of the range."
+            },
+            {
+              "name": "size",
+              "type": "u64",
+              "documentation": "The length of the range, or 0 for the whole file."
+            },
+            {
+              "name": "maximumSize",
+              "type": "u64",
+              "documentation": "The most bytes that a whole file may hold."
+            },
+            {
+              "name": "fileSize",
+              "type": "u64",
+              "documentation": "The size of the whole file when the caller knows it, such as for a shard, so an answer with the whole file must have that size, or 0."
+            },
+            {
+              "name": "held",
+              "type": "u64",
+              "documentation": "The bytes of the range that a download that resumes holds already."
+            },
+            {
+              "name": "validator",
+              "type": "string",
+              "documentation": "The validator of the response that sent the bytes held, empty for a download that does not resume."
+            },
+            {
+              "name": "timeoutMilliseconds",
+              "type": "u64",
+              "documentation": "The deadline of the whole download."
+            }
+          ]
+        },
+        {
+          "name": "Event",
+          "documentation": "What happened to a download, with what it carries.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<EventKind>",
+              "documentation": "What happened."
+            },
+            {
+              "name": "resumed",
+              "type": "bool",
+              "documentation": "For `started`, whether the server continues the bytes held."
+            },
+            {
+              "name": "whole",
+              "type": "bool",
+              "documentation": "For `started`, whether the server sends the whole file in place of the range, whose bytes then arrive from its first one."
+            },
+            {
+              "name": "validator",
+              "type": "string",
+              "documentation": "For `started`, the validator of the file, empty when the server named none that resuming can use."
+            },
+            {
+              "name": "fileSize",
+              "type": "u64",
+              "documentation": "For `started`, the size of the whole file when the server said it, or 0."
+            },
+            {
+              "name": "data",
+              "type": "bytes",
+              "documentation": "For `received`, the bytes that arrived, which stay valid while the callback runs."
+            },
+            {
+              "name": "reason",
+              "type": "enum<FailureReason>",
+              "documentation": "For `failed`, why the download failed."
+            },
+            {
+              "name": "status",
+              "type": "i32",
+              "documentation": "For `failed` with the reason `status`, the status of the server."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "For `failed`, the sentence that says what happened."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "fetch",
+          "documentation": "Starts a download and reports what happens to it through the callback on the frame thread: `started` once, any number of `received` and then exactly one `completed` or `failed`, and nothing after that or after the transfer is released.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "request",
+              "type": "struct<Request>",
+              "documentation": "What the download asks for."
+            },
+            {
+              "name": "events",
+              "type": "callback<Event>",
+              "documentation": "The callback that receives what happens to the download, which the transfer releases with itself."
+            }
+          ],
+          "returns": {
+            "type": "object<Transfer>",
+            "documentation": "The download, which the caller releases."
+          }
         }
       ]
     }

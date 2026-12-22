@@ -221,6 +221,7 @@ set(HAYLEN_TEST_SOURCES
   content/BinaryTests.cpp
   content/ChunkerTests.cpp
   content/CompressionTests.cpp
+  content/ContentContractTests.cpp
   content/ContentBuilderTests.cpp
   content/CryptoTests.cpp
   content/HttpTransportTests.cpp

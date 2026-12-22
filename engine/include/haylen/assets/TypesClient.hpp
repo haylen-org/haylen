@@ -1,13 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `3a6eae9e7a9290480fc1dda8842bda550b6fee9f3b530ee9a564e9baf8bcca63`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `22daa4ff548d123818d4b3633150a5ecee53ea1a37685cda48b400ff4ff42669`.
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/assets/TypeClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
 
 namespace haylen::assets {
 
@@ -31,6 +33,22 @@ class TypesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->add(self, type.getObject(), owner, &result, failure.getError());
         failure.check(code, kName, "add");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle replace(TypeClient type, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->replace(self, type.getObject(), owner, &result, failure.getError());
+        failure.check(code, kName, "replace");
+        return result;
+    }
+
+    [[nodiscard]] HaylenHandle addExtensions(std::string_view type, std::span<const HaylenString> extensions, HaylenOwner owner) const {
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addExtensions(self, haylen::core::ContractValues::toC(type), extensions.data(), extensions.size(), owner, &result, failure.getError());
+        failure.check(code, kName, "addExtensions");
         return result;
     }
 

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "content/ProcessKeyProviders.hpp"
+#include "content/ProcessStores.hpp"
 #include "haylen/content/CompositeKeyProvider.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Log.hpp"
@@ -51,14 +52,19 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
 
     const Compatibility compatibility{.application = Manifest::identifyApplication(bootstrap.identifier), .appBuild = bootstrap.appBuild, .profile = bootstrap.profile, .luaAbi = bootstrap.luaAbi};
 
-    // The store only holds what downloads can bring again, so a device that refuses it leaves the app with the content it ships.
+    // The store that a plugin of the process adds opens in the place of the store of the platform. The store only holds what downloads can bring again, so a device that refuses it leaves the app with the content it ships.
     std::shared_ptr<LocalStore> store;
-    if (openStore) {
-        try {
-            store = std::make_shared<LocalStore>(openStore(bootstrap.identifier), compatibility.application, compatibility.appBuild);
-        } catch (const Error& error) {
-            core::Log::warning("The content store of the app could not be opened, so the app plays the content it ships with: {}", error.what());
+    try {
+        std::unique_ptr<StoreFiles> storeFiles = ProcessStores::getShared().open(bootstrap.identifier);
+        if (!storeFiles && openStore) {
+            storeFiles = openStore(bootstrap.identifier);
         }
+
+        if (storeFiles) {
+            store = std::make_shared<LocalStore>(std::move(storeFiles), compatibility.application, compatibility.appBuild);
+        }
+    } catch (const Error& error) {
+        core::Log::warning("The content store of the app could not be opened, so the app plays the content it ships with: {}", error.what());
     }
 
     auto package = std::make_unique<ReleasePackage>(std::move(files), std::move(keys), trusted, compatibility, std::move(store), provider);

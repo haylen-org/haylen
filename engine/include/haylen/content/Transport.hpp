@@ -7,18 +7,15 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 
 #include "haylen/content/Error.hpp"
 #include "haylen/core/Lifetime.hpp"
 
 namespace haylen::content {
 
-// Downloads the immutable files that serve protected content, whole or by byte range, for the content manager, which downloads through the provider of the source-only service `haylen.content.Transport`: the built-in plugin `haylen.content.http` over HTTP, or a plugin that the app chooses in its place. A transport checks every response before a byte reaches the caller: its status, the range that the server sent and the length. HTTP lets a server answer a range with the whole file, as a content delivery network does with a file it has not cached yet, so such an answer streams the whole file to the caller, and a download that resumes appends only to the same file, which the validator of its first response names. Every callback runs on the frame thread through the event loop.
+// Downloads the immutable files that serve protected content, whole or by byte range, for the content manager, which the content plugin builds over the provider of the service `haylen.content.Transport` of the plugin contract: the built-in plugin `haylen.content.http` over HTTP, or a plugin of any language that the app chooses in its place. A transport checks every response before a byte reaches the caller: its status, the range that the server sent and the length. HTTP lets a server answer a range with the whole file, as a content delivery network does with a file it has not cached yet, so such an answer streams the whole file to the caller, and a download that resumes appends only to the same file, which the validator of its first response names. Every callback runs on the frame thread through the event loop.
 class Transport {
   public:
-    static constexpr std::string_view kService = "haylen.content.Transport";
-
     struct Request {
         std::string url;
 
