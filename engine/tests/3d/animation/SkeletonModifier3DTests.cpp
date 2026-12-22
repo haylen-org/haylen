@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,6 +14,8 @@
 #include "haylen/3d/animation/ConvertTransform3D.hpp"
 #include "haylen/3d/animation/CopyTransform3D.hpp"
 #include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/FootPlacement3D.hpp"
+#include "haylen/3d/animation/Ground3D.hpp"
 #include "haylen/3d/animation/JacobianIk3D.hpp"
 #include "haylen/3d/animation/JointLimit3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
@@ -26,12 +30,14 @@
 #include "haylen/3d/animation/SpringBones3D.hpp"
 #include "haylen/3d/animation/TwistDistribution3D.hpp"
 #include "haylen/3d/animation/TwoBoneIk3D.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -105,6 +111,37 @@ class SkeletonModifier3DTest : public ::testing::Test {
             tip = world.apply(moved.getModel(3).position);
         }
         return tip;
+    }
+
+    // A flat ground through a point with a normal, which every tree stands on.
+    struct Plane final : Ground3D {
+        math::Vec3 point{};
+        math::Vec3 normal = math::Vec3::up();
+
+        [[nodiscard]] std::optional<Hit> cast(const nodes3d::NodeTree3D&, const math::Ray3D& ray, std::span<const std::string>) const override {
+            const float facing = math::Vec3::dot(ray.direction, normal);
+            if (facing >= 0.0F) {
+                return std::nullopt;
+            }
+
+            const float distance = math::Vec3::dot(point - ray.origin, normal) / facing;
+            if (distance < 0.0F || distance > ray.length) {
+                return std::nullopt;
+            }
+
+            return Hit{.point = ray.origin + ray.direction * distance, .normal = normal};
+        }
+    };
+
+    // Runs updates of a sixtieth of a second on the ground, each from the rest pose, and returns where the bone lies in the space of the skeleton.
+    static math::Vec3 stand(Posed& posed, SkeletonModifier3D& modifier, const Ground3D& ground, std::size_t bone, std::size_t updates) {
+        const std::shared_ptr<nodes3d::NodeTree3D> tree = nodes3d::NodeTree3D::create();
+        for (std::size_t update = 0; update < updates; ++update) {
+            posed.pose.setRest();
+            ModifierPose3D moved(posed.pose, posed.room, math::Transform3D{}, 1.0F / 60.0F, {.service = &ground, .tree = tree.get()});
+            modifier.apply(moved);
+        }
+        return posed.positionOf(bone);
     }
 
     static void expectNear(math::Vec3 actual, math::Vec3 expected, float tolerance) {
@@ -249,6 +286,68 @@ TEST_F(SkeletonModifier3DTest, LetsSpringBonesLagBehindAMoveAndReturnToThePoseOf
 
     EXPECT_THROW(SpringBones3D(SpringBones3D::Settings{}), std::invalid_argument);
     EXPECT_THROW(SpringBones3D({.chains = {BoneChain3D("Shoulder", "Tip")}, .damping = -1.0F}), std::invalid_argument);
+}
+
+TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheGroundAndDropsTheHipsForTheLowestFoot) {
+    Posed posed(leg());
+    FootPlacement3D feet({.legs = {{.upper = "Hip", .middle = "Knee", .end = "Foot", .pole = {0.0F, 0.0F, 1.0F}}}, .hips = "Hip", .smoothing = 0.0F});
+    feet.bind(posed.pose.getSkeleton());
+
+    // A step raises the foot onto it with the knee bent forward, and the hips stay.
+    Plane step;
+    step.point = {0.0F, 0.2F, 0.0F};
+    expectNear(stand(posed, feet, step, 2, 1), {0.0F, 0.2F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(0), {0.0F, 1.0F, 0.0F}, 1e-4F);
+    EXPECT_GT(posed.positionOf(1).z, 0.1F);
+
+    // A hollow drops the hips so the straight leg still reaches the ground.
+    Plane hollow;
+    hollow.point = {0.0F, -0.2F, 0.0F};
+    expectNear(stand(posed, feet, hollow, 2, 1), {0.0F, -0.2F, 0.0F}, 1e-3F);
+    expectNear(posed.positionOf(0), {0.0F, 0.8F, 0.0F}, 1e-4F);
+
+    // A slope turns the foot to lie on it.
+    Plane slope;
+    slope.normal = math::Vec3{0.0F, 1.0F, 0.3F}.getNormalized();
+    (void)stand(posed, feet, slope, 2, 1);
+    expectNear(posed.view().getModel(2).rotation.rotate(math::Vec3::up()), slope.normal, 1e-3F);
+}
+
+TEST_F(SkeletonModifier3DTest, EasesTheFeetOntoTheGroundAndKeepsTheirPlaceInTheSnapshots) {
+    Posed posed(leg());
+    FootPlacement3D feet({.legs = {{.upper = "Hip", .middle = "Knee", .end = "Foot", .pole = {0.0F, 0.0F, 1.0F}}}});
+    feet.bind(posed.pose.getSkeleton());
+    Plane step;
+    step.point = {0.0F, 0.2F, 0.0F};
+
+    // The first update places the foot at once, and a later change of the ground eases in over the smoothing.
+    expectNear(stand(posed, feet, step, 2, 1), {0.0F, 0.2F, 0.0F}, 1e-3F);
+    Plane higher;
+    higher.point = {0.0F, 0.3F, 0.0F};
+    const float eased = stand(posed, feet, higher, 2, 1).y;
+    EXPECT_GT(eased, 0.2F);
+    EXPECT_LT(eased, 0.25F);
+    EXPECT_TRUE(feet.isMoving());
+    EXPECT_NEAR(stand(posed, feet, higher, 2, 300).y, 0.3F, 1e-3F);
+    EXPECT_FALSE(feet.isMoving());
+
+    // The snapshots take the place of the foot back, and a reset forgets it.
+    std::vector<float> saved;
+    feet.save(saved);
+    (void)stand(posed, feet, step, 2, 5);
+    feet.restore(saved);
+    EXPECT_NEAR(stand(posed, feet, higher, 2, 1).y, 0.3F, 1e-3F);
+    EXPECT_THROW(feet.restore(std::vector<float>{1.0F}), std::invalid_argument);
+
+    // Without ground under it, a foot keeps the place the clips gave it.
+    feet.reset();
+    posed.pose.setRest();
+    ModifierPose3D bare = posed.view();
+    feet.apply(bare);
+    expectNear(posed.positionOf(2), {0.0F, 0.0F, 0.0F}, 1e-3F);
+
+    EXPECT_THROW(FootPlacement3D(FootPlacement3D::Settings{}), std::invalid_argument);
+    EXPECT_THROW(FootPlacement3D({.legs = {{.upper = "Hip", .middle = "Knee", .end = "Foot"}}, .depth = -1.0F}), std::invalid_argument);
 }
 
 TEST_F(SkeletonModifier3DTest, SharesTheTurnOfALookAmongItsBonesWithinItsLargestAngle) {

@@ -1458,6 +1458,7 @@ haylen_add_plugin(haylen.animation3d CLASS haylen::animation3d::Animation3DPlugi
     src/3d/animation/ConvertTransform3D.cpp
     src/3d/animation/CopyTransform3D.cpp
     src/3d/animation/FabrikIk3D.cpp
+    src/3d/animation/FootPlacement3D.cpp
     src/3d/animation/GltfAccessors3D.cpp
     src/3d/animation/GltfClip3DReader.cpp
     src/3d/animation/GltfNodeNames3D.cpp
@@ -1637,6 +1638,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/LentTrackedVehicleMotion3D.cpp
     src/3d/physics/LentWheeledVehicleMotion3D.cpp
     src/3d/physics/Physics3DPlugin.cpp
+    src/3d/physics/PhysicsGround3D.cpp
     src/3d/physics/PortableState3D.cpp
     src/3d/physics/PortableStateError3D.cpp
     src/3d/physics/QueryJobs3D.cpp

@@ -74,13 +74,13 @@ void AnimatorComponent3D::deliverEvents() const {
 }
 
 // Each animator runs its modifiers over the pose the clips wrote, in their order, and a modifier that throws leaves the pose of its animator as the clips wrote it, while the other animators go on. The listed modifiers are a copy, so a modifier that adds or removes modifiers changes the next update.
-void AnimatorComponent3D::applyModifiers() const {
+void AnimatorComponent3D::applyModifiers(const Ground3D* ground) const {
     queue->modifying.clear();
     std::swap(queue->modifying, queue->modified);
     std::exception_ptr failure;
     for (const std::shared_ptr<Modifiers>& modifiers : queue->modifying) {
         try {
-            runModifiers(*modifiers);
+            runModifiers(*modifiers, ground);
         } catch (const std::exception&) {
             if (!failure) {
                 failure = std::current_exception();
@@ -95,7 +95,7 @@ void AnimatorComponent3D::applyModifiers() const {
 }
 
 // The modifiers start from the pose that the clips wrote in this update, or else from the one they wrote last, and their own pose reaches the animator once they all ran, while the animator lives.
-void AnimatorComponent3D::runModifiers(Modifiers& modifiers) {
+void AnimatorComponent3D::runModifiers(Modifiers& modifiers, const Ground3D* ground) {
     if (modifiers.animator == nullptr || !modifiers.animator->pose) {
         return;
     }
@@ -120,6 +120,7 @@ void AnimatorComponent3D::runModifiers(Modifiers& modifiers) {
     }
 
     const math::Transform3D world = math::Transform3D::fromMatrix(animator.node.getWorldMatrix());
+    const ModifierPose3D::Ground under{.service = ground, .tree = &animator.node.getTree()};
     const float deltaSeconds = modifiers.deltaSeconds;
     modifiers.moving = false;
     for (const Modifiers::Running& running : modifiers.running) {
@@ -132,7 +133,7 @@ void AnimatorComponent3D::runModifiers(Modifiers& modifiers) {
             modifiers.before.assign(moved.begin(), moved.end());
         }
 
-        ModifierPose3D view(*modifiers.pose, modifiers.model, world, deltaSeconds);
+        ModifierPose3D view(*modifiers.pose, modifiers.model, world, deltaSeconds, under);
         running.modifier->apply(view);
         modifiers.moving = modifiers.moving || running.modifier->isMoving();
         if (mixes) {

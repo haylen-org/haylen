@@ -10,6 +10,8 @@
 #include "haylen/3d/animation/ConvertTransform3D.hpp"
 #include "haylen/3d/animation/CopyTransform3D.hpp"
 #include "haylen/3d/animation/FabrikIk3D.hpp"
+#include "haylen/3d/animation/FootPlacement3D.hpp"
+#include "haylen/3d/animation/Ground3D.hpp"
 #include "haylen/3d/animation/JacobianIk3D.hpp"
 #include "haylen/3d/animation/LimitAngularVelocity3D.hpp"
 #include "haylen/3d/animation/LimitRotation3D.hpp"
@@ -57,6 +59,7 @@ void Animation3DPlugin::addBuiltInModifiers() {
     (void)skeletonModifiers.add("jacobian", &JacobianIk3D::read, owner);
     (void)skeletonModifiers.add("spline", &SplineIk3D::read, owner);
     (void)skeletonModifiers.add("springBones", &SpringBones3D::read, owner);
+    (void)skeletonModifiers.add("footPlacement", &FootPlacement3D::read, owner);
     (void)skeletonModifiers.add("lookAt", &LookAt3D::read, owner);
     (void)skeletonModifiers.add("copyTransform", &CopyTransform3D::read, owner);
     (void)skeletonModifiers.add("convertTransform", &ConvertTransform3D::read, owner);
@@ -72,8 +75,8 @@ void Animation3DPlugin::stop(core::Engine&) {
     skeletonModifiers = {};
 }
 
-void Animation3DPlugin::update(core::Engine&, const core::Plugin::StageContext&) {
-    animator->applyModifiers();
+void Animation3DPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
+    animator->applyModifiers(engine.findService<Ground3D>());
     animator->deliverEvents();
 }
 

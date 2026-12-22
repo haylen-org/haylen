@@ -56,6 +56,33 @@ TEST_F(SkeletonModifier3DTest, BendsALegTowardItsTargetByTheWeightOfTheModifier)
     EXPECT_EQ(lua("animator:removeModifier('leg') return tostring(#animator.modifiers) .. ' ' .. tostring(animator:modifier('leg'))"), "0 nil");
 }
 
+// The feet of an animator stand on the bodies of the physics world of its tree, which a script also casts against through the pose.
+TEST_F(SkeletonModifier3DTest, StandsTheFeetOnTheBodiesOfThePhysicsWorld) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        place = require('haylen.nodes').newWorld()
+        physics = physics3d.world(place)
+        physics:addBody({type = 'static', shape = physics3d.newBox({4, 1, 4}), position = {0, -0.3, 0}})
+        walker = nodes3d.tree(place):add({name = 'Walker'})
+        legs = animation3d.animator(walker:addComponent('animator3d'))
+        legs.skeleton = leg
+        legs:addModifier('feet', {kind = 'footPlacement', legs = {{upper = 'Hip', middle = 'Knee', ['end'] = 'Foot', pole = {0, 0, 1}}}, smoothing = 0})
+        animation3d.addModifierKind('probe', function()
+            return {
+                apply = function(pose)
+                    local hit = pose:castGround(m.ray3d({0, 1, 0}, {0, -1, 0}, 2))
+                    probed = hit and string.format('%.2f %.2f', hit.point.y, hit.normal.y) or 'none'
+                end,
+            }
+        end)
+        legs:addModifier('probe', {kind = 'probe'})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(lua("local at = legs:modelMatrix('Foot'):translation() return string.format('%.2f %.2f %.2f ', at.x, at.y, at.z) .. probed"), "0.00 0.20 0.00 0.20 1.00");
+}
+
 // A script adds a kind of modifier whose function makes the table of each modifier, whose `apply` moves the pose that it lends for that call alone.
 TEST_F(SkeletonModifier3DTest, MovesThePoseThroughTheKindsOfScripts) {
     // clang-format off

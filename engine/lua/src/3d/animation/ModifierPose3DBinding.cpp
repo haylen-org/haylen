@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "3d/animation/Skeleton3DBinding.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -19,7 +21,7 @@ namespace haylen::lua::animation3d {
 using haylen::animation3d::ModifierPose3D;
 
 void ModifierPose3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedModifierPose3D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("deltaSeconds", &lua::Binding::native<&deltaSeconds>).property("world", &lua::Binding::native<&world>).property("target", &lua::Binding::native<&target>).function("findBone", &lua::Binding::native<&findBone>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("modelTransform", &lua::Binding::native<&modelTransform>).function("setModelTransform", &lua::Binding::native<&setModelTransform>).function("rotateModel", &lua::Binding::native<&rotateModel>).function("boneAxis", &lua::Binding::native<&boneAxis>).install();
+    lua::ClassBuilder<ScriptedModifierPose3D>(L).property("boneCount", &lua::Binding::native<&boneCount>).property("deltaSeconds", &lua::Binding::native<&deltaSeconds>).property("world", &lua::Binding::native<&world>).property("target", &lua::Binding::native<&target>).function("findBone", &lua::Binding::native<&findBone>).function("transform", &lua::Binding::native<&transform>).function("setTransform", &lua::Binding::native<&setTransform>).function("modelTransform", &lua::Binding::native<&modelTransform>).function("setModelTransform", &lua::Binding::native<&setModelTransform>).function("rotateModel", &lua::Binding::native<&rotateModel>).function("boneAxis", &lua::Binding::native<&boneAxis>).function("castGround", &lua::Binding::native<&castGround>).install();
 }
 
 ModifierPose3D& ModifierPose3DBinding::check(lua_State* L) {
@@ -95,6 +97,23 @@ int ModifierPose3DBinding::rotateModel(lua_State* L) {
 
 int ModifierPose3DBinding::boneAxis(lua_State* L) {
     lua::Stack::push(L, check(L).getBoneAxis(readBone(L, 2)));
+    return 1;
+}
+
+int ModifierPose3DBinding::castGround(lua_State* L) {
+    const haylen::math::Ray3D ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
+    const std::vector<std::string> categories = lua_isnoneornil(L, 3) ? std::vector<std::string>{} : lua::Stack::read<std::vector<std::string>>(L, 3);
+    const std::optional<haylen::animation3d::Ground3D::Hit> hit = check(L).castGround(ray, categories);
+    if (!hit) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, hit->point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit->normal);
+    lua_setfield(L, -2, "normal");
     return 1;
 }
 

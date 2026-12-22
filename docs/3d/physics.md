@@ -729,6 +729,8 @@ A ragdoll works in three ways, and a character moves between them as its story g
 
 A ragdoll that lies still hands its pose back with `ragdoll:readPose`, which writes the local transforms of its bones into a pose and returns the placement of the skeleton. An animation then blends from that pose into a clip that gets up, so the character rises from where and how it fell.
 
+The bodies of the physics world of a tree are also the ground of the [skeleton modifiers](animation.md#skeleton-modifiers) of the animators in it, so the kind `footPlacement` stands the feet of a character on the steps and slopes of the world and `pose:castGround` of a kind of a script casts against them, among the categories that each names.
+
 ## Physics of glTF files
 
 A glTF file can carry its physics: which nodes are bodies, the shapes they collide with, their materials, the triggers and the joints between them. A modeling tool writes them with the extensions `KHR_physics_rigid_bodies` and `KHR_implicit_shapes`, and `world:addGltf(document)` adds them to a world as a [`GltfPhysics3D`](../lua-api/physics3d.md#gltfphysics3d), where the nodes of a scene of the document stand. Haylen reads the drafts of both extensions as the Khronos Group published them on 20 January 2026. glTF 2.1 makes those shapes a part of the core of the format, and Haylen reads them there once glTF 2.1 is released.

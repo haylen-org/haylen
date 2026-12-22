@@ -16,6 +16,7 @@
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
+#include "haylen/3d/animation/Ground3D.hpp"
 #include "haylen/3d/animation/Pose3D.hpp"
 #include "haylen/3d/animation/Skeleton3D.hpp"
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
@@ -566,12 +567,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
     // Runs the listeners of the events that the animators of every tree passed since the last delivery, in the order they passed them.
     void deliverEvents() const;
 
-    // Runs the skeleton modifiers of the animators that updated since the last run, each over the pose that the clips wrote, and computes the model matrices of their poses again. A modifier that throws leaves the pose of its animator as the clips wrote it, and the run throws its error once every other animator moved.
-    void applyModifiers() const;
+    // Runs the skeleton modifiers of the animators that updated since the last run, each over the pose that the clips wrote and on the ground of the service, while a plugin provides it, and computes the model matrices of their poses again. A modifier that throws leaves the pose of its animator as the clips wrote it, and the run throws its error once every other animator moved.
+    void applyModifiers(const Ground3D* ground) const;
 
   private:
     // Runs the modifiers of one animator over a pose of their own and hands that pose to the animator.
-    static void runModifiers(Modifiers& modifiers);
+    static void runModifiers(Modifiers& modifiers, const Ground3D* ground);
     static void publishModifiers(Modifiers& modifiers);
 
     static constexpr std::array<nodes::Phase, 1> kPhases{nodes::Phase::Update};

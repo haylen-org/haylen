@@ -41,6 +41,9 @@ class TwoBoneIk3D final : public SkeletonModifier3D {
     // Reads the keys `upper`, `middle`, `end`, `pole` and `matchRotation` of a description.
     [[nodiscard]] static std::shared_ptr<TwoBoneIk3D> read(const core::JsonReader& description);
 
+    // Reads the settings of the keys of `read` from a description that may hold other keys, such as a leg of `footPlacement`.
+    [[nodiscard]] static Settings readSettings(const core::JsonReader& description);
+
   private:
     // Turns the limb around the line from its root to the target, so its middle joint lies toward the pole.
     void turnToPole(ModifierPose3D& pose, math::Vec3 line) const;

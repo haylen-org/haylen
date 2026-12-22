@@ -46,6 +46,7 @@ class LuaReachTest:
             "haylen/3d/animation/ConvertTransform3D.hpp": "Lua makes the skeleton modifier of the kind `convertTransform` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/CopyTransform3D.hpp": "Lua makes the skeleton modifier of the kind `copyTransform` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/FabrikIk3D.hpp": "Lua makes the skeleton modifier of the kind `fabrik` from the description of `animator:addModifier`, which names its settings.",
+            "haylen/3d/animation/FootPlacement3D.hpp": "Lua makes the skeleton modifier of the kind `footPlacement` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/GltfNodeNames3D.hpp": "The model asset and the readers of clips name the nodes of a glTF file through it, and Lua reads those names on the nodes and on the tracks of the clips that a model makes.",
             "haylen/3d/animation/JacobianIk3D.hpp": "Lua makes the skeleton modifier of the kind `jacobian` from the description of `animator:addModifier`, which names its settings.",
             "haylen/3d/animation/JointLimit3D.hpp": "The kinds `ccd`, `jacobian` and `limitRotation` read the limits of their joints with it, which Lua gives as tables in the description of `animator:addModifier`.",

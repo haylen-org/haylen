@@ -7,7 +7,9 @@
 
 namespace haylen::animation3d {
 
-ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds) : pose(moved), model(modelRoom), world(skeletonWorld), deltaSeconds(seconds) {
+ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds) : ModifierPose3D(moved, modelRoom, skeletonWorld, seconds, Ground{}) {}
+
+ModifierPose3D::ModifierPose3D(Pose3D& moved, std::span<math::Transform3D> modelRoom, const math::Transform3D& skeletonWorld, float seconds, Ground under) : pose(moved), model(modelRoom), world(skeletonWorld), deltaSeconds(seconds), ground(under) {
     if (model.size() != pose.getSkeleton().getBoneCount()) {
         throw std::invalid_argument("The pose of a skeleton modifier needs room for the model transform of every bone.");
     }
@@ -66,6 +68,14 @@ void ModifierPose3D::rotateModel(std::size_t bone, const math::Quat& rotation) {
 math::Transform3D ModifierPose3D::resolve(const SkeletonModifier3D::Target& target) const {
     const math::Transform3D placed = target.node.isValid() ? math::Transform3D::fromMatrix(target.node.getWorldMatrix()) : target.transform;
     return world.getInverse() * placed;
+}
+
+std::optional<Ground3D::Hit> ModifierPose3D::castGround(const math::Ray3D& ray, std::span<const std::string> categories) const {
+    if (ground.service == nullptr || ground.tree == nullptr) {
+        return std::nullopt;
+    }
+
+    return ground.service->cast(*ground.tree, ray, categories);
 }
 
 math::Vec3 ModifierPose3D::getBoneAxis(std::size_t bone) const {

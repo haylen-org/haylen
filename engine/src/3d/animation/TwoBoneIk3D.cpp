@@ -96,13 +96,17 @@ void TwoBoneIk3D::turnToPole(ModifierPose3D& pose, math::Vec3 line) const {
 
 std::shared_ptr<TwoBoneIk3D> TwoBoneIk3D::read(const core::JsonReader& description) {
     description.requireObject({"kind", "upper", "middle", "end", "pole", "matchRotation"});
+    return std::make_shared<TwoBoneIk3D>(readSettings(description));
+}
+
+TwoBoneIk3D::Settings TwoBoneIk3D::readSettings(const core::JsonReader& description) {
     Settings value{.upper = description.at("upper").readText(), .middle = description.at("middle").readText(), .end = description.at("end").readText()};
     if (const std::optional<core::JsonReader> pole = description.find("pole")) {
         value.pole = pole->readVec3();
     }
 
     value.matchRotation = description.readBool("matchRotation", false);
-    return std::make_shared<TwoBoneIk3D>(std::move(value));
+    return value;
 }
 
 } // namespace haylen::animation3d

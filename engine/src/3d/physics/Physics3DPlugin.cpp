@@ -8,6 +8,7 @@
 
 #include "3d/physics/Backends3DService.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
+#include "3d/physics/PhysicsGround3D.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
@@ -35,7 +36,7 @@
 
 namespace haylen::physics3d {
 
-Physics3DPlugin::Physics3DPlugin() : worldsService(std::make_unique<Worlds3DService>()), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()) {}
+Physics3DPlugin::Physics3DPlugin() : worldsService(std::make_unique<Worlds3DService>()), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -43,6 +44,7 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics3d");
     definition.setName("3D physics");
     definition.provide(*this);
+    definition.provide(static_cast<animation3d::Ground3D&>(*ground));
     definition.provide(Backends3DClient::kName, backendsService->getObject());
     definition.provide(Worlds3DClient::kName, worldsService->getObject());
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);

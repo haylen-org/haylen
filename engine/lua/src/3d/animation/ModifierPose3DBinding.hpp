@@ -16,7 +16,7 @@ template <> struct Type<lua::animation3d::ScriptedModifierPose3D> {
 
 namespace haylen::lua::animation3d {
 
-// Installs the `ModifierPose3D` class of `haylen.animation3d`, the pose that the `apply` function of a kind of skeleton modifier of a script moves: the local transforms of the bones, their transforms in the space of the skeleton, the target of the modifier and the seconds of the update, with bones named or counted from one.
+// Installs the `ModifierPose3D` class of `haylen.animation3d`, the pose that the `apply` function of a kind of skeleton modifier of a script moves: the local transforms of the bones, their transforms in the space of the skeleton, the target of the modifier, the seconds of the update and the ground under the animator, with bones named or counted from one.
 class ModifierPose3DBinding final {
   public:
     static void install(lua_State* L);
@@ -38,6 +38,7 @@ class ModifierPose3DBinding final {
     static int setModelTransform(lua_State* L);
     static int rotateModel(lua_State* L);
     static int boneAxis(lua_State* L);
+    static int castGround(lua_State* L);
 };
 
 } // namespace haylen::lua::animation3d
