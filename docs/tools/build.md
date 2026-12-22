@@ -1077,7 +1077,7 @@ Callbacks run in a microtask right after the frame that raised them. So they may
 
 An editor, such as a playground of a website, edits a project and runs it with `Module.haylen.editor`. The playground runs Lua, JSON and assets against the precompiled engine of the page, so it never compiles C++ or native plugins.
 
-The contract has a version, `Module.haylen.editor.protocol`, which is `2`. A later version that changes a request or a record raises it. Every request goes through one function:
+The contract has a version, `Module.haylen.editor.protocol`, which is `3`. A later version that changes a request or a record raises it. Every request goes through one function:
 
 ```js
 const answer = await Module.haylen.editor.request(method, params);
@@ -1097,9 +1097,10 @@ Each request gets an id, which its answer carries as `request`, and a promise. T
 | `pause`, `resume` | | `{paused}` |
 | `console` | `{line}` | `{ok, output}` once the next frame ran the line |
 | `inspect` | `{path}` | `{path, entries}` |
+| `plugins` | `{plugins}` | `{plugins}` once every plugin of the list started |
 | `dispose` | | `{disposed}` once the runtime ended |
 
-The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces` and `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains. The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
+The `capabilities` say what this runtime offers, each as a boolean: `packageEditing`, which the runtime of a release lacks, `developmentReload` for a page in development, `pause`, `console`, `inspection`, `cancellation` for the [execution budget](../core/lua.md#the-execution-budget) of a page in development, `storageNamespaces` `workerHosting`, which is `true` when the runtime runs in a dedicated worker, as [hosting the runtime](#hosting-the-runtime) explains, and `pluginModules`, which tells that the request `plugins` runs the web modules of plugins. The `storage` is `{namespace, available, reason}`: the storage namespace of the page, or `null` for the default database, whether this tab holds its user data, and the sentence that tells why not, or `null`, as [the user data of a tab](#the-user-data-of-a-tab) describes.
 
 #### Editing the package
 
@@ -1124,6 +1125,18 @@ A module that fails to reload keeps running the code it had, while the package k
 The request `run` starts the package from `source/main.lua`, in place of the running app, with a fresh Lua state, and its answer comes once the app started. The `app` of the answer is `{name, identifier, version, build}` from `haylen.json`, and its `error` is the [error record](#error-records) of an error that stopped the start, or `null`. A package whose `haylen.json` is invalid answers with the error and no app. Running again needs no reload of the page, and the audio contexts and the graphics device of the page stay for the next app. A run leaves nothing of the app before it: its voices and their processors end, its timers, tasks and pending work end with its Lua state, and the page keeps one audio context for each sample rate, which the person already unlocked, so the next app plays at once, in WebKit too.
 
 The request `pause` keeps the last frame on screen and the app sees the pause as a suspend, as a hidden page does. A paused app runs no frame and applies no changes until `resume`. A `run` always leaves the app running. The request `stop` ends the app and leaves an empty canvas until the next `run`.
+
+#### Running the web parts of plugins
+
+The Lua part of a plugin reaches the app through the package, as `plugins/<id>/plugin.json` and `plugins/<id>/source/`, which `edit` writes like any file. Its web part is the ES module that a built site loads from `haylen-plugins.json`, and the request `plugins` loads it into a page without a reload, before the next `run`. Each item names the `id` of the plugin, its `module`, as an address relative to the page or as the bytes of its source in an `ArrayBuffer` or a view of one, its `parameters` and the names of the methods that need a gesture of the person in `userActivation`:
+
+```js
+const source = await (await fetch("plugins/greeter/web/greeter.js")).arrayBuffer();
+await editor.request("plugins", { plugins: [{ id: "greeter", module: source, parameters: { greeting: "Hello" } }] });
+await editor.request("run");
+```
+
+The request stops the web parts that run first, the last that started first, with their `stop(context)`, and then ends what their contexts still hold: the handlers of their methods, their screens, their listeners of the events of the engine and the elements of their overlays. Then every module imports and every plugin starts in the order of the list with the same [context](../platform/plugins.md) that a built site gives it, so a plugin runs in a playground as it runs in a built app. A list that is not well formed fails with `invalidRequest`, and a module that does not import or a plugin whose `start` fails fails with `failed` after the plugins of the list that started stopped again, so either every plugin of the list runs or none does. An empty list stops every web part. A module from bytes has no address of its own, so it reaches the module of another plugin through the address of that module. In the Worker mode the page answers the request, since the web parts of plugins always run on the page.
 
 #### Inspecting the app
 

@@ -104,9 +104,9 @@ class HaylenEngineCalls {
     }
 }
 
-// The editor contract, version 2 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
+// The editor contract, version 3 of `Module.haylen.editor.protocol`: the requests that the editor of the page side sends to the runtime. Every request gets an id and a promise, which resolves with the result and the id as `request` once the request completed, and rejects with an `Error` whose `code` is a stable code of the contract and whose message is a sentence for the person. The callbacks `onLog`, `onError`, `onStarted`, `onStopped`, `onReloaded` and `onStats` carry what the app does by itself.
 class HaylenEditorHost {
-    static kProtocol = 2;
+    static kProtocol = 3;
 
     constructor(runtime) {
         this.runtime = runtime;
@@ -187,6 +187,7 @@ class HaylenEditorHost {
             cancellation: development,
             storageNamespaces: true,
             workerHosting: this.runtime.hostedInWorker,
+            pluginModules: true,
         };
     }
 
@@ -224,7 +225,7 @@ class HaylenEditorHost {
     }
 
     // The requests of the contract, each a method of this class by its name.
-    static kMethods = ["hello", "edit", "clearFiles", "applyChanges", "run", "loadZip", "stop", "pause", "resume", "console", "dispose", "inspect"];
+    static kMethods = ["hello", "edit", "clearFiles", "applyChanges", "run", "loadZip", "stop", "pause", "resume", "console", "dispose", "inspect", "plugins"];
 
     hello() {
         return { protocol: HaylenEditorHost.kProtocol, capabilities: this.capabilities(), storage: this.storage() };
@@ -277,6 +278,11 @@ class HaylenEditorHost {
     // Runs a line of the developer console in the running app once the next frame runs.
     console(request, params) {
         return this.completeLater(request, () => HaylenEngineCalls.callWithStrings("haylen_web_console", null, ["number", "string"], [request, String(params.line)]));
+    }
+
+    // Replaces the web parts of the plugins that run on the page with the plugins of the request, which `HaylenPlugins.load` of the page side describes. In the Worker mode the bridge of the page answers it, since the web parts of plugins run on the page.
+    plugins(request, params) {
+        return this.runtime.page.plugins.load(params);
     }
 
     // Ends the runtime for good: the app stops, the player ends with its window and graphics device, the plugins stop in the reverse order of their start, the audio contexts close and the user data reaches its database, whose lock the runtime then lets go, so the page can discard the frame or the worker that hosts the runtime. Every request after it fails with `disposed`. In the Worker mode the page stops the plugins and closes the audio contexts once the worker answered, and ends the worker.

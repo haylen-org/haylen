@@ -695,6 +695,12 @@ class HaylenPlugins {
         this.started = [];
         // The listeners of the events of the engine by the name of each event, so the engine hands the page one event however many modules hear it.
         this.listeners = new Map();
+        // A page that the browser unloads for good stops the plugins, while a page that it keeps in its cache keeps them.
+        window.addEventListener("pagehide", (event) => {
+            if (!event.persisted) {
+                this.stop();
+            }
+        });
     }
 
     // Starts reading the list at `address`, loading the scripts of the SDKs that it names and importing its web modules at once, while the runtime and its module still download and compile. The result settles as the modules or the failure, which `holdStart` reports.
@@ -749,19 +755,18 @@ class HaylenPlugins {
         return loaded;
     }
 
-    // Makes the class of every plugin once and starts it with the context of the plugin, awaiting the promise that `start` may return. A page that the browser unloads for good stops them, while a page that it keeps in its cache keeps them.
+    // Starts the plugins of the list of the page once their modules imported.
     async start() {
         const { modules, error } = await this.imported;
         if (error) {
             throw error;
         }
 
-        window.addEventListener("pagehide", (event) => {
-            if (!event.persisted) {
-                this.stop();
-            }
-        });
+        await this.startModules(modules);
+    }
 
+    // Makes the class of every plugin once and starts it with the context of the plugin, in the order of the modules, awaiting the promise that `start` may return.
+    async startModules(modules) {
         for (const { plugin, PluginClass } of modules) {
             const context = this.createContext(plugin.id, plugin.parameters, plugin.userActivation);
             try {
@@ -773,6 +778,83 @@ class HaylenPlugins {
             }
         }
     }
+
+    // The request `plugins` of the editor contract, which replaces the web parts of the plugins that run with the plugins that the editor names, before its next run and without a reload of the page. The plugins that run stop first, the last that started first, and their contexts let go of what they still hold. Then every module imports, from its address or from its bytes, and every plugin starts in the order of the list with the same context that the plugins of a built site get. A list that is not well formed fails with `invalidRequest`, and a module that does not import or a plugin that does not start fails with `failed`, after the plugins of the list that started stopped again, so either every plugin of the list runs or none does.
+    async load(params) {
+        const plugins = HaylenPlugins.readEditorList(params);
+        await this.unload();
+
+        let modules;
+        try {
+            modules = await Promise.all(plugins.map((plugin) => HaylenPlugins.importEditorModule(plugin)));
+        } catch (error) {
+            throw HaylenEditor.failure("failed", error.message);
+        }
+
+        try {
+            await this.startModules(modules);
+        } catch (error) {
+            await this.unload();
+            throw HaylenEditor.failure("failed", error.message);
+        }
+
+        return { plugins: plugins.map((plugin) => plugin.id) };
+    }
+
+    // Stops every plugin that started and closes its context, so its id takes a new context.
+    async unload() {
+        const started = [...this.started];
+        await this.stop();
+        for (const { context } of started) {
+            context.close();
+        }
+    }
+
+    // Reads the plugins of the request `plugins`: each one with its `id`, the `module` that holds its web module, as an address or as the bytes of its source, its `parameters` and the names of its methods that need the `userActivation` of the person.
+    static readEditorList(params) {
+        const plugins = params?.plugins;
+        if (!Array.isArray(plugins)) {
+            throw HaylenEditor.failure("invalidRequest", "The request \"plugins\" needs \"plugins\", a list of the plugins to run, which may be empty.");
+        }
+
+        const ids = new Set();
+        for (const [index, plugin] of plugins.entries()) {
+            const where = "Item " + (index + 1) + " of \"plugins\"";
+            if (typeof plugin?.id !== "string" || !HaylenPlugins.kId.test(plugin.id)) {
+                throw HaylenEditor.failure("invalidRequest", where + " needs an \"id\" of words of lowercase letters, digits and dashes joined by dots, such as \"camera-scanner\".");
+            }
+
+            if (ids.has(plugin.id)) {
+                throw HaylenEditor.failure("invalidRequest", where + " names the plugin \"" + plugin.id + "\" a second time.");
+            }
+
+            const module = plugin.module;
+            if (typeof module !== "string" && !(module instanceof ArrayBuffer) && !ArrayBuffer.isView(module)) {
+                throw HaylenEditor.failure("invalidRequest", where + " needs a \"module\", the address of the web module of \"" + plugin.id + "\" as a string, or its source as an ArrayBuffer or a view of one.");
+            }
+
+            ids.add(plugin.id);
+        }
+
+        return plugins;
+    }
+
+    // Imports the web module of a plugin of the editor from its address, relative to the page, or from the bytes of its source, through an address of a blob that lives while the module imports.
+    static async importEditorModule(plugin) {
+        if (typeof plugin.module === "string") {
+            return HaylenPlugins.importModule(plugin, document.baseURI);
+        }
+
+        const source = URL.createObjectURL(new Blob([plugin.module], { type: "text/javascript" }));
+        try {
+            return await HaylenPlugins.importModule({ ...plugin, module: source }, document.baseURI);
+        } finally {
+            URL.revokeObjectURL(source);
+        }
+    }
+
+    // A plugin id: words of lowercase letters, digits and dashes that start with a letter, joined by dots.
+    static kId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
     // Calls the optional `stop(context)` of every plugin that started, once and in the reverse order of their start, so a plugin lets go of what it holds, such as a camera, a socket or a worker, before the plugins it requires stop. Every `stop` begins at once, since a page that the browser unloads runs no later turn, and the result settles once the promises that they return settled. A `stop` that fails is logged and keeps no other plugin from stopping.
     stop() {
@@ -880,11 +962,20 @@ class HaylenPlugins {
 
         const plugin = { userActivation: userActivation || [] };
         this.plugins.set(id, plugin);
+        this.postIds();
+        return new HaylenPluginContext(this, id, parameters || {});
+    }
+
+    // Lets go of the id of a context that closed, so the engine no longer lists a web part of the plugin.
+    release(id) {
+        this.plugins.delete(id);
+        this.postIds();
+    }
+
+    postIds() {
         if (this.page.worker !== null) {
             this.page.worker.setState({ nativePlugins: this.ids() });
         }
-
-        return new HaylenPluginContext(this, id, parameters || {});
     }
 }
 
@@ -898,18 +989,43 @@ class HaylenPluginContext {
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
         // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with "VarnDataView.allocate" once the runtime started.
         this.VarnDataView = this.page.payloads.viewClass;
-        this.overlay = { add: (element, placement) => this.page.overlays.add(id, element, placement) };
         this.views = { add: (name, factory) => this.page.nativeViews.add(id, name, factory) };
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as hit tests, the estimate of the light or the depth.
         this.xr = { addFeatures: (names, options) => this.page.xr.addFeatures(id, names, options), on: (event, listener) => this.page.xr.on(id, event, listener) };
+        // What the plugin added through the context and has not ended yet, which `close` ends.
+        this.held = new Set();
+        this.overlay = { add: (element, placement) => this.hold(this.page.overlays.add(id, element, placement), "remove") };
     }
 
     addHandler(method, handler) {
-        return this.page.bridge.addHandler(this.id + "." + method, handler);
+        return this.hold(this.page.bridge.addHandler(this.id + "." + method, handler), "disconnect");
     }
 
     addScreen(name, open) {
-        return this.page.pluginScreens.add(this.id + "." + name, open);
+        return this.hold(this.page.pluginScreens.add(this.id + "." + name, open), "disconnect");
+    }
+
+    // Keeps what the plugin added until it ends it through its method or until the context closes.
+    hold(added, end) {
+        const ending = added[end].bind(added);
+        const entry = () => ending();
+        this.held.add(entry);
+        added[end] = () => {
+            this.held.delete(entry);
+            ending();
+        };
+        return added;
+    }
+
+    // Ends the handlers, screens, listeners and overlay elements that the plugin still holds after its `stop`, and lets go of its id, as the request `plugins` of an editor does for the plugins of its previous run.
+    close() {
+        const held = [...this.held];
+        this.held.clear();
+        for (const end of held) {
+            end();
+        }
+
+        this.plugins.release(this.id);
     }
 
     emit(event, payload, options) {
@@ -938,7 +1054,7 @@ class HaylenPluginContext {
 
     // Hears an event of the engine by its name in Lua, such as `appErrorRaised`, with the fields of the event as one object, until the connection that it returns disconnects.
     on(event, handler) {
-        return this.plugins.listen(this.id, event, handler);
+        return this.hold(this.plugins.listen(this.id, event, handler), "disconnect");
     }
 
     require(needs) {
@@ -3847,15 +3963,19 @@ class HaylenOrientation {
     }
 }
 
-// The editor contract of `Module.haylen.editor`, version 2 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode.
+// The editor contract of `Module.haylen.editor`, version 3 of `protocol`, whose requests the engine side answers: the `HaylenEditorHost` of `haylen-runtime.js` on the page, or the worker in the Worker mode, whose bridge answers the request `plugins` on the page, where the web parts of plugins run.
 class HaylenEditor {
     constructor(engine) {
-        this.protocol = 2;
+        this.protocol = 3;
         this.engine = engine;
     }
 
     request(method, params = {}) {
         return this.engine.request(method, params);
+    }
+
+    static failure(code, message) {
+        return Object.assign(new Error(message), { code });
     }
 }
 
@@ -5860,6 +5980,11 @@ class HaylenWorkerBridge {
             }
 
             const id = this.nextRequest++;
+            if (method === "plugins") {
+                this.page.plugins.load(params).then((result) => resolve({ request: id, ...result }), reject);
+                return;
+            }
+
             this.requests.set(id, { method, resolve, reject });
             this.post({ type: "request", id, method, params });
         });

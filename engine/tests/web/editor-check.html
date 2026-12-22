@@ -52,6 +52,12 @@
             // A project that tells whether it runs outside development, where the execution budget leaves the hooks of Lua to the app, with the console that a project outside development turns on itself so the editor inspects it.
             outsideApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", debug: { console: true } }),
             outside: "outside = pcall(debug.sethook)",
+            // A plugin that the request "plugins" loads by the bytes of its web module, which greets with the greeting of its parameters and counts its stops, and a scene that calls it.
+            greeterApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", plugins: { greeter: {} } }),
+            greeterPlugin: JSON.stringify({ contract: 1, id: "greeter", name: "Greeter", version: "1.0.0", description: "Greets in the plugin step of the editor check.", platforms: ["web"], parts: { lua: {} } }),
+            greeterSource: "return require('haylen.bridge').plugin('greeter')",
+            greeterMain: "local async = require('async')\ngreeter = require('greeter')\ngreeting = 'none'\nasync.spawn(function()\n  local answer = greeter:callAsync('greet', {name = 'Ada'}):await()\n  greeting = answer and answer.text or 'none'\nend)",
+            greeterModule: "export default class Greeter { start(context) { context.addHandler('greet', (params) => ({ text: context.parameters.greeting + ', ' + params.name })); } stop() { globalThis.greeterStops = (globalThis.greeterStops ?? 0) + 1; } }",
             errors: [],
             stats: null,
         };
