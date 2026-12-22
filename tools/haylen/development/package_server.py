@@ -2,6 +2,7 @@ import contextlib
 import functools
 from pathlib import Path
 
+from haylen.content.app_textures import AppTextures
 from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
@@ -38,6 +39,7 @@ class PackageServer:
 
         layout = AppPackage.read(self.context, app.folder)
         AppShaders(self.context, self.content_tool.shader_features(app.folder)).update(layout)
+        AppTextures(self.context, self.content_tool).update(layout)
         archive = ProductFolders.app_folder(app.folder) / "served" / "app.zip"
         layout.zip(archive)
         development = DevelopmentServer(self.context, layout, DevelopmentServer.archive_manifest(archive), self.content_tool)

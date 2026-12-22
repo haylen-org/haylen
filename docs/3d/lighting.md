@@ -51,6 +51,22 @@ local harbor = assets.texture('skies/harbor.hdr', {filter = 'linear'})
 world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = harbor})
 ```
 
+### OpenEXR images
+
+Many panoramas of high dynamic range come as OpenEXR `.exr` files. No device reads OpenEXR, so the build of an app converts each one into a KTX2 texture of the same name beside it, `skies/harbor.exr` into `skies/harbor.ktx2`, and the app loads that texture. The content tool of the desktop SDK does it whenever the app builds, runs, serves or makes a release, and the development server does it again whenever a run saves the image, as the tooling compiles shaders beside their sources. The texture holds the linear light of the image as half floats, with mip levels that average the light, in a KTX2 file whose levels Zstandard compresses. The package of the app carries the texture and leaves the image out.
+
+The conversion reads the first part of the file. Its channels `R`, `G` and `B` give the color and `A` the alpha, which is 1 without it. An image of the luminance `Y` alone is gray, and an image of luminance and chroma comes back to its colors. A file that declares the chromaticities of other primaries, such as those of ACES, moves its light to the primaries of sRGB, and adapts its white point to the white of sRGB. A value that is not a number or is infinite, an image without those channels, an image of deep samples, an image longer than 16384 pixels on a side and an image whose texture would take more than the 1 GiB of a texture stop the build with a sentence that names the file.
+
+```lua
+local assets = require('haylen.assets')
+
+-- The build converted `content/skies/dusk.exr` into `content/skies/dusk.ktx2`.
+local dusk = assets.texture('skies/dusk.ktx2', {filter = 'linear'})
+world.environment = lighting3d.newEnvironment({sky = 'panorama', texture = dusk})
+```
+
+A texture that loads the `.exr` file itself fails with a sentence that names the `.ktx2` texture to load instead. The build folder of the app keeps the record `haylen-textures.json`, so an image converts again only when it, its texture or the content tool changed.
+
 A cube sky comes from a KTX2 file of six faces, such as one that a tool of textures saved in half floats, which the asset `texture` loads as a cube with the levels it holds.
 
 ```lua

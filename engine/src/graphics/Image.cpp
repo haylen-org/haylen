@@ -103,6 +103,11 @@ Image Image::decode(std::span<const std::uint8_t> encoded, int maxSide, std::str
         throw std::runtime_error(describe(file) + " is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
     }
 
+    // The build of an app converts each OpenEXR image of its content into a KTX2 texture beside it, so no device reads one.
+    if (holds(encoded, 0, "v/1\x01")) {
+        throw std::runtime_error(describe(file) + " is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
+    }
+
     const int size = static_cast<int>(encoded.size());
     int columns = 0;
     int rows = 0;

@@ -185,7 +185,7 @@ std::vector<float> HdrImage::halve(std::span<const float> level, int columns, in
 std::vector<std::uint16_t> HdrImage::toHalves(std::span<const float> level) {
     std::vector<std::uint16_t> halves(level.size());
     for (std::size_t index = 0; index < level.size(); ++index) {
-        halves[index] = math::HalfFloat::fromFloat(std::min(level[index], math::HalfFloat::kLargest));
+        halves[index] = math::HalfFloat::fromFloat(std::clamp(level[index], -math::HalfFloat::kLargest, math::HalfFloat::kLargest));
     }
 
     return halves;

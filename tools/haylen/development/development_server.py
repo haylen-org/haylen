@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
+from haylen.content.app_textures import AppTextures
 from haylen.content.content_tool import ContentTool
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
@@ -233,13 +234,18 @@ class DevelopmentServer:
             self.debugger.app_left(client)
 
     def watch(self) -> None:
-        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, which the scan then pushes as compiled files, and reports their errors to the apps too."""
+        """Scans the package twice a second until the server closes, compiles the shaders whose sources changed and converts the OpenEXR images that changed, which the scan then pushes as compiled packages and textures, and reports the errors of the shaders to the apps too."""
         seen = AppShaders.source_digest(self.layout)
+        seen_images = AppTextures.source_digest(self.layout)
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
             digest = AppShaders.source_digest(self.layout)
             if digest != seen:
                 seen = digest
                 self.compile_shaders()
+            images = AppTextures.source_digest(self.layout)
+            if images != seen_images:
+                seen_images = images
+                self.convert_images()
             with self.scanning:
                 changed, removed = self.scan()
                 if changed or removed:
@@ -252,6 +258,12 @@ class DevelopmentServer:
             self.terminal.error(error.message, error.details)
             message = {"type": "shaderError", "path": "content/shaders", "message": f"{error.message} {error.details}".strip()}
             self.send_all(json.dumps(message).encode())
+
+    def convert_images(self) -> None:
+        try:
+            AppTextures(self.context, self.content_tool).update(self.layout)
+        except HaylenError as error:
+            self.terminal.error(error.message, error.details)
 
     def reload(self) -> None:
         """Scans the package at once and sends what changed, for a save that the watcher has not seen yet."""

@@ -1,0 +1,198 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "content/ContentTool.hpp"
+#include "content/ExrConverter.hpp"
+#include "haylen/graphics/TextureImage.hpp"
+#include "haylen/math/ColorSpace.hpp"
+#include "math/HalfFloat.hpp"
+#include "support/TemporaryDirectory.hpp"
+#include "support/TestFiles.hpp"
+
+namespace haylen::lua::content {
+
+// Writes OpenEXR images of float channels without compression, one scanline in each block, and reads back the half floats of the KTX2 textures that the content tool converts them into.
+class ExrConverterTest : public ::testing::Test {
+  protected:
+    // A channel by its name and its values from the top row, one for each pixel.
+    struct Channel {
+        std::string name;
+        std::vector<float> values;
+    };
+
+    // The channels go in the order of their names, as OpenEXR keeps them.
+    static std::vector<std::uint8_t> exrFile(int width, int height, const std::vector<Channel>& channels, const std::optional<std::array<float, 8>>& chromaticities = std::nullopt) {
+        std::vector<std::uint8_t> bytes{0x76, 0x2F, 0x31, 0x01};
+        appendInt(bytes, 2);
+
+        std::vector<std::uint8_t> list;
+        for (const Channel& channel : channels) {
+            list.insert(list.end(), channel.name.begin(), channel.name.end());
+            list.push_back(0);
+            appendInt(list, 2);
+            appendInt(list, 0);
+            appendInt(list, 1);
+            appendInt(list, 1);
+        }
+        list.push_back(0);
+        appendAttribute(bytes, "channels", "chlist", list);
+        appendAttribute(bytes, "compression", "compression", {0});
+
+        std::vector<std::uint8_t> window;
+        for (const int value : {0, 0, width - 1, height - 1}) {
+            appendInt(window, value);
+        }
+        appendAttribute(bytes, "dataWindow", "box2i", window);
+        appendAttribute(bytes, "displayWindow", "box2i", window);
+        appendAttribute(bytes, "lineOrder", "lineOrder", {0});
+        appendAttribute(bytes, "pixelAspectRatio", "float", floats({1.0F}));
+        appendAttribute(bytes, "screenWindowCenter", "v2f", floats({0.0F, 0.0F}));
+        appendAttribute(bytes, "screenWindowWidth", "float", floats({1.0F}));
+        if (chromaticities) {
+            appendAttribute(bytes, "chromaticities", "chromaticities", floats(std::vector<float>(chromaticities->begin(), chromaticities->end())));
+        }
+        bytes.push_back(0);
+
+        // The offset table names where the block of each scanline starts, and each block holds its row, its length and the values of every channel of the row.
+        const std::size_t table = bytes.size();
+        bytes.resize(table + static_cast<std::size_t>(height) * 8U);
+        const auto columns = static_cast<std::size_t>(width);
+        for (int row = 0; row < height; ++row) {
+            const std::uint64_t offset = bytes.size();
+            for (std::size_t index = 0; index < 8; ++index) {
+                bytes[table + static_cast<std::size_t>(row) * 8U + index] = static_cast<std::uint8_t>((offset >> (8U * index)) & 0xFFU);
+            }
+            appendInt(bytes, row);
+            appendInt(bytes, static_cast<int>(columns * channels.size() * 4U));
+            for (const Channel& channel : channels) {
+                const auto start = channel.values.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(row) * columns);
+                const std::vector<std::uint8_t> values = floats(std::vector<float>(start, start + static_cast<std::ptrdiff_t>(columns)));
+                bytes.insert(bytes.end(), values.begin(), values.end());
+            }
+        }
+
+        return bytes;
+    }
+
+    // The floats of each level of the texture that the content tool converted the image into, after it checked the size and the format of the texture.
+    std::vector<std::vector<float>> convert(const std::vector<std::uint8_t>& image, int width, int height) {
+        test::TestFiles::write(folder.getPath() / "sky.exr", image);
+        const std::string input = (folder.getPath() / "sky.exr").generic_string();
+        const std::string texturePath = (folder.getPath() / "sky.ktx2").generic_string();
+        EXPECT_EQ(run({"texture", "--input", input, "--output", texturePath}), 0) << errors.str();
+
+        const graphics::TextureImage texture = graphics::TextureImage::decode(test::TestFiles::read(folder.getPath() / "sky.ktx2"), {}, "sky.ktx2");
+        EXPECT_EQ(texture.getWidth(), width);
+        EXPECT_EQ(texture.getHeight(), height);
+        EXPECT_EQ(texture.getFormat(), gpu::Device::PixelFormat::Rgba16Float);
+        EXPECT_EQ(texture.getColorSpace(), graphics::Texture::ColorSpace::Linear);
+
+        std::vector<std::vector<float>> levels;
+        for (const std::vector<std::byte>& level : texture.getFileLevels()) {
+            std::vector<float>& values = levels.emplace_back();
+            for (std::size_t index = 0; index + 1 < level.size(); index += 2) {
+                const auto bits = static_cast<std::uint16_t>(std::to_integer<unsigned>(level[index]) | (std::to_integer<unsigned>(level[index + 1]) << 8U));
+                values.push_back(math::HalfFloat::toFloat(bits));
+            }
+        }
+
+        return levels;
+    }
+
+    int run(const std::vector<std::string>& arguments) {
+        output.str("");
+        errors.str("");
+        return tools::content::ContentTool(output, errors).run(arguments);
+    }
+
+    static std::string refusal(const std::vector<std::uint8_t>& image, int maxSide = 16384) {
+        try {
+            (void)tools::content::ExrConverter::decode(image, maxSide, "skies/sky.exr");
+        } catch (const std::runtime_error& error) {
+            return error.what();
+        }
+
+        return "No error.";
+    }
+
+    static void appendInt(std::vector<std::uint8_t>& bytes, int value) {
+        const auto bits = static_cast<std::uint32_t>(value);
+        for (std::uint32_t shift = 0; shift < 32; shift += 8) {
+            bytes.push_back(static_cast<std::uint8_t>((bits >> shift) & 0xFFU));
+        }
+    }
+
+    static void appendAttribute(std::vector<std::uint8_t>& bytes, const std::string& name, const std::string& type, const std::vector<std::uint8_t>& value) {
+        bytes.insert(bytes.end(), name.begin(), name.end());
+        bytes.push_back(0);
+        bytes.insert(bytes.end(), type.begin(), type.end());
+        bytes.push_back(0);
+        appendInt(bytes, static_cast<int>(value.size()));
+        bytes.insert(bytes.end(), value.begin(), value.end());
+    }
+
+    static std::vector<std::uint8_t> floats(const std::vector<float>& values) {
+        std::vector<std::uint8_t> bytes;
+        for (const float value : values) {
+            const auto bits = std::bit_cast<std::uint32_t>(value);
+            appendInt(bytes, static_cast<int>(bits));
+        }
+
+        return bytes;
+    }
+
+    test::TemporaryDirectory folder;
+    std::ostringstream output;
+    std::ostringstream errors;
+};
+
+// The light keeps its values past 1 with its alpha in the largest level, and every smaller level averages the light under it, down to one pixel.
+TEST_F(ExrConverterTest, ConvertsTheLightOfAnImageIntoTheHalfFloatsOfATexture) {
+    const std::vector<Channel> channels{{"A", {1.0F, 0.5F, 1.0F, 1.0F}}, {"B", {0.0F, 0.0F, 0.0F, 8.0F}}, {"G", {1.0F, 1.0F, 1.0F, 1.0F}}, {"R", {0.5F, 2.0F, 100.0F, 0.25F}}};
+    const std::vector<std::vector<float>> levels = convert(exrFile(2, 2, channels), 2, 2);
+    EXPECT_EQ(output.str(), "Wrote the texture of 2 by 2 pixels with 2 levels into \"" + (folder.getPath() / "sky.ktx2").generic_string() + "\".\n");
+    ASSERT_EQ(levels.size(), 2U);
+    EXPECT_EQ(levels[0], (std::vector<float>{0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, 0.0F, 0.5F, 100.0F, 1.0F, 0.0F, 1.0F, 0.25F, 1.0F, 8.0F, 1.0F}));
+    EXPECT_EQ(levels[1], (std::vector<float>{25.6875F, 1.0F, 2.0F, 0.875F}));
+}
+
+// An image of luminance alone is gray with an alpha of 1, and an image that declares the primaries of Display P3 reaches the primaries of sRGB, where a color that sRGB cannot show takes a channel below 0.
+TEST_F(ExrConverterTest, ConvertsGrayImagesAndTheColorsOfOtherPrimaries) {
+    const std::vector<std::vector<float>> gray = convert(exrFile(1, 1, {{"Y", {3.0F}}}), 1, 1);
+    ASSERT_EQ(gray.size(), 1U);
+    EXPECT_EQ(gray[0], (std::vector<float>{3.0F, 3.0F, 3.0F, 1.0F}));
+
+    const std::array<float, 8> displayP3{0.680F, 0.320F, 0.265F, 0.690F, 0.150F, 0.060F, 0.3127F, 0.3290F};
+    const std::vector<std::vector<float>> wide = convert(exrFile(1, 1, {{"B", {0.0F}}, {"G", {0.0F}}, {"R", {1.0F}}}, displayP3), 1, 1);
+    ASSERT_EQ(wide.size(), 1U);
+    const math::Color expected = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
+    EXPECT_NEAR(wide[0][0], expected.r, 0.004F);
+    EXPECT_NEAR(wide[0][1], expected.g, 0.004F);
+    EXPECT_NEAR(wide[0][2], expected.b, 0.004F);
+    EXPECT_LT(wide[0][1], 0.0F);
+}
+
+// A file that is damaged, holds no color, holds a value that is not finite or is wider than the side that the caller names fails with a sentence that names it, and the tool names an input that it cannot read.
+TEST_F(ExrConverterTest, RefusesImagesThatItCannotConvert) {
+    EXPECT_EQ(refusal({0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0, 'x'}), "The OpenEXR image \"skies/sky.exr\" is damaged, or it is not an OpenEXR file.");
+    EXPECT_EQ(refusal(exrFile(1, 1, {{"Z", {1.0F}}})), "The OpenEXR image \"skies/sky.exr\" holds no channels \"R\", \"G\" and \"B\" and no channel \"Y\" in its first part, so it has no color to convert.");
+    EXPECT_EQ(refusal(exrFile(2, 1, {{"Y", {1.0F, std::numeric_limits<float>::quiet_NaN()}}})), "The OpenEXR image \"skies/sky.exr\" holds a value that is infinite or not a number at the pixel 1 of the row 0. Save it with finite values.");
+    EXPECT_EQ(refusal(exrFile(20, 1, {{"Y", std::vector<float>(20, 1.0F)}}), 16), "The OpenEXR image \"skies/sky.exr\" of 20 by 1 pixels cannot be converted. The image may have from 1 to 16 pixels on a side.");
+
+    const std::string missing = (folder.getPath() / "missing.exr").generic_string();
+    EXPECT_EQ(run({"texture", "--input", missing, "--output", (folder.getPath() / "missing.ktx2").generic_string()}), 1);
+    EXPECT_EQ(errors.str(), "Error: The OpenEXR image \"" + missing + "\" could not be read.\n");
+}
+
+} // namespace haylen::lua::content

@@ -531,6 +531,21 @@ if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
   )
 endif()
 
+# TinyEXR reads OpenEXR images, which the content tool of the desktop SDK converts into KTX2 textures of half floats while it builds an app, so no app carries it and no device decodes an OpenEXR file. A patch builds its Zstandard codec on the Zstandard of the engine.
+if((HAYLEN_BUILD_TOOLS OR HAYLEN_BUILD_TESTS) AND HAYLEN_DESKTOP)
+  set(tinyexr_patches "${CMAKE_CURRENT_LIST_DIR}/patches/tinyexr-engine-zstd.patch")
+  set(tinyexr_hash 7dc6d615b00e67dd044d9c4c167d6e2ea95e56db6ba41dbd46d2b9ff0bcfb0ab)
+  haylen_patched_package_key(tinyexr_cache_key ${tinyexr_hash} ${tinyexr_patches})
+  CPMAddPackage(
+    NAME tinyexr
+    URL "https://github.com/syoyo/tinyexr/archive/refs/tags/v3.5.0.tar.gz"
+    URL_HASH SHA256=${tinyexr_hash}
+    PATCHES ${tinyexr_patches}
+    CUSTOM_CACHE_KEY ${tinyexr_cache_key}
+    DOWNLOAD_ONLY YES
+  )
+endif()
+
 # The WebGPU device draws through Emdawnwebgpu, the port of Dawn for Emscripten, which the web builds compile and link through its port file, pinned here to a release of Dawn instead of the release that the port of Emscripten names.
 # Destroying a buffer ends its pending mapping, and the bindings forget the record of that mapping by the address of the buffer only once the browser settles it, when the address may already belong to a later buffer that maps, which then loses the record of its own mapping. So a patch forgets the record only while it is still the one of that mapping.
 if("webGpu" IN_LIST HAYLEN_GRAPHICS_APIS)

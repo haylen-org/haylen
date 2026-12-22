@@ -17,6 +17,18 @@ namespace haylen::graphics {
 // The texture of a KTX2 file: flat, an array, a cube, an array of cubes or a volume, in the format its Vulkan format names, with the mip levels it holds, each with every layer, face and slice of it, decompressed from Zstandard where the file holds it so.
 class KtxTexture final {
   public:
+    // The signature that starts a KTX2 file.
+    static constexpr std::array<std::uint8_t, 12> kIdentifier{0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
+
+    // The bytes of the identifier, the header and the index before the level index, and of each entry of the level index.
+    static constexpr std::size_t kHeaderBytes = 80;
+    static constexpr std::size_t kLevelIndexBytes = 24;
+    static constexpr std::uint32_t kNoSupercompression = 0;
+    static constexpr std::uint32_t kZstandard = 2;
+
+    // The most bytes that the levels of a file may decompress to, so a small file never makes a texture larger than any app draws.
+    static constexpr std::size_t kMaxBytes = std::size_t{1024} * 1024U * 1024U;
+
     // Tells whether the data starts with the signature of a KTX2 file.
     [[nodiscard]] static bool isKtx(std::span<const std::uint8_t> encoded) noexcept;
 
@@ -43,15 +55,6 @@ class KtxTexture final {
     [[nodiscard]] static std::uint32_t readWord(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
     [[nodiscard]] static std::uint64_t readLong(std::span<const std::uint8_t> encoded, std::size_t offset) noexcept;
     [[nodiscard]] static std::string describe(std::string_view file);
-
-    // The bytes of the identifier, the header and the index before the level index, and of each entry of the level index.
-    static constexpr std::size_t kHeaderBytes = 80;
-    static constexpr std::size_t kLevelIndexBytes = 24;
-    static constexpr std::uint32_t kNoSupercompression = 0;
-    static constexpr std::uint32_t kZstandard = 2;
-
-    // The most bytes that the levels of a file may decompress to, so a small file never makes a texture larger than any app draws.
-    static constexpr std::size_t kMaxBytes = std::size_t{1024} * 1024U * 1024U;
 
     // The most layers of an array that a file may declare, far past what any GPU samples, so a damaged count never sizes a level.
     static constexpr std::uint32_t kMaxLayers = 2048;

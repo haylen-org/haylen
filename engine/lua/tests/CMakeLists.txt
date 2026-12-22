@@ -114,6 +114,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/ContentStartTests.cpp
   content/ContentTests.cpp
   content/ContentToolTests.cpp
+  content/ExrConverterTests.cpp
   content/FractureBakerTests.cpp
   content/HostileInputTests.cpp
   content/HpakPackageTests.cpp

@@ -15,6 +15,7 @@
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
 #include "content/CollisionBaker.hpp"
+#include "content/ExrConverter.hpp"
 #include "content/FractureBaker.hpp"
 #include "content/RecordCache.hpp"
 #include "content/ReleaseBuilder.hpp"
@@ -136,7 +137,7 @@ ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput
 int ContentTool::run(std::span<const std::string> arguments) {
     try {
         if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\" or \"features\".");
+            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\", \"features\" or \"texture\".");
         }
 
         const std::string& command = arguments.front();
@@ -167,8 +168,10 @@ int ContentTool::run(std::span<const std::string> arguments) {
             runShaders(rest);
         } else if (command == "features") {
             runFeatures(rest);
+        } else if (command == "texture") {
+            runTexture(rest);
         } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\" and \"features\".");
+            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\", \"shaders\", \"features\" and \"texture\".");
         }
 
         return 0;
@@ -545,6 +548,16 @@ void ContentTool::runFeatures(Arguments& arguments) {
     }
 
     output << std::format("The app leaves out {} of the {} features of the shaders of 3D.\n", leftOut.size(), graphics3d::Features3D::kShaderFeatures.size());
+}
+
+// Converts an OpenEXR image into the KTX2 texture of its light, which the devices of the app read.
+void ContentTool::runTexture(Arguments& arguments) {
+    const std::filesystem::path input = arguments.takeOption("input");
+    const std::filesystem::path target = arguments.takeOption("output");
+    arguments.finish();
+
+    const ExrConverter::Result result = ExrConverter::convert(input, target);
+    output << std::format("Wrote the texture of {} by {} pixels with {} levels into \"{}\".\n", result.width, result.height, result.levels, target.generic_string());
 }
 
 void ContentTool::runBootstrap(Arguments& arguments) {

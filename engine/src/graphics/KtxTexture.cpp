@@ -12,7 +12,6 @@
 namespace haylen::graphics {
 
 bool KtxTexture::isKtx(std::span<const std::uint8_t> encoded) noexcept {
-    static constexpr std::array<std::uint8_t, 12> kIdentifier{0xAB, 'K', 'T', 'X', ' ', '2', '0', 0xBB, '\r', '\n', 0x1A, '\n'};
     return encoded.size() >= kIdentifier.size() && std::equal(kIdentifier.begin(), kIdentifier.end(), encoded.begin());
 }
 

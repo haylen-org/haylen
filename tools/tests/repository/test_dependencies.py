@@ -104,6 +104,13 @@ class DependenciesTest:
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/content/CMakeLists.txt"]
 
+    def test_openexr_stays_in_the_content_tool(self):
+        """TinyEXR reads OpenEXR images for the content tool alone, which converts them into KTX2 textures while an app builds, so only its sources include it, only its library links it and no device reads an OpenEXR file."""
+        including = [name for name in TrackedFiles.names("engine") if PurePosixPath(name).suffix in (".cpp", ".hpp") and "<exr.h>" in (Repository.ROOT / name).read_text(encoding="utf-8")]
+        assert including == ["engine/tools/content/ExrConverter.cpp"]
+        linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-tinyexr" in (Repository.ROOT / name).read_text(encoding="utf-8")]
+        assert linking == ["engine/tools/content/CMakeLists.txt"]
+
     def test_no_file_of_the_engine_names_a_library_of_immediate_guis(self):
         naming = [name for name in TrackedFiles.names("engine") if DependenciesTest.IMMEDIATE_GUI.search((Repository.ROOT / name).read_bytes())]
         assert naming == []

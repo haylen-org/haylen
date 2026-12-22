@@ -1,4 +1,4 @@
-# The content tool `haylen-content` builds, verifies, inspects, compares and publishes the protected releases of apps on the machine that builds them, with the format library of the engine, writes the shader packages of 3D of apps from those of the SDK and bakes the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files, and the tests link its library to check it.
+# The content tool `haylen-content` builds, verifies, inspects, compares and publishes the protected releases of apps on the machine that builds them, with the format library of the engine, writes the shader packages of 3D of apps from those of the SDK, converts their OpenEXR images into KTX2 textures and bakes the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files, and the tests link its library to check it.
 # The implementation of V-HACD compiles once, in a library of its own without the warnings of the engine, since its code is the code of a dependency.
 add_library(haylen-vhacd STATIC VhacdImplementation.cpp)
 target_include_directories(haylen-vhacd SYSTEM PUBLIC "${vhacd_SOURCE_DIR}/include")
@@ -13,21 +13,32 @@ foreach(plugin_option IN ITEMS HAYLEN_PLUGIN_GLTF HAYLEN_PLUGIN_GRAPHICS3D HAYLE
   endif()
 endforeach()
 
+# TinyEXR compiles as C11 from every source of its library, as its own build does, in a library of its own without the warnings of the engine, with its codec of DEFLATE inside it and the Zstandard of the engine, without threads of its own and without its GPU backends, which stay inert.
+file(GLOB haylen_tinyexr_sources CONFIGURE_DEPENDS "${tinyexr_SOURCE_DIR}/src/*.c")
+add_library(haylen-tinyexr STATIC ${haylen_tinyexr_sources})
+set_target_properties(haylen-tinyexr PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(haylen-tinyexr SYSTEM PUBLIC "${tinyexr_SOURCE_DIR}/include")
+target_include_directories(haylen-tinyexr PRIVATE "${tinyexr_SOURCE_DIR}/src" "${tinyexr_SOURCE_DIR}/deps/math")
+target_link_libraries(haylen-tinyexr PRIVATE libzstd_static)
+haylen_disable_warnings(haylen-tinyexr)
+
 add_library(haylen-content-tool STATIC
   BootstrapWriter.cpp
   ChannelPublisher.cpp
   CollisionBaker.cpp
   ContentTool.cpp
+  ExrConverter.cpp
   FractureBaker.cpp
   GltfFileWriter.cpp
   KeyStore.cpp
+  KtxFileWriter.cpp
   ReleaseInspector.cpp
   ReleaseStager.cpp
   SecureRandom.cpp
   ShaderStripper.cpp
 )
 target_include_directories(haylen-content-tool PUBLIC "${HAYLEN_ENGINE_DIR}/tools" "${HAYLEN_ENGINE_DIR}/src" "${HAYLEN_ENGINE_DIR}/lua/src")
-target_link_libraries(haylen-content-tool PUBLIC haylen-content-writer haylen-lua haylen-plugins haylen-monocypher PRIVATE haylen-vhacd)
+target_link_libraries(haylen-content-tool PUBLIC haylen-content-writer haylen-lua haylen-plugins haylen-monocypher PRIVATE haylen-vhacd haylen-tinyexr libzstd_static)
 if(WIN32)
   target_link_libraries(haylen-content-tool PRIVATE advapi32 bcrypt)
 endif()

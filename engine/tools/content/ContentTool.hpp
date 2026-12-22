@@ -21,7 +21,7 @@
 
 namespace haylen::tools::content {
 
-// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, to tell the features of the shaders of 3D that an app leaves out, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
+// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, to tell the features of the shaders of 3D that an app leaves out, to convert the OpenEXR images of apps into KTX2 textures, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
   public:
     ContentTool(std::ostream& output, std::ostream& errors);
@@ -67,6 +67,7 @@ class ContentTool final {
     void runFracture(Arguments& arguments);
     void runShaders(Arguments& arguments);
     void runFeatures(Arguments& arguments);
+    void runTexture(Arguments& arguments);
 
     void printKeys(const KeyStore& store);
     void printDomain(const ReleaseInspector::Domain& domain, bool chunks);

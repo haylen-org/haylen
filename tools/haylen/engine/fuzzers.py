@@ -21,6 +21,7 @@ class Fuzzers:
         "haylen-highlight-rules-fuzzer",
         "haylen-placeholder-fuzzer",
         "haylen-image-fuzzer",
+        "haylen-exr-fuzzer",
         "haylen-color-lut-fuzzer",
         "haylen-vector-image-fuzzer",
         "haylen-navmesh-fuzzer",

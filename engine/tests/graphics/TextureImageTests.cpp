@@ -178,6 +178,12 @@ TEST_F(TextureImageTest, RefusesRadianceImagesThatItCannotKeep) {
     EXPECT_EQ(refusal([&] { (void)Image::decode(radianceFile("-Y 1 +X 1", pixel), Image::kMaxSide, "sky.hdr"); }), "The image \"sky.hdr\" is a Radiance image of high dynamic range, whose light a texture keeps as half floats. Load it as a \"texture\" asset.");
 }
 
+// No device reads an OpenEXR image, so a texture of one sends the app to the KTX2 texture that its build writes beside it.
+TEST_F(TextureImageTest, SendsAnOpenExrImageToTheTextureThatTheBuildWrites) {
+    const std::vector<std::uint8_t> image{0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0};
+    EXPECT_EQ(refusal([&] { (void)TextureImage::decode(image, {}, "skies/studio.exr"); }), "The image \"skies/studio.exr\" is an OpenEXR image, which the build of the app converts into the KTX2 texture of the same name with the extension \".ktx2\". Load that texture.");
+}
+
 // A KTX2 file brings its kind of texture, its format and its levels as the GPU takes them, each with every face, and a level stored with Zstandard decompresses to the size the file names.
 TEST_F(TextureImageTest, ReadsTheLevelsOfAKtx2File) {
     std::vector<std::uint8_t> first(6U * 2U * 2U * 8U);

@@ -780,7 +780,7 @@ gtest_discover_tests(haylen-tests
   PROPERTIES TIMEOUT 120
 )
 
-# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of image placeholders, of image files, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
+# The fuzzers of the content formats, of input recordings, of MessagePack, of the messages of peers, of the packets of UDP sessions, of highlight rules, of image placeholders, of image files, of the OpenEXR images that the content tool converts, of SVG documents, of navigation meshes, of Ogg pages, of TrueType fonts, of glTF files, of BMFont files, of the data of 3D physics shapes and of 3D physics queries run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
   add_executable(haylen-content-fuzzer fuzz/ContentFuzzer.cpp support/ContentParsers.cpp support/ReleaseFixture.cpp support/TemporaryDirectory.cpp support/TestFiles.cpp)
   set_target_properties(haylen-content-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
@@ -866,6 +866,12 @@ if(HAYLEN_BUILD_FUZZERS)
   target_link_libraries(haylen-image-fuzzer PRIVATE haylen::engine)
   target_link_options(haylen-image-fuzzer PRIVATE -fsanitize=fuzzer)
   haylen_enable_warnings(haylen-image-fuzzer)
+
+  add_executable(haylen-exr-fuzzer fuzz/ExrFuzzer.cpp)
+  set_target_properties(haylen-exr-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  target_link_libraries(haylen-exr-fuzzer PRIVATE haylen-content-tool haylen::headless)
+  target_link_options(haylen-exr-fuzzer PRIVATE -fsanitize=fuzzer)
+  haylen_enable_warnings(haylen-exr-fuzzer)
 
   add_executable(haylen-vector-image-fuzzer fuzz/VectorImageFuzzer.cpp)
   set_target_properties(haylen-vector-image-fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")

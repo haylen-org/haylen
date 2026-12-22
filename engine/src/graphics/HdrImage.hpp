@@ -10,9 +10,12 @@
 
 namespace haylen::graphics {
 
-// The linear light of an image of high dynamic range, from a Radiance `.hdr` file, as four floats for each pixel, which a texture holds as half floats with mip levels that average the light.
+// The linear light of an image of high dynamic range, from a Radiance `.hdr` file or from the light of another format that a tool read, as four floats for each pixel, which a texture holds as half floats with mip levels that average the light.
 class HdrImage final {
   public:
+    // Keeps the light of the pixels from the top row, four floats for each pixel, which the caller sized for the columns and rows.
+    HdrImage(int columns, int rows, std::vector<float> light) noexcept : pixels(std::move(light)), width(columns), height(rows) {}
+
     // Tells whether the data starts with the signature of a Radiance file.
     [[nodiscard]] static bool isHdr(std::span<const std::uint8_t> encoded) noexcept;
 
@@ -26,7 +29,7 @@ class HdrImage final {
         return height;
     }
 
-    // The half floats of each mip level from the largest, four for each pixel, down to one pixel when the texture keeps mipmaps. Light past the largest half float, 65504, keeps that value, the brightest that the texture holds.
+    // The half floats of each mip level from the largest, four for each pixel, down to one pixel when the texture keeps mipmaps. Light past the largest half float, 65504, keeps that value, the brightest that the texture holds, as a value below its negative keeps the negative.
     [[nodiscard]] std::vector<std::vector<std::uint16_t>> toHalfLevels(bool mipmaps) const;
 
   private:
@@ -35,8 +38,6 @@ class HdrImage final {
         std::span<const std::uint8_t> bytes;
         std::size_t offset = 0;
     };
-
-    HdrImage(int columns, int rows, std::vector<float> light) noexcept : pixels(std::move(light)), width(columns), height(rows) {}
 
     [[nodiscard]] static std::string readLine(Reader& reader, const std::string& damaged);
     [[nodiscard]] static bool readRunLengthRow(Reader& reader, std::span<std::uint8_t> row, int columns, const std::string& damaged);

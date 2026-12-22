@@ -2,6 +2,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
@@ -19,6 +20,8 @@ class ContentTool:
     """The content tool `haylen-content`, a host tool of the desktop SDK that builds, stages, verifies, inspects, compares and publishes protected releases and writes the bootstrap of release builds with the format library of the engine. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build in Release build first through the engine port whose SDK carries it when no installed SDK holds it. It prints key IDs and public keys only, so its output may reach the log of a command."""
 
     NAME = "haylen-content"
+    # The bound of the conversion of one OpenEXR image, which reads, halves and compresses an image of up to 16384 pixels on a side.
+    TEXTURE_SECONDS = 600
 
     def __init__(self, context: ToolingContext, executable: Path) -> None:
         self.context = context
@@ -85,6 +88,13 @@ class ContentTool:
     def capture(self, arguments: Sequence[object]) -> str:
         """Runs a command of the tool whose report the developer reads, such as a verification, and returns it."""
         return self.context.process.capture([self.executable, *arguments])
+
+    def texture(self, image: Path, texture: Path) -> None:
+        """Converts an OpenEXR image into the KTX2 texture of its light, or fails with the sentence of the tool, which names the image and what to change."""
+        answer = self.context.process.attempt([self.executable, "texture", "--input", image.resolve(), "--output", texture.resolve()], seconds=ContentTool.TEXTURE_SECONDS)
+        if answer.code != 0:
+            said = (answer.error_text or answer.text).strip().removeprefix("Error: ")
+            raise BuildError(said or f"The OpenEXR image `{Repository.shown(image)}` does not convert into a texture, and the content tool said nothing.")
 
     def shader_features(self, app: Path) -> ShaderFeatures:
         """The features of the shaders of 3D that the features of 3D of the `haylen.json` of an app leave out, and whether it draws in 3D, which the compiler of its surface and raw shaders takes."""

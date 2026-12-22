@@ -11,7 +11,7 @@ from haylen.model.app_manifest import AppManifest
 
 @dataclass(frozen=True)
 class PackageLayout:
-    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
+    """Where the files of the package of an app lie on disk. The package holds `haylen.json` and `content` of the app folder and `plugins/<id>/plugin.json` and `plugins/<id>/content` of every plugin, wherever the plugin folder is, so the runtime never resolves a reference, but no OpenEXR image, whose KTX2 texture beside it the build writes, the package of an app that runs Lua also holds `source` of the app and `plugins/<id>/source` of every plugin, and the package of a built product holds `haylen-shaders` with the shader packages of 3D that the content tool wrote into the folder of the product for the features of 3D of the app."""
 
     MANIFEST = "haylen.json"
     CONTENT = "content"
@@ -19,6 +19,8 @@ class PackageLayout:
     SHADERS = "haylen-shaders"
     PLUGIN_MANIFEST = "plugin.json"
     IGNORED = frozenset({".DS_Store"})
+    # The suffixes of the images that the build of an app converts into the textures beside them, which the package carries instead, since no device reads them.
+    CONVERTED = frozenset({".exr"})
 
     folder: Path
     plugins: Mapping[str, Path]
@@ -58,7 +60,7 @@ class PackageLayout:
                 found[prefix] = root
                 continue
             for path in root.rglob("*") if root.is_dir() else []:
-                if path.is_file() and path.name not in PackageLayout.IGNORED:
+                if path.is_file() and path.name not in PackageLayout.IGNORED and path.suffix not in PackageLayout.CONVERTED:
                     found[f"{prefix}/{path.relative_to(root).as_posix()}"] = path
         return dict(sorted(found.items()))
 
