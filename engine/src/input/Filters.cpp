@@ -32,6 +32,7 @@ const platform::Event* Filters::apply(const platform::Event& event) {
     case platform::Event::Type::MouseScroll:
     case platform::Event::Type::MouseEnter:
     case platform::Event::Type::MouseLeave:
+    case platform::Event::Type::Rotary:
         return offer(event) ? nullptr : &event;
     default:
         return &event;

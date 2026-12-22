@@ -119,6 +119,10 @@ class Input final {
     }
     // The scroll of the frame on a display that a plugin provides, such as a pan on the car display of CarPlay, in the same steps, which never adds to the scroll of the window.
     [[nodiscard]] math::Vec2 getMouseScroll(std::string_view display) const noexcept;
+    // How far the rotary input of the device turned in the frame, such as the crown or the bezel of a watch, in steps of the device, with positive values clockwise.
+    [[nodiscard]] float getRotary() const noexcept {
+        return rotary;
+    }
     [[nodiscard]] bool isMouseInside() const noexcept {
         return mouseInside;
     }
@@ -262,6 +266,7 @@ class Input final {
     math::Vec2 mouseDelta{};
     math::Vec2 mouseRawDelta{};
     math::Vec2 mouseScroll{};
+    float rotary = 0.0F;
     std::vector<DisplayScroll> displayScrolls;
     std::vector<DeviceState> devices;
     Filters filters;

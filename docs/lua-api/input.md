@@ -35,7 +35,7 @@ end, {owner = hud})
 
 #### input.addFilter(fn, options)
 
-Calls `fn(event)` for every input of the player as it arrives, before the state of the devices, the listeners of [`input.on`](#inputontype-fn-options), the UI and the action map read it, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The function returns `true` to take the input, which then reaches nothing else. The filters hear each input in the order they were added, and the first that takes it keeps it. A filter hears the kinds `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave` and the four kinds of touches, with the fields of the [events](#events), and a touch event holds one finger in `touches`. A filter that takes a key, a mouse button or a finger as it goes down keeps that press: its repeats, the moves of the mouse while the button is held and its release reach that filter alone, also once it was removed. The table `options` is optional and takes the key `owner`, which decides when the filter hears input the same way as for `input.on`. An error of the filter lets the input pass and shows the error screen. The [input guide](../input/input.md#the-order-of-the-input) explains the order of the input.
+Calls `fn(event)` for every input of the player as it arrives, before the state of the devices, the listeners of [`input.on`](#inputontype-fn-options), the UI and the action map read it, and returns a [`Connection`](signal.md#connection) of `haylen.signal`. The function returns `true` to take the input, which then reaches nothing else. The filters hear each input in the order they were added, and the first that takes it keeps it. A filter hears the kinds `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave`, the four kinds of touches and `rotary`, with the fields of the [events](#events), and a touch event holds one finger in `touches`. A filter that takes a key, a mouse button or a finger as it goes down keeps that press: its repeats, the moves of the mouse while the button is held and its release reach that filter alone, also once it was removed. The table `options` is optional and takes the key `owner`, which decides when the filter hears input the same way as for `input.on`. An error of the filter lets the input pass and shows the error screen. The [input guide](../input/input.md#the-order-of-the-input) explains the order of the input.
 
 ```lua
 local input = require('haylen.input')
@@ -56,7 +56,7 @@ end, {owner = overlay})
 
 #### input.emit(inputs)
 
-Posts a list of inputs of the player, which the engine handles in order at the start of the next frame as if the platform reported them. The filters, the state of the devices, the UI, the gestures, the listeners of [`input.on`](#inputontype-fn-options) and the action map all read them, so a tutorial that plays by itself, an automated playtest or a remote control drives the app through its normal paths. Each input is a table with the fields that the [events](#events) list for its `type`, which is one of `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave`, `touchBegan`, `touchMoved`, `touchEnded` and `touchCancelled`. Positions are in design coordinates.
+Posts a list of inputs of the player, which the engine handles in order at the start of the next frame as if the platform reported them. The filters, the state of the devices, the UI, the gestures, the listeners of [`input.on`](#inputontype-fn-options) and the action map all read them, so a tutorial that plays by itself, an automated playtest or a remote control drives the app through its normal paths. Each input is a table with the fields that the [events](#events) list for its `type`, which is one of `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave`, `touchBegan`, `touchMoved`, `touchEnded`, `touchCancelled` and `rotary`. Positions are in design coordinates.
 
 - A key input names its `key`, a character input its `character` and a touch input its `touches`, a list of 1 to 10 fingers with `id`, `x`, `y` and `changed`, which is `true` when it is left out.
 - A mouse input without `x` and `y` happens where the mouse is, and a `mouseMove` without `dx` and `dy` moves from there.
@@ -397,6 +397,25 @@ Returns the speed of every scroll, as `input.setScrollSpeed` set it.
 local input = require('haylen.input')
 
 print(input.scrollSpeed()) -- 1
+```
+
+#### input.rotary()
+
+Returns how far the rotary input turned in this frame, in steps of the device, positive clockwise. The crown and the bezel of a watch are rotary inputs, and a device without one reads `0`. The speed of [`input.setScrollSpeed`](#inputsetscrollspeedspeed) does not apply to it. The [input guide](../input/input.md#rotary-input) explains how the UI and the action map read it.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.zoom = 1
+    end,
+    update = function(self, dt)
+        -- Each step of the crown zooms the map by a tenth.
+        self.zoom = math.max(0.5, self.zoom + input.rotary() * 0.1)
+    end,
+})
 ```
 
 ### Touch
@@ -1333,6 +1352,7 @@ Each binding is a string with a source and a name.
 | `stick:tilt` | The whole tilt, for vector actions. | `stick:tilt` |
 | `virtual:<name>` | A virtual button that `input.setVirtualButton` or a `touchButton` of the UI sets. | `virtual:attack` |
 | `virtualStick:<name>` | A virtual stick that `input.setVirtualStick` or a `touchStick` of the UI sets, for vector actions. | `virtualStick:move` |
+| `rotary:clockwise` or `rotary:counterClockwise` | One direction of the [rotary input](#inputrotary) of this frame, from `0` to `1`. | `rotary:clockwise` for the next page |
 | `<layout>/<control>` | A control of a [device of a plugin](#devices-of-plugins): the length of its value, or its first two numbers as a stick for vector actions. | `<wheel>/horn`, `<wheel>/shifter` |
 | `<layout>/<control>+` or `<layout>/<control>-` | One direction of the first number of a control of a device of a plugin, from `0` to `1`. | `<wheel>/steer+`, `<pedals>/brake+` |
 
@@ -1457,7 +1477,7 @@ Replaces the default map with a document, given as a table or as the path of a J
 - An action without a name or a type raises `An action needs a name and a type.`.
 - An unknown type raises `The type of an action must be "button", "axis" or "vector", not "<type>".`.
 - A binding list that is not a list raises `The "<list>" of an action must be a list of bindings.`.
-- A bad binding raises `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+" or "<wheel>/steer".`.
+- A bad binding raises `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+", "rotary:clockwise" or "<wheel>/steer".`.
 - A name that two actions use raises `The action name "<name>" is used by more than one action.`.
 
 ```lua
@@ -2590,6 +2610,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'mouseDown'`, `'mouseUp'` | The field `button` is the mouse button name, and `x` and `y` are the position of the mouse. |
 | `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `dx` and `dy` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, positive to the left and up. They are in points of the screen when `precise` is `true`, as a trackpad reports them, and in steps of a wheel otherwise. |
+| `'rotary'` | The field `rotation` is how far the crown or the bezel of a watch turned, in steps of the device, positive clockwise. |
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'cancel'`, `'dismissed'`, or `'previousChoice'`, `'nextChoice'` and `'choose'` while the field of the app is `choosing`. |
@@ -2642,7 +2663,7 @@ scene.push({
 | `The input "<type>" takes no field "<field>".` | An input of `input.emit` has a field of another type, such as `x` on a key. |
 | `The input "<type>" names its "<field>", ...` | An input of `input.emit` lacks its `key` or its `touches`, or a `character` input lacks its `character`. |
 | `The input "<type>" names "x" and "y" together, and "dx" and "dy" together.` | An input of `input.emit` has only one of a pair. |
-| `The places, moves and scrolls of the input "<type>" are finite numbers.` | A place, move or scroll of `input.emit` is not finite. |
+| `The places, moves, scrolls and turns of the input "<type>" are finite numbers.` | A place, move, scroll or turn of `input.emit` is not finite. |
 | `An input of fingers holds from 1 to 10 fingers.` | The `touches` of an input of `input.emit` are empty or hold more than 10 fingers. |
 | `The field "character" of an input is a text of one character, such as "a" or "é".` | The `character` of an input of `input.emit` is not one character. |
 | `A gamepad has no button "<name>". ...` | The `buttons` of `gamepad:write` name a button that does not exist. The axes raise the same sentence with `axis`. |
@@ -2670,7 +2691,7 @@ scene.push({
 | `An action needs a name and a type.` | An action lacks a string `name` or `type`. |
 | `The type of an action must be "button", "axis" or "vector", not "<type>".` | An action has another type. |
 | `The "<list>" of an action must be a list of bindings.` | A binding list is not a list. |
-| `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+" or "<wheel>/steer".` | A binding is not a string in one of the forms of [Bindings](#bindings). |
+| `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+", "rotary:clockwise" or "<wheel>/steer".` | A binding is not a string in one of the forms of [Bindings](#bindings). |
 | `Unknown key "<key>" in an input binding.` | A binding table has a key other than `binding`, `deadZone`, `scale`, `invertX` and `invertY`. |
 | `The "<key>" of an input binding must be a number from <lowest> to <highest>.` | The `deadZone` or the `scale` of a binding is out of its range. |
 | `The "<key>" of the input binding "<binding>" must be true or false.` | The `invertX` or `invertY` of a binding is no boolean. |

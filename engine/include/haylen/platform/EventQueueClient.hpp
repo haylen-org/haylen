@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `59ce6af0512a615244c0698f2fb747677bced7ae0714941ddcab0f4e90fa56f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77a4d479fd6d97e38dcca7d79d86759a17d9bd2b21a92c970e2601ba2b8d0139`.
 #pragma once
 
 #include <array>
@@ -58,6 +58,7 @@ class EventQueueClient final {
         WindowDetached,
         TextCommand,
         TextAutofilled,
+        Rotary,
     };
 
     // A button of the mouse.
@@ -158,6 +159,7 @@ class EventQueueClient final {
         haylen::math::Vec2 scroll{};
         bool preciseScroll{};
         DisplaysClient::ScrollPhase scrollPhase{};
+        float rotation{};
         std::span<const HaylenPlatformEventQueueTouchPoint> touches{};
         std::uint64_t field{};
         std::uint64_t revision{};
@@ -199,6 +201,7 @@ class EventQueueClient final {
             result.scroll = haylen::core::ContractValues::toC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<std::uint32_t>(value.scrollPhase);
+            result.rotation = value.rotation;
             result.touches = value.touches.data();
             result.touchesCount = value.touches.size();
             result.field = value.field;
@@ -239,6 +242,7 @@ class EventQueueClient final {
             result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.preciseScroll = value.preciseScroll;
             result.scrollPhase = static_cast<DisplaysClient::ScrollPhase>(value.scrollPhase);
+            result.rotation = value.rotation;
             result.touches = value.touchesCount == 0 ? std::span<const HaylenPlatformEventQueueTouchPoint>() : std::span<const HaylenPlatformEventQueueTouchPoint>(value.touches, value.touchesCount);
             result.field = value.field;
             result.revision = value.revision;
@@ -295,7 +299,7 @@ class EventQueueClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::Type> : EnumTable<haylen::platform::EventQueueClient::Type> {
-    static constexpr std::array<Entry, 34> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}, {"textAutofilled", Value::TextAutofilled}}};
+    static constexpr std::array<Entry, 35> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}, {"textAutofilled", Value::TextAutofilled}, {"rotary", Value::Rotary}}};
 };
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::MouseButton> : EnumTable<haylen::platform::EventQueueClient::MouseButton> {

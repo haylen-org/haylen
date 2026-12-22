@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 160 of the contract.
+The engine follows version 161 of the contract.
 
 ## The context ai
 
@@ -2557,6 +2557,7 @@ The kind of an input of the player that a filter receives.
 | `touchMoved` | A finger moved. |
 | `touchEnded` | A finger left the screen. |
 | `touchCancelled` | The system took a finger away from the app. |
+| `rotary` | The crown or the bezel of a watch turned. |
 
 #### The enum `TouchPhase` of input
 
@@ -2620,6 +2621,7 @@ One input of the player, with the positions in the units of the design of the ap
 | `delta` | `vec2` | How far the mouse moved since its last move. |
 | `scroll` | `vec2` | How far a scroll moves, positive up and to the left. |
 | `precise` | `bool` | Whether a scroll comes in the points of a precise device, such as a trackpad, instead of steps of a wheel. |
+| `rotation` | `f32` | How far a rotary input turned, in steps of the device, positive clockwise. |
 | `touch` | `u64` | The id of the finger of a touch event, which stays the same while the finger is on the screen. |
 | `display` | `string` | The display that a plugin provides and that received the input, or an empty text for the window of the app. |
 
@@ -5689,6 +5691,7 @@ What happened.
 | `windowDetached` | The app lost its window, which a later event gives back. |
 | `textCommand` | The person picked a command of the edit menu of the system. |
 | `textAutofilled` | The system filled a field of a form with a value that it keeps, such as a saved password, whether or not the field was editing. |
+| `rotary` | The rotary input of the device turned, such as the crown or the bezel of a watch. |
 
 #### The enum `EventQueue.MouseButton` of platform
 
@@ -5762,6 +5765,7 @@ An event, whose fields beyond `type` carry what its type tells.
 | `scroll` | `vec2` | How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise. |
 | `preciseScroll` | `bool` | Whether a precise device, such as a trackpad, scrolls. |
 | `scrollPhase` | `enum<Displays.ScrollPhase>` | The phase of the gesture of the scroll. |
+| `rotation` | `f32` | How far a rotary input turned, in steps of the device, positive clockwise. |
 | `touches` | `list<struct<TouchPoint>>` | The fingers on the screen of a touch event, at most 10. |
 | `field` | `u64` | The text field of a text event. |
 | `revision` | `u64` | The revision of the text of the field that a `textEdited` event reports. |

@@ -97,6 +97,21 @@ TEST_F(ScrollArbiterTest, AVerticalGestureOverAHorizontalAreaScrollsTheVerticalA
     EXPECT_NEAR(getBounds(*gui, "covers").x, left - 40.0F, 0.5F);
 }
 
+// The crown or the bezel of a watch scrolls the vertical area at the center of the window as steps of a wheel, forward while it turns clockwise, since a watch has no pointer.
+TEST_F(ScrollArbiterTest, TheRotaryInputScrollsTheAreaAtTheCenterOfTheWindow) {
+    auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 3000, "height": 2000, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 6000}]}]})");
+    frames();
+    const float top = getBounds(*gui, "content").y;
+
+    getEngine().handleEvent({.type = platform::Event::Type::Rotary, .rotation = 1.0F});
+    frames(kRest);
+    EXPECT_NEAR(getBounds(*gui, "content").y, top - 64.0F, 0.5F);
+
+    getEngine().handleEvent({.type = platform::Event::Type::Rotary, .rotation = -1.0F});
+    frames(kRest);
+    EXPECT_NEAR(getBounds(*gui, "content").y, top, 0.5F);
+}
+
 TEST_F(ScrollArbiterTest, AGestureKeepsTheAxisItStartsAlong) {
     using Phase = platform::Event::ScrollPhase;
     auto gui = mountPage();

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `376ec1ef2755395393ae706d2d42bc48366cbf2028464b71290405183c2758b5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54b2e1bef25625e1991b84952ebc8023dd9543cb309e30e212d26a1a95d31964`.
 #pragma once
 
 #include <lua.hpp>
@@ -38,7 +38,7 @@ class ScriptedFilter final : public haylen::input::FilterProvider, public haylen
 
   private:
     static void pushInputFilterInput(lua_State* L, const haylen::input::FilterClient::Input& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 16);
         haylen::lua::Stack::push(L, value.type);
         lua_setfield(L, -2, "type");
         haylen::lua::Stack::push(L, value.key);
@@ -65,6 +65,8 @@ class ScriptedFilter final : public haylen::input::FilterProvider, public haylen
         lua_setfield(L, -2, "scroll");
         haylen::lua::Stack::push(L, value.precise);
         lua_setfield(L, -2, "precise");
+        haylen::lua::Stack::push(L, value.rotation);
+        lua_setfield(L, -2, "rotation");
         haylen::lua::Stack::push(L, value.touch);
         lua_setfield(L, -2, "touch");
         haylen::lua::Stack::push(L, value.display);

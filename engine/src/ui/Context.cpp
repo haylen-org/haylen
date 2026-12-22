@@ -164,9 +164,12 @@ math::Vec2 Context::getWheelDistance() const noexcept {
     return wheel.lines * getMetric(Theme::Metric::ScrollLine) + (wheel.points + wheel.momentum) / getBackend().getPointsPerUnit();
 }
 
+// The crown and the bezel of a watch scroll the area at the center of the window that nothing covers there, as a pointer at that place would.
 Context::WheelScroll Context::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
     using Motion = WheelScroll::Motion;
-    const ScrollArbiter::AxisWheel wheel = getBackend().getScrollArbiter().takeWheel(area, bounds, horizontal, position, maximum, hovered);
+    const math::Vec2 center = getBackend().getDisplayRect().getCenter();
+    const bool centered = bounds.contains(center) && getBackend().findPointerPane(center) == getPointerPane();
+    const ScrollArbiter::AxisWheel wheel = getBackend().getScrollArbiter().takeWheel(area, bounds, horizontal, position, maximum, hovered, centered);
     Motion motion = Motion::None;
     if (wheel.lines != 0.0F) {
         motion = Motion::Glide;

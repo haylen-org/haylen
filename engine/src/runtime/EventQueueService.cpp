@@ -24,7 +24,7 @@ void EventQueueService::handle(const EventQueueClient::Event& event) {
 
 Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
     static_assert(core::EnumNames<EventQueueClient::Type>::kNames.size() == core::EnumNames<Event::Type>::kNames.size());
-    static_assert(static_cast<int>(EventQueueClient::Type::TextAutofilled) == static_cast<int>(Event::Type::TextAutofilled));
+    static_assert(static_cast<int>(EventQueueClient::Type::Rotary) == static_cast<int>(Event::Type::Rotary));
     static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
     static_assert(static_cast<int>(EventQueueClient::TextAction::Choose) == static_cast<int>(TextInput::Action::Choose));
@@ -58,6 +58,7 @@ Event EventQueueService::fromContract(const EventQueueClient::Event& value) {
         .scroll = value.scroll,
         .preciseScroll = value.preciseScroll,
         .scrollPhase = static_cast<Event::ScrollPhase>(value.scrollPhase),
+        .rotation = value.rotation,
         .touchCount = value.touches.size(),
         .textEdit = {.field = value.field, .revision = value.revision, .text = std::string(value.text), .selectionStart = value.selectionStart, .selectionEnd = value.selectionEnd, .compositionStart = value.compositionStart, .compositionEnd = value.compositionEnd},
         .textAction = static_cast<TextInput::Action>(value.textAction),

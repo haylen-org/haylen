@@ -116,6 +116,16 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
         binding.tiltY = value[0] == 'y';
         binding.direction = value[1] == '+' ? 1.0F : -1.0F;
         return binding;
+    case Prefix::Rotary: {
+        const std::optional<Turn> turn = core::EnumNames<Turn>::fromName(value);
+        if (!turn) {
+            return std::nullopt;
+        }
+
+        binding.source = Source::Rotary;
+        binding.direction = *turn == Turn::Clockwise ? 1.0F : -1.0F;
+        return binding;
+    }
     case Prefix::Virtual:
     case Prefix::VirtualStick:
         if (value.empty()) {
@@ -133,7 +143,7 @@ std::optional<ActionMap::Binding> ActionMap::Binding::parse(std::string_view tex
 ActionMap::Binding ActionMap::Binding::require(std::string_view text) {
     std::optional<Binding> binding = parse(text);
     if (!binding) {
-        throw std::invalid_argument("The input binding \"" + std::string(text) + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\", \"tilt:x+\" or \"<wheel>/steer\".");
+        throw std::invalid_argument("The input binding \"" + std::string(text) + "\" is invalid. Use a binding such as \"key:space\", \"mouse:left\", \"button:south\", \"axis:leftX+\", \"stick:left\", \"tilt:x+\", \"rotary:clockwise\" or \"<wheel>/steer\".");
     }
 
     return *binding;
@@ -155,6 +165,8 @@ std::string ActionMap::Binding::toString() const {
         return write(Prefix::Tilt, tiltY ? "y" : "x") + (direction > 0.0F ? "+" : "-");
     case Source::TiltStick:
         return write(Prefix::Stick, core::EnumNames<Stick>::name(Stick::Tilt));
+    case Source::Rotary:
+        return write(Prefix::Rotary, core::EnumNames<Turn>::name(direction > 0.0F ? Turn::Clockwise : Turn::CounterClockwise));
     case Source::VirtualButton:
         return write(Prefix::Virtual, name);
     case Source::VirtualStick:
@@ -839,6 +851,8 @@ bool ActionMap::overlaps(const Binding& first, const Binding& second) noexcept {
         return second.source == Source::Tilt && first.tiltY == second.tiltY && directions;
     case Source::TiltStick:
         return second.source == Source::TiltStick;
+    case Source::Rotary:
+        return second.source == Source::Rotary && first.direction == second.direction;
     case Source::VirtualButton:
     case Source::VirtualStick:
         return second.source == first.source && first.name == second.name;
@@ -954,6 +968,8 @@ float ActionMap::getBindingValue(const Binding& binding, const Input& input, con
         const math::Vec2 tilt = getTilt(input);
         return std::max(0.0F, (binding.tiltY ? tilt.y : tilt.x) * binding.direction);
     }
+    case Binding::Source::Rotary:
+        return std::clamp(input.getRotary() * binding.direction, 0.0F, 1.0F);
     case Binding::Source::VirtualButton:
         return devices.virtualControls && virtualInput.isButtonDown(getVirtualName(binding)) ? 1.0F : 0.0F;
     case Binding::Source::Control: {

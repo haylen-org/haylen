@@ -460,6 +460,10 @@ void ErrorScreen::handleEvent(const platform::Event& event) {
         // A trackpad moves the content by its points and a wheel by a line for each of its steps.
         scrollBy(-event.scroll.y * (event.preciseScroll ? 1.0F : kLineStep) * getUnit());
         break;
+    case platform::Event::Type::Rotary:
+        // The crown and the bezel of a watch move the content by a line for each of their steps, forward while they turn clockwise.
+        scrollBy(event.rotation * kLineStep * getUnit());
+        break;
     case platform::Event::Type::MouseDown:
         if (event.mouseButton == input::MouseButton::Left) {
             press(toCanvas(event.position));

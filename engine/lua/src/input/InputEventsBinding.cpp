@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <cmath>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -79,6 +80,7 @@ bool InputEventsBinding::isPosted(haylen::platform::Event::Type type) noexcept {
     case Type::TouchMoved:
     case Type::TouchEnded:
     case Type::TouchCancelled:
+    case Type::Rotary:
         return true;
     default:
         return false;
@@ -94,7 +96,7 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
     const std::optional<haylen::platform::Event::Type> type = haylen::core::EnumNames<haylen::platform::Event::Type>::fromName(lua::Stack::read<std::string_view>(L, -1));
     lua_pop(L, 1);
     if (!type || !isPosted(*type)) {
-        throw std::invalid_argument("An app posts the inputs \"keyDown\", \"keyUp\", \"character\", \"mouseDown\", \"mouseUp\", \"mouseMove\", \"mouseScroll\", \"mouseEnter\", \"mouseLeave\", \"touchBegan\", \"touchMoved\", \"touchEnded\" and \"touchCancelled\", and the type of an input names none of them.");
+        throw std::invalid_argument("An app posts the inputs \"keyDown\", \"keyUp\", \"character\", \"mouseDown\", \"mouseUp\", \"mouseMove\", \"mouseScroll\", \"mouseEnter\", \"mouseLeave\", \"touchBegan\", \"touchMoved\", \"touchEnded\", \"touchCancelled\" and \"rotary\", and the type of an input names none of them.");
     }
 
     haylen::platform::Event event{};
@@ -144,6 +146,8 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
             lua::Table::readValue(L, key, event.scroll.y);
         } else if (key == "precise") {
             lua::Table::readValue(L, key, event.preciseScroll);
+        } else if (key == "rotation") {
+            lua::Table::readValue(L, key, event.rotation);
         } else {
             readTouches(L, reading, event);
             hasTouches = true;
@@ -164,8 +168,8 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
         reading.mouse = event.position;
     }
 
-    if (!event.position.isFinite() || !event.delta.isFinite() || !event.scroll.isFinite()) {
-        throw std::invalid_argument(std::format("The places, moves and scrolls of the input \"{}\" are finite numbers.", haylen::core::EnumNames<haylen::platform::Event::Type>::name(event.type)));
+    if (!event.position.isFinite() || !event.delta.isFinite() || !event.scroll.isFinite() || !std::isfinite(event.rotation)) {
+        throw std::invalid_argument(std::format("The places, moves, scrolls and turns of the input \"{}\" are finite numbers.", haylen::core::EnumNames<haylen::platform::Event::Type>::name(event.type)));
     }
 
     if (event.type == Type::KeyDown || event.type == Type::KeyUp) {
@@ -273,6 +277,8 @@ bool InputEventsBinding::takes(haylen::platform::Event::Type type, std::string_v
         return field == "x" || field == "y" || field == "dx" || field == "dy";
     case Type::MouseScroll:
         return field == "scrollX" || field == "scrollY" || field == "precise";
+    case Type::Rotary:
+        return field == "rotation";
     case Type::TouchBegan:
     case Type::TouchMoved:
     case Type::TouchEnded:

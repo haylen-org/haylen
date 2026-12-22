@@ -22,6 +22,11 @@ void ScrollArbiter::addWheel(math::Vec2 scroll, bool precise, platform::Event::S
     (precise ? pending.points : pending.lines) += scroll;
 }
 
+void ScrollArbiter::addRotary(float steps) noexcept {
+    pending.lines.y -= steps;
+    pendingRotary = true;
+}
+
 bool ScrollArbiter::isEmpty(const Wheel& value) noexcept {
     return value.lines.isZero() && value.points.isZero();
 }
@@ -58,7 +63,8 @@ void ScrollArbiter::chooseArea() {
     const float toward = vertical ? motion.y : motion.x;
     wheelOffers.clear();
     for (const Area& area : previousAreas) {
-        if (area.horizontal != vertical && area.hovered && area.maximum > 0.0 && pointer && area.bounds.contains(*pointer)) {
+        const bool placed = rotary ? area.centered : area.hovered && pointer && area.bounds.contains(*pointer);
+        if (area.horizontal != vertical && placed && area.maximum > 0.0) {
             wheelOffers.push_back({.area = area.id, .size = area.bounds.width * area.bounds.height, .movable = toward > 0.0F ? area.position > 0.0 : area.position < area.maximum});
         }
     }
@@ -139,6 +145,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
     touched = std::exchange(pendingTouched, false);
     lifted = std::exchange(pendingLifted, false);
     const bool framePhased = std::exchange(pendingPhased, false);
+    const bool frameRotary = std::exchange(pendingRotary, false);
     areas.swap(previousAreas);
     areas.clear();
 
@@ -160,6 +167,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
 
         gesture = true;
         phased = framePhased;
+        rotary = frameRotary;
         vertical = std::fabs(motion.y) >= std::fabs(motion.x);
         crossing = {};
         delivered.lines = start.lines;
@@ -214,8 +222,8 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
 }
 
-ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered) {
-    areas.push_back({.id = area, .bounds = bounds, .horizontal = horizontal, .position = position, .maximum = maximum, .hovered = hovered});
+ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered) {
+    areas.push_back({.id = area, .bounds = bounds, .horizontal = horizontal, .position = position, .maximum = maximum, .hovered = hovered, .centered = centered});
 
     AxisWheel result{.touched = touched && hovered && pointer && bounds.contains(*pointer)};
     if (!gesture || vertical == horizontal || area != wheelArea) {

@@ -82,6 +82,10 @@
         {
           "name": "touchCancelled",
           "documentation": "The system took a finger away from the app."
+        },
+        {
+          "name": "rotary",
+          "documentation": "The crown or the bezel of a watch turned."
         }
       ]
     },
@@ -241,6 +245,11 @@
               "name": "precise",
               "type": "bool",
               "documentation": "Whether a scroll comes in the points of a precise device, such as a trackpad, instead of steps of a wheel."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "How far a rotary input turned, in steps of the device, positive clockwise."
             },
             {
               "name": "touch",

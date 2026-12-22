@@ -60,6 +60,7 @@ input::FilterClient::Input FiltersService::describe(const platform::Event& event
         .delta = provided ? event.delta : event.delta / viewport.getPixelsPerUnit(),
         .scroll = event.scroll,
         .precise = event.preciseScroll,
+        .rotation = event.rotation,
         .touch = finger ? event.touches[0].id : 0,
         .display = event.display,
         .next = nullptr,

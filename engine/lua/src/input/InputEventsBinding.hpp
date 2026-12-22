@@ -30,7 +30,7 @@ class InputEventsBinding final {
         haylen::math::Vec2 mouse;
     };
 
-    static constexpr std::array<std::string_view, 14> kEventFields{"type", "key", "repeat", "modifiers", "character", "button", "x", "y", "dx", "dy", "scrollX", "scrollY", "precise", "touches"};
+    static constexpr std::array<std::string_view, 15> kEventFields{"type", "key", "repeat", "modifiers", "character", "button", "x", "y", "dx", "dy", "scrollX", "scrollY", "precise", "rotation", "touches"};
     static constexpr std::array<std::string_view, 4> kTouchFields{"id", "x", "y", "changed"};
     static constexpr std::array<std::string_view, 4> kModifierFields{"shift", "control", "alt", "super"};
 

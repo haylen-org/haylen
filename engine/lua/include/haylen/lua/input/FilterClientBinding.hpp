@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `334bd7a781f4a17dc0eca2c41f80f1b900db258c83bb73a4c881de7b8864d177`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `804943ae1f5b876b9fa6628b8d10a426e1b987a9f963a00cbf493f691ca78a7b`.
 #pragma once
 
 #include <array>
@@ -108,6 +108,11 @@ class FilterClientBinding final {
         lua_getfield(L, table, "precise");
         if (!lua_isnil(L, -1)) {
             result.precise = haylen::lua::Stack::read<bool>(L, -1);
+        }
+        lua_pop(L, 1);
+        lua_getfield(L, table, "rotation");
+        if (!lua_isnil(L, -1)) {
+            result.rotation = haylen::lua::Stack::read<float>(L, -1);
         }
         lua_pop(L, 1);
         lua_getfield(L, table, "touch");

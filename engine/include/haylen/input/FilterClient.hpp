@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `b6aee880c733e8795f0df60591f8fb9ce504de9e4aaaac58b992f7b99704d11b`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e6b281c1576485fc5cf1a1f903255dee96806823416e71ecfe2e1d8175f5835c`.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +31,7 @@ class FilterClient final {
         haylen::math::Vec2 delta{};
         haylen::math::Vec2 scroll{};
         bool precise{};
+        float rotation{};
         std::uint64_t touch{};
         std::string_view display{};
         const HaylenStruct* next = nullptr;
@@ -52,6 +53,7 @@ class FilterClient final {
             result.delta = haylen::core::ContractValues::toC(value.delta);
             result.scroll = haylen::core::ContractValues::toC(value.scroll);
             result.precise = value.precise;
+            result.rotation = value.rotation;
             result.touch = value.touch;
             result.display = haylen::core::ContractValues::toC(value.display);
             return result;
@@ -71,6 +73,7 @@ class FilterClient final {
             result.delta = haylen::core::ContractValues::fromC(value.delta);
             result.scroll = haylen::core::ContractValues::fromC(value.scroll);
             result.precise = value.precise;
+            result.rotation = value.rotation;
             result.touch = value.touch;
             result.display = haylen::core::ContractValues::fromC(value.display);
             result.next = value.header.next;

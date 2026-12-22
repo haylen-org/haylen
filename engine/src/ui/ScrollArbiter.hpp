@@ -49,6 +49,9 @@ class ScrollArbiter final {
 
     void addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase) noexcept;
 
+    // Adds the steps that the crown or the bezel of a watch turned, positive clockwise, which scroll as steps of a wheel that move the content forward while they turn clockwise. Its gesture goes to the innermost vertical area at the center of the window that can move that way, since a watch has no pointer.
+    void addRotary(float steps) noexcept;
+
     // Starts a frame once the pointer frame of the UI has read the inputs of the frame, and settles the gestures from the areas of the frame before.
     void beginFrame(float seconds, const PointerFrame& frame);
 
@@ -57,8 +60,8 @@ class ScrollArbiter final {
         return wheel;
     }
 
-    // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`.
-    [[nodiscard]] AxisWheel takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered);
+    // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`, `hovered` says whether the pointer is over the area and nothing covers it, and `centered` whether the center of the window is.
+    [[nodiscard]] AxisWheel takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered);
 
     // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`.
     [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal);
@@ -118,6 +121,7 @@ class ScrollArbiter final {
         double position = 0.0;
         double maximum = 0.0;
         bool hovered = false;
+        bool centered = false;
     };
 
     // An area that scrolls under a dragged item, as it registered in a frame.
@@ -180,6 +184,8 @@ class ScrollArbiter final {
     bool touched = false;
     bool lifted = false;
     bool pendingPhased = false;
+    bool pendingRotary = false;
+    bool rotary = false;
     bool fingers = false;
     bool phased = false;
     bool gesture = false;

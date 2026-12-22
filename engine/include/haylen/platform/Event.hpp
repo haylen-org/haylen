@@ -58,6 +58,7 @@ struct Event {
         WindowDetached,
         TextCommand,
         TextAutofilled,
+        Rotary,
     };
 
     // The phase of the gesture a scroll belongs to, for precise devices that report one, such as the trackpads of macOS and the two-finger swipes of touchpads on Android 14 and later: the fingers touch the device, move and leave it, and the momentum that the system adds once they left arrives in its own phase. Wheels and the other precise devices report none.
@@ -100,6 +101,8 @@ struct Event {
     math::Vec2 scroll{};
     bool preciseScroll = false;
     ScrollPhase scrollPhase = ScrollPhase::None;
+    // How far a rotary input turned, such as the crown or the bezel of a watch, in steps of the device, with positive values clockwise.
+    float rotation = 0.0F;
     std::array<TouchPoint, kMaxTouchPoints> touches{};
     std::size_t touchCount = 0;
 
@@ -126,7 +129,7 @@ struct Event {
     // The display that a plugin provides and that received the input, such as the car display of CarPlay, or an empty text for the window of the app. The input of such a display reaches the app with the input of the window, its keys join the keyboard and its pointer keeps positions in the points of its display.
     std::string display{};
 
-    // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, the pointer entering or leaving the window, touches and the edits of native text fields. Every other event is a fact of the window or the system, which the engine publishes on its event bus.
+    // Returns whether the event is player input: keys, text, mouse buttons, movement and scrolling, the pointer entering or leaving the window, touches, rotary input and the edits of native text fields. Every other event is a fact of the window or the system, which the engine publishes on its event bus.
     [[nodiscard]] bool isInput() const noexcept {
         switch (type) {
         case Type::KeyDown:
@@ -146,6 +149,7 @@ struct Event {
         case Type::TextAction:
         case Type::TextCommand:
         case Type::TextAutofilled:
+        case Type::Rotary:
             return true;
         default:
             return false;
@@ -182,8 +186,8 @@ struct Event {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::Event::Type> : EnumTable<haylen::platform::Event::Type> {
-    static constexpr std::array<Entry, 34> kNames{{
-        {"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}, {"textAutofilled", Value::TextAutofilled},
+    static constexpr std::array<Entry, 35> kNames{{
+        {"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"resized", Value::Resized}, {"suspended", Value::Suspended}, {"resumed", Value::Resumed}, {"focusGained", Value::FocusGained}, {"focusLost", Value::FocusLost}, {"quitRequested", Value::QuitRequested}, {"lowMemory", Value::LowMemory}, {"textEdited", Value::TextEdited}, {"textAction", Value::TextAction}, {"keyboardChanged", Value::KeyboardChanged}, {"networkChanged", Value::NetworkChanged}, {"interruptionBegan", Value::InterruptionBegan}, {"interruptionEnded", Value::InterruptionEnded}, {"windowMoved", Value::WindowMoved}, {"displaysChanged", Value::DisplaysChanged}, {"outputChanged", Value::OutputChanged}, {"audioServicesReset", Value::AudioServicesReset}, {"windowAttached", Value::WindowAttached}, {"windowDetached", Value::WindowDetached}, {"textCommand", Value::TextCommand}, {"textAutofilled", Value::TextAutofilled}, {"rotary", Value::Rotary},
     }};
 };
 

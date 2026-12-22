@@ -11,6 +11,7 @@
 #include "runtime/Player.hpp"
 #include "runtime/android/Gamepads.hpp"
 #include "runtime/android/MouseWheel.hpp"
+#include "runtime/android/RotaryInput.hpp"
 
 namespace haylen::platform::android {
 
@@ -43,7 +44,7 @@ void InputEvents::enableAxes() {
 }
 
 void InputEvents::dispatchMotion(const GameActivityMotionEvent& event, Gamepads& gamepads) {
-    if (gamepads.handleMotion(event) || MouseWheel::handleEvent(event) || dispatchHover(event)) {
+    if (gamepads.handleMotion(event) || RotaryInput::handleEvent(event) || MouseWheel::handleEvent(event) || dispatchHover(event)) {
         return;
     }
 

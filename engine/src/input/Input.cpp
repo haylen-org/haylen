@@ -111,6 +111,9 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
     case platform::Event::Type::MouseScroll:
         mouseScroll += event.preciseScroll ? event.scroll / kPointsPerLine : event.scroll;
         break;
+    case platform::Event::Type::Rotary:
+        rotary += event.rotation;
+        break;
     case platform::Event::Type::MouseEnter:
         mouseInside = true;
         break;
@@ -316,6 +319,7 @@ void Input::endFrame() {
     mouseDelta = {};
     mouseRawDelta = {};
     mouseScroll = {};
+    rotary = 0.0F;
 
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
         std::erase_if(*owner, [](const Touch& touch) { return !touch.isActive(); });

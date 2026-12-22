@@ -34,7 +34,7 @@ class VirtualInput;
 // Maps named gameplay actions to devices in definition order. Buttons report edges, axes report [-1, 1] and vectors report a length up to 1.
 class ActionMap final {
   public:
-    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick. Its modifiers shape what it reads: the dead zone drops what stays under it and stretches the rest back over the whole range, the scale multiplies the result and a stick turns the sign of its x or y axis.
+    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `rotary:clockwise`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick, and the rotary input reads the steps that the crown or the bezel of a watch turned one way in the frame, up to one. Its modifiers shape what it reads: the dead zone drops what stays under it and stretches the rest back over the whole range, the scale multiplies the result and a stick turns the sign of its x or y axis.
     struct Binding {
         enum class Source : std::uint8_t {
             Key,
@@ -44,6 +44,7 @@ class ActionMap final {
             GamepadStick,
             Tilt,
             TiltStick,
+            Rotary,
             VirtualButton,
             VirtualStick,
             Control,
@@ -57,8 +58,15 @@ class ActionMap final {
             Axis,
             Stick,
             Tilt,
+            Rotary,
             Virtual,
             VirtualStick,
+        };
+
+        // The way of a `rotary:` binding, which `direction` holds as 1 for clockwise.
+        enum class Turn : std::uint8_t {
+            Clockwise,
+            CounterClockwise,
         };
 
         // The stick of a `stick:` binding: one of the two sticks of a gamepad or the tilt of a gamepad as a whole stick.
@@ -402,16 +410,21 @@ class ActionMap final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::input::ActionMap::Binding::Prefix> : EnumTable<haylen::input::ActionMap::Binding::Prefix> {
-    static constexpr std::array<Entry, 8> kNames{{
+    static constexpr std::array<Entry, 9> kNames{{
         {"key", Value::Key},
         {"mouse", Value::Mouse},
         {"button", Value::Button},
         {"axis", Value::Axis},
         {"stick", Value::Stick},
         {"tilt", Value::Tilt},
+        {"rotary", Value::Rotary},
         {"virtual", Value::Virtual},
         {"virtualStick", Value::VirtualStick},
     }};
+};
+
+template <> struct EnumNames<haylen::input::ActionMap::Binding::Turn> : EnumTable<haylen::input::ActionMap::Binding::Turn> {
+    static constexpr std::array<Entry, 2> kNames{{{"clockwise", Value::Clockwise}, {"counterClockwise", Value::CounterClockwise}}};
 };
 
 template <> struct EnumNames<haylen::input::ActionMap::Binding::Stick> : EnumTable<haylen::input::ActionMap::Binding::Stick> {

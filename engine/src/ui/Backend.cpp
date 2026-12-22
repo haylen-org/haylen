@@ -210,6 +210,11 @@ void Backend::handleMouse(const PointerEvent& event) {
         break;
     }
     case Kind::Wheel: {
+        if (event.rotation != 0.0F) {
+            scrollArbiter->addRotary(event.rotation);
+            break;
+        }
+
         // Shift turns a wheel that only scrolls up and down sideways, as macOS does for every app.
         const bool sideways = !event.preciseScroll && event.modifiers.shift && event.scroll.x == 0.0F;
         scrollArbiter->addWheel(sideways ? math::Vec2{event.scroll.y, 0.0F} : event.scroll, event.preciseScroll, event.scrollPhase);

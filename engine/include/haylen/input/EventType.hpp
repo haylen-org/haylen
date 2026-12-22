@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `fc053de58187b59b245a8ce3b7c23c5ce3e75e4efb8c250c56d863ef58c1b4cf`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `10e7f9697617a565f55684a61e43c868666c0d8c1bb2a70e4efca5b302854c51`.
 #pragma once
 
 #include <array>
@@ -22,6 +22,7 @@ enum class EventType : std::uint32_t {
     TouchMoved,
     TouchEnded,
     TouchCancelled,
+    Rotary,
 };
 
 } // namespace haylen::input
@@ -29,7 +30,7 @@ enum class EventType : std::uint32_t {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::input::EventType> : EnumTable<haylen::input::EventType> {
-    static constexpr std::array<Entry, 13> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}}};
+    static constexpr std::array<Entry, 14> kNames{{{"keyDown", Value::KeyDown}, {"keyUp", Value::KeyUp}, {"character", Value::Character}, {"mouseDown", Value::MouseDown}, {"mouseUp", Value::MouseUp}, {"mouseMove", Value::MouseMove}, {"mouseScroll", Value::MouseScroll}, {"mouseEnter", Value::MouseEnter}, {"mouseLeave", Value::MouseLeave}, {"touchBegan", Value::TouchBegan}, {"touchMoved", Value::TouchMoved}, {"touchEnded", Value::TouchEnded}, {"touchCancelled", Value::TouchCancelled}, {"rotary", Value::Rotary}}};
 };
 
 } // namespace haylen::core

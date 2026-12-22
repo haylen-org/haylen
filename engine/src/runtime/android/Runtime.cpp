@@ -36,6 +36,7 @@
 #include "runtime/android/MouseWheel.hpp"
 #include "runtime/android/Outputs.hpp"
 #include "runtime/android/Plugins.hpp"
+#include "runtime/android/RotaryInput.hpp"
 #include "runtime/android/Services.hpp"
 #include "runtime/android/TextInput.hpp"
 
@@ -309,6 +310,7 @@ void Runtime::run() {
     parts.activity->holdSplashScreen();
     Gamepads::enableAxes();
     MouseWheel::enableAxes();
+    RotaryInput::enableAxes();
     InputEvents::enableAxes();
 
     // The audio library of the engine plays through the audio device of Android, the activity closes after a failure that no app recovers from, and the debugger may halt the frame thread, which runs apart from the UI thread of the activity.

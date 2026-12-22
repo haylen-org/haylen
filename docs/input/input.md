@@ -452,6 +452,38 @@ scene.push({
 })
 ```
 
+### Rotary input
+
+The crown and the bezel of a watch are rotary inputs. Each turn reaches the app in steps of the device, positive clockwise, and [`input.rotary()`](../lua-api/input.md#inputrotary) returns the steps of the frame. On Android, the engine reads every rotary encoder that the system reports. A device without one reads `0`.
+
+- The bindings `rotary:clockwise` and `rotary:counterClockwise` give an action the steps of the frame in one direction, up to `1`. So a turn moves an axis action by how far it turns, and holds a button action down while it goes on.
+- The UI scrolls with it the way it scrolls with the steps of a wheel. A watch has no pointer, so a turn goes to the innermost vertical area at the center of the window that nothing covers there. A clockwise turn moves the content forward, as the system lists of a watch do.
+- The listeners of `input.on('rotary')` hear each turn with its `rotation`, and the error screen scrolls with it too.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+-- Each turn of the crown shows the next or the previous page of a workout.
+input.loadActions({actions = {
+    {name = 'nextPage', type = 'button', bindings = {'rotary:clockwise', 'key:right'}},
+    {name = 'previousPage', type = 'button', bindings = {'rotary:counterClockwise', 'key:left'}},
+}})
+
+scene.push({
+    enter = function(self)
+        self.page = 1
+    end,
+    update = function(self, dt)
+        if input.pressed('nextPage') then
+            self.page = self.page + 1
+        elseif input.pressed('previousPage') then
+            self.page = math.max(1, self.page - 1)
+        end
+    end,
+})
+```
+
 ### Gamepad motion
 
 Some gamepads carry motion sensors, such as the Siri Remote of the Apple TV and the DualSense, DualShock 4 and Switch Pro controllers. The accelerometer measures the push that holds the gamepad up, which tells which way gravity pulls, plus every shake. The gyroscope measures how fast the gamepad turns. The attitude is the orientation that the system fuses from both, on the controllers of Apple platforms. Games read them to roll a ball by tilting the remote, to steer by leaning the controller and to aim with small turns of the hands.

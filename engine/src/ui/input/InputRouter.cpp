@@ -62,6 +62,7 @@ PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent
         .scroll = event.scroll,
         .preciseScroll = event.preciseScroll,
         .scrollPhase = event.scrollPhase,
+        .rotation = event.rotation,
     };
 
     // A pen that hovers above the screen arrives as the mouse, with what it reports in the event.
@@ -119,6 +120,7 @@ bool InputRouter::handle(const platform::Event& event) {
         return handle(makePointer(event, kind, PointerEvent::Device::Mouse, 0, event.position));
     }
     case Type::MouseScroll:
+    case Type::Rotary:
         return !event.fromTouch && handle(makePointer(event, Kind::Wheel, PointerEvent::Device::Mouse, 0, lastPlace));
     case Type::MouseEnter:
         return !event.fromTouch && handle(makePointer(event, Kind::Enter, PointerEvent::Device::Mouse, 0, lastPlace));

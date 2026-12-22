@@ -2135,7 +2135,8 @@
             {"name": "windowAttached", "documentation": "The app took a window."},
             {"name": "windowDetached", "documentation": "The app lost its window, which a later event gives back."},
             {"name": "textCommand", "documentation": "The person picked a command of the edit menu of the system."},
-            {"name": "textAutofilled", "documentation": "The system filled a field of a form with a value that it keeps, such as a saved password, whether or not the field was editing."}
+            {"name": "textAutofilled", "documentation": "The system filled a field of a form with a value that it keeps, such as a saved password, whether or not the field was editing."},
+            {"name": "rotary", "documentation": "The rotary input of the device turned, such as the crown or the bezel of a watch."}
           ]
         },
         {
@@ -2206,6 +2207,7 @@
             {"name": "scroll", "type": "vec2", "documentation": "How far a scroll moves, with positive values for scrolling up and to the left, in points of the screen while `preciseScroll` is set and in steps of a wheel otherwise."},
             {"name": "preciseScroll", "type": "bool", "documentation": "Whether a precise device, such as a trackpad, scrolls."},
             {"name": "scrollPhase", "type": "enum<Displays.ScrollPhase>", "documentation": "The phase of the gesture of the scroll."},
+            {"name": "rotation", "type": "f32", "documentation": "How far a rotary input turned, in steps of the device, positive clockwise."},
             {"name": "touches", "type": "list<struct<TouchPoint>>", "documentation": "The fingers on the screen of a touch event, at most 10."},
             {"name": "field", "type": "u64", "documentation": "The text field of a text event."},
             {"name": "revision", "type": "u64", "documentation": "The revision of the text of the field that a `textEdited` event reports."},

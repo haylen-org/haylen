@@ -53,6 +53,8 @@ struct PointerEvent {
     math::Vec2 scroll{};
     bool preciseScroll = false;
     platform::Event::ScrollPhase scrollPhase = platform::Event::ScrollPhase::None;
+    // How far the crown or the bezel of a watch turned, in steps of the device with positive values clockwise, for a wheel that a rotary input turns, which scrolls the area at the center of the window.
+    float rotation = 0.0F;
 
     // What a pen reports besides its place, and whether it hovers above the screen without touching it. The mouse and fingers leave them at rest.
     platform::Pen pen{};

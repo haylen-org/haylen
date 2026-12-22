@@ -786,6 +786,23 @@ TEST_F(InputTest, HandsTheInputThatTheAppEmitsToTheNextFrame) {
     EXPECT_EQ(lua("local x, y = input.mousePosition() return tostring(input.keyDown('a')) .. ' ' .. tostring(input.mouseDown('right')) .. ' ' .. x .. ',' .. y"), "true true 200.0,100.0");
 }
 
+// The turns of a crown or a bezel add up within a frame, reach the listeners of "rotary" and end with the frame.
+TEST_F(InputTest, ReadsTheTurnsOfTheRotaryInput) {
+    fixture.runLua("turns = {} input.on('rotary', function(e) turns[#turns + 1] = e.rotation end)");
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Rotary, .rotation = 0.5F});
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Rotary, .rotation = 0.25F});
+    EXPECT_EQ(lua("return input.rotary()"), "0.75");
+
+    fixture.frames(1);
+    EXPECT_EQ(lua("return table.concat(turns, '|') .. ' ' .. input.rotary()"), "0.5|0.25 0.0");
+
+    fixture.runLua("input.emit({{type = 'rotary', rotation = -1}})");
+    fixture.frames(1);
+    EXPECT_EQ(lua("return turns[3]"), "-1.0");
+    EXPECT_NE(lua("input.emit({{type = 'rotary', rotation = 1 / 0}})").find("are finite numbers."), std::string::npos);
+    EXPECT_NE(lua("input.emit({{type = 'rotary', x = 1}})").find("The input \"rotary\" takes no field \"x\"."), std::string::npos);
+}
+
 // A list with a mistake posts none of its inputs, and the error names the mistake.
 TEST_F(InputTest, RefusesTheInputThatTheAppEmitsWithAMistake) {
     fixture.runLua("heard = 0 input.on('keyDown', function() heard = heard + 1 end)");

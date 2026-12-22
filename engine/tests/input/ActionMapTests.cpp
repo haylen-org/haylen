@@ -188,6 +188,33 @@ TEST_F(ActionMapTest, PressThresholdDecidesWhenAnActionIsDown) {
     EXPECT_TRUE(actions.isPressed("aim"));
 }
 
+// The crown or the bezel of a watch turns an axis by the steps of the frame in each way, up to one, and the turn ends with the frame.
+TEST_F(ActionMapTest, TheRotaryInputTurnsAnAxisByTheStepsOfTheFrame) {
+    ActionMap actions;
+    actions.define({.name = "zoom", .type = ActionMap::Action::Type::Axis, .positive = {test::ActionBindings::parse("rotary:clockwise")}, .negative = {test::ActionBindings::parse("rotary:counterClockwise")}});
+    EXPECT_EQ(test::ActionBindings::parse("rotary:counterClockwise").toString(), "rotary:counterClockwise");
+    EXPECT_FALSE(ActionMap::Binding::parse("rotary:left").has_value());
+
+    Input input;
+    VirtualInput virtualInput;
+    const graphics::Viewport viewport = makeIdentityViewport();
+    input.handleEvent({.type = platform::Event::Type::Rotary, .rotation = 0.25F}, viewport);
+    input.handleEvent({.type = platform::Event::Type::Rotary, .rotation = 0.25F}, viewport);
+    actions.update(input, virtualInput, false);
+    EXPECT_NEAR(input.getRotary(), 0.5F, 1e-5F);
+    EXPECT_NEAR(actions.getValue("zoom"), 0.5F, 1e-5F);
+
+    input.endFrame();
+    input.handleEvent({.type = platform::Event::Type::Rotary, .rotation = -3.0F}, viewport);
+    actions.update(input, virtualInput, false);
+    EXPECT_NEAR(actions.getValue("zoom"), -1.0F, 1e-5F);
+
+    input.endFrame();
+    actions.update(input, virtualInput, false);
+    EXPECT_EQ(input.getRotary(), 0.0F);
+    EXPECT_EQ(actions.getValue("zoom"), 0.0F);
+}
+
 TEST_F(ActionMapTest, BlockedInputHoldsEveryControlUntilItIsReleased) {
     ActionMap actions;
     actions.define({.name = "key", .type = ActionMap::Action::Type::Button, .bindings = {test::ActionBindings::parse("key:p")}});
