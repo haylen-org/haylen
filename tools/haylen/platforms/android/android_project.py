@@ -231,6 +231,7 @@ class AndroidProject:
             "NATIVE_ARGUMENTS": self.native_arguments(),
             "NATIVE_BUILD": self.native_build(),
             "ASSET_PACKS": AndroidProject.asset_packs(packs),
+            "DESUGARING": self.desugaring(),
             "DEPENDENCIES": self.dependencies(),
             "APPLIED_PLUGINS": "".join(f"\napply(plugin = {kotlin(identifier)})" for identifier, _ in self.plugins.gradle_plugins),
         }
@@ -286,7 +287,16 @@ class AndroidProject:
         if AndroidManifestFile.opens_app(self.product):
             lines.append(f'    implementation("dev.haylen:{AndroidProject.LINKS_LIBRARY}:{version}")')
         lines += [f"    implementation(project({AndroidTemplate.kotlin(':' + identifier)}))" for identifier, _ in self.plugins.modules]
+        if self.plugins.desugaring:
+            library = f"com.android.tools:desugar_jdk_libs:{AndroidContributions.version('desugarJdkLibs')}"
+            lines.append(f"    coreLibraryDesugaring({AndroidTemplate.kotlin(library)})")
         return "\n".join(lines)
+
+    def desugaring(self) -> str:
+        """Turns on the desugaring of the core library of Java when a plugin asks for it through its contribution."""
+        if not self.plugins.desugaring:
+            return ""
+        return "\n        // A plugin of the app calls APIs of the core library of Java that older Android versions lack, which the desugaring brings.\n        isCoreLibraryDesugaringEnabled = true"
 
     def local_properties(self) -> str:
         """The Android SDK and the CMake of this machine, which the native build of Gradle takes instead of an older CMake of the Android SDK."""

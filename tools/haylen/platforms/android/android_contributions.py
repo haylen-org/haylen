@@ -29,6 +29,7 @@ class AndroidContributions:
     MANIFEST = "android.manifest"
     AUTOMOTIVE_USES = "android.automotiveUses"
     PERMISSIONS = "android.permissions"
+    DESUGARING = "android.coreLibraryDesugaring"
     # What a car shows of an app, which the descriptor of Android Auto and Android Automotive OS names.
     AUTOMOTIVE_KINDS = ("media", "template", "notification")
     SECTION = "android"
@@ -147,6 +148,14 @@ class AndroidContributions:
                 (),
                 MergeMode.ACCUMULATE,
                 'Permissions of the manifest of the app that the plugin needs, each a name or an object with its name and maxSdkVersion, which "platforms.android.manifest.removedPermissions" of the app removes like any other.',
+            ),
+            (
+                AndroidContributions.DESUGARING,
+                {},
+                (),
+                (),
+                MergeMode.ACCUMULATE,
+                "Turns on the desugaring of the core library of Java in the app module, which an SDK of the plugin that calls newer Java APIs on older Android versions needs, with the library desugar_jdk_libs at the version that the engine pins.",
             ),
         )
         types = {

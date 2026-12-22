@@ -17,7 +17,7 @@ from haylen.resolution.parameter_substitution import ParameterSubstitution
 
 @dataclass(frozen=True)
 class AndroidPluginParts:
-    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the Android part of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
+    """What the plugins of an app bring to its Android project, from their merged contributions: the library module of each plugin, which the project holds at `plugins/<id>/` as the Gradle project `:<id>` and which reaches the modules of the plugins it depends on through the dependencies that the backend adds to its build script, the Maven repositories of their SDKs, the Gradle plugins that the app module applies, whether the app module desugars the core library of Java, the manifest placeholders, the files they place in the project, the packs that one of them delivers from Google Play and `haylen-plugins.json`, which names the plugins whose classes the runtime loads when the process starts, with the class that the Android part of each one names. The runtime never reads `haylen.json` or a `plugin.json` for them, which a protected release keeps inside its encrypted app domain."""
 
     PLUGINS_FILE = f"app/src/main/assets/{PluginList.FILE}"
     MODULES = "plugins"
@@ -29,6 +29,7 @@ class AndroidPluginParts:
     module_dependencies: tuple[tuple[str, tuple[str, ...]], ...]
     repositories: tuple[str, ...]
     gradle_plugins: tuple[tuple[str, str], ...]
+    desugaring: bool
     placeholders: tuple[tuple[str, str], ...]
     project_files: tuple[tuple[str, Path], ...]
     pack_delivery: MergedContribution | None
@@ -64,6 +65,7 @@ class AndroidPluginParts:
             module_dependencies=module_dependencies,
             repositories=tuple(str(contribution.field("url")) for contribution in project.of_type(AndroidContributions.MAVEN_REPOSITORY)),
             gradle_plugins=tuple((str(contribution.field("id")), str(contribution.field("version"))) for contribution in project.of_type(AndroidContributions.GRADLE_PLUGIN)),
+            desugaring=bool(project.of_type(AndroidContributions.DESUGARING)),
             placeholders=tuple(
                 (str(contribution.field("name")), ParameterSubstitution.text(contribution.field("value"))) for contribution in project.of_type(AndroidContributions.MANIFEST_PLACEHOLDER)
             ),

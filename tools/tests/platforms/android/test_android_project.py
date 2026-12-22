@@ -11,6 +11,7 @@ from haylen.core.errors.invalid_contribution_error import InvalidContributionErr
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.model.xr_runtime import XrRuntime
+from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
 from tests.platforms.android.android_fixture import AndroidFixture
@@ -246,6 +247,29 @@ class AndroidProjectTest:
             ("car-app", 'The parameter "category" is "navigation".', True),
             ("car-app", 'The parameter "category" is "navigation" and the parameter "cluster" is true.', False),
         ]
+
+    def test_a_plugin_turns_on_the_desugaring_of_the_core_library_at_the_version_that_the_engine_pins(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        app = fixture.app({"plugins": {"online": {}}})
+        fixture.plugin(app, "online", {"contributions": [{"type": "android.coreLibraryDesugaring", "platforms": ["android"]}]})
+        resolved = fixture.resolve(app)
+        project = fixture.prepare(resolved).project
+        script = (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        verification = (project / "gradle" / "verification-metadata.xml").read_text(encoding="utf-8")
+        version = AndroidContributions.version("desugarJdkLibs")
+
+        assert "        isCoreLibraryDesugaringEnabled = true" in script
+        assert f'    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:{version}")' in script
+        assert f'<component group="com.android.tools" name="desugar_jdk_libs" version="{version}">' in verification
+        assert f'<component group="com.android.tools" name="desugar_jdk_libs_configuration" version="{version}">' in verification
+        assert [contribution.owners for contribution in resolved.primary.of_type(AndroidContributions.DESUGARING)] == [("online",)]
+
+    def test_an_app_without_a_plugin_that_asks_for_it_has_no_desugaring(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        script = (fixture.prepare(fixture.resolve(fixture.app({}))).project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
+        assert "Desugaring" not in script
+        assert "desugar_jdk_libs" not in script
 
     def test_an_app_without_plugins_declares_only_the_normal_permissions_of_the_engine(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
