@@ -1055,7 +1055,7 @@ struct Renderer3D::State {
     };
 
     // The bits of the pipeline bits past the variant of the program: whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
-    static constexpr std::uint32_t kLayoutBits = 0x1FF00U;
+    static constexpr std::uint64_t kLayoutBits = 0x1FF00U;
 
     // The pipelines of the G-buffer, of the depth prepass, of the shadow maps and of the revealage live with the surface shader under keys past those of the pipelines of the views.
     static constexpr std::uint64_t kSurfaceKey = 1ULL << 40U;
