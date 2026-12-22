@@ -316,6 +316,16 @@ class Renderer3DTest : public ::testing::Test {
         return fixture.engine().getService<graphics3d::Renderer3D>();
     }
 
+    // The debug groups around each pass of the last frame, in the order of the passes.
+    [[nodiscard]] std::vector<std::string> getPassGroups() {
+        std::vector<std::string> groups;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            groups.push_back(pass.groups);
+        }
+
+        return groups;
+    }
+
     [[nodiscard]] gpu::NullDevice& getGpu() {
         return fixture.device().getGpu();
     }
@@ -1356,6 +1366,25 @@ TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A capture of the GPU shows the frame of 3D by its parts: the passes of a view stand in the groups of its steps, each effect in a group of its name, and the screen in its own group.
+TEST_F(Renderer3DTest, NamesThePassesOfAViewByItsStepsInTheDebugGroupsOfTheFrame) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    camera.effects = {"ambientOcclusion"};
+    camera.post.effects = {{"bloom"}};
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const std::vector<std::string> groups = getPassGroups();
+    ASSERT_FALSE(groups.empty());
+    for (const std::string_view group : {"haylen-view3d/haylen-shadows3d", "haylen-view3d/haylen-gbuffer3d", "haylen-view3d/haylen-effects3d/ambientOcclusion", "haylen-view3d/haylen-surfaces3d", "haylen-view3d/haylen-post3d/bloom"}) {
+        EXPECT_NE(std::ranges::find(groups, group), groups.end()) << group;
+    }
+
+    EXPECT_EQ(groups.back(), "haylen-screen");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

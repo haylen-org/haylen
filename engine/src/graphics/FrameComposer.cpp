@@ -35,6 +35,13 @@ struct FrameComposer::State {
         std::size_t entryEnd = 0;
     };
 
+    // A debug group, whether it was pushed inside a pass and whether the device has it, which a group pushed between passes gets once a pass begins.
+    struct DebugGroup {
+        std::string_view name;
+        bool inPass = false;
+        bool pushed = false;
+    };
+
     struct Presentation {
         RenderTarget target;
         int surface = 0;
@@ -84,6 +91,7 @@ struct FrameComposer::State {
     std::vector<std::size_t> closedCaptures;
     std::vector<Presentation> presentations;
     std::vector<gpu::Device::ImageWrite> imageWrites;
+    std::vector<DebugGroup> debugGroups;
 
     // The image the screen draws into while an entry reads what lies under it, and the image of the visible area that the frame reads back, with the reads it answers and the ones that wait for the next frame.
     RenderTarget screenImage;
@@ -248,6 +256,7 @@ void FrameComposer::addImageWrite(const gpu::Device::ImageWrite& write) {
 }
 
 void FrameComposer::beginPass(const gpu::Device::PassDesc& desc) {
+    pushPendingGroups();
     state->device.getGpu().beginPass(desc);
     state->passOpen = true;
 }
@@ -259,6 +268,42 @@ void FrameComposer::endPass() {
 
 bool FrameComposer::isPassOpen() const noexcept {
     return state->passOpen;
+}
+
+void FrameComposer::pushDebugGroup(std::string_view name) {
+    State& current = *state;
+    current.debugGroups.push_back({.name = name, .inPass = current.passOpen, .pushed = current.passOpen});
+    if (current.passOpen) {
+        current.device.getGpu().pushDebugGroup(name);
+    }
+}
+
+void FrameComposer::popDebugGroup() {
+    State& current = *state;
+    if (current.debugGroups.empty()) {
+        throw std::logic_error("The \"popDebugGroup\" call of the frame composer has no matching \"pushDebugGroup\".");
+    }
+
+    const State::DebugGroup group = current.debugGroups.back();
+    if (group.inPass != current.passOpen) {
+        const std::string_view opened = group.inPass ? "inside a pass" : "between passes";
+        const std::string_view closes = group.inPass ? "between passes" : "inside a pass";
+        throw std::logic_error(std::format("The debug group \"{}\" opened {} and cannot close {}. Close every debug group where it opened.", group.name, opened, closes));
+    }
+
+    current.debugGroups.pop_back();
+    if (group.pushed) {
+        current.device.getGpu().popDebugGroup();
+    }
+}
+
+void FrameComposer::pushPendingGroups() {
+    for (State::DebugGroup& group : state->debugGroups) {
+        if (!group.pushed) {
+            state->device.getGpu().pushDebugGroup(group.name);
+            group.pushed = true;
+        }
+    }
 }
 
 void FrameComposer::endFrame(bool transparent) {
@@ -280,21 +325,43 @@ void FrameComposer::endFrame(bool transparent) {
         }
 
         renderPresentations();
+        if (!current.debugGroups.empty()) {
+            throw std::logic_error(std::format("The debug group \"{}\" is still open as the frame ends. Pop every debug group in the frame that pushed it.", current.debugGroups.back().name));
+        }
+
         current.submitting = false;
         current.device.getGpu().commit();
     } catch (...) {
-        // A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the pass and the frame end before the error goes on and the next frame starts clean.
-        if (current.passOpen) {
-            endPass();
-        }
-
-        if (current.submitting) {
-            current.submitting = false;
-            current.device.getGpu().commit();
-        }
-
-        finishFrame();
+        closeFailedFrame();
         throw;
+    }
+
+    finishFrame();
+}
+
+// A draw can still fail inside a pass, such as a material whose program the GPU device rejects, so the groups and the pass close and the frame ends before the error goes on, and the next frame starts clean. The groups of the pass close before it ends and the others after it.
+void FrameComposer::closeFailedFrame() {
+    State& current = *state;
+    gpu::Device& gpu = current.device.getGpu();
+    while (!current.debugGroups.empty() && current.debugGroups.back().inPass) {
+        current.debugGroups.pop_back();
+        gpu.popDebugGroup();
+    }
+
+    if (current.passOpen) {
+        endPass();
+    }
+
+    for (auto group = current.debugGroups.rbegin(); group != current.debugGroups.rend(); ++group) {
+        if (group->pushed) {
+            gpu.popDebugGroup();
+        }
+    }
+
+    current.debugGroups.clear();
+    if (current.submitting) {
+        current.submitting = false;
+        gpu.commit();
     }
 
     finishFrame();
@@ -357,11 +424,13 @@ void FrameComposer::renderOffscreen() {
 
 void FrameComposer::renderCapture(std::size_t index) {
     const State::Capture& capture = state->captures[index];
+    pushDebugGroup("haylen-capture");
     beginImagePass(capture.target, capture.clear.getPremultiplied());
     FramePass pass = makeImagePass(capture.target, false);
     pass.destination = index + 1;
     compositeEntries(pass.destination, pass);
     endPass();
+    popDebugGroup();
 }
 
 // The frame of an opaque window clears its alpha to 1 and never writes it, whatever the clear color and the blends of the app, unless the frame cuts shapes out of the window, and a transparent window holds premultiplied colors. A screen whose entries read what lies under them, or whose swapchain takes encoded colors of Display P3, draws into its image first, and the swapchain pass copies that image, then the image of a frame read back covers the visible area.
@@ -371,6 +440,7 @@ void FrameComposer::renderScreen(bool transparent) {
     const bool writesAlpha = transparent || current.cutsWindow;
     const bool reads = std::ranges::any_of(current.sources, [](const FrameSource* source) { return source != nullptr && source->readsScreen(); });
     const bool imaged = reads || current.convertsToDisplayP3;
+    pushDebugGroup("haylen-screen");
     if (imaged) {
         const math::Vec2 size = current.viewport.getFramebufferSize();
         const int width = std::max(1, static_cast<int>(std::lround(size.x)));
@@ -404,6 +474,7 @@ void FrameComposer::renderScreen(bool transparent) {
     }
 
     endPass();
+    popDebugGroup();
 }
 
 // Each presented image covers the largest area of its aspect that fits in the middle of its surface, sampled from its pixels as they are when it fits them one to one.

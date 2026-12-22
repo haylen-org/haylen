@@ -355,6 +355,7 @@ void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color 
     record.masks.clear();
     record.draws = 0;
     record.instances = 0;
+    record.groups.assign(groupPath);
 }
 
 void NullDevice::beginPass(const PassDesc& desc) {
@@ -486,6 +487,12 @@ void NullDevice::pushDebugGroup(std::string_view name) {
     }
 
     rules.pushDebugGroup(name);
+    groupStarts.push_back(groupPath.size());
+    if (!groupPath.empty()) {
+        groupPath += '/';
+    }
+
+    groupPath += name;
 }
 
 void NullDevice::popDebugGroup() {
@@ -494,11 +501,15 @@ void NullDevice::popDebugGroup() {
     }
 
     rules.popDebugGroup();
+    groupPath.resize(groupStarts.back());
+    groupStarts.pop_back();
 }
 
 void NullDevice::commit() {
     if (isLost()) {
         rules.abandonFrame();
+        groupPath.clear();
+        groupStarts.clear();
         return;
     }
 
@@ -519,6 +530,7 @@ void NullDevice::commit() {
         kept.masks.assign(made.masks.begin(), made.masks.end());
         kept.draws = made.draws;
         kept.instances = made.instances;
+        kept.groups.assign(made.groups);
     }
 
     lastFrame.imageWrites = std::exchange(currentFrame.imageWrites, 0);

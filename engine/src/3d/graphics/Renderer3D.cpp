@@ -543,6 +543,7 @@ struct Renderer3D::State {
         std::size_t lightsCut = 0;
         bool wantsShadows = false;
         std::vector<std::shared_ptr<ViewEffect3D>> effects;
+        std::vector<std::string_view> effectNames;
         std::shared_ptr<ToneEntry> tone;
 
         // The antialiasing of the view and what it reads, the jitter of the frame and of the frame before in pixels, right and down, the count of the cuts of its camera, the image that the antialiasing may write and the image that holds the light that the later steps of the view read.
@@ -1177,7 +1178,7 @@ struct Renderer3D::State {
     void prepareTarget(View& view);
     void prepareSurfaces(View& view);
     void checkEffects(const Camera3D& camera) const;
-    void findEffects(View& view, const Camera3D& camera);
+    void findEffects(View& view);
     void checkAntialiasing(const Camera3D& camera) const;
     [[nodiscard]] bool gathersSamples(const Camera3D& camera) const;
     void findAntialiasing(View& view, const Camera3D& camera);
@@ -2557,12 +2558,14 @@ template <typename Value> core::Connection Renderer3D::State::connect(typename R
 }
 
 // The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
-void Renderer3D::State::findEffects(View& view, const Camera3D& camera) {
+// The names of the effects come from the camera that the view keeps for the frame, which the debug groups of the effects name.
+void Renderer3D::State::findEffects(View& view) {
     view.effects.clear();
+    view.effectNames.clear();
     view.needs = {};
     view.outputs = {};
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    for (const std::string& name : camera.effects) {
+    for (const std::string& name : view.camera.effects) {
         const EffectEntry& entry = *effects.find(name)->second;
         if (entry.blocked) {
             continue;
@@ -2586,6 +2589,7 @@ void Renderer3D::State::findEffects(View& view, const Camera3D& camera) {
         view.outputs.reflections = view.outputs.reflections || outputs.reflections;
         view.outputs.indirect = view.outputs.indirect || outputs.indirect;
         view.effects.push_back(entry.value);
+        view.effectNames.push_back(name);
     }
 }
 
@@ -2931,7 +2935,9 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .tile = view.tile,
             .reducedMotion = reducedMotion,
         };
+        composer.pushDebugGroup(view.postEntries[index]->name);
         const PostEffect3D::Result result = view.postEffects[index]->render(input);
+        composer.popDebugGroup();
         if (view.keepsAdded && !result.additive.isValid()) {
             throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" returned no image of the light that a view whose camera clears only its depth adds to what lies behind it. Return that image with the light of the effect.", view.postEntries[index]->name));
         }
@@ -5171,8 +5177,10 @@ void Renderer3D::State::runEffects(View& view) {
         .tile = view.tile,
     };
 
-    for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
-        view.settling = effect->render(surfaces) || view.settling;
+    for (std::size_t index = 0; index < view.effects.size(); ++index) {
+        composer.pushDebugGroup(view.effectNames[index]);
+        view.settling = view.effects[index]->render(surfaces) || view.settling;
+        composer.popDebugGroup();
         ++stats.effects;
     }
 }
@@ -6273,7 +6281,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     if (view.measuresWhole) {
         view.adapted = {};
     }
-    findEffects(view, camera);
+    findEffects(view);
     findPostEffects(view);
     const bool measures = sight.capture == 0 && anchors.plan({.camera = camera, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
     view.anchorCamera = measures ? &camera : nullptr;
@@ -7573,14 +7581,23 @@ bool Renderer3D::readsScreen() const {
     return false;
 }
 
-void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
+// The passes of a view stand in the debug groups of its steps inside the group of the view, and each effect in a group of its name, so a capture of the GPU shows the frame of 3D by its parts.
+void Renderer3D::renderOffscreen(graphics::FrameComposer& composer, std::size_t entry) {
     if (entry >= State::kTransitionEntry) {
         return;
     }
 
     State::View& view = state->views[entry];
+    composer.pushDebugGroup("haylen-environments3d");
     state->environments.bake(state->frame);
+    composer.popDebugGroup();
+
+    composer.pushDebugGroup("haylen-view3d");
+    composer.pushDebugGroup("haylen-shadows3d");
     state->drawShadows(view);
+    composer.popDebugGroup();
+
+    composer.pushDebugGroup("haylen-gbuffer3d");
     state->drawSurfaces(view);
     if (view.anchorCamera != nullptr && state->stats.waitingDraws == 0) {
         state->anchors.measure({.composer = state->composer, .shaders = state->shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = state->depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = state->makeReconstruction(view)});
@@ -7588,16 +7605,25 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
 
     state->drawOutlines(view);
     state->drawPostMasks(view);
+    composer.popDebugGroup();
+
+    composer.pushDebugGroup("haylen-effects3d");
     state->runEffects(view);
+    composer.popDebugGroup();
+
+    composer.pushDebugGroup("haylen-surfaces3d");
     state->drawView(view);
+    composer.popDebugGroup();
 
     // A view of a frame that skipped draws whose pipelines still compile shows nothing, keeps no light, exposure or depth of its target from the frame and starts its history over, so the frame shows no surface missing.
     if (state->stats.waitingDraws > 0) {
         view.waiting = true;
         view.drawnFrame = 0;
+        composer.popDebugGroup();
         return;
     }
 
+    composer.pushDebugGroup("haylen-post3d");
     view.light = view.target.getTexture().getResource()->getImage();
     view.additive = state->getAdded(view);
     state->runPostEffects(view, PostEffect3D::Stage::Scene);
@@ -7610,7 +7636,10 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->runPostEffects(view, PostEffect3D::Stage::Lens);
     state->rescale(view);
     state->drawDisplay(view);
+    composer.popDebugGroup();
+
     state->drawTargetDepth(view);
+    composer.popDebugGroup();
 
     // A view whose casters of the depth of its target waited keeps its light and its history, and lands nothing in its target.
     view.waiting = state->stats.waitingDraws > 0;
@@ -8008,6 +8037,7 @@ void Renderer3D::endFrame() noexcept {
 
         view.world.reset();
         view.effects.clear();
+        view.effectNames.clear();
         view.tone.reset();
         view.antialiasing.reset();
         view.postEffects.clear();

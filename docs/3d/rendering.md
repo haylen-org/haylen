@@ -1252,6 +1252,31 @@ Each draw binds the block of its instance, the block of the lights of its view, 
 
 The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, outlines add a pass of their instances and two passes over the part of the view that they reach, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
 
+## The frame in a GPU capture
+
+A [GPU capture](../tools/developer-tools.md#gpu-captures) shows the passes of each view in the debug group `haylen-view3d`, with a group for each step of the view inside it:
+
+| Group | What its passes do |
+| --- | --- |
+| `haylen-shadows3d` | Draw the shadow tiles and the moments of the lights that cast shadows. |
+| `haylen-gbuffer3d` | Draw the thin G-buffer, the occlusion of anchors, the masks of outlines and the masks of the effects of the lens. |
+| `haylen-effects3d` | Run the effects of the screen, each in a group of its name, such as `ambientOcclusion`. |
+| `haylen-surfaces3d` | Light the surfaces of the view, then weigh and reveal its blended surfaces. |
+| `haylen-post3d` | Run the effects of the lens, each in a group of its name, such as `bloom`, then the antialiasing, the history, the exposure, the resolution scale and the display. |
+
+The bake of environments draws in the group `haylen-environments3d` before the first view, and the image of each view reaches the screen in the group `haylen-screen` of the frame. The groups follow the steps that draw in the frame, so a view without effects has no `haylen-effects3d`:
+
+```lua
+local async = require('async')
+local debug = require('haylen.debug')
+
+-- The debugger of the capture tool shows each view of the captured frame by its steps.
+async.spawn(function()
+    local capture, message = debug.captureGpuAsync({frames = 1}):await()
+    print(capture and capture.path or message)
+end)
+```
+
 ## Plugins of any language
 
 Plugins of every language that calls C reach the renderer through four services of the plugin contract, which the 3D graphics plugin provides. `haylen.graphics3d.Materials3D` makes materials under an owner from the bytes of a surface shader or a raw shader, or with the standard surface and its base color, metal, roughness, light and alpha, and sets the uniforms of their shaders by name. `haylen.graphics3d.Passes3D` adds [passes](#passes) that draw with those materials, `haylen.graphics3d.PostEffects3D` adds [post materials](#post-materials) from the bytes of a shader with their stage and passes and sets their uniforms by name, and `haylen.graphics3d.ToneMappings3D` adds [tone mappings](#tone-mappings-of-an-app) from the bytes of a shader. Each one takes a name, which a camera names in its chain or its tone mapping as it names a built-in one, and an owner, whose end takes it out of the renderer. A shader that the renderer cannot run fails the call with the sentence that says why.

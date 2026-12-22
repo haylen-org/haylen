@@ -472,13 +472,16 @@ void FrameSubmitter::writeBuffer(graphics::GpuObject<gpu::Device::Buffer>& buffe
     state.stats.uploadedBytes += data.size();
 }
 
-// Passes run in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. Captures render in the order they closed, which puts a capture inside another one before the outer one. The images of the groups of a canvas render right before it.
+// Passes run in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. Captures render in the order they closed, which puts a capture inside another one before the outer one. The images of the groups of a canvas render right before it, in the debug group of the canvas.
 void FrameSubmitter::renderOffscreen(std::size_t entry) {
     const std::size_t index = state.entryCanvases[entry];
+    composer.pushDebugGroup("haylen-canvas2d");
     for (std::size_t place = index - state.canvases[index].groups; place <= index; ++place) {
         renderFields(state.canvases[place]);
         renderCanvasOffscreen(state.canvases[place]);
     }
+
+    composer.popDebugGroup();
 }
 
 // Every point of a metaball draw adds its soft circle to the field, which covers the view of the canvas.

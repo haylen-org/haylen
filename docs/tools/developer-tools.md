@@ -455,7 +455,7 @@ There are four ways to ask for a capture:
 - The console command `gpuCapture`, with the number of frames.
 - The function [`debug.captureGpuAsync`](../lua-api/debug.md#debugcapturegpuasyncoptions) in the code of the app, such as when a test sees a wrong frame.
 
-The capture goes into the folder `gpu-captures` of the storage of the app, and the terminal prints its path. On a desktop the file is right there. From a simulator or a device, copy it out of the storage of the app with the tools of each platform, such as `xcrun simctl get_app_container` for a simulator and `adb shell run-as` for a debuggable Android app.
+The debugger shows the passes of the frame in debug groups by their parts, such as the screen, each canvas of 2D and each view of 3D with its steps and its effects, as the [3D rendering guide](../3d/rendering.md#the-frame-in-a-gpu-capture) lists. The capture goes into the folder `gpu-captures` of the storage of the app, and the terminal prints its path. On a desktop the file is right there. From a simulator or a device, copy it out of the storage of the app with the tools of each platform, such as `xcrun simctl get_app_container` for a simulator and `adb shell run-as` for a debuggable Android app.
 
 ```lua
 local async = require('async')

@@ -151,7 +151,7 @@ Inside a pass the renderer calls, in this order for each draw:
 5. `applyStencilReference` and `applyBlendColor` when the pipeline uses them.
 6. `draw(first, count, instances)`.
 
-Every device remembers what it sent last, so a binding, a pipeline or a value that does not change costs nothing. Debug groups wrap commands with `pushDebugGroup` and `popDebugGroup`, and GPU debuggers show their names.
+Every device remembers what it sent last, so a binding, a pipeline or a value that does not change costs nothing. Debug groups wrap commands with `pushDebugGroup` and `popDebugGroup`, and GPU debuggers show their names. The renderers name the parts of each frame with them through the [frame composer](rendering.md#frame-composition).
 
 ### Attachments
 

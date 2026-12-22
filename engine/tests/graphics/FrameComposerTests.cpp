@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -21,12 +22,21 @@
 
 namespace haylen::graphics {
 
-// Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, frames that fail and the counters of the composer and its sources.
+// Composes frames from the entries of several sources: their order across sources and destinations, the passes of their own before the captures that take them, the screen image of entries that read the screen, the debug groups around passes, frames that fail and the counters of the composer and its sources.
 class FrameComposerTest : public ::testing::Test {
   protected:
     // A source that records what the composer asks of it, by its name and the entry, draws nothing and counts its composites as draw calls.
     class RecordingSource final : public FrameSource {
       public:
+        // What the offscreen passes of an entry do with debug groups: nothing, a group around a pass with an empty group before it and a group inside it, the same failing inside the pass, a pop inside the pass of the group around it, or a group that the source leaves open.
+        enum class Grouping {
+            None,
+            Balanced,
+            FailsInPass,
+            PopsInPass,
+            LeavesOpen,
+        };
+
         RecordingSource(std::string sourceName, std::vector<std::string>& sharedCalls) : label(std::move(sourceName)), calls(sharedCalls) {}
 
         void beginFrame(FrameComposer&) override {
@@ -42,8 +52,11 @@ class FrameComposerTest : public ::testing::Test {
         [[nodiscard]] bool readsScreen() const override {
             return reading;
         }
-        void renderOffscreen(FrameComposer&, std::size_t entry) override {
+        void renderOffscreen(FrameComposer& frameComposer, std::size_t entry) override {
             calls.push_back(label + " offscreen " + std::to_string(entry));
+            if (grouping != Grouping::None) {
+                renderGroups(frameComposer);
+            }
         }
         void composite(FrameComposer&, std::size_t entry, const FramePass& pass) override {
             if (failing) {
@@ -63,9 +76,34 @@ class FrameComposerTest : public ::testing::Test {
 
         bool reading = false;
         bool failing = false;
+        Grouping grouping = Grouping::None;
+        RenderTarget image;
         std::size_t composites = 0;
 
       private:
+        void renderGroups(FrameComposer& frameComposer) const {
+            frameComposer.pushDebugGroup("outer");
+            frameComposer.pushDebugGroup("empty");
+            frameComposer.popDebugGroup();
+
+            const gpu::Device::ColorAttachment attachment{.image = image.getColorAttachment(0)};
+            frameComposer.beginPass({.colors = std::span(&attachment, 1), .label = "recorded-pass"});
+            if (grouping == Grouping::PopsInPass) {
+                frameComposer.popDebugGroup();
+            }
+
+            frameComposer.pushDebugGroup("inner");
+            if (grouping == Grouping::FailsInPass) {
+                throw std::runtime_error("The source failed inside its pass.");
+            }
+
+            frameComposer.popDebugGroup();
+            frameComposer.endPass();
+            if (grouping != Grouping::LeavesOpen) {
+                frameComposer.popDebugGroup();
+            }
+        }
+
         std::string label;
         std::vector<std::string>& calls;
     };
@@ -157,6 +195,63 @@ TEST_F(FrameComposerTest, EndsAFailedFrameAndLetsEverySourceDropIt) {
     composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
     composer.endFrame(false);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+// A group pushed between passes reaches the device with the next pass, so a group around no pass never shows, and the screen stands in a group of its own.
+TEST_F(FrameComposerTest, NamesThePassesByTheDebugGroupsAroundThemAndHidesGroupsWithoutPasses) {
+    const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    first.image = target;
+    first.grouping = RecordingSource::Grouping::Balanced;
+    composer.addSource(first);
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    composer.endFrame(false);
+
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 2U);
+    EXPECT_EQ(frame.passes[0].groups, "outer");
+    EXPECT_EQ(frame.passes[1].groups, "haylen-screen");
+}
+
+TEST_F(FrameComposerTest, ClosesTheDebugGroupsOfAFrameThatFailsInsideAPass) {
+    const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    first.image = target;
+    first.grouping = RecordingSource::Grouping::FailsInPass;
+    composer.addSource(first);
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    static_cast<void>(composer.addEntry(first, 0, 0));
+    EXPECT_THROW(composer.endFrame(false), std::runtime_error);
+    EXPECT_FALSE(composer.isPassOpen());
+
+    first.grouping = RecordingSource::Grouping::None;
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    composer.endFrame(false);
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].groups, "haylen-screen");
+}
+
+// A pop without a group, a pop inside a pass of a group pushed between passes and a group left open fail, and the frame after them starts without their groups.
+TEST_F(FrameComposerTest, RefusesDebugGroupsThatCloseWhereTheyDidNotOpen) {
+    const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);
+    first.image = target;
+    composer.addSource(first);
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    EXPECT_THROW(composer.popDebugGroup(), std::logic_error);
+    composer.endFrame(false);
+
+    for (const RecordingSource::Grouping grouping : {RecordingSource::Grouping::PopsInPass, RecordingSource::Grouping::LeavesOpen}) {
+        first.grouping = grouping;
+        composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+        static_cast<void>(composer.addEntry(first, 0, 0));
+        EXPECT_THROW(composer.endFrame(false), std::logic_error);
+        EXPECT_FALSE(composer.isPassOpen());
+    }
+
+    first.grouping = RecordingSource::Grouping::None;
+    composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+    composer.endFrame(false);
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].groups, "haylen-screen");
 }
 
 TEST_F(FrameComposerTest, ReportsItsCountersAndAddsTheCountersOfEverySourceByName) {

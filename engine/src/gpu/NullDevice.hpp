@@ -54,7 +54,7 @@ class NullDevice final : public Device {
     static constexpr int kProgramPoolSize = 512;
     static constexpr int kPipelinePoolSize = 2048;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the write masks of the first color of the pipelines it applied, and its draws with the instances they drew.
+    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the write masks of the first color of the pipelines it applied, its draws with the instances they drew, and the debug groups open as it began, from the outermost, joined with slashes.
     struct PassRecord {
         bool swapchain = false;
         int surface = 0;
@@ -64,6 +64,7 @@ class NullDevice final : public Device {
         std::vector<ColorMask> masks;
         int draws = 0;
         int instances = 0;
+        std::string groups;
     };
 
     // The bindings a program was made with, the bytes of its SPIR-V modules and what the rules keep of its slots.
@@ -423,6 +424,10 @@ class NullDevice final : public Device {
     FrameRecord currentFrame;
     std::size_t recordedPasses = 0;
     FrameRecord lastFrame;
+
+    // The names of the debug groups that are open, joined with slashes, and where each group starts in them.
+    std::string groupPath;
+    std::vector<std::size_t> groupStarts;
 
     // The pixels and the regions of the last call of `writeImages`, in storage that the next call reuses.
     bool recordingWrites = false;

@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/debug/StatsSource.hpp"
@@ -87,6 +88,10 @@ class FrameComposer final : public debug::StatsSource {
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
 
+    // Names the passes and draws until the matching pop in the captures and traces of GPU debuggers, such as the steps of a view of 3D, and the name stays valid until then. A group pushed inside a pass closes in it, and a group pushed between passes reaches the device with the next pass that begins, so a group around no pass never shows. A swapchain pass that keeps what the pass before it drew follows it with no group pushed or popped between them. A group left open when the frame fails closes with it. Throws `std::logic_error` for a pop without a group and for a pop of a group pushed inside a pass when no pass is open or between passes when one is.
+    void pushDebugGroup(std::string_view name);
+    void popDebugGroup();
+
     // Sets whether the frames draw the window, which a window in the background does not, while the outputs of displays that still show the app, such as a car display, still draw. A frame without the window opens no pass of its swapchain.
     void setWindowShown(bool value) noexcept;
 
@@ -117,6 +122,8 @@ class FrameComposer final : public debug::StatsSource {
     void beginImagePass(const RenderTarget& image, math::Color clear);
     void copy(const RenderTarget& image, const math::Rect2D& area, const FramePass& pass, bool over, Texture::Filter filter);
     [[nodiscard]] gpu::Device::Pipeline getCopyPipeline(const FramePass& pass, bool over);
+    void pushPendingGroups();
+    void closeFailedFrame();
     void finishFrame() noexcept;
 
     std::unique_ptr<State> state;
