@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 232 of the contract.
+The engine follows version 233 of the contract.
 
 ## The context ai
 
@@ -3315,6 +3315,73 @@ How the draws fade out toward the edges of a rectangle, over a length inward fro
 ## The context graphics3d
 
 The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+
+### `haylen.graphics3d.Antialiasing3D`
+
+An interface. A way of a plugin to smooth the edges of the 3D views whose cameras name it, after a view drew its light and before its exposure, its effects and its output read it, as the built-in methods `temporal`, `fxaa` and `smaa` do, such as an upscaler of a maker of GPUs that gathers the samples of many frames. The method records its work through the native scopes of `haylen.gpu.NativeInterop` between the passes of the view, reading and writing the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does. The C++ layer calls it through `graphics3d::Antialiasing3DClient` and implements it through `graphics3d::Antialiasing3DProvider`.
+
+In Lua: An antialiasing of a plugin records the commands of the graphics API through `haylen.gpu.NativeInterop`, which no script reaches, and scripts pick a method by its name in the `antialiasing` of a camera.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Returns what the method reads of a view, which the renderer asks once when the method is added. |
+| `getJitter(frame: u64)` | `vec2` | `frame` | `failed` | Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center. |
+| `render(frame: struct<Frame>)` | `struct<Result>` | `frame` | `failed`, `unsupported` | Smooths the light of the view between the passes of its frame and returns the images that hold the result. |
+
+#### The struct `Antialiasing3D.Needs` of graphics3d
+
+What the method reads of a view beyond its light.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `motion` | `bool` | Whether the view draws the motion of each pixel since the frame before into its G-buffer, which the frame names in `motion` with the depth image. |
+| `jitter` | `bool` | Whether the view offsets its samples in every frame by the jitter that `getJitter` returns. |
+
+#### The struct `Antialiasing3D.Frame` of graphics3d
+
+The view that the method smooths. Images are the ids of `haylen.gpu.NativeInterop`, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `view` | `u64` | The slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot. |
+| `frame` | `u64` | The count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows. |
+| `views` | `u32` | The count of the views of the view, 1, or 2 for a view of two eyes. |
+| `size` | `vec2` | The size of each eye in pixels. |
+| `compresses` | `bool` | Whether the light is compressed as x / (1 + x), as in a view of 8 bits. |
+| `light` | `u64` | The image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha. |
+| `output` | `u64` | An image of the size and the format of the light that the method may write its result into. |
+| `additive` | `u64` | The light that the blended surfaces and the effects of a view whose camera clears only its depth add to what lies behind the view, which the method smooths as it smooths the light. |
+| `additiveOutput` | `u64` | An image that the method may write the smooth added light into. |
+| `depth` | `u64` | The depth image of the G-buffer, where the method asked for the motion. |
+| `farDepth` | `f32` | The depth that the depth image holds where no surface drew. |
+| `motion` | `u64` | The image that holds in its red and green channels the distance in pixels that each pixel moved since the frame before, current minus previous, without the jitter of either frame, where the method asked for it. |
+| `jitter` | `vec2` | The offset of the samples of this frame in pixels, right and down. |
+| `previousJitter` | `vec2` | The offset of the samples of the frame before. |
+| `viewMatrix` | `mat4` | The view matrix of the camera, of its left eye in a view of two eyes. |
+| `projection` | `mat4` | The projection of the camera without the jitter, of its left eye in a view of two eyes, with the depth range of the graphics API and the reversed depth of the renderer. |
+| `history` | `bool` | Whether the frames before show the same view, which is false in the first frame of a slot, after the view changed its size and after a cut of its camera. |
+| `stillFrames` | `u64` | The count of the frames in a row whose light changed only by the jitter, which a method may gather as one image. |
+
+#### The struct `Antialiasing3D.Result` of graphics3d
+
+What the method made of the frame.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `light` | `u64` | The image that holds the smooth light, the output of the frame or an image of the method that stays as it is until the method runs again for the slot. |
+| `additive` | `u64` | The image that holds the smooth added light in a view that has it, and 0 in every other view. |
+| `settling` | `bool` | Whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing. |
+
+### `haylen.graphics3d.Antialiasings3D`
+
+A registry service. The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end. The C++ layer calls it through `graphics3d::Antialiasings3DClient` and implements it through `graphics3d::Antialiasings3DProvider`.
+
+In Lua: An antialiasing of a plugin records the commands of the graphics API through `haylen.gpu.NativeInterop`, which no script reaches, and scripts pick a method by its name in the `antialiasing` of a camera.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(name: string, method: object<Antialiasing3D>, owner: owner)` | `handle<Antialiasing3D>` | `frame` | `invalid`, `stale` | Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has. |
+| `remove(method: handle<Antialiasing3D>)` | Nothing | `frame` | `stale` | Removes a method. |
 
 ### `haylen.graphics3d.Materials3D`
 

@@ -3,6 +3,61 @@
   "documentation": "The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.",
   "services": [
     {
+      "name": "Antialiasings3D",
+      "kind": "registry",
+      "documentation": "The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end.",
+      "lua": {
+        "reason": "An antialiasing of a plugin records the commands of the graphics API through `haylen.gpu.NativeInterop`, which no script reaches, and scripts pick a method by its name in the `antialiasing` of a camera."
+      },
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the method, such as `upscaler`."
+            },
+            {
+              "name": "method",
+              "type": "object<Antialiasing3D>",
+              "documentation": "The method, which stays valid while it is added."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the method, or 0 for a method that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Antialiasing3D>",
+            "documentation": "The handle of the method, which `remove` takes."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a method.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "method",
+              "type": "handle<Antialiasing3D>",
+              "documentation": "The method."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Materials3D",
       "kind": "singleton",
       "documentation": "The materials of plugins, each one how a surface of a mesh draws, kept until it is released or its owner ends, which the passes of `Passes3D` draw with. A material with a surface shader of its own draws through it in place of the standard surface, with the values that `set` gives its uniforms.",
@@ -733,6 +788,204 @@
               "documentation": "The tone mapping."
             }
           ]
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "Antialiasing3D",
+      "documentation": "A way of a plugin to smooth the edges of the 3D views whose cameras name it, after a view drew its light and before its exposure, its effects and its output read it, as the built-in methods `temporal`, `fxaa` and `smaa` do, such as an upscaler of a maker of GPUs that gathers the samples of many frames. The method records its work through the native scopes of `haylen.gpu.NativeInterop` between the passes of the view, reading and writing the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.",
+      "lua": {
+        "reason": "An antialiasing of a plugin records the commands of the graphics API through `haylen.gpu.NativeInterop`, which no script reaches, and scripts pick a method by its name in the `antialiasing` of a camera."
+      },
+      "structs": [
+        {
+          "name": "Needs",
+          "documentation": "What the method reads of a view beyond its light.",
+          "fields": [
+            {
+              "name": "motion",
+              "type": "bool",
+              "documentation": "Whether the view draws the motion of each pixel since the frame before into its G-buffer, which the frame names in `motion` with the depth image."
+            },
+            {
+              "name": "jitter",
+              "type": "bool",
+              "documentation": "Whether the view offsets its samples in every frame by the jitter that `getJitter` returns."
+            }
+          ]
+        },
+        {
+          "name": "Frame",
+          "documentation": "The view that the method smooths. Images are the ids of `haylen.gpu.NativeInterop`, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye.",
+          "fields": [
+            {
+              "name": "view",
+              "type": "u64",
+              "documentation": "The slot of the view, which keeps its number while the view draws in later frames, so a method keeps its own images for each slot."
+            },
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The count of the frames that the slot drew before this one, from 0 in its first frame, which the jitter follows."
+            },
+            {
+              "name": "views",
+              "type": "u32",
+              "documentation": "The count of the views of the view, 1, or 2 for a view of two eyes."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of each eye in pixels."
+            },
+            {
+              "name": "compresses",
+              "type": "bool",
+              "documentation": "Whether the light is compressed as x / (1 + x), as in a view of 8 bits."
+            },
+            {
+              "name": "light",
+              "type": "u64",
+              "documentation": "The image of the light of the view, one sample of light times the exposure in each pixel, premultiplied by its alpha."
+            },
+            {
+              "name": "output",
+              "type": "u64",
+              "documentation": "An image of the size and the format of the light that the method may write its result into."
+            },
+            {
+              "name": "additive",
+              "type": "u64",
+              "documentation": "The light that the blended surfaces and the effects of a view whose camera clears only its depth add to what lies behind the view, which the method smooths as it smooths the light."
+            },
+            {
+              "name": "additiveOutput",
+              "type": "u64",
+              "documentation": "An image that the method may write the smooth added light into."
+            },
+            {
+              "name": "depth",
+              "type": "u64",
+              "documentation": "The depth image of the G-buffer, where the method asked for the motion."
+            },
+            {
+              "name": "farDepth",
+              "type": "f32",
+              "documentation": "The depth that the depth image holds where no surface drew."
+            },
+            {
+              "name": "motion",
+              "type": "u64",
+              "documentation": "The image that holds in its red and green channels the distance in pixels that each pixel moved since the frame before, current minus previous, without the jitter of either frame, where the method asked for it."
+            },
+            {
+              "name": "jitter",
+              "type": "vec2",
+              "documentation": "The offset of the samples of this frame in pixels, right and down."
+            },
+            {
+              "name": "previousJitter",
+              "type": "vec2",
+              "documentation": "The offset of the samples of the frame before."
+            },
+            {
+              "name": "viewMatrix",
+              "type": "mat4",
+              "documentation": "The view matrix of the camera, of its left eye in a view of two eyes."
+            },
+            {
+              "name": "projection",
+              "type": "mat4",
+              "documentation": "The projection of the camera without the jitter, of its left eye in a view of two eyes, with the depth range of the graphics API and the reversed depth of the renderer."
+            },
+            {
+              "name": "history",
+              "type": "bool",
+              "documentation": "Whether the frames before show the same view, which is false in the first frame of a slot, after the view changed its size and after a cut of its camera."
+            },
+            {
+              "name": "stillFrames",
+              "type": "u64",
+              "documentation": "The count of the frames in a row whose light changed only by the jitter, which a method may gather as one image."
+            }
+          ]
+        },
+        {
+          "name": "Result",
+          "documentation": "What the method made of the frame.",
+          "fields": [
+            {
+              "name": "light",
+              "type": "u64",
+              "documentation": "The image that holds the smooth light, the output of the frame or an image of the method that stays as it is until the method runs again for the slot."
+            },
+            {
+              "name": "additive",
+              "type": "u64",
+              "documentation": "The image that holds the smooth added light in a view that has it, and 0 in every other view."
+            },
+            {
+              "name": "settling",
+              "type": "bool",
+              "documentation": "Whether the light still changes in a view that holds still, such as while samples gather over frames, so an app that redraws on change keeps drawing."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getNeeds",
+          "documentation": "Returns what the method reads of a view, which the renderer asks once when the method is added.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Needs>",
+            "documentation": "What the method reads."
+          }
+        },
+        {
+          "name": "getJitter",
+          "documentation": "Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The count of the frames that the slot of the view drew before."
+            }
+          ],
+          "returns": {
+            "type": "vec2",
+            "documentation": "The offset."
+          }
+        },
+        {
+          "name": "render",
+          "documentation": "Smooths the light of the view between the passes of its frame and returns the images that hold the result.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "frame",
+              "type": "struct<Frame>",
+              "documentation": "The view."
+            }
+          ],
+          "returns": {
+            "type": "struct<Result>",
+            "documentation": "The images of the result."
+          }
         }
       ]
     }

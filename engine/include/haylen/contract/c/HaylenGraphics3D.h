@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `ce39701293ebf3d14d8db7262039b4f3aa3a2023342008af80f19a0551393636`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `f823781240f82f751d6cae91fd8fe589f89e605df0f3b2fea5af096b7ab030f4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,6 +9,53 @@ extern "C" {
 #endif
 
 // The 3D renderer of the engine, which the built-in plugin `haylen.graphics3d` provides: the materials, the effects of the post chain, the tone mappings and the passes that plugins of every language add to the views.
+
+// What the method reads of a view beyond its light.
+typedef struct HaylenGraphics3DAntialiasing3DNeeds {
+    HaylenStruct header;
+    bool motion;
+    bool jitter;
+} HaylenGraphics3DAntialiasing3DNeeds;
+
+// The id of the type of `HaylenGraphics3DAntialiasing3DNeeds`, the hash of `haylen.graphics3d.Antialiasing3D.Needs`.
+static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_NEEDS_TYPE = 0x4BC06B8CFD742892ULL;
+
+// The view that the method smooths. Images are the ids of `haylen.gpu.NativeInterop`, 0 where the view has none, and an image of a view of two eyes is an array of two layers, one for each eye.
+typedef struct HaylenGraphics3DAntialiasing3DFrame {
+    HaylenStruct header;
+    uint64_t view;
+    uint64_t frame;
+    uint32_t views;
+    HaylenVec2 size;
+    bool compresses;
+    uint64_t light;
+    uint64_t output;
+    uint64_t additive;
+    uint64_t additiveOutput;
+    uint64_t depth;
+    float farDepth;
+    uint64_t motion;
+    HaylenVec2 jitter;
+    HaylenVec2 previousJitter;
+    HaylenMat4 viewMatrix;
+    HaylenMat4 projection;
+    bool history;
+    uint64_t stillFrames;
+} HaylenGraphics3DAntialiasing3DFrame;
+
+// The id of the type of `HaylenGraphics3DAntialiasing3DFrame`, the hash of `haylen.graphics3d.Antialiasing3D.Frame`.
+static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_FRAME_TYPE = 0x1EFD559EA7D7975EULL;
+
+// What the method made of the frame.
+typedef struct HaylenGraphics3DAntialiasing3DResult {
+    HaylenStruct header;
+    uint64_t light;
+    uint64_t additive;
+    bool settling;
+} HaylenGraphics3DAntialiasing3DResult;
+
+// The id of the type of `HaylenGraphics3DAntialiasing3DResult`, the hash of `haylen.graphics3d.Antialiasing3D.Result`.
+static const uint64_t HAYLEN_GRAPHICS3D_ANTIALIASING3D_RESULT_TYPE = 0xC3654C0643351A8CULL;
 
 // How light reaches a surface.
 enum HaylenGraphics3DMaterials3DModel { HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_LIT = 0, HAYLEN_GRAPHICS3D_MATERIALS3D_MODEL_UNLIT = 1 };
@@ -124,6 +171,27 @@ typedef struct HaylenGraphics3DPostEffects3DOptions {
 
 // The id of the type of `HaylenGraphics3DPostEffects3DOptions`, the hash of `haylen.graphics3d.PostEffects3D.Options`.
 static const uint64_t HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE = 0xD2932D517D5BB3C1ULL;
+
+// A way of a plugin to smooth the edges of the 3D views whose cameras name it, after a view drew its light and before its exposure, its effects and its output read it, as the built-in methods `temporal`, `fxaa` and `smaa` do, such as an upscaler of a maker of GPUs that gathers the samples of many frames. The method records its work through the native scopes of `haylen.gpu.NativeInterop` between the passes of the view, reading and writing the images that the frame names by their ids. Every function runs on the frame thread, and a function that fails ends the frame as a draw that fails does.
+typedef struct HaylenGraphics3DAntialiasing3DTable {
+    // Returns what the method reads of a view, which the renderer asks once when the method is added.
+    HaylenResult (*getNeeds)(void* self, HaylenGraphics3DAntialiasing3DNeeds* result, HaylenError* error);
+    // Returns the offset of the samples of a view in a frame, in pixels right and down, within half a pixel of the center.
+    HaylenResult (*getJitter)(void* self, uint64_t frame, HaylenVec2* result, HaylenError* error);
+    // Smooths the light of the view between the passes of its frame and returns the images that hold the result.
+    HaylenResult (*render)(void* self, const HaylenGraphics3DAntialiasing3DFrame* frame, HaylenGraphics3DAntialiasing3DResult* result, HaylenError* error);
+} HaylenGraphics3DAntialiasing3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DAntialiasings3DTable`.
+static const char HAYLEN_GRAPHICS3D_ANTIALIASINGS3D_SERVICE[] = "haylen.graphics3d.Antialiasings3D";
+
+// The antialiasing methods of plugins, which the 3D views whose cameras name them run in place of the built-in ones, until they are removed or their owners end.
+typedef struct HaylenGraphics3DAntialiasings3DTable {
+    // Adds a method under a name that the `antialiasing` of a camera names, until its owner ends or it is removed. Fails with `invalid` for an empty name or a name that another method has.
+    HaylenResult (*add)(void* self, HaylenString name, HaylenObject method, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a method.
+    HaylenResult (*remove)(void* self, HaylenHandle method, HaylenError* error);
+} HaylenGraphics3DAntialiasings3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics3DMaterials3DTable`.
 static const char HAYLEN_GRAPHICS3D_MATERIALS3D_SERVICE[] = "haylen.graphics3d.Materials3D";

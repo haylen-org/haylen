@@ -1467,6 +1467,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/AmbientOcclusion3D.cpp
     src/3d/graphics/Anchor3D.cpp
     src/3d/graphics/AnchorProbes3D.cpp
+    src/3d/graphics/Antialiasings3DService.cpp
     src/3d/graphics/Bloom3D.cpp
     src/3d/graphics/Camera3D.cpp
     src/3d/graphics/CameraControl3D.cpp
@@ -1475,6 +1476,7 @@ haylen_add_plugin(haylen.graphics3d CLASS haylen::graphics3d::Graphics3DPlugin H
     src/3d/graphics/CameraComponent3D.cpp
     src/3d/graphics/CameraTransition3D.cpp
     src/3d/graphics/ContactShadows3D.cpp
+    src/3d/graphics/ContractAntialiasing3D.cpp
     src/3d/graphics/ContractShader3D.cpp
     src/3d/graphics/DebugDraw3D.cpp
     src/3d/graphics/DebugLines3D.cpp

@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `7e16065dc64159e5024c42785aa76a05f2a946e0d4168819d96c52463512e5f5`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/3d/graphics/Antialiasing3DClient.hpp"
+#include "haylen/3d/graphics/Antialiasings3DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+
+namespace haylen::graphics3d {
+
+// The base of an implementation of `haylen.graphics3d.Antialiasings3D`, whose object fills the table of the contract with the functions of the class.
+class Antialiasings3DProvider {
+  public:
+    virtual ~Antialiasings3DProvider() = default;
+
+    Antialiasings3DProvider(const Antialiasings3DProvider&) = delete;
+    Antialiasings3DProvider& operator=(const Antialiasings3DProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] Antialiasings3DClient getClient() noexcept {
+        return Antialiasings3DClient(getObject());
+    }
+
+    // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
+    [[nodiscard]] static Antialiasings3DProvider* findProvider(HaylenObject object) noexcept {
+        return object.table == &getTable() ? static_cast<Antialiasings3DProvider*>(object.self) : nullptr;
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(std::string_view name, Antialiasing3DClient method, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle method) = 0;
+
+  protected:
+    Antialiasings3DProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenString name, HaylenObject method, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasings3DClient::kName, "add", {}}, [&] { *result = static_cast<Antialiasings3DProvider*>(self)->add(haylen::core::ContractValues::fromC(name), Antialiasing3DClient(method), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle method, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Antialiasings3DClient::kName, "remove", {}}, [&] { static_cast<Antialiasings3DProvider*>(self)->remove(method); });
+    }
+
+    [[nodiscard]] static const HaylenGraphics3DAntialiasings3DTable& getTable() noexcept {
+        static constexpr HaylenGraphics3DAntialiasings3DTable table{.add = &Antialiasings3DProvider::addEntry, .remove = &Antialiasings3DProvider::removeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::graphics3d

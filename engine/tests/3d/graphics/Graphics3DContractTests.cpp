@@ -8,6 +8,9 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Antialiasing3DClient.hpp"
+#include "haylen/3d/graphics/Antialiasing3DProvider.hpp"
+#include "haylen/3d/graphics/Antialiasings3DClient.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Materials3DClient.hpp"
@@ -24,15 +27,37 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/MaterialShaders.hpp"
 
 namespace haylen::graphics3d {
 
-// The services of the 3D renderer that plugins of every language reach through the contract: the effects of the post chain that run in the views whose cameras name them, the passes that draw with the materials of plugins, and the refusals of what they cannot run.
+// The services of the 3D renderer that plugins of every language reach through the contract: the effects of the post chain that run in the views whose cameras name them, the passes that draw with the materials of plugins, the antialiasing methods that smooth the views whose cameras name them, and the refusals of what they cannot run.
 class Graphics3DContractTest : public ::testing::Test {
   protected:
+    // An antialiasing method of a plugin that asks for the motion and a jitter, keeps the last frame it smoothed and hands the light of the view back as it is.
+    class RecordingAntialiasing final : public Antialiasing3DProvider {
+      public:
+        [[nodiscard]] Antialiasing3DClient::Needs getNeeds() override {
+            return {.motion = true, .jitter = true};
+        }
+
+        [[nodiscard]] math::Vec2 getJitter(std::uint64_t frame) override {
+            return {frame % 2 == 0 ? 0.25F : -0.25F, 0.0F};
+        }
+
+        [[nodiscard]] Antialiasing3DClient::Result render(const Antialiasing3DClient::Frame& frame) override {
+            ++runs;
+            last = frame;
+            return {.light = frame.light};
+        }
+
+        int runs = 0;
+        Antialiasing3DClient::Frame last;
+    };
+
     void SetUp() override {
         ASSERT_TRUE(fixture.readShaders3D());
         camera.position = {0.0F, 1.0F, 4.0F};
@@ -109,6 +134,33 @@ TEST_F(Graphics3DContractTest, DrawsThePassOfAPluginWithItsMaterial) {
     EXPECT_EQ(countInstances(), plain);
     EXPECT_THROW(passes.remove(pass), core::ContractError);
     EXPECT_THROW(materials.release(material), core::ContractError);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+}
+
+// The antialiasing method of a plugin smooths the views whose cameras name it, with the images of the G-buffer that it asks for as ids of the native interop, the jitter that it chooses and the history of the slot of the view, and runs no more once the plugin removes it.
+TEST_F(Graphics3DContractTest, SmoothsTheViewsOfItsCamerasWithTheAntialiasingOfAPlugin) {
+    RecordingAntialiasing method;
+    const Antialiasings3DClient antialiasings = fixture.engine().getClient<Antialiasings3DClient>();
+    const HaylenHandle added = antialiasings.add("upscaler", method.getClient(), 0);
+    EXPECT_THROW(static_cast<void>(antialiasings.add("upscaler", method.getClient(), 0)), core::ContractError);
+    camera.antialiasing = "upscaler";
+    fixture.frames(2);
+
+    EXPECT_EQ(method.runs, 2);
+    EXPECT_NE(method.last.light, 0U);
+    EXPECT_NE(method.last.output, 0U);
+    EXPECT_NE(method.last.depth, 0U);
+    EXPECT_NE(method.last.motion, 0U);
+    EXPECT_EQ(method.last.views, 1U);
+    EXPECT_TRUE(method.last.history);
+    EXPECT_EQ(method.last.jitter, method.getJitter(method.last.frame));
+    EXPECT_EQ(method.last.previousJitter, -method.last.jitter);
+    EXPECT_GT(method.last.size.x, 0.0F);
+
+    antialiasings.remove(added);
+    camera.antialiasing = "temporal";
+    fixture.frames(1);
+    EXPECT_EQ(method.runs, 2);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
 

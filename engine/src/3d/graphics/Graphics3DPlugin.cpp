@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/Antialiasings3DService.hpp"
 #include "3d/graphics/CameraComponent3D.hpp"
 #include "3d/graphics/EnvironmentComponent3D.hpp"
 #include "3d/graphics/LightComponent3D.hpp"
@@ -54,7 +55,7 @@
 
 namespace haylen::graphics3d {
 
-Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)) {}
+Graphics3DPlugin::Graphics3DPlugin() : materialsService(std::make_unique<Materials3DService>()), passesService(std::make_unique<Passes3DService>(renderer, *materialsService)), postEffectsService(std::make_unique<PostEffects3DService>(renderer)), toneMappingsService(std::make_unique<ToneMappings3DService>(renderer)), antialiasingsService(std::make_unique<Antialiasings3DService>(renderer)) {}
 
 Graphics3DPlugin::~Graphics3DPlugin() = default;
 
@@ -67,6 +68,7 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Passes3DClient::kName, passesService->getObject());
     definition.provide(PostEffects3DClient::kName, postEffectsService->getObject());
     definition.provide(ToneMappings3DClient::kName, toneMappingsService->getObject());
+    definition.provide(Antialiasings3DClient::kName, antialiasingsService->getObject());
     definition.readSection(kSection);
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(debug::DrawingsClient::kName, drawingsObject, core::PluginDefinition::Need::Optional);
@@ -95,6 +97,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     passesService->start(engine);
     postEffectsService->start(engine);
     toneMappingsService->start(engine);
+    antialiasingsService->start(engine);
     renderer.setDrawings(debug::DrawingsClient(drawingsObject));
     // The views of 3D offer their draws to the picking of the debug plugin only in development, as the 2D renderer does, and the debug plugin starts first, since it provides the drawings.
     if (engine.getDevelopmentSession() != nullptr) {
@@ -215,6 +218,7 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     passesService->stop();
     postEffectsService->stop();
     toneMappingsService->stop();
+    antialiasingsService->stop();
     materialsService->stop();
     if (renderer.isRunning()) {
         engine.getFrameComposer().removeSource(renderer);
