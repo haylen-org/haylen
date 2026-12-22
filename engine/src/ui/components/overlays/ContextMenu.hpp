@@ -44,6 +44,7 @@ class ContextMenu final : public Component {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) override;
     void render(Context& context, const math::Rect2D& bounds) override;

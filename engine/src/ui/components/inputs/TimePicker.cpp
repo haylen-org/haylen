@@ -27,7 +27,7 @@ using Element = platform::AccessibilityElement;
 void TimePicker::describe(KindBuilder<TimePicker>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("TimePicker").parts({"field"}).event<Changed>();
+    builder.name("TimePicker").parts({"field", "popup"}).event<Changed>();
     builder.property<&TimePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
     builder.property<&TimePicker::placeholder>("placeholder", {.invalidation = measured});
     builder.property<&TimePicker::minuteStep>("minuteStep", {.invalidation = Invalidation::kPaint, .minimum = 1, .maximum = 30, .flags = inspected});
@@ -220,7 +220,7 @@ void TimePicker::render(Context& context, const math::Rect2D&) {
 
 // Each cell is a button that screen readers read by the time it picks, such as "9:30 AM", or by its period, and the focus starts on the chosen hour or on the first one.
 std::optional<TimePicker::Cell> TimePicker::drawGrids(Context& context) {
-    if (!popup.isOpen(context)) {
+    if (!popup.isShowing(context)) {
         return std::nullopt;
     }
 
@@ -336,6 +336,11 @@ bool TimePicker::describeAccessibility(Context& context, Element& element) const
     element.value.assign(time ? std::string_view(shownText) : context.getText(placeholder));
     element.actions = Element::Activate;
     return true;
+}
+
+void TimePicker::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui

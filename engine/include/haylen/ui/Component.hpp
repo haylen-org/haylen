@@ -574,6 +574,11 @@ class Component {
         return resolvedStyle != nullptr ? *resolvedStyle : getEmptyStyle();
     }
 
+    // Whether a transition moves the style of the node, so the look on the screen differs from its resolved style.
+    [[nodiscard]] bool isStyleMoving() const noexcept {
+        return shownStyle != nullptr;
+    }
+
     // The resolved look of a part that the kind names, such as the `knob` of a slider, or of the node for a name the kind does not have.
     [[nodiscard]] const ResolvedStyle::Part& getPartStyle(std::string_view part) const noexcept;
 

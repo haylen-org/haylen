@@ -75,6 +75,7 @@ class DataGrid final : public GridCollection {
 
   protected:
     void completeProperties(const PropertyReader& reader) override;
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     void render(Context& context, const math::Rect2D& bounds) override;
     [[nodiscard]] bool takePress(Context& context, std::size_t index, const math::Rect2D& rect, std::optional<math::Vec2> point) override;
     void paintCell(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect) override;

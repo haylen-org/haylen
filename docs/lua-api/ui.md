@@ -1010,7 +1010,7 @@ The keys of each system add a caret on the line above the first caret or below t
 | `change` | `saved` | The person changed the text. The field `saved` tells whether the text is the one that `markSaved` last marked, which an undo reaches again. The event carries no text, and `gui:get(id).value` reads it. |
 | `search` | `count`, `error` | The search found its matches again, after `search` changed or an edit. The field `count` holds how many, at most 100000, and `error` the sentence that tells why a query finds nothing, such as `The search "(" is not a valid regular expression.`, or an empty string. A document longer than 64 KiB searches on the task pool, so its `search` arrives a few frames later. |
 
-The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`.
+The editor paints the parts `surface`, `text`, `gutter` and `scrollbar`, and the list of its completions and actions in the part `popup`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -3384,12 +3384,27 @@ Any other key names a part of the kind and holds a table of values and blocks fo
 | Kind | Parts |
 | --- | --- |
 | `button` | `icon`, `label` |
-| `menuButton` | `icon`, `label`, `item` |
+| `menuButton` | `icon`, `label`, `item`, `popup` |
 | `checkbox` | `box`, `mark` with its `color`, `label` |
 | `toggle` | `track`, `knob`, `label` |
 | `slider` | `track`, `fill`, `knob` |
 | `progress` | `track`, `fill`, `label` |
 | `splitter` | `handle` |
+| `combo`, `contextMenu`, `colorField`, `datePicker`, `timePicker`, `codeEditor`, `dataGrid` | `popup` |
+
+The part `popup` paints the surface of the popup of its node with its box, and its `opacity` and `transform` move the popup around the middle of its edge next to the control. The node holds the state `expanded` while its popup is open, so the values of the part under `expanded` are the look of the open popup and its other values the look it grows from as it opens and fades to as it closes, by the transitions of the part. By default the popup grows from `scale = 0.96` and `opacity = 0` over `'motion.short'` with `'motion.decelerate'`. A popup that closes draws on, without input, focus or elements for screen readers, until its part ends its motion. The lists of a `codeEditor` and of the cells of a `dataGrid` take no motion by default, since they show and go with the edit they belong to.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.combo{id = 'mode', selected = 'easy', items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, style = {
+    popup = {
+        radius = 16, opacity = 0, transform = {translateY = -8},
+        transition = {duration = 'motion.medium', easing = 'motion.emphasized', properties = {'opacity', 'transform'}},
+        expanded = {opacity = 1, transform = {translateY = 0}},
+    },
+}})
+```
 
 The values at the top of a style paint the box of the node of every kind, and its text values pass to every node inside. A color, a shadow or a radius repaints the node, while a value that takes room, such as a padding, a margin, a size, a border width or a text size, lays it out again.
 

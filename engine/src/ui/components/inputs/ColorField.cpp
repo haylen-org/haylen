@@ -29,7 +29,7 @@
 namespace haylen::ui {
 
 void ColorField::describe(KindBuilder<ColorField>& builder) {
-    builder.name("ColorField").parts({"surface", "swatch", "text"}).event<Changed>();
+    builder.name("ColorField").parts({"surface", "swatch", "text", "popup"}).event<Changed>();
     builder.property<&ColorField::value>("value", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&ColorField::alpha>("alpha", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
@@ -54,7 +54,7 @@ void ColorField::render(Context& context, const math::Rect2D&) {
         writeColor(entry, value, alpha);
     }
 
-    if (!popup.isOpen(context)) {
+    if (!popup.isShowing(context)) {
         channelItems.fill(0);
         return;
     }
@@ -416,6 +416,11 @@ bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement&
     element.actions = platform::AccessibilityElement::Activate;
     writeColor(element.value, value, alpha);
     return true;
+}
+
+void ColorField::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui

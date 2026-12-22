@@ -52,6 +52,7 @@ class ColorField final : public Component {
     // While the picker shows, left and right step the channel that has the focus.
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override;
 
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;

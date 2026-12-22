@@ -51,6 +51,7 @@ class DatePicker final : public Component {
     }
 
     void completeProperties(const PropertyReader& reader) override;
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;

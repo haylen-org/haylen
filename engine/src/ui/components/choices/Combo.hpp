@@ -41,6 +41,7 @@ class Combo final : public Component {
         return true;
     }
 
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect2D& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;

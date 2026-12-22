@@ -16,6 +16,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/Popup.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -23,7 +24,7 @@ namespace haylen::ui {
 
 void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("CodeEditor").parts({"surface", "text", "gutter", "scrollbar"});
+    builder.name("CodeEditor").parts({"surface", "text", "gutter", "scrollbar", "popup"});
     describeEditor(builder);
     builder.event<GutterPressed>().event<DiagnosticsChanged>();
     builder.custom<&CodeEditor::readLanguage, &CodeEditor::writeLanguage>("language", {.invalidation = Invalidation::kPaint});
@@ -1548,6 +1549,11 @@ bool CodeEditor::isQuiet(std::size_t offset) const noexcept {
     }
 
     return false;
+}
+
+void CodeEditor::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    TextEditor::writeDefaultStyle(context, style);
+    Popup::writeDefaultSurface(context, style);
 }
 
 } // namespace haylen::ui

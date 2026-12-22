@@ -4,6 +4,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
@@ -13,6 +14,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
 
@@ -42,6 +44,18 @@ class PopupTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] float getRowHeight() {
         return std::max(getMetric(Theme::Metric::ListRowHeight) * 0.75F, getMetric(Theme::Metric::ControlHeight));
+    }
+
+    // The opacity the last frame drew a text with, or -1 when it drew no such text.
+    [[nodiscard]] float getTextAlpha(std::string_view content) {
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        for (const DrawListPlayer::DrawnText& text : drawn.texts) {
+            if (text.content == content) {
+                return text.style.color.a;
+            }
+        }
+
+        return -1.0F;
     }
 };
 
@@ -103,6 +117,35 @@ TEST_F(PopupTest, OpensAboveTheKeyboard) {
     const math::Rect2D frame = getOpenFrame();
     EXPECT_LE(frame.getBottom(), anchor.y);
     EXPECT_LE(frame.getBottom(), 540.0F);
+}
+
+// A menu grows and fades in from the closed look of its part `popup` as it opens, and draws on without input while it fades out as it closes, so a press on the control under it reaches the control.
+TEST_F(PopupTest, FadesAMenuInAndOutThroughItsPart) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "gap": 0, "children": [{"kind": "menuButton", "id": "file", "text": "File", "items": [{"id": "new", "text": "New"}, {"id": "open", "text": "Open"}]}, {"kind": "button", "id": "play", "text": "Play"}]})");
+    frames(2);
+    click(*gui, "file");
+    frames(3);
+    const float opening = getTextAlpha("Open");
+    EXPECT_GT(opening, 0.0F);
+    EXPECT_LT(opening, 1.0F);
+
+    frames(getTransitionFrames());
+    EXPECT_FLOAT_EQ(getTextAlpha("Open"), 1.0F);
+    ASSERT_TRUE(getOpenFrame().intersects(getBounds(*gui, "play")));
+
+    key(input::Key::Escape);
+    frames(2);
+    ASSERT_TRUE(getOverlays().isEmpty());
+    const float closing = getTextAlpha("Open");
+    EXPECT_GT(closing, 0.0F);
+    EXPECT_LT(closing, 1.0F);
+
+    clearEvents();
+    click(*gui, "play");
+    EXPECT_TRUE(hasEvent("play:click"));
+
+    frames(getTransitionFrames());
+    EXPECT_LT(getTextAlpha("Open"), 0.0F);
 }
 
 // A menu that opens for the second time, and the tooltip of a control that shows again, allocate nothing.

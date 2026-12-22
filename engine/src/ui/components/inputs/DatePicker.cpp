@@ -30,7 +30,7 @@ using Element = platform::AccessibilityElement;
 void DatePicker::describe(KindBuilder<DatePicker>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("DatePicker").parts({"field"}).event<Changed>();
+    builder.name("DatePicker").parts({"field", "popup"}).event<Changed>();
     builder.property<&DatePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
     builder.property<&DatePicker::minimum>("minimum", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&DatePicker::maximum>("maximum", {.invalidation = Invalidation::kPaint, .flags = inspected});
@@ -229,7 +229,7 @@ void DatePicker::render(Context& context, const math::Rect2D&) {
 
 // The buttons step through the months inside the range, and each day of the range is a button, while the days outside it are read as disabled and take no press. The focus starts on the date, or on today, or on the first day of the month.
 std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
-    if (!popup.isOpen(context)) {
+    if (!popup.isShowing(context)) {
         previousItem = 0;
         nextItem = 0;
         return std::nullopt;
@@ -406,6 +406,11 @@ bool DatePicker::describeAccessibility(Context& context, Element& element) const
     element.value.assign(date ? std::string_view(shownText) : context.getText(placeholder));
     element.actions = Element::Activate;
     return true;
+}
+
+void DatePicker::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui

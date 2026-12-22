@@ -10,7 +10,7 @@
 namespace haylen::ui {
 
 void MenuButton::describe(KindBuilder<MenuButton>& builder) {
-    builder.name("MenuButton").parts({"icon", "label", "item"}).states({"open"}).event<Selected>();
+    builder.name("MenuButton").parts({"icon", "label", "item", "popup"}).states({"open"}).event<Selected>();
     describeButton(builder);
     builder.custom<&MenuButton::readItems, &MenuButton::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
@@ -32,6 +32,11 @@ void MenuButton::render(Context& context, const math::Rect2D&) {
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = *picked});
     }
+}
+
+void MenuButton::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    ButtonBase::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui

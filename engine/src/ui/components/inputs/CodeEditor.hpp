@@ -153,6 +153,7 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] float getLaneWidth(Context& context, Lane lane, float room) const override;
     [[nodiscard]] bool keepLane(Context& context, Lane lane, const math::Rect2D& box, math::Vec2 origin, double scroll, float height) override;
     void paintLanes(Painter& painter, Context& context) const override;
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     [[nodiscard]] std::optional<std::size_t> findLaneLine(math::Vec2 point) const override;
     [[nodiscard]] bool isChoosing() const override {
         return services.isChoosing();

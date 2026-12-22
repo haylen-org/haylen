@@ -22,7 +22,7 @@ DataGrid::DataGrid() : GridCollection(true, false) {}
 
 void DataGrid::describe(KindBuilder<DataGrid>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("DataGrid").parts({"header", "cell", "scrollbar", "box", "mark"});
+    builder.name("DataGrid").parts({"header", "cell", "scrollbar", "box", "mark", "popup"});
     describeBehavior(builder);
     describeColumns(builder);
     builder.event<Sorted>();
@@ -312,6 +312,11 @@ void DataGrid::paintCell(Painter& painter, Context& context, const CollectionCel
 
         painter.popClip();
     }
+}
+
+void DataGrid::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    GridCollection::writeDefaultStyle(context, style);
+    Popup::writeDefaultSurface(context, style);
 }
 
 } // namespace haylen::ui

@@ -12,7 +12,7 @@
 namespace haylen::ui {
 
 void ContextMenu::describe(KindBuilder<ContextMenu>& builder) {
-    builder.name("ContextMenu").parts({"menu", "item"}).states({"open"}).event<Selected>();
+    builder.name("ContextMenu").parts({"popup", "item"}).states({"open"}).event<Selected>();
     builder.custom<&ContextMenu::readItems, &ContextMenu::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
 
@@ -108,6 +108,11 @@ void ContextMenu::drawingStopped(Context&) {
 
 GestureInterest ContextMenu::getGestureInterest(const PointerEvent& down) const {
     return {.longPress = down.isOnScreen()};
+}
+
+void ContextMenu::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui

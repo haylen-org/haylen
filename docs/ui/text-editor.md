@@ -254,7 +254,7 @@ The property `markup` reads and writes the text with its styles as [rich text ma
 
 ## Parts
 
-The editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
+The editors paint the parts `surface`, `text`, `gutter` and `scrollbar`, and the code editor its list of completions and actions in the part `popup`, which a style names as the [styles guide](styles.md) explains. The gutter draws the numbers in the muted color of the text of the theme.
 
 ```lua
 local ui = require('haylen.ui')

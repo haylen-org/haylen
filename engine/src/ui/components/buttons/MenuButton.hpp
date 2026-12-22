@@ -30,6 +30,7 @@ class MenuButton final : public ButtonBase {
     static void describe(KindBuilder<MenuButton>& builder);
 
   protected:
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
     void render(Context& context, const math::Rect2D& bounds) override;
 
   private:

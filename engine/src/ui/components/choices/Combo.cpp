@@ -18,7 +18,7 @@ namespace haylen::ui {
 
 void Combo::describe(KindBuilder<Combo>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
-    builder.name("Combo").parts({"field", "arrow", "item"}).states({"open"}).event<Changed>();
+    builder.name("Combo").parts({"field", "arrow", "item", "popup"}).states({"open"}).event<Changed>();
     builder.custom<&Combo::readItems, &Combo::writeItems>("items", {.invalidation = measured});
     builder.property<&Combo::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
     builder.property<&Combo::placeholder>("placeholder", {.invalidation = measured});
@@ -88,6 +88,11 @@ bool Combo::describeAccessibility(Context& context, platform::AccessibilityEleme
     element.value.assign(index >= 0 ? context.getText(items[static_cast<std::size_t>(index)].text) : context.getText(placeholder));
     element.actions = platform::AccessibilityElement::Activate;
     return true;
+}
+
+void Combo::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    Popup::writeDefaultStyle(context, style);
 }
 
 } // namespace haylen::ui
